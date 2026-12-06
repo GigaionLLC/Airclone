@@ -1,3 +1,3 @@
-Maintenance release: nothing changes in how the app works. Includes the rclone 1.76.0 engine with its security fixes, safer renames, and the update OneDrive for Business and SharePoint accounts need before April 2027.
+Airclone 1.0: out of beta and stable. Nothing changes in how the app works; this is the same app as 0.31.2 with the rclone 1.76.0 engine. From now on, version numbers follow semantic versioning.
 
 Full release notes: https://github.com/GigaionLLC/Airclone/releases

@@ -13,6 +13,17 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-06] - v1.0.0 prep: out of beta
+
+**Agent:** Claude Code (Claude Opus 5.5)
+**Files Modified:** `README.md`, `app/pubspec.yaml` (1.0.0+168), `dev/releases/v1.0.0.md` (new),
+`docs/store/store-release-notes.txt`, this changelog.
+**Database/API Changes:** None
+**Summary:** Jake asked for Airclone to become v1 stable. The README's "still in beta" section becomes "Stable since
+1.0" (semantic versioning from here on), the status line says 1.x stable, and the outdated Play sentence (Play is
+now part of the automatic release) is gone. No app code changes; rclone stays at v1.76.0, which is upstream's latest.
+The tag `v1.0.0` is pushed only when Jake asks for the release.
+
 ## [2026-11-09] - Code-change guide, CI triage playbook, carveout_paths.py
 
 **Agent:** Claude Code (Claude Opus 5.5)
