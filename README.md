@@ -30,10 +30,14 @@
 
 ---
 
-## 🚧 New project, still in beta
+## ✅ Stable since 1.0
 
-Airclone is young software, and we are working through making every feature stable on every
-platform it ships to.
+Airclone 1.0 is the first stable release. More than 70 beta releases across Windows,
+macOS, Linux, Android and iOS are behind it, and it now ships on every store from one automated
+release process. From 1.0 on, version numbers follow [semantic versioning](https://semver.org/):
+a patch release only fixes things, a minor release adds features, and anything that changes how
+your saved remotes, tasks or settings work waits for a major version and is called out in the
+release notes.
 
 **Issues are welcome, and encouraged** — [open one
 here](https://github.com/GigaionLLC/Airclone/issues). If you can, attach a problem report
@@ -86,12 +90,12 @@ experience**, and brings it to the desktop *and* the phone:
   a shipped feature: [Enterprise Readiness](wiki/core/19-enterprise-readiness.md). Any enterprise
   control that lands flows only through customer-owned channels.
 
-> **Status: 0.x, active development** — the free Windows, macOS, Linux and Android builds ship on the
+> **Status: 1.x, stable** — the free Windows, macOS, Linux and Android builds ship on the
 > [Releases](https://github.com/GigaionLLC/Airclone/releases) page: **Windows** builds are code-signed
 > (Azure Artifact Signing, "Gigaion, LLC") and **macOS** builds are Developer ID **signed +
 > notarized**. Airclone is also listed on the **App Store** (iOS and macOS), the **Microsoft Store**
-> (Windows), and **Google Play** (Android — publishing to open testing and to production are both buttons someone presses; no tag does it by
-> hand). Windows and Android builds bundle the rclone engine (no first-run download). Stack:
+> (Windows), and **Google Play** (Android); each release reaches every store at about the same time.
+> Windows and Android builds bundle the rclone engine (no first-run download). Stack:
 > **Flutter** over a single `RcloneClient` seam — see [Architecture at a glance](#-architecture-at-a-glance).
 
 ## ✅ What works on each platform
@@ -247,8 +251,8 @@ docker compose run --rm flutter flutter test      # unit tests
 **About the rclone engine:** **Windows and Android** builds bundle it, so there is nothing to
 download on first launch. Other desktop builds fetch and verify it the first time they run, and can
 update it later from Settings — except the Microsoft Store package, which updates its engine only
-when the app itself updates, through the Store. Alpha and beta builds on the Releases page are
-marked pre-release.
+when the app itself updates, through the Store. Any test build on the Releases page (an `-rc` tag)
+is marked pre-release; the stores only ever get final releases.
 
 ## ⬇️ Downloads
 
