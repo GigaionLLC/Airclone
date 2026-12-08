@@ -257,14 +257,17 @@ Every transfer, however it was started, appears in the same list.
 | Phone shell and Android TV | The `Transfers` tab. |
 
 The header reads `Transfers` followed by counts — `N active · N queued · N done` —
-and holds the pause button and `Clear finished`. While anything is moving, a strip
+and holds the pause button and `Clear finished` (with a drop-down arrow for narrower
+clears, below). While anything is moving, a strip
 above the list shows the live rate, the total transferred, how many files are in
 flight and an ETA.
 
 Each row shows a type pill (`Copy`, `Move`, `Sync`, `Delete`, `Upload`, `Download`,
 `Command` or `Archive`), the source and destination, a progress bar, bytes, speed
 and remaining time, and a status chip: `Queued`, `Running`, `Done`, `Failed` or
-`Canceled`. A row moving several files at once lists three of them and offers
+`Canceled`. A row you have retried says so: `Retry queued`, `Retrying`,
+`Done (retried)` or `Failed (N tries)`; hover the chip to see why the earlier
+attempt failed. A row moving several files at once lists three of them and offers
 `+N more — show all`.
 
 Row controls:
@@ -274,8 +277,13 @@ Row controls:
   stopping a running one asks the engine to stop the transfer. Files already transferred
   stay transferred.
 - Once it has finished, `Dismiss` removes the row. A failed or cancelled transfer
-  also gets `Retry`, which runs the same transfer again as a fresh row.
-- `Clear finished` in the header removes every finished row at once.
+  also gets `Retry`, which runs the same transfer again in the same row: the
+  row goes back to queued and running, and ends as `Done (retried)` when it
+  works, so there is no leftover `Failed` line.
+- `Clear finished` in the header removes every finished row at once. The arrow
+  next to it offers `Clear all finished`, `Clear completed` (successful rows,
+  retried ones included), `Clear failed` and `Clear canceled`, each with how many
+  rows it would remove. Running and queued rows are never cleared.
 
 On the desktop the dock is resizable: drag its top edge, or double-click the handle
 (or use the chevron at its right) to expand it and put it back. The second tab,

@@ -176,11 +176,36 @@ class JobsController extends Notifier<List<Job>> {
   }
 
   /// Drops every job that has reached a terminal state.
-  void clearFinished() {
+  void clearFinished() => clear(const {
+    JobStatus.success,
+    JobStatus.failed,
+    JobStatus.canceled,
+  });
+
+  /// Drops every job whose status is in [statuses]. Only terminal statuses are
+  /// honoured: a queued or running job is never cleared from here (it would
+  /// orphan its pending dispatch or its live rclone job), so passing one is a
+  /// no-op for it.
+  void clear(Set<JobStatus> statuses) {
     state = [
       for (final j in state)
-        if (j.isActive) j,
+        if (j.isActive || !statuses.contains(j.status)) j,
     ];
+  }
+
+  /// Resets the finished, retryable job [id] for another attempt in the SAME
+  /// row (see [Job.forRetry]) and returns the reset job, or null when the job
+  /// is gone or not retryable. Because the reset job is queued, a second Retry
+  /// click before it finishes is a no-op instead of a duplicate transfer.
+  Job? beginRetry(int id) {
+    final existing = _byId(id);
+    if (existing == null || !existing.canRetry) return null;
+    final reset = existing.forRetry();
+    state = [
+      for (final j in state)
+        if (j.id == id) reset else j,
+    ];
+    return reset;
   }
 
   /// Cancels a running or queued job: drops it from the pending queue, asks
@@ -229,13 +254,14 @@ class JobsController extends Notifier<List<Job>> {
       final jobid = job.jobid!;
 
       // Live byte counters / speed for this job's group. The group is keyed by
-      // the LOCAL job id — that is exactly the `_group` the transfer was
-      // dispatched with (`airclone/<job.id>`, see TransferService). It must NOT
-      // use the rclone `jobid`: local ids start at 0 and rclone jobids at 1, so
-      // an rclone-jobid group would never match and progress would read zero.
-      // (`job/status` below correctly takes the rclone jobid.)
+      // the LOCAL job id (plus the attempt number after a retry) — exactly the
+      // `_group` the transfer was dispatched with ([Job.statsGroup], see
+      // TransferService). It must NOT use the rclone `jobid`: local ids start
+      // at 0 and rclone jobids at 1, so an rclone-jobid group would never match
+      // and progress would read zero. (`job/status` below correctly takes the
+      // rclone jobid.)
       try {
-        final stats = await api.core.stats(group: 'airclone/${job.id}');
+        final stats = await api.core.stats(group: job.statsGroup);
         final bytes = _asInt(stats['bytes']);
         final speed = _asDouble(stats['speed']);
         final items = TransferItem.listFrom(stats['transferring']);
