@@ -144,6 +144,7 @@ Monthly, grouped, prefix `ci`. Actions are pinned by full SHA with a `# version`
 | `git worktree remove` fails: permission denied on build files | A Docker build left root-owned files | Check the path is the worktree, then `docker run --rm -v "$PWD/../Airclone-wt-<slug>":/w alpine find /w -mindepth 1 -delete`, then `git worktree prune`. Never with an empty or wrong path |
 | Push rejected over HTTPS for a workflow file | gh token lacks `workflow` scope | Push over SSH (step 3.6) |
 | GitHub secondary rate limit | Parallel or fast polling | One watcher, 90 s |
+| `CLA` run ends in `startup_failure` (0 s, "workflow file issue"); the required `Airclone CLA` status never posts, so a green PR is BLOCKED | GitHub blocks `pull_request_target` on public repos unless an Actions policy allows it (enforced from 2026-12-02; first hit 2026-12-06) | Check the repo policy exists: `gh api -H "X-GitHub-Api-Version: 2026-03-10" repos/GigaionLLC/Airclone/actions/policies`. It must list `CLA workflow: allow pull_request_target` (active, `workflow_path` = `.github/workflows/cla.yml` only, events `pull_request_target` + `issue_comment`; created 2026-12-08, id 26602). Missing: recreate it with that body via `POST` on the same path (repo admin). Then close and reopen the PR to rerun `CLA`. Never widen it to other workflows |
 | `check-workflows.py` fails on a comment | An empty `${{ }}` anywhere, comments included, breaks the file | Remove it |
 
 ## 8. When to ask the Opus advisor
