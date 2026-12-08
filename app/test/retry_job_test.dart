@@ -44,7 +44,8 @@ Future<void> _settle() =>
 const _a = Remote(name: 'a', type: 'local', fs: 'a:');
 const _b = Remote(name: 'b', type: 's3', fs: 'b:');
 
-Future<({ProviderContainer c, _FakeClient client, Job job})> _failedCopy() async {
+Future<({ProviderContainer c, _FakeClient client, Job job})>
+_failedCopy() async {
   final client = _FakeClient();
   final c = ProviderContainer(
     overrides: [

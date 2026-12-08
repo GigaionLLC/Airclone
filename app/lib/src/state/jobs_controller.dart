@@ -176,11 +176,8 @@ class JobsController extends Notifier<List<Job>> {
   }
 
   /// Drops every job that has reached a terminal state.
-  void clearFinished() => clear(const {
-    JobStatus.success,
-    JobStatus.failed,
-    JobStatus.canceled,
-  });
+  void clearFinished() =>
+      clear(const {JobStatus.success, JobStatus.failed, JobStatus.canceled});
 
   /// Drops every job whose status is in [statuses]. Only terminal statuses are
   /// honoured: a queued or running job is never cleared from here (it would

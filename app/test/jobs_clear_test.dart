@@ -69,7 +69,9 @@ void main() {
   group('JobsController.clear', () {
     ProviderContainer seeded() {
       final c = ProviderContainer(
-        overrides: [jobsControllerProvider.overrideWith(() => _FakeJobs(_mixed()))],
+        overrides: [
+          jobsControllerProvider.overrideWith(() => _FakeJobs(_mixed())),
+        ],
       );
       addTearDown(c.dispose);
       return c;
@@ -157,7 +159,9 @@ void main() {
           container: c,
           child: MaterialApp(
             theme: AppTheme.dark(),
-            home: const Scaffold(body: SizedBox(height: 400, child: JobsPanel())),
+            home: const Scaffold(
+              body: SizedBox(height: 400, child: JobsPanel()),
+            ),
           ),
         ),
       );
