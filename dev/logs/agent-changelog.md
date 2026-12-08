@@ -13,6 +13,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-08] - v1.1.0-rc1 prep (test build)
+
+**Agent:** Claude Code (Claude Opus 5.5)
+**Files Modified:** `app/pubspec.yaml` (1.1.0+169), `dev/releases/v1.1.0-rc1.md` (new), this changelog.
+**Database/API Changes:** None
+**Summary:** Jake asked for a beta he can test before anything reaches the stores. The tag `v1.1.0-rc1` builds every
+installer into a GitHub pre-release; `ship.yml` ships only final `vX.Y.Z` tags, so no store is touched and the app's
+update check (which reads releases/latest) does not offer it. Contents: same-row retry and the Clear drop-down (#79).
+The final `v1.1.0` reuses build 169 and still needs `dev/releases/v1.1.0.md` and the store notes.
+
 ## [2026-12-08] - CLA check unblocked: Actions policy for pull_request_target
 
 **Agent:** Claude Code (Claude Opus 5.5)
