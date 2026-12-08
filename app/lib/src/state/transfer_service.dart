@@ -114,42 +114,29 @@ class TransferService {
     }
   }
 
-  /// Re-runs a failed/canceled job by replaying its stored RC call as a fresh
-  /// job (new local id + `_group`). No-op if the job never reached dispatch.
+  /// Re-runs a failed/canceled job by replaying its stored RC call in the SAME
+  /// row: the job goes back to queued, keeps its id, and gets a fresh per-attempt
+  /// `_group` ([Job.statsGroup]). Reusing the row is the point: a retry that
+  /// works must not leave the old Failed line behind looking like it failed
+  /// again. No-op if the job never reached dispatch, or is already re-running.
   Future<void> retry(int jobId) async {
-    Job? old;
-    for (final j in _ref.read(jobsControllerProvider)) {
-      if (j.id == jobId) {
-        old = j;
-        break;
-      }
-    }
-    final method = old?.rcMethod;
-    final params = old?.rcParams;
-    if (old == null || method == null || params == null) return;
     final jobs = _ref.read(jobsControllerProvider.notifier);
-    final job = jobs.add(
-      type: old.type,
-      source: old.source,
-      dest: old.dest,
-      status: JobStatus.queued,
-    );
+    final job = jobs.beginRetry(jobId);
+    final method = job?.rcMethod;
+    final params = job?.rcParams;
+    if (job == null || method == null || params == null) return;
     final client = _ref.read(engineControllerProvider).client;
     if (client == null) {
       jobs.markDone(job.id, JobStatus.failed, error: 'Engine not ready');
       return;
     }
-    final fresh = {...params, '_group': 'airclone/${job.id}'};
+    final fresh = {...params, '_group': job.statsGroup};
     jobs.enqueue(
       job.id,
       () => _dispatchResolved(jobs, client, job.id, method, fresh),
     );
   }
 
-  /// Advanced Copy/Move/Sync of [srcPath] → [dstPath] driven by [options]
-  /// (skip rules, compare mode, include/exclude/filter, dry-run). Dispatches
-  /// `sync/copy|move|sync` with the assembled `_config`/`_filter` and tracks it
-  /// as a [Job].
   Future<void> transferAdvanced({
     required Remote srcRemote,
     required String srcPath,

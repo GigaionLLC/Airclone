@@ -13,6 +13,23 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-08] - Transfers: retry in the same row, Clear drop-down
+
+**Agent:** Claude Code (Claude Opus 5.5)
+**Files Modified:** `app/lib/src/rclone/models/job.dart`, `app/lib/src/state/jobs_controller.dart`,
+`app/lib/src/state/transfer_service.dart`, `app/lib/src/ui/jobs_panel.dart`, `app/test/retry_job_test.dart`,
+`app/test/jobs_clear_test.dart` (new), `docs/guide/transferring.md`, `docs/guide/troubleshooting.md`,
+`wiki/core/07-state-context.md`, this changelog.
+**Database/API Changes:** None
+**Summary:** Jake: after a failed transfer was retried, the old Failed line stayed in the Transfers list and users
+thought the retry had failed too. Retry now re-runs the same row (`JobsController.beginRetry`, `Job.forRetry`):
+it goes back to queued, keeps its id, counts `attempts`, keeps the earlier error in `previousError`, and its chip
+reads `Done (retried)` / `Failed (N tries)` with the earlier error on hover. Each attempt gets its own rclone stats
+group (`Job.statsGroup`, `airclone/<id>/<n>`; first attempts keep `airclone/<id>`), because rclone accumulates stats
+per group name. A queued/running row is not retryable, so a double click no longer starts two copies. The header's
+`Clear finished` gains a drop-down: Clear all finished / completed / failed / canceled, with counts; running and
+queued rows are never cleared (`JobsController.clear`).
+
 ## [2026-12-06] - v1.0.0 prep: out of beta
 
 **Agent:** Claude Code (Claude Opus 5.5)

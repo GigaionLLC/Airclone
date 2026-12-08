@@ -44,67 +44,120 @@ Future<void> _settle() =>
 const _a = Remote(name: 'a', type: 'local', fs: 'a:');
 const _b = Remote(name: 'b', type: 's3', fs: 'b:');
 
-void main() {
-  test(
-    'retry replays the exact RC call as a new job, original untouched',
-    () async {
-      final client = _FakeClient();
-      final c = ProviderContainer(
-        overrides: [
-          engineControllerProvider.overrideWith(() => _FakeEngine(client)),
-        ],
-      );
-      addTearDown(c.dispose);
-
-      final svc = c.read(transferServiceProvider);
-      await svc.transfer(
+Future<({ProviderContainer c, _FakeClient client, Job job})>
+_failedCopy() async {
+  final client = _FakeClient();
+  final c = ProviderContainer(
+    overrides: [
+      engineControllerProvider.overrideWith(() => _FakeEngine(client)),
+    ],
+  );
+  await c
+      .read(transferServiceProvider)
+      .transfer(
         srcRemote: _a,
         srcPath: 'f.txt',
         dstRemote: _b,
         dstPath: 'f.txt',
         type: JobType.copy,
       );
+  await _settle();
+  final job = c.read(jobsControllerProvider).single;
+  // Force it to a failed terminal state (as the poller would on RC failure).
+  c
+      .read(jobsControllerProvider.notifier)
+      .markDone(job.id, JobStatus.failed, error: 'HTTP 403 rate limited');
+  return (c: c, client: client, job: job);
+}
+
+int _copyCalls(_FakeClient client) =>
+    client.calls.where((x) => x.method == 'operations/copyfile').length;
+
+void main() {
+  test(
+    'retry replays the exact RC call in the SAME row, not a new one',
+    () async {
+      final (:c, :client, :job) = await _failedCopy();
+      addTearDown(c.dispose);
+      expect(c.read(jobsControllerProvider).single.canRetry, isTrue);
+      final before = _copyCalls(client);
+
+      await c.read(transferServiceProvider).retry(job.id);
       await _settle();
 
-      final jobs = c.read(jobsControllerProvider);
-      expect(jobs.length, 1);
-      final original = jobs.first;
-      // Force it to a failed terminal state (as the poller would on RC failure).
-      c
-          .read(jobsControllerProvider.notifier)
-          .markDone(original.id, JobStatus.failed);
-      expect(c.read(jobsControllerProvider).first.canRetry, isTrue);
-
-      final copyCallsBefore = client.calls
-          .where((x) => x.method == 'operations/copyfile')
-          .length;
-
-      await svc.retry(original.id);
-      await _settle();
-
-      // A new job exists; the original failed job is still present + failed.
+      // Still one row: the failed line was turned back on, not duplicated.
       final after = c.read(jobsControllerProvider);
-      expect(after.length, 2);
-      expect(
-        after.firstWhere((j) => j.id == original.id).status,
-        JobStatus.failed,
-      );
+      expect(after.length, 1);
+      final row = after.single;
+      expect(row.id, job.id);
+      expect(row.status, JobStatus.running);
+      expect(row.attempts, 2);
+      expect(row.error, isNull);
+      expect(row.previousError, 'HTTP 403 rate limited');
+      expect(row.jobid, 42);
 
       // The retry re-dispatched the SAME copyfile call (one more than before).
-      final copyCalls = client.calls
-          .where((x) => x.method == 'operations/copyfile')
-          .toList();
-      expect(copyCalls.length, copyCallsBefore + 1);
-      // Same src/dst, only the _group is refreshed to the new job.
-      final last = copyCalls.last.params!;
+      expect(_copyCalls(client), before + 1);
+      final last = client.calls
+          .lastWhere((x) => x.method == 'operations/copyfile')
+          .params!;
       expect(last['srcFs'], 'a:');
       expect(last['srcRemote'], 'f.txt');
       expect(last['dstFs'], 'b:');
       expect(last['dstRemote'], 'f.txt');
-      final newJob = after.firstWhere((j) => j.id != original.id);
-      expect(last['_group'], 'airclone/${newJob.id}');
+      // A fresh per-attempt group: rclone accumulates stats per group name, so
+      // reusing `airclone/<id>` would start the retry at the old byte count.
+      expect(last['_group'], 'airclone/${job.id}/2');
+      expect(row.statsGroup, 'airclone/${job.id}/2');
     },
   );
+
+  test('a retry that succeeds leaves no failed row behind', () async {
+    final (:c, client: _, :job) = await _failedCopy();
+    addTearDown(c.dispose);
+    await c.read(transferServiceProvider).retry(job.id);
+    await _settle();
+    c.read(jobsControllerProvider.notifier).markDone(job.id, JobStatus.success);
+
+    final rows = c.read(jobsControllerProvider);
+    expect(rows.where((j) => j.status == JobStatus.failed), isEmpty);
+    expect(rows.single.status, JobStatus.success);
+    expect(rows.single.wasRetried, isTrue);
+  });
+
+  test('a second Retry click while re-running is a no-op', () async {
+    final (:c, :client, :job) = await _failedCopy();
+    addTearDown(c.dispose);
+    final svc = c.read(transferServiceProvider);
+    final before = _copyCalls(client);
+
+    await svc.retry(job.id);
+    await svc.retry(job.id);
+    await _settle();
+
+    expect(_copyCalls(client), before + 1);
+    expect(c.read(jobsControllerProvider).single.attempts, 2);
+  });
+
+  test('a retry that fails again counts its attempts', () async {
+    final (:c, client: _, :job) = await _failedCopy();
+    addTearDown(c.dispose);
+    final svc = c.read(transferServiceProvider);
+    final jobs = c.read(jobsControllerProvider.notifier);
+
+    await svc.retry(job.id);
+    await _settle();
+    jobs.markDone(job.id, JobStatus.failed, error: 'HTTP 500');
+    await svc.retry(job.id);
+    await _settle();
+    jobs.markDone(job.id, JobStatus.failed, error: 'HTTP 502');
+
+    final row = c.read(jobsControllerProvider).single;
+    expect(row.attempts, 3);
+    expect(row.error, 'HTTP 502');
+    expect(row.previousError, 'HTTP 500');
+    expect(row.statsGroup, 'airclone/${job.id}/3');
+  });
 
   test(
     'retry is a no-op for a job that never dispatched (no rcMethod)',

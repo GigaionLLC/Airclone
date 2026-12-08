@@ -33,6 +33,8 @@ class Job {
     this.rcParams,
     this.transferring = const [],
     this.work = 0,
+    this.attempts = 1,
+    this.previousError,
   });
 
   /// Local, app-assigned id (stable for the life of the job).
@@ -81,6 +83,26 @@ class Job {
   /// large tree that is already up to date moves no bytes for a long time and
   /// is still working.
   final int work;
+
+  /// How many times this row has been dispatched. `1` for a first run; a Retry
+  /// re-runs the SAME row (it does not add a new one) and bumps this, so a
+  /// transfer that failed and then worked reads "Done (retried)" instead of
+  /// leaving a stale Failed line behind.
+  final int attempts;
+
+  /// The error of the attempt before this one, kept after a retry so the row
+  /// can still say why the earlier run failed. Null on a first run.
+  final String? previousError;
+
+  /// Whether this row has been retried at least once.
+  bool get wasRetried => attempts > 1;
+
+  /// The rclone stats `_group` for the CURRENT attempt. The first attempt keeps
+  /// the historical `airclone/<id>`; each retry gets its own group, because
+  /// rclone accumulates stats per group name and a reused group would start the
+  /// retry at the failed run's byte count.
+  String get statsGroup =>
+      attempts <= 1 ? 'airclone/$id' : 'airclone/$id/$attempts';
 
   /// Whether this job can be re-run (it reached dispatch, then terminated).
   bool get canRetry =>
@@ -134,6 +156,8 @@ class Job {
     Map<String, dynamic>? rcParams,
     List<TransferItem>? transferring,
     int? work,
+    int? attempts,
+    String? previousError,
   }) => Job(
     id: id,
     type: type ?? this.type,
@@ -149,5 +173,22 @@ class Job {
     rcParams: rcParams ?? this.rcParams,
     transferring: transferring ?? this.transferring,
     work: work ?? this.work,
+    attempts: attempts ?? this.attempts,
+    previousError: previousError ?? this.previousError,
+  );
+
+  /// This job reset for another attempt: queued, progress and error cleared,
+  /// the rclone [jobid] dropped, the stored RC call kept for the replay, and
+  /// the error that ended this attempt carried into [previousError].
+  Job forRetry() => Job(
+    id: id,
+    type: type,
+    source: source,
+    dest: dest,
+    status: JobStatus.queued,
+    rcMethod: rcMethod,
+    rcParams: rcParams,
+    attempts: attempts + 1,
+    previousError: error ?? previousError,
   );
 }

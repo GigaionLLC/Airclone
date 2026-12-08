@@ -98,7 +98,7 @@ Paths are relative to `app/lib/src/`. Line numbers are the declaration site at t
 
 | Provider | File | Kind → state | Owns / mutated by |
 | :--- | :--- | :--- | :--- |
-| `jobsControllerProvider` | [state/jobs_controller.dart:280](../../app/lib/src/state/jobs_controller.dart) | `NotifierProvider<JobsController, List<Job>>` | The **one 1 Hz job poller** + the transfer concurrency queue. `add`, `enqueue`, `update`, `markDone`, `remove`, `clearFinished`, `stop`, `pumpQueue`, `registerCancel`/`unregisterCancel`. |
+| `jobsControllerProvider` | [state/jobs_controller.dart:280](../../app/lib/src/state/jobs_controller.dart) | `NotifierProvider<JobsController, List<Job>>` | The **one 1 Hz job poller** + the transfer concurrency queue. `add`, `enqueue`, `update`, `markDone`, `remove`, `clearFinished`, `clear(statuses)`, `beginRetry` (retry re-runs the same row, per-attempt stats group `Job.statsGroup`), `stop`, `pumpQueue`, `registerCancel`/`unregisterCancel`. |
 | `queuePausedProvider` | [state/jobs_controller.dart:298](../../app/lib/src/state/jobs_controller.dart) | `NotifierProvider<QueuePaused, bool>` | Session only — deliberately **not** persisted (a paused queue surviving a restart is a trap). `toggle()`. |
 | `transferConcurrencyProvider` | [state/jobs_controller.dart:336](../../app/lib/src/state/jobs_controller.dart) | `NotifierProvider<TransferConcurrency, int>` | `0` = unlimited. Persisted; `set()` re-pumps the queue. |
 | `statsProvider` | [state/stats_controller.dart:83](../../app/lib/src/state/stats_controller.dart) | `NotifierProvider<StatsController, CoreStats>` | 1 Hz `core/stats`; keeps the last good snapshot on any failure. |

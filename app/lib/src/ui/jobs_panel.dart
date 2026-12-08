@@ -39,7 +39,7 @@ class JobsPanel extends ConsumerWidget {
 
     final running = jobs.where((j) => j.isRunning).length;
     final queued = jobs.where((j) => j.isQueued).length;
-    final finished = jobs.where((j) => j.isFinished).length;
+    final counts = FinishedCounts.of(jobs);
 
     return Container(
       decoration: BoxDecoration(
@@ -49,7 +49,7 @@ class JobsPanel extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _Header(running: running, queued: queued, finished: finished),
+          _Header(running: running, queued: queued, finished: counts),
           Divider(height: 1, color: colors.border),
           Expanded(
             child: jobs.isEmpty
@@ -73,7 +73,56 @@ class JobsPanel extends ConsumerWidget {
   }
 }
 
-/// Title, counts, and the "Clear finished" action.
+/// How many finished rows the Transfers list holds, per terminal status.
+/// Drives the header's "N done" count and the Clear menu's per-item counts.
+class FinishedCounts {
+  const FinishedCounts({
+    required this.completed,
+    required this.failed,
+    required this.canceled,
+  });
+
+  factory FinishedCounts.of(List<Job> jobs) => FinishedCounts(
+    completed: jobs.where((j) => j.status == JobStatus.success).length,
+    failed: jobs.where((j) => j.status == JobStatus.failed).length,
+    canceled: jobs.where((j) => j.status == JobStatus.canceled).length,
+  );
+
+  final int completed;
+  final int failed;
+  final int canceled;
+
+  int get total => completed + failed + canceled;
+}
+
+/// The choices behind the Clear button's drop-down arrow. Each one names the
+/// terminal statuses it removes; running and queued rows are never cleared.
+enum ClearChoice {
+  allFinished('Clear all finished', {
+    JobStatus.success,
+    JobStatus.failed,
+    JobStatus.canceled,
+  }),
+  completed('Clear completed', {JobStatus.success}),
+  failed('Clear failed', {JobStatus.failed}),
+  canceled('Clear canceled', {JobStatus.canceled});
+
+  const ClearChoice(this.label, this.statuses);
+
+  final String label;
+  final Set<JobStatus> statuses;
+
+  /// How many rows this choice would clear.
+  int countIn(FinishedCounts c) => switch (this) {
+    ClearChoice.allFinished => c.total,
+    ClearChoice.completed => c.completed,
+    ClearChoice.failed => c.failed,
+    ClearChoice.canceled => c.canceled,
+  };
+}
+
+/// Title, counts, and the Clear action (a button plus a drop-down of
+/// narrower clears).
 class _Header extends ConsumerWidget {
   const _Header({
     required this.running,
@@ -83,17 +132,17 @@ class _Header extends ConsumerWidget {
 
   final int running;
   final int queued;
-  final int finished;
+  final FinishedCounts finished;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = AircloneTheme.of(context);
-    final hasFinished = finished > 0;
+    final hasFinished = finished.total > 0;
     final paused = ref.watch(queuePausedProvider);
     final counts = [
       '$running active',
       if (queued > 0) '$queued queued${paused ? ' (paused)' : ''}',
-      '$finished done',
+      '${finished.total} done',
     ].join(' · ');
 
     // Vertically compact ON PURPOSE: this header plus the dock's tab strip is
@@ -145,6 +194,37 @@ class _Header extends ConsumerWidget {
               ),
             ),
             child: const Text('Clear finished'),
+          ),
+          PopupMenuButton<ClearChoice>(
+            key: const ValueKey('jobs-clear-menu'),
+            tooltip: 'More clear options',
+            enabled: hasFinished,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 180),
+            onSelected: (choice) => ref
+                .read(jobsControllerProvider.notifier)
+                .clear(choice.statuses),
+            itemBuilder: (_) => [
+              for (final choice in ClearChoice.values)
+                PopupMenuItem<ClearChoice>(
+                  value: choice,
+                  enabled: choice.countIn(finished) > 0,
+                  height: 32,
+                  child: Text(
+                    '${choice.label} (${choice.countIn(finished)})',
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ),
+            ],
+            child: SizedBox(
+              width: 24,
+              height: 28,
+              child: Icon(
+                Icons.arrow_drop_down,
+                size: 18,
+                color: hasFinished ? colors.primary : colors.textFaint,
+              ),
+            ),
           ),
         ],
       ),
@@ -345,7 +425,7 @@ class _JobRowState extends ConsumerState<_JobRow> {
             ),
           ),
           const SizedBox(width: Space.x3),
-          _StatusChip(status: job.status, colors: colors),
+          _StatusChip(job: job, colors: colors),
           const SizedBox(width: Space.x1),
           if (job.isActive)
             SizedBox(
@@ -439,28 +519,51 @@ class _TypeLabel extends StatelessWidget {
   };
 }
 
-/// Colored status chip reflecting the [JobStatus].
-class _StatusChip extends StatelessWidget {
-  const _StatusChip({required this.status, required this.colors});
+/// The status chip's text for [job]. A retried row says so, so a transfer
+/// that failed and then worked reads as a success, not as a second failure.
+String statusChipLabel(Job job) {
+  final retried = job.wasRetried;
+  return switch (job.status) {
+    JobStatus.queued => retried ? 'Retry queued' : 'Queued',
+    JobStatus.running => retried ? 'Retrying' : 'Running',
+    JobStatus.success => retried ? 'Done (retried)' : 'Done',
+    JobStatus.failed => retried ? 'Failed (${job.attempts} tries)' : 'Failed',
+    JobStatus.canceled => 'Canceled',
+  };
+}
 
-  final JobStatus status;
+/// The status chip's hover text, or null for a first-attempt row. Names the
+/// attempt and why the one before it failed.
+String? statusChipTooltip(Job job) {
+  if (!job.wasRetried) return null;
+  final earlier = job.previousError;
+  final attempt = 'Attempt ${job.attempts}.';
+  return earlier == null
+      ? '$attempt The earlier attempt did not finish.'
+      : '$attempt The earlier attempt failed: $earlier';
+}
+
+/// Colored status chip reflecting the job's [JobStatus] (and whether it has
+/// been retried).
+class _StatusChip extends StatelessWidget {
+  const _StatusChip({required this.job, required this.colors});
+
+  final Job job;
   final AircloneColors colors;
 
   @override
   Widget build(BuildContext context) {
-    final (label, fg, bg) = switch (status) {
-      JobStatus.queued => ('Queued', colors.textMuted, colors.surfaceSunken),
-      JobStatus.running => ('Running', colors.info, colors.surfaceSunken),
-      JobStatus.success => ('Done', colors.success, colors.successBg),
-      JobStatus.failed => ('Failed', colors.error, colors.errorBg),
-      JobStatus.canceled => (
-        'Canceled',
-        colors.textMuted,
-        colors.surfaceSunken,
-      ),
+    final label = statusChipLabel(job);
+    final (fg, bg) = switch (job.status) {
+      JobStatus.queued => (colors.textMuted, colors.surfaceSunken),
+      JobStatus.running => (colors.info, colors.surfaceSunken),
+      JobStatus.success => (colors.success, colors.successBg),
+      JobStatus.failed => (colors.error, colors.errorBg),
+      JobStatus.canceled => (colors.textMuted, colors.surfaceSunken),
     };
 
-    return Container(
+    final tip = statusChipTooltip(job);
+    final chip = Container(
       padding: const EdgeInsets.symmetric(
         horizontal: Space.x2,
         vertical: Space.x1,
@@ -474,5 +577,6 @@ class _StatusChip extends StatelessWidget {
         style: TextStyle(color: fg, fontSize: 11, fontWeight: FontWeight.w500),
       ),
     );
+    return tip == null ? chip : Tooltip(message: tip, child: chip);
   }
 }

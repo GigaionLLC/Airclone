@@ -481,7 +481,8 @@ daily schedule. A transfer that looks stuck may simply be slow.
 local folders on the device will not list.
 
 A failed transfer keeps a `Retry` button on its row in the transfers list, and
-the row carries rclone's own error text. More on running transfers in
+the row carries rclone's own error text. Retry re-runs it in the same row; if it
+works the row reads `Done (retried)`, so the old failure is not left behind. More on running transfers in
 [transferring](transferring.md).
 
 ---
