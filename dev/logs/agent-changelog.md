@@ -13,6 +13,17 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-08] - CLA check unblocked: Actions policy for pull_request_target
+
+**Agent:** Claude Code (Claude Opus 5.5)
+**Files Modified:** `dev/coordinator-playbook.md` (known trap), this changelog. Repo setting: Actions policy id 26602.
+**Database/API Changes:** None
+**Summary:** Every `CLA` run since 2026-12-06 ended in `startup_failure`: GitHub now blocks `pull_request_target` on
+public repos unless an Actions policy allows it, so the required `Airclone CLA` status never posted and PRs could not
+merge. Jake: "You fix it". Created a repo Actions policy, active, scoped to `.github/workflows/cla.yml` only, allowing
+`pull_request_target` and `issue_comment`. Safe because `cla.yml` checks out only the base branch's `tool/` and never
+runs pull-request code. Verified: PR #79's CLA run succeeded and #79 merged.
+
 ## [2026-12-08] - Transfers: retry in the same row, Clear drop-down
 
 **Agent:** Claude Code (Claude Opus 5.5)
