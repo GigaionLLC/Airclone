@@ -62,6 +62,13 @@ class _FakeJobs extends JobsController {
   List<Job> build() => _jobs;
 }
 
+/// Lets a popup menu open or close. Not `pumpAndSettle`: a running row with an
+/// unknown total shows an indeterminate progress bar that never settles.
+Future<void> _openOrClose(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 500));
+}
+
 Set<int> _ids(ProviderContainer c) =>
     c.read(jobsControllerProvider).map((j) => j.id).toSet();
 
@@ -175,7 +182,7 @@ void main() {
       final c = await pumpPanel(tester, _mixed());
 
       await tester.tap(find.byKey(const ValueKey('jobs-clear-menu')));
-      await tester.pumpAndSettle();
+      await _openOrClose(tester);
 
       expect(find.text('Clear all finished (4)'), findsOneWidget);
       expect(find.text('Clear completed (2)'), findsOneWidget);
@@ -183,7 +190,7 @@ void main() {
       expect(find.text('Clear canceled (1)'), findsOneWidget);
 
       await tester.tap(find.text('Clear failed (1)'));
-      await tester.pumpAndSettle();
+      await _openOrClose(tester);
       expect(_ids(c), {1, 2, 3, 5, 6});
       expect(tester.takeException(), isNull);
     });
@@ -195,9 +202,9 @@ void main() {
       ]);
 
       await tester.tap(find.byKey(const ValueKey('jobs-clear-menu')));
-      await tester.pumpAndSettle();
+      await _openOrClose(tester);
       await tester.tap(find.text('Clear failed (0)'));
-      await tester.pumpAndSettle();
+      await _openOrClose(tester);
 
       expect(_ids(c), {1, 3});
     });
