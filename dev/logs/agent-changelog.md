@@ -13,6 +13,18 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-10] - rclone v1.76.0 -> v1.76.1, v1.1.0-rc2 notes
+
+**Agent:** Claude Code (Claude Opus 5.5)
+**Files Modified:** the five rclone pins, the reasoning comment in `.github/workflows/release.yml`,
+`app/test/fixtures/config_flows/*`, `dev/google-shared-client-id.md`, `dev/releases/v1.1.0-rc2.md` (new), this changelog.
+**Database/API Changes:** None
+**Summary:** Jake asked for a pre-release with the new rclone to test on Windows. Bump done by
+`dev/rclone-bump-playbook.md`: SHA256 OK; changelog read (security release); console commands and rc/list unchanged
+(no denylist or allowlist change); live rcd probes old vs new (the one new refusal, `--rc-serve` inline remotes with
+options, does not reach Airclone's object URLs); fixtures re-captured (old binary reproduced them first); host-command
+audit clean. Google forum: the shared client_id stays but is heavily rate limited from 2027-04-01.
+
 ## [2026-12-08] - v1.1.0-rc1 prep (test build)
 
 **Agent:** Claude Code (Claude Opus 5.5)

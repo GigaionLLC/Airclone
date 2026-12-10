@@ -1,7 +1,12 @@
 # Google Drive / Photos: rclone's shared client_id is being retired
 
 **Watch this thread:** [rclone forum — "Google Drive and Google Photos users - ACTION REQUIRED"](https://forum.rclone.org/t/google-drive-and-google-photos-users-action-required/54005)
-(announcement by ncw, 2026-07-06; last checked 2026-11-06, 27 posts).
+(announcement by ncw, 2026-07-06; last checked 2026-12-10, 29 posts).
+
+**2026-12-10 recheck (post #28, ncw, 2026-11-26): Google's final plan.** The built-in client_id is **not** retired
+and rclone stays on Google's "Standard" billing (no charges), but the id is far over quota and will be **heavily rate
+limited from 2027-04-01**. Upstream's advice is unchanged: make your own client_id. Airclone users on the shared id
+will see Google Drive / Photos slow down or fail from that date; told Jake 2026-12-10.
 
 ## What upstream said
 
