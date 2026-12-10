@@ -285,14 +285,24 @@ void main() {
       );
       // NOT the `Setting rc_pass="..."` line: rclone prints that on Windows
       // and not on Linux, so asserting it made this a platform check. The
-      // environment variable's own value appears on both.
-      expect(all, contains('RCLONE_RC_PASS="<redacted>"'));
+      // environment variable's line appears on both. Up to 1.76.0 rclone
+      // printed the value (`RCLONE_RC_PASS="<value>"`) and our redaction
+      // replaced it; from 1.76.1 ("fs: Fix secrets appearing in the debug
+      // log") rclone masks it itself as `RCLONE_RC_PASS=XXX`. Either form
+      // proves the line was reached and hidden.
+      expect(
+        all,
+        anyOf(
+          contains('RCLONE_RC_PASS="<redacted>"'),
+          contains('RCLONE_RC_PASS=XXX'),
+        ),
+      );
       // And the token itself is nowhere: _randomToken is 24 random bytes as
       // base64url, so anything that long in a password position is the real
       // one having walked straight through.
       expect(
         RegExp(
-          r'(rc_pass="|--pass |--rc-pass |RCLONE_RC_PASS=")[A-Za-z0-9_-]{12,}',
+          r'(rc_pass="|--pass |--rc-pass |RCLONE_RC_PASS="?)[A-Za-z0-9_-]{12,}',
         ).hasMatch(all),
         isFalse,
         reason: 'an un-redacted rc password reached the output',
