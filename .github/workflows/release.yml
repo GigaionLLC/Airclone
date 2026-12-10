@@ -62,6 +62,35 @@ env:
   # Store MSIX (windows job), built into librclone, and built as the Android
   # jniLib (android job). Keep in sync with dev/android/build-rclone.ps1 +
   # dev/desktop/build-librclone.sh — ci.yml greps this line and enforces it.
+  # v1.76.1 (2026-12-09). A SECURITY release (go1.27.4 + go1.27.5 CVEs; local
+  # `--links` symlink escapes on Move/DirMove/reads/writes; config values with
+  # newlines injecting keys; rc cross-origin POSTs and DNS rebinding refused;
+  # rc unauthenticated filter-option file reads; rc per-call options leaking
+  # into the global options; pkg/sftp GHSA-2cq8-f6vp-3rjq). Also ours: archive
+  # stats double counting, tokens shown by `config redacted`, secrets in the
+  # debug log, `lib/rest` ranged downloads without Content-Range.
+  # ONE CHANGE TO WATCH: `--rc-serve` URLs now refuse inline remotes WITH
+  # options (`[:local,copy_links=true:/p]`, `[name,opt=v:]`) - 403, auth or
+  # not. Airclone's object URLs use Remote.fs (`name:` or a bare path), never
+  # the `copy_links` listing form (Remote.listFs), so previews, thumbnails and
+  # the Web UI object route are unaffected; checked live below.
+  # Verified against the v1.76.1 binary (SHA256 checked against upstream
+  # SHA256SUMS), side by side with v1.76.0, rcd with --rc-user and
+  # RCLONE_RC_PASS: `--rc-serve` Range on a bare path 206 with the right bytes
+  # and Content-Range, past EOF 416, wrong password 401, `name:` 200, the
+  # option forms 403 (200 on 1.76.0); an odd Host and a cross-origin POST WITH
+  # auth still 200 (the new refusals apply only without auth or to browsers;
+  # our Dart clients send no Origin and the Web UI rebuilds engine requests
+  # with only auth and Range); multipart operations/uploadfile 200;
+  # config/create without `parameters` still 400; `_async` + job/status keys
+  # and core/stats groups unchanged; the command list, rc/list (97 calls) and
+  # the vfs options are identical; the config flows replay unchanged (fixture
+  # diff: ftp `trust_pasv_ip`, iclouddrive hidden `_auth_session`, s3
+  # `ibm_api_key` and `headers` now Sensitive).
+  # Host-command audit for the Web UI guards: no new exec.Command, no new
+  # `*_command` option; cmd/mountlib/rc.go and vfs/vfscommon/options.go are
+  # identical between the tags. secureRcloneVersion stays 1.75.1.
+  # What follows is the reasoning for v1.76.0, still in force:
   # v1.76.0 (2026-11-06). A SECURITY release again (go1.27.3, x/net and brotli
   # CVEs; HTTPS to HTTP redirects refused unless --allow-https-downgrade, with
   # the matching credential leaks fixed in netstorage, seafile, swift and
@@ -130,7 +159,7 @@ env:
   # cost a Store certification cycle — see AddRemoteController.answer); and the
   # v0.7.2 mount options still reshape — every one read back off vfs/stats
   # unchanged, which matters because 1.75.1 touched the VFS heavily.
-  RCLONE_VERSION: v1.76.0
+  RCLONE_VERSION: v1.76.1
 
 # ── The Flutter version is PINNED everywhere below. Bump it deliberately. ─────
 # `channel: stable` is a moving target. On 2026-08-15 it moved to 3.47.0 in the
