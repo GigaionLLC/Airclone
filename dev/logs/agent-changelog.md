@@ -13,6 +13,15 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-14] - v1.1.0 release notes and store notes
+
+**Agent:** Claude Code (Claude Opus 5.5)
+**Files Modified:** `dev/releases/v1.1.0.md` (new), `docs/store/store-release-notes.txt`, this changelog.
+**Database/API Changes:** None
+**Summary:** Jake asked to release 1.1.0 and submit it to the stores after testing rc2. Same code as v1.1.0-rc2
+(pubspec 1.1.0+169, build 169 unused on every store); the tag goes on the merge commit of this PR and `ship.yml`
+takes it to GitHub Latest, Google Play, the Microsoft Store and the App Store.
+
 ## [2026-12-10] - rclone v1.76.0 -> v1.76.1, v1.1.0-rc2 notes
 
 **Agent:** Claude Code (Claude Opus 5.5)
