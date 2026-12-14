@@ -135,7 +135,13 @@ jobs:
           [ -n "$expected" ] || { echo "::error::no checksum for $zip in SHA256SUMS"; exit 1; }
           actual="$(${{ matrix.sha }} "$work/$zip" | awk '{print $1}')"
           [ "$actual" = "$expected" ] || { echo "::error::rclone checksum mismatch (expected $expected, got $actual)"; exit 1; }
-          unzip -q "$work/$zip" -d "$work/extract"
+          # The windows-latest image dropped `unzip` from Git Bash (2026-12-14,
+          # exit 127), so fall back to 7-Zip, which that image still ships.
+          if command -v unzip >/dev/null; then
+            unzip -q "$work/$zip" -d "$work/extract"
+          else
+            7z x -y -bd -o"$work/extract" "$work/$zip" >/dev/null
+          fi
           dir="$work/extract/rclone-${ver}-${{ matrix.triple }}"
           bin="$dir/rclone"
           [ -f "$bin" ] || bin="$dir/rclone.exe"
