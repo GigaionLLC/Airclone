@@ -1,3 +1,3 @@
-Airclone 1.0: out of beta and stable. Nothing changes in how the app works; this is the same app as 0.31.2 with the rclone 1.76.0 engine. From now on, version numbers follow semantic versioning.
+Airclone 1.1: retrying a failed transfer now re-runs it in the same row, ending as "Done (retried)" or "Failed (N tries)". New Clear menu on the Transfers list: clear completed, failed or canceled transfers. Engine updated to rclone 1.76.1, a security release.
 
 Full release notes: https://github.com/GigaionLLC/Airclone/releases
