@@ -238,6 +238,13 @@ void main() {
     view.retry('A');
     await tester.pump(_s);
     expect(view.state.openFolder, 'A/A1');
+    view.refresh();
+    await tester.pump(_s);
+    expect(view.state.openFolder, 'A/A1');
+    // Left has no row to go to there, so it goes to the folder itself.
+    view.leave();
+    expect(view.state.openFolder, 'A');
+    expect(view.state.selection.isEmpty, isTrue);
   });
 
   lists('an error stays in its column and can be tried again', (tester) async {
@@ -428,6 +435,22 @@ void main() {
     view.click('B');
     await tester.pump(_s * 5);
     expect(view.state.listings['B']!.hiddenNames, 0);
+  });
+
+  lists('a change while a folder is being listed lists it once more', (
+    tester,
+  ) async {
+    final view = await opened(tester);
+    engine.takes = (_) => _s;
+    view.click('A');
+    await tester.pump(const Duration(milliseconds: 500));
+    view.reload(['A']);
+    await tester.pump(_s);
+    expect(view.state.rowsIn('A'), hasLength(2));
+    expect(view.state.knownNamesIn('A'), isNull);
+    await tester.pump(_s * 2);
+    expect(engine.listed, ['A', 'A']);
+    expect(view.state.knownNamesIn('A'), hasLength(2));
   });
 
   lists('changes that keep coming do not keep a folder from landing', (
