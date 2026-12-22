@@ -94,7 +94,9 @@ abstract final class ThumbnailCommands {
     label: (_) => 'Load missing thumbnails',
     icon: (_) => Icons.refresh,
     applies: _on,
-    run: (s) => s.ref.read(thumbnailReloadProvider.notifier).reload(),
+    run: (s) => s.ref
+        .read(thumbnailReloadProvider.notifier)
+        .reload(place: thumbPlaceOf(_where(s)!)),
   );
 
   static final makeAgain = AppCommand(
@@ -103,7 +105,9 @@ abstract final class ThumbnailCommands {
     detail: (_) => 'Those on screen, from the files themselves',
     icon: (_) => Icons.auto_fix_high_outlined,
     applies: _on,
-    run: (s) => s.ref.read(thumbnailReloadProvider.notifier).rebuild(),
+    run: (s) => s.ref
+        .read(thumbnailReloadProvider.notifier)
+        .rebuild(place: thumbPlaceOf(_where(s)!)),
   );
 
   /// The switch for everything, the same one as in Settings.

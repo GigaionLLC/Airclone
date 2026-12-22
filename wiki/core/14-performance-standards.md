@@ -103,7 +103,7 @@ there:
 - **What it says, in order:** the place or everything is off; a kind this device cannot decode; an
   online-only placeholder nobody asked for (§1.1); an image over 128 MiB. Then, only for a remote and
   unless the user asked for this very file: size unknown; over 10 MB; and on mobile data over 1 MB or
-  any video. Videos are not size-gated, because a keyframe is streamed. What is stored already is shown whatever
+  any video (`MobileData.check` makes every caller wait for the phone's answer). Videos are not size-gated, because a keyframe is streamed. What is stored already is shown whatever
   the rule says, unless thumbnails are off.
 - **Kinds:** HEIC, AVIF and TIFF depend on the system and what is installed on it, so `DecodableKinds`
   tries a tiny built-in sample of each once per start. Never a list per platform: that was wrong on
@@ -310,6 +310,9 @@ How many run at once is set in [thumbnail_queue.dart](../../app/lib/src/state/th
   remote can be up to 15 minutes behind, and longer if the tile stays on screen, because the age is
   looked at when a tile appears.
 - **"Nothing to draw" is cached too.** Most folders hold no images. A failed listing is not cached.
+- **Mobile data is no answer.** Which image a cover is made from does not depend on the network. One that may not
+  be downloaded now leaves the stored cover as it is, and the folder is not listed again until the
+  phone is back on Wi-Fi.
 - **Off on remotes by default.** A screen of 66 albums used to list 88 folders and download 352 photos.
   `ThumbnailPrefs.showsFolderPictures` decides, and is asked again before the listing.
 - **The choices come before the network.** They load a moment after startup, so anything about to use

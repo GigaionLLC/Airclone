@@ -572,7 +572,10 @@ class BrowserPane extends ConsumerWidget {
     // spinner is up (nothing to pull yet; a refresh over content stays wrapped so
     // its inline spinner shows).
     final body = isTouchPrimary && (inResults || !initialLoad)
-        ? RefreshIndicator(onRefresh: ctrl.refresh, child: content)
+        ? RefreshIndicator(
+            onRefresh: () => refreshPane(ref, index),
+            child: content,
+          )
         : content;
     // The search line shows while the search is engaged in any way; the
     // "Search subfolders for ..." row while This folder has a query.
@@ -878,7 +881,7 @@ class BrowserPane extends ConsumerWidget {
       case EmptyMenuAction.newFolder:
         if (context.mounted) await createFolderIn(context, ref, index);
       case EmptyMenuAction.refresh:
-        await ctrl.refresh();
+        await refreshPane(ref, index);
       case EmptyMenuAction.selectAll:
         ctrl.selectAll();
     }

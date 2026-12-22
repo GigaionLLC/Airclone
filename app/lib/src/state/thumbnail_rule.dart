@@ -216,13 +216,22 @@ class MobileData extends Notifier<bool> {
   @override
   bool build() => false;
 
-  Future<void> check() async {
-    if (_age.isRunning && _age.elapsed < _believedFor) return;
+  @visibleForTesting
+  Future<bool> ask() => androidOnMobileData();
+
+  Future<void> _asked = Future.value();
+
+  /// Completes once [state] is the answer. A whole screen of tiles asks at the
+  /// same time, and all of them have to wait for it.
+  Future<void> check() {
+    if (_age.isRunning && _age.elapsed < _believedFor) return _asked;
     _age
       ..reset()
       ..start();
-    final now = await androidOnMobileData();
-    if (now != state) state = now;
+    return _asked = () async {
+      final now = await ask();
+      if (now != state) state = now;
+    }();
   }
 }
 

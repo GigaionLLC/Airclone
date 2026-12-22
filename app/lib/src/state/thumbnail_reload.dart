@@ -17,6 +17,7 @@ class ThumbnailReloadSignal {
     this.tick = 0,
     this.force = false,
     this.failedOnly = false,
+    this.place,
   });
 
   final int tick;
@@ -25,6 +26,12 @@ class ThumbnailReloadSignal {
   /// Only downloads that were given up: a folder that turned out to have no
   /// pictures is not listed again.
   final bool failedOnly;
+
+  /// Only tiles of this place (see thumbPlaceOf); null for all. The other half of
+  /// a split may show a remote that nobody asked about.
+  final String? place;
+
+  bool isFor(String? tile) => place == null || place == tile;
 }
 
 /// Coordinates thumbnail reloads across the app.
@@ -35,25 +42,26 @@ class ThumbnailReloadController extends Notifier<ThumbnailReloadSignal> {
   /// Soft reload: mounted tiles that never resolved re-attempt; already-loaded
   /// (or disk-cached) tiles stay instant. This is the cheap "some didn't load"
   /// fix — it re-fetches only the placeholders.
-  void reload() => _again();
+  void reload({String? place}) => _again(place: place);
 
   /// The user refreshed the folder: what was given up because the remote was too
   /// slow gets another chance.
   void refreshed() => _again(failedOnly: true);
 
-  void _again({bool force = false, bool failedOnly = false}) {
+  void _again({bool force = false, bool failedOnly = false, String? place}) {
     ref.read(thumbnailServiceProvider).retryGivenUp();
     ref.read(folderPreviewServiceProvider).retryGivenUp();
     state = ThumbnailReloadSignal(
       tick: state.tick + 1,
       force: force,
       failedOnly: failedOnly,
+      place: place,
     );
   }
 
   /// Hard rebuild: every mounted tile re-fetches, bypassing + overwriting the
   /// cache. Use when a cached thumbnail is stale or wrong.
-  void rebuild() => _again(force: true);
+  void rebuild({String? place}) => _again(force: true, place: place);
 }
 
 /// App-wide thumbnail reload coordinator.

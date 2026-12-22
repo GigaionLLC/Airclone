@@ -162,10 +162,24 @@ class _ThumbnailImageState extends ConsumerState<ThumbnailImage> {
   void _onReload(ThumbnailReloadSignal sig) {
     if (sig.tick == _reloadTick) return;
     _reloadTick = sig.tick;
+    if (!sig.isFor(widget.request.source?.place)) return;
     if (!sig.force) return _startIfIdle();
     // A hard rebuild re-fetches, bypassing the cache. Until then the old picture
     // stays: it is the only one there is when the new one may not be loaded.
     _start(force: true);
+  }
+
+  /// The user made another choice, or the network changed. One switched off drops
+  /// its picture: "Pictures only" leaves the tile of a video in place.
+  void _onRule(ThumbRule rule) {
+    final source = widget.request.source;
+    if (source == null || rule.refuses(source) != ThumbRefusal.off) {
+      return _startIfIdle();
+    }
+    _gen++;
+    _want?.release();
+    _loading = false;
+    if (_bytes != null) setState(() => _bytes = null);
   }
 
   /// A tile that still shows its placeholder, and is not loading, tries again.
@@ -181,8 +195,7 @@ class _ThumbnailImageState extends ConsumerState<ThumbnailImage> {
       thumbnailReloadProvider,
       (_, next) => _onReload(next),
     );
-    // Back on Wi-Fi, for one.
-    ref.listen<ThumbRule>(thumbRuleProvider, (_, _) => _startIfIdle());
+    ref.listen<ThumbRule>(thumbRuleProvider, (_, rule) => _onRule(rule));
 
     final cover = widget.fit == BoxFit.cover;
     final bytes = _bytes;

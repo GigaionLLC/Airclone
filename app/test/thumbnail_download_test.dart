@@ -74,6 +74,13 @@ void main() {
     await hungUp.future.timeout(const Duration(seconds: 5));
   });
 
+  test('more than fits in memory ends it for good', () async {
+    final got = await downloadThumbSource(url, const {}, limit: 3000);
+    expect(got, (bytes: null, stalled: true));
+    await hungUp.future.timeout(const Duration(seconds: 5));
+    expect(sent.length, lessThan(total));
+  });
+
   test('an error of the server is not silence', () async {
     status = '503 Service Unavailable';
     final got = await downloadThumbSource(url, const {}, patience: patience);

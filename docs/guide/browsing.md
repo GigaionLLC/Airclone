@@ -405,7 +405,7 @@ the older names, in brackets:
 |---|---|
 | `Load missing thumbnails` (`Reload thumbnails`) | asks tiles that never loaded to try again; tiles that already have a picture are untouched. This is the cheap fix for "some of them didn't appear". |
 | `Load all in this folder` | loads a thumbnail for every image and video in the folder, not only the ones on screen, so scrolling is instant afterwards. It first asks, and says how many there are and how much that downloads; the ones already stored are left out. The status bar counts along with a `Stop`; leaving the folder stops it too. |
-| `Make thumbnails again` (`Rebuild (clear cache)`) | makes every thumbnail on screen again from the files. Use it when a cached picture is stale or plainly wrong. |
+| `Make thumbnails again` (`Rebuild (clear cache)`) | makes the thumbnails on screen again from the files; in the Explorer layout only those of the place whose menu it is. Use it when a cached picture is stale or plainly wrong. |
 
 In the Airclone layout these sit at the foot of the `View` menu. On its phone version they are inside the collapsed
 `ADVANCED` group at the bottom of the `⋯` sheet. (That group is just a collapsed heading. It is not

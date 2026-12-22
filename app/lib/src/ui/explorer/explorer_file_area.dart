@@ -28,6 +28,7 @@ import '../browser_transfer_actions.dart';
 import '../column_header.dart' show SortKey;
 import '../commands/entry_target.dart';
 import '../commands/file_actions.dart';
+import '../commands/thumbnail_commands.dart' show refreshPane;
 import '../commands/window_scope.dart';
 import '../listing_notices.dart';
 import '../media_gallery.dart';
@@ -1832,7 +1833,10 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
 
   /// Under a finger, [files] are listed again when they are pulled down.
   Widget _pulling(Widget files) => _fingers
-      ? RefreshIndicator(onRefresh: _ctrl.refresh, child: files)
+      ? RefreshIndicator(
+          onRefresh: () => refreshPane(ref, widget.pane),
+          child: files,
+        )
       : files;
 
   Widget _gallery(BrowserState s) => MediaGallery(

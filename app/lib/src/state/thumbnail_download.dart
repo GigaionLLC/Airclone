@@ -10,8 +10,9 @@ import 'thumbnail_rule.dart';
 /// is not a limit on the whole: a photo on a slow line takes the time it takes.
 const Duration kThumbPatience = Duration(seconds: 20);
 
-/// The file at [url], or null when it did not arrive. `stalled` says that the
-/// remote stopped sending, which it will most likely do again.
+/// The file at [url], or null when it did not arrive. `stalled` says that asking
+/// again would most likely go the same way: the remote stopped sending, or sent
+/// more than [limit].
 ///
 /// Giving up really stops the download. It is also stopped when nobody waits for
 /// [turn] any more, unless more than half has arrived: then finishing is cheaper
@@ -21,6 +22,7 @@ Future<({Uint8List? bytes, bool stalled})> downloadThumbSource(
   Map<String, String> headers, {
   ThumbTurn? turn,
   Duration patience = kThumbPatience,
+  int limit = kMaxThumbSourceBytes,
 }) async {
   var stalled = false;
   var received = 0;
@@ -69,7 +71,10 @@ Future<({Uint8List? bytes, bool stalled})> downloadThumbSource(
         received += chunk.length;
         bytes.add(chunk);
         // A remote that gave no size, or a wrong one.
-        if (received > kMaxThumbSourceBytes) abort();
+        if (received > limit) {
+          stalled = true;
+          abort();
+        }
       },
       onError: (Object e) {
         if (!all.isCompleted) all.completeError(e);

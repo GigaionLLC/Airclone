@@ -13,6 +13,15 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22] - Thumbnails: review fixes
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/{thumbnail_rule,thumbnail_download,thumbnail_reload,folder_preview}.dart`, `app/lib/src/ui/{thumbnail_image,folder_thumbnail,browser_pane}.dart`,
+`ui/commands/thumbnail_commands.dart`, `ui/explorer/explorer_file_area.dart` (pull to refresh), `thumbnail_slow_remote_test.dart`, `thumbnail_download_test.dart`, `docs/guide/browsing.md`, wiki 14
+**Database/API Changes:** None
+**Summary:** Every tile waits for the phone's answer about mobile data, not only the first. A folder keeps its stored picture on mobile data. "Pictures only" removes the pictures of videos at once. Pulling down to refresh asks a
+silent remote again, as F5 does. "Load missing" and "Make thumbnails again" act only on the place whose menu it is. A file that turns out to be over 128 MB is downloaded once, not four times.
+
 ## [2026-12-22] - Thumbnails: slow remotes, whole pictures, and options people can find
 
 **Agent:** Claude Code (Claude Opus 5.6)

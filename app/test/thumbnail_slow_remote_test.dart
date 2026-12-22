@@ -10,6 +10,7 @@ import 'package:airclone/src/state/cloud_placeholder.dart';
 import 'package:airclone/src/state/device_form.dart';
 import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/explorer_view.dart';
+import 'package:airclone/src/state/folder_preview.dart';
 import 'package:airclone/src/state/thumbnail_disk.dart';
 import 'package:airclone/src/state/thumbnail_load.dart';
 import 'package:airclone/src/state/thumbnail_prefs.dart';
@@ -18,6 +19,8 @@ import 'package:airclone/src/state/thumbnail_reload.dart';
 import 'package:airclone/src/state/thumbnail_rule.dart';
 import 'package:airclone/src/state/thumbnail_service.dart';
 import 'package:airclone/src/ui/browser_pane.dart' show buildThumbRequest;
+import 'package:airclone/src/ui/commands/command.dart';
+import 'package:airclone/src/ui/commands/thumbnail_commands.dart';
 import 'package:airclone/src/ui/explorer/explorer_details_pane.dart';
 import 'package:airclone/src/ui/explorer/explorer_file_area.dart';
 import 'package:airclone/src/ui/explorer/explorer_form.dart';
@@ -356,6 +359,137 @@ void main() {
     expect(pictures(), 2);
   });
 
+  withCloud('nobody downloads before it is known whether this is mobile data', (
+    t,
+    cloud,
+  ) async {
+    cloud.photos(6);
+    await show(
+      t,
+      cloud,
+      overrides: [mobileDataProvider.overrideWith(_SlowToTell.new)],
+    );
+    await idle(t, cloud);
+    expect(cloud.fetched, isEmpty);
+  });
+
+  withCloud('a folder keeps its picture on mobile data', (t, cloud) async {
+    cloud.photos(3, folder: 'Album');
+    saved = {'thumb_folder_pictures': 'everywhere'};
+    final k = await show(
+      t,
+      cloud,
+      overrides: [mobileDataProvider.overrideWith(_Mobile.new)],
+    );
+    final network = k.read(mobileDataProvider.notifier) as _Mobile;
+    final covers = k.read(folderPreviewServiceProvider);
+    const album = FolderCoverRequest(remote: _cloud, path: 'Album');
+    Future<FolderCover?> look({bool force = false}) async {
+      FolderCover? found;
+      unawaited(() async {
+        final known = await covers.cached(album);
+        found = await covers.refresh(album, known: known, force: force);
+      }());
+      await idle(t, cloud);
+      return found;
+    }
+
+    int listings() => cloud.listed.where((p) => p == 'Album').length;
+
+    // Nothing is known about it yet: no picture, and no answer to keep either.
+    expect(await look(), isNull);
+    expect(await look(), isNull);
+    expect(listings(), 1, reason: 'one listing is enough to know that');
+    expect(cloud.fetched, isEmpty);
+
+    network.on = false;
+    expect((await look())?.png, isNotNull);
+    expect(cloud.fetched, ['Album/p0.jpg']);
+
+    network.on = true;
+    expect((await look())?.png, isNotNull);
+    expect((await look(force: true))?.png, isNotNull);
+    expect(cloud.fetched, hasLength(1));
+  });
+
+  withCloud('"Pictures only" takes the pictures of videos away at once', (
+    t,
+    cloud,
+  ) async {
+    cloud.folders[''] = [cloud.entry('film.mp4'), cloud.entry('p0.jpg')];
+    final k = await show(t, cloud, view: ExplorerView.details);
+    final s = k.read(paneProvider(0));
+    await t.runAsync(() async {
+      final disk = k.read(thumbDiskProvider);
+      for (final f in s.entries) {
+        await disk.write(
+          thumbCacheDirName,
+          buildThumbRequest(s, cloud, f)!.cacheKey,
+          'cloud',
+          await _draw(64, 64),
+        );
+      }
+      await disk.settled;
+    });
+    k.read(explorerViewProvider.notifier).choose(0, ExplorerView.large);
+    await idle(t, cloud);
+    expect(pictures(), 2);
+    final prefs = k.read(thumbnailPrefsProvider.notifier);
+    await prefs.choose('cloud:', ThumbChoice.pictures);
+    await idle(t, cloud);
+    expect(pictures(), 1);
+    await prefs.choose('cloud:', ThumbChoice.all);
+    await idle(t, cloud);
+    expect(pictures(), 2);
+    expect(cloud.fetched, isEmpty);
+  });
+
+  withCloud('pulling the files down also asks a silent remote again', (
+    t,
+    cloud,
+  ) async {
+    cloud
+      ..photos(4)
+      ..takes = (_) => null;
+    await show(t, cloud, phone: true);
+    await seconds(t, 30);
+    expect(cloud.stopped, hasLength(4));
+    cloud.takes = (_) => const Duration(seconds: 1);
+    await t.fling(find.text('p0.jpg'), const Offset(0, 400), 1500);
+    await idle(t, cloud);
+    expect(perFile(cloud).values, everyElement(2));
+    expect(pictures(), 4);
+  });
+
+  withCloud('"Make thumbnails again" of one place leaves the others alone', (
+    t,
+    cloud,
+  ) async {
+    cloud.photos(4);
+    await show(t, cloud);
+    await idle(t, cloud);
+    expect(cloud.fetched, hasLength(4));
+    final at = t.element(find.byType(ExplorerFileArea));
+    Future<void> again(CommandPlace? place) async {
+      await ThumbnailCommands.makeAgain.call(
+        CommandScope(at, at as WidgetRef, place: place),
+      );
+      await idle(t, cloud);
+    }
+
+    await again(
+      const CommandPlace(
+        PlaceKind.cloud,
+        Remote(name: 'other', type: 'drive', fs: 'other:'),
+      ),
+    );
+    expect(cloud.fetched, hasLength(4));
+    await again(const CommandPlace(PlaceKind.cloud, _cloud));
+    expect(cloud.fetched, hasLength(8));
+    await again(null);
+    expect(cloud.fetched, hasLength(12));
+  });
+
   withCloud('off: no request, and stored pictures go too', (t, cloud) async {
     cloud.photos(3);
     final k = await show(t, cloud);
@@ -576,6 +710,13 @@ class _Mobile extends MobileData {
   Future<void> check() async {
     if (state != on) state = on;
   }
+}
+
+/// Mobile data, but the phone needs a moment to say so.
+class _SlowToTell extends MobileData {
+  @override
+  Future<bool> ask() =>
+      Future.delayed(const Duration(milliseconds: 500), () => true);
 }
 
 /// A drawing with marked ends, so that a cut is visible.

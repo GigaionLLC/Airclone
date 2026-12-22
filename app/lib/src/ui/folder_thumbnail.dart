@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import '../rclone/models/remote.dart';
 import '../state/folder_preview.dart';
+import '../state/thumbnail_prefs.dart';
 import '../state/thumbnail_queue.dart';
 import '../state/thumbnail_reload.dart';
 import 'explorer/explorer_icons.dart';
@@ -121,6 +122,7 @@ class _FolderThumbnailState extends ConsumerState<FolderThumbnail> {
   void _onReload(ThumbnailReloadSignal sig) {
     if (sig.tick == _reloadTick) return;
     _reloadTick = sig.tick;
+    if (!sig.isFor(thumbPlaceOf(widget.remote))) return;
     if (!sig.force && _bytes != null) return;
     if (sig.failedOnly && !_gaveUp) return;
     if (_bytes != null) setState(() => _bytes = null);

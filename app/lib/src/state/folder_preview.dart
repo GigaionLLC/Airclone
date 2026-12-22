@@ -126,7 +126,16 @@ class FolderPreviewService {
 
   /// Folders whose remote went silent, until the user asks again.
   final _gaveUp = <String>{};
-  void retryGivenUp() => _gaveUp.clear();
+
+  /// Folders whose picture may not be downloaded on mobile data. They are not
+  /// listed again while that lasts.
+  final _forWifi = <String>{};
+
+  void retryGivenUp() {
+    _gaveUp.clear();
+    _forWifi.clear();
+  }
+
   bool gaveUpOn(FolderCoverRequest req) => _gaveUp.contains(req.key);
 
   /// A listing that never answers must not keep its place in the queue.
@@ -227,6 +236,13 @@ class FolderPreviewService {
   }) async {
     if (force) _gaveUp.remove(req.key);
     if (_gaveUp.contains(req.key)) return null;
+    if (_forWifi.contains(req.key)) {
+      await _ref.read(mobileDataProvider.notifier).check();
+      if (_ref.read(thumbRuleProvider).saving) {
+        return known ?? await cached(req, want: want);
+      }
+      _forWifi.remove(req.key);
+    }
     final queue = _ref.read(thumbQueueProvider);
     return queue.run<FolderCover>(
       // Not shared: a rebuild with a check that may keep the old picture, and a
@@ -274,6 +290,11 @@ class FolderPreviewService {
     if (known != null && known.picked == picked) {
       png = known.png;
     } else if (image != null) {
+      if (_ref.read(thumbRuleProvider).refuses(_source(req, image)) != null) {
+        // Only for now, so it is no answer to keep: a stored cover stays.
+        _forWifi.add(req.key);
+        return cached(req);
+      }
       // The download is the expensive half, so ask again before it.
       if (!turn()) return null;
       final from = client.objectRef(remote.fs, '${req.path}/${image.name}');
@@ -319,24 +340,26 @@ class FolderPreviewService {
 
   /// The image a cover is made from: the first that may be loaded unasked, as
   /// for a file of its own. That leaves out online-only cloud placeholders and
-  /// whatever is too large.
+  /// whatever is too large. Which one it is does not depend on the network, or a
+  /// phone leaving the Wi-Fi would find every cover out of date.
   RcloneFile? _imageIn(FolderCoverRequest req, List<RcloneFile> entries) {
-    final rule = _ref.read(thumbRuleProvider);
+    final now = _ref.read(thumbRuleProvider);
+    final rule = ThumbRule(prefs: now.prefs, decodable: now.decodable);
     bool fits(RcloneFile f) =>
         !f.isDir &&
         isImageThumbnailable(f) &&
-        rule.refuses(
-              ThumbSource(
-                place: thumbPlaceOf(req.remote),
-                local: req.onThisMachine,
-                kind: thumbKindOf(f),
-                size: f.size,
-              ),
-            ) ==
-            null &&
+        rule.refuses(_source(req, f)) == null &&
         !wouldHydrateOnRead(req.remote, '${req.path}/${f.name}', entry: f);
     return entries.where(fits).firstOrNull;
   }
+
+  static ThumbSource _source(FolderCoverRequest req, RcloneFile f) =>
+      ThumbSource(
+        place: thumbPlaceOf(req.remote),
+        local: req.onThisMachine,
+        kind: thumbKindOf(f),
+        size: f.size,
+      );
 
   /// Name, size and time of the image a cover is made from.
   static String _fingerprint(RcloneFile? f) => f == null
