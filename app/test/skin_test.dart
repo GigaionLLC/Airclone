@@ -145,7 +145,7 @@ void main() {
       // Fresh installs read like the native file manager of the host OS
       // (Explorer/Finder/GNOME); Airclone is the opt-in brand look.
       expect(c.read(skinProvider), Skin.forHost());
-      await c.read(skinProvider.notifier).set(Skin.airclone);
+      await c.read(savedSkinProvider.notifier).set(Skin.airclone);
       expect(c.read(skinProvider), Skin.airclone);
 
       // A fresh container loads the persisted value.
@@ -172,8 +172,26 @@ void main() {
     );
   });
 
-  test('skin labels are human-readable', () {
-    expect(Skin.airclone.label, 'Airclone');
-    expect(Skin.windows.label, 'Windows Explorer');
+  test('a skin of a newer version shows as none picked, and stays', () async {
+    SharedPreferences.setMockInitialValues({'skin': 'someday'});
+    final c = ProviderContainer();
+    addTearDown(c.dispose);
+    c.read(skinProvider);
+    await Future<void>.delayed(Duration.zero);
+    expect(c.read(savedSkinProvider), isNull);
+    expect(c.read(skinProvider), Skin.forHost());
+    await c.read(savedSkinProvider.notifier).keep(Skin.forHost());
+    final p = await SharedPreferences.getInstance();
+    expect(p.getString('skin'), 'someday');
+  });
+
+  test('a skin picked while the stored one is read wins', () async {
+    SharedPreferences.setMockInitialValues({'skin': 'gnome'});
+    await SharedPreferences.getInstance();
+    final c = ProviderContainer();
+    addTearDown(c.dispose);
+    await c.read(savedSkinProvider.notifier).set(Skin.macos);
+    await Future<void>.delayed(Duration.zero);
+    expect(c.read(skinProvider), Skin.macos);
   });
 }

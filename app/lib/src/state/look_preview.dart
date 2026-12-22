@@ -4,29 +4,14 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app_layout.dart';
 import 'browser_controller.dart';
 import 'device_form.dart';
 import 'pane_layout.dart';
-import 'settings_controller.dart';
 import 'skin.dart';
 import 'window_tabs.dart';
-
-/// Everything the page lets one choose.
-typedef Look = ({AppLayout layout, Skin skin, ThemeMode theme});
-
-/// The look the app has now, whatever is being tried on.
-final currentLookProvider = Provider<Look>((ref) {
-  final layout = ref.watch(chosenLayoutProvider);
-  return (
-    layout: layout,
-    skin: ref.watch(layoutSkinProvider(layout)),
-    theme: ref.watch(settingsControllerProvider.select((s) => s.themeMode)),
-  );
-});
 
 /// The look being tried on, or null. `HomeScreen` and the app's theme put it
 /// before the stored one. It is only ever in memory: a crash or a quit in the
@@ -55,20 +40,24 @@ class LookPreview extends Notifier<Look?> {
     _putTabsBack();
   }
 
-  /// Keep [look]. Only what differs from before is stored, so that a choice
-  /// waiting for its turn (a layout that is hidden now) is not replaced by the
-  /// one that stands in for it.
+  /// Keep [look], tried on or not.
+  ///
+  /// The stored layout can be another than the one in use: hidden for now, or
+  /// from a newer version. It stays when [look] is only what stands in for it,
+  /// and is replaced by any other, or that one would come back by itself later.
   Future<void> use(Look look) async {
     final now = ref.read(currentLookProvider);
+    final form = ref.read(deviceFormProvider);
+    final layouts = ref.read(savedLayoutsProvider.notifier);
+    final saved = ref.read(savedLayoutsProvider)[form];
     final writes = [
-      if (look.layout != now.layout)
-        ref
-            .read(savedLayoutsProvider.notifier)
-            .set(ref.read(deviceFormProvider), look.layout),
+      if (look.layout != now.layout ||
+          (look != now && saved != null && saved != look.layout.name))
+        layouts.set(form, look.layout),
       if (look.skin != ref.read(layoutSkinProvider(look.layout)))
-        ref.read(layoutSkinsProvider.notifier).set(look.layout, look.skin),
-      if (look.theme != now.theme)
-        ref.read(settingsControllerProvider.notifier).setThemeMode(look.theme),
+        ref.read(layoutSkinsProvider.notifier).set(look.layout, look.skin)
+      else if (look.layout == AppLayout.airclone)
+        ref.read(savedSkinProvider.notifier).keep(look.skin),
     ];
     // All of it is in use already; only the disk is still being written.
     state = null;
@@ -79,6 +68,11 @@ class LookPreview extends Notifier<Look?> {
     }
     try {
       await Future.wait(writes);
+      await layouts.replaceOther(
+        form,
+        look.layout,
+        keep: look == now ? saved : null,
+      );
     } catch (_) {
       // It could not be stored, and holds until the app is closed.
     }

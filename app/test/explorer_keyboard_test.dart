@@ -141,10 +141,13 @@ extension on Shell {
 
   /// With the picker in Settings, as a user does.
   Future<void> layoutInSettings(AppLayout to) async {
-    final picker = find.byType(DropdownButton<AppLayout>);
+    final picker = find.byType(DropdownButton<Look>);
     await tester.ensureVisible(picker);
     await click(picker);
-    await click(find.textContaining(to.label).last);
+    final name = to == AppLayout.explorer
+        ? find.textContaining('(like Windows Explorer)')
+        : find.text('Airclone');
+    await click(name.last);
   }
 
   Future<void> paste() async {
@@ -243,13 +246,15 @@ void main() {
         shell.pane(0).selectOnly('beta.txt');
         await shell.settle();
         await shell.openSettings();
-        final open = find.text('Choose your look…');
+        final open = find.text('Choose with pictures…');
         await t.ensureVisible(open);
         await shell.click(open);
         final other = AppLayout.values.firstWhere((l) => l != first);
-        final card = find.byWidgetPredicate(
-          (w) => w is LookLayoutCard && w.row.layout == other,
-        );
+        final card = find
+            .byWidgetPredicate(
+              (w) => w is LookLayoutCard && w.row.layout == other,
+            )
+            .last;
         await t.ensureVisible(card);
         await shell.click(card);
         await nothingBehind(shell);

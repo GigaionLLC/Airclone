@@ -60,8 +60,9 @@ and use it everywhere — never invent a local constant or a raw hex.
 Airclone ships four skins — `Skin.airclone`, `.windows`, `.macos`, `.gnome` — each in light and dark,
 so the app can read like the file manager the user already knows. `Skin.forHost()` picks the default:
 Windows → `windows`, macOS → `macos`, Linux → `gnome`, everything else (Android, iOS) → `airclone`,
-because the phone shell has its own Material grammar. The user can override it in Settings
-(`skinProvider`, `app/lib/src/state/skin.dart`), and light/dark defaults to `ThemeMode.system`.
+because the phone shell has its own Material grammar. The user chooses a skin only together with a
+layout, as one look (`kLookRows`, `app/lib/src/state/look_intro.dart`); light/dark is a separate
+setting and defaults to `ThemeMode.system`.
 
 A skin is three things at once — `AircloneColors.forSkin(skin, brightness)`, `SkinTokens.of(skin)`
 and `SkinChrome.of(skin)` — and `AppTheme.build` installs all three. So:
@@ -70,7 +71,7 @@ and `SkinChrome.of(skin)` — and `AppTheme.build` installs all three. So:
   for `AppTheme` to select between; a widget that references one has pinned itself to one skin and
   will look wrong in the other seven combinations. Always go through `AircloneTheme.of(context)`.
 - **Never branch on `Platform.isWindows` for looks.** The host OS only chooses the *default* skin; the
-  active skin is a setting. Branch on `SkinChrome` instead, and add a field to it if the decision you
+  active skin comes with the look the user chose. Branch on `SkinChrome` instead, and add a field to it if the decision you
   need is not there yet.
 
 ## ✅ Rules

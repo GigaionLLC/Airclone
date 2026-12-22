@@ -118,7 +118,7 @@ class _TreeViewState extends ConsumerState<TreeView> {
       context,
       widget.scrollController,
       index: _cursorIndex,
-      rowHeight: AircloneTheme.tokensOf(context).rowHeight,
+      rowHeight: AircloneTheme.rowHeightOf(context),
     );
   }
 
@@ -285,12 +285,11 @@ class _TreeViewState extends ConsumerState<TreeView> {
   }
 
   Widget _placeholder(TreeRow row, double indent, AircloneColors c) {
-    final t = AircloneTheme.tokensOf(context);
     final isError = row.kind == TreeRowKind.error;
     final why = redactSensitive(row.message);
     return SizedBox(
       key: ValueKey(row.key),
-      height: t.rowHeight,
+      height: AircloneTheme.rowHeightOf(context),
       child: Padding(
         padding: EdgeInsets.only(
           left: Space.x3 + indent + _disclosureWidth + 22 + Space.x2,

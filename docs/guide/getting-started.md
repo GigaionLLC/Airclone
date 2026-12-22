@@ -58,19 +58,28 @@ Once the engine is up, the desktop status bar along the bottom reads `engine ok 
 ## Choosing how Airclone looks
 
 The first time you open Airclone it asks how it should look. If you already had Airclone, it asks once
-after the update. The page has a picture of each choice, and the window behind it changes as you try
-them:
+after the update. On Windows and Android (not Android TV) it does not ask yet, because the look meant for
+them is still being tested; you can choose in Settings there. There is one choice to make, with a picture
+of each, and the window behind the page changes as you try them:
 
-- **Layout**: where everything is. It is only there when your device has more than one to offer.
-- **Skin**: the colors and the style. There are four for the Airclone layout.
-- **Theme**: `System`, `Light` or `Dark`.
+| Look | What it is | Suggested on |
+|---|---|---|
+| **Windows Style** (like Windows Explorer) | The [Explorer layout](#the-explorer-layout-experimental). It is experimental, so it is only on the page once you have turned those on. | Windows, Android |
+| **macOS Style** (like Finder) | Airclone's own arrangement in the colors and shapes of macOS | macOS, iPhone, iPad |
+| **Linux Style** (like Nautilus) | Airclone's own arrangement in the colors and shapes of GNOME | Linux |
+| **Airclone** | Airclone's own arrangement, colors and shapes | Android TV |
 
-On a new install, the look that suits your system is already selected. If you had Airclone before, what
-you use now is selected, and nothing changes unless you choose something else and press **Use this
-look**. Closing the page with **✕**, `Esc` or Back puts everything back as it was, including your tabs.
+The suggested look is already selected, or the one you picked yourself before; where the suggested one is
+not finished yet, it is Airclone. Nothing changes until
+you press **Use this look**. If you had Airclone before, **Keep what I have now** leaves everything as
+it is, and so does closing the page with **✕**, `Esc` or Back, including your tabs.
 
-You can open the page again at any time with **Settings → Appearance → Choose your look…**. Airclone
-only asks by itself again when there is a new layout for your device. If you start Airclone in the tray,
+You can choose again at any time under **Settings → Appearance → Layout**, or with pictures through
+**Choose with pictures…** below it. If you still have a combination from before that is not in the list, such as
+`Airclone with Windows colors`, the setting shows it until you choose another. Light, dark or the same
+as your system is a separate setting, **Theme**, and works with every look.
+
+Airclone only asks by itself again when there is a new layout for your device. If you start Airclone in the tray,
 it waits until you open the window. In the Web UI, each browser is asked once.
 
 ## Which layout you get
@@ -93,15 +102,13 @@ This guide says "on the desktop" to mean the wide layout and "on the phone" to m
 
 There is a second arrangement, built like Windows Explorer. It is still being tested, so it
 is off until you ask for it: turn on **Settings → Appearance → Show experimental layouts**, then pick
-`Explorer (experimental)` under **Layout**. Pick `Airclone` there to go back. Your tabs, folders and
+`Windows Style (like Windows Explorer) - experimental` under **Layout**. Pick any other there to go back. Your tabs, folders and
 selections stay open either way, and nothing is listed again.
 
 It can be tried on every kind of device and arranges itself for the size of the window. Phones and
 televisions have only a first, simple version so far.
+On a foldable phone it is chosen separately for the folded and the open screen, unlike the other looks.
 [Browsing your files](browsing.md#the-explorer-layout) describes what is different in it.
-
-Each layout has its own list of skins and remembers the one you chose for it. The Explorer layout has
-one for now, `Windows Explorer`.
 
 ### Making everything bigger or smaller
 

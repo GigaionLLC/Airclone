@@ -131,7 +131,7 @@ which build to install.**
     <td width="50%"><img src="docs/screenshots/sync-dry-run.png" alt="Sync dialog with Copy/Move/Sync/Two-way modes and a Dry run button"><br><sub><b>Safe sync</b> — Copy / Move / Sync / Two-way, with filters, an rclone-command preview, and one-click <b>dry-run</b>.</sub></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/native-skins.png" alt="Settings showing theme control and native skin dropdown"><br><sub><b>Native skins + dark mode</b> — Explorer, Finder, or GNOME looks, light and dark.</sub></td>
+    <td><img src="docs/screenshots/native-skins.png" alt="Settings in the colors and shapes of the system, with the choice of light or dark"><br><sub><b>Native skins + dark mode</b> — Explorer, Finder, or GNOME looks, light and dark.</sub></td>
     <td><img src="docs/screenshots/thumbnails-grid.png" alt="Grid view with image thumbnails over a cloud remote"><br><sub><b>Thumbnails everywhere</b> — image/video previews over any remote, cached encrypted (AES-256-GCM).</sub></td>
   </tr>
   <tr>

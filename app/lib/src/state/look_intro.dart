@@ -1,10 +1,9 @@
-/// "Choose how Airclone looks": who is asked, when, and what is suggested.
+/// The looks one can choose from ([kLookRows]), and "Choose how Airclone looks":
+/// who is asked, when, and what is suggested.
 ///
 /// Asked once on a new install and once of everybody who already had Airclone,
 /// and again only when there is something new to choose. The page itself is
 /// `ui/look_intro.dart`, trying a look on is `look_preview.dart`.
-///
-/// **Adding a layout** takes its [AppLayout] and one row in [kLookRows].
 library;
 
 import 'dart:async';
@@ -27,24 +26,31 @@ import 'skin.dart';
 /// The operating system, as far as it says which file manager someone knows. In
 /// a browser it is the one the browser runs on.
 enum LookSystem {
-  windows('Windows', Skin.windows),
-  macos('macOS', Skin.macos),
-  linux('Linux', Skin.gnome),
-  other('', Skin.airclone);
+  windows('Windows'),
+  macos('macOS'),
+  ios('iPhone and iPad'),
+  linux('Linux'),
+  android('Android');
 
-  const LookSystem(this.label, this.skin);
+  const LookSystem(this.label);
   final String label;
 
-  /// The skin that looks like its file manager. As [Skin.forHost].
-  final Skin skin;
+  /// As [label], naming the kind of device where that says which one it is.
+  String labelOn(DeviceForm form) => switch ((this, form)) {
+    (_, DeviceForm.tv) => 'TV',
+    (ios, DeviceForm.phone) => 'iPhone',
+    (ios, DeviceForm.tablet) => 'iPad',
+    _ => label,
+  };
 }
 
 final lookSystemProvider = Provider<LookSystem>(
   (_) => switch (defaultTargetPlatform) {
     TargetPlatform.windows => LookSystem.windows,
     TargetPlatform.macOS => LookSystem.macos,
+    TargetPlatform.iOS => LookSystem.ios,
     TargetPlatform.linux => LookSystem.linux,
-    _ => LookSystem.other,
+    TargetPlatform.android || TargetPlatform.fuchsia => LookSystem.android,
   },
 );
 
@@ -64,54 +70,105 @@ class LookNews {
       (systems?.contains(system) ?? true) && (forms?.contains(form) ?? true);
 }
 
-/// What the page knows about one layout.
+/// One look: a layout and a skin, chosen together under one name.
 @immutable
 class LookRow {
   const LookRow({
     required this.layout,
+    required this.skin,
+    required this.name,
+    this.modelledOn,
     required this.sentence,
+    this.tvSentence,
     required this.drawing,
     this.suggestedOn = const {},
-    this.suggestedForms = const {DeviceForm.desktop},
     this.news = const [],
   });
 
   final AppLayout layout;
+  final Skin skin;
+  Look get look => (layout: layout, skin: skin);
 
-  /// One plain sentence under the name.
+  final String name;
+
+  /// The file manager it is modelled on: its second name, on a line of its own
+  /// on the page.
+  final String? modelledOn;
+  String get fullName => modelledOn == null ? name : '$name (like $modelledOn)';
+
+  /// One plain sentence under the names. It promises nothing the layout does not
+  /// have yet.
   final String sentence;
+
+  /// Instead of [sentence] on a television.
+  final String? tvSentence;
+  String sentenceOn(DeviceForm form) =>
+      form == DeviceForm.tv ? tvSentence ?? sentence : sentence;
+
   final LookDrawing drawing;
 
-  /// Suggested on these systems, on [suggestedForms], and only where the layout
-  /// is confirmed. Airclone is suggested everywhere else.
+  /// Suggested on these systems, where the layout is confirmed.
   final Set<LookSystem> suggestedOn;
-  final Set<DeviceForm> suggestedForms;
 
   /// When to ask people about it who have answered before. It counts only where
   /// the layout is confirmed.
   final List<LookNews> news;
 }
 
-/// The layouts on the page, in order, and the only list to edit for a new one.
+/// The looks, in the order they are always shown, and the only list of them.
 ///
-/// When a layout becomes confirmed on another kind of device after this page
-/// has shipped, add a [LookNews] with the next number for those forms, or
-/// nobody who has answered will hear of it.
+/// macOS and Linux get layouts of their own later. That changes [LookRow.layout]
+/// here, with its sentence and drawing, and adds a [LookNews] with the next
+/// number. So does a layout that becomes confirmed where people have already
+/// answered, or they will not hear of it. Where it is the look meant for the
+/// device it needs none: nobody has been asked there ([lookIsReady]).
 const List<LookRow> kLookRows = [
   LookRow(
-    layout: AppLayout.airclone,
-    sentence: 'The Airclone design. Works the same on every device.',
-    drawing: drawAircloneLayout,
-    // The page itself: everybody, once.
-    news: [LookNews(1)],
+    layout: AppLayout.explorer,
+    skin: Skin.windows,
+    name: 'Windows Style',
+    modelledOn: 'Windows Explorer',
+    sentence: 'Arranged like it, in the colors and shapes of Windows.',
+    drawing: drawExplorerLayout,
+    suggestedOn: {LookSystem.windows, LookSystem.android},
   ),
   LookRow(
-    layout: AppLayout.explorer,
-    sentence: 'Arranged like Windows Explorer.',
-    drawing: drawExplorerLayout,
-    suggestedOn: {LookSystem.windows},
+    layout: AppLayout.airclone,
+    skin: Skin.macos,
+    name: 'macOS Style',
+    modelledOn: 'Finder',
+    sentence:
+        'macOS colors and shapes. Buttons and panels are where Airclone puts '
+        'them.',
+    drawing: drawAircloneLayout,
+    suggestedOn: {LookSystem.macos, LookSystem.ios},
   ),
+  LookRow(
+    layout: AppLayout.airclone,
+    skin: Skin.gnome,
+    name: 'Linux Style',
+    modelledOn: 'Nautilus',
+    sentence:
+        'Linux colors and shapes. Buttons and panels are where Airclone puts '
+        'them.',
+    drawing: drawAircloneLayout,
+    suggestedOn: {LookSystem.linux},
+  ),
+  kAircloneLook,
 ];
+
+/// Suggested on a television, and selected where the look meant for the device is
+/// not ready.
+const kAircloneLook = LookRow(
+  layout: AppLayout.airclone,
+  skin: Skin.airclone,
+  name: 'Airclone',
+  sentence: "Airclone's own arrangement, colors and shapes.",
+  tvSentence: "Airclone's own colors and shapes, made for a remote control.",
+  drawing: drawAircloneLayout,
+  // The page itself: everybody, once.
+  news: [LookNews(1)],
+);
 
 /// How far a layout is proven on a form: [AppLayout.statusOn].
 typedef LookStatus = LayoutStatus Function(AppLayout layout, DeviceForm form);
@@ -124,28 +181,90 @@ LayoutStatus _statusOn(AppLayout layout, DeviceForm form) =>
 final lookRowsProvider = Provider<List<LookRow>>((_) => kLookRows);
 final lookStatusProvider = Provider<LookStatus>((_) => _statusOn);
 
-/// A layout and the skin it wears.
-typedef LookSuggestion = ({AppLayout layout, Skin skin});
+/// The looks to choose from on this device: those whose layout is confirmed, and
+/// unfinished ones for someone who asked to see those.
+final offeredLooksProvider = Provider<List<LookRow>>((ref) {
+  final form = ref.watch(deviceFormProvider);
+  final statusOn = ref.watch(lookStatusProvider);
+  final experimental = ref.watch(showExperimentalLayoutsProvider);
+  return [
+    for (final row in ref.watch(lookRowsProvider))
+      if (switch (statusOn(row.layout, form)) {
+        LayoutStatus.confirmed => true,
+        LayoutStatus.experimental => experimental,
+        LayoutStatus.unsupported => false,
+      })
+        row,
+  ];
+});
 
-/// What to suggest on this device. Pure - unit-tested.
-LookSuggestion suggestLook(
+/// The look meant for this device, finished or not. A television has none: the
+/// Airclone design for it is made for a remote control.
+LookRow lookMeantFor(
+  LookSystem system,
+  DeviceForm form, {
+  List<LookRow> rows = kLookRows,
+}) => rows.firstWhere(
+  (row) => form != DeviceForm.tv && row.suggestedOn.contains(system),
+  orElse: () => kAircloneLook,
+);
+
+/// Whether the look meant for this device is finished on it.
+///
+/// Until it is, nobody is asked: the question comes only once, and agreeing with
+/// what stands in for that look would count as having picked it for good. Pure -
+/// unit-tested.
+bool lookIsReady(
   LookSystem system,
   DeviceForm form, {
   List<LookRow> rows = kLookRows,
   LookStatus statusOn = _statusOn,
-}) {
+}) =>
+    statusOn(lookMeantFor(system, form, rows: rows).layout, form) ==
+    LayoutStatus.confirmed;
+
+/// The look to suggest on this device. Pure - unit-tested.
+LookRow suggestLook(
+  LookSystem system,
+  DeviceForm form, {
+  List<LookRow> rows = kLookRows,
+  LookStatus statusOn = _statusOn,
+}) => lookIsReady(system, form, rows: rows, statusOn: statusOn)
+    ? lookMeantFor(system, form, rows: rows)
+    : kAircloneLook;
+
+/// The look someone picked before, or null. Pure - unit-tested.
+///
+/// [savedLayout] (for this device) and [savedSkin] are what is stored, [now] is
+/// what the app makes of them. With a layout stored that has to be a row as it
+/// is. A skin alone was picked when it was the whole choice, so it means the row
+/// that looks like it.
+LookRow? pickedLook(
+  DeviceForm form, {
+  required String? savedLayout,
+  required Skin? savedSkin,
+  required Look now,
+  List<LookRow> rows = kLookRows,
+  LookStatus statusOn = _statusOn,
+}) => rows
+    .where(
+      (row) => savedLayout != null
+          ? row.look == now
+          : row.skin == savedSkin &&
+                statusOn(row.layout, form) == LayoutStatus.confirmed,
+    )
+    .firstOrNull;
+
+/// A name for any look, also one that is no row, such as the Airclone layout
+/// with the Windows skin that Airclone had on Windows before.
+String lookName(Look look, {List<LookRow> rows = kLookRows}) {
   for (final row in rows) {
-    if (row.suggestedOn.contains(system) &&
-        row.suggestedForms.contains(form) &&
-        statusOn(row.layout, form) == LayoutStatus.confirmed) {
-      return (layout: row.layout, skin: row.layout.defaultSkin);
-    }
+    if (row.look == look) return row.fullName;
   }
-  return (
-    layout: AppLayout.airclone,
-    // The phone and TV shells and the Web UI have a grammar of their own.
-    skin: form == DeviceForm.desktop ? system.skin : Skin.airclone,
-  );
+  final skin = rows.where((row) => row.skin == look.skin).firstOrNull;
+  return skin == null
+      ? look.layout.label
+      : '${look.layout.label} with ${skin.name} colors';
 }
 
 /// Whether there is anything here that someone who answered revision [seen] has
@@ -156,25 +275,24 @@ bool lookHasNews(
   DeviceForm form, {
   List<LookRow> rows = kLookRows,
   LookStatus statusOn = _statusOn,
-}) => rows.any(
-  (row) =>
-      statusOn(row.layout, form) == LayoutStatus.confirmed &&
-      row.news.any((n) => n.revision > seen && n.isFor(system, form)),
-);
+}) => lookNewest(system, form, rows: rows, statusOn: statusOn) > seen;
 
-/// The newest revision someone here has been asked about by an answer now. News
-/// of a layout that is not confirmed here yet, or for other devices, was not on
-/// the page and must still be able to come. Pure - unit-tested.
+/// The newest revision someone here has been asked about by an answer now, 0
+/// before [lookIsReady]. News of a layout that is not confirmed here yet, or for
+/// other devices, was not on the page and must still be able to come. Pure -
+/// unit-tested.
 int lookNewest(
   LookSystem system,
   DeviceForm form, {
   List<LookRow> rows = kLookRows,
   LookStatus statusOn = _statusOn,
-}) => rows
-    .where((row) => statusOn(row.layout, form) == LayoutStatus.confirmed)
-    .expand((row) => row.news)
-    .where((n) => n.isFor(system, form))
-    .fold(0, (newest, n) => max(newest, n.revision));
+}) => !lookIsReady(system, form, rows: rows, statusOn: statusOn)
+    ? 0
+    : rows
+          .where((row) => statusOn(row.layout, form) == LayoutStatus.confirmed)
+          .expand((row) => row.news)
+          .where((n) => n.isFor(system, form))
+          .fold(0, (newest, n) => max(newest, n.revision));
 
 // -- Who this is, and what they answered --------------------------------------
 
@@ -313,6 +431,10 @@ class LookIntro extends Notifier<bool> {
           statusOn: ref.read(lookStatusProvider),
         );
     if (!due && !_answered.isCompleted) _answered.complete();
+    if (!due && (start?.isNew ?? false)) {
+      // When there is something to ask, they will have had Airclone for a while.
+      ref.read(layoutPreferencesProvider)?.remove(kLookNewKey).ignore();
+    }
     return due;
   }
 
@@ -355,8 +477,9 @@ class LookIntro extends Notifier<bool> {
       final p = await SharedPreferences.getInstance();
       final before = p.get(kLookSeenKey);
       final newest = _newestHere();
-      // A newer version may have asked about more already.
-      if (before is! int || before < newest) {
+      // A newer version may have asked about more already, and before the look
+      // for this device is ready nothing was asked.
+      if (newest > (before is int ? before : 0)) {
         await p.setInt(kLookSeenKey, newest);
       }
       await p.remove(kLookNewKey);

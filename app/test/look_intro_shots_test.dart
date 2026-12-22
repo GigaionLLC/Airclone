@@ -79,7 +79,7 @@ void main() {
                   lookSystemProvider.overrideWithValue(
                     form == DeviceForm.desktop
                         ? LookSystem.windows
-                        : LookSystem.other,
+                        : LookSystem.android,
                   ),
                   deviceFormProvider.overrideWith(() => _Form(form)),
                   lookStatusProvider.overrideWithValue(

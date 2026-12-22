@@ -247,7 +247,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         context,
         ref.read(paneScrollProvider(idx)),
         index: i,
-        rowHeight: AircloneTheme.tokensOf(context).rowHeight,
+        rowHeight: AircloneTheme.rowHeightOf(context),
       );
     }
   }
@@ -484,7 +484,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       PaletteAction(
         label: 'Settings',
         icon: Icons.settings_outlined,
-        keywords: 'preferences options theme skin advanced config',
+        keywords: 'preferences options layout look theme skin advanced config',
         run: () => showSettingsDialog(context),
       ),
       PaletteAction(

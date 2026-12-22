@@ -1,3 +1,5 @@
+import 'dart:math' show max;
+
 import 'package:flutter/material.dart';
 
 import '../../state/host_platform.dart';
@@ -286,21 +288,14 @@ class AircloneColors {
       );
 }
 
-/// A visual "skin". New installs default to the skin matching the host OS
-/// ([Skin.forHost]) so the app reads like the file manager the user already
-/// knows; [Skin.airclone] is the opt-in brand look.
+/// How a layout is painted. Users choose it together with the layout, as one
+/// look (`kLookRows`). Until they have, it is the one of the host OS
+/// ([Skin.forHost]).
 enum Skin {
   airclone,
   windows,
   macos,
   gnome;
-
-  String get label => switch (this) {
-    Skin.airclone => 'Airclone',
-    Skin.windows => 'Windows Explorer',
-    Skin.macos => 'macOS Finder',
-    Skin.gnome => 'Linux (GNOME)',
-  };
 
   /// The skin that matches the host OS's native file manager. Android/iOS get
   /// the brand look (the phone shell has its own Material grammar anyway).
@@ -335,7 +330,8 @@ class SkinTokens {
   /// List/Details body text size.
   final double bodySize;
 
-  /// Details-row height.
+  /// Details-row height with a mouse and text of the usual size. What a row
+  /// really gets is [AircloneTheme.rowHeightOf].
   final double rowHeight;
 
   final VisualDensity density;
@@ -403,6 +399,9 @@ class SkinTokens {
     rowDividers: false,
   );
 }
+
+/// The least height of a file row on a touch device, whatever the skin.
+const double kTouchRowHeight = 36;
 
 /// How a skin draws the sidebar selection.
 enum SidebarSelection {
@@ -602,6 +601,19 @@ class AircloneTheme extends ThemeExtension<AircloneTheme> {
   /// The active skin's layout/typography tokens.
   static SkinTokens tokensOf(BuildContext context) =>
       Theme.of(context).extension<AircloneTheme>()!.tokens;
+
+  /// How high a file row is, for the rows and for everything that scrolls to
+  /// one: the skin's [SkinTokens.rowHeight], more for a finger, and never less
+  /// than its text needs.
+  static double rowHeightOf(BuildContext context) {
+    final t = tokensOf(context);
+    final touch = switch (Theme.of(context).platform) {
+      TargetPlatform.android || TargetPlatform.iOS => kTouchRowHeight,
+      _ => 0.0,
+    };
+    final text = MediaQuery.textScalerOf(context).scale(t.bodySize) * 1.5;
+    return max(max(t.rowHeight, touch), text);
+  }
 
   /// The active skin's chrome presentation delegate.
   static SkinChrome chromeOf(BuildContext context) =>

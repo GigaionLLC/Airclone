@@ -5,29 +5,22 @@ import '../ui/theme/tokens.dart' show Skin;
 
 export '../ui/theme/tokens.dart' show Skin;
 
-/// The active visual skin, persisted. Defaults to the host OS's skin
-/// ([Skin.forHost] — Explorer on Windows, Finder on macOS, GNOME on Linux) so
-/// a fresh install reads like the file manager the user came from; a persisted
-/// choice (including Airclone, the brand look) always wins.
-class SkinController extends Notifier<Skin> {
+/// The skin someone picked for the Airclone layout, persisted. Null until they
+/// have, or when only a newer version knows the stored one.
+class SavedSkin extends Notifier<Skin?> {
   static const _key = 'skin';
 
   @override
-  Skin build() {
+  Skin? build() {
     _load();
-    return Skin.forHost();
+    return null;
   }
 
   Future<void> _load() async {
     try {
       final p = await SharedPreferences.getInstance();
-      final name = p.getString(_key);
-      if (name != null) {
-        state = Skin.values.firstWhere(
-          (s) => s.name == name,
-          orElse: () => Skin.forHost(),
-        );
-      }
+      // A choice made during the load wins.
+      state ??= Skin.values.asNameMap()[p.getString(_key)];
     } catch (_) {
       // keep default
     }
@@ -42,6 +35,30 @@ class SkinController extends Notifier<Skin> {
       // best-effort
     }
   }
+
+  /// [value], which is in use already, was chosen as well. A skin from a newer
+  /// version stays stored and comes back with that version.
+  Future<void> keep(Skin value) async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      // Another tab of the browser may have stored a different one.
+      await p.reload();
+      final stored = p.get(_key);
+      if (stored == null ||
+          (stored != value.name &&
+              Skin.values.any((skin) => skin.name == stored))) {
+        await set(value);
+      }
+    } catch (_) {
+      // best-effort
+    }
+  }
 }
 
-final skinProvider = NotifierProvider<SkinController, Skin>(SkinController.new);
+final savedSkinProvider = NotifierProvider<SavedSkin, Skin?>(SavedSkin.new);
+
+/// The skin of the Airclone layout: the one picked, else the host system's
+/// ([Skin.forHost]), so that it reads like the file manager the user came from.
+final skinProvider = Provider<Skin>(
+  (ref) => ref.watch(savedSkinProvider) ?? Skin.forHost(),
+);

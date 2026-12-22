@@ -106,6 +106,32 @@ Tab goes through every choice before the button, nothing moves when another layo
 has its remembered view; a wrong password and the engine's state are said in plain words.
 **Review:** A file counts as damaged only when two reads in a row find the same bytes, so one that another program is still writing is never
 renamed or replaced; the copy is named also when nothing can be stored after it; a click beside the message no longer closes it unread.
+## [2026-12-22] - The choice of look: after two reviews
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/{app_layout,look_intro,look_preview,skin}.dart`, `app/lib/src/ui/look_intro{,_choice,_preview}.dart`,
+`app/lib/src/ui/settings_screen.dart`, `app/lib/src/ui/theme/tokens.dart` and the readers of the row height (`browser_pane`, `file_row`, `tree_view`,
+`home_screen`, `commands/app_commands`), `app/test/file_row_height_test.dart` (new), `app/test/{look_intro,look_intro_page,typeahead_jump,explorer_keyboard}_test.dart`,
+`README.md`, `docs/guide/{getting-started,platforms}.md`, `wiki/core/{05,06,07}`, `dev/backlog/feature-backlog.md`, this changelog
+**Database/API Changes:** None
+**Summary:** Nobody is asked before the look meant for their device is confirmed there, so Windows and Android (not TV) wait for the Explorer layout.
+Choosing a look also replaces a stored layout that is hidden, which used to come back later. File rows are at least 36 px on Android and iOS and grow with
+the text, in every skin. On the page the second name has its own line, the sentences are plainer, the drawings show what differs between the skins on phones and TV,
+a phone on its side shows both buttons, and the selected card is scrolled into view. In Settings, Layout comes first with "Choose with pictures…" below it.
+
+## [2026-12-22] - One choice of look: Windows, macOS, Linux or Airclone
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/{app_layout,look_intro,look_preview,skin}.dart`, `app/lib/src/ui/look_intro{,_choice,_preview}.dart`,
+`app/lib/src/ui/{app,home_screen,settings_screen}.dart`, `app/lib/src/ui/theme/tokens.dart`,
+`app/test/{look_intro,look_intro_page,look_intro_shots,app_layout,skin,explorer_shell,explorer_keyboard,explorer_tv}_test.dart`,
+`docs/guide/{getting-started,platforms,browsing}.md`, `wiki/core/{05,06,07}`, `DESIGN.md`, `dev/backlog/feature-backlog.md`, this changelog
+**Database/API Changes:** None. `skin`, `skin_explorer` and `layout_*` keep their names and meaning
+**Summary:** A layout and a skin are chosen together, from one table (`kLookRows`) and in one order, on the page and under Settings >
+Appearance > Layout; the separate Skin choice is gone. The look for the system is selected for new and existing users unless they
+picked one before; a television gets Airclone. "Keep what I have now", or closing the page, changes nothing, and a combination that is no
+row stays as an extra entry in Settings. The Explorer layout is still experimental on every device, so `Windows` is neither offered nor
+suggested without that switch, and Airclone is suggested in its place.
 
 ## [2026-12-22] - Explorer layout: no rows of files that are gone
 

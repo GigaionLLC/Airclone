@@ -1,4 +1,4 @@
-/// Small drawn pictures of the layouts and skins, for "Choose how Airclone
+/// Small drawn pictures of the layouts, for "Choose how Airclone
 /// looks". Painted with the skin's own colors rather than stored as images, so
 /// they are always right in light and dark and cost next to nothing.
 library;
@@ -88,6 +88,16 @@ class LookSketch {
     size * 0.8,
     c.primary.withValues(alpha: 0.75),
     r: size * 0.18,
+  );
+
+  /// The fill of a selected file, with the corners the skin gives it.
+  void selection(double x, double y, double width, double height) => box(
+    x,
+    y,
+    width,
+    height,
+    c.primary.withValues(alpha: 0.16),
+    r: SkinTokens.of(skin).selectionRadius / 3,
   );
 
   /// How much of a drive is in use, or how far a transfer is.
@@ -188,14 +198,7 @@ void _aircloneWide(LookSketch s) {
   for (var i = 0; files + 12.5 + i * 7 < end - 2; i++) {
     final y = files + 12.5 + i * 7;
     if (i == 1) {
-      s.box(
-        side + 2,
-        y - 3,
-        s.w - side - 4,
-        6,
-        c.primary.withValues(alpha: 0.16),
-        r: SkinTokens.of(s.skin).selectionRadius / 3,
-      );
+      s.selection(side + 2, y - 3, s.w - side - 4, 6);
     }
     s.icon(side + 5, y, 4.4);
     s.text(side + 12, y, 24 + (i * 11) % 18, color: c.textMuted);
@@ -223,19 +226,21 @@ void _aircloneCompact(LookSketch s) {
   s.text(6, 20, 16);
   for (var i = 0; i < 5; i++) {
     final y = 30 + i * 14.0;
+    if (i == 1) s.selection(3, y - 6.5, s.w - 6, 13);
     s.icon(6, y, 8);
     s.text(18, y - 2, 20 + (i * 9) % 14, color: c.text, size: 2.4);
     s.text(18, y + 2.6, 14, size: 1.8);
-    s.lineBelow(y + 7, 6, s.w - 6);
+    if (s.dividers) s.lineBelow(y + 7, 6, s.w - 6);
   }
   s.box(0, s.h - 17, s.w, 17, c.surfaceRaised);
   s.lineBelow(s.h - 17);
   for (var i = 0; i < 3; i++) {
     final x = s.w * (i * 2 + 1) / 6;
     if (i == 0) {
-      s.box(x - 7, s.h - 14, 14, 7, c.primary.withValues(alpha: 0.25), r: 3.5);
+      // The one place with the second accent, which only Airclone has.
+      s.box(x - 7, s.h - 14, 14, 7, c.secondary, r: 3.5);
     }
-    s.dot(x, s.h - 10.5, i == 0 ? c.primary : c.textMuted, 2);
+    s.dot(x, s.h - 10.5, i == 0 ? c.onPrimary : c.textMuted, 2);
     s.text(x - 5, s.h - 4, 10, color: i == 0 ? c.text : c.textFaint, size: 1.6);
   }
 }
@@ -256,9 +261,11 @@ void _aircloneTv(LookSketch s) {
     if (i == 0) {
       s.box(35, y - 6, s.w - 43, 12, c.primary, r: 2.5, outline: true);
     }
+    if (i == 1) s.selection(35, y - 6, s.w - 43, 12);
     s.icon(39, y, 8);
     s.text(52, y - 2, 34 + (i * 13) % 26, color: c.text, size: 2.6);
     s.text(52, y + 2.8, 22, size: 1.8);
+    if (s.dividers) s.lineBelow(y + 7.25, 35, s.w - 8);
   }
 }
 
@@ -473,36 +480,4 @@ class _LookPainter extends CustomPainter {
       old.form != form ||
       old.skin != skin ||
       old.brightness != brightness;
-}
-
-/// A skin in a few strokes: its background, a sidebar with something selected
-/// the way that skin selects it, and lines of text.
-void drawSkinSwatch(LookSketch s) {
-  final c = s.c;
-  final chrome = s.chrome;
-  final solid = chrome.sidebarSelection == SidebarSelection.accentFillPill;
-  final inset = chrome.sidebarSelection == SidebarSelection.leftAccentBar
-      ? 0.0
-      : 5.0;
-  s.box(0, 0, s.w, s.h, c.surfaceRaised);
-  s.box(0, 0, 62, s.h, c.surface);
-  s.box(61, 0, 1, s.h, c.border);
-  s.box(
-    inset,
-    36,
-    62 - inset * 2,
-    24,
-    solid ? c.primary : c.primary.withValues(alpha: 0.2),
-    r: inset,
-  );
-  if (!solid) {
-    s.box(inset, inset == 0 ? 36 : 42, 4, inset == 0 ? 24 : 12, c.primary);
-  }
-  s.text(14, 20, 34, size: 6);
-  s.text(14, 48, 34, size: 6, color: solid ? c.onPrimary : c.text);
-  s.text(14, 76, 34, size: 6);
-  for (var i = 0; i < 3; i++) {
-    s.icon(74, 20 + i * 28, 14);
-    s.text(96, 20 + i * 28, 50 - i * 9, size: 6, color: c.text);
-  }
 }

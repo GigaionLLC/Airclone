@@ -50,7 +50,7 @@ folder row**, exactly like dragging into a folder in a native explorer.
   toggle · the inspector toggle (Ctrl+I) · the transfers-dock toggle · then, **only in Advanced
   mode**, Saved tasks, Serve / Share on LAN and Mount as a drive — the last two also hidden outright
   where policy forbids them (the sandboxed Mac App Store build) · keyboard shortcuts (F1) · Settings,
-  which is where theme and skin live. The **file verbs are not here**, on purpose: they sit next to
+  which is where the look and the theme live. The **file verbs are not here**, on purpose: they sit next to
   the rows they act on. Add-remote is on the sidebar's CLOUD header; Copy / Move to other pane,
   "Copy / Move / Sync…" and Compare are on the pane's command bar and its row context menus.
   [top_bar.dart](../../app/lib/src/ui/shell/top_bar.dart).
@@ -317,19 +317,31 @@ counts, transfers, bandwidth, engine        ExplorerStatusBar
 
 ## 🎨 "Choose how Airclone looks"
 
-One page for layout, skin and theme: [`look_intro.dart`](../../app/lib/src/ui/look_intro.dart), with its cards in
+One page with one choice, a **look**: a layout and a skin together. [`look_intro.dart`](../../app/lib/src/ui/look_intro.dart), with its cards in
 [`look_intro_choice.dart`](../../app/lib/src/ui/look_intro_choice.dart) and drawn previews in
 [`look_intro_preview.dart`](../../app/lib/src/ui/look_intro_preview.dart). `LookIntroGate` wraps the home screen in
-`app.dart` and shows it once; Settings → Appearance → **Choose your look…** opens the same page.
+`app.dart` and shows it once; Settings → Appearance → **Choose with pictures…** opens the same page.
 
-- **A new layout is one row** in `kLookRows` ([`look_intro.dart`](../../app/lib/src/state/look_intro.dart)): its sentence, its
-  drawing, the systems it is suggested on, and its `LookNews`. Everything counts only where the layout is **confirmed**. When
-  one becomes confirmed somewhere after this page has shipped, add a `LookNews` with the next revision for those devices, or
-  the people who have answered never hear of it.
+- **One table**, `kLookRows` ([`look_intro.dart`](../../app/lib/src/state/look_intro.dart)): Windows, macOS, Linux, Airclone,
+  always in that order, here and in Settings → Appearance → Layout. A row has its layout, skin, names, sentence, drawing, the
+  systems it is suggested on, and its `LookNews`. macOS and Linux are the Airclone layout in their skin until they have
+  layouts of their own; that changes the row and adds a `LookNews`. Light and dark are not part of a look.
+- **A look is offered where its layout is confirmed**, else only with experimental layouts shown, and then it is never the
+  suggestion. When one becomes confirmed where people have already answered, add a `LookNews` with the next revision for
+  those devices, or they never hear of it.
+- **Nobody is asked before the look meant for their device is confirmed there** (`lookIsReady()`): today that is Windows and
+  Android except TV, which wait for the Explorer layout. The question comes once, and agreeing with what stands in would be
+  stored as their own choice. Opened from Settings the page works as ever, selects Airclone without calling it the suggestion,
+  and does not count as having been asked.
+- **What is selected**: the look someone picked before (`pickedLook()`: a stored layout, or the stored skin alone, which means the
+  row with that skin), else the one for the system (`suggestLook()`); a television gets Airclone.
 - **Existing users never lose their look.** `startLookIntro()` decides new or existing in `main()`, before anything is stored:
   existing if there is any preference or a remote in rclone's config, and whenever in doubt. Someone who has
-  chosen a layout, skin or theme is never new. For them the current look is
-  selected. Only what differs is written, and only by the button. Preferences that cannot be read mean nobody is asked.
+  chosen a layout, skin or theme is never new. When the selected look is not theirs there is "Keep what I have now". A
+  combination that is no row, such as the Airclone layout with the Windows skin, stays in use and has an entry of its own in
+  Settings (`lookName()`). Only what differs is written, and only by the button "Use this look". A stored layout that is not in
+  use (hidden, or of a newer version) stays when the look being worn is confirmed, and is replaced by any other, or it would
+  come back by itself later. Preferences that cannot be read mean nobody is asked.
 - **Trying a look on stores nothing.** `lookPreviewProvider` goes before the stored look in `HomeScreen` and `app.dart`.
   Window tabs merge the tabs of both panes, so `LookPreview` keeps each pane's list and puts it back afterwards.
 - **It waits its turn**: for the window of a tray start, and for any dialog that is open. It does not wait for the engine; the
