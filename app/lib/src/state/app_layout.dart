@@ -52,7 +52,7 @@ enum AppLayout {
   /// Arranged like Windows Explorer. Nothing is confirmed until it has been
   /// checked on that form.
   explorer(
-    label: 'Explorer',
+    label: 'Windows Style',
     skins: [Skin.windows],
     fixedDefaultSkin: Skin.windows,
     status: {
