@@ -38,7 +38,7 @@ class ExplorerPaneCaption extends ConsumerWidget {
       header: true,
       selected: active,
       child: Container(
-        height: height,
+        height: explorerHeight(context, height),
         // Icon and name stand over the icons and names of the rows below.
         padding: const EdgeInsets.only(left: 20, right: Space.x3),
         decoration: BoxDecoration(

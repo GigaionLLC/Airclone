@@ -127,7 +127,7 @@ class ExplorerNavRow extends ConsumerWidget {
               // Grows with the window: about 260 at 1125, 490 at 1920.
               : (259 + (box.maxWidth - 1125) * .29).clamp(160.0, 520.0);
           return Container(
-            height: height,
+            height: explorerHeight(context, height),
             color: ExplorerStyle.of(context).chrome,
             padding: const EdgeInsets.symmetric(horizontal: Space.x2),
             child: Row(

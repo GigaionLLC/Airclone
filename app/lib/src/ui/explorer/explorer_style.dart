@@ -1,6 +1,16 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import '../theme/tokens.dart';
+
+/// The height of a bar or row that is [base] high at the normal text size: large
+/// text (a setting of the operating system) makes it taller instead of being cut
+/// off. Smaller text changes nothing.
+double explorerHeight(BuildContext context, double base) {
+  final more = MediaQuery.textScalerOf(context).scale(12) - 12;
+  return base + max(0, more * 1.35);
+}
 
 /// The extra paint the Explorer layout needs on top of [AircloneColors]: the
 /// layered greys of a window with tabs in it, which no other layout has.

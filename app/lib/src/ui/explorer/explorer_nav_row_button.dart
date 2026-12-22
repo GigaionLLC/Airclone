@@ -138,7 +138,7 @@ class ExplorerFieldBox extends StatelessWidget {
     final s = ExplorerStyle.of(context);
     final radius = BorderRadius.circular(Radii.sm);
     return Container(
-      height: 32,
+      height: explorerHeight(context, 32),
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(borderRadius: radius),
       child: Stack(

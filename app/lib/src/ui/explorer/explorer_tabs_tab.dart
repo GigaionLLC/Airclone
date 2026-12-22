@@ -113,6 +113,7 @@ class _ExplorerTabChipState extends State<ExplorerTabChip> {
         },
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
           dragStartBehavior: DragStartBehavior.down,
           onHorizontalDragStart: widget.onDragStart,
           onHorizontalDragUpdate: widget.onDragUpdate,
@@ -124,35 +125,39 @@ class _ExplorerTabChipState extends State<ExplorerTabChip> {
               top: explorerTabTop,
               right: showClose ? 32 : 10,
             ),
-            child: Row(
-              children: [
-                SizedBox.square(dimension: 16, child: Center(child: _icon(s))),
-                const SizedBox(width: Space.x2),
-                Expanded(
-                  child: Text(
-                    tab.label,
-                    maxLines: 1,
-                    softWrap: false,
-                    overflow: TextOverflow.fade,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: current || widget.hovered
-                          ? s.c.text
-                          : s.c.textMuted,
+            child: ExcludeSemantics(
+              child: Row(
+                children: [
+                  SizedBox.square(
+                    dimension: 16,
+                    child: Center(child: _icon(s)),
+                  ),
+                  const SizedBox(width: Space.x2),
+                  Expanded(
+                    child: Text(
+                      tab.label,
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.fade,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: current || widget.hovered
+                            ? s.c.text
+                            : s.c.textMuted,
+                      ),
                     ),
                   ),
-                ),
-                if (tab.split)
-                  Padding(
-                    padding: const EdgeInsets.only(left: Space.x1),
-                    child: Icon(
-                      FluentIcons.layout_column_two_20_regular,
-                      size: 14,
-                      color: s.c.textMuted,
-                      semanticLabel: 'Two panes',
+                  if (tab.split)
+                    Padding(
+                      padding: const EdgeInsets.only(left: Space.x1),
+                      child: Icon(
+                        FluentIcons.layout_column_two_20_regular,
+                        size: 14,
+                        color: s.c.textMuted,
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -163,13 +168,23 @@ class _ExplorerTabChipState extends State<ExplorerTabChip> {
       onEnter: (_) => widget.onHover(true),
       onExit: (_) => widget.onHover(false),
       child: GestureDetector(
+        // To a screen reader the middle click would be a tap that does nothing.
+        excludeFromSemantics: true,
         onTertiaryTapUp: widget.closable ? (_) => widget.onClose() : null,
         onSecondaryTapUp: widget.onMenu == null
             ? null
             : (d) => widget.onMenu!(d.globalPosition),
         child: Semantics(
+          container: true,
           selected: current,
           button: true,
+          label: [
+            tab.label,
+            if (tab.split) 'two panes',
+            if (tab.loading) 'loading',
+            if (tab.error != null) 'could not be listed',
+          ].join(', '),
+          onTap: widget.onSelect,
           child: TweenAnimationBuilder<double>(
             duration: motionDuration(context, const Duration(milliseconds: 83)),
             tween: Tween(end: widget.hovered ? .05 : 0),
@@ -197,14 +212,17 @@ class _ExplorerTabChipState extends State<ExplorerTabChip> {
                 if (showClose)
                   Positioned(
                     right: 6,
-                    top: explorerTabTop + 4,
-                    child: ExplorerChromeButton(
-                      icon: FluentIcons.dismiss_12_regular,
-                      tooltip: 'Close tab (Ctrl+W)',
-                      width: 24,
-                      height: 24,
-                      iconSize: 12,
-                      onPressed: widget.onClose,
+                    top: explorerTabTop,
+                    bottom: 0,
+                    child: Center(
+                      child: ExplorerChromeButton(
+                        icon: FluentIcons.dismiss_12_regular,
+                        tooltip: 'Close tab (Ctrl+W)',
+                        width: 24,
+                        height: 24,
+                        iconSize: 12,
+                        onPressed: widget.onClose,
+                      ),
                     ),
                   ),
               ],

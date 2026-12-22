@@ -110,7 +110,7 @@ class ExplorerCrumbs extends ConsumerWidget {
               icon: FluentIcons.more_horizontal_20_regular,
               tooltip: 'Show hidden folders of this path',
               width: _more,
-              height: 26,
+              height: explorerHeight(context, 26),
               onPressed: () async {
                 final to = await showExplorerJumpMenu(
                   context,
@@ -137,7 +137,7 @@ class ExplorerCrumbs extends ConsumerWidget {
               key: ValueKey('crumb-$i'),
               tooltip: explorerAddress(i == 0 ? null : remote, pathOf(i)),
               width: width,
-              height: 26,
+              height: explorerHeight(context, 26),
               onPressed: () => go(i),
               child: Text(
                 titles[i],
@@ -248,7 +248,7 @@ class _ChevronState extends ConsumerState<_Chevron> {
         ? 'All places'
         : 'Folders in ${widget.title}',
     width: _chevron,
-    height: 26,
+    height: explorerHeight(context, 26),
     iconSize: 10,
     muted: true,
     onPressed: _show,

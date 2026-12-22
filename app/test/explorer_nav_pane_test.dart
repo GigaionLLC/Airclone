@@ -325,6 +325,15 @@ void main() {
     await _fold(t, 'Cloud');
     await t.pumpAndSettle();
     expect(_current(t), 'head:cloud');
+    // A console is not a place, least of all This PC.
+    pane.newConsoleTab();
+    await t.pumpAndSettle();
+    expect(
+      t
+          .widgetList<ExplorerNavPaneRow>(find.byType(ExplorerNavPaneRow))
+          .where((r) => r.current),
+      isEmpty,
+    );
   }, variant: windows);
 
   testWidgets('a click opens in the active pane, a middle click in a tab', (

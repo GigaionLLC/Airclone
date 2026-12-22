@@ -28,6 +28,7 @@ class ExplorerTabStrip extends ConsumerStatefulWidget {
   /// tab is not brought to the front for it.
   final void Function(int id, Offset globalPosition)? onMenu;
 
+  /// At the normal text size; see [explorerHeight].
   static const double height = 40;
 
   @override
@@ -179,7 +180,7 @@ class _ExplorerTabStripState extends ConsumerState<ExplorerTabStrip> {
       left: explorerTabFlare + (dragged ? _dragX : i * _tabWidth),
       top: 0,
       width: _tabWidth,
-      height: ExplorerTabStrip.height,
+      height: explorerHeight(context, ExplorerTabStrip.height),
       child: ExplorerTabChip(
         tab: tab,
         width: _tabWidth,
@@ -237,7 +238,7 @@ class _ExplorerTabStripState extends ConsumerState<ExplorerTabStrip> {
     final state = ref.watch(windowTabsProvider);
     final count = state.tabs.length;
     return Container(
-      height: ExplorerTabStrip.height,
+      height: explorerHeight(context, ExplorerTabStrip.height),
       color: ExplorerStyle.of(context).strip,
       child: count == 0
           ? null
@@ -286,7 +287,10 @@ class _ExplorerTabStripState extends ConsumerState<ExplorerTabStrip> {
                           physics: const NeverScrollableScrollPhysics(),
                           child: SizedBox(
                             width: count * width + flares,
-                            height: ExplorerTabStrip.height,
+                            height: explorerHeight(
+                              context,
+                              ExplorerTabStrip.height,
+                            ),
                             child: Stack(
                               clipBehavior: Clip.none,
                               children: [

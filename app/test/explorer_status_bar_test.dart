@@ -3,9 +3,11 @@ import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/bandwidth_controller.dart';
 import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/engine_controller.dart';
+import 'package:airclone/src/state/explorer_view.dart';
 import 'package:airclone/src/state/jobs_controller.dart';
 import 'package:airclone/src/ui/explorer/explorer_status_bar.dart';
 import 'package:airclone/src/ui/explorer/explorer_transfers.dart';
+import 'package:airclone/src/ui/explorer/explorer_transfers_parts.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
 import 'package:airclone/src/ui/theme/tokens.dart';
 import 'package:airclone_rc/airclone_rc.dart';
@@ -211,6 +213,37 @@ void main() {
     await t.tap(find.byTooltip('Large icons'));
     await t.pump();
     expect(c.read(browserAProvider).viewMode, ViewMode.grid);
+  });
+
+  testWidgets('the view switches know the views the pane calls one', (t) async {
+    final c = await pump(t);
+    bool on(String name) => t
+        .widget<StatusIconButton>(
+          find.ancestor(
+            of: find.byTooltip(name),
+            matching: find.byType(StatusIconButton),
+          ),
+        )
+        .on!;
+    final views = c.read(explorerViewProvider.notifier);
+    expect(on('Details view'), isTrue);
+    for (final v in [ExplorerView.tiles, ExplorerView.list]) {
+      views.choose(0, v);
+      await t.pump();
+      expect(on('Details view'), isFalse, reason: v.name);
+      await t.tap(find.byTooltip('Details view'));
+      await t.pump();
+      expect(on('Details view'), isTrue, reason: v.name);
+      expect(views.viewOf(c.read(browserAProvider)), ExplorerView.details);
+    }
+  });
+
+  testWidgets('large text makes the bar taller, not cut off', (t) async {
+    await pump(t, scale: 2);
+    final bar = t.getRect(find.byType(ExplorerStatusBar));
+    final text = t.getRect(find.text('12 items'));
+    expect(bar.height, greaterThan(ExplorerStatusBar.height));
+    expect(bar.expandToInclude(text), bar);
   });
 
   testWidgets('gives up parts in order and never overflows', (t) async {

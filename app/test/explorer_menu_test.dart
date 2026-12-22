@@ -169,6 +169,13 @@ void main() {
         for (var i = 0; i < 80; i++) ExplorerMenuItem(label: 'Row $i'),
       ]);
       await r.settle();
+      final bar = t.widget<RawScrollbar>(
+        find.ancestor(
+          of: find.text('Row 0'),
+          matching: find.byType(RawScrollbar),
+        ),
+      );
+      expect(bar.thumbVisibility, isTrue, reason: 'says that there is more');
       await r.key(LogicalKeyboardKey.end);
       expect(t.getRect(find.text('Row 79')).bottom, lessThan(793));
     });

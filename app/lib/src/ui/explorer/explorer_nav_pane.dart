@@ -92,14 +92,18 @@ class _NavList extends ConsumerStatefulWidget {
 class _NavListState extends ConsumerState<_NavList> {
   // Puts these rows level with the file rows and headings beside them.
   static const _padding = Space.x1;
-  static const _rowHeight = 32.0;
+  double _rowHeight = 32;
   static const _dividerHeight = 17.0;
 
   final _focus = FocusNode(debugLabel: 'Navigation pane');
   final _scroll = ScrollController();
   late final ExplorerNavTreeController _tree;
   List<ExplorerNavItem> _items = const [];
+
+  /// The row for where the active pane is. A console is nowhere, so then no row
+  /// is lit and this is only where the keyboard starts.
   int _current = 0;
+  bool _lit = true;
 
   /// The row the keyboard is on. The ring shows only after keyboard use.
   String? _cursor;
@@ -289,7 +293,7 @@ class _NavListState extends ConsumerState<_NavList> {
     return ExplorerNavPaneRow(
       key: ValueKey(item.id),
       item: item,
-      current: i == _current,
+      current: _lit && i == _current,
       ring: _keyboard && _focus.hasFocus && i == _cursorIndex,
       onOpen: action == null
           ? null
@@ -314,10 +318,11 @@ class _NavListState extends ConsumerState<_NavList> {
 
   @override
   Widget build(BuildContext context) {
-    final (remote, path) = ref.watch(
+    _rowHeight = explorerHeight(context, 32);
+    final (remote, path, console) = ref.watch(
       paneProvider(
         ref.watch(activePaneProvider),
-      ).select((s) => (s.remote, s.path)),
+      ).select((s) => (s.remote, s.path, s.activeIsConsole)),
     );
     _items = explorerNavItems(
       tree: ref.watch(explorerNavTreeProvider),
@@ -327,6 +332,7 @@ class _NavListState extends ConsumerState<_NavList> {
     );
     _actions = {for (final i in _items) i.id: _action(i)};
     _current = explorerNavCurrent(_items, remote, path);
+    _lit = !console;
     return Semantics(
       container: true,
       label: 'Navigation pane',

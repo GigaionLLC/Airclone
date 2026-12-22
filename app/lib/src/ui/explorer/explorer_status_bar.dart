@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../state/bandwidth_controller.dart';
 import '../../state/browser_controller.dart';
 import '../../state/engine_controller.dart';
+import '../../state/explorer_view.dart';
 import '../bandwidth_control.dart';
 import '../op_failure.dart';
 import '../size_total.dart';
@@ -177,11 +178,15 @@ class ExplorerStatusBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ExplorerStyle.of(context);
     final side = ref.watch(activePaneProvider);
+    // The view as this layout shows it: List and Tiles are not Details, though
+    // the pane calls all three a list.
+    ref.watch(explorerViewProvider);
+    final views = ref.read(explorerViewProvider.notifier);
     final view = ref.watch(
       paneProvider(side).select(
         (st) => landing != null || st.remote == null || st.activeIsConsole
             ? null
-            : st.viewMode,
+            : views.viewOf(st),
       ),
     );
     final ExplorerStatusTexts texts = landing ?? ref.watch(_paneTextsProvider);
@@ -214,7 +219,7 @@ class ExplorerStatusBar extends ConsumerWidget {
         measure(limit.isLimited ? '${limit.rate}/s' : '∞') + 16 + Space.x1 * 5;
 
     return Container(
-      height: height,
+      height: explorerHeight(context, height),
       decoration: BoxDecoration(
         color: s.content,
         border: Border(top: BorderSide(color: s.c.border)),
@@ -310,25 +315,27 @@ class ExplorerStatusBar extends ConsumerWidget {
               const BandwidthButton(),
               if (view != null && has(ExplorerStatusPart.views)) ...[
                 const SizedBox(width: Space.x1),
-                for (final (mode, icon, name) in const [
+                for (final (to, icon, name) in const [
                   (
-                    ViewMode.list,
+                    ExplorerView.details,
                     FluentIcons.apps_list_20_regular,
                     'Details view',
                   ),
-                  (ViewMode.grid, FluentIcons.image_20_regular, 'Large icons'),
+                  (
+                    ExplorerView.large,
+                    FluentIcons.image_20_regular,
+                    'Large icons',
+                  ),
                 ])
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 1),
                     child: StatusIconButton(
                       icon: icon,
                       tooltip: name,
-                      on: view == mode,
-                      onPressed: () => ref
-                          .read(paneProvider(side).notifier)
-                          .setViewMode(mode),
+                      on: view == to,
+                      onPressed: () => views.choose(side, to),
                       width: 26,
-                      height: 22,
+                      height: explorerHeight(context, 22),
                     ),
                   ),
               ],

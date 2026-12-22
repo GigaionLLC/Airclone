@@ -1450,61 +1450,78 @@ class LayoutSettingsSection extends ConsumerWidget {
         if (layouts.length > 1)
           Align(
             alignment: Alignment.centerLeft,
-            child: DropdownButton<AppLayout>(
-              value: ref.watch(chosenLayoutProvider),
-              dropdownColor: c.surfaceRaised,
-              underline: const SizedBox.shrink(),
-              borderRadius: BorderRadius.circular(Radii.md),
-              items: [
-                for (final l in layouts)
-                  DropdownMenuItem(
-                    value: l,
-                    child: Text(
-                      l.statusOn(form) == LayoutStatus.experimental
-                          ? '${l.label} (experimental)'
-                          : l.label,
+            child: _Named(
+              'Layout',
+              child: DropdownButton<AppLayout>(
+                value: ref.watch(chosenLayoutProvider),
+                dropdownColor: c.surfaceRaised,
+                underline: const SizedBox.shrink(),
+                borderRadius: BorderRadius.circular(Radii.md),
+                items: [
+                  for (final l in layouts)
+                    DropdownMenuItem(
+                      value: l,
+                      child: Text(
+                        l.statusOn(form) == LayoutStatus.experimental
+                            ? '${l.label} (experimental)'
+                            : l.label,
+                      ),
                     ),
-                  ),
-              ],
-              onChanged: (v) {
-                if (v != null) {
-                  ref.read(savedLayoutsProvider.notifier).set(form, v);
-                }
-              },
+                ],
+                onChanged: (v) {
+                  if (v != null) {
+                    ref.read(savedLayoutsProvider.notifier).set(form, v);
+                  }
+                },
+              ),
             ),
           ),
         if (hasExperimental)
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Show experimental layouts',
-                      style: TextStyle(color: c.text, fontSize: 13),
-                    ),
-                    Text(
-                      'Layouts that are still being tested on this kind of '
-                      'device. Turning this off goes back to a finished one.',
-                      style: TextStyle(color: c.textFaint, fontSize: 11),
-                    ),
-                  ],
+          MergeSemantics(
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Show experimental layouts',
+                        style: TextStyle(color: c.text, fontSize: 13),
+                      ),
+                      Text(
+                        'Layouts that are still being tested on this kind of '
+                        'device. Turning this off goes back to a finished one.',
+                        style: TextStyle(color: c.textFaint, fontSize: 11),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: Space.x2),
-              Switch(
-                value: experimental,
-                onChanged: ref
-                    .read(showExperimentalLayoutsProvider.notifier)
-                    .set,
-              ),
-            ],
+                const SizedBox(width: Space.x2),
+                Switch(
+                  value: experimental,
+                  onChanged: ref
+                      .read(showExperimentalLayoutsProvider.notifier)
+                      .set,
+                ),
+              ],
+            ),
           ),
         const SizedBox(height: Space.x4),
       ],
     );
   }
+}
+
+/// Tells a screen reader what a picker without a label of its own is for.
+class _Named extends StatelessWidget {
+  const _Named(this.name, {required this.child});
+  final String name;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Semantics(label: name, child: child),
+  );
 }
 
 /// Optional visual skin: Airclone (default brand look) + native-feel OS skins.
@@ -1526,20 +1543,23 @@ class _SkinSection extends ConsumerWidget {
         ),
         Align(
           alignment: Alignment.centerLeft,
-          child: DropdownButton<Skin>(
-            value: ref.watch(layoutSkinProvider(layout)),
-            dropdownColor: c.surfaceRaised,
-            underline: const SizedBox.shrink(),
-            borderRadius: BorderRadius.circular(Radii.md),
-            items: [
-              for (final s in skinsFor(layout))
-                DropdownMenuItem(value: s, child: Text(s.label)),
-            ],
-            onChanged: (v) {
-              if (v != null) {
-                ref.read(layoutSkinsProvider.notifier).set(layout, v);
-              }
-            },
+          child: _Named(
+            'Skin',
+            child: DropdownButton<Skin>(
+              value: ref.watch(layoutSkinProvider(layout)),
+              dropdownColor: c.surfaceRaised,
+              underline: const SizedBox.shrink(),
+              borderRadius: BorderRadius.circular(Radii.md),
+              items: [
+                for (final s in skinsFor(layout))
+                  DropdownMenuItem(value: s, child: Text(s.label)),
+              ],
+              onChanged: (v) {
+                if (v != null) {
+                  ref.read(layoutSkinsProvider.notifier).set(layout, v);
+                }
+              },
+            ),
           ),
         ),
       ],
@@ -1638,8 +1658,10 @@ class _BackdropSection extends ConsumerWidget {
             backdrop == WindowBackdrop.acrylic) ...[
           const SizedBox(height: 2),
           Text(
-            'Tip: the effect shows behind the app. Some surfaces stay solid for '
-            'readability.',
+            ref.watch(chosenLayoutProvider) == AppLayout.explorer
+                ? 'The Explorer layout is solid, so this does not show there yet.'
+                : 'Tip: the effect shows behind the app. Some surfaces stay '
+                      'solid for readability.',
             style: TextStyle(color: c.textFaint, fontSize: 11),
           ),
         ],

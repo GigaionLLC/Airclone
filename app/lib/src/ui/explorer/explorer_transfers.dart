@@ -122,7 +122,7 @@ class _ExplorerTransferChipState extends ConsumerState<ExplorerTransferChip> {
                     expanded: open,
                     label: 'Transfers',
                     child: SizedBox(
-                      height: 22,
+                      height: explorerHeight(context, 22),
                       child: TextButton(
                         focusNode: _chipFocus,
                         onPressed: _toggle,

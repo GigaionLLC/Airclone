@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/engine_controller.dart';
+import 'package:airclone/src/state/pane_layout.dart';
 import 'package:airclone/src/state/remotes_provider.dart';
 import 'package:airclone/src/state/skin.dart';
 import 'package:airclone/src/state/window_tabs.dart';
@@ -14,6 +15,7 @@ import 'package:airclone_rc/airclone_rc.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 // flutter_test's binding also defines `EnginePhase`; hide it so ours wins.
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
@@ -146,6 +148,25 @@ void main() {
       expect(r.current, 'This PC');
     },
   );
+
+  testWidgets('a screen reader hears each tab and can pick it', (t) async {
+    final semantics = t.ensureSemantics();
+    final r = await _pump(t, folders: ['a', 'b']);
+    r.c.read(singlePaneProvider.notifier).state = false;
+    await t.pumpAndSettle();
+    expect(find.bySemanticsLabel('b, two panes'), findsOneWidget);
+    final a = t.getSemantics(find.bySemanticsLabel('a'));
+    t.binding.performSemanticsAction(
+      SemanticsActionEvent(
+        type: SemanticsAction.tap,
+        viewId: t.view.viewId,
+        nodeId: a.id,
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(r.current, 'a');
+    semantics.dispose();
+  });
 
   testWidgets('the last tab closes to Home, and Home cannot be closed', (
     t,

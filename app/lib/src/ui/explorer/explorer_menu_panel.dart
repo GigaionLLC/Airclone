@@ -193,8 +193,8 @@ class ExplorerMenuPanel extends StatelessWidget {
                   children: [
                     if (hasStrip && !up) ...[strip, line],
                     Flexible(
-                      child: SingleChildScrollView(
-                        primary: false,
+                      child: _Rows(
+                        color: s.c.textMuted,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
@@ -391,6 +391,45 @@ class ExplorerMenuPanel extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The rows of a menu, with a scrollbar that stays in sight while there is more
+/// than fits: without it nobody would look for the rest.
+class _Rows extends StatefulWidget {
+  const _Rows({required this.color, required this.child});
+  final Color color;
+  final Widget child;
+
+  @override
+  State<_Rows> createState() => _RowsState();
+}
+
+class _RowsState extends State<_Rows> {
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => RawScrollbar(
+    controller: _scroll,
+    thumbVisibility: true,
+    thickness: 3,
+    radius: const Radius.circular(Radii.full),
+    thumbColor: widget.color.withValues(alpha: .7),
+    child: ScrollConfiguration(
+      // Not the platform's own bar on top of this one.
+      behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+      child: SingleChildScrollView(
+        controller: _scroll,
+        primary: false,
+        child: widget.child,
+      ),
+    ),
+  );
 }
 
 /// An 18 px command icon, or the room for one.
