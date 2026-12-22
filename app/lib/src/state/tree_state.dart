@@ -94,21 +94,25 @@ class TreeRow {
     required this.parentPath,
     required this.depth,
   }) : kind = TreeRowKind.entry,
-       message = '';
+       message = '',
+       stale = false;
 
   /// The "Empty" placeholder under an expanded folder with no children.
   /// [parentPath] is that folder.
   const TreeRow.empty({required this.parentPath, required this.depth})
     : entry = null,
       kind = TreeRowKind.empty,
-      message = '';
+      message = '',
+      stale = false;
 
   /// The "could not list" placeholder under an expanded folder whose listing
-  /// failed. [parentPath] is that folder.
+  /// failed. [parentPath] is that folder. [stale] when the folder's rows from
+  /// an earlier listing still follow it.
   const TreeRow.error({
     required this.parentPath,
     required this.depth,
     required this.message,
+    this.stale = false,
   }) : entry = null,
        kind = TreeRowKind.error;
 
@@ -118,6 +122,7 @@ class TreeRow {
   final int depth;
   final TreeRowKind kind;
   final String message;
+  final bool stale;
 
   bool get isEntry => kind == TreeRowKind.entry;
 
@@ -151,6 +156,27 @@ String leafOf(String path) {
 /// everything except itself).
 bool isUnder(String path, String folder) =>
     folder.isEmpty ? path.isNotEmpty : path.startsWith('$folder/');
+
+/// [tree] after a fresh listing of [folder] came back holding only [names]:
+/// whatever was selected in it that is gone, or sat inside a subfolder that is
+/// gone, leaves the selection, and so does the cursor. Without this a file
+/// that later turns up under the same name would arrive already selected.
+TreeState withoutGone(TreeState tree, String folder, Set<String> names) {
+  bool gone(String p) {
+    if (!isUnder(p, folder)) return false;
+    final rest = folder.isEmpty ? p : p.substring(folder.length + 1);
+    return !names.contains(rest.split('/').first);
+  }
+
+  final cursor = tree.cursor;
+  return tree.copyWith(
+    selected: {
+      for (final p in tree.selected)
+        if (!gone(p)) p,
+    },
+    clearCursor: cursor != null && gone(cursor),
+  );
+}
 
 /// Flattens the forest into the rows a single `ListView` shows, top to bottom,
 /// depth-first, in listing order. No nested scrollables (plan §4.B).
@@ -189,19 +215,24 @@ List<TreeRow> flattenTree({
         out.add(TreeRow.entry(entry: f, parentPath: parentPath, depth: depth));
         var any = false;
         final kids = tree.children[path];
+        final err = tree.errors[path];
+        if (err != null && q.isEmpty) {
+          out.add(
+            TreeRow.error(
+              parentPath: path,
+              depth: depth + 1,
+              message: err,
+              stale: kids != null,
+            ),
+          );
+        }
+        // No listing and no error: still loading. The disclosure shows the
+        // spinner; no row.
         if (kids != null) {
           any = visit(path, kids, depth + 1);
           if (kids.isEmpty && q.isEmpty) {
             out.add(TreeRow.empty(parentPath: path, depth: depth + 1));
           }
-        } else {
-          final err = tree.errors[path];
-          if (err != null && q.isEmpty) {
-            out.add(
-              TreeRow.error(parentPath: path, depth: depth + 1, message: err),
-            );
-          }
-          // Still loading: the disclosure shows the spinner; no row.
         }
         if (matches || any) {
           emitted = true;

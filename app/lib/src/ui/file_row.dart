@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'column_header.dart';
 import 'file_icon.dart';
+import 'file_tap.dart';
 import 'format.dart';
 import 'native_drag.dart';
 import 'pane_drag.dart';
@@ -38,6 +39,7 @@ class FileRow extends ConsumerStatefulWidget {
     this.onlineOnly = false,
     this.subtitle,
     this.showModified = true,
+    this.undoToggle,
   });
 
   final RcloneFile file;
@@ -68,6 +70,10 @@ class FileRow extends ConsumerStatefulWidget {
   /// Double-click (and single tap on a folder when [tapOpensFolder]).
   final VoidCallback onOpen;
   final VoidCallback onToggle;
+
+  /// Takes [onToggle] back when the click turns out to start a double-click.
+  /// Null where toggling again does that, which is every multi-select list.
+  final VoidCallback? undoToggle;
   final VoidCallback onPreview;
   final void Function(Offset globalPosition) onContextMenu;
   final void Function(PaneDragData) onDropInto;
@@ -147,10 +153,13 @@ class _FileRowState extends ConsumerState<FileRow> {
     }
 
     final VoidCallback onTap;
+    // Null when the tap opens something; see [FileTapTarget.undoTap].
+    VoidCallback? undoTap = widget.undoToggle ?? onToggle;
     if (widget.selectionMode) {
       onTap = onToggle;
     } else if (file.isDir) {
       onTap = widget.tapOpensFolder ? onOpen : onToggle;
+      if (widget.tapOpensFolder) undoTap = null;
     } else {
       onTap = isTouchPrimary ? onPreview : onToggle;
     }
@@ -164,13 +173,15 @@ class _FileRowState extends ConsumerState<FileRow> {
         // single tap opens/previews (phone file-manager convention) instead of
         // toggling selection.
         onLongPressStart: (d) => onContextMenu(d.globalPosition),
-        child: InkWell(
+        child: FileTapTarget(
+          id: (
+            widget.dragData.remote.fs,
+            widget.dragData.parentPath,
+            file.name,
+          ),
           onTap: onTap,
-          // Touch: no double-tap — a registered recognizer would delay every
-          // single tap ~300 ms while the arena waits for a second tap.
-          onDoubleTap: isTouchPrimary
-              ? null
-              : (file.isDir ? onOpen : onPreview),
+          undoTap: undoTap,
+          onDoubleTap: file.isDir ? onOpen : onPreview,
           child: Container(
             height: t.rowHeight,
             padding: const EdgeInsets.symmetric(horizontal: Space.x3),

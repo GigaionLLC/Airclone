@@ -10,6 +10,7 @@ import '../state/browser_controller.dart';
 import 'column_header.dart';
 import 'file_row.dart';
 import 'pane_drag.dart';
+import 'reveal_row.dart';
 import 'theme/tokens.dart';
 import 'touch.dart';
 
@@ -112,25 +113,10 @@ class _TreeViewState extends ConsumerState<TreeView> {
   }
 
   void _revealCursor() {
-    final i = _cursorIndex;
-    if (i < 0) return;
-    final sc = widget.scrollController;
-    if (!sc.hasClients) return;
-    final rowH = AircloneTheme.tokensOf(context).rowHeight;
-    final top = i * rowH;
-    final bottom = top + rowH;
-    final pos = sc.position;
-    double? target;
-    if (top < pos.pixels) {
-      target = top;
-    } else if (bottom > pos.pixels + pos.viewportDimension) {
-      target = bottom - pos.viewportDimension;
-    }
-    if (target == null) return;
-    sc.animateTo(
-      target.clamp(0.0, pos.maxScrollExtent),
-      duration: const Duration(milliseconds: 150),
-      curve: Curves.easeOut,
+    revealRow(
+      widget.scrollController,
+      index: _cursorIndex,
+      rowHeight: AircloneTheme.tokensOf(context).rowHeight,
     );
   }
 
@@ -308,7 +294,12 @@ class _TreeViewState extends ConsumerState<TreeView> {
         child: Align(
           alignment: Alignment.centerLeft,
           child: Text(
-            isError ? "Couldn't list this folder: ${row.message}" : 'Empty',
+            !isError
+                ? 'Empty'
+                : row.stale
+                ? "May be out of date. Couldn't refresh this folder: "
+                      '${row.message}'
+                : "Couldn't list this folder: ${row.message}",
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(

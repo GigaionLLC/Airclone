@@ -10,6 +10,7 @@ import '../ui/file_icon.dart' show isGalleryMedia;
 import '../ui/pane_drag.dart' show joinPath;
 import 'console/console_controller.dart';
 import 'engine_controller.dart';
+import 'listing_error.dart';
 import 'pane_search.dart';
 import 'tree_state.dart';
 import 'undecryptable_names.dart';
@@ -89,6 +90,9 @@ class BrowserState {
   /// remote changes.
   final TreeState tree;
   final bool loading;
+
+  /// Why the last listing of [path] failed, or null. With [entries] on screen
+  /// it was a refresh that failed; see [isStale].
   final String? error;
   final SortKey sortKey;
   final bool ascending;
@@ -139,6 +143,27 @@ class BrowserState {
       activeTab >= 0 &&
       activeTab < tabs.length &&
       tabs[activeTab].kind == PaneKind.console;
+
+  /// True when [entries] are from an earlier listing because the last refresh
+  /// failed. They still work, but they may be out of date.
+  bool get isStale => error != null && entries.isNotEmpty;
+
+  /// The names in [path]; see [knownNamesIn].
+  Iterable<String>? get knownNames => knownNamesIn(path);
+
+  /// The names in [folder], for a transfer to check for collisions without
+  /// listing the folder again. Null when the listing cannot be trusted for
+  /// that, so the transfer lists the folder itself rather than overwrite a
+  /// file this pane does not know about. That includes a tree listing that is
+  /// only cached: a refresh keeps nothing current but the open folders.
+  Iterable<String>? knownNamesIn(String folder) {
+    final untrusted = folder == path
+        ? error != null || (loading && entries.isEmpty)
+        : viewMode != ViewMode.tree ||
+              !tree.expanded.contains(folder) ||
+              tree.errors[folder] != null;
+    return untrusted ? null : childrenOf(folder)?.map((e) => e.name);
+  }
 
   bool isSelected(String name) => selected.contains(name);
 
@@ -639,7 +664,12 @@ class BrowserController extends Notifier<BrowserState> {
     // changed the tree a scan describes. Showing results: scan again.
     ses.dropSearchCache();
     if (ses.state.search.inSubfolders) unawaited(_startScan(ses));
-    _commit(ses, ses.state.copyWith(loading: true, clearError: true));
+    // Over rows that stay on screen, a failure stays too until the new answer
+    // is in: they are no less out of date while it is being asked for.
+    _commit(
+      ses,
+      ses.state.copyWith(loading: true, clearError: ses.state.entries.isEmpty),
+    );
     if (ses.state.viewMode == ViewMode.tree) {
       final tree = ses.state.tree;
       final visible = visibleExpandedFolders(ses.state.path, tree);
@@ -651,7 +681,11 @@ class BrowserController extends Notifier<BrowserState> {
               for (final p in visible)
                 if (tree.children[p] != null) p: tree.children[p]!,
             },
-            errors: const {},
+            errors: {
+              for (final p in visible)
+                if (tree.children[p] != null && tree.errors[p] != null)
+                  p: tree.errors[p]!,
+            },
           ),
         ),
       );
@@ -1119,7 +1153,10 @@ class BrowserController extends Notifier<BrowserState> {
       ses,
       (t) => t.copyWith(
         loading: {...t.loading, folder},
-        errors: {...t.errors}..remove(folder),
+        // Over rows that stay on screen the error stays too, as at the root.
+        errors: t.children[folder] != null
+            ? null
+            : ({...t.errors}..remove(folder)),
       ),
     );
     bool superseded() =>
@@ -1138,18 +1175,22 @@ class BrowserController extends Notifier<BrowserState> {
         ses,
         _selectVisible(
           ses.state.copyWith(
-            tree: t.copyWith(
-              children: {...t.children, folder: list},
-              loading: {...t.loading}..remove(folder),
-            ),
+            tree: withoutGone(t, folder, {for (final f in list) f.name})
+                .copyWith(
+                  children: {...t.children, folder: list},
+                  loading: {...t.loading}..remove(folder),
+                  errors: {...t.errors}..remove(folder),
+                ),
           ),
         ),
       );
     } catch (e) {
       if (superseded()) return;
+      final missing = looksLikeMissingFolder('$e');
       _setTree(
         ses,
-        (t) => t.copyWith(
+        (t) => (missing ? withoutGone(t, folder, const {}) : t).copyWith(
+          children: missing ? ({...t.children}..remove(folder)) : null,
           errors: {...t.errors, folder: '$e'},
           loading: {...t.loading}..remove(folder),
         ),
@@ -1162,6 +1203,25 @@ class BrowserController extends Notifier<BrowserState> {
   Future<void> _load([_Session? of]) async {
     final ses = of ?? _s;
     void commit(BrowserState s) => _commit(ses, s);
+
+    // A failed refresh keeps the rows it could not replace (the pane marks them
+    // as possibly out of date) unless the folder itself is gone. Rows that go
+    // take the selection with them: it would come back with the names.
+    void fail(String message) {
+      final s = ses.state;
+      commit(
+        s.entries.isNotEmpty && !looksLikeMissingFolder(message)
+            ? s.copyWith(loading: false, error: message)
+            : s.copyWith(
+                entries: const [],
+                selected: const {},
+                tree: s.tree.copyWith(selected: const {}, clearCursor: true),
+                loading: false,
+                error: message,
+                hiddenUndecryptable: 0,
+              ),
+      );
+    }
 
     // Loads overlap (fast folder clicks, a pull-to-refresh, the jobs-done
     // auto-refresh, or slow cloud lists racing thumbnail traffic on the one
@@ -1178,7 +1238,7 @@ class BrowserController extends Notifier<BrowserState> {
     final client = ref.read(engineControllerProvider).client;
     if (remote == null || client == null) {
       ses.loadShown = gen;
-      commit(ses.state.copyWith(loading: false, error: 'Engine not ready'));
+      fail('Engine not ready');
       return;
     }
     final path = ses.state.path;
@@ -1198,10 +1258,13 @@ class BrowserController extends Notifier<BrowserState> {
           (a, b) =>
               compareRcloneFiles(a, b, ses.state.sortKey, ses.state.ascending),
         );
+      final names = {for (final f in list) f.name};
       commit(
         _selectVisible(
           ses.state.copyWith(
             entries: list,
+            // For the cursor, which [_selectVisible] leaves alone.
+            tree: withoutGone(ses.state.tree, path, names),
             loading: false,
             clearError: true,
             hiddenUndecryptable: hiddenForBackend(
@@ -1217,16 +1280,7 @@ class BrowserController extends Notifier<BrowserState> {
       // Keep a listing that is on screen until the newer request has answered.
       if (gen < ses.loadGen && ses.state.entries.isNotEmpty) return;
       ses.loadShown = gen;
-      commit(
-        _selectVisible(
-          ses.state.copyWith(
-            entries: const [],
-            loading: false,
-            error: '$e',
-            hiddenUndecryptable: 0,
-          ),
-        ),
-      );
+      fail('$e');
     }
   }
 }

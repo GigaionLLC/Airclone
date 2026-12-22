@@ -58,6 +58,7 @@ import 'pane_split.dart';
 import 'paste_action.dart';
 import 'quick_look.dart';
 import 'serve_panel.dart';
+import 'reveal_row.dart';
 import 'selection_actions.dart';
 import 'settings_screen.dart';
 import 'shortcuts_dialog.dart';
@@ -237,15 +238,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (i < 0) return;
     ref.read(paneProvider(idx).notifier).selectOnly(entries[i].name);
     if (st.viewMode == ViewMode.list) {
-      final sc = ref.read(paneScrollProvider(idx));
-      if (sc.hasClients) {
-        final target = (i * 36.0).clamp(0.0, sc.position.maxScrollExtent);
-        sc.animateTo(
-          target,
-          duration: const Duration(milliseconds: 150),
-          curve: Curves.easeOut,
-        );
-      }
+      revealRow(
+        ref.read(paneScrollProvider(idx)),
+        index: i,
+        rowHeight: AircloneTheme.tokensOf(context).rowHeight,
+      );
     }
   }
 

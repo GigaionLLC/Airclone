@@ -98,6 +98,10 @@ Opening things:
 On touch you can also **pull down on the list to refresh** it. The desktop refreshes with the
 `Refresh` button or `F5`.
 
+If a refresh fails, the files you were looking at stay on screen under a bar that says they may be out
+of date. You can keep working with them. The bar has `Try again`, and `Sign in again` when the sign-in
+has expired. If the folder itself is gone, the error replaces the list instead.
+
 ## View modes
 
 | View | Called | Shows | Available on |
@@ -527,7 +531,8 @@ Four more are bound but not printed in that dialog: `F1` opens it, `F5` refreshe
 `Ctrl + L` and `Alt + D` focus the address bar for typing a path, and `Backspace` goes up one
 folder.
 
-Typing plain letters jumps to the first item whose name starts with what you typed; the buffer
+Typing plain letters jumps to the first item whose name starts with what you typed, scrolling the list
+only when that item is off screen; the buffer
 clears after about a second of not typing.
 
 None of these fire while you are typing in the search box or the address bar (except `Esc`, which

@@ -271,13 +271,13 @@ plus the console helpers in [state/console/](../../app/lib/src/state/console/).
 | `BrowserState` field | Meaning |
 | :--- | :--- |
 | `remote`, `path` | Current location. `null` remote = nothing open (**or** a console tab — check `activeIsConsole`). In `ViewMode.tree` this is the folder the tree is *rooted* at, not the folder any given row lives in. |
-| `entries`, `loading`, `error` | The listing from `operations/list`. In the tree it is the top level only; deeper levels live in `tree`. |
-| `selected` (`Set<String>`), `filter` | Multi-selection by name; live client-side Ctrl+F filter. |
+| `entries`, `loading`, `error` | The listing from `operations/list`. In the tree it is the top level only; deeper levels live in `tree`. `error` **with** `entries` is a refresh that failed over rows still on screen (`isStale`): the pane marks them and keeps `error` until a listing succeeds. A failure that says the folder is gone ([state/listing_error.dart](../../app/lib/src/state/listing_error.dart)) drops the rows. |
+| `selected` (`Set<String>`), `filter` | Multi-selection by name, cut down to the rows on screen by every successful listing, filter and view change; live client-side Ctrl+F filter. |
 | `sortKey`, `ascending`, `viewMode`, `gridSize` | Per-pane view; persisted per remote via `viewMemoryProvider`. `viewMode == tree` is coerced back to `list` on a touch-primary device (`_allowedHere`), so "tree" always means the tree is what is showing. |
 | `tree` | The tree view's forest ([state/tree_state.dart](../../app/lib/src/state/tree_state.dart)): one cached listing per expanded folder, keyed by full path relative to the remote root, plus that view's own expansion, in-flight/error sets, multi-selection and cursor. Expansion is **session-only** (a tree that reopened forty folders at launch would issue forty listings); the cache survives navigation and a view-mode switch, and is cleared when the remote changes. |
 | `tabs`, `activeTab` | Overlaid tab metadata (see above). |
 | `hiddenUndecryptable` | How many entries rclone silently dropped from this listing because a `crypt` remote could not decrypt their names. Sampled either side of the request from the counter in [state/undecryptable_names.dart](../../app/lib/src/state/undecryptable_names.dart); a listing that came back short renders "N items hidden" instead of "Empty folder". |
-| derived | `segments`, `visibleEntries`, `selectedEntries`, `isSelected(name)`, `activeIsConsole`; and for the tree `hasSelection`, `selectionCount`, `childrenOf(folder)`, `isTreeSelected(path)`, `selectedTreeRows`. |
+| derived | `isStale`; `knownNamesIn(folder)`, and `knownNames` for `path` (the names for a transfer's collision check, or null when the listing is not fresh enough to trust, so the transfer lists the folder itself); `segments`, `visibleEntries`, `selectedEntries`, `isSelected(name)`, `activeIsConsole`; and for the tree `hasSelection`, `selectionCount`, `childrenOf(folder)`, `isTreeSelected(path)`, `selectedTreeRows`. |
 
 **`selectedEntries` is empty in tree mode, always.** Every consumer of it builds a target as
 `state.path + entry.name`, which is right for one flat folder and wrong for a row three levels down —

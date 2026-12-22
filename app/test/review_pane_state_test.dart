@@ -265,7 +265,7 @@ void main() {
     );
   });
 
-  test('a folder that fails to load has nothing left selected', () async {
+  test('a folder that is gone has nothing left selected', () async {
     final client = _HeldClient();
     final (container, ctrl, _) = _setUp(client);
     unawaited(ctrl.open(_one));
@@ -273,10 +273,52 @@ void main() {
     await _settle();
     ctrl.toggleSelect('a.txt');
     unawaited(ctrl.refresh());
-    client.fail(1);
+    client.fail(1, 'directory not found');
     await _settle();
     expect(container.read(browserAProvider).error, isNotNull);
     expect(container.read(browserAProvider).selected, isEmpty);
+  });
+
+  test('rows kept by a failed refresh select only what is on screen', () async {
+    final client = _HeldClient();
+    final (container, ctrl, _) = _setUp(client);
+    BrowserState pane() => container.read(browserAProvider);
+    unawaited(ctrl.open(_one));
+    client.answer(0, ['a.txt', 'b.txt']);
+    await _settle();
+    ctrl.selectAll();
+    unawaited(ctrl.refresh());
+    ctrl.setFilter('b');
+    client.fail(1);
+    await _settle();
+    expect(pane().isStale, isTrue);
+    expect([for (final f in pane().selectedEntries) f.name], ['b.txt']);
+    ctrl.setFilter('');
+    expect(pane().selected, {'b.txt'});
+  });
+
+  test('out-of-date rows are listed again once the engine is back', () async {
+    final (container, ctrl, engine) = _setUp(_HeldClient());
+    BrowserState pane() => container.read(browserAProvider);
+    unawaited(ctrl.open(_one));
+    (container.read(engineControllerProvider).client! as _HeldClient).answer(
+      0,
+      ['a.txt'],
+    );
+    await _settle();
+    engine.down();
+    await ctrl.refresh();
+    expect(pane().isStale, isTrue);
+    expect(pane().entries.single.name, 'a.txt');
+
+    final client = _HeldClient();
+    engine.up(client);
+    await _settle();
+    expect(client.asked, hasLength(1));
+    client.answer(0, ['b.txt']);
+    await _settle();
+    expect(pane().isStale, isFalse);
+    expect(pane().entries.single.name, 'b.txt');
   });
 
   test('a tab on Home cannot be sent to a folder', () async {
@@ -319,6 +361,35 @@ void main() {
     expect(pane().path, isEmpty);
     client.answer(client.asked.length - 1, const []);
     await tester.pump();
+  });
+
+  testWidgets('signing in again from the out-of-date bar re-lists too', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final client = _HeldClient();
+    final (container, ctrl, _) = _setUp(client);
+    await tester.pumpWidget(_app(container));
+    unawaited(ctrl.open(_one));
+    client.answer(0, ['a.txt']);
+    await tester.pump();
+    unawaited(ctrl.refresh());
+    client.fail(1, 'token expired');
+    await tester.pump();
+    expect(find.text('a.txt'), findsOneWidget);
+
+    await tester.tap(find.text('Sign in again'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    Navigator.of(tester.element(find.byType(AddRemoteDialog))).pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(client.asked, hasLength(3));
+    client.answer(2, ['a.txt']);
+    await tester.pump();
+    expect(find.textContaining('may be out of date'), findsNothing);
   });
 
   testWidgets('the error shows in every view, and signing in again re-lists', (
