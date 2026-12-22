@@ -305,6 +305,7 @@ counts, transfers, bandwidth, engine        ExplorerStatusBar
   never covers it, and gives everything below the height of the bar as `MediaQuery` padding: **a dialog or
   page that fills the window has to respect that padding.** Windows answers for the pointer over the maximize
   button (Snap Layouts) and over the empty part, in rectangles sent after each frame.
+  While a page covers the tabs, the whole bar beside the buttons moves the window.
 - [`ExplorerSession`](../../app/lib/src/ui/explorer/explorer_session.dart) is the switch between the two.
   Window tabs are on exactly while this layout is shown, so `windowTabsProvider.enabled` is how a shared
   command knows to use this layout's views, orders and history (`goTo`, `goHome`, `upOrHome`).

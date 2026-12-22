@@ -1,3 +1,5 @@
+import 'dart:math' show max;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
@@ -101,15 +103,15 @@ class _WindowButtonsState extends ConsumerState<WindowButtons> {
   /// rebuilt. It asks for no frame itself.
   void _report(Duration _) {
     if (!mounted) return;
-    if (ref.read(titleBarProvider).shown) {
-      final drag = _box(_bar.dragArea);
-      final free = drag != null && _isFree(drag);
-      _bar.setRegions(
-        drag: free ? _physical(drag) : Rect.zero,
-        maximize: _physical(_box(_maximize)),
-      );
-    }
+    // First, so that nothing going wrong below can end it: the window would be
+    // left with old rectangles.
     SchedulerBinding.instance.addPostFrameCallback(_report);
+    if (!ref.read(titleBarProvider).shown) return;
+    final maximize = _box(_maximize);
+    _bar.setRegions(
+      drag: _drag(),
+      maximize: maximize == null ? Rect.zero : _physical(maximize),
+    );
   }
 
   static RenderBox? _box(GlobalKey key) {
@@ -123,13 +125,12 @@ class _WindowButtonsState extends ConsumerState<WindowButtons> {
     (v) => v.flutterView.viewId == View.of(context).viewId,
   );
 
-  /// With the ratio the window was laid out with: the Interface size counts,
-  /// not only the scaling of the monitor.
-  Rect _physical(RenderBox? box) {
-    if (box == null) return Rect.zero;
+  /// [part] of [box], or all of it. With the ratio the window was laid out with:
+  /// the Interface size counts, not only the scaling of the monitor.
+  Rect _physical(RenderBox box, [Rect? part]) {
     final r = MatrixUtils.transformRect(
       box.getTransformTo(null),
-      Offset.zero & box.size,
+      part ?? Offset.zero & box.size,
     );
     final ratio = _view.configuration.devicePixelRatio;
     return Rect.fromLTRB(
@@ -140,24 +141,45 @@ class _WindowButtonsState extends ConsumerState<WindowButtons> {
     );
   }
 
-  /// Whether [area] may take the pointer away from Flutter: not when a menu or
-  /// a page is over it, whose clicks would go to Windows. A window with a
-  /// dialog can still be moved, so the shade around the dialog does not count.
-  bool _isFree(RenderBox area) {
-    final route = widget.routes.top;
-    final dialog =
-        route is ModalRoute<Object?> && (route.barrierColor?.a ?? 0) > 0
-        ? route.subtreeContext?.findRenderObject()
+  /// Where the window can be taken now, in physical pixels: beside the tabs, or
+  /// the whole bar while a page is over them. A dialog or a page keeps out of the
+  /// bar, so it never stands in the way; a menu may be over the bar, and its
+  /// clicks must not go to Windows.
+  Rect _drag() {
+    final top = widget.routes.top;
+    final route = top is ModalRoute<Object?> && !top.isFirst ? top : null;
+    final shade = (route?.barrierColor?.a ?? 0) > 0;
+    // Below a page the tabs are not laid out, so their rectangles are old.
+    final page = !shade && (route?.opaque ?? false);
+    final over = shade || page
+        ? route?.subtreeContext?.findRenderObject()
         : null;
+
+    final RenderBox? box;
+    final Rect area;
+    if (page) {
+      final whole = context.findRenderObject();
+      box = whole is RenderBox && whole.hasSize ? whole : null;
+      if (box == null) return Rect.zero;
+      final width = max(0.0, box.size.width - WindowButtons.width);
+      area = Rect.fromLTWH(
+        Directionality.of(context) == TextDirection.rtl
+            ? WindowButtons.width
+            : 0,
+        0,
+        width,
+        WindowButtons.height(context),
+      );
+    } else {
+      box = _box(_bar.dragArea);
+      if (box == null) return Rect.zero;
+      area = Offset.zero & box.size;
+    }
+
     final id = View.of(context).viewId;
-    final size = area.size;
-    return [
-      Offset(1, size.height / 2),
-      size.center(Offset.zero),
-      Offset(size.width - 1, size.height / 2),
-    ].every((at) {
+    bool free(Offset at) {
       final hits = HitTestResult();
-      RendererBinding.instance.hitTestInView(hits, area.localToGlobal(at), id);
+      RendererBinding.instance.hitTestInView(hits, box!.localToGlobal(at), id);
       // The first is the topmost. Being hit at all is not enough: a menu lets a
       // click through to what is below it.
       RenderObject? o = hits.path
@@ -165,11 +187,19 @@ class _WindowButtonsState extends ConsumerState<WindowButtons> {
           .whereType<RenderObject>()
           .firstOrNull;
       for (; o != null; o = o.parent) {
-        if (identical(o, area)) return true;
-        if (identical(o, dialog)) return false;
+        if (identical(o, over) || (!page && identical(o, box))) return true;
       }
-      return dialog != null;
-    });
+      // The shade around a dialog. A window with a dialog can still be moved.
+      return shade;
+    }
+
+    return [
+          Offset(area.left + 1, area.center.dy),
+          area.center,
+          Offset(area.right - 1, area.center.dy),
+        ].every(free)
+        ? _physical(box, area)
+        : Rect.zero;
   }
 
   @override

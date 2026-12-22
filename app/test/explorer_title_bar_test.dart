@@ -9,6 +9,7 @@ import 'package:airclone/src/state/title_bar.dart';
 import 'package:airclone/src/ui/explorer/explorer_menu.dart';
 import 'package:airclone/src/ui/explorer/explorer_tabs.dart';
 import 'package:airclone/src/ui/home_screen.dart';
+import 'package:airclone/src/ui/look_intro.dart';
 import 'package:airclone/src/ui/quick_look.dart';
 import 'package:airclone/src/ui/settings_screen.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
@@ -262,6 +263,59 @@ void main() {
       );
     }
   });
+
+  _test('a page over the whole window does not hold the window in place', (
+    t,
+    runner,
+  ) async {
+    // Opened in a narrow window, which is then made wide: the row of tabs is
+    // below the page and may never have been laid out.
+    t.view.physicalSize = const Size(500, 700);
+    await _settle(t);
+    expect(_button('Close'), findsNothing);
+    final navigator = Navigator.of(_home(t));
+    navigator.push<void>(
+      MaterialPageRoute(
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: const Text('A page')),
+          body: const SizedBox.expand(),
+        ),
+      ),
+    );
+    await _settle(t);
+    for (final width in [1280, 900]) {
+      t.view.physicalSize = Size(width.toDouble(), 800);
+      await _settle(t);
+      expect(runner.asked.last, true);
+      expect(_button('Close'), findsOneWidget);
+      expect(t.getRect(find.byType(BackButton)).top, greaterThanOrEqualTo(40));
+      expect(runner.region('drag'), [0, 0, width - 138, 40]);
+      expect(runner.region('max'), [width - 92, 0, width - 46, 40]);
+    }
+    // A menu of the page still gets its own clicks.
+    showMenu<void>(
+      context: t.element(find.text('A page')),
+      position: const RelativeRect.fromLTRB(300, 0, 300, 0),
+      items: [const PopupMenuItem(child: Text('Anything'))],
+    );
+    await _settle(t);
+    expect(runner.region('drag'), [0, 0, 0, 0]);
+    navigator.pop();
+    await _settle(t);
+    navigator.pop();
+    await _settle(t);
+    expect(runner.region('drag')[0], _strip(t).right.round());
+  });
+
+  _test('the page that asks for a look does not hold the window in place', (
+    t,
+    runner,
+  ) async {
+    showLookIntro(_home(t), LookIntroReason.settings);
+    await _settle(t);
+    expect(find.byType(LookIntroPage), findsOneWidget);
+    expect(runner.region('drag')[3], 40);
+  }, size: const Size(690, 800));
 
   _test('clicks for a menu over the bar do not go to Windows', (
     t,
