@@ -141,8 +141,8 @@ class _ExplorerSearchBoxState extends ConsumerState<ExplorerSearchBox> {
         tooltip: scope == SearchScope.folder
             ? 'Searches this folder only'
             : 'Searches this folder and everything in it',
-        width: words ? 88 : size,
-        height: size,
+        width: words ? 28 + 60 * explorerTextScale(context) : size,
+        height: words ? explorerHeight(context, size) : size,
         onPressed: () => _pickScope(context, scope),
         child: words
             ? Row(
@@ -254,7 +254,12 @@ class _ExplorerSearchBoxState extends ConsumerState<ExplorerSearchBox> {
                 ),
               ),
             if (enabled && !collapsed)
-              _scope(s, scope, words: box.maxWidth >= _wordsFit, size: small),
+              _scope(
+                s,
+                scope,
+                words: box.maxWidth >= _wordsFit * explorerTextScale(context),
+                size: small,
+              ),
             TextFieldTapRegion(
               child: ExplorerChromeButton(
                 icon: FluentIcons.search_20_regular,

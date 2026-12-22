@@ -13,6 +13,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22] - The Explorer layout with large text, and while it is resized
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/explorer/explorer_{content,details_pane,file_area,file_area_details,menu_panel,nav_pane,nav_row_search,style,this_pc}.dart`,
+`app/test/explorer_resize_test.dart` (new), `app/test/explorer_form_test.dart`, `app/test/support/explorer_sizes.dart`
+**Database/API Changes:** None
+**Summary:** At 200% text, columns, This PC tiles and the navigation pane widen where there is room, details put a value under its label, and
+the menu's top buttons wrap instead of overflowing. A new test drags the window from 320 to 3840 and back with a selection, a rename, a menu
+and transfers. Simulated sizes only.
+
 ## [2026-12-22] - The Explorer layout takes a form for every size
 
 **Agent:** Claude Code (Claude Opus 5.6)

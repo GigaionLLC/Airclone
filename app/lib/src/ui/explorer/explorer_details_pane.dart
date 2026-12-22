@@ -399,47 +399,68 @@ class _ExplorerDetailsPaneState extends ConsumerState<ExplorerDetailsPane> {
 
   // ---- Facts ----
 
-  Widget _row(ExplorerStyle s, String label, Widget value) => MergeSemantics(
+  /// The label with its value at the other side, or under it when the text is too
+  /// large for both on one line.
+  Widget _row(
+    ExplorerStyle s,
+    String label,
+    Widget Function(bool below) value,
+  ) => MergeSemantics(
     child: Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 88,
-            child: Text(
-              label,
-              style: TextStyle(fontSize: 12, color: s.c.textMuted),
-            ),
-          ),
-          const SizedBox(width: Space.x2),
-          Expanded(
-            child: Align(
-              alignment: Alignment.centerRight,
-              heightFactor: 1,
-              child: value,
-            ),
-          ),
-        ],
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final scale = explorerTextScale(context);
+          final labels = 88 * scale;
+          final name = Text(
+            label,
+            style: TextStyle(fontSize: 12, color: s.c.textMuted),
+          );
+          if (scale > 1 && box.maxWidth - labels < 120 * scale) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [name, value(true)],
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(width: labels, child: name),
+              const SizedBox(width: Space.x2),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  heightFactor: 1,
+                  child: value(false),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     ),
   );
+
+  static CrossAxisAlignment _side(bool below) =>
+      below ? CrossAxisAlignment.start : CrossAxisAlignment.end;
+  static TextAlign _align(bool below) =>
+      below ? TextAlign.start : TextAlign.end;
 
   Widget _fact(ExplorerStyle s, ExplorerFact f) {
     final text = TextStyle(fontSize: 12, color: s.c.text);
     return _row(
       s,
       f.label,
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.end,
+      (below) => Column(
+        crossAxisAlignment: _side(below),
         children: [
           f.isPath
               ? ExplorerPlaceLabel(f.value, style: text)
-              : Text(f.value, textAlign: TextAlign.end, style: text),
+              : Text(f.value, textAlign: _align(below), style: text),
           if (f.note case final note?)
             Text(
               note,
-              textAlign: TextAlign.end,
+              textAlign: _align(below),
               style: TextStyle(fontSize: 11, color: s.c.textMuted),
             ),
         ],
@@ -477,13 +498,13 @@ class _ExplorerDetailsPaneState extends ConsumerState<ExplorerDetailsPane> {
     return _row(
       style,
       'Size',
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.end,
+      (below) => Column(
+        crossAxisAlignment: _side(below),
         children: [
           if (m != null)
             Text(
               'Could not be worked out',
-              textAlign: TextAlign.end,
+              textAlign: _align(below),
               style: TextStyle(fontSize: 12, color: style.c.text),
             ),
           TextButton(

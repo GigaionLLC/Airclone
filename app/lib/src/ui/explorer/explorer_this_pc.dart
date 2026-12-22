@@ -92,7 +92,9 @@ class ExplorerThisPc extends ConsumerStatefulWidget {
 typedef _Spot = ({ExplorerPlace place, int row, int column, Rect at});
 
 class _ExplorerThisPcState extends ConsumerState<ExplorerThisPc> {
-  static const _pitch = 254.0;
+  /// How wide a tile is. Large text widens it, so that "120 GB free of 1.0 TB"
+  /// still fits beside the icon.
+  static double _pitchAt(double scale) => max(254, 90 + 150 * scale);
 
   /// Where the tiles share the whole width, they get no wider than this.
   static const _widest = 380.0;
@@ -270,16 +272,17 @@ class _ExplorerThisPcState extends ConsumerState<ExplorerThisPc> {
     final selected = ref.watch(explorerPcSelectedProvider(widget.pane));
     final active = ref.watch(activePaneProvider) == widget.pane;
     final ready = ref.watch(engineControllerProvider.select((e) => e.isReady));
-    final scale = max(1.0, MediaQuery.textScalerOf(context).scale(12) / 12);
+    final scale = explorerTextScale(context);
+    final pitch = _pitchAt(scale);
 
     return LayoutBuilder(
       builder: (context, box) {
         final room = max(0.0, box.maxWidth - _inset.horizontal);
-        final columns = max(1, room ~/ _pitch);
+        final columns = max(1, room ~/ pitch);
         final sizing = ExplorerSizing.of(context);
         final width = sizing.touch
-            ? min(room / columns, _widest)
-            : min(_pitch, room);
+            ? min(room / columns, max(_widest, pitch))
+            : min(pitch, room);
         final header = max(sizing.columnTitles, 32 * scale);
         final spots = <_Spot>[];
         final slivers = <Widget>[];

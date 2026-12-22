@@ -1,4 +1,5 @@
 import 'package:airclone/src/state/device_form.dart';
+import 'package:airclone/src/ui/explorer/explorer_file_area_details.dart';
 import 'package:airclone/src/ui/explorer/explorer_form.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,6 +22,23 @@ ExplorerFit _fit(
 );
 
 void main() {
+  test('large text widens the columns as far as there is room', () {
+    double date(double text, double room) =>
+        (ExplorerColumns()..textScale = text).fit(
+          room,
+        )[ExplorerColumn.modified]!;
+    expect(date(1, 1000), 160);
+    expect(date(2, 1000), 304);
+    expect(date(2, 700), inExclusiveRange(160, 304));
+    // No room to spare: as with normal text.
+    expect(date(2, 500), date(1, 500));
+    // Without a jump while a window is dragged.
+    for (var room = 300.0; room < 1200; room++) {
+      final step = date(2, room + 1) - date(2, room);
+      expect(step, inInclusiveRange(0, 1), reason: '$room');
+    }
+  });
+
   const wide = ExplorerForm.wide;
   const medium = ExplorerForm.medium;
   const compact = ExplorerForm.compact;

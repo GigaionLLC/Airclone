@@ -108,6 +108,13 @@ class ExplorerColumns {
 
   final Map<ExplorerColumn, double> _set = {};
 
+  /// How much larger than normal the text is. Until someone sizes a column, all
+  /// of them grow with it as far as the pane has room.
+  double textScale = 1;
+
+  static double _scaled(double width, double by) =>
+      width == 0 ? 0 : 2 * _pad + (width - 2 * _pad) * by;
+
   static double _sum(Iterable<double> widths) =>
       widths.fold(0, (a, b) => a + b);
 
@@ -115,6 +122,20 @@ class ExplorerColumns {
   Map<ExplorerColumn, double> fit(double room) {
     const columns = ExplorerColumn.values;
     if (_set.isNotEmpty) return {for (final c in columns) c: _set[c]!};
+    if (textScale > 1) {
+      final words = columns.where((c) => c.normal > 0);
+      final grows = _sum(words.map((c) => c.normal - 2 * _pad));
+      final spare = room - _easyName - _sum(words.map((c) => c.normal));
+      final by = (1 + spare / grows).clamp(1.0, textScale);
+      if (by > 1) {
+        final widths = {for (final c in columns) c: _scaled(c.normal, by)};
+        widths[ExplorerColumn.name] = (room - _sum(widths.values)).clamp(
+          _easyName,
+          _mostName * by,
+        );
+        return widths;
+      }
+    }
     final normal = _sum(columns.map((c) => c.normal));
     final spare = normal - _sum(columns.map((c) => c.tight));
     final squeeze = ((_easyName + normal - room) / spare).clamp(0.0, 1.0);
@@ -262,11 +283,12 @@ class _ExplorerDetailsHeaderState extends State<ExplorerDetailsHeader> {
 
   Widget _edge(ExplorerStyle s, ExplorerColumn c, double at, double width) {
     final hot = _hotEdge == c;
+    final grip = math.max(8.0, ExplorerSizing.of(context).grip);
     return Positioned(
-      left: at - 4,
+      left: at - grip / 2,
       top: 0,
       bottom: 0,
-      width: 8,
+      width: grip,
       child: MouseRegion(
         cursor: SystemMouseCursors.resizeColumn,
         onEnter: (_) => setState(() => _hotEdge = c),
