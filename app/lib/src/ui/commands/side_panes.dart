@@ -5,6 +5,9 @@ import '../../state/shell_layout.dart';
 import '../inspector_panel.dart' show inspectorVisibleProvider;
 
 /// The panes beside the files that can be shown and hidden.
+///
+/// The preview stands where the details do, so showing one hides the other. It
+/// never comes over the files.
 enum SidePane { navigation, details, preview }
 
 /// Where the side panes are when they are shown, and which one is open over the
@@ -74,6 +77,14 @@ class SidePanes extends Notifier<SidePanesState> {
   void show(SidePane pane, bool shown) {
     if (!state.floating.contains(pane)) {
       ref.read(_docked(pane).notifier).state = shown;
+      final other = switch (pane) {
+        SidePane.details => SidePane.preview,
+        SidePane.preview => SidePane.details,
+        SidePane.navigation => null,
+      };
+      if (shown && other != null) {
+        ref.read(_docked(other).notifier).state = false;
+      }
     } else if (shown || state.open == pane) {
       state = SidePanesState(
         floating: state.floating,

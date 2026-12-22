@@ -13,6 +13,15 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22] - Room for more layouts: one registration and one key table each
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/`: `app_layout.dart`, `arranged_layout.dart`, `browser_controller.dart`, `build_flavor.dart`, `look_preview.dart`, `pane_layout.dart`, `shell_layout.dart`, `tree_state.dart`, `window_tabs.dart`;
+`app/lib/src/ui/`: `layouts/`, `mac/`, `linux/`, `commands/`, `title_bar_row.dart`, `go_to_folder_dialog.dart`, `window_buttons.dart`, `shortcuts_dialog.dart`, `home_screen.dart`, `app.dart`, `settings_screen.dart`; `ios-release.yml`, `release.yml`; tests; guide and wiki
+**Database/API Changes:** New preferences `mac_*` and `linux_*`; `view_memory_v1` gets keys such as `mac:work` beside `work`. Nothing stored before changes.
+**Summary:** Two experimental layouts, macOS Style and Linux Style, with placeholder shells, and everything they need: a spec, a session, keys, sizes and views of their own, a column view mode and a title bar row.
+The Explorer layout gets Command on Apple keyboards and more keys. Builds for Apple's stores do not contain macOS Style.
+
 ## [2026-12-22] - Explorer layout: what a second pass on Android emulators found
 
 **Agent:** Claude Code (Claude Opus 5.6)

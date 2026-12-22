@@ -11,11 +11,13 @@ final sidebarVisibleProvider = StateProvider<bool>((ref) => true);
 /// Current width of the left sidebar (drag the divider to resize).
 final sidebarWidthProvider = StateProvider<double>((ref) => 240);
 
+/// Whether the preview pane is shown, in the layouts that have one.
+final previewPaneVisibleProvider = StateProvider<bool>((ref) => false);
+
 /// Current width of the details pane, in layouts that let one drag it.
 final detailsWidthProvider = StateProvider<double>((ref) => 300);
 
 /// Whether these are shown, in the layouts that have them.
-final previewPaneVisibleProvider = StateProvider<bool>((ref) => false);
 final pathBarVisibleProvider = StateProvider<bool>((ref) => true);
 final statusBarVisibleProvider = StateProvider<bool>((ref) => true);
 

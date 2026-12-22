@@ -96,11 +96,15 @@ PaneSplitOrientation nextOrientation(PaneSplitOrientation o) => switch (o) {
 class PaneSplitRatio extends Notifier<double> {
   late String _key;
 
+  /// Per key, so a layout that comes back has its size at once.
+  final _known = <String, double>{};
+
   @override
   double build() {
     _key = ref.watch(
       arrangedLayoutProvider.select((l) => sizeKey(l, 'pane_split_ratio')),
     );
+    if (_known[_key] case final known?) return known;
     _load(_key);
     return 0.5;
   }
@@ -111,7 +115,7 @@ class PaneSplitRatio extends Notifier<double> {
       final v = p.getDouble(key);
       // Another layout meanwhile.
       if (key != _key) return;
-      if (v != null) state = clampSplitRatio(v);
+      if (v != null) state = _known[key] = clampSplitRatio(v);
     } catch (_) {
       // keep default
     }
@@ -121,8 +125,8 @@ class PaneSplitRatio extends Notifier<double> {
   Future<void> set(double v) async {
     final next = clampSplitRatio(v);
     if (next == state) return; // no change — skip the write/notify
-    state = next;
     final key = _key;
+    state = _known[key] = next;
     try {
       final p = await SharedPreferences.getInstance();
       await p.setDouble(key, next);
@@ -144,11 +148,15 @@ final paneSplitRatioProvider = NotifierProvider<PaneSplitRatio, double>(
 class JobsDockHeight extends Notifier<double> {
   late String _key;
 
+  /// Per key, so a layout that comes back has its size at once.
+  final _known = <String, double>{};
+
   @override
   double build() {
     _key = ref.watch(
       arrangedLayoutProvider.select((l) => sizeKey(l, 'jobs_dock_height')),
     );
+    if (_known[_key] case final known?) return known;
     _load(_key);
     return kDefaultJobsDockHeight;
   }
@@ -160,7 +168,7 @@ class JobsDockHeight extends Notifier<double> {
       // Another layout meanwhile.
       if (key != _key) return;
       if (v != null && v.isFinite) {
-        state = v < kMinJobsDockHeight ? kMinJobsDockHeight : v;
+        state = _known[key] = v < kMinJobsDockHeight ? kMinJobsDockHeight : v;
       }
     } catch (_) {
       // keep default
@@ -171,8 +179,8 @@ class JobsDockHeight extends Notifier<double> {
   Future<void> set(double v) async {
     final next = v.isFinite && v > kMinJobsDockHeight ? v : kMinJobsDockHeight;
     if (next == state) return; // no change — skip the write/notify
-    state = next;
     final key = _key;
+    state = _known[key] = next;
     try {
       final p = await SharedPreferences.getInstance();
       await p.setDouble(key, next);

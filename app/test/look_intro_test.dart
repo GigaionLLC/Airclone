@@ -88,9 +88,12 @@ void main() {
   });
 
   group('the table', () {
-    test('has every layout once', () {
-      expect(kLookRows.map((r) => r.layout).toSet(), AppLayout.values.toSet());
-      expect(kLookRows, hasLength(AppLayout.values.length));
+    test('has every layout that can be suggested once', () {
+      // The others get their rows with their own look.
+      const later = {AppLayout.mac, AppLayout.linux};
+      final layouts = AppLayout.values.toSet().difference(later);
+      expect(kLookRows.map((r) => r.layout).toSet(), layouts);
+      expect(kLookRows, hasLength(layouts.length));
     });
 
     test('everybody is asked once, on every device', () {

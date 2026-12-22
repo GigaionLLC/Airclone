@@ -57,6 +57,7 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 | Search, find duplicates, get a public link | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Desktop layout (sidebar, two panes, top bar) | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ | ⚠️ | ⚠️ |
 | Explorer layout (experimental, turned on in Settings) | | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ |
+| macOS Style and Linux Style layouts | | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
 | Choose your look: layout, skin and theme on one page | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Interface size (80–250%, and `AIRCLONE_SCALE`) | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | Tree view | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
@@ -79,6 +80,9 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
   experimental layouts** under Settings → Appearance. It arranges
   itself for any size of window; phones and televisions have a first, simple version. The Web UI offers it too. See
   [The Explorer layout](browsing.md#the-explorer-layout).
+- **macOS Style and Linux Style** (⏳) can be picked once experimental layouts are shown, but for now they
+  are the Airclone layout with other keys. macOS Style is not in the builds from Apple's stores, nor in
+  the `.ipa`.
 - **Choose your look** is shown once when you first open Airclone, and again from Settings →
   Appearance. It offers only the layouts your device has, so on most it is about skin and theme. See
   [Choosing how Airclone looks](getting-started.md#choosing-how-airclone-looks).

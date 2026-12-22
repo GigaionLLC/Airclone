@@ -136,7 +136,7 @@ final explorerKeys = LayoutKeys({
     (_K.digit1, 'icons168'),
     (_K.digit2, 'icons128'),
     (_K.digit3, 'icons96'),
-    (_K.digit4, 'icons80'),
+    (_K.digit4, 'icons72'),
     (_K.digit5, 'columns'),
     (_K.digit6, 'list'),
     (_K.digit7, 'tiles'),

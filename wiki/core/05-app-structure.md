@@ -263,6 +263,25 @@ by the pane's `HomeView` quick-access screen. Both states are pinned by
 
 ---
 
+## 🧩 Layouts and what each one registers
+
+Every `AppLayout` has one `LayoutSpec` in
+[layout_spec.dart](../../app/lib/src/ui/layouts/layout_spec.dart): its shell, the device forms that shell
+has, whether it uses window tabs, its key table, its parts (path bar, preview pane, column view ...), its
+rows in Settings, its theme and title bar. **Ask the spec, never "is this Explorer?"**; a command finds it
+as `CommandScope.spec`.
+
+- A form the shell does not have shows the Airclone layout, with Airclone's keys and tabs.
+- [`arrangeWindow`](../../app/lib/src/ui/layouts/layout_session.dart) switches layouts just after the frame.
+  Between two layouts with window tabs, the tabs are not touched. Until it has run, `arrangedLayoutProvider`
+  still names the layout before.
+- Keys are in [layout_keys.dart](../../app/lib/src/ui/commands/layout_keys.dart), one table per layout by
+  command id. Menus, tooltips, F1 and the keyboard read the same table. `primary: true` is Command on Apple
+  keyboards and Ctrl elsewhere.
+- `AppLayout.mac` is left out of a build with `AIRCLONE_MAS` or `AIRCLONE_IOS_STORE`
+  (`kMacLayoutInBuild`). A test checks that every iOS release lane sets the second one.
+- `mac` and `linux` have placeholder shells for now: Airclone's arrangement with their own keys and tabs.
+
 ## 🪟 The Explorer layout (experimental)
 
 A second arrangement over the same state, chosen under Settings → Appearance once **Show experimental

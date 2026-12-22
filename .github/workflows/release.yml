@@ -946,7 +946,7 @@ jobs:
         run: bash dev/ios/build-librclone-ios.sh
       - run: flutter pub get
       - name: Generate the Flutter build inputs
-        run: flutter build ios --release --no-codesign
+        run: flutter build ios --release --no-codesign --dart-define=AIRCLONE_IOS_STORE=true
       - name: Archive, unsigned
         run: |
           set -euo pipefail

@@ -220,7 +220,7 @@ jobs:
           # which is the default. This trap has cost this repo several runs.
           set --
           if [ -n "$BN" ]; then set -- --build-number="$BN"; fi
-          flutter build ios --release --no-codesign "$@"
+          flutter build ios --release --no-codesign --dart-define=AIRCLONE_IOS_STORE=true "$@"
 
       - name: Archive
         env:
