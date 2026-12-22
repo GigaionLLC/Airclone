@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/browser_controller.dart';
+import 'package:airclone/src/state/clipboard_controller.dart';
 import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/listing_error.dart';
 import 'package:airclone/src/state/reconnect.dart';
@@ -9,7 +10,9 @@ import 'package:airclone/src/ui/browser_pane.dart';
 import 'package:airclone/src/ui/column_header.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
 import 'package:airclone_rc/airclone_rc.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 // flutter_test's binding also defines `EnginePhase`; hide it so ours wins.
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
@@ -233,6 +236,8 @@ void main() {
         'entry',
       ]);
       expect(rows(ctrl)[1].stale, isTrue);
+      expect(ctrl.state.knownNamesIn('A'), isNull);
+      expect(ctrl.state.knownNamesIn(''), ['A', 'b.txt']);
 
       unawaited(ctrl.refresh());
       expect(rows(ctrl)[1].stale, isTrue);
@@ -240,6 +245,18 @@ void main() {
       client.answer('A', ['x.txt']);
       await _settle();
       expect(rows(ctrl).map((r) => r.path), ['A', 'A/x.txt', 'b.txt']);
+    });
+
+    test('a cached subfolder is only trusted for collisions while it is open '
+        'in the tree', () async {
+      final (ctrl, _) = await openTree();
+      expect(ctrl.state.knownNamesIn('A'), ['x.txt', 'y.txt']);
+      ctrl.collapseNode('A');
+      expect(ctrl.state.knownNamesIn('A'), isNull);
+      unawaited(ctrl.expandNode('A'));
+      ctrl.setViewMode(ViewMode.list);
+      expect(ctrl.state.knownNamesIn('A'), isNull);
+      expect(ctrl.state.knownNamesIn(''), ['A', 'b.txt']);
     });
 
     test('a subfolder that is gone does not keep its rows', () async {
@@ -373,6 +390,52 @@ void main() {
       expect(find.text('a.txt'), findsNothing);
       expect(find.textContaining('directory not found'), findsOneWidget);
       expect(find.text('Try again'), findsOneWidget);
+    });
+
+    testWidgets('Try again keeps the focus, so a remote can press it again', (
+      tester,
+    ) async {
+      final (ctrl, client, _) = await show(tester);
+      client.answer('', ['a.txt']);
+      await tester.pump();
+      unawaited(ctrl.refresh());
+      client.fail('', _offline);
+      await tester.pump();
+      final button = Focus.of(tester.element(find.text('Try again')));
+      button.requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(find.text('Trying again…'), findsOneWidget);
+      client.fail('', _offline);
+      await tester.pump();
+      expect(find.text('Try again'), findsOneWidget);
+      expect(button.hasPrimaryFocus, isTrue);
+    });
+
+    testWidgets('pasting from the menu over out-of-date rows lists the folder '
+        'before it writes', (tester) async {
+      final (ctrl, client, container) = await show(tester);
+      client.answer('', ['a.txt']);
+      await tester.pump();
+      unawaited(ctrl.refresh());
+      client.fail('', _offline);
+      await tester.pump();
+      container.read(clipboardControllerProvider.notifier).copy(
+        const Remote(name: 'x', type: 'drive', fs: 'x:'),
+        '',
+        const [RcloneFile(name: 'new.txt', path: 'new.txt', isDir: false)],
+      );
+      final before = client.asked.length;
+      await tester.tapAt(const Offset(400, 500), buttons: kSecondaryButton);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Paste'));
+      await tester.pumpAndSettle();
+      expect(client.asked.length, before + 1);
+      // It turned up while the pane could not see the folder.
+      client.answer('', ['a.txt', 'new.txt']);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('already exist'), findsWidgets);
     });
   });
 }

@@ -710,9 +710,8 @@ class BrowserPane extends ConsumerWidget {
             child: const Text('Sign in again'),
           ),
         TextButton(
-          onPressed: state.loading
-              ? null
-              : ref.read(paneProvider(index).notifier).refresh,
+          // Never disabled: that would take a TV remote's focus off it.
+          onPressed: ref.read(paneProvider(index).notifier).refresh,
           child: Text(state.loading ? 'Trying again…' : 'Try again'),
         ),
       ],
@@ -1328,11 +1327,12 @@ class BrowserPane extends ConsumerWidget {
     Remote dstRemote,
     String dstPath,
   ) async {
-    // Pasting into a folder whose listing is loaded (the pane's folder, or an
-    // expanded tree folder) reuses it to detect collisions; anything else is
-    // listed by the helper. The pasted-into folder is re-listed afterwards —
-    // in the tree that is the one folder, not the whole forest.
-    final known = state.childrenOf(dstPath)?.map((e) => e.name);
+    // Pasting into a folder whose listing is loaded and up to date (the pane's
+    // folder, or an expanded tree folder) reuses it to detect collisions;
+    // anything else is listed by the helper. The pasted-into folder is
+    // re-listed afterwards — in the tree that is the one folder, not the whole
+    // forest.
+    final known = state.knownNamesIn(dstPath);
     final clip = ref.read(clipboardControllerProvider);
     if (clip.isEmpty || clip.remote == null) return;
     final ran = await transferNamesIntoFolder(

@@ -148,14 +148,22 @@ class BrowserState {
   /// failed. They still work, but they may be out of date.
   bool get isStale => error != null && entries.isNotEmpty;
 
-  /// The names in [path], for a transfer to check for collisions without
+  /// The names in [path]; see [knownNamesIn].
+  Iterable<String>? get knownNames => knownNamesIn(path);
+
+  /// The names in [folder], for a transfer to check for collisions without
   /// listing the folder again. Null when the listing cannot be trusted for
   /// that, so the transfer lists the folder itself rather than overwrite a
-  /// file this pane does not know about.
-  Iterable<String>? get knownNames =>
-      error != null || (loading && entries.isEmpty)
-      ? null
-      : entries.map((e) => e.name);
+  /// file this pane does not know about. That includes a tree listing that is
+  /// only cached: a refresh keeps nothing current but the open folders.
+  Iterable<String>? knownNamesIn(String folder) {
+    final untrusted = folder == path
+        ? error != null || (loading && entries.isEmpty)
+        : viewMode != ViewMode.tree ||
+              !tree.expanded.contains(folder) ||
+              tree.errors[folder] != null;
+    return untrusted ? null : childrenOf(folder)?.map((e) => e.name);
+  }
 
   bool isSelected(String name) => selected.contains(name);
 

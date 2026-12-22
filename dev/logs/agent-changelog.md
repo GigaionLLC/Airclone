@@ -24,7 +24,9 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
 **Summary:** A failed refresh keeps the rows under a "may be out of date" bar with Try again (rows go only when the
 folder is gone), the column header stays during a refresh, names that are gone leave the selection, type-to-jump uses
 the skin's row height and scrolls only when needed, and a mouse click acts at once instead of waiting for a double-click.
-A paste or drop into a pane whose listing is not fresh now lists the folder before checking for name collisions.
+A paste or drop into a pane whose listing is not fresh now lists the folder before checking for name collisions. Review
+follow-up: that also covers Paste from the right-click menus and folders only cached by the tree, and Try again keeps its
+focus on a TV.
 
 ## [2026-12-14] - v1.1.0 release notes and store notes
 
