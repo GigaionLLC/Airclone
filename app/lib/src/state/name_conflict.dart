@@ -30,6 +30,7 @@ List<String> collidingNames(
 /// - [ConflictChoice.overwrite]: every name kept as-is (rclone replaces). Only
 ///   what is in the folder is replaced: of two incoming files that would land
 ///   on each other, the second gets a name of its own.
+///   So does one of [unlike]: a file and a folder cannot replace each other.
 /// - [ConflictChoice.keepBoth]: a colliding name gets one that nothing has,
 ///   neither in the folder nor among [names].
 /// [ConflictChoice.cancel] is handled by the caller and yields an empty plan.
@@ -38,6 +39,7 @@ List<PastePlan> planPaste(
   Set<String> destNames,
   ConflictChoice choice, {
   bool ignoreCase = false,
+  Set<String> unlike = const {},
 }) {
   if (choice == ConflictChoice.cancel) return const [];
   final key = ignoreCase ? _folded : _exact;
@@ -51,7 +53,7 @@ List<PastePlan> planPaste(
     var dst = name;
     if (inFolder || twice) {
       if (choice == ConflictChoice.skip) continue;
-      if (twice || choice == ConflictChoice.keepBoth) {
+      if (twice || choice == ConflictChoice.keepBoth || unlike.contains(name)) {
         dst = _free(name, used);
         used.add(_folded(dst));
       }
