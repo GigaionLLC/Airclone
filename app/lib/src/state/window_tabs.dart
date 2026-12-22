@@ -750,11 +750,12 @@ class _Win {
         : r.fs.endsWith('/')
         ? r.fs
         : '${r.fs}/';
+    final at = s.openFolder;
     return WindowTabSide(
-      label: s.segments.lastOrNull ?? r.name,
-      location: '$root${s.path}',
-      loading: s.loading,
-      error: s.error,
+      label: at.isEmpty ? r.name : leafOf(at),
+      location: '$root$at',
+      loading: s.openLoading,
+      error: s.openError,
     );
   }
 }

@@ -4,11 +4,13 @@ library;
 
 import 'dart:io';
 
+import 'package:airclone/src/rclone/models/job.dart';
 import 'package:airclone/src/state/app_layout.dart';
 import 'package:airclone/src/state/arranged_layout.dart';
 import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/build_flavor.dart';
 import 'package:airclone/src/state/device_form.dart';
+import 'package:airclone/src/state/jobs_controller.dart';
 import 'package:airclone/src/state/pane_layout.dart';
 import 'package:airclone/src/state/shell_layout.dart';
 import 'package:airclone/src/state/window_tabs.dart';
@@ -30,11 +32,18 @@ const _on = {'show_experimental_layouts': true};
 final _all = layoutSpecs.keys.toList();
 
 extension on Shell {
-  Future<void> use(AppLayout layout) async {
+  /// [moving] when something on screen never stops, such as a transfer.
+  Future<void> use(AppLayout layout, {bool moving = false}) async {
     await container
         .read(savedLayoutsProvider.notifier)
         .set(DeviceForm.desktop, layout);
-    await tester.pumpAndSettle();
+    if (moving) {
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    } else {
+      await tester.pumpAndSettle();
+    }
     expect(container.read(arrangedLayoutProvider), layout);
   }
 
@@ -68,6 +77,70 @@ void main() {
       }, variant: shellPlatform);
     }
   }
+
+  testWidgets('tabs, a split tab, selections and a running transfer go round '
+      'all layouts', (t) async {
+    final shell = await pumpShell(t, prefs: _on);
+    await shell.use(AppLayout.explorer);
+    final tabs = shell.container.read(windowTabsProvider.notifier);
+    await shell.pane(0).navigateTo('Photos');
+    shell.pane(0).toggleSelect('one.txt');
+    tabs.openNew(remote: kBox);
+    await t.pumpAndSettle();
+    tabs.setSplit(true);
+    await t.pumpAndSettle();
+    await shell.pane(1).open(kDrive, path: 'Photos');
+    shell.pane(0).toggleSelect('beta.txt');
+    tabs.openNew(remote: kDrive);
+    await t.pumpAndSettle();
+    shell.pane(0).toggleSelect('gamma.txt');
+    await t.pumpAndSettle();
+
+    List<Object> seen() => [
+      for (final w in shell.tabs.tabs)
+        (w.id, w.side, w.sides.map((s) => s.location).join(' | ')),
+      shell.tabs.current,
+      shell.state(0).selected.join(),
+    ];
+    final before = seen();
+    expect(before, hasLength(5));
+
+    final jobs = shell.container.read(jobsControllerProvider.notifier);
+    final job = jobs.add(type: JobType.copy, source: 'work:a', dest: 'box:a');
+    final started = shell.engineStarts;
+    shell.client.calls.clear();
+
+    // Every layout with window tabs, there and back.
+    final windowTabs = [
+      for (final l in _all)
+        if (layoutSpec(l).windowTabs) l,
+    ];
+    for (final layout in [
+      ...windowTabs,
+      ...windowTabs.reversed,
+      AppLayout.explorer,
+    ]) {
+      await shell.use(layout, moving: true);
+      expect(seen(), before, reason: layout.name);
+    }
+    // Airclone has no window tabs, but nothing may be closed or lost.
+    await shell.use(AppLayout.airclone, moving: true);
+    await shell.use(_all.last, moving: true);
+    final again = seen();
+    expect(
+      {for (final w in shell.tabs.tabs) ...w.sides.map((s) => s.location)},
+      {'work:Photos', 'box:', 'work:'},
+      reason: '$again',
+    );
+    final running = shell.container.read(jobsControllerProvider).single;
+    expect((running.id, running.status), (job.id, JobStatus.running));
+    expect(shell.engineStarts, started);
+    expect(shell.client.sent('job/stop'), isEmpty);
+    expect(shell.client.writes, isEmpty);
+    expect(t.takeException(), isNull);
+    jobs.remove(job.id);
+    await t.pump(const Duration(seconds: 5));
+  }, variant: shellPlatform);
 
   for (final layout in _all.skip(2)) {
     testWidgets('${layout.name}: works, with its own keys', (t) async {

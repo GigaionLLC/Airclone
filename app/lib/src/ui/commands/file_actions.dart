@@ -289,9 +289,9 @@ Future<void> transferSelectionToOther(
     srcRemote: from.remote!,
     groups: groups ?? selectionGroups(from),
     destRemote: to.remote!,
-    destPath: to.path,
+    destPath: to.openFolder,
     type: type,
-    knownNames: to.knownNames,
+    knownNames: to.knownNamesIn(to.openFolder),
   );
   // Only on a real dispatch: a cancelled conflict prompt should leave the
   // selection alone so the user can retry without re-selecting. The panes
@@ -704,7 +704,7 @@ Future<void> runAdvancedTransfer(
   String dstPath;
   if (other.remote != null) {
     dstRemote = other.remote!;
-    dstPath = other.path;
+    dstPath = other.openFolder;
   } else {
     final dst = await showDestinationPicker(context, title: 'Transfer to…');
     if (dst == null) return;
@@ -744,8 +744,8 @@ Future<void> runAdvancedTransfer(
   final options = await showTransferOptionsDialog(
     context,
     fromLabel: whole
-        ? '${from.remote!.name}:${from.path}  (whole folder)'
-        : '${from.remote!.name}:${from.path}  (${selected.length} selected)',
+        ? '${from.remote!.name}:${from.openFolder}  (whole folder)'
+        : '${from.remote!.name}:${from.openFolder}  (${selected.length} selected)',
     toLabel: '${dstRemote.name}:$dstPath',
     // Run dispatches immediately here, so the destructive-Sync confirm
     // applies (task definition passes false and confirms nothing).
@@ -762,13 +762,13 @@ Future<void> runAdvancedTransfer(
     if (!context.mounted) return;
     final choice = await showBisyncBaselineConfirm(
       context,
-      path1Label: '${from.remote!.name}:${from.path}',
+      path1Label: '${from.remote!.name}:${from.openFolder}',
       path2Label: '${dstRemote.name}:$dstPath',
     );
     if (choice == null) return;
     await svc.transferAdvanced(
       srcRemote: from.remote!,
-      srcPath: from.path,
+      srcPath: from.openFolder,
       dstRemote: dstRemote,
       dstPath: dstPath,
       options: options.copyWith(dryRun: choice.dryRun || options.dryRun),
@@ -780,7 +780,7 @@ Future<void> runAdvancedTransfer(
   if (whole) {
     await svc.transferAdvanced(
       srcRemote: from.remote!,
-      srcPath: from.path,
+      srcPath: from.openFolder,
       dstRemote: dstRemote,
       dstPath: dstPath,
       options: options,
@@ -820,6 +820,7 @@ double nearestIconSize(double size) {
 void findDuplicates(BuildContext context, WidgetRef ref, int index) {
   final st = ref.read(paneProvider(index));
   final remote = st.remote;
+  final folder = st.openFolder;
   final client = ref.read(engineControllerProvider).client;
   if (remote == null || client == null) return;
   showDedupeDialog(
@@ -827,8 +828,8 @@ void findDuplicates(BuildContext context, WidgetRef ref, int index) {
     client: client,
     remote: remote,
     fs: remote.fs,
-    label: st.path.isEmpty ? remote.name : '${remote.name}/${st.path}',
-    basePath: st.path,
+    label: folder.isEmpty ? remote.name : '${remote.name}/$folder',
+    basePath: folder,
     onChanged: () => ref.read(paneProvider(index).notifier).refresh(),
   );
 }

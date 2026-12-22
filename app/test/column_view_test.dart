@@ -3,10 +3,13 @@
 /// up would delete the wrong thing.
 library;
 
+import 'dart:async';
+
 import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/ui/commands/app_commands.dart';
 import 'package:airclone/src/ui/commands/entry_target.dart';
 import 'package:airclone/src/ui/home_screen.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 
@@ -26,8 +29,27 @@ final _folders = {
   'Music': [_e('Music/song.mp3')],
 };
 
-Future<Shell> _pump(WidgetTester t) async {
-  final shell = await pumpShell(t, client: ShellClient()..folders = _folders);
+class _Gone extends ShellClient {
+  String? gone;
+
+  @override
+  Future<Map<String, dynamic>> rpc(
+    String method, [
+    Map<String, dynamic>? params,
+  ]) => method == 'operations/list' && gone != null && params?['remote'] == gone
+      ? Future.error('error in ListJSON: directory not found')
+      : super.rpc(method, params);
+}
+
+Future<Shell> _pump(
+  WidgetTester t, {
+  Map<String, List<Map<String, dynamic>>>? folders,
+  ShellClient? client,
+}) async {
+  final shell = await pumpShell(
+    t,
+    client: client ?? (ShellClient()..folders = folders ?? _folders),
+  );
   shell.pane(0).setViewMode(ViewMode.columns);
   await shell.pane(0).openColumn('Photos');
   await shell.pane(0).openColumn('Photos/2026');
@@ -139,5 +161,84 @@ void main() {
     expect(shell.state(0).tree.selected, {'alpha.txt'});
     shell.pane(0).setViewMode(ViewMode.grid);
     expect(shell.state(0).selected, {'alpha.txt'});
+  }, variant: shellPlatform);
+
+  testWidgets('what goes into this folder goes into the open one', (t) async {
+    final shell = await _pump(t);
+    unawaited(Future.sync(() => AppCommands.uploadUrl.call(_scope(shell))));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).last, 'https://example.com/x.zip');
+    await t.tap(find.widgetWithText(FilledButton, 'Upload'));
+    await t.pumpAndSettle();
+    final sent = shell.client.sent('operations/copyurl').single;
+    expect(sent['remote'], startsWith('Photos/2026'));
+    await t.pump(const Duration(seconds: 5));
+  }, variant: shellPlatform);
+
+  testWidgets('Copy to the other pane goes into its open folder', (t) async {
+    final shell = await _pump(t);
+    shell.set(singlePaneProvider, false);
+    await shell.pane(1).open(kBox);
+    await t.pumpAndSettle();
+    shell.pane(1).selectOnly('a.txt');
+    final home = t.element(find.byType(HomeScreen));
+    final scope = CommandScope(home, home as WidgetRef, pane: 1);
+    expect(AppCommands.copyToOther.detail!(scope), contains('Photos/2026'));
+    await AppCommands.copyToOther.call(scope);
+    await t.pumpAndSettle();
+    final copy = shell.client.sent('operations/copyfile').single;
+    expect(copy['dstRemote'], 'Photos/2026/a.txt');
+    await t.pump(const Duration(seconds: 5));
+  }, variant: shellPlatform);
+
+  testWidgets('Copy / Move / Sync this folder means the open one', (t) async {
+    final shell = await _pump(t);
+    shell.set(singlePaneProvider, false);
+    await shell.pane(1).open(kBox);
+    shell.container.read(activePaneProvider.notifier).state = 0;
+    shell.pane(0).clearSelection();
+    await t.pumpAndSettle();
+    expect(shell.state(0).openFolder, 'Photos/2026');
+    unawaited(Future.sync(() => AppCommands.sync.call(_scope(shell))));
+    await t.pumpAndSettle();
+    expect(
+      find.textContaining('work:Photos/2026  (whole folder)'),
+      findsOneWidget,
+    );
+  }, variant: shellPlatform);
+
+  testWidgets('a folder that is gone is not open any more', (t) async {
+    final folders = {..._folders};
+    final shell = await _pump(t, folders: folders);
+    // Deleted here or by someone else; the parent is listed again.
+    folders['Photos'] = [_e('Photos/2025', dir: true)];
+    folders.remove('Photos/2026');
+    await shell.pane(0).reloadFolders(['Photos']);
+    await t.pumpAndSettle();
+    expect(shell.state(0).columnPaths, ['', 'Photos']);
+    expect(shell.state(0).openFolder, 'Photos');
+    expect(shell.state(0).hasSelection, isFalse);
+
+    folders[''] = [_e('Music', dir: true)];
+    await shell.pane(0).refresh();
+    await t.pumpAndSettle();
+    expect(shell.state(0).columnPaths, ['']);
+  }, variant: shellPlatform);
+
+  testWidgets('a column whose folder is gone closes', (t) async {
+    final client = _Gone()..folders = _folders;
+    final shell = await _pump(t, client: client);
+    client.gone = 'Photos/2026';
+    await shell.pane(0).reloadFolders(['Photos/2026']);
+    await t.pumpAndSettle();
+    expect(shell.state(0).openFolder, 'Photos');
+  }, variant: shellPlatform);
+
+  testWidgets('a folder its parent never listed stays open', (t) async {
+    final shell = await _pump(t);
+    await shell.pane(0).openColumn('Photos/hidden');
+    await shell.pane(0).reloadFolders(['Photos']);
+    await t.pumpAndSettle();
+    expect(shell.state(0).openFolder, 'Photos/hidden');
   }, variant: shellPlatform);
 }

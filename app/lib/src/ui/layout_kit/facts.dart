@@ -195,21 +195,22 @@ KitDetails folderDetails(
   }
   if (picked.isNotEmpty) return _several(remote, picked, home);
 
-  final top = s.path.isEmpty;
+  final at = s.openFolder;
+  final top = at.isEmpty;
   // Without rows it is not known what is in there.
-  final waiting = s.entries.isNotEmpty
+  final waiting = s.openEntries.isNotEmpty
       ? null
-      : s.loading
+      : s.openLoading
       ? 'Loading...'
-      : s.error != null
+      : s.openError != null
       ? 'Not loaded'
       : null;
-  final folders = s.entries.where((e) => e.isDir).length;
-  final all = s.entries.length;
+  final folders = s.openEntries.where((e) => e.isDir).length;
+  final all = s.openEntries.length;
   return KitDetails(
-    title: top ? remote.name : s.path.split('/').last,
+    title: top ? remote.name : at.split('/').last,
     place: top ? place : null,
-    measures: waiting == 'Not loaded' ? null : (remote: remote, path: s.path),
+    measures: waiting == 'Not loaded' ? null : (remote: remote, path: at),
     facts: [
       KitFact(
         'Type',
@@ -222,10 +223,10 @@ KitDetails folderDetails(
       KitFact(
         'Items',
         waiting ?? groupDigits(all),
-        note: s.hiddenUndecryptable > 0
+        note: s.hiddenUndecryptable > 0 && at == s.path
             ? 'Not counting ${countOf(s.hiddenUndecryptable, 'name')} '
                   'that could not be decrypted'
-            : s.isStale
+            : s.openError != null && all > 0
             ? 'May be out of date'
             : null,
       ),
@@ -235,7 +236,7 @@ KitDetails folderDetails(
       ],
       if (about != null) ...spaceFacts(about),
       if (!top)
-        _location(remote, parentOf(s.path))
+        _location(remote, parentOf(at))
       else if (remote.isLocal)
         _location(remote, ''),
       if (!top || remote.isLocal) _storedOn(remote, home),

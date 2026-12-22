@@ -84,7 +84,8 @@ abstract final class AppCommands {
     // Elsewhere the computer's own files are places like any other.
     applies: (_) => HostPlatform.isWeb,
     blocked: _noFolder,
-    run: (s) => uploadFromBrowser(s.context, s.ref, s.remote!, s.state.path),
+    run: (s) =>
+        uploadFromBrowser(s.context, s.ref, s.remote!, s.state.openFolder),
   );
 
   static final uploadUrl = AppCommand(
@@ -957,7 +958,7 @@ abstract final class AppCommands {
     detail: (s) {
       final to = s.other.remote;
       if (to == null) return null;
-      final path = pathText(to, s.other.path);
+      final path = pathText(to, s.other.openFolder);
       return move && s.movesOnServer(to) ? '$path (without downloading)' : path;
     },
     icon: (_) => move ? Icons.drive_file_move_outline : Icons.copy_all,
@@ -968,12 +969,12 @@ abstract final class AppCommands {
       if (nothing != null) return nothing;
       final to = s.other;
       if (to.remote == null) return 'Open a folder in the other pane first';
-      if (to.remote == s.remote && to.path == s.state.path) {
+      if (to.remote == s.remote && to.openFolder == s.state.openFolder) {
         return 'Both panes show the same folder';
       }
       return _sendBlocked(s.remote!, s.groups, (
         remote: to.remote!,
-        path: to.path,
+        path: to.openFolder,
       ), move: move);
     },
     run: (s) => transferSelectionToOther(
@@ -1501,9 +1502,13 @@ String? _nothing(CommandScope s, String verb) =>
 
 String? _nothingToSelect(CommandScope s) {
   if (s.state.search.inSubfolders) return 'Not available in search results';
-  return s.state.visibleEntries.isEmpty
-      ? 'There is nothing here to select'
-      : null;
+  final st = s.state;
+  final none = st.viewMode == ViewMode.columns
+      ? !(st.childrenOf(st.selectionFolder) ?? const []).any(
+          (f) => matchesName(f.name, st.filter),
+        )
+      : st.visibleEntries.isEmpty;
+  return none ? 'There is nothing here to select' : null;
 }
 
 String? _onlyTab(CommandScope s) =>
@@ -1549,7 +1554,7 @@ List<List<AppCommand>> _destinations(CommandScope s, {required bool move}) {
   // A menu may build its submenus before it asks whether they are blocked.
   if (from == null) return const [];
   final verb = move ? 'moveTo' : 'copyTo';
-  final seen = <(Remote, String)>{(from, s.state.path)};
+  final seen = <(Remote, String)>{(from, s.state.openFolder)};
   AppCommand? to(String label, IconData icon, Remote remote, String path) {
     if (!seen.add((remote, path))) return null;
     return AppCommand(
@@ -1592,10 +1597,10 @@ List<List<AppCommand>> _destinations(CommandScope s, {required bool move}) {
       ),
       if (s.split && other.remote != null)
         ?to(
-          'Other pane: ${other.segments.lastOrNull ?? other.remote!.name}',
+          'Other pane: ${other.openFolder.isEmpty ? other.remote!.name : leafOf(other.openFolder)}',
           Icons.splitscreen_outlined,
           other.remote!,
-          other.path,
+          other.openFolder,
         ),
     ],
     [

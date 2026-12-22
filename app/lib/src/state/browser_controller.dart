@@ -246,6 +246,13 @@ class BrowserState {
   String get openFolder =>
       viewMode == ViewMode.columns ? columnPaths.last : path;
 
+  /// What is known of [openFolder]: its rows, whether it is being listed, and
+  /// why it could not be.
+  List<RcloneFile> get openEntries => childrenOf(openFolder) ?? const [];
+  bool get openLoading =>
+      openFolder == path ? loading : tree.loading.contains(openFolder);
+  String? get openError => openFolder == path ? error : tree.errors[openFolder];
+
   /// The column the selection is in, or [openFolder] without one.
   String get selectionFolder =>
       viewMode == ViewMode.columns && tree.selected.isNotEmpty
@@ -1486,6 +1493,24 @@ class BrowserController extends Notifier<BrowserState> {
     _changed(ses);
   }
 
+  /// The tree of [s] once a listing of [folder] holds only [names]. The columns
+  /// of a folder that was listed there and is gone go away: it would still be
+  /// the open folder, and Paste or New folder would make it again.
+  static TreeState _without(BrowserState s, String folder, Set<String> names) {
+    final tree = withoutGone(s.tree, folder, names);
+    if (s.viewMode != ViewMode.columns) return tree;
+    final closed = {
+      for (final f in s.childrenOf(folder) ?? const <RcloneFile>[])
+        if (!names.contains(f.name)) joinPath(folder, f.name),
+    };
+    return tree.copyWith(
+      expanded: {
+        for (final p in tree.expanded)
+          if (!closed.any((gone) => p == gone || isUnder(p, gone))) p,
+      },
+    );
+  }
+
   /// One `operations/list` for [folder], committed to the tab that asked for
   /// it — and only if nothing overtook it (see `_Session.treeGen`).
   Future<void> _loadTreeFolder(String folder, [_Session? of]) async {
@@ -1528,7 +1553,7 @@ class BrowserController extends Notifier<BrowserState> {
         ses,
         _selectVisible(
           ses.state.copyWith(
-            tree: withoutGone(t, folder, {for (final f in list) f.name})
+            tree: _without(ses.state, folder, {for (final f in list) f.name})
                 .copyWith(
                   children: {...t.children, folder: list},
                   loading: {...t.loading}..remove(folder),
@@ -1543,6 +1568,16 @@ class BrowserController extends Notifier<BrowserState> {
       _setTree(
         ses,
         (t) => (missing ? withoutGone(t, folder, const {}) : t).copyWith(
+          // A column that was there and now is not closes, see [_without].
+          expanded:
+              missing &&
+                  ses.state.viewMode == ViewMode.columns &&
+                  t.children[folder] != null
+              ? {
+                  for (final p in t.expanded)
+                    if (p != folder && !isUnder(p, folder)) p,
+                }
+              : null,
           children: missing ? ({...t.children}..remove(folder)) : null,
           errors: {...t.errors, folder: '$e'},
           loading: {...t.loading}..remove(folder),
@@ -1622,7 +1657,7 @@ class BrowserController extends Notifier<BrowserState> {
           ses.state.copyWith(
             entries: list,
             // For the cursor, which [_selectVisible] leaves alone.
-            tree: withoutGone(ses.state.tree, path, names),
+            tree: _without(ses.state, path, names),
             loading: false,
             clearError: true,
             hiddenUndecryptable: hiddenForBackend(
