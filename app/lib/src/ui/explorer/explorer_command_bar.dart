@@ -1,0 +1,240 @@
+import 'dart:math';
+
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../commands/app_commands.dart';
+import '../commands/command_menus.dart';
+import 'explorer_command_bar_button.dart';
+import 'explorer_command_icons.dart';
+import 'explorer_menu.dart';
+import 'explorer_menu_commands.dart';
+import 'explorer_menu_panel.dart' show ExplorerCommandGlyph;
+import 'explorer_style.dart';
+
+/// New, the clipboard, sort, view and transfers of the active pane. What does
+/// not fit moves into "See more", which also has everything the app can do that
+/// has no button here.
+class ExplorerCommandBar extends ConsumerWidget {
+  const ExplorerCommandBar({super.key});
+
+  static const double height = 46;
+
+  /// What moves to "See more" first when there is no room. Transfer stays long,
+  /// because copying and syncing is what this app is for, and in split view the
+  /// buttons that send across stay longest. The first [_beforeWords] go before
+  /// those two lose their words.
+  static final _leaving = [
+    AppCommands.share,
+    AppCommands.rename,
+    AppCommands.view,
+    AppCommands.sort,
+    AppCommands.transfer,
+    AppCommands.paste,
+    AppCommands.cut,
+    AppCommands.copy,
+    AppCommands.delete,
+    AppCommands.moveToOther,
+    AppCommands.copyToOther,
+  ];
+  static const _beforeWords = 5;
+
+  /// What the right-click menu of an entry has and neither the bar nor the rest
+  /// of "See more" does, so that nothing needs a right-click.
+  static final _selectedOnly = () {
+    final elsewhere = {
+      for (final g in CommandMenus.bar) ...g,
+      for (final g in CommandMenus.overflow) ...g,
+    };
+    return [
+      for (final g in CommandMenus.item)
+        [
+          for (final c in g)
+            if (!elsewhere.contains(c)) c,
+        ],
+    ];
+  }();
+  static final _selected = AppCommand(
+    id: 'selected',
+    label: (s) => s.files.length == 1 ? 'Selected item' : 'Selected items',
+    icon: (_) => FluentIcons.checkbox_checked_20_regular,
+    applies: (s) =>
+        s.files.isNotEmpty && menuGroups(s, _selectedOnly).isNotEmpty,
+    children: (_) => _selectedOnly,
+  );
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    watchCommands(ref);
+    return LayoutBuilder(builder: (_, box) => _bar(context, ref, box.maxWidth));
+  }
+
+  Widget _bar(BuildContext context, WidgetRef ref, double room) {
+    final style = ExplorerStyle.of(context);
+    final s = CommandScope(context, ref);
+    final text = DefaultTextStyle.of(
+      context,
+    ).style.copyWith(fontSize: 12, color: style.c.text);
+    final wide = room > 1190;
+    final gap = wide ? 4.0 : 1.0;
+    final side = wide ? 15.0 : 10.0;
+    final line = wide ? 21.0 : 13.0;
+
+    final measured = <String, double>{};
+    double widthOf(AppCommand c, String? label) {
+      final arrow = c.pointsLeft == null ? 0.0 : 22.0;
+      if (label == null) return 38 + arrow;
+      final words = measured.putIfAbsent(label, () {
+        final painter = TextPainter(
+          text: TextSpan(text: label, style: text),
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+          maxLines: 1,
+        )..layout();
+        // A folder with a long name must not push everything else out.
+        final width = min(painter.width.ceilToDouble() + 1, 220.0);
+        painter.dispose();
+        return width;
+      });
+      return 11 + 18 + 9 + words + arrow + (c.children == null ? 0 : 16) + 11;
+    }
+
+    final newLabel = AppCommands.newMenu.label(s);
+    final detailsLabel = room > 680 ? 'Details' : null;
+    final fixed =
+        2 * side +
+        widthOf(AppCommands.newMenu, newLabel) +
+        gap +
+        38 + // See more
+        widthOf(AppCommands.details, detailsLabel);
+    final groups = menuGroups(s, CommandMenus.bar);
+    final commands = [for (final g in groups) ...g];
+
+    String? labelOf(AppCommand c, _Words words) {
+      if (c.children != null) return c.label(s);
+      if (c.pointsLeft == null) return null;
+      return switch (words) {
+        _Words.all => explorerCommandLabel(c, s),
+        _Words.short => c.short,
+        _Words.none => null,
+      };
+    }
+
+    final leaving = [
+      for (final c in _leaving)
+        if (commands.contains(c)) c,
+    ];
+    bool fits(int gone, _Words words) {
+      final out = leaving.take(gone).toSet();
+      var width = fixed;
+      for (final g in groups) {
+        final here = g.where((c) => !out.contains(c));
+        if (here.isNotEmpty) width += line;
+        for (final c in here) {
+          width += widthOf(c, labelOf(c, words)) + gap;
+        }
+      }
+      return width <= room;
+    }
+
+    final across = commands.any((c) => c.pointsLeft != null);
+    final (gone, words) =
+        [
+          (0, _Words.all),
+          if (across)
+            for (var n = 0; n <= _beforeWords; n++) (n, _Words.short),
+          for (var n = 0; n < leaving.length; n++) (n, _Words.none),
+        ].firstWhere(
+          (plan) => fits(plan.$1, plan.$2),
+          orElse: () => (leaving.length, _Words.none),
+        );
+    final out = leaving.take(gone).toSet();
+    final hidden = commands.where(out.contains).toList();
+
+    // A press reads everything again: this build may be a while old.
+    CommandScope now() => CommandScope(context, ref);
+
+    Widget button(AppCommand c, {String? label, Color? accent}) {
+      final blocked = c.blocked(s);
+      return ExplorerCommandButton(
+        key: ValueKey(c.id),
+        width: widthOf(c, label),
+        text: text,
+        icon: ExplorerCommandGlyph(
+          explorerCommandIcon(c, s),
+          color: blocked != null ? style.c.textFaint : accent ?? style.c.text,
+        ),
+        pointsLeft: c.pointsLeft?.call(s),
+        name: explorerCommandLabel(c, s),
+        detail: c.detail?.call(s),
+        label: label,
+        shortcut: c.shortcut,
+        blocked: blocked,
+        on: c.isOn?.call(s),
+        press: c.children != null ? null : () => c.call(now()),
+        menu: c.children == null
+            ? null
+            : (rect) {
+                final s = now();
+                return showExplorerMenuBelow(
+                  context,
+                  rect,
+                  explorerMenuRows(s, c.children!(s)),
+                );
+              },
+      );
+    }
+
+    return Container(
+      height: height,
+      color: style.chrome,
+      padding: EdgeInsets.symmetric(horizontal: side),
+      child: Row(
+        children: [
+          button(AppCommands.newMenu, label: newLabel, accent: style.c.primary),
+          SizedBox(width: gap),
+          for (final g in groups)
+            if (!g.every(out.contains)) ...[
+              SizedBox(
+                width: line,
+                child: Center(
+                  child: Container(width: 1, height: 20, color: style.c.border),
+                ),
+              ),
+              for (final c in g)
+                if (!out.contains(c)) ...[
+                  button(c, label: labelOf(c, words)),
+                  SizedBox(width: gap),
+                ],
+            ],
+          ExplorerCommandButton(
+            key: const ValueKey('more'),
+            width: 38,
+            text: text,
+            icon: ExplorerCommandGlyph(
+              FluentIcons.more_horizontal_20_regular,
+              color: style.c.text,
+            ),
+            name: 'See more',
+            menu: (rect) => showExplorerMenuBelow(
+              context,
+              rect,
+              explorerMenuRows(now(), [
+                hidden,
+                [_selected],
+                ...CommandMenus.overflow,
+              ]),
+            ),
+          ),
+          const Spacer(),
+          button(AppCommands.details, label: detailsLabel),
+        ],
+      ),
+    );
+  }
+}
+
+/// How much the buttons that send across say: "Copy to 2026", else "Copy", and
+/// only in a very small window nothing.
+enum _Words { all, short, none }
