@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../state/quit_guard.dart';
 import 'close_with_mounts_dialog.dart';
+import 'escape_cancels.dart';
 
 /// "2 transfers are running and 1 is waiting."
 String quitTransfersLine(QuitCost cost) {
@@ -28,33 +29,35 @@ Future<bool> confirmQuitWithTransfers(
     context: context,
     // Like the mounts question: a stray click must not decide this.
     barrierDismissible: false,
-    builder: (dctx) => AlertDialog(
-      title: Text(
-        cost.running > 0
-            ? 'Quit while transfers are running?'
-            : 'Quit with transfers waiting?',
-      ),
-      content: Text(
-        [
-          one
-              ? '$line Quitting stops it, and it will not carry on by itself '
-                    'next time.'
-              : '$line Quitting stops them, and they will not carry on by '
-                    'themselves next time.',
-          if (cost.mounts.isNotEmpty) mountsWarning(cost.mounts),
-        ].join('\n\n'),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(dctx, true),
-          child: const Text('Quit anyway'),
+    builder: (dctx) => EscapeCancels(
+      child: AlertDialog(
+        title: Text(
+          cost.running > 0
+              ? 'Quit while transfers are running?'
+              : 'Quit with transfers waiting?',
         ),
-        FilledButton(
-          autofocus: true,
-          onPressed: () => Navigator.pop(dctx, false),
-          child: const Text('Keep running'),
+        content: Text(
+          [
+            one
+                ? '$line Quitting stops it, and it will not carry on by itself '
+                      'next time.'
+                : '$line Quitting stops them, and they will not carry on by '
+                      'themselves next time.',
+            if (cost.mounts.isNotEmpty) mountsWarning(cost.mounts),
+          ].join('\n\n'),
         ),
-      ],
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dctx, true),
+            child: const Text('Quit anyway'),
+          ),
+          FilledButton(
+            autofocus: true,
+            onPressed: () => Navigator.pop(dctx, false),
+            child: const Text('Keep running'),
+          ),
+        ],
+      ),
     ),
   );
   return answer ?? false;

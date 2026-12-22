@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'escape_cancels.dart';
+
 /// What closing does to [mountPoints] and to the apps using them. Shared by
 /// every question that can end in a close.
 String mountsWarning(List<String> mountPoints) {
@@ -31,23 +33,26 @@ Future<bool> confirmCloseWithMounts(
     // Deliberately not barrier-dismissible: a stray click outside must not
     // decide something this consequential either way.
     barrierDismissible: false,
-    builder: (dctx) => AlertDialog(
-      title: Text(
-        many
-            ? 'Disconnect mounted drives?'
-            : 'Disconnect ${mountPoints.first}?',
+    builder: (dctx) => EscapeCancels(
+      child: AlertDialog(
+        title: Text(
+          many
+              ? 'Disconnect mounted drives?'
+              : 'Disconnect ${mountPoints.first}?',
+        ),
+        content: Text(mountsWarning(mountPoints)),
+        actions: [
+          TextButton(
+            autofocus: true,
+            onPressed: () => Navigator.pop(dctx, false),
+            child: const Text('Keep Airclone open'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dctx, true),
+            child: const Text('Disconnect and close'),
+          ),
+        ],
       ),
-      content: Text(mountsWarning(mountPoints)),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(dctx, false),
-          child: const Text('Keep Airclone open'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(dctx, true),
-          child: const Text('Disconnect and close'),
-        ),
-      ],
     ),
   );
   return answer ?? false;

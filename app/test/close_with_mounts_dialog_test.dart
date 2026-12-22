@@ -1,5 +1,9 @@
+import 'package:airclone/src/state/quit_guard.dart';
+import 'package:airclone/src/ui/close_to_tray_dialog.dart';
 import 'package:airclone/src/ui/close_with_mounts_dialog.dart';
+import 'package:airclone/src/ui/quit_dialog.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Captures what the dialog resolved to. Stays null until it closes.
@@ -32,6 +36,46 @@ Future<_Answer> _open(WidgetTester tester, List<String> mounts) async {
 }
 
 void main() {
+  group('Escape cancels a question about closing:', () {
+    final asked = <String, (Future<Object?> Function(BuildContext), Object)>{
+      'transfers': (
+        (c) => confirmQuitWithTransfers(
+          c,
+          const QuitCost(running: 1, waiting: 0, mounts: []),
+        ),
+        false,
+      ),
+      'mounts': ((c) => confirmCloseWithMounts(c, ['X:']), false),
+      'tray': (
+        (c) => askCloseToTray(c, activity: 'Busy.'),
+        CloseToTrayAnswer.cancel,
+      ),
+    };
+    for (final MapEntry(key: what, value: (ask, no)) in asked.entries) {
+      for (final key in [LogicalKeyboardKey.escape, LogicalKeyboardKey.enter]) {
+        testWidgets('$what, ${key.keyLabel}', (tester) async {
+          Object? answer;
+          await tester.pumpWidget(
+            MaterialApp(
+              home: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () async => answer = await ask(context),
+                  child: const Text('go'),
+                ),
+              ),
+            ),
+          );
+          await tester.tap(find.text('go'));
+          await tester.pumpAndSettle();
+          await tester.sendKeyEvent(key);
+          await tester.pumpAndSettle();
+          expect(find.byType(AlertDialog), findsNothing);
+          expect(answer, no);
+        });
+      }
+    }
+  });
+
   group('confirmCloseWithMounts', () {
     testWidgets('names a single drive and warns about unsaved work', (
       tester,

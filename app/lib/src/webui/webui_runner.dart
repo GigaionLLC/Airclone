@@ -18,10 +18,10 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../headless/headless_runner.dart' show startEngineUnattended;
 import '../state/engine_controller.dart';
+import '../state/settings_file.dart';
 import 'webui_assets.dart';
 import 'webui_credentials.dart';
 import 'webui_options.dart';
@@ -59,7 +59,12 @@ Future<int> _run(List<String> args) async {
   // flags and the config-path override out of SharedPreferences during
   // bootstrap, and an un-hydrated read would silently start an engine the
   // operator did not configure.
-  await SharedPreferences.getInstance();
+  final problem = await settingsProblemUnattended();
+  if (problem != null) {
+    stderr.writeln('airclone: cannot start the Web UI: $problem');
+    container.dispose();
+    return kWebUiExitCannotStart;
+  }
 
   final startError = await startEngineUnattended(container);
   if (startError != null) {

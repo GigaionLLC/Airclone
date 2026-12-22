@@ -89,6 +89,25 @@ Two limits to expect:
 
 ---
 
+## Airclone started with default settings
+
+If the file with your settings is damaged, for example after a power cut, Airclone starts with default
+settings and tells you so once. The damaged file is kept beside the original, with `-damaged-` and the
+date in its name; the message shows where. Your scheduled tasks and favorites were in that file, so set
+them up again. Remotes are in rclone's own config and are not affected.
+
+If the message says your settings **could not be opened**, nothing is damaged: another program was using
+the file. Airclone left it alone, and what you change in Settings during that run is not kept. Quit
+Airclone and start it again.
+
+Scheduled runs with the app closed, and `--webui`, do not start in either case. They say why and leave
+the file as it is.
+
+On macOS, iPhone, iPad, Android and in a browser the system looks after the settings. Airclone starts
+there too, but if the system throws damaged settings away it cannot keep a copy or tell you.
+
+---
+
 ## A scheduled task did not run
 
 Scheduling behaves genuinely differently per platform, and most "it did not run"
@@ -288,6 +307,9 @@ Press **Sign in again**. It is on the error itself, on a failed **Test connectio
 remote's **⋯** menu. It replaces only the sign-in and keeps every other setting. You do not need to
 delete and re-add the remote. See [Signing in again](getting-started.md#signing-in-again).
 
+A remote with a user name and password (SFTP, WebDAV, FTP…) says *did not accept the user name or
+password* instead. Correct them in the remote's settings, then press **Try again**.
+
 ---
 
 ## A crypt folder says it is empty, or is missing files
@@ -429,7 +451,8 @@ the desktop status bar, bottom left:
 | `engine ok · rclone <version>` | Running. |
 | `engine error` | It failed; the work area shows why. |
 | `engine not installed` | rclone was not found. |
-| `engine starting…`, `engine locating…`, `engine provisioning…` | Still coming up. Wait. |
+| `engine starting…`, `setting up the engine…` | Still coming up. Wait. |
+| `engine needs your password` | Your rclone config is encrypted. Type its password in the work area. |
 
 While the engine is not ready, the work area (and the phone's `Files` tab) shows
 a card instead of your files:

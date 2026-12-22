@@ -27,6 +27,8 @@ to a shared file only when a second consumer appears. The current inventory:
 | [ui/pane_drag.dart](../../app/lib/src/ui/pane_drag.dart) | `joinPath`, the `PaneDragData` drag payload |
 | [state/file_ops.dart](../../app/lib/src/state/file_ops.dart) | `join` (same implementation as `joinPath`), `CompareResult` |
 | [ui/op_failure.dart](../../app/lib/src/ui/op_failure.dart) | `failureReason` (an engine error, redacted, to show a person), `runOrReport` (run an operation and say when it failed) |
+| [state/sign_in_failure.dart](../../app/lib/src/state/sign_in_failure.dart) | `signInFailureReason` (a wrong password or refused sign-in, in plain words) |
+| [ui/escape_cancels.dart](../../app/lib/src/ui/escape_cancels.dart) | `EscapeCancels`, around a dialog with `barrierDismissible: false` |
 | [state/name_conflict.dart](../../app/lib/src/state/name_conflict.dart) | `planPaste`, `uniqueName` |
 | [state/remote_summary.dart](../../app/lib/src/state/remote_summary.dart) | `remoteEndpointSummary` |
 | [state/archive_command.dart](../../app/lib/src/state/archive_command.dart) | `escapeRcloneGlob`, `archiveFormatForName`, `looksLikeArchive`, `defaultArchiveName`, `buildArchiveCommand` |

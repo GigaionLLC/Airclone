@@ -94,6 +94,7 @@ final iosBackgroundReconcilerProvider = Provider<void>((ref) {
   if (!HostPlatform.isIOS) return;
   bool? applied;
   Future<void> reconcile() async {
+    if (!ref.read(tasksProvider.notifier).areTheSaved) return;
     final desired = androidWorkDesired(
       tasks: [
         for (final t in ref.read(tasksProvider))

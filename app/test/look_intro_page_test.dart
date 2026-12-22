@@ -303,7 +303,7 @@ void main() {
       expect(AircloneTheme.chromeOf(home()), same(SkinChrome.macos));
       await _tap(tester, _card(AppLayout.explorer));
       expect(find.byType(ExplorerShell), findsOneWidget);
-      expect(find.text('Skin'), findsNothing);
+      expect(find.text('Skin').hitTestable(), findsNothing);
       await _tap(tester, _card(AppLayout.airclone));
       // The skin picked for a layout comes back with it.
       expect(tester.widget<LookTile>(_tile('macOS Finder')).selected, isTrue);
@@ -598,7 +598,76 @@ void main() {
     }, variant: shellPlatform);
   });
 
+  testWidgets('nothing moves when another layout is picked', (tester) async {
+    await _start(tester, start: _new, confirmed: true);
+    List<Rect> places() => [
+      tester.getRect(find.byType(FilledButton)),
+      tester.getRect(_tile('Dark')),
+      tester.getRect(find.byTooltip('Close without changing anything')),
+    ];
+    await _tap(tester, _card(AppLayout.airclone));
+    final before = places();
+    expect(_tile('Linux (GNOME)').hitTestable(), findsOneWidget);
+    await _tap(tester, _card(AppLayout.explorer));
+    expect(places(), before);
+    expect(_tile('Linux (GNOME)').hitTestable(), findsNothing);
+  }, variant: shellPlatform);
+
+  testWidgets('a click takes the keyboard along', (tester) async {
+    await _start(tester, confirmed: true);
+    await _tap(tester, _card(AppLayout.explorer));
+    expect(_selected(tester, AppLayout.explorer), isTrue);
+    await _press(tester, LogicalKeyboardKey.enter);
+    expect(_selected(tester, AppLayout.explorer), isTrue);
+    final on = FocusManager.instance.primaryFocus!.context!;
+    expect(
+      on.findAncestorWidgetOfExactType<LookLayoutCard>()!.row.layout,
+      AppLayout.explorer,
+    );
+  }, variant: shellPlatform);
+
   group('without a mouse', () {
+    for (final size in const [Size(360, 300), Size(480, 400)]) {
+      testWidgets('Tab reaches every choice before the button at '
+          '${size.width.round()}x${size.height.round()}', (tester) async {
+        await _start(tester, confirmed: true, size: size, textScale: 1);
+        final order = <Object>[];
+        for (var i = 0; i < 20; i++) {
+          await _press(tester, LogicalKeyboardKey.tab);
+          final on = FocusManager.instance.primaryFocus!.context!;
+          final card = on.findAncestorWidgetOfExactType<LookLayoutCard>();
+          final tile = on.findAncestorWidgetOfExactType<LookTile>();
+          order.add(card?.row.layout ?? tile?.label ?? 'button');
+          if (on.findAncestorWidgetOfExactType<FilledButton>() != null) break;
+        }
+        expect(order.first, AppLayout.explorer);
+        expect(
+          order,
+          containsAllInOrder(['System', 'Light', 'Dark', 'button']),
+        );
+      }, variant: shellPlatform);
+    }
+
+    testWidgets('the button gets a line around it', (tester) async {
+      await _start(tester, confirmed: true);
+      BorderSide side() =>
+          (tester
+                      .widget<Material>(
+                        find.descendant(
+                          of: find.byType(FilledButton),
+                          matching: find.byType(Material),
+                        ),
+                      )
+                      .shape!
+                  as OutlinedBorder)
+              .side;
+      expect(side().width, 0);
+      for (var i = 0; i < 20 && side().width == 0; i++) {
+        await _press(tester, LogicalKeyboardKey.tab);
+      }
+      expect(side().width, 2);
+    }, variant: shellPlatform);
+
     testWidgets('all of it with the keyboard', (tester) async {
       await _start(tester, start: _new, confirmed: true);
       // The first arrow already moves away from the selected card.

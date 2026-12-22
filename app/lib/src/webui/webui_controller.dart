@@ -121,14 +121,14 @@ class WebUiController extends Notifier<WebUiUi> {
     if (_loaded) return;
     _loaded = true;
     final prefs = await SharedPreferences.getInstance();
-    final bind = prefs.getString(_prefBind);
-    final port = prefs.getInt(_prefPort);
+    final bind = prefs.get(_prefBind);
+    final port = prefs.get(_prefPort);
     state = state.copyWith(
       options: WebUiOptions(
-        bindAddress: (bind != null && resolveBindAddress(bind) != null)
+        bindAddress: (bind is String && resolveBindAddress(bind) != null)
             ? bind
             : kDefaultWebUiBind,
-        port: (port != null && port > 0 && port < 65536)
+        port: (port is int && port > 0 && port < 65536)
             ? port
             : kDefaultWebUiPort,
       ),

@@ -65,7 +65,20 @@ class LookChoice extends StatefulWidget {
 }
 
 class _LookChoiceState extends State<LookChoice> {
+  final _node = FocusNode();
   bool _focused = false;
+
+  @override
+  void dispose() {
+    _node.dispose();
+    super.dispose();
+  }
+
+  /// A click takes the keyboard along, or Enter would choose another one.
+  void _tap() {
+    _node.requestFocus();
+    widget.onTap();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -89,8 +102,9 @@ class _LookChoiceState extends State<LookChoice> {
             borderRadius: radius,
             clipBehavior: Clip.antiAlias,
             child: InkWell(
+              focusNode: _node,
               autofocus: widget.autofocus,
-              onTap: widget.onTap,
+              onTap: _tap,
               onFocusChange: (on) => setState(() => _focused = on),
               // The line below says it, and more clearly.
               focusColor: Colors.transparent,

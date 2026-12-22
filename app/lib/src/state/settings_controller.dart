@@ -91,12 +91,23 @@ class SettingsController extends Notifier<SettingsState> {
   Future<void> ensureLoaded() => _loading ??= _load();
 
   Future<void> _load() async {
-    final prefs = await SharedPreferences.getInstance();
-    final mode = _themeModeFromName(prefs.getString(_kThemeMode));
-    final path = prefs.getString(_kRclonePath) ?? '';
+    final SharedPreferences prefs;
+    try {
+      prefs = await SharedPreferences.getInstance();
+    } catch (_) {
+      // The defaults then. The engine waits for this, so it must not fail.
+      return;
+    }
+    // get + type test, not getString: that throws on a value of another type.
+    String? text(String key) => switch (prefs.get(key)) {
+      final String s => s,
+      _ => null,
+    };
+    final mode = _themeModeFromName(text(_kThemeMode));
+    final path = text(_kRclonePath) ?? '';
     // Absent key → null → clears the override (via the copyWith sentinel).
-    final configPath = prefs.getString(_kConfigPath);
-    final engineMode = engineModeFromName(prefs.getString(_kEngineMode));
+    final configPath = text(_kConfigPath);
+    final engineMode = engineModeFromName(text(_kEngineMode));
     state = state.copyWith(
       themeMode: mode,
       rclonePathOverride: path,

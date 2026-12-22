@@ -16,6 +16,7 @@ import 'engine_log_bridge.dart';
 import 'engine_mode.dart';
 import 'host_platform.dart';
 import 'settings_controller.dart';
+import 'settings_file.dart';
 import 'undecryptable_names.dart';
 
 /// Resolves the `--config` path the engine should spawn with (null = "let rclone
@@ -429,6 +430,8 @@ class EngineController extends Notifier<EngineUi> {
     // the OS vault so unattended (scheduled/background) runs can unlock the same
     // config later — or wipe any stale copy the moment they've opted out.
     if (!state.isReady) return;
+    // Whether they opted in is not known while the settings cannot be read.
+    if (!ref.read(settingsStartProvider).stored) return;
     final vault = ref.read(configPasswordVaultProvider);
     // Hydrate the persisted opt-in BEFORE the save-vs-clear decision. On a cold
     // GUI start straight to the password gate this is the first read of the
@@ -518,7 +521,9 @@ class EngineController extends Notifier<EngineUi> {
         final available = (biometricOptIn && rememberOptIn)
             ? await ref.read(biometricUnlockProvider).available()
             : false;
-        var mayReleaseVault = true;
+        // Nothing may be stored without that opt-in. When it is, the settings
+        // were lost, and the fingerprint prompt that guarded it with them.
+        var mayReleaseVault = rememberOptIn;
         if (biometricGateApplies(
           biometricOptIn: biometricOptIn,
           rememberOptIn: rememberOptIn,
