@@ -314,10 +314,15 @@ void main() {
   withCloud('names never appear in the cache folder', (tester, cloud) async {
     final c = cloudContainer(cloud);
     await tester.pumpWidget(thumbApp(c, tile('photos')));
-    await settle(tester);
-    final files = Directory(
+    final dir = Directory(
       '${(await tester.runAsync(tempCachePath))!}/airclone_folderthumbs',
-    ).listSync().whereType<File>().toList();
+    );
+    // Sealing and writing run in real time, which a busy machine stretches.
+    var files = <File>[];
+    for (var i = 0; i < 50 && files.isEmpty; i++) {
+      await settle(tester);
+      if (dir.existsSync()) files = dir.listSync().whereType<File>().toList();
+    }
     expect(files, hasLength(1));
     expect(files.single.uri.pathSegments.last, isNot(contains('photos')));
     expect(
