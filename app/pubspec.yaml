@@ -38,6 +38,9 @@ dependencies:
   # Microsoft's Fluent icons (MIT), for the Explorer layout.
   fluentui_system_icons: 1.1.273
 
+  # Dates and times the way the system writes them, where Flutter does not know.
+  intl: ^0.20.3
+
   # State management (server-state cache + client-state stores).
   flutter_riverpod: ^2.6.1
   # The rclone engine layer: the RcloneClient seam, the spawned-rcd and
