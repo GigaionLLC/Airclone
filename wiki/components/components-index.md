@@ -17,14 +17,14 @@ spec of its own — until one is written, **the source file is the specification
 
 | Component | In the app | Purpose |
 | :--- | :--- | :--- |
-| Remote card | [`home_screen.dart`](../../app/lib/src/ui/home_screen.dart) `_RemoteTile` · [`home_view.dart`](../../app/lib/src/ui/home_view.dart) `_Tile` | Remote entry in the sidebar and on the Home start page: backend icon, name, and the `remote.type` subtitle the skin may suppress. |
+| Remote card | [`sidebar_remote_tile.dart`](../../app/lib/src/ui/shell/sidebar_remote_tile.dart) · [`home_view.dart`](../../app/lib/src/ui/home_view.dart) `_Tile` | Remote entry in the sidebar and on the Home start page: backend icon, name, and the `remote.type` subtitle the skin may suppress. |
 | File row | [`file_row.dart`](../../app/lib/src/ui/file_row.dart) | One Details row — icon · name · size · modified · ⋯. Shared by the flat list and the tree so the two cannot drift; it knows nothing about *where* the file lives, which is what keeps the v0.5.0 stale-listing bug from coming back. |
 | Grid cell & media tile | [`file_grid.dart`](../../app/lib/src/ui/file_grid.dart) · [`media_gallery.dart`](../../app/lib/src/ui/media_gallery.dart) | The same entry as an icon/thumbnail card, and as a square date-grouped gallery tile. Both take the parent's `thumbRequestFor` builder rather than an rclone client. |
 | Icon & thumbnail | [`file_icon.dart`](../../app/lib/src/ui/file_icon.dart) · [`thumbnail_image.dart`](../../app/lib/src/ui/thumbnail_image.dart) | Extension→kind→icon+tint resolution, and the lazy tile that shows the kind icon until bytes resolve and then fades the decoded image in. |
 | Tab strip | [`tab_strip.dart`](../../app/lib/src/ui/tab_strip.dart) | A pane's open tabs: switch, `✕` to close, `+` to open. One widget for the desktop pane header and the touch-sized phone header. |
 | Toolbar & address bar | [`browser_pane.dart`](../../app/lib/src/ui/browser_pane.dart) `PaneToolbar` · [`path_bar.dart`](../../app/lib/src/ui/path_bar.dart) | Breadcrumb that morphs into an editable path, view menu, sort, filter, primary actions — collapsing by priority as the pane narrows, and hoisted above the sidebar by the OS skins. |
 | Transfer row | [`jobs_panel.dart`](../../app/lib/src/ui/jobs_panel.dart) `_JobRow`, `_StatusChip` | A single transfer/job: progress, rate, ETA, controls, status chip. |
-| Status bar | [`home_screen.dart`](../../app/lib/src/ui/home_screen.dart) `_StatusBar` | Engine phase + rclone version, then the active pane's item count, selection + size, and free/total where the backend exposes it. |
+| Status bar | [`status_bar.dart`](../../app/lib/src/ui/shell/status_bar.dart) | Engine phase + rclone version, then the active pane's item count, selection + size, and free/total where the backend exposes it. |
 | Provider form | [`add_remote_dialog.dart`](../../app/lib/src/ui/add_remote_dialog.dart), fed by [`providers_provider.dart`](../../app/lib/src/state/providers_provider.dart) | Remote-config form generated from `config/providers` — the field list is rclone's, never ours. |
 | Bottom nav | [`mobile_home.dart`](../../app/lib/src/ui/mobile_home.dart) | The phone shell's primary navigation: Files · Transfers · Settings. |
 

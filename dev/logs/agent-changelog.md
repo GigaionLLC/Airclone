@@ -13,6 +13,28 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22] - One command list, and one copy of every file action
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/commands/` (new), `app/lib/src/ui/{browser_pane,home_screen}.dart`,
+`app/lib/src/state/browser_controller.dart`, `app/test/app_commands_test.dart` (new), `app/test/support/shell_harness.dart`,
+`wiki/core/04-directory-structure.md`, this changelog; and the merges of `layout/window-tabs` and `layout/shell-split`.
+**Database/API Changes:** None
+**Summary:** The file actions that were private to the browser pane are shared functions, which the pane now calls. On top of
+them is a list of commands (label, icon, keys, when it applies, why not, what it does) with the menus of the Explorer layout in
+order. No shell shows it yet, and the current toolbar and menus are as before.
+
+## [2026-12-22] - Desktop shell split into files, and the seam for a second layout
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/home_screen.dart`, `app/lib/src/ui/shell/` (new), `app/lib/src/ui/explorer/explorer_shell.dart` (new),
+`app/lib/src/state/shell_layout.dart` (new), `app/lib/src/state/{app_layout,pane_layout}.dart`, `app/lib/src/ui/app.dart`, `app/lib/main.dart`,
+`app/test/layout_shell_test.dart` (new), `app/test/support/shell_harness.dart`, `app/test/edit_remote_test.dart`, `wiki/`, this changelog.
+**Database/API Changes:** New preference `show_experimental_layouts` (off; not in Settings yet)
+**Summary:** The desktop shell's regions moved out of `home_screen.dart` unchanged, one file each; `HomeScreen` now picks the shell
+from the saved layout, which is read before the first frame. The Explorer shell is a stand-in that shows the current one.
+Nobody who has not chosen a layout sees a difference.
+
 ## [2026-12-22] - Layout branches merged; no more ways to overwrite or delete the wrong file
 
 **Agent:** Claude Code (Claude Opus 5.6)

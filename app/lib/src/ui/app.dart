@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import '../rclone/models/job.dart';
 import '../state/android_native.dart';
+import '../state/app_layout.dart';
 import '../state/close_to_tray.dart';
 import '../state/desktop_window.dart';
 import '../state/diagnostics.dart';
@@ -20,7 +21,6 @@ import '../state/jobs_controller.dart';
 import '../state/mount_controller.dart';
 import '../state/quit_guard.dart';
 import '../state/settings_controller.dart';
-import '../state/skin.dart';
 import '../state/stats_controller.dart';
 import '../state/tray_controller.dart';
 import '../state/tray_status.dart';
@@ -394,7 +394,7 @@ class _AircloneAppState extends ConsumerState<AircloneApp> {
     final mode = ref.watch(
       settingsControllerProvider.select((s) => s.themeMode),
     );
-    final skin = ref.watch(skinProvider);
+    final skin = ref.watch(shownSkinProvider);
     final backdrop = ref.watch(windowBackdropProvider);
     final interfaceScale = ref.watch(interfaceScaleProvider);
     // A translucent backdrop (Mica/Acrylic) only shows if the app paints behind

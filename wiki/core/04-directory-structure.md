@@ -45,6 +45,9 @@ Airclone/
 │  │     │                                #   autocomplete, redaction
 │  │     ├─ headless/       # `--run-task` / `--run-due`: no widget tree, no runApp
 │  │     └─ ui/             # app shell, home screen, TV shell, format helpers
+│  │        ├─ commands/                  # file actions, and the one list of commands and menus built on them
+│  │        ├─ shell/                     # the desktop shell, one region per file
+│  │        ├─ explorer/                  # the Explorer layout (experimental, a stand-in)
 │  │        └─ theme/                     # design tokens + AppTheme / the OS skins
 │  ├─ test/                 # unit tests (run in the Linux container / CI)
 │  ├─ integration_test/ + test_driver/    # the `flutter drive` store-screenshot

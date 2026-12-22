@@ -53,7 +53,7 @@ folder row**, exactly like dragging into a folder in a native explorer.
   which is where theme and skin live. The **file verbs are not here**, on purpose: they sit next to
   the rows they act on. Add-remote is on the sidebar's CLOUD header; Copy / Move to other pane,
   "Copy / Move / Sync…" and Compare are on the pane's command bar and its row context menus.
-  [home_screen.dart](../../app/lib/src/ui/home_screen.dart) (`_TopBar`).
+  [top_bar.dart](../../app/lib/src/ui/shell/top_bar.dart).
 - **Left sidebar (240px default, collapsible *and* drag-resizable):** three labelled, collapsible
   sections, in this order — **LOCATIONS** (folders the user added, with its own `+` picker and an
   OS-folder drop target; no `+` on iOS, which has no filesystem to pick from), **DISKS**

@@ -1,0 +1,1392 @@
+/// Everything the user can do in a window, in one list. The command bar, its
+/// "See more" menu, the right-click menus and the keyboard all read it.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../rclone/models/job.dart';
+import '../../rclone/models/remote.dart';
+import '../../state/android_native.dart';
+import '../../state/bookmarks_controller.dart';
+import '../../state/browser_controller.dart';
+import '../../state/build_flavor.dart';
+import '../../state/clipboard_controller.dart';
+import '../../state/cloud_placeholder.dart';
+import '../../state/archive_command.dart';
+import '../../state/host_platform.dart';
+import '../../state/local_locations.dart';
+import '../../state/mount_policy.dart';
+import '../../state/open_external.dart';
+import '../../state/pane_layout.dart';
+import '../../state/reconnect.dart';
+import '../../state/remotes_provider.dart';
+import '../../state/serve_policy.dart';
+import '../../state/shell_layout.dart';
+import '../../state/sync_source.dart';
+import '../../state/thumbnail_prefs.dart';
+import '../../state/thumbnail_reload.dart';
+import '../../state/window_tabs.dart';
+import '../add_remote_dialog.dart';
+import '../archive_dialogs.dart';
+import '../backup_wizard.dart';
+import '../bandwidth_control.dart';
+import '../browser_pane.dart' show prewarmFolderThumbnails;
+import '../browser_transfer_actions.dart';
+import '../column_header.dart' show SortKey;
+import '../encrypt_remote_dialog.dart';
+import '../file_icon.dart' show isThumbnailable;
+import '../folder_tools.dart';
+import '../inspector_panel.dart' show inspectorVisibleProvider;
+import '../mount_panel.dart';
+import '../network_stream_dialog.dart';
+import '../new_folder_action.dart';
+import '../open_external_action.dart';
+import '../pane_drag.dart' show joinPath;
+import '../paste_action.dart';
+import '../serve_panel.dart';
+import '../settings_screen.dart';
+import '../shell/remote_actions.dart';
+import '../shell/remote_actions.dart' as remotes show duplicateRemote;
+import '../shell/sidebar_actions.dart';
+import '../shortcuts_dialog.dart';
+import '../storage_breakdown.dart';
+import '../sync_here_action.dart';
+import '../tasks_panel.dart';
+import '../theme/tokens.dart';
+import '../touch.dart' show textEditingHasFocus;
+import 'archive_actions.dart';
+import 'command.dart';
+import 'entry_target.dart';
+import 'file_actions.dart';
+import 'file_actions.dart'
+    as actions
+    show findDuplicates, pasteInto, showInFolder;
+
+export 'command.dart';
+
+abstract final class AppCommands {
+  // -- Making things ----------------------------------------------------------
+
+  static final newFolder = AppCommand(
+    id: 'newFolder',
+    label: (_) => 'Folder',
+    icon: (_) => Icons.create_new_folder_outlined,
+    keys: const [
+      SingleActivator(LogicalKeyboardKey.keyN, control: true, shift: true),
+    ],
+    blocked: _noFolder,
+    run: (s) => createFolderIn(s.context, s.ref, s.pane),
+  );
+
+  static final uploadFile = AppCommand(
+    id: 'uploadFile',
+    label: (_) => 'Upload file…',
+    icon: (_) => Icons.upload_file_outlined,
+    // Elsewhere the computer's own files are places like any other.
+    applies: (_) => HostPlatform.isWeb,
+    blocked: _noFolder,
+    run: (s) => uploadFromBrowser(s.context, s.ref, s.remote!, s.state.path),
+  );
+
+  static final uploadUrl = AppCommand(
+    id: 'uploadUrl',
+    label: (_) => 'Upload from URL…',
+    icon: (_) => Icons.cloud_download_outlined,
+    blocked: _noFolder,
+    run: (s) => showCopyUrlDialog(s.context, s.ref, s.pane),
+  );
+
+  static final addRemote = AppCommand(
+    id: 'addRemote',
+    label: (_) => 'Add a remote…',
+    icon: (_) => Icons.add_link,
+    run: (s) => showAddRemoteDialog(s.context),
+  );
+
+  static final encryptRemote = AppCommand(
+    id: 'encryptRemote',
+    label: (_) => 'Encrypt a remote…',
+    icon: (_) => Icons.enhanced_encryption_outlined,
+    run: (s) => showEncryptRemoteDialog(s.context),
+  );
+
+  static final addLocation = AppCommand(
+    id: 'addLocation',
+    label: (_) => 'Add a folder to the navigation pane…',
+    icon: (_) => Icons.playlist_add,
+    // Neither has a picker that can grant a folder of the device.
+    applies: (_) => !HostPlatform.isIOS && !HostPlatform.isWeb,
+    run: (s) => addFolderViaPicker(s.ref),
+  );
+
+  static final newMenu = AppCommand(
+    id: 'new',
+    label: (_) => 'New',
+    icon: (_) => Icons.add,
+    children: (_) => [
+      [newFolder],
+      [uploadFile, uploadUrl],
+      [addRemote, encryptRemote, addLocation],
+    ],
+  );
+
+  // -- The clipboard and the selection ----------------------------------------
+
+  static final cut = AppCommand(
+    id: 'cut',
+    label: (_) => 'Cut',
+    icon: (_) => Icons.content_cut,
+    keys: const [SingleActivator(LogicalKeyboardKey.keyX, control: true)],
+    blocked: (s) => _nothing(s, 'cut'),
+    run: (s) => stageGroups(
+      s.context,
+      s.ref,
+      s.remote!,
+      s.groups,
+      s.clicked,
+      cut: true,
+    ),
+  );
+
+  static final copy = AppCommand(
+    id: 'copy',
+    label: (_) => 'Copy',
+    icon: (_) => Icons.copy_outlined,
+    keys: const [SingleActivator(LogicalKeyboardKey.keyC, control: true)],
+    blocked: (s) => _nothing(s, 'copy'),
+    run: (s) => stageGroups(
+      s.context,
+      s.ref,
+      s.remote!,
+      s.groups,
+      s.clicked,
+      cut: false,
+    ),
+  );
+
+  static final paste = AppCommand(
+    id: 'paste',
+    label: (_) => 'Paste',
+    icon: (_) => Icons.content_paste,
+    keys: const [SingleActivator(LogicalKeyboardKey.keyV, control: true)],
+    blocked: (s) =>
+        _noFolder(s) ??
+        _pasteBlocked(s, (remote: s.remote!, path: s.state.path)),
+    run: (s) => actions.pasteInto(
+      s.context,
+      s.ref,
+      s.pane,
+      s.state,
+      s.remote!,
+      s.state.path,
+    ),
+  );
+
+  /// Paste from the menu of a folder or place: into it, not beside it.
+  static final pasteInto = AppCommand(
+    id: 'pasteInto',
+    label: (_) => 'Paste',
+    icon: paste.icon,
+    applies: (s) =>
+        _oneFolder(s) && s.ref.read(clipboardControllerProvider).isNotEmpty,
+    blocked: (s) => _pasteBlocked(s, s.folder!),
+    run: (s) {
+      final to = s.folder!;
+      // A place can be on another remote than the pane, whose listing then
+      // says nothing about the names already there.
+      return s.place == null
+          ? actions.pasteInto(
+              s.context,
+              s.ref,
+              s.pane,
+              s.state,
+              to.remote,
+              to.path,
+            )
+          : pasteClipboardIntoFolder(
+              s.context,
+              s.ref,
+              destRemote: to.remote,
+              destPath: to.path,
+              refreshPaneIndex: s.pane,
+            );
+    },
+  );
+
+  static final rename = AppCommand(
+    id: 'rename',
+    label: (_) => 'Rename',
+    icon: (_) => Icons.drive_file_rename_outline,
+    keys: const [SingleActivator(LogicalKeyboardKey.f2)],
+    blocked: (s) => s.one == null ? 'Select one item to rename' : null,
+    run: (s) => renameEntry(s.context, s.ref, s.pane, s.remote!, s.one!),
+  );
+
+  /// The one button for passing something on: the share sheet of a phone, and
+  /// everywhere else a public link.
+  static final share = AppCommand(
+    id: 'share',
+    label: (_) => 'Share',
+    icon: (_) => Icons.share_outlined,
+    blocked: (s) {
+      if (s.one == null) return 'Select one item to share';
+      if (_hasShareSheet && s.oneFile != null) return null;
+      if (s.remote!.isLocal) return 'Only items on a remote can be shared';
+      final can = s.featuresOf(s.remote!);
+      if (can == null) return 'It is not known yet if this remote can share';
+      return can['PublicLink'] == true
+          ? null
+          : 'This remote cannot make public links';
+    },
+    run: (s) => _hasShareSheet && s.oneFile != null
+        ? openFileInAnotherApp(
+            s.context,
+            s.ref,
+            s.remote!,
+            s.one!.parentPath,
+            s.one!.file,
+            mode: ExternalOpenMode.share,
+          )
+        : publicLinkFor(s.context, s.ref, s.state, s.one!),
+  );
+
+  static final delete = AppCommand(
+    id: 'delete',
+    label: (_) => 'Delete',
+    icon: (_) => Icons.delete_outline,
+    keys: const [SingleActivator(LogicalKeyboardKey.delete)],
+    danger: true,
+    blocked: (s) => _nothing(s, 'delete'),
+    run: (s) => deleteGroups(
+      s.context,
+      s.ref,
+      s.pane,
+      s.remote!,
+      s.groups,
+      listing: (folder) => s.one?.parentPath == folder
+          ? s.one!.siblings
+          : s.state.childrenOf(folder),
+    ),
+  );
+
+  static final selectAll = AppCommand(
+    id: 'selectAll',
+    label: (_) => 'Select all',
+    icon: (_) => Icons.select_all,
+    keys: const [SingleActivator(LogicalKeyboardKey.keyA, control: true)],
+    blocked: _nothingToSelect,
+    run: (s) => s.controller.selectAll(),
+  );
+
+  static final selectNone = AppCommand(
+    id: 'selectNone',
+    label: (_) => 'Select none',
+    icon: (_) => Icons.deselect,
+    blocked: (s) => s.state.hasSelection ? null : 'Nothing is selected',
+    run: (s) => s.controller.clearSelection(),
+  );
+
+  static final invertSelection = AppCommand(
+    id: 'invertSelection',
+    label: (_) => 'Invert selection',
+    icon: (_) => Icons.flip,
+    blocked: _nothingToSelect,
+    run: (s) => s.controller.invertSelection(),
+  );
+
+  // -- Opening and looking ----------------------------------------------------
+
+  static final open = AppCommand(
+    id: 'open',
+    label: (_) => 'Open',
+    icon: (_) => Icons.folder_open_outlined,
+    applies: (s) => s.place != null || _onlyFolders(s),
+    blocked: (s) => s.folders.length == 1 ? null : 'Select one folder to open',
+    run: (s) => s.place == null
+        ? s.controller.navigateTo(s.folder!.path)
+        : s.controller.open(s.folder!.remote, path: s.folder!.path),
+  );
+
+  static final preview = AppCommand(
+    id: 'preview',
+    label: (_) => 'Preview',
+    icon: (_) => Icons.visibility_outlined,
+    applies: (s) => s.oneFile != null,
+    run: (s) =>
+        previewEntry(s.context, s.state, s.oneFile!, ref: s.ref, index: s.pane),
+  );
+
+  static final openWith = AppCommand(
+    id: 'openWith',
+    label: (_) => 'Open with default app',
+    icon: (_) => Icons.open_in_new_outlined,
+    applies: (s) =>
+        s.oneFile != null && s.remote!.isLocal && HostPlatform.isDesktop,
+    run: (s) => openLocal(s.ref, s.state, s.oneFile!),
+  );
+
+  static final openExternal = AppCommand(
+    id: 'openExternal',
+    label: (_) => '$openExternallyLabel…',
+    icon: (_) => Icons.open_in_new,
+    // A local file on a desktop has [openWith] instead.
+    applies: (s) =>
+        s.oneFile != null &&
+        canOpenExternally &&
+        !(s.remote!.isLocal && HostPlatform.isDesktop),
+    run: (s) => openFileInAnotherApp(
+      s.context,
+      s.ref,
+      s.remote!,
+      s.oneFile!.parentPath,
+      s.oneFile!.file,
+    ),
+  );
+
+  static final openNewTab = AppCommand(
+    id: 'openNewTab',
+    label: (s) => s.folders.length > 1 ? 'Open in new tabs' : 'Open in new tab',
+    icon: (_) => Icons.tab,
+    applies: (s) => s.place != null || _onlyFolders(s),
+    run: (s) async {
+      for (final (i, f) in s.folders.indexed) {
+        if (s.tabs.enabled) {
+          s.ref
+              .read(windowTabsProvider.notifier)
+              .openNew(remote: f.remote, path: f.path, background: i > 0);
+        } else {
+          s.controller.newTab();
+          await s.controller.open(f.remote, path: f.path);
+        }
+      }
+    },
+  );
+
+  static final openOtherPane = AppCommand(
+    id: 'openOtherPane',
+    label: (_) => 'Open in other pane',
+    icon: (_) => Icons.splitscreen_outlined,
+    applies: (s) => s.place != null || _onlyFolders(s),
+    blocked: (s) => s.folders.length > 1 ? 'Select one folder' : null,
+    run: (s) =>
+        openInOtherPane(s.ref, s.pane, s.folder!.remote, s.folder!.path),
+  );
+
+  static final showInFolder = AppCommand(
+    id: 'showInFolder',
+    label: (_) => 'Show in folder',
+    icon: (_) => Icons.drive_folder_upload_outlined,
+    applies: (s) => s.state.search.inSubfolders && s.one != null,
+    run: (s) => actions.showInFolder(
+      s.context,
+      s.ref,
+      s.pane,
+      s.one!,
+      rowHeight: AircloneTheme.tokensOf(s.context).rowHeight,
+    ),
+  );
+
+  static final reveal = AppCommand(
+    id: 'reveal',
+    label: (_) => 'Show in File Explorer',
+    icon: (_) => Icons.folder_open_outlined,
+    applies: (s) =>
+        s.one != null &&
+        s.remote!.isLocal &&
+        HostPlatform.isDesktop &&
+        subprocessAllowedHere,
+    run: (s) => revealLocal(s.ref, s.state, s.one!),
+  );
+
+  static final copyPath = AppCommand(
+    id: 'copyPath',
+    label: (_) => 'Copy as path',
+    icon: (_) => Icons.content_copy_outlined,
+    keys: const [
+      SingleActivator(LogicalKeyboardKey.keyC, control: true, shift: true),
+    ],
+    blocked: (s) => s.groups.isEmpty && s.place == null ? _noFolder(s) : null,
+    run: (s) {
+      final at = s.place?.remote ?? s.remote!;
+      return copyPaths(s.ref, at, [
+        for (final g in s.groups)
+          for (final f in g.files) joinPath(g.parentPath, f.name),
+        if (s.groups.isEmpty) s.folder!.path,
+      ]);
+    },
+  );
+
+  static final publicLink = AppCommand(
+    id: 'publicLink',
+    label: (_) => 'Get public link',
+    icon: (_) => Icons.link_outlined,
+    applies: (s) =>
+        s.one != null && s.featuresOf(s.remote!)?['PublicLink'] == true,
+    run: (s) => publicLinkFor(s.context, s.ref, s.state, s.one!),
+  );
+
+  static final checksums = AppCommand(
+    id: 'checksums',
+    label: (_) => 'Checksums…',
+    icon: (_) => Icons.tag_outlined,
+    applies: (s) => s.oneFile != null,
+    run: (s) => checksumsOf(s.context, s.ref, s.state, s.oneFile!),
+  );
+
+  static final showThumbnail = AppCommand(
+    id: 'showThumbnail',
+    label: (_) => 'Show thumbnail (downloads it)',
+    icon: (_) => Icons.cloud_download_outlined,
+    applies: (s) => switch (s.oneFile) {
+      final loc? =>
+        isThumbnailable(loc.file) &&
+            wouldHydrateOnRead(s.remote!, loc.path, entry: loc.file),
+      null => false,
+    },
+    run: (s) => s.ref
+        .read(thumbnailOptInProvider.notifier)
+        .allow(s.remote!.fs, s.oneFile!.path),
+  );
+
+  /// The details pane is where the app shows them; there is no dialog.
+  static final properties = AppCommand(
+    id: 'properties',
+    label: (_) => 'Properties',
+    icon: (_) => Icons.info_outline,
+    keys: const [SingleActivator(LogicalKeyboardKey.enter, alt: true)],
+    whileTyping: true,
+    blocked: (s) => s.groups.isEmpty ? _noFolder(s) : null,
+    run: (s) => s.ref.read(inspectorVisibleProvider.notifier).state = true,
+  );
+
+  static final pin = AppCommand(
+    id: 'pin',
+    label: (s) =>
+        _pinned(s) ? 'Unpin from Quick access' : 'Pin to Quick access',
+    icon: (s) => _pinned(s) ? Icons.push_pin : Icons.push_pin_outlined,
+    applies: (s) => s.folder != null,
+    run: (s) => toggleFavorite(s.ref, s.folder!.remote, s.folder!.path),
+  );
+
+  // -- Getting around ---------------------------------------------------------
+
+  static final back = AppCommand(
+    id: 'back',
+    label: (_) => 'Back',
+    icon: (_) => Icons.arrow_back,
+    keys: const [
+      SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true),
+      SingleActivator(LogicalKeyboardKey.backspace),
+    ],
+    whileTyping: true,
+    blocked: (s) =>
+        s.controller.canBack ? null : 'There is nothing to go back to',
+    run: (s) => s.controller.back(),
+  );
+
+  static final forward = AppCommand(
+    id: 'forward',
+    label: (_) => 'Forward',
+    icon: (_) => Icons.arrow_forward,
+    keys: const [SingleActivator(LogicalKeyboardKey.arrowRight, alt: true)],
+    whileTyping: true,
+    blocked: (s) =>
+        s.controller.canForward ? null : 'There is nothing to go forward to',
+    run: (s) => s.controller.forward(),
+  );
+
+  static final up = AppCommand(
+    id: 'up',
+    label: (_) => 'Up',
+    icon: (_) => Icons.arrow_upward,
+    keys: const [SingleActivator(LogicalKeyboardKey.arrowUp, alt: true)],
+    whileTyping: true,
+    blocked: (s) =>
+        s.state.segments.isEmpty ? 'This is already the top folder' : null,
+    run: (s) => s.controller.up(),
+  );
+
+  static final refresh = AppCommand(
+    id: 'refresh',
+    label: (_) => 'Refresh',
+    icon: (_) => Icons.refresh,
+    keys: const [SingleActivator(LogicalKeyboardKey.f5)],
+    whileTyping: true,
+    blocked: _noFolder,
+    run: (s) => s.controller.refresh(),
+  );
+
+  static final editAddress = AppCommand(
+    id: 'editAddress',
+    label: (_) => 'Edit address',
+    icon: (_) => Icons.edit_outlined,
+    keys: const [
+      SingleActivator(LogicalKeyboardKey.keyL, control: true),
+      SingleActivator(LogicalKeyboardKey.keyD, alt: true),
+    ],
+    whileTyping: true,
+    blocked: _noFolder,
+    run: (s) => s.ref.read(pathEditRequestProvider(s.pane).notifier).state++,
+  );
+
+  static final search = AppCommand(
+    id: 'search',
+    label: (_) => 'Search this folder',
+    icon: (_) => Icons.search,
+    keys: const [SingleActivator(LogicalKeyboardKey.keyF, control: true)],
+    whileTyping: true,
+    run: (s) => s.ref.read(paneFilterFocusProvider(s.pane)).requestFocus(),
+  );
+
+  static final searchSubfolders = AppCommand(
+    id: 'searchSubfolders',
+    label: (_) => 'Search here and in subfolders',
+    icon: (_) => Icons.manage_search,
+    keys: const [
+      SingleActivator(LogicalKeyboardKey.keyF, control: true, shift: true),
+    ],
+    whileTyping: true,
+    blocked: _noFolder,
+    run: (s) {
+      s.controller.setSearchScope(SearchScope.subfolders);
+      s.ref.read(paneFilterFocusProvider(s.pane)).requestFocus();
+    },
+  );
+
+  // -- Remotes and locations --------------------------------------------------
+
+  static final testRemote = AppCommand(
+    id: 'testRemote',
+    label: (_) => 'Test connection',
+    icon: (_) => Icons.wifi_tethering,
+    applies: _onCloud,
+    run: (s) => runConnectionTest(s.context, s.ref, s.place!.remote),
+  );
+
+  static final editRemote = AppCommand(
+    id: 'editRemote',
+    label: (_) => 'Edit connection…',
+    icon: (_) => Icons.tune,
+    applies: _onCloud,
+    run: (s) => showEditRemoteDialog(s.context, s.place!.remote),
+  );
+
+  static final signInAgain = AppCommand(
+    id: 'signInAgain',
+    label: (_) => 'Sign in again…',
+    icon: (_) => Icons.login,
+    applies: (s) =>
+        _onCloud(s) &&
+        s.ref.read(remoteUsesSignInProvider(s.place!.remote.type)),
+    run: (s) => showReconnectRemoteDialog(s.context, s.place!.remote),
+  );
+
+  static final duplicateRemote = AppCommand(
+    id: 'duplicateRemote',
+    label: (_) => 'Duplicate remote…',
+    icon: (_) => Icons.copy_all_outlined,
+    applies: _onCloud,
+    run: (s) => remotes.duplicateRemote(s.context, s.ref, s.place!.remote),
+  );
+
+  static final deleteRemote = AppCommand(
+    id: 'deleteRemote',
+    label: (_) => 'Delete remote',
+    icon: (_) => Icons.delete_outline,
+    danger: true,
+    applies: _onCloud,
+    run: (s) => confirmDeleteRemote(s.context, s.ref, s.place!.remote),
+  );
+
+  static final removeLocation = AppCommand(
+    id: 'removeLocation',
+    label: (_) => 'Remove from navigation pane',
+    icon: (_) => Icons.playlist_remove,
+    applies: (s) => s.place?.kind == PlaceKind.location,
+    run: (s) =>
+        s.ref.read(userLocationsProvider.notifier).remove(s.place!.remote.fs),
+  );
+
+  // -- Sort and view ----------------------------------------------------------
+
+  static AppCommand _sortBy(SortKey key, String id, String label) => AppCommand(
+    id: id,
+    label: (_) => label,
+    mark: CommandMark.radio,
+    isOn: (s) => s.state.sortKey == key,
+    run: (s) {
+      if (s.state.sortKey == key) return;
+      // A new column starts ascending, and asking for it again turns it round.
+      s.controller.setSort(key);
+      if (!s.state.ascending) s.controller.setSort(key);
+    },
+  );
+
+  static AppCommand _direction(bool up) => AppCommand(
+    id: up ? 'sortAscending' : 'sortDescending',
+    label: (_) => up ? 'Ascending' : 'Descending',
+    mark: CommandMark.radio,
+    isOn: (s) => s.state.ascending == up,
+    run: (s) {
+      if (s.state.ascending != up) s.controller.setSort(s.state.sortKey);
+    },
+  );
+
+  static final sortName = _sortBy(SortKey.name, 'sortName', 'Name');
+  static final sortModified = _sortBy(
+    SortKey.modified,
+    'sortModified',
+    'Date modified',
+  );
+  static final sortSize = _sortBy(SortKey.size, 'sortSize', 'Size');
+  static final sortAscending = _direction(true);
+  static final sortDescending = _direction(false);
+
+  static final sort = AppCommand(
+    id: 'sort',
+    label: (s) => s.background ? 'Sort by' : 'Sort',
+    icon: (_) => Icons.swap_vert,
+    blocked: (s) => s.remote == null ? 'Open a folder to sort it' : null,
+    children: (_) => [
+      [sortName, sortModified, sortSize],
+      [sortAscending, sortDescending],
+    ],
+  );
+
+  static AppCommand _view(ViewMode mode, String label, IconData icon) =>
+      AppCommand(
+        id: 'view.${mode.name}',
+        label: (_) => label,
+        icon: (_) => icon,
+        mark: CommandMark.radio,
+        isOn: (s) => s.state.viewMode == mode,
+        blocked: _noFolderToView,
+        run: (s) => s.controller.setViewMode(mode),
+      );
+
+  static final _iconViews = [
+    for (final ((label, size), icon) in [
+      (kIconSizePresets[0], Icons.crop_square),
+      (kIconSizePresets[1], Icons.image_outlined),
+      (kIconSizePresets[2], Icons.grid_view),
+      (kIconSizePresets[3], Icons.grid_on),
+    ])
+      AppCommand(
+        id: 'view.icons${size.round()}',
+        label: (_) => label,
+        icon: (_) => icon,
+        mark: CommandMark.radio,
+        isOn: (s) =>
+            s.state.viewMode == ViewMode.grid &&
+            nearestIconSize(s.state.gridSize) == size,
+        blocked: _noFolderToView,
+        run: (s) => s.controller
+          ..setViewMode(ViewMode.grid)
+          ..setGridSize(size),
+      ),
+  ];
+
+  static final viewDetails = _view(
+    ViewMode.list,
+    'Details',
+    Icons.view_headline,
+  );
+  static final viewGallery = _view(
+    ViewMode.media,
+    'Media gallery',
+    Icons.photo_library_outlined,
+  );
+  static final viewTree = _view(
+    ViewMode.tree,
+    'Tree',
+    Icons.account_tree_outlined,
+  );
+
+  static List<AppCommand> get views => [
+    ..._iconViews,
+    viewDetails,
+    viewGallery,
+    viewTree,
+  ];
+
+  static final view = AppCommand(
+    id: 'view',
+    label: (_) => 'View',
+    icon: (s) =>
+        views.where((v) => v.isOn!(s)).firstOrNull?.icon!(s) ?? Icons.grid_view,
+    children: (_) => [
+      views,
+      [thumbnails, show, splitView],
+    ],
+  );
+
+  static final thumbnails = AppCommand(
+    id: 'thumbnails',
+    label: (_) => 'Thumbnails',
+    icon: (_) => Icons.photo_outlined,
+    applies: (s) => s.remote != null,
+    children: (_) => [
+      [showThumbnails],
+      [reloadThumbnails, loadAllThumbnails, rebuildThumbnails],
+    ],
+  );
+
+  static final showThumbnails = AppCommand(
+    id: 'showThumbnails',
+    label: (_) => 'Show thumbnails',
+    icon: (_) => Icons.photo_outlined,
+    mark: CommandMark.check,
+    isOn: _thumbsOn,
+    blocked: (s) =>
+        s.remote?.isLocal ?? true ? 'Always on for this computer' : null,
+    run: (s) =>
+        s.ref.read(thumbnailsDisabledProvider.notifier).toggle(s.remote!.fs),
+  );
+
+  static final reloadThumbnails = AppCommand(
+    id: 'reloadThumbnails',
+    label: (_) => 'Reload thumbnails',
+    icon: (_) => Icons.refresh,
+    applies: _thumbsOn,
+    run: (s) => s.ref.read(thumbnailReloadProvider.notifier).reload(),
+  );
+
+  static final loadAllThumbnails = AppCommand(
+    id: 'loadAllThumbnails',
+    label: (_) => 'Load all in this folder',
+    icon: (_) => Icons.download_for_offline_outlined,
+    applies: _thumbsOn,
+    run: (s) => prewarmFolderThumbnails(s.context, s.ref, s.pane),
+  );
+
+  static final rebuildThumbnails = AppCommand(
+    id: 'rebuildThumbnails',
+    label: (_) => 'Rebuild (clear cache)',
+    icon: (_) => Icons.delete_sweep_outlined,
+    applies: _thumbsOn,
+    run: (s) => s.ref.read(thumbnailReloadProvider.notifier).rebuild(),
+  );
+
+  static final show = AppCommand(
+    id: 'show',
+    label: (_) => 'Show',
+    icon: (_) => Icons.visibility_outlined,
+    children: (_) => [
+      [navPane, details, transfersPanel],
+    ],
+  );
+
+  static final navPane = AppCommand(
+    id: 'navPane',
+    label: (_) => 'Navigation pane',
+    icon: (_) => Icons.vertical_split_outlined,
+    mark: CommandMark.check,
+    isOn: (s) => s.ref.read(sidebarVisibleProvider),
+    run: (s) => s.ref.read(sidebarVisibleProvider.notifier).update((v) => !v),
+  );
+
+  static final details = AppCommand(
+    id: 'details',
+    label: (_) => 'Details pane',
+    icon: (_) => Icons.view_sidebar_outlined,
+    keys: const [
+      SingleActivator(LogicalKeyboardKey.keyP, alt: true, shift: true),
+      SingleActivator(LogicalKeyboardKey.keyI, control: true),
+    ],
+    whileTyping: true,
+    mark: CommandMark.check,
+    isOn: (s) => s.ref.read(inspectorVisibleProvider),
+    run: (s) => s.ref.read(inspectorVisibleProvider.notifier).update((v) => !v),
+  );
+
+  static final splitView = AppCommand(
+    id: 'splitView',
+    label: (_) => 'Split view',
+    icon: (_) => Icons.splitscreen_outlined,
+    mark: CommandMark.check,
+    isOn: (s) => s.split,
+    blocked: (s) =>
+        s.state.activeIsConsole ? 'A console cannot be split' : null,
+    run: (s) => s.ref.read(singlePaneProvider.notifier).state = s.split,
+  );
+
+  // -- Transfers --------------------------------------------------------------
+
+  static AppCommand _sendTo({required bool move}) => AppCommand(
+    id: move ? 'moveTo' : 'copyTo',
+    label: (_) => move ? 'Move to…' : 'Copy to…',
+    icon: (_) => move ? Icons.drive_file_move_outline : Icons.copy_outlined,
+    blocked: (s) => _nothing(s, move ? 'move' : 'copy'),
+    children: (s) => _destinations(s, move: move),
+  );
+
+  static final copyTo = _sendTo(move: false);
+  static final moveTo = _sendTo(move: true);
+
+  static AppCommand _sendToOther({required bool move}) => AppCommand(
+    id: move ? 'moveToOther' : 'copyToOther',
+    label: (_) => move ? 'Move to other pane' : 'Copy to other pane',
+    short: move ? 'Move' : 'Copy',
+    detail: (s) {
+      final to = s.other.remote;
+      if (to == null) return null;
+      final path = pathText(to, s.other.path);
+      return move && s.movesOnServer(to) ? '$path (without downloading)' : path;
+    },
+    icon: (_) => move ? Icons.drive_file_move_outline : Icons.copy_all,
+    pointsLeft: (s) => s.otherIsLeft,
+    applies: (s) => s.split,
+    blocked: (s) {
+      final nothing = _nothing(s, move ? 'move' : 'copy');
+      if (nothing != null) return nothing;
+      final to = s.other;
+      if (to.remote == null) return 'Open a folder in the other pane first';
+      if (to.remote == s.remote && to.path == s.state.path) {
+        return 'Both panes show the same folder';
+      }
+      return _sendBlocked(s.remote!, s.groups, (
+        remote: to.remote!,
+        path: to.path,
+      ), move: move);
+    },
+    run: (s) => transferSelectionToOther(
+      s.context,
+      s.ref,
+      s.pane,
+      move ? JobType.move : JobType.copy,
+      groups: s.groups,
+    ),
+  );
+
+  static final copyToOther = _sendToOther(move: false);
+  static final moveToOther = _sendToOther(move: true);
+
+  /// The dialog with every option: copy, move, sync or two-way, filters and a
+  /// dry run.
+  static final sync = AppCommand(
+    id: 'sync',
+    label: (s) => s.groups.isEmpty
+        ? 'Copy / Move / Sync this folder…'
+        : 'Copy / Move / Sync selection…',
+    icon: (_) => Icons.sync,
+    blocked: _noFolder,
+    run: (s) => runAdvancedTransfer(s.context, s.ref, s.pane, groups: s.groups),
+  );
+
+  static final setSyncSource = AppCommand(
+    id: 'setSyncSource',
+    label: (_) => 'Set as sync source',
+    icon: (_) => Icons.my_location_outlined,
+    applies: (s) => s.advanced && s.folder != null,
+    run: (s) =>
+        markSyncSource(s.context, s.ref, s.folder!.remote, s.folder!.path),
+  );
+
+  static final syncToHere = AppCommand(
+    id: 'syncToHere',
+    // Named: the source was marked a while ago and somewhere else.
+    label: (s) => 'Sync ${s.ref.read(syncSourceProvider).label} into here…',
+    icon: (_) => Icons.sync_outlined,
+    danger: true,
+    applies: (s) =>
+        s.advanced && s.folder != null && s.ref.read(syncSourceProvider).isSet,
+    run: (s) => runMarkedSyncInto(
+      s.context,
+      s.ref,
+      destRemote: s.folder!.remote,
+      destPath: s.folder!.path,
+      paneIndex: s.pane,
+    ),
+  );
+
+  static final compare = AppCommand(
+    id: 'compare',
+    label: (_) => 'Compare with other pane',
+    icon: (_) => Icons.compare_arrows,
+    applies: (s) => s.split,
+    blocked: (s) => s.remote == null || s.other.remote == null
+        ? 'Open a folder in both panes first'
+        : null,
+    run: (s) => showCompareDialog(s.context, s.ref),
+  );
+
+  static final transfer = AppCommand(
+    id: 'transfer',
+    label: (_) => 'Transfer',
+    icon: (_) => Icons.swap_horiz,
+    children: (_) => [
+      [copyTo, moveTo],
+      [sync, setSyncSource, syncToHere],
+      [compare],
+    ],
+  );
+
+  static final download = AppCommand(
+    id: 'download',
+    label: (_) => 'Download',
+    icon: (_) => Icons.download_outlined,
+    // rclone cannot write to the folder Android's picker gives.
+    applies: (s) =>
+        s.files.isNotEmpty &&
+        (HostPlatform.isWeb || !s.remote!.isLocal) &&
+        !HostPlatform.isAndroid,
+    run: (s) => downloadGroups(s.context, s.ref, s.state, s.groups),
+  );
+
+  static final compress = AppCommand(
+    id: 'compress',
+    label: (_) => 'Compress…',
+    icon: (_) => Icons.folder_zip_outlined,
+    applies: (s) => _canArchive && s.files.isNotEmpty,
+    blocked: (s) =>
+        s.groups.length > 1 ? 'Select items from one folder only' : null,
+    run: (s) => compressGroup(s.context, s.ref, s.state, s.groups.single),
+  );
+
+  static final extractHere = AppCommand(
+    id: 'extractHere',
+    label: (_) => 'Extract here',
+    icon: (_) => Icons.unarchive_outlined,
+    applies: _onArchive,
+    run: (s) => extractArchiveHere(s.context, s.ref, s.state, s.oneFile!),
+  );
+
+  static final extractTo = AppCommand(
+    id: 'extractTo',
+    label: (_) => 'Extract to…',
+    icon: (_) => Icons.drive_folder_upload_outlined,
+    applies: _onArchive,
+    run: (s) => extractArchiveTo(s.context, s.ref, s.state, s.oneFile!),
+  );
+
+  static final listArchive = AppCommand(
+    id: 'listArchive',
+    label: (_) => 'List contents…',
+    icon: (_) => Icons.list_alt_outlined,
+    applies: _onArchive,
+    run: (s) => showArchiveContentsDialog(
+      s.context,
+      s.ref,
+      archivePath: '${s.remote!.fs}${s.oneFile!.path}',
+    ),
+  );
+
+  // -- Tools for the open folder ----------------------------------------------
+
+  static final folderSize = AppCommand(
+    id: 'folderSize',
+    label: (_) => 'Folder size',
+    icon: (_) => Icons.straighten,
+    blocked: _noFolder,
+    run: (s) => showFolderSizeDialog(s.context, s.ref, s.pane),
+  );
+
+  static final storageBreakdown = AppCommand(
+    id: 'storageBreakdown',
+    label: (_) => 'Storage breakdown…',
+    icon: (_) => Icons.donut_small,
+    blocked: _noFolder,
+    run: (s) => showStorageBreakdown(s.context, s.ref, s.pane),
+  );
+
+  static final findDuplicates = AppCommand(
+    id: 'findDuplicates',
+    label: (_) => 'Find duplicate files…',
+    icon: (_) => Icons.content_copy_outlined,
+    blocked: _noFolder,
+    run: (s) => actions.findDuplicates(s.context, s.ref, s.pane),
+  );
+
+  static final emptyTrash = AppCommand(
+    id: 'emptyTrash',
+    label: (_) => 'Empty trash…',
+    icon: (_) => Icons.delete_sweep_outlined,
+    danger: true,
+    blocked: (s) {
+      if (s.remote == null) return _noFolder(s);
+      final can = s.featuresOf(s.remote!);
+      return can != null && can['CleanUp'] != true
+          ? 'This remote has no trash to empty'
+          : null;
+    },
+    run: (s) => confirmEmptyTrash(s.context, s.ref, s.pane),
+  );
+
+  // -- The app ----------------------------------------------------------------
+
+  static final networkStream = AppCommand(
+    id: 'networkStream',
+    label: (_) => 'Open network stream…',
+    icon: (_) => Icons.sensors,
+    run: (s) => showNetworkStreamDialog(s.context),
+  );
+
+  static final console = AppCommand(
+    id: 'console',
+    label: (_) => 'New console tab',
+    icon: (_) => Icons.terminal,
+    applies: (s) => s.advanced && HostPlatform.isDesktop,
+    run: (s) => s.controller.newConsoleTab(),
+  );
+
+  static final mount = AppCommand(
+    id: 'mount',
+    label: (_) => 'Mount as drive…',
+    icon: (_) => Icons.usb,
+    // In a Flatpak it stays, and says which package can.
+    applies: (s) =>
+        s.advanced &&
+        (s.place == null || _onCloud(s)) &&
+        (s.ref.read(mountEnabledProvider) || kRunningInFlatpak),
+    run: (s) => s.ref.read(mountEnabledProvider)
+        ? showMountDialog(s.context)
+        : showMountUnavailableInFlatpakDialog(s.context),
+  );
+
+  static final serve = AppCommand(
+    id: 'serve',
+    label: (_) => 'Serve on network…',
+    icon: (_) => Icons.cast_connected,
+    applies: (s) => s.advanced && s.ref.read(serveEnabledProvider),
+    run: (s) => showServeDialog(s.context),
+  );
+
+  static final savedTasks = AppCommand(
+    id: 'savedTasks',
+    label: (_) => 'Saved tasks',
+    icon: (_) => Icons.checklist_rounded,
+    applies: (s) => s.advanced,
+    run: (s) => showTasksDialog(s.context),
+  );
+
+  static final backupWizard = AppCommand(
+    id: 'backupWizard',
+    label: (_) => 'Back up a folder…',
+    icon: (_) => Icons.backup_outlined,
+    run: (s) => showBackupWizard(s.context),
+  );
+
+  static final bandwidth = AppCommand(
+    id: 'bandwidth',
+    label: (_) => 'Bandwidth schedule…',
+    icon: (_) => Icons.speed,
+    run: (s) => showBwScheduleDialog(s.context),
+  );
+
+  static final transfersPanel = AppCommand(
+    id: 'transfersPanel',
+    label: (_) => 'Transfers',
+    icon: (_) => Icons.list_alt,
+    mark: CommandMark.check,
+    isOn: (s) => s.ref.read(jobsDockExpandedProvider),
+    run: (s) => s.ref.read(jobsDockExpandedProvider.notifier).update((v) => !v),
+  );
+
+  static final palette = AppCommand(
+    id: 'palette',
+    label: (_) => 'Command palette',
+    icon: (_) => Icons.keyboard_command_key,
+    keys: const [SingleActivator(LogicalKeyboardKey.keyK, control: true)],
+    whileTyping: true,
+    run: (s) => s.ref.read(paletteRequestProvider.notifier).state++,
+  );
+
+  static final keyboardHelp = AppCommand(
+    id: 'keyboardHelp',
+    label: (_) => 'Keyboard shortcuts',
+    icon: (_) => Icons.keyboard_outlined,
+    keys: const [SingleActivator(LogicalKeyboardKey.f1)],
+    whileTyping: true,
+    run: (s) => showShortcutsDialog(s.context),
+  );
+
+  static final settings = AppCommand(
+    id: 'settings',
+    label: (_) => 'Settings',
+    icon: (_) => Icons.settings_outlined,
+    run: (s) => showSettingsDialog(s.context),
+  );
+
+  // -- Tabs -------------------------------------------------------------------
+
+  static final newTab = AppCommand(
+    id: 'newTab',
+    label: (_) => 'New tab',
+    icon: (_) => Icons.add,
+    keys: const [SingleActivator(LogicalKeyboardKey.keyT, control: true)],
+    whileTyping: true,
+    run: (s) => s.tabs.enabled
+        ? s.ref.read(windowTabsProvider.notifier).openNew()
+        : s.controller.newTab(),
+  );
+
+  static final duplicateTab = AppCommand(
+    id: 'duplicateTab',
+    label: (_) => 'Duplicate tab',
+    icon: (_) => Icons.copy_all_outlined,
+    applies: _windowTabs,
+    blocked: (s) => s.tabs.tabs[s.tabIndex].kind == PaneKind.console
+        ? 'A console cannot be duplicated'
+        : null,
+    run: (s) => s.ref.read(windowTabsProvider.notifier).duplicate(s.tabId),
+  );
+
+  static final closeTab = AppCommand(
+    id: 'closeTab',
+    label: (_) => 'Close tab',
+    icon: (_) => Icons.close,
+    keys: const [SingleActivator(LogicalKeyboardKey.keyW, control: true)],
+    whileTyping: true,
+    blocked: _onlyTab,
+    run: (s) => s.tabs.enabled
+        ? s.ref.read(windowTabsProvider.notifier).close(s.tabId)
+        : s.controller.closeTab(s.tabIndex),
+  );
+
+  static final closeOtherTabs = AppCommand(
+    id: 'closeOtherTabs',
+    label: (_) => 'Close other tabs',
+    applies: _windowTabs,
+    blocked: _onlyTab,
+    run: (s) => s.ref.read(windowTabsProvider.notifier).closeOthers(s.tabId),
+  );
+
+  static final closeTabsRight = AppCommand(
+    id: 'closeTabsRight',
+    label: (_) => 'Close tabs to the right',
+    applies: _windowTabs,
+    blocked: (s) => s.tabIndex >= s.tabs.tabs.length - 1
+        ? 'There are no tabs to the right'
+        : null,
+    run: (s) => s.ref.read(windowTabsProvider.notifier).closeToRight(s.tabId),
+  );
+
+  static final reopenTab = AppCommand(
+    id: 'reopenTab',
+    label: (_) => 'Reopen closed tab',
+    icon: (_) => Icons.history,
+    keys: const [
+      SingleActivator(LogicalKeyboardKey.keyT, control: true, shift: true),
+    ],
+    whileTyping: true,
+    applies: _windowTabs,
+    blocked: (s) => s.tabs.canReopen ? null : 'No tab was closed yet',
+    run: (s) {
+      final r = s.ref.read(windowTabsProvider.notifier).reopenClosed();
+      if (r.missing.isEmpty) return;
+      ScaffoldMessenger.maybeOf(s.context)?.showSnackBar(
+        SnackBar(
+          content: Text(
+            'Not reopened, because it is no longer set up: '
+            '${r.missing.join(', ')}',
+          ),
+        ),
+      );
+    },
+  );
+
+  static final all = <AppCommand>[
+    ...[newMenu, newFolder, uploadFile, uploadUrl],
+    ...[addRemote, encryptRemote, addLocation],
+    ...[cut, copy, paste, pasteInto, rename, share, delete],
+    ...[selectAll, selectNone, invertSelection],
+    ...[open, preview, openWith, openExternal, openNewTab, openOtherPane],
+    ...[showInFolder, reveal, copyPath, publicLink, checksums, showThumbnail],
+    ...[properties, pin],
+    ...[back, forward, up, refresh, editAddress, search, searchSubfolders],
+    ...[testRemote, editRemote, signInAgain, duplicateRemote, deleteRemote],
+    removeLocation,
+    ...[sort, sortName, sortModified, sortSize, sortAscending, sortDescending],
+    ...[view, ...views, thumbnails, showThumbnails, reloadThumbnails],
+    ...[loadAllThumbnails, rebuildThumbnails],
+    ...[show, navPane, details, splitView],
+    ...[transfer, copyTo, moveTo, copyToOther, moveToOther],
+    ...[sync, setSyncSource, syncToHere, compare, download],
+    ...[compress, extractHere, extractTo, listArchive],
+    ...[folderSize, storageBreakdown, findDuplicates, emptyTrash],
+    ...[networkStream, console, mount, serve, savedTasks, backupWizard],
+    ...[bandwidth, transfersPanel, palette, keyboardHelp, settings],
+    ...[newTab, duplicateTab, closeTab, closeOtherTabs, closeTabsRight],
+    reopenTab,
+  ];
+}
+
+/// The keyboard, from the same list: for a `Focus.onKeyEvent` around a shell, so
+/// it only gets keys nothing inside has used. While something is typed only
+/// [AppCommand.whileTyping] commands listen, and never to a bare key such as
+/// Backspace.
+KeyEventResult runCommandKey(KeyEvent event, CommandScope Function() scope) {
+  if (event is! KeyDownEvent) return KeyEventResult.ignored;
+  final typing = textEditingHasFocus();
+  for (final c in AppCommands.all) {
+    if (typing && !c.whileTyping) continue;
+    for (final k in c.keys) {
+      if (typing && k.trigger == LogicalKeyboardKey.backspace) continue;
+      if (!k.accepts(event, HardwareKeyboard.instance)) continue;
+      final s = scope();
+      if (!c.applies(s)) continue;
+      c.call(s);
+      return KeyEventResult.handled;
+    }
+  }
+  return KeyEventResult.ignored;
+}
+
+// -- What the rules above are made of -----------------------------------------
+
+/// A television has nothing to share to, and a desktop has no share sheet.
+bool get _hasShareSheet =>
+    HostPlatform.isIOS || (HostPlatform.isAndroid && !androidIsTelevision);
+
+/// Archives go through the rclone command line, which a store build may not
+/// start and a browser has not got.
+bool get _canArchive => subprocessAllowedHere && !HostPlatform.isWeb;
+
+bool _onArchive(CommandScope s) =>
+    _canArchive && s.oneFile != null && looksLikeArchive(s.oneFile!.file.name);
+
+bool _onlyFolders(CommandScope s) =>
+    s.folders.isNotEmpty && s.folders.length == s.files.length;
+
+bool _oneFolder(CommandScope s) =>
+    s.folder != null && (s.place != null || s.groups.isNotEmpty);
+
+bool _onCloud(CommandScope s) => s.place?.kind == PlaceKind.cloud;
+
+bool _windowTabs(CommandScope s) => s.tabs.enabled;
+
+bool _thumbsOn(CommandScope s) =>
+    s.remote != null &&
+    thumbnailsOn(s.remote!, s.ref.read(thumbnailsDisabledProvider));
+
+bool _pinned(CommandScope s) {
+  final f = s.folder;
+  if (f == null) return false;
+  final key = '${f.remote.fs}|${f.path}';
+  return s.ref.read(bookmarksProvider).any((b) => b.key == key);
+}
+
+String? _noFolder(CommandScope s) =>
+    s.remote == null ? 'Open a folder first' : null;
+
+String? _noFolderToView(CommandScope s) =>
+    s.remote == null ? 'Open a folder to change its view' : null;
+
+String? _nothing(CommandScope s, String verb) =>
+    s.files.isEmpty ? 'Select something to $verb' : null;
+
+String? _nothingToSelect(CommandScope s) {
+  if (s.state.search.inSubfolders) return 'Not available in search results';
+  return s.state.visibleEntries.isEmpty
+      ? 'There is nothing here to select'
+      : null;
+}
+
+String? _onlyTab(CommandScope s) =>
+    (s.tabs.enabled ? s.tabs.tabs.length : s.state.tabs.length) < 2
+    ? 'This is the only tab'
+    : null;
+
+/// Why [groups] on [from] cannot go to [to], or null when they can.
+String? _sendBlocked(
+  Remote from,
+  List<EntryGroup> groups,
+  FolderRef to, {
+  required bool move,
+}) {
+  if (from != to.remote) return null;
+  for (final g in groups) {
+    if (move && g.parentPath == to.path) return 'It is already in this folder';
+    for (final f in g.files) {
+      final path = joinPath(g.parentPath, f.name);
+      if (f.isDir && (to.path == path || to.path.startsWith('$path/'))) {
+        return 'A folder cannot be put inside itself';
+      }
+    }
+  }
+  return null;
+}
+
+String? _pasteBlocked(CommandScope s, FolderRef to) {
+  final clip = s.ref.read(clipboardControllerProvider);
+  if (clip.isEmpty || clip.remote == null) return 'Cut or copy something first';
+  return _sendBlocked(
+    clip.remote!,
+    [EntryGroup(clip.parentPath, clip.files)],
+    to,
+    move: clip.isCut,
+  );
+}
+
+/// Where the selection can go: any folder, the other pane, then pins, places on
+/// this computer and remotes.
+List<List<AppCommand>> _destinations(CommandScope s, {required bool move}) {
+  final verb = move ? 'moveTo' : 'copyTo';
+  final seen = <(Remote, String)>{(s.remote!, s.state.path)};
+  AppCommand? to(String label, IconData icon, Remote remote, String path) {
+    if (!seen.add((remote, path))) return null;
+    return AppCommand(
+      id: '$verb:${remote.fs}$path',
+      label: (_) => label,
+      icon: (_) => icon,
+      detail: (_) => pathText(remote, path),
+      blocked: (s) => _sendBlocked(s.remote!, s.groups, (
+        remote: remote,
+        path: path,
+      ), move: move),
+      run: (s) => sendGroupsTo(
+        s.context,
+        s.ref,
+        s.pane,
+        srcRemote: s.remote!,
+        groups: s.groups,
+        destRemote: remote,
+        destPath: path,
+        move: move,
+      ),
+    );
+  }
+
+  final other = s.other;
+  return [
+    [
+      AppCommand(
+        id: '$verb:pick',
+        label: (_) => 'Choose a folder…',
+        icon: (_) => Icons.folder_open_outlined,
+        run: (s) => sendGroupsToPicked(
+          s.context,
+          s.ref,
+          s.pane,
+          srcRemote: s.remote!,
+          groups: s.groups,
+          move: move,
+        ),
+      ),
+      if (s.split && other.remote != null)
+        ?to(
+          'Other pane: ${other.segments.lastOrNull ?? other.remote!.name}',
+          Icons.splitscreen_outlined,
+          other.remote!,
+          other.path,
+        ),
+    ],
+    [
+      for (final b in s.ref.read(bookmarksProvider))
+        ?to(b.label, Icons.push_pin_outlined, b.remote, b.path),
+    ],
+    [
+      for (final l in s.ref.read(userLocationsProvider))
+        ?to(l.remote.name, Icons.folder_outlined, l.remote, ''),
+      for (final l in s.ref.read(drivesProvider))
+        ?to(l.remote.name, Icons.computer, l.remote, ''),
+    ],
+    [
+      for (final r
+          in s.ref.read(remotesProvider).valueOrNull ?? const <Remote>[])
+        ?to(r.name, Icons.cloud_outlined, r, ''),
+    ],
+  ];
+}

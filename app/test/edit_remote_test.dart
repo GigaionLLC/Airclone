@@ -3,7 +3,7 @@ import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/add_remote_controller.dart';
 import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/providers_provider.dart';
-import 'package:airclone/src/ui/home_screen.dart';
+import 'package:airclone/src/ui/shell/remote_actions.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 // flutter_test's binding also defines `EnginePhase`; hide it so ours wins.
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;

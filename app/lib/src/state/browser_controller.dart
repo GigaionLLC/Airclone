@@ -1055,6 +1055,22 @@ class BrowserController extends Notifier<BrowserState> {
     _set(state.copyWith(selected: displayed.map((e) => e.name).toSet()));
   }
 
+  /// Select what is displayed and not selected, and drop the rest. The same
+  /// rows as [selectAll], for the same reasons.
+  void invertSelection() {
+    if (state.search.inSubfolders) return;
+    final was = (state.selected, state.tree.selected);
+    selectAll();
+    _set(
+      state.copyWith(
+        selected: state.selected.difference(was.$1),
+        tree: state.tree.copyWith(
+          selected: state.tree.selected.difference(was.$2),
+        ),
+      ),
+    );
+  }
+
   /// Switch this pane's rendering. Expansion survives a round trip through
   /// another mode (plan §7); the selection is carried across where it can be
   /// — root-level rows exist in both worlds — and dropped where it cannot (a

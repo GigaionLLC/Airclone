@@ -51,10 +51,9 @@ class CommandScope {
     int? pane,
     this.clicked,
     this.place,
-    int? tabId,
+    this.clickedTab,
     this.background = false,
-  }) : pane = pane ?? ref.read(activePaneProvider),
-       _tabId = tabId;
+  }) : pane = pane ?? ref.read(activePaneProvider);
 
   final BuildContext context;
   final WidgetRef ref;
@@ -67,7 +66,9 @@ class CommandScope {
   final EntryLoc? clicked;
   final CommandPlace? place;
   final bool background;
-  final int? _tabId;
+
+  /// The id of the window tab that was right-clicked.
+  final int? clickedTab;
 
   late final BrowserState state = ref.read(paneProvider(pane));
   late final BrowserState other = ref.read(paneProvider(otherPane));
@@ -155,7 +156,7 @@ class CommandScope {
   /// Position of the tab meant: the one clicked, or else the one in front.
   late final int tabIndex = () {
     if (!tabs.enabled) return state.activeTab;
-    final at = tabs.tabs.indexWhere((t) => t.id == _tabId);
+    final at = tabs.tabs.indexWhere((t) => t.id == clickedTab);
     return at < 0 ? tabs.current : at;
   }();
   int get tabId => tabs.tabs[tabIndex].id;
