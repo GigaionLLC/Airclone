@@ -15,6 +15,7 @@ class KitRenameField extends StatefulWidget {
   const KitRenameField({
     super.key,
     required this.file,
+    this.text,
     required this.problemWith,
     required this.onDone,
     required this.onRefused,
@@ -26,6 +27,10 @@ class KitRenameField extends StatefulWidget {
     this.frame,
   });
   final RcloneFile file;
+
+  /// What to edit, when the end of the name is not shown; see `shownName`. All
+  /// that is said of a name is then said of this part.
+  final String? text;
 
   /// Why a name cannot be used, or null.
   final String? Function(String name) problemWith;
@@ -62,8 +67,10 @@ class _RenameFieldState extends State<KitRenameField> {
   @override
   void initState() {
     super.initState();
-    final name = widget.file.name;
-    final dot = widget.file.isDir ? -1 : name.lastIndexOf('.');
+    final name = widget.text ?? widget.file.name;
+    final dot = widget.file.isDir || widget.text != null
+        ? -1
+        : name.lastIndexOf('.');
     _text = TextEditingController.fromValue(
       TextEditingValue(
         text: name,

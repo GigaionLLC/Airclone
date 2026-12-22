@@ -14,13 +14,15 @@ KitItemLayout explorerRowsLayout(double width, double rowHeight) =>
       inset: const Offset(explorerDetailsInset, 4),
     );
 
-/// The items of the other flat views. [denseRow] is how high a row of names is.
+/// The items of the other flat views. [denseRow] is how high a row of names is,
+/// and [tile] an item of Tiles with the gap below it.
 /// With [corners] there is room for a button beside the smaller icons. [fill]: see
 /// [KitItemLayout.cells].
 KitItemLayout explorerCellsLayout(
   ExplorerView view,
   Size pane, {
   double denseRow = 26,
+  double tile = 75,
   bool fill = false,
   bool corners = false,
 }) {
@@ -29,7 +31,8 @@ KitItemLayout explorerCellsLayout(
     ExplorerView.large => (const Size(109, 131), const Size(8, 2)),
     ExplorerView.medium => (Size(corners ? 125 : 75, 83), const Size(5, 2)),
     ExplorerView.small => (Size(310, denseRow), const Size(4, 0)),
-    ExplorerView.tiles => (const Size(254, 75), const Size(4, 4)),
+    ExplorerView.tiles ||
+    ExplorerView.content => (Size(254, tile), Size(4, tile < 75 ? 1 : 4)),
     _ => (Size(230, denseRow), const Size(4, 0)),
   };
   return KitItemLayout.cells(

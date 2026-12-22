@@ -11,5 +11,8 @@ final sidebarVisibleProvider = StateProvider<bool>((ref) => true);
 /// Current width of the left sidebar (drag the divider to resize).
 final sidebarWidthProvider = StateProvider<double>((ref) => 240);
 
+/// Whether the preview pane is shown, in the layouts that have one.
+final previewPaneVisibleProvider = StateProvider<bool>((ref) => false);
+
 /// Whether the transfers dock is open under the panes.
 final jobsDockExpandedProvider = StateProvider<bool>((ref) => true);

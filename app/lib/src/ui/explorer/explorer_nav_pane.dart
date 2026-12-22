@@ -336,7 +336,7 @@ class _NavListState extends ConsumerState<_NavList> {
 
   @override
   Widget build(BuildContext context) {
-    _rowHeight = scaledHeight(context, ExplorerSizing.of(context).row);
+    _rowHeight = scaledHeight(context, ExplorerSizing.of(context).placeRow);
     final (remote, path, console) = ref.watch(
       paneProvider(
         ref.watch(activePaneProvider),

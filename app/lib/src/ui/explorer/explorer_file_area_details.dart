@@ -185,6 +185,8 @@ class ExplorerDetailsHeader extends StatefulWidget {
     required this.onSort,
     required this.onResized,
     this.indentOf,
+    this.allChecked = false,
+    this.onCheckAll,
   });
 
   final List<RcloneFile> files;
@@ -200,6 +202,13 @@ class ExplorerDetailsHeader extends StatefulWidget {
   final bool ascending;
   final void Function(ExplorerColumn column) onSort;
   final VoidCallback onResized;
+
+  /// What the box before Name says: every item is selected, none is, or (null)
+  /// some are.
+  final bool? allChecked;
+
+  /// A click on that box. Without this there is none.
+  final VoidCallback? onCheckAll;
 
   @override
   State<ExplorerDetailsHeader> createState() => _ExplorerDetailsHeaderState();
@@ -254,7 +263,12 @@ class _ExplorerDetailsHeaderState extends State<ExplorerDetailsHeader> {
               Align(
                 alignment: Alignment.centerLeft,
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: _pad),
+                  padding: EdgeInsets.only(
+                    left: c == ExplorerColumn.name && widget.onCheckAll != null
+                        ? _pad + _icon + _iconGap
+                        : _pad,
+                    right: _pad,
+                  ),
                   child: Text(
                     c.title,
                     maxLines: 1,
@@ -281,6 +295,29 @@ class _ExplorerDetailsHeaderState extends State<ExplorerDetailsHeader> {
       ),
     );
   }
+
+  Widget _checkAll(ExplorerStyle s) => Semantics(
+    container: true,
+    checked: widget.allChecked ?? false,
+    mixed: widget.allChecked == null,
+    label: 'Select all',
+    onTap: widget.onCheckAll,
+    excludeSemantics: true,
+    child: GestureDetector(
+      key: const ValueKey('explorer check all'),
+      behavior: HitTestBehavior.opaque,
+      onTap: widget.onCheckAll,
+      child: Icon(
+        switch (widget.allChecked) {
+          true => FluentIcons.checkbox_checked_16_filled,
+          false => FluentIcons.checkbox_unchecked_16_regular,
+          null => FluentIcons.checkbox_indeterminate_16_regular,
+        },
+        size: _icon,
+        color: widget.allChecked == false ? s.c.textMuted : s.c.primary,
+      ),
+    ),
+  );
 
   Widget _edge(ExplorerStyle s, ExplorerColumn c, double at, double width) {
     final hot = _hotEdge == c;
@@ -350,6 +387,14 @@ class _ExplorerDetailsHeaderState extends State<ExplorerDetailsHeader> {
                     ],
                   ),
                 ),
+                if (widget.onCheckAll != null)
+                  Positioned(
+                    left: explorerDetailsInset,
+                    top: 0,
+                    bottom: 0,
+                    width: _pad + _icon + _iconGap / 2,
+                    child: _checkAll(s),
+                  ),
                 for (final MapEntry(:key, :value) in shown.entries)
                   _edge(s, key, at += value, value),
               ],

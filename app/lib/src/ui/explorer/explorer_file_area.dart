@@ -380,6 +380,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
                         fill: _compact,
                         corners: _touch && !_compact,
                         denseRow: ExplorerSizing.of(context).denseRow,
+                        tile: ExplorerSizing.of(context).tile,
                       ),
               );
               return _flatArea(s, view);

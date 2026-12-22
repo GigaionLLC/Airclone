@@ -149,7 +149,10 @@ class ExplorerSizing {
     required this.button,
     required this.smallButton,
     required this.row,
+    this.textRow = 32,
+    required this.placeRow,
     required this.denseRow,
+    this.tile = 75,
     required this.menuRow,
     required this.tabStrip,
     required this.narrowestTab,
@@ -170,6 +173,7 @@ class ExplorerSizing {
     button: 32,
     smallButton: 24,
     row: 32,
+    placeRow: 32,
     denseRow: 26,
     menuRow: 28,
     tabStrip: 40,
@@ -186,6 +190,32 @@ class ExplorerSizing {
     grip: 7,
   );
 
+  /// [mouse] with the option for a compact view on: everything in lists stands
+  /// closer together, and the bars stay as they are.
+  static const compactMouse = ExplorerSizing(
+    touch: false,
+    button: 32,
+    smallButton: 24,
+    row: 21,
+    textRow: 21,
+    placeRow: 24,
+    denseRow: 21,
+    tile: 57,
+    menuRow: 28,
+    tabStrip: 40,
+    narrowestTab: 100,
+    navRow: 46,
+    field: 32,
+    chevron: 20,
+    commandBar: 46,
+    commandButton: 34,
+    commandWidth: 38,
+    statusBar: 26,
+    statusButton: 22,
+    columnTitles: 26,
+    grip: 7,
+  );
+
   /// Nothing to press is smaller than 48.
   static const touching = 48.0;
 
@@ -194,6 +224,7 @@ class ExplorerSizing {
     button: touching,
     smallButton: touching,
     row: touching,
+    placeRow: touching,
     denseRow: touching,
     menuRow: 44, // and 4 between rows, which count too
     tabStrip: 56,
@@ -216,6 +247,7 @@ class ExplorerSizing {
     button: 56,
     smallButton: 48,
     row: 56,
+    placeRow: 56,
     denseRow: 48,
     menuRow: 52,
     tabStrip: 56,
@@ -242,11 +274,21 @@ class ExplorerSizing {
   /// A button inside something else: a tab, the address, the search.
   final double smallButton;
 
-  /// A row of the navigation pane or of the files with their columns.
+  /// A row of the files with their columns.
   final double row;
+
+  /// How high its text makes it at the normal text size. Large text makes a row
+  /// as many times higher than this.
+  final double textRow;
+
+  /// A row of the navigation pane.
+  final double placeRow;
 
   /// A row of the views that show many names at once.
   final double denseRow;
+
+  /// An item of Tiles, with the gap below it.
+  final double tile;
   final double menuRow;
   final double tabStrip;
   final double narrowestTab;
@@ -272,10 +314,7 @@ class ExplorerSizing {
   final double grip;
 
   static ExplorerSizing of(BuildContext context) =>
-      context
-          .dependOnInheritedWidgetOfExactType<ExplorerFormScope>()
-          ?.fit
-          .sizing ??
+      context.dependOnInheritedWidgetOfExactType<ExplorerFormScope>()?.sizing ??
       mouse;
 }
 
@@ -284,8 +323,21 @@ class ExplorerSizing {
 /// Menus are drawn over the window rather than in it, so they bring a scope of
 /// their own along.
 class ExplorerFormScope extends InheritedWidget {
-  const ExplorerFormScope({super.key, required this.fit, required super.child});
+  const ExplorerFormScope({
+    super.key,
+    required this.fit,
+    this.compact = false,
+    required super.child,
+  });
   final ExplorerFit fit;
+
+  /// The compact view is on. It is for a mouse only.
+  final bool compact;
+
+  ExplorerSizing get sizing =>
+      compact && identical(fit.sizing, ExplorerSizing.mouse)
+      ? ExplorerSizing.compactMouse
+      : fit.sizing;
 
   static const _alone = ExplorerFit(
     form: ExplorerForm.wide,
@@ -304,5 +356,6 @@ class ExplorerFormScope extends InheritedWidget {
       context.getInheritedWidgetOfExactType<ExplorerFormScope>()?.fit ?? _alone;
 
   @override
-  bool updateShouldNotify(ExplorerFormScope old) => fit != old.fit;
+  bool updateShouldNotify(ExplorerFormScope old) =>
+      fit != old.fit || compact != old.compact;
 }

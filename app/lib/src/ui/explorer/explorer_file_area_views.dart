@@ -186,7 +186,7 @@ extension _Drawing on _ExplorerFileAreaState {
       ? ExplorerCompactRow.heightOf(context)
       : math.max(
           ExplorerSizing.of(context).row,
-          32 * math.max(1, MediaQuery.textScalerOf(context).scale(12) / 12),
+          ExplorerSizing.of(context).textRow * textScaleOf(context),
         );
 
   double get _rowsWidth => _compact && !_inTree
