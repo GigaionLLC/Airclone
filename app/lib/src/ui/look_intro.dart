@@ -259,27 +259,39 @@ class _LookIntroPageState extends ConsumerState<LookIntroPage> {
       children: [
         Flexible(
           fit: fills ? FlexFit.tight : FlexFit.loose,
-          child: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(
-              fills ? Space.x4 : Space.x5,
-              fills ? Space.x3 : Space.x5,
-              fills ? Space.x4 : Space.x5,
-              Space.x4,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _header(c, title, tv: tv),
-                const SizedBox(height: Space.x4),
-                _layouts(c, form, offered, suggested, look, now, tv: tv),
-                ..._skinChoices(c, look, tv: tv, first: offered.length < 2),
-                ..._themeChoices(
-                  c,
-                  look,
-                  tv: tv,
-                  first: offered.length < 2 && look.layout.skins.length < 2,
-                ),
-              ],
+          // Groups of their own: by position alone, Tab would go to the button
+          // before the choices that are scrolled out of sight below it.
+          child: FocusTraversalGroup(
+            child: SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(
+                fills ? Space.x4 : Space.x5,
+                fills ? Space.x3 : Space.x5,
+                fills ? Space.x4 : Space.x5,
+                Space.x4,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _header(c, title, tv: tv),
+                  const SizedBox(height: Space.x4),
+                  _layouts(c, form, offered, suggested, look, now, tv: tv),
+                  // The skins last, because a layout can have none to
+                  // choose from: nothing may move under the pointer when
+                  // another layout is picked.
+                  if (offered.length > 1) ...[
+                    ..._themeChoices(c, look, tv: tv),
+                    ..._skinChoices(c, look, offered, tv: tv, reserve: !fills),
+                  ] else ...[
+                    ..._skinChoices(c, look, offered, tv: tv, first: true),
+                    ..._themeChoices(
+                      c,
+                      look,
+                      tv: tv,
+                      first: look.layout.skins.length < 2,
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
         ),
@@ -317,12 +329,26 @@ class _LookIntroPageState extends ConsumerState<LookIntroPage> {
                 minHeight: 48,
                 minWidth: window.width < 600 ? double.infinity : 180,
               ),
-              child: FilledButton(
-                onPressed: () => _close(look),
-                child: Text(
-                  !_isNew && look == now ? 'Keep my look' : 'Use this look',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: tv ? 16 : 14),
+              child: FocusTraversalGroup(
+                child: FilledButton(
+                  style: ButtonStyle(
+                    // The same line as around a choice that has the keyboard.
+                    side: WidgetStateProperty.resolveWith(
+                      (states) => states.contains(WidgetState.focused)
+                          ? BorderSide(
+                              color: c.text,
+                              width: 2,
+                              strokeAlign: BorderSide.strokeAlignOutside,
+                            )
+                          : null,
+                    ),
+                  ),
+                  onPressed: () => _close(look),
+                  child: Text(
+                    !_isNew && look == now ? 'Keep my look' : 'Use this look',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: tv ? 16 : 14),
+                  ),
                 ),
               ),
             ),
@@ -480,38 +506,59 @@ class _LookIntroPageState extends ConsumerState<LookIntroPage> {
         DeviceForm.desktop => system.label.isEmpty ? 'this computer' : system.label,
       }}';
 
+  /// With [reserve], a layout without a choice leaves the room empty that the
+  /// others need, so the page keeps its height.
   List<Widget> _skinChoices(
     AircloneColors c,
-    Look look, {
+    Look look,
+    List<LookRow> offered, {
     required bool tv,
-    required bool first,
+    bool first = false,
+    bool reserve = false,
   }) {
-    final skins = skinsFor(look.layout);
+    var skins = skinsFor(look.layout);
+    final none = skins.length < 2;
+    if (none && reserve) {
+      for (final row in offered) {
+        final other = skinsFor(row.layout);
+        if (other.length > skins.length) skins = other;
+      }
+    }
     if (skins.length < 2) return const [];
+    final section = LookSection(
+      title: 'Skin',
+      large: tv,
+      child: LookChoiceRow(
+        children: [
+          for (final skin in skins)
+            LookTile(
+              label: skin.label,
+              selected: skin == look.skin,
+              autofocus: first && skin == look.skin,
+              large: tv,
+              leading: LookPreviewPicture(
+                drawing: drawSkinSwatch,
+                form: DeviceForm.desktop,
+                skin: skin,
+                height: 28,
+              ),
+              onTap: () => setState(() => _skins[look.layout] = skin),
+            ),
+        ],
+      ),
+    );
     return [
       const SizedBox(height: Space.x4),
-      LookSection(
-        title: 'Skin',
-        large: tv,
-        child: LookChoiceRow(
-          children: [
-            for (final skin in skins)
-              LookTile(
-                label: skin.label,
-                selected: skin == look.skin,
-                autofocus: first && skin == look.skin,
-                large: tv,
-                leading: LookPreviewPicture(
-                  drawing: drawSkinSwatch,
-                  form: DeviceForm.desktop,
-                  skin: skin,
-                  height: 28,
-                ),
-                onTap: () => setState(() => _skins[look.layout] = skin),
-              ),
-          ],
-        ),
-      ),
+      if (none)
+        Visibility(
+          visible: false,
+          maintainState: true,
+          maintainAnimation: true,
+          maintainSize: true,
+          child: section,
+        )
+      else
+        section,
     ];
   }
 
@@ -519,7 +566,7 @@ class _LookIntroPageState extends ConsumerState<LookIntroPage> {
     AircloneColors c,
     Look look, {
     required bool tv,
-    required bool first,
+    bool first = false,
   }) => [
     const SizedBox(height: Space.x4),
     LookSection(

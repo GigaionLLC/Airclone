@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'settings_file.dart';
 import 'task_kind.dart';
 import 'task_schedule.dart';
 import 'transfer_options.dart';
@@ -251,6 +252,10 @@ class TasksController extends Notifier<List<TransferTask>> {
   /// to wait. Acting on the empty list would read as "the user has no scheduled
   /// tasks" and unregister every one of them.
   Future<void> get ready => _hydrated.future;
+
+  /// False when other tasks are saved than these, in settings that could not be
+  /// read. What the OS has registered belongs to those, so leave it alone.
+  bool get areTheSaved => ref.read(settingsStartProvider).stored;
 
   @override
   List<TransferTask> build() {

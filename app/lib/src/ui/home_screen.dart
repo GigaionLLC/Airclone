@@ -29,6 +29,7 @@ import '../state/recent_locations.dart';
 import '../state/remotes_provider.dart';
 import '../state/scheduler_controller.dart';
 import '../state/serve_policy.dart';
+import '../state/settings_file.dart';
 import '../state/title_bar.dart';
 import '../state/window_tabs.dart';
 import 'add_remote_dialog.dart';
@@ -49,6 +50,7 @@ import 'quick_look.dart';
 import 'reveal_row.dart';
 import 'selection_actions.dart';
 import 'serve_panel.dart';
+import 'settings_notice.dart';
 import 'settings_screen.dart';
 import 'shortcuts_dialog.dart';
 import 'tasks_panel.dart';
@@ -100,7 +102,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       // Android: arm the outside-the-sandbox backup so it tracks config changes.
       // The restore OFFER is driven reactively from build(), not from here.
       ref.read(externalBackupProvider.notifier).ensureLoaded();
+      unawaited(_settingsNotice);
     });
+  }
+
+  /// What happened to the settings, when they could not be read at the start.
+  late final Future<void> _settingsNotice = _tellAboutSettings();
+
+  Future<void> _tellAboutSettings() async {
+    final start = ref.read(settingsStartProvider);
+    if (start.trouble == null) return;
+    // One question at a time.
+    await ref.read(lookIntroProvider.notifier).done;
+    if (!mounted) return;
+    await showSettingsNotice(context, start);
+    await settingsTroubleTold();
   }
 
   /// Offers a restore when this looks like a fresh install after an uninstall:
@@ -111,6 +127,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     _offeredRestore = true;
     // One question at a time.
     await ref.read(lookIntroProvider.notifier).done;
+    await _settingsNotice;
     if (!mounted) return;
     await showRestoreBackupOffer(context, found);
   }

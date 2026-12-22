@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/browser_controller.dart';
+import '../../state/sign_in_failure.dart';
 import '../../state/diagnostics.dart' show redactSensitive;
 import '../../state/listing_error.dart';
 import '../../state/reconnect.dart';
@@ -28,8 +29,9 @@ String explorerFailureReason(
   if (says(const ["didn't find section in config file"])) {
     return '$remote is no longer set up in Airclone.';
   }
-  if (usesSignIn && looksLikeExpiredSignIn(error)) {
-    return 'The sign-in for $remote no longer works.';
+  if (signInFailureReason(error, remote: remote, usesSignIn: usesSignIn)
+      case final why?) {
+    return why;
   }
   if (looksLikeMissingFolder(error)) {
     return atTop && isLocal

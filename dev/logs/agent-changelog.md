@@ -90,6 +90,22 @@ slots. Without any numbers from the engine, the files say whether one was left a
 about 16 jobs at a time and never twice at once, and it gets 100 plain copies or moves at a time. A file the engine left alone is reported even when
 its numbers are forgotten. A copied folder keeps its empty subfolders where the remote can hold them. Quitting warns about a file that may stay behind
 unfinished; the conflict question reads right for one item and focuses "Keep both".
+## [2026-12-22] - Airclone starts with a damaged settings file, and small fixes at the start
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/main.dart`; `app/lib/src/state/{settings_file,sign_in_failure}.dart`, `app/lib/src/ui/{settings_notice,escape_cancels}.dart` (new);
+`app/lib/src/state/{settings_controller,engine_controller,view_memory,tasks_controller,scheduler_registration,android_work_registration,android_work_entrypoint,ios_background}.dart`,
+`app/lib/src/headless/headless_runner.dart`, `app/lib/src/webui/webui_{runner,controller}.dart`,
+`app/lib/src/ui/{home_screen,look_intro,look_intro_choice,quit_dialog,close_with_mounts_dialog,close_to_tray_dialog,listing_notices,connection_test_dialog}.dart`,
+`app/lib/src/ui/shell/status_bar.dart`, their tests, `docs/guide/troubleshooting.md`, `wiki/core/{07-state-context,12-utility-standards}.md`
+**Database/API Changes:** New preference `settings_damaged_copy`
+**Summary:** A damaged settings file no longer leaves the app on "Starting Airclone" for ever: it is kept under another name, the app starts with
+defaults and says so once. One that is only locked is left alone and nothing is stored in that run. The remembered config password is read only
+with its opt-in stored, so losing the settings cannot skip the fingerprint prompt. Also: Escape cancels the questions about closing; on the look page
+Tab goes through every choice before the button, nothing moves when another layout is picked and the button shows the keyboard; the first remote opened
+has its remembered view; a wrong password and the engine's state are said in plain words.
+**Review:** A file counts as damaged only when two reads in a row find the same bytes, so one that another program is still writing is never
+renamed or replaced; the copy is named also when nothing can be stored after it; a click beside the message no longer closes it unread.
 
 ## [2026-12-22] - Explorer layout: no rows of files that are gone
 

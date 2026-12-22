@@ -116,6 +116,7 @@ final androidWorkReconcilerProvider = Provider<void>((ref) {
 
   Future<void> reconcile() async {
     if (!registered) return;
+    if (!ref.read(tasksProvider.notifier).areTheSaved) return;
     final plan = planAndroidWork(
       tasks: ref.read(tasksProvider),
       constraints: ref.read(androidWorkSettingsProvider),

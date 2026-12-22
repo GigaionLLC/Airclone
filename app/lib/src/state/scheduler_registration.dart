@@ -69,6 +69,7 @@ Future<void> reconcileRegistrations({
     // The whole set has to be real before acting on it. An empty list reads as
     // "nothing is scheduled" and would unregister everything.
     await notifier.ready;
+    if (!notifier.areTheSaved) return;
 
     if (seed) {
       final seeded = seedRunWhileClosed(readTasks(), await os.listRegistered());

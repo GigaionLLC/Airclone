@@ -103,6 +103,7 @@ Paths are relative to `app/lib/src/`. Line numbers are the declaration site at t
 | `lookIntroProvider` | [state/look_intro.dart](../../app/lib/src/state/look_intro.dart) | `NotifierProvider<LookIntro, bool>` | True until "Choose how Airclone looks" has been answered or closed, when this run has to show it. The answer is a revision number (`look_intro_seen`). `lookStartProvider` holds what `main()` found at the start; not overridden, nobody is asked. |
 | `lookPreviewProvider` | [state/look_preview.dart](../../app/lib/src/state/look_preview.dart) | `NotifierProvider<LookPreview, Look?>` | The look being tried on; never stored. `HomeScreen` and `app.dart` put it before the stored layout, skin and theme. |
 | `layoutPreferencesProvider` | [state/app_layout.dart](../../app/lib/src/state/app_layout.dart) | `Provider<SharedPreferences?>` | Overridden by `main()` with preferences read **before the first frame**, so the layout never changes on screen at start. |
+| `settingsStartProvider` | [state/settings_file.dart](../../app/lib/src/state/settings_file.dart) | `Provider<SettingsStart>` | How `main()` could open the stored settings. `stored` is false while others are stored than these defaults: then nothing outside the app (OS scheduler entries, the password vault) may be changed to match. |
 | `windowBackdropProvider` | [state/window_backdrop.dart:99](../../app/lib/src/state/window_backdrop.dart) | `NotifierProvider<…, WindowBackdrop>` | Desktop Mica/Acrylic. `loadSavedBackdrop()` reads the same key **before the provider graph exists**, to apply the effect pre-first-frame. |
 | `advancedModeProvider` | [state/advanced_mode.dart:35](../../app/lib/src/state/advanced_mode.dart) | `NotifierProvider<AdvancedMode, bool>` | Gates advanced affordances (Serve/Mount entry points, etc.). |
 
@@ -317,7 +318,7 @@ Explorer-level design intent for these panes lives in [20-explorer-design.md](20
 
 Three backing stores, plus rclone's own config which this layer does **not** own.
 
-### SharedPreferences (37 keys)
+### SharedPreferences (38 keys)
 
 | Key | Provider | Encoding |
 | :--- | :--- | :--- |
@@ -348,6 +349,7 @@ Three backing stores, plus rclone's own config which this layer does **not** own
 | `remember_config_password` | `rememberConfigPasswordProvider` | bool |
 | `scheduler_paused` | `schedulerPausedProvider` | JSON string — the tripped circuit breaker, persisted so a restart does not quietly resume it |
 | `scheduler_poll_minutes` | `pollCadenceProvider` | int — clamped, because the OS registration built from it outlives the process |
+| `settings_damaged_copy` | `settingsStartProvider` | string - where a damaged settings file was kept, until the user has been told |
 | `skin` | `skinProvider` | enum name |
 | `themeMode` | `settingsControllerProvider` | enum name |
 | `thumb_disabled` | `thumbnailPrefsProvider` | JSON string (list of places that are off; older versions read it too) |
@@ -360,6 +362,11 @@ Three backing stores, plus rclone's own config which this layer does **not** own
 | `user_locations` | `userLocationsProvider` | JSON string |
 | `view_memory_v1` | `viewMemoryProvider` | JSON string |
 | `window_backdrop` | `windowBackdropProvider` | enum name |
+
+`openSettings()` runs in `main()` before anything reads a key. On Windows and Linux it checks the plugin's JSON file
+first: a damaged one is renamed (never overwritten), one that cannot be opened is left alone and the run uses a store in
+memory. Headless runs and `--webui` refuse to start instead and change nothing. Never log the exception: it quotes the
+file, and engine flags can hold a password.
 
 Every read and write is wrapped in a swallowing `try/catch`: a preferences failure degrades to the
 default, it never surfaces as an error. Enum values persist by `.name` and resolve with an

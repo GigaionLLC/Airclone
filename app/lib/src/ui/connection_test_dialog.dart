@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/reconnect.dart';
+import '../state/sign_in_failure.dart';
 import 'add_remote_dialog.dart' show showReconnectRemoteDialog;
 import 'dialog_body.dart';
 import '../rclone/models/remote.dart';
@@ -95,6 +96,13 @@ class _ConnectionTestDialogState extends ConsumerState<_ConnectionTestDialog> {
   Widget build(BuildContext context) {
     final c = AircloneTheme.of(context);
     final result = _result;
+    final refused = result == null || result.ok
+        ? null
+        : signInFailureReason(
+            result.message,
+            remote: widget.remote.name,
+            usesSignIn: ref.watch(remoteUsesSignInProvider(widget.remote.type)),
+          );
     return AlertDialog(
       backgroundColor: c.surfaceRaised,
       title: Text('Test connection · ${widget.remote.name}'),
@@ -116,12 +124,29 @@ class _ConnectionTestDialogState extends ConsumerState<_ConnectionTestDialog> {
               ),
             const SizedBox(width: Space.x3),
             Expanded(
-              child: Text(
-                result == null ? 'Checking…' : result.message,
-                style: TextStyle(
-                  color: result != null && !result.ok ? c.error : c.text,
-                  fontSize: 13,
-                ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (refused != null) ...[
+                    Text(
+                      refused,
+                      style: TextStyle(color: c.error, fontSize: 13),
+                    ),
+                    const SizedBox(height: Space.x2),
+                  ],
+                  Text(
+                    result == null ? 'Checking…' : result.message,
+                    style: refused != null
+                        ? TextStyle(color: c.textMuted, fontSize: 12)
+                        : TextStyle(
+                            color: result != null && !result.ok
+                                ? c.error
+                                : c.text,
+                            fontSize: 13,
+                          ),
+                  ),
+                ],
               ),
             ),
           ],

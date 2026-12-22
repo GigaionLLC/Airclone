@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'app_layout.dart' show layoutPreferencesProvider;
+
 /// A remembered view configuration for one remote: how its listing was last
 /// displayed (view mode, sort column + direction, grid density). Stored as
 /// enum `.name` strings so this file stays decoupled from the UI/controller
@@ -44,22 +46,35 @@ class ViewMemory extends Notifier<Map<String, ViewPref>> {
 
   @override
   Map<String, ViewPref> build() {
+    // Read before the first frame: the first remote opened asks for its view
+    // at once, and a load would be too late for it.
+    final loaded = ref.watch(layoutPreferencesProvider);
+    if (loaded != null) return _stored(loaded) ?? const {};
     _load();
     return const {};
   }
 
-  Future<void> _load() async {
+  /// Null with nothing stored, or nothing that can be read.
+  static Map<String, ViewPref>? _stored(SharedPreferences p) {
     try {
-      final p = await SharedPreferences.getInstance();
       final raw = p.getString(_key);
-      if (raw == null || raw.isEmpty) return;
+      if (raw == null || raw.isEmpty) return null;
       final decoded = jsonDecode(raw) as Map<String, dynamic>;
-      state = {
+      return {
         for (final e in decoded.entries)
           e.key: ViewPref.fromJson(e.value as Map<String, dynamic>),
       };
     } catch (_) {
-      // keep empty memory on any parse failure
+      return null;
+    }
+  }
+
+  Future<void> _load() async {
+    try {
+      final stored = _stored(await SharedPreferences.getInstance());
+      if (stored != null) state = stored;
+    } catch (_) {
+      // keep empty memory
     }
   }
 

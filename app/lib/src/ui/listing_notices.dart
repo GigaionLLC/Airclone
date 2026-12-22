@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../state/browser_controller.dart';
 import '../state/diagnostics.dart' show redactSensitive;
 import '../state/reconnect.dart';
+import '../state/sign_in_failure.dart';
 import 'add_remote_dialog.dart';
 import 'theme/tokens.dart';
 
@@ -24,15 +25,26 @@ Widget listingFailedMessage(
 ) {
   final c = AircloneTheme.of(context);
   final signInAgain = _signInAgain(context, ref, index, state);
+  final refused = _signInRefused(ref, state);
   return Padding(
     padding: const EdgeInsets.all(Space.x6),
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (refused != null) ...[
+          Text(
+            refused,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: c.error, fontSize: 13),
+          ),
+          const SizedBox(height: Space.x2),
+        ],
         Text(
           redactSensitive(state.error!),
           textAlign: TextAlign.center,
-          style: TextStyle(color: c.error, fontSize: 13),
+          style: refused == null
+              ? TextStyle(color: c.error, fontSize: 13)
+              : TextStyle(color: c.textMuted, fontSize: 12),
         ),
         const SizedBox(height: Space.x4),
         Wrap(
@@ -55,6 +67,17 @@ Widget listingFailedMessage(
         ),
       ],
     ),
+  );
+}
+
+/// In plain words, when the remote did not let us in.
+String? _signInRefused(WidgetRef ref, BrowserState state) {
+  final remote = state.remote;
+  if (remote == null) return null;
+  return signInFailureReason(
+    state.error!,
+    remote: remote.name,
+    usesSignIn: ref.watch(remoteUsesSignInProvider(remote.type)),
   );
 }
 
@@ -110,7 +133,7 @@ Widget staleListingBar(
             Tooltip(
               message: why,
               child: Text(
-                why,
+                _signInRefused(ref, state) ?? why,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: c.textMuted, fontSize: 11),

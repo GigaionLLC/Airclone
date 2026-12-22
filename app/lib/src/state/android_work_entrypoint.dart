@@ -51,7 +51,9 @@ Future<void> androidWorkEntrypoint() async {
       });
     } catch (e) {
       await channel.invokeMethod<void>('log', {
-        'line': 'background isolate could not read preferences: $e',
+        // The type only: the message can quote what is stored.
+        'line':
+            'background isolate could not read preferences: ${e.runtimeType}',
       });
     }
     final outcome = await runHeadlessInProcess(args);

@@ -24,7 +24,11 @@ class ShellStatusBar extends ConsumerWidget {
       ),
       EnginePhase.error => (c.error, 'engine error'),
       EnginePhase.notInstalled => (c.warning, 'engine not installed'),
-      _ => (c.textFaint, 'engine ${engine.phase.name}…'),
+      EnginePhase.needsPassword => (c.warning, 'engine needs your password'),
+      EnginePhase.provisioning => (c.textFaint, 'setting up the engine…'),
+      EnginePhase.idle ||
+      EnginePhase.locating ||
+      EnginePhase.starting => (c.textFaint, 'engine starting…'),
     };
 
     // Active-pane summary: item count · selection · free/total space.
