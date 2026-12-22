@@ -27,26 +27,31 @@ Future<T?> showExplorerCompactPage<T>(
   ExplorerFit? fit,
 }) {
   final form = fit ?? ExplorerFormScope.read(context);
+  const widest = 640.0;
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
     backgroundColor: ExplorerStyle.of(context).flyout,
-    constraints: const BoxConstraints(maxWidth: 640),
+    constraints: const BoxConstraints(maxWidth: widest),
     // A sheet is drawn over the window rather than in it.
     builder: (context) => ExplorerFormScope(
       fit: form,
       child: LayoutBuilder(
-        builder: (context, box) => ConstrainedBox(
-          // What is behind stays in sight, unless there is hardly any room.
-          constraints: BoxConstraints(
-            maxHeight: form.short
-                ? box.maxHeight
-                : max(box.maxHeight * .75, min(box.maxHeight, 420)),
-          ),
-          child: SafeArea(top: false, child: child),
-        ),
+        builder: (context, box) {
+          // Something beside it to press, for not every phone has a Back. In a
+          // low window that is what there is at its sides, or a strip above.
+          final beside = MediaQuery.sizeOf(context).width - widest >= 64;
+          return ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: form.short
+                  ? max(0, box.maxHeight - (beside ? 0 : 40))
+                  : max(box.maxHeight * .75, min(box.maxHeight - 40, 420)),
+            ),
+            child: SafeArea(top: false, child: child),
+          );
+        },
       ),
     ),
   );

@@ -218,7 +218,6 @@ void main() {
       AppCommands.signInAgain,
       AppCommands.syncToHere,
       AppCommands.uploadFile,
-      AppCommands.console,
     };
     final missing = [
       for (final c in AppCommands.all)

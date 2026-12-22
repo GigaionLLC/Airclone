@@ -20,6 +20,7 @@ import '../../state/window_tabs.dart';
 import '../commands/app_commands.dart';
 import '../commands/command_menus.dart';
 import '../commands/entry_target.dart';
+import 'explorer_compact_commands.dart';
 import 'explorer_menu_commands.dart';
 import 'explorer_menu_panel.dart';
 import 'explorer_nav_pane_place.dart';
@@ -100,7 +101,8 @@ List<ExplorerMenuEntry> explorerTvFolderRows(
       ],
       [
         AppCommands.networkStream,
-        AppCommands.console,
+        // The shared one is for desktops only.
+        ExplorerCompactCommands.console,
         AppCommands.mount,
         AppCommands.serve,
       ],

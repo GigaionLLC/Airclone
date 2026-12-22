@@ -362,7 +362,9 @@ void main() {
     expect(r.t.getRect(fact).top, greaterThan(kTvScreen.height - 27));
     await r.down(8);
     expect(r.t.getRect(fact).bottom, lessThan(kTvScreen.height - 27));
+    // By way of the button beside it, when there is one.
     await r.left();
+    if (find.byType(ExplorerDetailsPane).evaluate().isNotEmpty) await r.left();
     expect(find.byType(ExplorerDetailsPane), findsNothing);
   });
 

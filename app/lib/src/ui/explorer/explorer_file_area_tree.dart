@@ -14,6 +14,7 @@ import '../pane_drag.dart';
 import 'explorer_file_area_details.dart';
 import 'explorer_file_area_layout.dart';
 import 'explorer_file_area_tile.dart';
+import 'explorer_file_area_touch.dart';
 import 'explorer_style.dart';
 
 /// How far each level is moved in.
@@ -221,7 +222,7 @@ class ExplorerTreeViewState extends State<ExplorerTreeView> {
         last?.path == path &&
         e.timeStamp - last!.time <= const Duration(milliseconds: 500);
     if (twice) _click = null;
-    if (e.kind == PointerDeviceKind.touch) {
+    if (explorerTouches(e.kind)) {
       // A finger may be about to scroll, so it does things when lifted.
       _press = (
         row: row,
@@ -250,12 +251,17 @@ class ExplorerTreeViewState extends State<ExplorerTreeView> {
     final press = _press;
     _press = null;
     if (press == null || press.row.path != row.path) return;
-    if (e.kind == PointerDeviceKind.touch &&
-        (e.position - press.at).distance > kTouchSlop) {
-      _click = null;
-      return;
-    }
     press.onUp?.call();
+  }
+
+  /// A finger that scrolls does nothing when it is lifted, also not back where
+  /// it began.
+  void _move(PointerMoveEvent e) {
+    final press = _press;
+    if (press == null || !explorerTouches(e.kind)) return;
+    if ((e.position - press.at).distance > explorerSlop(context)) {
+      _press = _click = null;
+    }
   }
 
   void _held(TreeRow row, LongPressStartDetails d) {
@@ -446,7 +452,7 @@ class ExplorerTreeViewState extends State<ExplorerTreeView> {
         if (!row.isDir || e.buttons != kPrimaryButton) return;
         _onArrow = e.pointer;
         widget.onFocus();
-        if (e.kind != PointerDeviceKind.touch) {
+        if (!explorerTouches(e.kind)) {
           _pane.toggleExpand(path);
           return;
         }
@@ -475,6 +481,7 @@ class ExplorerTreeViewState extends State<ExplorerTreeView> {
     final onIt = widget.focused && _tree.cursor == path;
     return Listener(
       onPointerDown: (e) => e.pointer == _onArrow ? null : _down(row, e),
+      onPointerMove: _move,
       onPointerUp: (e) => _up(row, e),
       onPointerCancel: (_) => _press = null,
       child: MouseRegion(
@@ -486,7 +493,7 @@ class ExplorerTreeViewState extends State<ExplorerTreeView> {
           onSecondaryTapUp: (d) => widget.onMenu(row, d.globalPosition),
           child: GestureDetector(
             excludeFromSemantics: true,
-            supportedDevices: const {PointerDeviceKind.touch},
+            supportedDevices: explorerTouchDevices,
             onLongPressStart: (d) => _held(row, d),
             child: ExplorerFileItem(
               file: row.file,

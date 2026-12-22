@@ -50,6 +50,7 @@ import 'explorer_file_area_failed.dart';
 import 'explorer_file_area_layout.dart';
 import 'explorer_file_area_rename.dart';
 import 'explorer_file_area_tile.dart';
+import 'explorer_file_area_touch.dart';
 import 'explorer_file_area_tree.dart';
 import 'explorer_form.dart';
 import 'explorer_icons.dart';
@@ -184,6 +185,12 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
   Offset? _pointer; // the mouse, while it hovers
   int? _hover;
   _Press? _press;
+
+  /// Files that were moving by themselves came to rest just now.
+  bool _halted = false;
+
+  /// The finger that is down made them do so, which is all it is there for.
+  bool _halting = false;
   ({String id, Duration time, Offset at})? _click;
   Rect? _box; // in scrolled coordinates
   EntrySelection _boxFrom = EntrySelection.empty;
@@ -198,6 +205,10 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
   Offset? _dropAt;
 
   String? _renaming;
+
+  /// Of the name box, which goes on in another kind of row when the form
+  /// changes under it. A new one for every rename.
+  GlobalKey _editor = GlobalKey();
 
   /// New names on their way to the remote, by the old one.
   final _renames = <String, String>{};
@@ -607,6 +618,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
       if (keepPicked) {
         _reveal(_files.indexWhere((f) => _state.isSelected(f.name)));
       }
+      if (_at[_renaming] case final i?) _reveal(i);
     });
   }
 
@@ -666,19 +678,19 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
 
   // ---- Pointer ----
 
+  bool _inNameBox(Offset global) {
+    if (_renaming == null || !textEditingHasFocus()) return false;
+    final box = FocusManager.instance.primaryFocus?.context?.findRenderObject();
+    return box is RenderBox &&
+        (Offset.zero & box.size).inflate(6).contains(box.globalToLocal(global));
+  }
+
   /// Ends a rename because of a click elsewhere. False when the click belongs to
   /// the name box.
   bool _finishRename(Offset global) {
     if (_renaming == null) return true;
+    if (_inNameBox(global)) return false;
     if (textEditingHasFocus()) {
-      final box = FocusManager.instance.primaryFocus?.context
-          ?.findRenderObject();
-      if (box is RenderBox &&
-          (Offset.zero & box.size)
-              .inflate(6)
-              .contains(box.globalToLocal(global))) {
-        return false;
-      }
       // The box commits when it loses focus. Do that now, so the click below
       // works on the list as it is after.
       _node.requestFocus();
@@ -693,8 +705,12 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
     if (e.buttons == kBackMouseButton || e.buttons == kForwardMouseButton) {
       return; // The window handles these for every region.
     }
-    if (!_finishRename(e.position)) return;
-    _node.requestFocus();
+    // The button of a pen is a right click.
+    final finger = explorerTouches(e.kind) && e.buttons & kSecondaryButton == 0;
+    final renaming = _renaming != null;
+    if (finger ? _inNameBox(e.position) : !_finishRename(e.position)) return;
+    // A finger can scroll the files without ending a rename.
+    if (!finger || !renaming) _node.requestFocus();
     _typing.reset();
     if (_ring) setState(() => _ring = false);
 
@@ -703,7 +719,9 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
     final id = index == null ? null : _ids[index];
     final before = _selection;
 
-    if (e.kind == PointerDeviceKind.touch) {
+    if (finger) {
+      _halting = _halted;
+      if (_halting) return _forgetClick();
       // A finger may be about to scroll, so it selects when lifted.
       _press = _Press(
         pointer: e.pointer,
@@ -712,7 +730,12 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
         id: id,
         touch: true,
         onUp: () {
-          if (_compact) return _tapped(id);
+          if (renaming) {
+            _finishRename(e.position);
+            _node.requestFocus();
+            if (_fingers) return;
+          }
+          if (_fingers) return _tapped(id);
           if (id == null) return _select(_selection.clear());
           if (_isDoubleClick(id, e)) return _open(id);
           _select(EntrySelection.only(id));
@@ -724,6 +747,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
     // On a Mac, Ctrl and a click is a right click.
     final secondary =
         e.buttons == kSecondaryMouseButton ||
+        explorerTouches(e.kind) ||
         _isMac && e.buttons == kPrimaryButton && _keys.isControlPressed;
     if (secondary) {
       _forgetClick();
@@ -796,7 +820,10 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
     if (press == null || e.pointer != press.pointer) return;
     final far = (e.position - press.global).distance;
     if (press.touch) {
-      if (far > kTouchSlop) _press = null;
+      if (far > explorerSlop(context)) {
+        _press = null;
+        _forgetClick();
+      }
       return;
     }
     _boxPointer = e.localPosition;
@@ -865,7 +892,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
         last.id != id ||
         e.timeStamp - last.time > const Duration(milliseconds: 500) ||
         (e.position - last.at).distance >
-            (e.kind == PointerDeviceKind.touch ? kDoubleTapSlop : 6)) {
+            (explorerTouches(e.kind) ? kDoubleTapSlop : 6)) {
       return false;
     }
     _forgetClick();
@@ -892,7 +919,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
     previewEntry(w.context, _state, loc, ref: w.ref, index: _pane);
   }
 
-  /// The menu of an entry that is not selected.
+  /// The menu of an entry of the tree or of the search results.
   void _itemMenu(EntryLoc item, Offset at) => _fingers
       ? showExplorerCompactItemMenu(context, ref, pane: _pane, item: item)
       : widget.onItemMenu(item, at);
@@ -901,6 +928,15 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
     if (_state.remote == null) return;
     if (id == null) return widget.onFolderMenu(global);
     if (_at[id] case final i?) widget.onItemMenu(_locOf(i), global);
+  }
+
+  bool _scrollChanged(ScrollNotification n) {
+    if (n is ScrollEndNotification) {
+      // Told while the finger that stops them goes down, before [_down].
+      _halted = true;
+      scheduleMicrotask(() => _halted = false);
+    }
+    return false;
   }
 
   /// A finger in one narrow column: opens the item, or while some are picked
@@ -915,9 +951,10 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
       _select(_selection.click(_ids, id, toggle: true), toggled: id);
 
   void _touchMenu(LongPressStartDetails d) {
+    if (_halting || !_finishRename(d.globalPosition)) return;
     _press = null;
     final i = _itemAt(d.localPosition);
-    if (_compact) {
+    if (_fingers) {
       if (i == null) return;
       HapticFeedback.selectionClick();
       if (!_state.isSelected(_files[i].name)) _pickToo(_ids[i]);
@@ -1207,6 +1244,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
     final i = _files.indexWhere((f) => s.isSelected(f.name));
     if (i < 0 || _renames.containsKey(_files[i].name)) return;
     _activate();
+    _editor = GlobalKey(debugLabel: 'name');
     setState(() => _renaming = _focus = _ids[i]);
     _reveal(i);
     _afterFrame(_focusName);
@@ -1453,6 +1491,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
       editor: !renaming
           ? null
           : ExplorerRenameField(
+              key: _editor,
               file: f,
               textAlign:
                   view == ExplorerView.extraLarge ||
@@ -1659,9 +1698,12 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
         child: GestureDetector(
           key: _areaKey,
           behavior: HitTestBehavior.opaque,
-          supportedDevices: const {PointerDeviceKind.touch},
+          supportedDevices: explorerTouchDevices,
           onLongPressStart: _touchMenu,
-          child: message ?? _items(s, view),
+          child: NotificationListener<ScrollNotification>(
+            onNotification: _scrollChanged,
+            child: message ?? _items(s, view),
+          ),
         ),
       ),
     );
@@ -1828,8 +1870,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
                       ),
                       onFocus: _node.requestFocus,
                       onPreview: (row) => _preview(treeLoc(s, row)),
-                      onMenu: (row, at) =>
-                          widget.onItemMenu(treeLoc(s, row), at),
+                      onMenu: (row, at) => _itemMenu(treeLoc(s, row), at),
                     ),
                   ),
                 ),

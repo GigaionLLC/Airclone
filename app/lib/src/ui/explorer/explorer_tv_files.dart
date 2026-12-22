@@ -85,8 +85,10 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
   Timer? _quiet;
   bool _slow = false;
 
-  /// Selected only to show its details.
-  bool _looking = false;
+  /// While one item is selected only to show its details: what was selected
+  /// before, to go back to.
+  Set<String>? _before;
+  bool get _looking => _before != null;
 
   int get _pane => widget.pane;
   BrowserState get _state => ref.read(paneProvider(_pane));
@@ -362,8 +364,8 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
       if (r.hit case final hit?) {
         _ctrl.selectSearchHit(hit.absPath);
       } else if (!_state.isSelected(r.file.name)) {
+        _before ??= _state.selected;
         _ctrl.selectOnly(r.file.name);
-        _looking = true;
       }
     }
     ref.read(sidePanesProvider.notifier).show(SidePane.details, true);
@@ -399,9 +401,13 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
     ref.listen(explorerFileAskProvider(_pane), (_, ask) => _asked(ask));
     ref.listen(sidePanesProvider.select((p) => p.open), (was, _) {
       if (was != SidePane.details) return;
-      if (_looking) {
-        _looking = false;
-        scheduleMicrotask(_ctrl.clearSelection);
+      if (_before case final before?) {
+        _before = null;
+        final place = _place;
+        scheduleMicrotask(() {
+          if (!mounted || _place != place) return;
+          before.isEmpty ? _ctrl.clearSelection() : _ctrl.setSelection(before);
+        });
       }
     });
     ref.watch(explorerViewProvider);

@@ -5,12 +5,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/tokens.dart';
+import 'explorer_back.dart';
+import 'explorer_file_area_touch.dart';
 
 const _font = 12.0;
 const _line = 14.5;
 
 /// Edits the name of [file] in place. Enter or losing focus commits, Escape
-/// cancels. After Enter, a name that cannot be used keeps the editor open with
+/// or the Back of the system cancels. After Enter, a name that cannot be used keeps the editor open with
 /// the reason below it. Centered fields wrap to two lines, as under an icon.
 class ExplorerRenameField extends StatefulWidget {
   const ExplorerRenameField({
@@ -59,10 +61,12 @@ class _ExplorerRenameFieldState extends State<ExplorerRenameField> {
       ),
     );
     _focus.addListener(_focusChanged);
+    ExplorerFloats.instance.add(_cancel);
   }
 
   @override
   void dispose() {
+    ExplorerFloats.instance.remove(_cancel);
     _focus.removeListener(_focusChanged);
     _focus.dispose();
     _text.dispose();
@@ -94,6 +98,7 @@ class _ExplorerRenameFieldState extends State<ExplorerRenameField> {
   }
 
   void _cancel() {
+    if (_done) return;
     _done = true;
     widget.onDone(null);
   }
@@ -188,6 +193,9 @@ class _ExplorerRenameFieldState extends State<ExplorerRenameField> {
                   _balloon.hide();
                 },
                 onEditingComplete: () => _commit(),
+                // A finger may only be about to scroll. The files see to it.
+                onTapOutside: (e) =>
+                    explorerTouches(e.kind) ? null : _focus.unfocus(),
               ),
             ),
           ),

@@ -36,7 +36,14 @@ class ExplorerShell extends ConsumerStatefulWidget {
 
 class _ExplorerShellState extends ConsumerState<ExplorerShell> {
   final _content = GlobalKey(debugLabel: 'Explorer content');
-  final _mouse = RendererBinding.instance.mouseTracker;
+  final _tracker = RendererBinding.instance.mouseTracker;
+
+  /// The mice there are, by device. The tracker does not tell them from a pen
+  /// that is held over the screen, which must not rearrange the window.
+  final _mice = <int>{};
+
+  /// Something was there before this and has not moved yet.
+  late bool _early = _tracker.mouseIsConnected;
   DeviceForm? _device;
   ExplorerFit? _fit;
 
@@ -55,28 +62,51 @@ class _ExplorerShellState extends ConsumerState<ExplorerShell> {
   @override
   void initState() {
     super.initState();
-    _mouse.addListener(_mouseChanged);
+    _tracker.addListener(_trackerChanged);
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_pointer);
   }
 
   @override
   void dispose() {
-    _mouse.removeListener(_mouseChanged);
+    _tracker.removeListener(_trackerChanged);
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_pointer);
     super.dispose();
   }
 
+  bool get _mouse => _early || _mice.isNotEmpty;
+
+  void _trackerChanged() {
+    if (!_tracker.mouseIsConnected) _miceAre(() => _mice.clear());
+  }
+
+  void _pointer(PointerEvent e) {
+    if (e.kind == PointerDeviceKind.stylus) {
+      if (_early) _miceAre(() {});
+    } else if (e.kind != PointerDeviceKind.mouse) {
+      return;
+    } else if (e is PointerRemovedEvent) {
+      _miceAre(() => _mice.remove(e.device));
+    } else if (!_mice.contains(e.device)) {
+      _miceAre(() => _mice.add(e.device));
+    }
+  }
+
   /// A mouse was attached or taken away.
-  void _mouseChanged() {
-    if (mounted) setState(() {});
+  void _miceAre(VoidCallback change) {
+    final was = _mouse;
+    _early = false;
+    change();
+    if (mounted && _mouse != was) setState(() {});
   }
 
   /// A desktop is used with a mouse, also when its screen can be touched: sizes
   /// that changed with every tap would move things away under the finger.
   bool _touch(DeviceForm device) => switch (device) {
-    DeviceForm.phone || DeviceForm.tablet => !_mouse.mouseIsConnected,
+    DeviceForm.phone || DeviceForm.tablet => !_mouse,
     DeviceForm.web =>
       (defaultTargetPlatform == TargetPlatform.android ||
               defaultTargetPlatform == TargetPlatform.iOS) &&
-          !_mouse.mouseIsConnected,
+          !_mouse,
     DeviceForm.desktop || DeviceForm.tv => false,
   };
 

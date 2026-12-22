@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/advanced_mode.dart';
 import '../../state/browser_controller.dart';
 import '../../state/engine_controller.dart';
 import '../../state/shell_layout.dart';
@@ -95,7 +96,8 @@ class _ExplorerTvShellState extends ConsumerState<ExplorerTvShell> {
     if (e is KeyUpEvent || textEditingHasFocus()) return KeyEventResult.ignored;
     if (e.logicalKey == LogicalKeyboardKey.arrowLeft) {
       if (!_hasBeside(_page, slack: files ? 0 : 48)) {
-        _rail.currentState?.focusCurrent();
+        // Not while it is held: that closed a menu, or came along a row.
+        if (e is KeyDownEvent) _rail.currentState?.focusCurrent();
         return KeyEventResult.handled;
       }
     }
@@ -185,6 +187,8 @@ class _ExplorerTvShellState extends ConsumerState<ExplorerTvShell> {
   @override
   Widget build(BuildContext context) {
     final s = ExplorerStyle.of(context);
+    // It is read from disk when first asked for, too late for the menu that asks.
+    ref.watch(advancedModeProvider);
     ref.listen(jobsDockExpandedProvider, (_, shown) {
       // A command opened it.
       if (shown && _settings) setState(() => _settings = false);
