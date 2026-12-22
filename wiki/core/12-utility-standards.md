@@ -26,6 +26,7 @@ to a shared file only when a second consumer appears. The current inventory:
 | [ui/format.dart](../../app/lib/src/ui/format.dart) | `humanSize`, `relativeTime` — the shared display formatters |
 | [ui/pane_drag.dart](../../app/lib/src/ui/pane_drag.dart) | `joinPath`, the `PaneDragData` drag payload |
 | [state/file_ops.dart](../../app/lib/src/state/file_ops.dart) | `join` (same implementation as `joinPath`), `CompareResult` |
+| [ui/op_failure.dart](../../app/lib/src/ui/op_failure.dart) | `failureReason` (an engine error, redacted, to show a person), `runOrReport` (run an operation and say when it failed) |
 | [state/name_conflict.dart](../../app/lib/src/state/name_conflict.dart) | `planPaste`, `uniqueName` |
 | [state/remote_summary.dart](../../app/lib/src/state/remote_summary.dart) | `remoteEndpointSummary` |
 | [state/archive_command.dart](../../app/lib/src/state/archive_command.dart) | `escapeRcloneGlob`, `archiveFormatForName`, `looksLikeArchive`, `defaultArchiveName`, `buildArchiveCommand` |

@@ -13,6 +13,18 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22] - Layout branches merged; no more ways to overwrite or delete the wrong file
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** the merges of `layout/{browsing,sizes,thumbnails,selection-model}`; `app/lib/src/state/{file_ops,browser_controller,dedupe}.dart`,
+`app/lib/src/ui/{op_failure,new_folder_action}.dart` (new), `app/lib/src/ui/{browser_pane,home_screen,quick_look,preview_dialog,inspector_panel,delete_action,file_op_dialogs,dedupe_dialog,folder_tools,mobile_action_sheets,selection_actions,backup_actions}.dart`,
+six new test files, `docs/guide/browsing.md`, `wiki/core/{07,11,12}`, this changelog.
+**Database/API Changes:** None
+**Summary:** Rename lists the folder first and never overwrites; a delete, rename or duplicate scan says when two items
+share one name; new folder, rename and upload from URL report every failure, without credentials; a folder opened from the
+palette or a backup, and "Show in folder", no longer act on another tab or folder. Known: renaming a FOLDER fails in the
+engine (`operations/movefile` takes files only), which is now shown instead of silent.
+
 ## [2026-12-21] - File list: refresh, type-to-jump and click fixes
 
 **Agent:** Claude Code (Claude Opus 5.6)
