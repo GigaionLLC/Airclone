@@ -6,6 +6,7 @@ import 'package:airclone/src/ui/explorer/explorer_transfers_parts.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
 import 'package:airclone/src/ui/theme/tokens.dart';
 import 'package:airclone_rc/airclone_rc.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -304,6 +305,44 @@ void main() {
       await t.pump();
       expect(find.byType(TransferItemRow), findsNWidgets(3));
       expect(find.byTooltip('Cancel f1.jpg'), findsOneWidget);
+    });
+
+    testWidgets('resting the pointer on a button stops nothing', (t) async {
+      final long = _job(0, bytes: 1 * _mb, total: 10 * _mb, speed: 1.0 * _mb);
+      await pump(t, [long]);
+      await open(t);
+      final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: Offset.zero);
+      await mouse.moveTo(t.getCenter(find.byTooltip('Cancel')));
+      await t.pump(const Duration(seconds: 2));
+      await t.pump(const Duration(milliseconds: 300));
+      expect(find.text('Cancel'), findsOneWidget, reason: 'the tooltip');
+      expect(t.takeException(), isNull);
+
+      jobs.put([_job(0, bytes: 6 * _mb, total: 10 * _mb, speed: 1.0 * _mb)]);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 300));
+      expect(t.takeException(), isNull);
+      expect(find.text('60%'), findsOneWidget);
+      expect(find.text('1 transfer, 60%'), findsOneWidget);
+    });
+
+    testWidgets('it sits above its button and inside the window', (t) async {
+      await pump(t, mixed);
+      await open(t);
+      final chip = t.getRect(find.byType(ExplorerTransferChip));
+      final panel = t.getRect(
+        find
+            .ancestor(
+              of: find.text('Clear finished'),
+              matching: find.byType(Container),
+            )
+            .first,
+      );
+      expect(panel.bottom, chip.top - 8);
+      expect(panel.right, chip.right);
+      expect(panel.width, 380);
     });
 
     testWidgets('cancel stops the waiting ones before the running one', (

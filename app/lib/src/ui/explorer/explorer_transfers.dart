@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -63,7 +65,6 @@ class ExplorerTransferChip extends ConsumerStatefulWidget {
 
 class _ExplorerTransferChipState extends ConsumerState<ExplorerTransferChip> {
   final _portal = OverlayPortalController();
-  final _link = LayerLink();
   final _chipFocus = FocusNode(debugLabel: 'Transfers');
   final _panelFocus = FocusScopeNode(debugLabel: 'Transfers panel');
 
@@ -110,93 +111,90 @@ class _ExplorerTransferChipState extends ConsumerState<ExplorerTransferChip> {
     final text = widget.short ? sum.short : sum.text;
     return TapRegion(
       groupId: this,
-      child: CompositedTransformTarget(
-        link: _link,
-        child: OverlayPortal(
-          controller: _portal,
-          overlayChildBuilder: _panel,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _Announcer(summary: sum),
-              Tooltip(
-                message: open ? 'Hide transfers' : 'Show transfers',
-                excludeFromSemantics: true,
-                child: MergeSemantics(
-                  child: Semantics(
-                    expanded: open,
-                    label: 'Transfers',
-                    child: SizedBox(
-                      height: explorerHeight(
+      child: OverlayPortal.overlayChildLayoutBuilder(
+        controller: _portal,
+        overlayChildBuilder: _panel,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _Announcer(summary: sum),
+            Tooltip(
+              message: open ? 'Hide transfers' : 'Show transfers',
+              excludeFromSemantics: true,
+              child: MergeSemantics(
+                child: Semantics(
+                  expanded: open,
+                  label: 'Transfers',
+                  child: SizedBox(
+                    height: explorerHeight(
+                      context,
+                      ExplorerSizing.of(context).statusButton,
+                    ),
+                    child: TextButton(
+                      focusNode: _chipFocus,
+                      onPressed: _toggle,
+                      style: statusButtonStyle(
                         context,
-                        ExplorerSizing.of(context).statusButton,
+                        s,
+                        on: open,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: Space.x2,
+                        ),
                       ),
-                      child: TextButton(
-                        focusNode: _chipFocus,
-                        onPressed: _toggle,
-                        style: statusButtonStyle(
-                          context,
-                          s,
-                          on: open,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: Space.x2,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (icon != null)
-                              Icon(icon, size: 16, color: color),
-                            if (text.isNotEmpty) ...[
-                              if (icon != null) const SizedBox(width: Space.x1),
-                              Text(
-                                text,
-                                maxLines: 1,
-                                softWrap: false,
-                                style: sum.mood == TransferMood.failed
-                                    ? TextStyle(color: s.c.error)
-                                    : null,
-                              ),
-                            ],
-                            if (sum.progress case final v?) ...[
-                              const SizedBox(width: Space.x2),
-                              SizedBox(
-                                width: ExplorerTransferChip._line,
-                                child: TransferLine(value: v, color: color),
-                              ),
-                            ],
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (icon != null) Icon(icon, size: 16, color: color),
+                          if (text.isNotEmpty) ...[
+                            if (icon != null) const SizedBox(width: Space.x1),
+                            Text(
+                              text,
+                              maxLines: 1,
+                              softWrap: false,
+                              style: sum.mood == TransferMood.failed
+                                  ? TextStyle(color: s.c.error)
+                                  : null,
+                            ),
                           ],
-                        ),
+                          if (sum.progress case final v?) ...[
+                            const SizedBox(width: Space.x2),
+                            SizedBox(
+                              width: ExplorerTransferChip._line,
+                              child: TransferLine(value: v, color: color),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
                   ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _panel(BuildContext context) {
+  Widget _panel(BuildContext context, OverlayChildLayoutInfo at) {
     final s = ExplorerStyle.of(context);
     // The chip can sit left of the middle of a narrow window, so the panel
     // lines up with it only as far as it stays on screen.
     final width = (widget.barWidth - Space.x4).clamp(0.0, 380.0);
-    final chip = this.context.findRenderObject() as RenderBox?;
-    final edge = chip == null || !chip.hasSize
-        ? 0.0
-        : chip.localToGlobal(Offset(chip.size.width, 0)).dx;
-    final shift = (width + Space.x2 - edge).clamp(0.0, double.infinity);
+    final corner = MatrixUtils.transformPoint(
+      at.childPaintTransform,
+      Offset(at.childSize.width, 0),
+    );
+    final right = at.overlaySize.width - max(corner.dx, width + Space.x2);
+    // Placed, not a follower of a layer: the tooltips in here have to work out
+    // where they are, and Flutter cannot do that through a follower.
     return Align(
-      alignment: Alignment.topLeft,
-      child: CompositedTransformFollower(
-        link: _link,
-        showWhenUnlinked: false,
-        targetAnchor: Alignment.topRight,
-        followerAnchor: Alignment.bottomRight,
-        offset: Offset(shift, -Space.x2),
+      alignment: Alignment.bottomRight,
+      child: Padding(
+        padding: EdgeInsets.only(
+          right: max(0.0, right),
+          bottom: max(0.0, at.overlaySize.height - corner.dy + Space.x2),
+        ),
         child: TapRegion(
           groupId: this,
           onTapOutside: (_) => _close(),
