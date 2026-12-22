@@ -58,6 +58,18 @@ silent remote again, as F5 does. "Load missing" and "Make thumbnails again" act 
 **Summary:** A download for a thumbnail ends after 20 s without a byte, not after 20 s, and then really stops; it is asked again only by hand. One tested rule decides what is downloaded: not over 10 MB or of unknown size from a remote, not a
 kind this device cannot decode, and on mobile data only small pictures. Each remote has its own places in the line. Both sizes come from one download. The Explorer layout shows whole pictures, never enlarged; a folder shows one picture
 inside a folder shape, on this computer only unless asked. Choices per place, a Settings group, "Load all" with a question, progress and Stop, and a disk limit.
+## [2026-12-22] - Explorer layout: the tabs stand in the Windows title bar
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/windows/runner/title_bar.{h,cpp}` (new), `app/windows/runner/{flutter_window.{h,cpp},CMakeLists.txt}`,
+`app/lib/src/state/title_bar.dart`, `app/lib/src/ui/window_buttons.dart`, `app/lib/src/ui/explorer/explorer_title_bar.dart` (new),
+`app/lib/src/state/{desktop_window,window_backdrop}.dart`, `app/lib/src/ui/{app,home_screen,quick_look,settings_screen}.dart`,
+`app/lib/src/ui/explorer/explorer_frame.dart`, `app/test/explorer_title_bar_test.dart` (new), docs
+**Database/API Changes:** `airclone/window` on Windows also answers `setTitleBar`, `setTitleBarRegions`, `setTitleBarGlass`, `minimize`,
+`toggleMaximize` and `close`, and sends `titleBarState`. New preference `windows_title_bar`.
+**Summary:** Only while the Explorer layout shows its row of tabs, and switched while running. Our minimize, maximize and close are above
+every dialog. Setting: Use the Windows title bar. Checked by script on a real window (styles, rectangles, hit tests, maximize, tray, full
+screen); how it looks, Snap Layouts, Narrator and a second monitor at another scale still need a person.
 
 ## [2026-12-22] - Explorer layout: no rows of files that are gone
 

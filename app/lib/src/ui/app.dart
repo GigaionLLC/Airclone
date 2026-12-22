@@ -37,6 +37,7 @@ import 'look_intro.dart';
 import 'quit_dialog.dart';
 import 'theme/app_theme.dart';
 import 'tv.dart';
+import 'window_buttons.dart';
 
 /// Application root: themes (mode driven by settings) + the home shell.
 class AircloneApp extends ConsumerStatefulWidget {
@@ -52,6 +53,10 @@ class _AircloneAppState extends ConsumerState<AircloneApp> {
   /// Lets [_onExitRequested] — which runs above [MaterialApp] — put the
   /// mounts-still-active confirmation on screen.
   final _navigatorKey = GlobalKey<NavigatorState>();
+
+  /// For the window's own buttons, which are above the Navigator.
+  final _routes = OpenRoutes();
+  late final List<NavigatorObserver> _observers = [_routes];
 
   @override
   void initState() {
@@ -213,6 +218,7 @@ class _AircloneAppState extends ConsumerState<AircloneApp> {
   @override
   void dispose() {
     _lifecycle?.dispose();
+    _routes.dispose();
     super.dispose();
   }
 
@@ -433,6 +439,7 @@ class _AircloneAppState extends ConsumerState<AircloneApp> {
       // The exit confirmation is raised from onExitRequested, which runs ABOVE
       // MaterialApp and so has no Navigator of its own to push a dialog onto.
       navigatorKey: _navigatorKey,
+      navigatorObservers: _observers,
       debugShowCheckedModeBanner: false,
       theme: themeOf(Brightness.light),
       darkTheme: themeOf(Brightness.dark),
@@ -451,7 +458,7 @@ class _AircloneAppState extends ConsumerState<AircloneApp> {
         // reads the raw window. 1.0 everywhere the scaled binding is not in use.
         final scaled = MediaQuery(
           data: scaleMediaQuery(MediaQuery.of(context), interfaceScale),
-          child: app,
+          child: WindowButtons(routes: _routes, child: app),
         );
         return androidIsTelevision ? TvShell(child: scaled) : scaled;
       },

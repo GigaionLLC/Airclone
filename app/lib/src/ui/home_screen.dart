@@ -29,6 +29,7 @@ import '../state/recent_locations.dart';
 import '../state/remotes_provider.dart';
 import '../state/scheduler_controller.dart';
 import '../state/serve_policy.dart';
+import '../state/title_bar.dart';
 import '../state/window_tabs.dart';
 import 'add_remote_dialog.dart';
 import 'command_palette.dart';
@@ -603,8 +604,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (layout == AppLayout.explorer) {
       // It arranges itself for every size and device, and has keys of its own:
       // Backspace, for one, goes back there.
-      return const ExplorerMessages(
-        child: Scaffold(body: SafeArea(child: ExplorerShell())),
+      // Its tabs stand in the title bar where that is ours to draw.
+      final bar = ref.watch(titleBarProvider.select((b) => b.shown));
+      return ExplorerMessages(
+        child: Scaffold(
+          body: MediaQuery.removePadding(
+            context: context,
+            removeTop: bar,
+            child: const SafeArea(child: ExplorerShell()),
+          ),
+        ),
       );
     }
     // Phone-sized windows get the touch-first shell (bottom tabs, one pane).

@@ -604,6 +604,9 @@ the same files through the same engine, arranged like Windows Explorer:
 
 - **Tabs** run along the top of the window, one row for everything. A tab shows one folder, or two side
   by side with **View → Split view**. Drag tabs to reorder them; `Ctrl+Shift+T` brings back a closed one.
+  On Windows they stand in the title bar, and the empty part beside them moves the window. **Settings →
+  Appearance → Use the Windows title bar** puts them below an ordinary one. In a narrow or very low
+  window, and with a Windows contrast theme, the title bar is always the ordinary one.
 - **The address row** has back, forward, up, refresh, the path and the search box. Above the top folder
   of a remote is **This PC**, a page with your folders, disks and remotes, and it is a step like any
   other: Back returns from it. While a folder loads, refresh becomes a stop button.

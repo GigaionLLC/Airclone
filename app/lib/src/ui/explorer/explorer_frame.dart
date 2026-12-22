@@ -21,6 +21,7 @@ import 'explorer_style.dart';
 import 'explorer_tabs.dart';
 import 'explorer_tabs_button.dart';
 import 'explorer_this_pc.dart';
+import 'explorer_title_bar.dart';
 
 /// The bars around the main area of the wide and medium forms: tabs, address and
 /// commands above [child] and the status bar below it. In a short window they
@@ -70,10 +71,12 @@ class ExplorerFrame extends ConsumerWidget {
             ),
           )
         else ...[
-          ExplorerRegion(
-            child: ExplorerTabStrip(
-              onMenu: (id, at) =>
-                  showExplorerTabMenu(context, ref, tabId: id, at: at),
+          ExplorerTitleBar(
+            child: ExplorerRegion(
+              child: ExplorerTabStrip(
+                onMenu: (id, at) =>
+                    showExplorerTabMenu(context, ref, tabId: id, at: at),
+              ),
             ),
           ),
           ExplorerRegion(child: address),
