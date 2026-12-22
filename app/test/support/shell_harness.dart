@@ -17,6 +17,7 @@ import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/local_locations.dart';
 import 'package:airclone/src/state/mount_policy.dart';
+import 'package:airclone/src/state/pane_layout.dart';
 import 'package:airclone/src/state/remotes_provider.dart';
 import 'package:airclone/src/state/serve_policy.dart';
 import 'package:airclone/src/state/windows_task_scheduler.dart';

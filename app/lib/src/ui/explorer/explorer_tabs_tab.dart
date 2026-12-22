@@ -1,0 +1,291 @@
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+
+import '../../state/browser_controller.dart' show PaneKind;
+import '../../state/window_tabs.dart';
+import '../theme/motion.dart';
+import '../theme/tokens.dart';
+import 'explorer_nav_row_button.dart';
+import 'explorer_style.dart';
+
+/// How far the current tab's foot curves out on each side.
+const double explorerTabFlare = 6;
+
+/// Bare strip above a tab. It belongs to the tab, so in a maximized window the
+/// very edge of the screen still hits one.
+const double explorerTabTop = 8;
+
+/// One tab of the strip.
+class ExplorerTabChip extends StatefulWidget {
+  const ExplorerTabChip({
+    super.key,
+    required this.tab,
+    required this.width,
+    required this.current,
+    required this.closable,
+    required this.hovered,
+    required this.lifted,
+    required this.separator,
+    required this.onSelect,
+    required this.onClose,
+    required this.onMenu,
+    required this.onHover,
+    required this.onDragStart,
+    required this.onDragUpdate,
+    required this.onDragEnd,
+  });
+
+  final WindowTab tab;
+  final double width;
+  final bool current;
+  final bool closable;
+  final bool hovered;
+
+  /// Being dragged along the strip.
+  final bool lifted;
+
+  /// The line after this tab.
+  final bool separator;
+  final VoidCallback onSelect;
+  final VoidCallback onClose;
+  final ValueChanged<Offset>? onMenu;
+  final ValueChanged<bool> onHover;
+  final GestureDragStartCallback onDragStart;
+  final GestureDragUpdateCallback onDragUpdate;
+  final VoidCallback onDragEnd;
+
+  @override
+  State<ExplorerTabChip> createState() => _ExplorerTabChipState();
+}
+
+class _ExplorerTabChipState extends State<ExplorerTabChip> {
+  bool _focused = false;
+
+  Widget _icon(ExplorerStyle s) {
+    final tab = widget.tab;
+    if (tab.loading) {
+      return SizedBox.square(
+        dimension: 14,
+        child: CircularProgressIndicator(strokeWidth: 2, color: s.c.primary),
+      );
+    }
+    Widget icon(IconData data, Color color) =>
+        Icon(data, size: 16, color: color);
+    if (tab.kind == PaneKind.console) {
+      return icon(FluentIcons.window_console_20_regular, s.c.text);
+    }
+    if (tab.error != null) {
+      return icon(FluentIcons.error_circle_20_regular, s.c.error);
+    }
+    final side = tab.sides[tab.side];
+    if (side.isHome) return icon(FluentIcons.home_20_regular, s.c.primary);
+    // The top level of a remote is "name:" and of a disk ends in "/".
+    if (side.location == '${side.label}:') {
+      return icon(FluentIcons.cloud_20_filled, s.c.info);
+    }
+    return side.location.endsWith('/')
+        ? icon(FluentIcons.hard_drive_20_regular, s.c.textMuted)
+        : icon(FluentIcons.folder_20_filled, s.folder);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = ExplorerStyle.of(context);
+    final tab = widget.tab;
+    final current = widget.current;
+    final showClose =
+        widget.closable &&
+        (current || ((widget.hovered || _focused) && widget.width >= 120));
+
+    final body = Listener(
+      // On press, as people expect of tabs, rather than on release.
+      onPointerDown: (e) {
+        if (e.buttons == kPrimaryButton) widget.onSelect();
+      },
+      child: FocusableActionDetector(
+        mouseCursor: SystemMouseCursors.basic,
+        onShowFocusHighlight: (on) => setState(() => _focused = on),
+        actions: {
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) => widget.onSelect(),
+          ),
+        },
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          dragStartBehavior: DragStartBehavior.down,
+          onHorizontalDragStart: widget.onDragStart,
+          onHorizontalDragUpdate: widget.onDragUpdate,
+          onHorizontalDragEnd: (_) => widget.onDragEnd(),
+          onHorizontalDragCancel: widget.onDragEnd,
+          child: Padding(
+            padding: EdgeInsets.only(
+              left: 10,
+              top: explorerTabTop,
+              right: showClose ? 32 : 10,
+            ),
+            child: Row(
+              children: [
+                SizedBox.square(dimension: 16, child: Center(child: _icon(s))),
+                const SizedBox(width: Space.x2),
+                Expanded(
+                  child: Text(
+                    tab.label,
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.fade,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: current || widget.hovered
+                          ? s.c.text
+                          : s.c.textMuted,
+                    ),
+                  ),
+                ),
+                if (tab.split)
+                  Padding(
+                    padding: const EdgeInsets.only(left: Space.x1),
+                    child: Icon(
+                      FluentIcons.layout_column_two_20_regular,
+                      size: 14,
+                      color: s.c.textMuted,
+                      semanticLabel: 'Two panes',
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    return MouseRegion(
+      onEnter: (_) => widget.onHover(true),
+      onExit: (_) => widget.onHover(false),
+      child: GestureDetector(
+        onTertiaryTapUp: widget.closable ? (_) => widget.onClose() : null,
+        onSecondaryTapUp: widget.onMenu == null
+            ? null
+            : (d) => widget.onMenu!(d.globalPosition),
+        child: Semantics(
+          selected: current,
+          button: true,
+          child: TweenAnimationBuilder<double>(
+            duration: motionDuration(context, const Duration(milliseconds: 83)),
+            tween: Tween(end: widget.hovered ? .05 : 0),
+            builder: (context, hover, child) => CustomPaint(
+              painter: _TabPainter(
+                color: current ? s.chrome : s.c.text.withValues(alpha: hover),
+                joined: current,
+                lifted: widget.lifted,
+                ring: _focused ? s.c.text : null,
+                separator: widget.separator ? s.c.borderStrong : null,
+              ),
+              child: child,
+            ),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Tooltip(
+                  message: [
+                    for (final side in tab.sides) side.location,
+                    if (tab.error != null) 'This folder could not be listed',
+                  ].join('\n'),
+                  waitDuration: const Duration(milliseconds: 700),
+                  child: body,
+                ),
+                if (showClose)
+                  Positioned(
+                    right: 6,
+                    top: explorerTabTop + 4,
+                    child: ExplorerChromeButton(
+                      icon: FluentIcons.dismiss_12_regular,
+                      tooltip: 'Close tab (Ctrl+W)',
+                      width: 24,
+                      height: 24,
+                      iconSize: 12,
+                      onPressed: widget.onClose,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TabPainter extends CustomPainter {
+  const _TabPainter({
+    required this.color,
+    required this.joined,
+    required this.lifted,
+    required this.ring,
+    required this.separator,
+  });
+
+  final Color color;
+
+  /// Curves out into the row below.
+  final bool joined;
+  final bool lifted;
+
+  /// Has the keyboard.
+  final Color? ring;
+  final Color? separator;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height - explorerTabTop;
+    canvas.translate(0, explorerTabTop);
+    const r = Radius.circular(Radii.md);
+    const f = explorerTabFlare;
+    const foot = Radius.circular(f);
+    final Path shape;
+    if (joined) {
+      shape = Path()
+        ..moveTo(-f, h)
+        ..arcToPoint(Offset(0, h - f), radius: foot, clockwise: false)
+        ..lineTo(0, Radii.md)
+        ..arcToPoint(const Offset(Radii.md, 0), radius: r)
+        ..lineTo(w - Radii.md, 0)
+        ..arcToPoint(Offset(w, Radii.md), radius: r)
+        ..lineTo(w, h - f)
+        ..arcToPoint(Offset(w + f, h), radius: foot, clockwise: false)
+        ..close();
+    } else {
+      // Clear of its neighbours, so hover never touches the current tab.
+      shape = Path()
+        ..addRRect(
+          RRect.fromLTRBR(2, 0, w - 2, h - 4, const Radius.circular(6)),
+        );
+    }
+    if (lifted) canvas.drawShadow(shape, Colors.black, 4, false);
+    canvas.drawPath(shape, Paint()..color = color);
+    if (ring case final ring?) {
+      canvas.drawRRect(
+        RRect.fromLTRBR(3, 2, w - 3, h - 5, const Radius.circular(6)),
+        Paint()
+          ..color = ring
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2,
+      );
+    }
+    if (separator case final line?) {
+      canvas.drawRect(
+        Rect.fromLTWH(w - .5, 7, 1, h - 16),
+        Paint()..color = line,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_TabPainter old) =>
+      old.color != color ||
+      old.joined != joined ||
+      old.lifted != lifted ||
+      old.ring != ring ||
+      old.separator != separator;
+}

@@ -35,6 +35,9 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
 
+  # Microsoft's Fluent icons (MIT), for the Explorer layout.
+  fluentui_system_icons: 1.1.273
+
   # State management (server-state cache + client-state stores).
   flutter_riverpod: ^2.6.1
   # The rclone engine layer: the RcloneClient seam, the spawned-rcd and

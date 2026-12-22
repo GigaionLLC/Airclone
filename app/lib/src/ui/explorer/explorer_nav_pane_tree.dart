@@ -1,0 +1,484 @@
+import 'dart:async';
+
+import 'package:airclone_rc/airclone_rc.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../rclone/models/job.dart';
+import '../../rclone/models/remote.dart';
+import '../../state/browser_controller.dart';
+import '../../state/engine_controller.dart';
+import '../../state/jobs_controller.dart';
+import '../../state/listing_error.dart';
+import '../../state/name_order.dart';
+import '../../state/remotes_provider.dart';
+import 'explorer_nav_pane_place.dart';
+
+/// What is unfolded in the navigation pane, and the folders known so far.
+@immutable
+class ExplorerNavTree {
+  const ExplorerNavTree({
+    this.open = const {pcHead, cloudHead},
+    this.folders = const {},
+    this.loading = const {},
+    this.failed = const {},
+  });
+
+  static const pcHead = 'head:pc';
+  static const cloudHead = 'head:cloud';
+
+  /// Ids of unfolded rows. The same folder can be on two rows (a pin, and the
+  /// disk it is on), which fold separately.
+  final Set<String> open;
+
+  /// The names of the folders in a folder, by [explorerAddress].
+  final Map<String, List<String>> folders;
+
+  /// Being listed, or waiting for its turn.
+  final Set<String> loading;
+
+  /// Could not be listed, and why.
+  final Map<String, String> failed;
+
+  ExplorerNavTree copyWith({
+    Set<String>? open,
+    Map<String, List<String>>? folders,
+    Set<String>? loading,
+    Map<String, String>? failed,
+  }) => ExplorerNavTree(
+    open: open ?? this.open,
+    folders: folders ?? this.folders,
+    loading: loading ?? this.loading,
+    failed: failed ?? this.failed,
+  );
+}
+
+/// Lists folders for the navigation pane, and only those somebody unfolds.
+///
+/// A remote is asked for one folder at a time. Folding a row again takes it out
+/// of the queue; the engine has no way to stop a listing it has started, so
+/// that answer is kept for next time instead. What is known stays until the
+/// folder is seen to have changed, by a pane that lists it or by [folderChanged].
+class ExplorerNavTreeController extends Notifier<ExplorerNavTree> {
+  /// A listing that never answers must not block its remote for good.
+  static const patience = Duration(seconds: 60);
+
+  final _queues = <String, List<_Ask>>{};
+  final _busy = <String, _Ask>{};
+
+  /// Folders that running transfers write to.
+  final _coming = <(Remote, String)>{};
+
+  @override
+  ExplorerNavTree build() {
+    ref.onDispose(() {
+      _queues.clear();
+      _busy.clear();
+    });
+    ref.listen(browserAProvider, _paneChanged);
+    ref.listen(browserBProvider, _paneChanged);
+    ref.listen(jobsControllerProvider, _jobsChanged);
+    ref.listen(
+      engineControllerProvider.select((e) => e.client),
+      (_, _) => _engineChanged(),
+    );
+    ref.listen(remotesProvider, (_, next) {
+      if (next.hasValue && !next.isLoading) _remotesChanged(next.requireValue);
+    });
+    return const ExplorerNavTree();
+  }
+
+  // ── folding ────────────────────────────────────────────────────────────────
+
+  /// Unfold row [id]. A row for a folder ([place]) is listed when it has to be.
+  void expand(String id, [ExplorerPlace? place]) {
+    state = state.copyWith(open: {...state.open, id});
+    if (place != null && !state.folders.containsKey(place.address)) {
+      _ask(place.remote, place.path);
+    }
+  }
+
+  void collapse(String id, [ExplorerPlace? place]) {
+    state = state.copyWith(open: {...state.open}..remove(id));
+    if (place == null) return;
+    final address = place.address;
+    // Another row may still be waiting for the same folder.
+    if (state.open.any((o) => o.endsWith('|$address'))) return;
+    _drop((a) => a.address == address);
+  }
+
+  /// Try a folder again that could not be listed.
+  void retry(ExplorerPlace place) => _ask(place.remote, place.path);
+
+  /// Stop asking for anything that has not been asked for yet, and fold those
+  /// rows. For when the pane is hidden.
+  void cancelWaiting() {
+    final waiting = {
+      for (final q in _queues.values)
+        for (final a in q) a.address,
+    };
+    if (waiting.isEmpty) return;
+    _drop((_) => true);
+    state = state.copyWith(
+      open: {
+        for (final id in state.open)
+          if (!waiting.any((a) => id.endsWith('|$a'))) id,
+      },
+    );
+  }
+
+  // ── changes ────────────────────────────────────────────────────────────────
+
+  /// Something was added, renamed or removed in [path]. A folder that is on
+  /// screen is listed again; the old names stay until the answer is there.
+  void folderChanged(Remote remote, String path) {
+    final address = explorerAddress(remote, path);
+    if (!state.folders.containsKey(address)) return;
+    if (state.open.any((o) => o.endsWith('|$address'))) {
+      _ask(remote, path);
+    } else {
+      state = state.copyWith(folders: {...state.folders}..remove(address));
+    }
+  }
+
+  /// Transfers into [path] have started: look again when they are done.
+  void changesComing(Remote remote, String path) => _coming.add((remote, path));
+
+  void _jobsChanged(List<Job>? before, List<Job> now) {
+    if (_coming.isEmpty) return;
+    final was = {for (final j in before ?? const <Job>[]) j.id: j.status};
+    bool going(JobStatus? s) => s == JobStatus.running || s == JobStatus.queued;
+    if (!now.any((j) => !going(j.status) && going(was[j.id]))) return;
+    final places = _coming.toList();
+    if (!now.any((j) => going(j.status))) _coming.clear();
+    for (final (remote, path) in places) {
+      folderChanged(remote, path);
+    }
+  }
+
+  /// A pane that lists a folder answers for this one too.
+  void _paneChanged(BrowserState? before, BrowserState now) {
+    final remote = now.remote;
+    if (remote == null || now.loading) return;
+    final error = now.error;
+    if (error != null) {
+      if (before?.error != error && looksLikeMissingFolder(error)) {
+        _gone(explorerAddress(remote, now.path));
+      }
+      return;
+    }
+    if (identical(before?.entries, now.entries)) return;
+    // A tab that has not been listed yet looks empty too.
+    final here = before?.remote == remote && before?.path == now.path;
+    if (now.entries.isEmpty &&
+        !(here && (before!.loading || before.entries.isNotEmpty))) {
+      return;
+    }
+    _keep(explorerAddress(remote, now.path), now.entries);
+  }
+
+  void _engineChanged() {
+    _queues.clear();
+    _busy.clear();
+    state = state.copyWith(loading: const {}, failed: const {});
+  }
+
+  void _remotesChanged(List<Remote> remotes) {
+    final roots = {for (final r in remotes) explorerAddress(r, '')};
+    bool keep(String address) =>
+        !address.startsWith('@') ||
+        roots.any((r) => explorerIsWithin(address, r));
+    state = state.copyWith(
+      folders: {
+        for (final MapEntry(:key, :value) in state.folders.entries)
+          if (keep(key)) key: value,
+      },
+      // It may have been signed in to again.
+      failed: {
+        for (final MapEntry(:key, :value) in state.failed.entries)
+          if (!key.startsWith('@')) key: value,
+      },
+    );
+  }
+
+  void _gone(String address) {
+    if (!state.folders.keys.any((k) => explorerIsWithin(k, address))) return;
+    state = state.copyWith(
+      folders: {
+        for (final MapEntry(:key, :value) in state.folders.entries)
+          if (!explorerIsWithin(key, address)) key: value,
+      },
+    );
+  }
+
+  // ── listing ────────────────────────────────────────────────────────────────
+
+  void _ask(Remote remote, String path) {
+    final ask = _Ask(remote, path);
+    if (state.loading.contains(ask.address)) return;
+    state = state.copyWith(
+      loading: {...state.loading, ask.address},
+      failed: {...state.failed}..remove(ask.address),
+    );
+    (_queues[remote.fs] ??= []).add(ask);
+    _next(remote.fs);
+  }
+
+  void _drop(bool Function(_Ask) which) {
+    final gone = <String>{};
+    for (final q in _queues.values) {
+      q.removeWhere((a) {
+        if (!which(a)) return false;
+        gone.add(a.address);
+        return true;
+      });
+    }
+    if (gone.isEmpty) return;
+    state = state.copyWith(loading: state.loading.difference(gone));
+  }
+
+  Future<void> _next(String fs) async {
+    final queue = _queues[fs];
+    if (_busy.containsKey(fs) || queue == null || queue.isEmpty) return;
+    final ask = _busy[fs] = queue.removeAt(0);
+    List<RcloneFile>? found;
+    var problem = 'Engine not ready';
+    try {
+      final client = ref.read(engineControllerProvider).client;
+      if (client != null) {
+        found = await RcApi(client).operations
+            .list(
+              ask.remote.listFs,
+              ask.path,
+              opt: const {
+                'dirsOnly': true,
+                'noModTime': true,
+                'noMimeType': true,
+              },
+            )
+            .timeout(patience);
+      }
+    } catch (e) {
+      problem = '$e';
+    }
+    // The engine was replaced meanwhile, or the app is closing.
+    if (!identical(_busy[fs], ask)) return;
+    _busy.remove(fs);
+    state = state.copyWith(
+      loading: {...state.loading}..remove(ask.address),
+      failed: found != null ? null : {...state.failed, ask.address: problem},
+    );
+    if (found != null) _keep(ask.address, found);
+    unawaited(_next(fs));
+  }
+
+  void _keep(String address, List<RcloneFile> entries) {
+    final names = sortedByName([
+      for (final e in entries)
+        if (e.isDir) e.name,
+    ], (n) => n);
+    if (listEquals(names, state.folders[address]) &&
+        !state.failed.containsKey(address)) {
+      return;
+    }
+    state = state.copyWith(
+      folders: {...state.folders, address: names},
+      failed: {...state.failed}..remove(address),
+    );
+  }
+}
+
+class _Ask {
+  _Ask(this.remote, this.path) : address = explorerAddress(remote, path);
+  final Remote remote;
+  final String path;
+  final String address;
+}
+
+/// Lives as long as the app, so hiding the pane folds nothing.
+final explorerNavTreeProvider =
+    NotifierProvider<ExplorerNavTreeController, ExplorerNavTree>(
+      ExplorerNavTreeController.new,
+    );
+
+// ── rows ─────────────────────────────────────────────────────────────────────
+
+enum ExplorerNavKind { thisPc, cloud, place, problem, addRemote, divider }
+
+/// One line of the navigation pane. The tree is a flat list; [depth] is data.
+@immutable
+class ExplorerNavItem {
+  const ExplorerNavItem({
+    required this.kind,
+    required this.id,
+    this.label = '',
+    this.depth = 0,
+    this.place,
+    this.detail,
+    this.canExpand = false,
+    this.expanded = false,
+    this.loading = false,
+  });
+
+  final ExplorerNavKind kind;
+  final String id;
+  final String label;
+  final int depth;
+
+  /// The folder a click opens; for a problem, the one that failed. Null for a
+  /// heading, and for a problem with the list of remotes itself.
+  final ExplorerPlace? place;
+
+  /// The whole error, for a tooltip.
+  final String? detail;
+  final bool canExpand;
+  final bool expanded;
+  final bool loading;
+
+  bool get isDivider => kind == ExplorerNavKind.divider;
+}
+
+/// The rows on screen, top to bottom.
+List<ExplorerNavItem> explorerNavItems({
+  required ExplorerNavTree tree,
+  required List<ExplorerPlace> pins,
+  required List<ExplorerPlace> drives,
+  required AsyncValue<List<ExplorerPlace>> remotes,
+}) {
+  final rows = <ExplorerNavItem>[];
+
+  void add(String under, ExplorerPlace place, int depth) {
+    final address = place.address;
+    final id = '$under|$address';
+    final names = tree.folders[address];
+    final failed = tree.failed[address];
+    final waiting = tree.loading.contains(address);
+    // Until it is listed a folder may have others in it.
+    final canExpand = names == null || names.isNotEmpty;
+    final open = canExpand && tree.open.contains(id);
+    final expanded = open && (names != null || (failed != null && !waiting));
+    rows.add(
+      ExplorerNavItem(
+        kind: ExplorerNavKind.place,
+        id: id,
+        label: place.label,
+        depth: depth,
+        place: place,
+        canExpand: canExpand,
+        expanded: expanded,
+        // Known names stay on screen while they are checked again.
+        loading: open && waiting && names == null,
+      ),
+    );
+    if (!expanded) return;
+    if (names == null) {
+      rows.add(
+        ExplorerNavItem(
+          kind: ExplorerNavKind.problem,
+          id: '$id|!',
+          label: 'Could not load',
+          detail: failed,
+          depth: depth + 1,
+          place: place,
+        ),
+      );
+      return;
+    }
+    for (final name in names) {
+      add(under, place.child(name), depth + 1);
+    }
+  }
+
+  void divider(String id) =>
+      rows.add(ExplorerNavItem(kind: ExplorerNavKind.divider, id: id));
+
+  for (final p in pins) {
+    add('pin:${p.address}', p, 0);
+  }
+  if (pins.isNotEmpty) divider('divider:pc');
+
+  final pcOpen = tree.open.contains(ExplorerNavTree.pcHead);
+  rows.add(
+    ExplorerNavItem(
+      kind: ExplorerNavKind.thisPc,
+      id: ExplorerNavTree.pcHead,
+      label: 'This PC',
+      canExpand: drives.isNotEmpty,
+      expanded: pcOpen && drives.isNotEmpty,
+    ),
+  );
+  if (pcOpen) {
+    for (final d in drives) {
+      add('pc', d, 1);
+    }
+  }
+  divider('divider:cloud');
+
+  final cloudOpen = tree.open.contains(ExplorerNavTree.cloudHead);
+  final known = remotes.valueOrNull;
+  rows.add(
+    ExplorerNavItem(
+      kind: ExplorerNavKind.cloud,
+      id: ExplorerNavTree.cloudHead,
+      label: 'Cloud',
+      canExpand: true,
+      expanded: cloudOpen,
+      loading: known == null && remotes.isLoading,
+    ),
+  );
+  if (!cloudOpen) return rows;
+  if (remotes.hasError && !remotes.isLoading) {
+    rows.add(
+      ExplorerNavItem(
+        kind: ExplorerNavKind.problem,
+        id: 'cloud|!',
+        label: 'Could not load',
+        detail: '${remotes.error}',
+        depth: 1,
+      ),
+    );
+  }
+  for (final r in known ?? const <ExplorerPlace>[]) {
+    add('cloud', r, 1);
+  }
+  rows.add(
+    const ExplorerNavItem(
+      kind: ExplorerNavKind.addRemote,
+      id: 'cloud|+',
+      label: 'Add a remote',
+      depth: 1,
+    ),
+  );
+  return rows;
+}
+
+/// The row for [path] on [remote] (This PC when null), or the closest folder
+/// above it that is on screen. A folder on two rows is current on the one it was
+/// opened from.
+int explorerNavCurrent(
+  List<ExplorerNavItem> items,
+  Remote? remote,
+  String path,
+) {
+  int row(String id) => items.indexWhere((e) => e.id == id);
+  if (remote == null) return row(ExplorerNavTree.pcHead);
+  final at = explorerAddress(remote, path);
+  var best = -1;
+  var length = -1;
+  for (var i = 0; i < items.length; i++) {
+    final place = items[i].place;
+    if (place == null || items[i].kind != ExplorerNavKind.place) continue;
+    final address = place.address;
+    if (address.length < length || !explorerIsWithin(at, address)) continue;
+    final better =
+        address.length > length ||
+        (place.remote == remote && items[best].place!.remote != remote);
+    if (!better) continue;
+    best = i;
+    length = address.length;
+  }
+  if (best >= 0) return best;
+  return row(
+    remote.isLocal ? ExplorerNavTree.pcHead : ExplorerNavTree.cloudHead,
+  );
+}
