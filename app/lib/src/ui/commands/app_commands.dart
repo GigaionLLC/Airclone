@@ -369,9 +369,15 @@ abstract final class AppCommands {
     label: (_) => 'Open in other pane',
     icon: (_) => Icons.splitscreen_outlined,
     applies: (s) => s.place != null || _onlyFolders(s),
-    blocked: (s) => s.folders.length > 1 ? 'Select one folder' : null,
-    run: (s) =>
-        openInOtherPane(s.ref, s.pane, s.folder!.remote, s.folder!.path),
+    blocked: (s) {
+      if (s.folders.length > 1) return 'Select one folder';
+      return s.split ? null : splitView.blocked(s);
+    },
+    run: (s) {
+      // Without a split the other pane is not on screen.
+      if (!s.split) s.ref.read(singlePaneProvider.notifier).state = false;
+      return openInOtherPane(s.ref, s.pane, s.folder!.remote, s.folder!.path);
+    },
   );
 
   static final showInFolder = AppCommand(
@@ -1323,8 +1329,11 @@ String? _pasteBlocked(CommandScope s, FolderRef to) {
 /// Where the selection can go: any folder, the other pane, then pins, places on
 /// this computer and remotes.
 List<List<AppCommand>> _destinations(CommandScope s, {required bool move}) {
+  final from = s.remote;
+  // A menu may build its submenus before it asks whether they are blocked.
+  if (from == null) return const [];
   final verb = move ? 'moveTo' : 'copyTo';
-  final seen = <(Remote, String)>{(s.remote!, s.state.path)};
+  final seen = <(Remote, String)>{(from, s.state.path)};
   AppCommand? to(String label, IconData icon, Remote remote, String path) {
     if (!seen.add((remote, path))) return null;
     return AppCommand(
