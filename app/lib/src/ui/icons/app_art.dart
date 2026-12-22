@@ -19,7 +19,7 @@ enum Art {
   sheet(Color(0xFF1F8A52)),
   image(Color(0xFF3B86C8)),
   video(Color(0xFF55509E)),
-  audio(Color(0xFFD0517F)),
+  audio(Color(0xFFDD7538)),
   archive(Color(0xFFC79A52)),
   code(Color(0xFF6A5BD0)),
   app(Color(0xFF3B86C8)),
@@ -70,8 +70,9 @@ class AppArt extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // The boundary keeps hover and selection repaints from redrawing it.
-    final picture = RepaintBoundary(
+    final ratio = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1;
+    final picture = PixelSnap(
+      pixelRatio: ratio,
       child: CustomPaint(
         size: Size.square(size),
         painter: ArtPainter(
@@ -80,7 +81,7 @@ class AppArt extends StatelessWidget {
           tint: tint,
           mark: mark,
           fontFamily: DefaultTextStyle.of(context).style.fontFamily,
-          pixelRatio: MediaQuery.maybeDevicePixelRatioOf(context) ?? 1,
+          pixelRatio: ratio,
         ),
       ),
     );
@@ -407,7 +408,7 @@ class _Pen {
   }
 
   /// A sheet with its corner folded over.
-  void _page() {
+  void _page([Color paper = _paper]) {
     final hair = math.max(1.0, (k * .7).roundToDouble()), h = hair / 2;
     final (l, t, r, b) = (_at(10), _at(3), _at(38), _at(45));
     final (fx, fy) = (_at(28), t + r - _at(28));
@@ -435,7 +436,7 @@ class _Pen {
       ..style = PaintingStyle.stroke
       ..strokeWidth = hair
       ..strokeJoin = StrokeJoin.round;
-    c.drawPath(page, _paint(_paper, page.getBounds(), plain: true));
+    c.drawPath(page, _paint(paper, page.getBounds(), plain: true));
     c.drawPath(fold, Paint()..color = const Color(0xFFDDE3E9));
     c.drawPath(page, edge);
     c.drawPath(fold, edge);
@@ -511,7 +512,8 @@ class _Pen {
   }
 
   void _unknown() {
-    _page();
+    // Greyer than a page of code, which is as small a sign on as white a page.
+    _page(const Color(0xFFE4E8EC));
     final w = math.max(1.2, 3 * k);
     final p = Paint()
       ..color = tint
@@ -583,11 +585,17 @@ class _Pen {
   void _audio() {
     rect(5, 5, 43, 43, tint, radius: 5.5);
     shine(5, 5, 43, 43, 5.5);
-    oval(12, 29.5, 21, 36.5, _paper);
-    oval(26, 26.5, 35, 33.5, _paper);
-    rect(18, 15, 21, 33, _paper, plain: true);
-    rect(32, 12, 35, 30, _paper, plain: true);
-    shape(const [18, 15, 35, 11, 35, 17, 18, 21], _paper, plain: true);
+    // One note with a flag.
+    oval(13, 28, 25, 37, _paper);
+    rect(22, 11, 25, 32, _paper, plain: true);
+    shape(
+      const [
+        22, 11, 25, 11, 34, 19, 34, 26, 31, 26, 31, 22, 25, 18, 22, 18, //
+      ],
+      _paper,
+      radius: 1.5,
+      plain: true,
+    );
   }
 
   void _archive() {

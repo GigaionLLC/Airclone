@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 import 'glyph_geometry.dart';
@@ -24,8 +25,8 @@ class GlyphStyleScope extends InheritedWidget {
 /// One of our own icons. Size and color come from the [IconTheme] unless given,
 /// and the [style] from the nearest [GlyphStyleScope].
 ///
-/// It is sharpest when it sits on whole pixels, as it does in most rows and
-/// buttons: the lines are fitted to the pixels of its own square.
+/// Its lines are fitted to the pixels of its own square, and [PixelSnap] puts
+/// that square on whole pixels.
 class AppGlyph extends StatelessWidget {
   const AppGlyph(
     this.glyph, {
@@ -58,24 +59,70 @@ class AppGlyph extends StatelessWidget {
     var main = color ?? theme.color ?? const Color(0xFF000000);
     final fade = theme.opacity ?? 1;
     if (fade != 1) main = main.withValues(alpha: main.a * fade);
-    final icon = CustomPaint(
+    final ratio = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1;
+    Widget icon = CustomPaint(
       size: Size.square(extent),
       painter: GlyphPainter(
         glyph,
         color: main,
         accent: contrast ? null : accent,
         style: style ?? GlyphStyleScope.of(context),
-        pixelRatio: MediaQuery.maybeDevicePixelRatioOf(context) ?? 1,
+        pixelRatio: ratio,
         flip:
             glyph.mirrors &&
             Directionality.maybeOf(context) == TextDirection.rtl,
         bold: contrast,
       ),
     );
+    icon = PixelSnap(pixelRatio: ratio, child: icon);
     final label = semanticLabel;
     return label == null
         ? ExcludeSemantics(child: icon)
         : Semantics(label: label, image: true, child: icon);
+  }
+}
+
+/// Paints [child] moved by less than a pixel, so that it starts on a whole one.
+/// At 125% or 150% most places on screen do not, and every fitted line would
+/// be spread over two pixels again.
+///
+/// The place is the one at the time of painting: while something scrolls or
+/// slides by parts of a pixel it is softer until it is painted again.
+class PixelSnap extends SingleChildRenderObjectWidget {
+  const PixelSnap({super.key, required this.pixelRatio, super.child});
+
+  final double pixelRatio;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderPixelSnap(pixelRatio);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) =>
+      (renderObject as _RenderPixelSnap).pixelRatio = pixelRatio;
+}
+
+class _RenderPixelSnap extends RenderProxyBox {
+  _RenderPixelSnap(this._pixelRatio);
+
+  double _pixelRatio;
+  set pixelRatio(double value) {
+    if (value == _pixelRatio) return;
+    _pixelRatio = value;
+    markNeedsPaint();
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final place = MatrixUtils.getAsTranslation(getTransformTo(null));
+    // Turned or scaled, there are no pixels to line up with.
+    if (place == null) return super.paint(context, offset);
+    double off(double v) {
+      final at = v * _pixelRatio;
+      return ((at + 1e-3).roundToDouble() - at) / _pixelRatio;
+    }
+
+    super.paint(context, offset + Offset(off(place.dx), off(place.dy)));
   }
 }
 
@@ -137,17 +184,20 @@ class GlyphPainter extends CustomPainter {
     final paths = pathsFor(glyph, style, px, flip: flip, bold: bold);
     final line = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = paths.width
       ..strokeCap = StrokeCap.round
       ..strokeJoin = style.join;
     final fill = Paint();
     canvas.save();
     canvas.scale(1 / pixelRatio);
-    if (paths.lines case final p?) canvas.drawPath(p, line..color = color);
+    line.color = color;
+    for (final (p, width) in paths.lines) {
+      canvas.drawPath(p, line..strokeWidth = width);
+    }
     if (paths.fills case final p?) canvas.drawPath(p, fill..color = color);
     final second = accent ?? color;
-    if (paths.accentLines case final p?) {
-      canvas.drawPath(p, line..color = second);
+    line.color = second;
+    for (final (p, width) in paths.accentLines) {
+      canvas.drawPath(p, line..strokeWidth = width);
     }
     if (paths.accentFills case final p?) {
       canvas.drawPath(p, fill..color = second);

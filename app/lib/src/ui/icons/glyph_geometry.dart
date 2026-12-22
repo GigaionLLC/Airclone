@@ -36,6 +36,10 @@ sealed class Mark {
   /// glyph is as big as the one it belongs to.
   final bool fill;
 
+  /// Runs across the pixels rather than along them. Such a line spreads over
+  /// two pixels and looks paler than a straight one, so it is drawn heavier.
+  bool get _across => true;
+
   void _stems(_Fit fit);
   void _draw(Path to, _Fit fit);
 
@@ -59,6 +63,9 @@ class Box extends Mark {
   ]) : super(fill: fill);
 
   final double left, top, right, bottom, radius;
+
+  @override
+  bool get _across => false;
 
   @override
   void _stems(_Fit fit) {
@@ -194,6 +201,17 @@ class Line extends Mark {
 
   /// Corners as round as they can be, in every style.
   final bool round;
+
+  @override
+  bool get _across {
+    final n = points.length;
+    for (var i = 0; i < n - (closed ? 0 : 2); i += 2) {
+      final dx = (points[i] - points[(i + 2) % n]).abs();
+      final dy = (points[i + 1] - points[(i + 3) % n]).abs();
+      if (dx > .01 && dy > .01 && (dx - dy).abs() > .01) return true;
+    }
+    return false;
+  }
 
   @override
   void _stems(_Fit fit) {
@@ -363,16 +381,15 @@ void addPolyline(
 /// A glyph made ready for one size and style, in device pixels.
 class GlyphPaths {
   const GlyphPaths._(
-    this.width,
     this.lines,
     this.fills,
     this.accentLines,
     this.accentFills,
   );
 
-  /// Line width in device pixels.
-  final double width;
-  final Path? lines, fills, accentLines, accentFills;
+  /// What to stroke, each with its width in device pixels.
+  final List<(Path, double)> lines, accentLines;
+  final Path? fills, accentFills;
 
   /// Fits [marks] and [accent] into [px] by [px] device pixels. [cut] takes the
   /// lines under it away, which makes room for a badge; [holes] are left open in
@@ -395,15 +412,14 @@ class GlyphPaths {
       ..x.settle()
       ..y.settle();
 
-    Path? draw(List<Mark> from, bool fill, {Path? hole, List<Mark>? open}) {
-      final some = from.where((m) => m.fill == fill);
+    Path? draw(Iterable<Mark> some, {Path? hole, List<Mark> open = const []}) {
       if (some.isEmpty) return null;
       var path = Path()..fillType = PathFillType.evenOdd;
       for (final m in some) {
         m._draw(path, fit);
       }
       if (hole != null) path = _without(path, hole);
-      for (final m in open ?? const <Mark>[]) {
+      for (final m in open) {
         for (final part in m._solid(fit)) {
           path = Path.combine(PathOperation.difference, path, part);
         }
@@ -420,6 +436,13 @@ class GlyphPaths {
           : path;
     }
 
+    List<(Path, double)> strokes(List<Mark> from, [Path? hole]) => [
+      for (final across in const [false, true])
+        if (draw(from.where((m) => !m.fill && m._across == across), hole: hole)
+            case final path?)
+          (path, across ? fit.across : fit.width),
+    ];
+
     Path? hole;
     if (cut.isNotEmpty) {
       hole = Path();
@@ -428,11 +451,10 @@ class GlyphPaths {
       }
     }
     return GlyphPaths._(
-      fit.width,
-      draw(marks, false, hole: hole),
-      draw(marks, true, open: holes),
-      draw(accent, false),
-      draw(accent, true),
+      strokes(marks, hole),
+      draw(marks.where((m) => m.fill), open: holes),
+      strokes(accent),
+      draw(accent.where((m) => m.fill)),
     );
   }
 
@@ -466,8 +488,13 @@ class GlyphPaths {
 class _Fit {
   _Fit(int px, this.style, bool bold) : k = px / 24 {
     final w = math.max(1.0, style.weight * (bold ? 1.3 : 1) * k);
-    // A line a hair wider than whole pixels only looks blurred.
-    width = (w - w.round()).abs() < .18 ? w.roundToDouble() : w;
+    // What a thin line has beyond whole pixels is a grey edge on both sides. It
+    // keeps some of it, to stay as heavy as it should be, but not all.
+    final whole = w.floor(), rest = w - whole;
+    width = (w - w.round()).abs() < .18
+        ? w.roundToDouble()
+        : whole + (whole == 1 && rest < .6 ? rest * .6 : rest);
+    across = px < 16 ? width : math.max(width, math.min(1.25, w * 1.2));
     // A line an odd number of pixels wide is sharp around the middle of one. What
     // it has beyond whole pixels then falls evenly on both sides.
     final off = (width + .25).floor().isOdd ? .5 : 0.0;
@@ -478,6 +505,10 @@ class _Fit {
   final double k;
   final GlyphStyle style;
   late final double width;
+
+  /// The width of lines that run across the pixels. Only thin ones need more,
+  /// and below 16 there is no room for it.
+  late final double across;
   late final _Axis x, y;
 
   double corner(double radius) => radius * style.corner * k;

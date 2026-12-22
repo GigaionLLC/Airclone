@@ -7,6 +7,7 @@ import 'package:airclone/src/ui/icons/app_art.dart';
 import 'package:airclone/src/ui/icons/app_glyph.dart';
 import 'package:airclone/src/ui/icons/command_glyphs.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Future<ByteData> _pixels(
@@ -191,6 +192,59 @@ void main() {
         );
       }
     });
+  });
+
+  testWidgets('an icon between two pixels is moved onto whole ones', (t) async {
+    for (final ratio in const [1.0, 1.25, 1.5, 2.0]) {
+      t.view.devicePixelRatio = ratio;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(
+        RepaintBoundary(
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: Align(
+              alignment: Alignment.topLeft,
+              // The second boundary is a row of a list, itself off the pixels.
+              child: Padding(
+                padding: const EdgeInsets.only(left: 3.3, top: 2.7),
+                child: RepaintBoundary(
+                  child: Padding(
+                    padding: const EdgeInsets.all(5.5),
+                    child: AppGlyph(
+                      Glyph.windowMaximize,
+                      size: 16 / ratio,
+                      color: const Color(0xFF000000),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final ink = <int>[];
+      const wide = 40;
+      await t.runAsync(() async {
+        final image =
+            await (t.renderObject(find.byType(RepaintBoundary).first)
+                    as RenderRepaintBoundary)
+                .toImage(pixelRatio: ratio);
+        final bytes = (await image.toByteData())!;
+        for (var y = 0; y < wide; y++) {
+          for (var x = 0; x < wide; x++) {
+            ink.add(bytes.getUint8((y * image.width + x) * 4 + 3));
+          }
+        }
+        image.dispose();
+      });
+      // Of 16 pixels, each side is one whole pixel; only the corners are soft.
+      expect(
+        ink.where((v) => v > 8 && v < 247).length,
+        lessThanOrEqualTo(12),
+        reason: 'at $ratio',
+      );
+      expect(ink.where((v) => v >= 247).length, greaterThan(24));
+    }
   });
 
   testWidgets('flipping mirrors the picture', (t) async {

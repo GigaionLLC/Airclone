@@ -8,7 +8,10 @@ description: "Our own icon set: how it is drawn, how to use it, and which glyph 
 # App glyphs and art
 
 One icon set of our own for every platform and layout, drawn in code. Nothing in it is copied or traced from another set,
-and it stays that way: draw a new shape from scratch, never from someone else's icon on screen.
+and it stays that way: draw a new shape from scratch, never from someone else's icon on screen. A sign everybody uses (a
+magnifier, a bin, three linked dots) is fine; the way one company draws it is not. So `link` is two hooked links rather than
+two halves with a bar, `rename` a file beside a text cursor rather than a cursor in a box, `sidebar` a filled pane rather than
+one with small lines, and the `audio` picture one white note on orange rather than two on pink.
 
 | Source | What it is |
 | :--- | :--- |
@@ -29,8 +32,10 @@ AppArt(Art.document, size: 48, mark: 'pdf', tint: ...)
 
 - `sharp` has thin lines and tight corners, for the Windows-style layout; `soft` is heavier and rounder, for the Mac-style one.
   Folders are yellow in the first and blue in the second.
-- Straight lines, circles and 45 degree slopes land on whole device pixels. That holds while the icon itself sits on a whole
-  pixel; an icon that is being scaled or slid is softer until it stops.
+- Straight lines, circles and 45 degree slopes land on whole device pixels. `PixelSnap`, inside both widgets, moves the icon
+  itself onto whole pixels, which it is often not at 125% or 150%. It does so when it paints, so an icon that is being
+  scaled, or scrolled by part of a pixel, is softer until it is painted again.
+- Thin curves and other slopes are drawn up to a fifth heavier than straight lines, or they look paler.
 - Glyphs that point somewhere turn around in a right-to-left language. Art does not.
 - A high-contrast theme gets heavier lines and no accent.
 
@@ -38,8 +43,10 @@ AppArt(Art.document, size: 48, mark: 'pdf', tint: ...)
 
 1. Keep to x and y from 3 to 21 (2.5 for wide things), and leave 3 between parallel lines, or they merge at 16.
 2. Draw diagonals at 45 degrees where possible: other slopes look lighter when small.
-3. Put what the command does in `accent`, the thing it does it to in the first list.
-4. Run `flutter test test/icon_sheets_test.dart` and look at `build/icon_sheets`, the `zoom_16` sheets first.
+3. Draw a cross as two lines through its middle point (three points each): that keeps it symmetric at every size.
+4. Put what the command does in `accent`, the thing it does it to in the first list.
+5. Run `flutter test test/icon_sheets_test.dart` and look at `build/icon_sheets`, the `zoom_16` sheets first. `zoom_25` and
+   `zoom_30` are a 20 icon at 125% and 150%.
    `test/app_glyph_test.dart` checks that every glyph draws, fits, is centered and differs from all others.
 
 ## Which glyph replaces which icon

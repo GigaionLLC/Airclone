@@ -147,7 +147,8 @@ void main() {
     await loadExplorerFonts();
     await t.runAsync(() async {
       const zoom = 5;
-      for (final size in const [16, 20, 24]) {
+      // 25 and 30 are what 20 becomes at 125% and 150%.
+      for (final size in const [16, 20, 24, 25, 30, 32]) {
         const columns = 14;
         final all = Glyph.values.length;
         final cellW = size * zoom + 12, cellH = 2 * size * zoom + 26;

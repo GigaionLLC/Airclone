@@ -20,7 +20,9 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
 `wiki/components/{app-glyphs,components-index}.md`, `wiki/core/04-directory-structure.md`, this changelog.
 **Database/API Changes:** None
 **Summary:** Line icons (`AppGlyph`) and colored pictures (`AppArt`) of our own, for every platform and layout, in a sharp and a
-soft style from the same drawings. Lines are fitted to device pixels, so they stay clear at 16. No screen uses them yet:
+soft style from the same drawings. Lines are fitted to device pixels, and the icon itself is moved onto whole ones, so they stay
+clear at 16 and at 125% and 150%. A second pass redrew 33 glyphs and 2 pictures that were unclear when small or too close to
+another set's drawing. No screen uses them yet:
 `wiki/components/app-glyphs.md` lists which glyph replaces which icon. Contact sheets go to `app/build/icon_sheets`.
 
 ## [2026-12-22] - No transfer replaces a file without asking
