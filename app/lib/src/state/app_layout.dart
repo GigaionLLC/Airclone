@@ -1,13 +1,13 @@
 /// The Layout setting: where the controls are and how they behave.
 ///
-/// Three separate choices make up the look of the app:
+/// Three things make up the look of the app:
 ///   * Layout (this file): which controls exist, where, and what they do;
 ///   * Skin (`skin.dart`): how they are painted;
 ///   * Theme: light or dark.
 ///
-/// A skin belongs to a layout: each layout lists the skins that suit it, and
-/// the chosen skin is remembered per layout. The chosen layout is remembered
-/// per [DeviceForm], so a foldable can keep one choice folded and another open.
+/// Users choose the first two as one: a row of `kLookRows` (`look_intro.dart`).
+/// They are stored apart. The skin is remembered per layout, and the layout per
+/// [DeviceForm], so a foldable can keep one choice folded and another open.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -72,7 +72,7 @@ enum AppLayout {
 
   final String label;
 
-  /// The skins that suit this layout, in the order a picker shows them.
+  /// The skins that suit this layout. Another one stored for it is ignored.
   final List<Skin> skins;
 
   /// Every [DeviceForm] is listed, even the unsupported ones, so that a new
@@ -105,18 +105,6 @@ enum AppLayout {
     return null;
   }
 }
-
-/// The layouts a picker may offer on [form].
-List<AppLayout> availableLayouts(
-  DeviceForm form, {
-  required bool showExperimental,
-}) => [
-  for (final layout in AppLayout.values)
-    if (layout.isAvailableOn(form, showExperimental: showExperimental)) layout,
-];
-
-/// The skins a picker may offer while [layout] is chosen.
-List<Skin> skinsFor(AppLayout layout) => layout.skins;
 
 /// Why [resolveLayout] answered what it did.
 enum LayoutReason {
@@ -282,9 +270,9 @@ final savedLayoutsProvider =
 /// The skin remembered for each layout, so switching layout and back restores
 /// it. Read one with [layoutSkinProvider].
 ///
-/// Airclone's is not in here: it stays with [skinProvider] and its `skin` key,
-/// which every existing install already has. One owner per key, so the two can
-/// never disagree about it.
+/// Airclone's is not in here: it stays with [savedSkinProvider] and its `skin`
+/// key, which every existing install already has. One owner per key, so the two
+/// can never disagree about it.
 class LayoutSkins extends Notifier<Map<AppLayout, Skin>> {
   static String _key(AppLayout layout) => 'skin_${layout.name}';
 
@@ -328,7 +316,7 @@ class LayoutSkins extends Notifier<Map<AppLayout, Skin>> {
   Future<void> set(AppLayout layout, Skin skin) async {
     if (!layout.skins.contains(skin)) return;
     if (layout == AppLayout.airclone) {
-      return ref.read(skinProvider.notifier).set(skin);
+      return ref.read(savedSkinProvider.notifier).set(skin);
     }
     _chosen.add(layout);
     state = {...state, layout: skin};
@@ -366,4 +354,15 @@ final chosenLayoutProvider = Provider<AppLayout>((ref) {
 /// The skin the app wears now: the one of the layout in use.
 final shownSkinProvider = Provider<Skin>(
   (ref) => ref.watch(layoutSkinProvider(ref.watch(chosenLayoutProvider))),
+);
+
+/// A layout and the skin it wears.
+typedef Look = ({AppLayout layout, Skin skin});
+
+/// The look the app has, whatever is being tried on.
+final currentLookProvider = Provider<Look>(
+  (ref) => (
+    layout: ref.watch(chosenLayoutProvider),
+    skin: ref.watch(shownSkinProvider),
+  ),
 );

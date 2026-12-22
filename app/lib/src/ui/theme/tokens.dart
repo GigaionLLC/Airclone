@@ -286,21 +286,14 @@ class AircloneColors {
       );
 }
 
-/// A visual "skin". New installs default to the skin matching the host OS
-/// ([Skin.forHost]) so the app reads like the file manager the user already
-/// knows; [Skin.airclone] is the opt-in brand look.
+/// How a layout is painted. Users choose it together with the layout, as one
+/// look (`kLookRows`). Until they have, it is the one of the host OS
+/// ([Skin.forHost]).
 enum Skin {
   airclone,
   windows,
   macos,
   gnome;
-
-  String get label => switch (this) {
-    Skin.airclone => 'Airclone',
-    Skin.windows => 'Windows Explorer',
-    Skin.macos => 'macOS Finder',
-    Skin.gnome => 'Linux (GNOME)',
-  };
 
   /// The skin that matches the host OS's native file manager. Android/iOS get
   /// the brand look (the phone shell has its own Material grammar anyway).

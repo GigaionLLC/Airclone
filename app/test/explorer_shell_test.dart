@@ -555,39 +555,70 @@ void main() {
       return shell;
     }
 
-    final picker = find.byType(DropdownButton<AppLayout>);
-    final skins = find.byType(DropdownButton<Skin>);
-    List<Skin?> offered(WidgetTester t) => [
-      for (final i in t.widget<DropdownButton<Skin>>(skins).items!) i.value,
+    final picker = find.byType(DropdownButton<Look>);
+    List<String> offered(WidgetTester t) => [
+      for (final i in t.widget<DropdownButton<Look>>(picker).items!)
+        (i.child as Text).data!,
     ];
+    const finished = ['macOS (Finder)', 'Linux (Nautilus)', 'Airclone'];
+    const experimental = 'Windows (Windows Explorer) - experimental';
 
-    _test('the switch brings the picker, which changes the layout', (t) async {
-      final shell = await pump(t, const {});
-      expect(picker, findsNothing);
-      expect(offered(t), Skin.values);
+    _test('one choice: the looks in their order, Windows with the switch', (
+      t,
+    ) async {
+      final shell = await pump(t, const {'skin': 'airclone'});
+      expect(offered(t), finished);
+      expect(find.text('Skin'), findsNothing);
       final row = find.ancestor(
         of: find.text('Show experimental layouts'),
         matching: find.byType(Row),
       );
       await t.tap(find.descendant(of: row, matching: find.byType(Switch)));
       await shell.settle();
-      expect(picker, findsOneWidget);
+      expect(offered(t), [experimental, ...finished]);
       await shell.click(picker);
-      await shell.choose('Explorer (experimental)');
+      await shell.choose(experimental);
       expect(shell.chosen, AppLayout.explorer);
       expect(find.byType(ExplorerShell), findsOneWidget);
-      expect(offered(t), [Skin.windows]);
       final p = await SharedPreferences.getInstance();
       expect(p.getString('layout_desktop'), 'explorer');
-      expect(p.getString('skin'), isNull);
+      // For the Airclone layout, and for older versions.
+      expect(p.getString('skin'), 'airclone');
     });
 
-    _test('a skin is stored for the layout in use', (t) async {
-      final shell = await pump(t, const {});
-      await shell.click(skins);
-      await shell.choose(Skin.gnome.label);
+    _test('a look brings its layout and its skin', (t) async {
+      final shell = await pump(t, const {
+        'layout_desktop': 'explorer',
+        'show_experimental_layouts': true,
+      });
+      await shell.click(picker);
+      await shell.choose('Linux (Nautilus)');
+      expect(shell.container.read(currentLookProvider), (
+        layout: AppLayout.airclone,
+        skin: Skin.gnome,
+      ));
       final p = await SharedPreferences.getInstance();
+      expect(p.getString('layout_desktop'), 'airclone');
       expect(p.getString('skin'), 'gnome');
+    });
+
+    _test('what is no row is shown as it is, and opening changes nothing', (
+      t,
+    ) async {
+      const prefs = {'skin': 'windows', 'show_experimental_layouts': true};
+      final shell = await pump(t, prefs);
+      expect(offered(t), [
+        experimental,
+        ...finished,
+        'Airclone with Windows colors',
+      ]);
+      expect(find.text('Airclone with Windows colors'), findsOneWidget);
+      final p = await SharedPreferences.getInstance();
+      expect({for (final k in p.getKeys()) k: p.get(k)}, prefs);
+      await shell.click(picker);
+      await shell.choose('Airclone');
+      expect(p.getString('skin'), 'airclone');
+      expect(offered(t), [experimental, ...finished]);
     });
 
     for (final form in DeviceForm.values) {

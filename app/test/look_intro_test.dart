@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:airclone/src/state/app_layout.dart';
 import 'package:airclone/src/state/device_form.dart';
 import 'package:airclone/src/state/look_intro.dart';
+import 'package:airclone/src/state/look_preview.dart';
 import 'package:airclone/src/state/skin.dart';
 import 'package:airclone/src/ui/look_intro_preview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,10 +19,13 @@ LayoutStatus confirmedOnDesktop(AppLayout layout, DeviceForm form) =>
     ? LayoutStatus.confirmed
     : layout.statusOn(form);
 
-/// One row, as a future layout for macOS would add it. Explorer's place in the
-/// list of layouts stands in for the layout itself.
+/// The macOS row once it has a layout of its own. Explorer's place in the list
+/// of layouts stands in for that layout.
 const futureRow = LookRow(
   layout: AppLayout.explorer,
+  skin: Skin.macos,
+  name: 'macOS',
+  modelledOn: 'Finder',
   sentence: 'Arranged like the Finder.',
   drawing: drawExplorerLayout,
   suggestedOn: {LookSystem.macos},
@@ -29,6 +33,16 @@ const futureRow = LookRow(
     LookNews(2, systems: {LookSystem.macos}, forms: {DeviceForm.desktop}),
   ],
 );
+
+/// All looks with [futureRow] in the place of today's macOS row.
+final futureRows = [
+  for (final row in kLookRows) row.name == 'macOS' ? futureRow : row,
+];
+
+const _airclone = AppLayout.airclone;
+LookRow _row(String name) => kLookRows.firstWhere((r) => r.name == name);
+
+LayoutStatus _allConfirmed(AppLayout _, DeviceForm _) => LayoutStatus.confirmed;
 
 Future<SharedPreferences> _prefs(Map<String, Object> values) {
   SharedPreferences.setMockInitialValues(values);
@@ -39,125 +53,156 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('what is suggested', () {
-    test(
-      'today: the Airclone layout everywhere, in the skin of the system',
-      () {
-        for (final form in DeviceForm.values) {
-          for (final system in LookSystem.values) {
-            final s = suggestLook(system, form);
-            expect(s.layout, AppLayout.airclone);
-            expect(
-              s.skin,
-              form == DeviceForm.desktop ? system.skin : Skin.airclone,
-            );
-          }
-        }
-      },
-    );
-
-    test('Explorer on a Windows desktop, once it is confirmed there', () {
-      for (final form in DeviceForm.values) {
-        for (final system in LookSystem.values) {
-          expect(
-            suggestLook(system, form, statusOn: confirmedOnDesktop).layout,
-            system == LookSystem.windows && form == DeviceForm.desktop
-                ? AppLayout.explorer
-                : AppLayout.airclone,
-          );
-        }
-      }
-      expect(
-        suggestLook(
-          LookSystem.windows,
-          DeviceForm.desktop,
-          statusOn: confirmedOnDesktop,
-        ).skin,
-        Skin.windows,
-      );
-    });
-
-    test('the skin per system is the one a new install wears anyway', () {
-      final host = switch (Platform.operatingSystem) {
-        'windows' => LookSystem.windows,
-        'macos' => LookSystem.macos,
-        'linux' => LookSystem.linux,
-        _ => LookSystem.other,
+    test('the look of the system, once its layout is confirmed', () {
+      const names = {
+        LookSystem.windows: 'Windows',
+        LookSystem.macos: 'macOS',
+        LookSystem.ios: 'macOS',
+        LookSystem.linux: 'Linux',
+        LookSystem.android: 'Windows',
       };
-      expect(host.skin, Skin.forHost());
-    });
-  });
-
-  group('what the page opens on for someone who already had Airclone', () {
-    AppLayout? opensOn(
-      LookSystem system,
-      DeviceForm form, {
-      String? picked,
-      LookStatus statusOn = confirmedOnDesktop,
-      List<LookRow> rows = kLookRows,
-    }) => preselectedForExisting(
-      system,
-      form,
-      picked: picked,
-      rows: rows,
-      statusOn: statusOn,
-    );
-
-    test('Explorer on a Windows computer, what they have elsewhere', () {
       for (final form in DeviceForm.values) {
         for (final system in LookSystem.values) {
           expect(
-            opensOn(system, form),
-            system == LookSystem.windows && form == DeviceForm.desktop
-                ? AppLayout.explorer
-                : isNull,
+            suggestLook(system, form, statusOn: _allConfirmed).name,
+            // Its own design is made for a remote control.
+            form == DeviceForm.tv ? 'Airclone' : names[system],
             reason: '$system $form',
           );
         }
       }
     });
 
-    test('never instead of a layout they picked, known or not', () {
-      for (final picked in ['airclone', 'explorer', 'later', '']) {
-        expect(
-          opensOn(LookSystem.windows, DeviceForm.desktop, picked: picked),
-          isNull,
-        );
-      }
-    });
-
-    test('not before the layout is confirmed there', () {
+    test('Airclone where that layout is not confirmed', () {
       for (final status in [
         LayoutStatus.experimental,
         LayoutStatus.unsupported,
       ]) {
-        expect(
-          opensOn(
-            LookSystem.windows,
-            DeviceForm.desktop,
-            statusOn: (l, f) =>
-                l == AppLayout.explorer ? status : l.statusOn(f),
-          ),
-          isNull,
-        );
+        for (final form in DeviceForm.values) {
+          for (final system in [LookSystem.windows, LookSystem.android]) {
+            expect(
+              suggestLook(
+                system,
+                form,
+                statusOn: (l, f) =>
+                    l == AppLayout.explorer ? status : l.statusOn(f),
+              ),
+              same(kAircloneLook),
+            );
+          }
+        }
+      }
+    });
+  });
+
+  group('the look someone picked before', () {
+    const form = DeviceForm.desktop;
+    String? picked(
+      String? layout,
+      Skin? skin,
+      Look now, {
+      LookStatus statusOn = _allConfirmed,
+      List<LookRow> rows = kLookRows,
+    }) => pickedLook(
+      form,
+      savedLayout: layout,
+      savedSkin: skin,
+      now: now,
+      rows: rows,
+      statusOn: statusOn,
+    )?.name;
+
+    test('nothing stored: none', () {
+      for (final skin in Skin.values) {
+        expect(picked(null, null, (layout: _airclone, skin: skin)), isNull);
       }
     });
 
-    test('a future layout decides that for itself', () {
+    test('a skin alone means the row that looks like it', () {
+      const names = {
+        Skin.airclone: 'Airclone',
+        Skin.windows: 'Windows',
+        Skin.macos: 'macOS',
+        Skin.gnome: 'Linux',
+      };
+      for (final skin in Skin.values) {
+        final now = (layout: _airclone, skin: skin);
+        expect(picked(null, skin, now), names[skin]);
+      }
+    });
+
+    test('but never an unfinished layout', () {
       expect(
-        opensOn(
-          LookSystem.macos,
-          DeviceForm.desktop,
-          rows: [kLookRows.first, futureRow],
-        ),
+        picked(null, Skin.windows, (
+          layout: _airclone,
+          skin: Skin.windows,
+        ), statusOn: (l, f) => l.statusOn(f)),
+        AppLayout.explorer.statusOn(form) == LayoutStatus.confirmed
+            ? 'Windows'
+            : isNull,
+      );
+    });
+
+    test('with a layout stored, the row that is exactly what they have', () {
+      expect(
+        picked('explorer', Skin.gnome, (
+          layout: AppLayout.explorer,
+          skin: Skin.windows,
+        )),
+        'Windows',
+      );
+      expect(
+        picked('airclone', null, (layout: _airclone, skin: Skin.macos)),
+        'macOS',
+      );
+      expect(
+        picked('airclone', Skin.windows, (
+          layout: _airclone,
+          skin: Skin.windows,
+        )),
         isNull,
+      );
+      // Stored by a newer version: what stands in for it.
+      expect(
+        picked('later', Skin.gnome, (layout: _airclone, skin: Skin.gnome)),
+        'Linux',
       );
     });
   });
 
   group('the table', () {
-    test('has every layout once', () {
+    test('is in the order everybody sees', () {
+      expect(kLookRows.map((r) => r.fullName), [
+        'Windows (Windows Explorer)',
+        'macOS (Finder)',
+        'Linux (Nautilus)',
+        'Airclone',
+      ]);
+    });
+
+    test('has every layout and every skin, and no look twice', () {
       expect(kLookRows.map((r) => r.layout).toSet(), AppLayout.values.toSet());
-      expect(kLookRows, hasLength(AppLayout.values.length));
+      expect(kLookRows.map((r) => r.skin), unorderedEquals(Skin.values));
+      for (final row in kLookRows) {
+        // Or it could not be stored.
+        expect(row.layout.skins, contains(row.skin));
+      }
+    });
+
+    test('macOS and Linux do not promise a layout of their own', () {
+      for (final name in ['macOS', 'Linux']) {
+        expect(_row(name).layout, _airclone);
+        expect(_row(name).sentence, contains('Airclone arrangement'));
+      }
+    });
+
+    test('every look has a name, a row or not', () {
+      expect(lookName(_row('macOS').look), 'macOS (Finder)');
+      expect(lookName(kAircloneLook.look), 'Airclone');
+      expect(
+        lookName((layout: _airclone, skin: Skin.windows)),
+        'Airclone with Windows colors',
+      );
     });
 
     test('everybody is asked once, on every device', () {
@@ -170,19 +215,32 @@ void main() {
     });
   });
 
-  group('a future layout is one row', () {
-    final rows = [kLookRows.first, futureRow];
+  group('a row that gets a layout of its own', () {
+    final rows = futureRows;
 
-    test('suggested on its own system only', () {
-      AppLayout on(LookSystem system) => suggestLook(
-        system,
-        DeviceForm.desktop,
-        rows: rows,
-        statusOn: confirmedOnDesktop,
-      ).layout;
-      expect(on(LookSystem.macos), futureRow.layout);
-      expect(on(LookSystem.windows), AppLayout.airclone);
-      expect(on(LookSystem.linux), AppLayout.airclone);
+    test('is still the one for its system and for who picked it', () {
+      expect(
+        suggestLook(
+          LookSystem.macos,
+          DeviceForm.desktop,
+          rows: rows,
+          statusOn: confirmedOnDesktop,
+        ),
+        same(futureRow),
+      );
+      const had = (layout: _airclone, skin: Skin.macos);
+      expect(
+        pickedLook(
+          DeviceForm.desktop,
+          savedLayout: null,
+          savedSkin: Skin.macos,
+          now: had,
+          rows: rows,
+          statusOn: confirmedOnDesktop,
+        ),
+        same(futureRow),
+      );
+      expect(lookName(had, rows: rows), 'Airclone with macOS colors');
     });
 
     test('asks again, but only whom it is for and where it is confirmed', () {
@@ -359,6 +417,26 @@ void main() {
         isTrue,
       );
     });
+  });
+
+  test('choosing what the app wears anyway is remembered as a choice, and '
+      'takes nothing from a newer version', () async {
+    final host = (layout: _airclone, skin: Skin.forHost());
+    for (final before in <Map<String, Object>>[
+      {},
+      {'skin': 'someday', 'layout_desktop': 'later'},
+    ]) {
+      final prefs = await _prefs(before);
+      final c = ProviderContainer(
+        overrides: [layoutPreferencesProvider.overrideWithValue(prefs)],
+      );
+      addTearDown(c.dispose);
+      expect(c.read(currentLookProvider), host);
+      await c.read(lookPreviewProvider.notifier).use(host);
+      expect({
+        for (final k in prefs.getKeys()) k: prefs.get(k),
+      }, before.isEmpty ? {'skin': host.skin.name} : before);
+    }
   });
 
   group('remembering', () {

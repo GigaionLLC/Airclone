@@ -90,22 +90,6 @@ void main() {
     });
   });
 
-  group('pickers', () {
-    const both = [AppLayout.airclone, AppLayout.explorer];
-    const only = [AppLayout.airclone];
-    for (final form in DeviceForm.values) {
-      test('availableLayouts on ${form.name}', () {
-        expect(availableLayouts(form, showExperimental: false), only);
-        expect(availableLayouts(form, showExperimental: true), both);
-      });
-    }
-
-    test('skinsFor', () {
-      expect(skinsFor(AppLayout.airclone), Skin.values);
-      expect(skinsFor(AppLayout.explorer), [Skin.windows]);
-    });
-  });
-
   group('resolveLayout', () {
     const a = AppLayout.airclone;
     const e = AppLayout.explorer;
@@ -298,9 +282,9 @@ void main() {
       });
     });
 
-    test('a pick through today\'s Skin setting is Airclone\'s skin', () async {
+    test('the skin key is Airclone\'s only', () async {
       final c = await _start();
-      await c.read(skinProvider.notifier).set(Skin.macos);
+      await c.read(savedSkinProvider.notifier).set(Skin.macos);
       expect(c.read(layoutSkinProvider(AppLayout.airclone)), Skin.macos);
       expect(c.read(layoutSkinProvider(AppLayout.explorer)), Skin.windows);
     });

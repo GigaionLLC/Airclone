@@ -44,6 +44,8 @@ import '../state/remotes_provider.dart';
 import '../state/settings_controller.dart';
 import '../state/app_layout.dart';
 import '../state/device_form.dart';
+import '../state/look_intro.dart';
+import '../state/look_preview.dart';
 import '../state/folder_preview.dart';
 import '../state/thumbnail_service.dart';
 import '../state/tray_controller.dart';
@@ -130,7 +132,6 @@ class SettingsContent extends ConsumerWidget {
         _ThemeSection(),
         const SizedBox(height: Space.x4),
         const LayoutSettingsSection(),
-        _SkinSection(),
         if (desktop) ...[
           const SizedBox(height: Space.x4),
           _InterfaceSizeSection(),
@@ -1385,7 +1386,7 @@ class _EngineModeSectionState extends ConsumerState<_EngineModeSection> {
   }
 }
 
-/// Layout, skin and theme together, with pictures: the page everybody sees once.
+/// The layouts with pictures: the page everybody sees once.
 class _ChooseLookButton extends StatelessWidget {
   const _ChooseLookButton();
 
@@ -1410,7 +1411,10 @@ class _ThemeSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const _SectionLabel('Theme', help: 'How Airclone looks.'),
+        const _SectionLabel(
+          'Theme',
+          help: 'Light, dark, or the same as your system.',
+        ),
         SegmentedButton<ThemeMode>(
           segments: const [
             ButtonSegment(
@@ -1438,8 +1442,7 @@ class _ThemeSection extends ConsumerWidget {
   }
 }
 
-/// Which layout this device uses. Takes no room at all where there is only one
-/// and no other is being tried out.
+/// Which look the app has: the rows of [kLookRows], as on the page with pictures.
 class LayoutSettingsSection extends ConsumerWidget {
   const LayoutSettingsSection({super.key});
 
@@ -1447,48 +1450,55 @@ class LayoutSettingsSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = AircloneTheme.of(context);
     final form = ref.watch(deviceFormProvider);
-    final experimental = ref.watch(showExperimentalLayoutsProvider);
-    final layouts = availableLayouts(form, showExperimental: experimental);
-    final hasExperimental = AppLayout.values.any(
-      (l) => l.statusOn(form) == LayoutStatus.experimental,
+    final rows = ref.watch(lookRowsProvider);
+    final statusOn = ref.watch(lookStatusProvider);
+    final offered = ref.watch(offeredLooksProvider);
+    final now = ref.watch(currentLookProvider);
+    final hasExperimental = rows.any(
+      (row) => statusOn(row.layout, form) == LayoutStatus.experimental,
     );
-    if (layouts.length < 2 && !hasExperimental) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const _SectionLabel(
           'Layout',
-          help: 'Where the controls are and how they work.',
+          help: 'How Airclone is arranged, and its colors and shapes.',
         ),
-        if (layouts.length > 1)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: _Named(
-              'Layout',
-              child: DropdownButton<AppLayout>(
-                value: ref.watch(chosenLayoutProvider),
-                dropdownColor: c.surfaceRaised,
-                underline: const SizedBox.shrink(),
-                borderRadius: BorderRadius.circular(Radii.md),
-                items: [
-                  for (final l in layouts)
-                    DropdownMenuItem(
-                      value: l,
-                      child: Text(
-                        l.statusOn(form) == LayoutStatus.experimental
-                            ? '${l.label} (experimental)'
-                            : l.label,
-                      ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: _Named(
+            'Layout',
+            child: DropdownButton<Look>(
+              value: now,
+              dropdownColor: c.surfaceRaised,
+              underline: const SizedBox.shrink(),
+              borderRadius: BorderRadius.circular(Radii.md),
+              items: [
+                for (final row in offered)
+                  DropdownMenuItem(
+                    value: row.look,
+                    child: Text(
+                      statusOn(row.layout, form) == LayoutStatus.experimental
+                          ? '${row.fullName} - experimental'
+                          : row.fullName,
                     ),
-                ],
-                onChanged: (v) {
-                  if (v != null) {
-                    ref.read(savedLayoutsProvider.notifier).set(form, v);
-                  }
-                },
-              ),
+                  ),
+                // What some people have from before is no row. It stays theirs
+                // until they choose one.
+                if (!offered.any((row) => row.look == now))
+                  DropdownMenuItem(
+                    value: now,
+                    child: Text(lookName(now, rows: rows)),
+                  ),
+              ],
+              onChanged: (look) {
+                if (look != null && look != now) {
+                  ref.read(lookPreviewProvider.notifier).use(look);
+                }
+              },
             ),
           ),
+        ),
         if (hasExperimental)
           MergeSemantics(
             child: Row(
@@ -1511,7 +1521,7 @@ class LayoutSettingsSection extends ConsumerWidget {
                 ),
                 const SizedBox(width: Space.x2),
                 Switch(
-                  value: experimental,
+                  value: ref.watch(showExperimentalLayoutsProvider),
                   onChanged: ref
                       .read(showExperimentalLayoutsProvider.notifier)
                       .set,
@@ -1535,49 +1545,6 @@ class _Named extends StatelessWidget {
   Widget build(BuildContext context) => MergeSemantics(
     child: Semantics(label: name, child: child),
   );
-}
-
-/// Optional visual skin: Airclone (default brand look) + native-feel OS skins.
-class _SkinSection extends ConsumerWidget {
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final c = AircloneTheme.of(context);
-    // Each layout has skins of its own and remembers which one it wears.
-    final layout = ref.watch(chosenLayoutProvider);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _SectionLabel(
-          'Skin',
-          help: layout == AppLayout.airclone
-              ? 'Airclone is the default look; the others approximate each '
-                    "OS's native file manager (optional)."
-              : 'The looks that suit the ${layout.label} layout.',
-        ),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: _Named(
-            'Skin',
-            child: DropdownButton<Skin>(
-              value: ref.watch(layoutSkinProvider(layout)),
-              dropdownColor: c.surfaceRaised,
-              underline: const SizedBox.shrink(),
-              borderRadius: BorderRadius.circular(Radii.md),
-              items: [
-                for (final s in skinsFor(layout))
-                  DropdownMenuItem(value: s, child: Text(s.label)),
-              ],
-              onChanged: (v) {
-                if (v != null) {
-                  ref.read(layoutSkinsProvider.notifier).set(layout, v);
-                }
-              },
-            ),
-          ),
-        ),
-      ],
-    );
-  }
 }
 
 /// Airclone's own zoom (issue #32), on top of the OS's display scale. Desktop
@@ -1672,7 +1639,7 @@ class _BackdropSection extends ConsumerWidget {
           const SizedBox(height: 2),
           Text(
             ref.watch(chosenLayoutProvider) == AppLayout.explorer
-                ? 'The Explorer layout is solid, so this does not show there yet.'
+                ? 'The Windows layout is solid, so this does not show there yet.'
                 : 'Tip: the effect shows behind the app. Some surfaces stay '
                       'solid for readability.',
             style: TextStyle(color: c.textFaint, fontSize: 11),

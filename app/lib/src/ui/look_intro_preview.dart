@@ -1,4 +1,4 @@
-/// Small drawn pictures of the layouts and skins, for "Choose how Airclone
+/// Small drawn pictures of the layouts, for "Choose how Airclone
 /// looks". Painted with the skin's own colors rather than stored as images, so
 /// they are always right in light and dark and cost next to nothing.
 library;
@@ -473,36 +473,4 @@ class _LookPainter extends CustomPainter {
       old.form != form ||
       old.skin != skin ||
       old.brightness != brightness;
-}
-
-/// A skin in a few strokes: its background, a sidebar with something selected
-/// the way that skin selects it, and lines of text.
-void drawSkinSwatch(LookSketch s) {
-  final c = s.c;
-  final chrome = s.chrome;
-  final solid = chrome.sidebarSelection == SidebarSelection.accentFillPill;
-  final inset = chrome.sidebarSelection == SidebarSelection.leftAccentBar
-      ? 0.0
-      : 5.0;
-  s.box(0, 0, s.w, s.h, c.surfaceRaised);
-  s.box(0, 0, 62, s.h, c.surface);
-  s.box(61, 0, 1, s.h, c.border);
-  s.box(
-    inset,
-    36,
-    62 - inset * 2,
-    24,
-    solid ? c.primary : c.primary.withValues(alpha: 0.2),
-    r: inset,
-  );
-  if (!solid) {
-    s.box(inset, inset == 0 ? 36 : 42, 4, inset == 0 ? 24 : 12, c.primary);
-  }
-  s.text(14, 20, 34, size: 6);
-  s.text(14, 48, 34, size: 6, color: solid ? c.onPrimary : c.text);
-  s.text(14, 76, 34, size: 6);
-  for (var i = 0; i < 3; i++) {
-    s.icon(74, 20 + i * 28, 14);
-    s.text(96, 20 + i * 28, 50 - i * 9, size: 6, color: c.text);
-  }
 }

@@ -1,13 +1,12 @@
-/// "Choose how Airclone looks": layout, skin and theme on one page. Shown once
-/// by [LookIntroGate], and any time from Settings > Appearance.
+/// "Choose how Airclone looks": one card for each look. Shown once by
+/// [LookIntroGate], and any time from Settings > Appearance.
 ///
 /// The app behind it wears what is chosen at once (`lookPreviewProvider`).
-/// Closing the page any other way than with its button, Back included, puts
-/// everything back as it was.
+/// Closing the page any other way than with "Use this look", Back included,
+/// puts everything back as it was.
 library;
 
 import 'dart:async';
-import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -19,22 +18,22 @@ import '../state/device_form.dart';
 import '../state/host_platform.dart';
 import '../state/look_intro.dart';
 import '../state/look_preview.dart';
+import '../state/skin.dart';
 import 'look_intro_choice.dart';
-import 'look_intro_preview.dart';
 import 'theme/motion.dart';
 import 'theme/tokens.dart';
 import 'tv.dart' show tvOverscan;
 
-/// Why the page is on screen, which decides its words and what is preselected.
+/// Why the page is on screen, which decides its words and what is preselected:
+/// a look picked before, else the suggested one.
 enum LookIntroReason {
-  /// A first install: the suggested look is preselected.
+  /// A first install.
   newInstall,
 
-  /// Once for someone who already had Airclone: what they have is preselected,
-  /// or the layout meant for their system ([LookRow.preselectedForAll]).
+  /// Once for someone who already had Airclone.
   update,
 
-  /// They asked for it.
+  /// They asked for it. What they have is preselected, picked or not.
   settings,
 }
 
@@ -164,74 +163,36 @@ class LookIntroPage extends ConsumerStatefulWidget {
 }
 
 class _LookIntroPageState extends ConsumerState<LookIntroPage> {
-  // Only what was touched here. The rest follows the app, which may still be
-  // reading its settings when the page opens.
-  AppLayout? _layout;
-  final _skins = <AppLayout, Skin>{};
-  ThemeMode? _theme;
+  /// Only what was touched here. Until then the page follows the app, which may
+  /// still be reading its settings when it opens.
+  LookRow? _picked;
+
+  /// There is more on the page than fits.
+  bool _scrolls = false;
 
   bool get _isNew => widget.reason == LookIntroReason.newInstall;
 
-  /// A layout that is not finished on this device is here only for someone who
-  /// asked to see those.
-  List<LookRow> _offered(DeviceForm form) {
-    final statusOn = ref.watch(lookStatusProvider);
-    final experimental = ref.watch(showExperimentalLayoutsProvider);
-    return [
-      for (final row in ref.watch(lookRowsProvider))
-        if (switch (statusOn(row.layout, form)) {
-          LayoutStatus.confirmed => true,
-          LayoutStatus.experimental => experimental,
-          LayoutStatus.unsupported => false,
-        })
-          row,
-    ];
-  }
-
-  LookSuggestion _suggested(DeviceForm form) => suggestLook(
-    ref.watch(lookSystemProvider),
-    form,
-    rows: ref.watch(lookRowsProvider),
-    statusOn: ref.watch(lookStatusProvider),
-  );
-
-  Skin _skinOf(AppLayout layout, LookSuggestion suggested) =>
-      _skins[layout] ??
-      (_isNew && layout == suggested.layout
-          ? suggested.skin
-          : ref.watch(layoutSkinProvider(layout)));
-
-  /// The layout the page opens on.
-  AppLayout _first(DeviceForm form, LookSuggestion suggested, Look now) =>
-      switch (widget.reason) {
-        LookIntroReason.newInstall => suggested.layout,
-        LookIntroReason.settings => now.layout,
-        LookIntroReason.update =>
-          preselectedForExisting(
-                ref.watch(lookSystemProvider),
-                form,
-                picked: ref.watch(savedLayoutsProvider)[form],
-                rows: ref.watch(lookRowsProvider),
-                statusOn: ref.watch(lookStatusProvider),
-              ) ??
-              now.layout,
-      };
-
-  /// What is selected now.
-  Look _look(
+  /// What the page opens on.
+  LookRow _first(
     DeviceForm form,
     List<LookRow> offered,
-    LookSuggestion suggested,
+    LookRow suggested,
     Look now,
   ) {
-    final wanted = _layout ?? _first(form, suggested, now);
-    // Unfolding a phone can change what is on offer.
-    final layout = offered.any((r) => r.layout == wanted) ? wanted : now.layout;
-    return (
-      layout: layout,
-      skin: _skinOf(layout, suggested),
-      theme: _theme ?? now.theme,
-    );
+    if (widget.reason == LookIntroReason.settings) {
+      for (final row in offered) {
+        if (row.look == now) return row;
+      }
+    }
+    return pickedLook(
+          form,
+          savedLayout: ref.watch(savedLayoutsProvider)[form],
+          savedSkin: ref.watch(savedSkinProvider),
+          now: now,
+          rows: offered,
+          statusOn: ref.watch(lookStatusProvider),
+        ) ??
+        suggested;
   }
 
   Look? _shown;
@@ -264,9 +225,17 @@ class _LookIntroPageState extends ConsumerState<LookIntroPage> {
     final form = ref.watch(deviceFormProvider);
     final window = MediaQuery.sizeOf(context);
     final now = ref.watch(currentLookProvider);
-    final offered = _offered(form);
-    final suggested = _suggested(form);
-    final look = _look(form, offered, suggested, now);
+    final system = ref.watch(lookSystemProvider);
+    final rows = ref.watch(lookRowsProvider);
+    final statusOn = ref.watch(lookStatusProvider);
+    final offered = ref.watch(offeredLooksProvider);
+    final meant = lookMeantFor(system, form, rows: rows);
+    final suggested = suggestLook(system, form, rows: rows, statusOn: statusOn);
+    // Unfolding a phone can change what is on offer.
+    final selected = offered.contains(_picked)
+        ? _picked!
+        : _first(form, offered, suggested, now);
+    final look = selected.look;
     _wear(look, now);
 
     final tv = form == DeviceForm.tv;
@@ -275,41 +244,92 @@ class _LookIntroPageState extends ConsumerState<LookIntroPage> {
         ? 'New: choose how Airclone looks'
         : 'Choose how Airclone looks';
 
+    const size = ButtonStyle(
+      visualDensity: VisualDensity.standard,
+      minimumSize: WidgetStatePropertyAll(Size(180, 48)),
+    );
+    Text words(String text) => Text(
+      text,
+      textAlign: TextAlign.center,
+      style: TextStyle(fontSize: tv ? 16 : 14),
+    );
+    final buttons = [
+      FilledButton(
+        style: size,
+        onPressed: () => _close(look),
+        child: words('Use this look'),
+      ),
+      if (!_isNew && look != now)
+        OutlinedButton(
+          style: size,
+          onPressed: _close,
+          child: words('Keep what I have now'),
+        ),
+    ];
+
     final page = Column(
       mainAxisSize: fills ? MainAxisSize.max : MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Flexible(
           fit: fills ? FlexFit.tight : FlexFit.loose,
-          child: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(
-              fills ? Space.x4 : Space.x5,
-              fills ? Space.x3 : Space.x5,
-              fills ? Space.x4 : Space.x5,
-              Space.x4,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _header(c, title, tv: tv),
-                const SizedBox(height: Space.x4),
-                _layouts(c, form, offered, suggested, look, now, tv: tv),
-                ..._skinChoices(c, look, tv: tv, first: offered.length < 2),
-                ..._themeChoices(
-                  c,
-                  look,
-                  tv: tv,
-                  first: offered.length < 2 && look.layout.skins.length < 2,
-                ),
-              ],
+          child: NotificationListener<ScrollMetricsNotification>(
+            onNotification: (n) {
+              final scrolls = n.metrics.maxScrollExtent > 0;
+              if (scrolls != _scrolls) setState(() => _scrolls = scrolls);
+              return false;
+            },
+            child: SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(
+                fills ? Space.x4 : Space.x5,
+                fills ? Space.x3 : Space.x5,
+                fills ? Space.x4 : Space.x5,
+                Space.x4,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _header(c, title, tv: tv),
+                  const SizedBox(height: Space.x4),
+                  LookCardGrid(
+                    form: form,
+                    cards: [
+                      for (final row in offered)
+                        LookLayoutCard(
+                          row: row,
+                          form: form,
+                          selected: row == selected,
+                          autofocus: row == selected,
+                          large: tv,
+                          labels: [
+                            if (!_isNew && row.look == now)
+                              (Icons.check, 'What you use now'),
+                            // While the look meant for this device is on the page
+                            // but not finished, calling another one the suggestion
+                            // for it would only confuse.
+                            if (row == suggested &&
+                                (row == meant || !offered.contains(meant)))
+                              (
+                                Icons.thumb_up_outlined,
+                                'Suggested for ${tv ? 'TV' : system.label}',
+                              ),
+                            if (statusOn(row.layout, form) ==
+                                LayoutStatus.experimental)
+                              (Icons.science_outlined, 'Experimental'),
+                          ],
+                          onTap: () => setState(() => _picked = row),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),
         Divider(height: 1, thickness: 1, color: c.border),
-        // The cards may all be below the edge here, and the button must not
-        // choose something that was never named.
-        if (offered.length > 1 &&
-            window.height / MediaQuery.textScalerOf(context).scale(1) < 400)
+        // The card may be below the edge here, and the button must not choose
+        // something that was never named.
+        if (_scrolls)
           Padding(
             padding: const EdgeInsets.only(
               left: Space.x4,
@@ -317,7 +337,7 @@ class _LookIntroPageState extends ConsumerState<LookIntroPage> {
               top: Space.x1,
             ),
             child: Text(
-              'Selected: ${look.layout.label}',
+              'Selected: ${selected.name}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
@@ -329,26 +349,20 @@ class _LookIntroPageState extends ConsumerState<LookIntroPage> {
             horizontal: Space.x4,
             vertical: Space.x2,
           ),
-          child: Align(
-            alignment: window.width < 600
-                ? Alignment.center
-                : Alignment.centerRight,
-            heightFactor: 1,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: 48,
-                minWidth: window.width < 600 ? double.infinity : 180,
-              ),
-              child: FilledButton(
-                onPressed: () => _close(look),
-                child: Text(
-                  !_isNew && look == now ? 'Keep my look' : 'Use this look',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: tv ? 16 : 14),
+          child: window.width < 600
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: Space.x2,
+                  children: buttons,
+                )
+              : Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  spacing: Space.x2,
+                  children: [
+                    for (final button in buttons.reversed)
+                      Flexible(child: button),
+                  ],
                 ),
-              ),
-            ),
-          ),
         ),
       ],
     );
@@ -382,7 +396,7 @@ class _LookIntroPageState extends ConsumerState<LookIntroPage> {
                   child: Padding(
                     padding: const EdgeInsets.all(Space.x5),
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 760),
+                      constraints: const BoxConstraints(maxWidth: 900),
                       child: surface,
                     ),
                   ),
@@ -413,7 +427,7 @@ class _LookIntroPageState extends ConsumerState<LookIntroPage> {
             const SizedBox(height: Space.x1),
             Text(
               widget.reason == LookIntroReason.settings
-                  ? 'Try any of these. Nothing is saved until you press the button.'
+                  ? 'Try any of these. Nothing is saved until you press Use this look.'
                   : 'You can change this any time in Settings > Appearance.',
               style: TextStyle(color: c.textMuted, fontSize: tv ? 16 : 13),
             ),
@@ -431,139 +445,4 @@ class _LookIntroPageState extends ConsumerState<LookIntroPage> {
         ),
     ],
   );
-
-  Widget _layouts(
-    AircloneColors c,
-    DeviceForm form,
-    List<LookRow> offered,
-    LookSuggestion suggested,
-    Look look,
-    Look now, {
-    required bool tv,
-  }) {
-    // Nothing to choose between: a picture of how it will look.
-    if (offered.length < 2) {
-      final row = offered.firstOrNull;
-      if (row == null) return const SizedBox.shrink();
-      return Center(
-        child: ExcludeSemantics(
-          child: LookPreviewPicture(
-            drawing: row.drawing,
-            form: form,
-            skin: look.skin,
-            height: min(150, MediaQuery.sizeOf(context).height * 0.3),
-          ),
-        ),
-      );
-    }
-    final statusOn = ref.watch(lookStatusProvider);
-    final system = ref.watch(lookSystemProvider);
-    // While the layout meant for this system is on the page but not finished,
-    // calling another one the suggestion for it would only confuse.
-    final settled = !offered.any(
-      (row) =>
-          row.suggestedOn.contains(system) &&
-          row.suggestedForms.contains(form) &&
-          statusOn(row.layout, form) != LayoutStatus.confirmed,
-    );
-    final cards = [
-      for (final row in offered)
-        LookLayoutCard(
-          row: row,
-          form: form,
-          skin: _skinOf(row.layout, suggested),
-          selected: row.layout == look.layout,
-          autofocus: row.layout == look.layout,
-          large: tv,
-          labels: [
-            if (!_isNew && row.layout == now.layout)
-              (Icons.check, 'What you use now'),
-            if (settled && row.layout == suggested.layout)
-              (Icons.thumb_up_outlined, _suggestedFor(system, form)),
-            if (statusOn(row.layout, form) == LayoutStatus.experimental)
-              (Icons.science_outlined, 'Experimental'),
-          ],
-          onTap: () => setState(() => _layout = row.layout),
-        ),
-    ];
-    return LookSection(
-      title: 'Layout',
-      large: tv,
-      child: LookCardGrid(form: form, cards: cards),
-    );
-  }
-
-  static String _suggestedFor(LookSystem system, DeviceForm form) =>
-      'Suggested for ${switch (form) {
-        DeviceForm.phone => 'phones',
-        DeviceForm.tablet => 'tablets',
-        DeviceForm.tv => 'TV',
-        DeviceForm.web => 'the browser',
-        DeviceForm.desktop => system.label.isEmpty ? 'this computer' : system.label,
-      }}';
-
-  List<Widget> _skinChoices(
-    AircloneColors c,
-    Look look, {
-    required bool tv,
-    required bool first,
-  }) {
-    final skins = skinsFor(look.layout);
-    if (skins.length < 2) return const [];
-    return [
-      const SizedBox(height: Space.x4),
-      LookSection(
-        title: 'Skin',
-        large: tv,
-        child: LookChoiceRow(
-          children: [
-            for (final skin in skins)
-              LookTile(
-                label: skin.label,
-                selected: skin == look.skin,
-                autofocus: first && skin == look.skin,
-                large: tv,
-                leading: LookPreviewPicture(
-                  drawing: drawSkinSwatch,
-                  form: DeviceForm.desktop,
-                  skin: skin,
-                  height: 28,
-                ),
-                onTap: () => setState(() => _skins[look.layout] = skin),
-              ),
-          ],
-        ),
-      ),
-    ];
-  }
-
-  List<Widget> _themeChoices(
-    AircloneColors c,
-    Look look, {
-    required bool tv,
-    required bool first,
-  }) => [
-    const SizedBox(height: Space.x4),
-    LookSection(
-      title: 'Theme',
-      large: tv,
-      child: LookChoiceRow(
-        children: [
-          for (final (theme, icon, label) in const [
-            (ThemeMode.system, Icons.brightness_auto_outlined, 'System'),
-            (ThemeMode.light, Icons.light_mode_outlined, 'Light'),
-            (ThemeMode.dark, Icons.dark_mode_outlined, 'Dark'),
-          ])
-            LookTile(
-              label: label,
-              selected: theme == look.theme,
-              autofocus: first && theme == look.theme,
-              large: tv,
-              leading: Icon(icon, size: 18, color: c.textMuted),
-              onTap: () => setState(() => _theme = theme),
-            ),
-        ],
-      ),
-    ),
-  ];
 }

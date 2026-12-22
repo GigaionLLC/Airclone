@@ -398,10 +398,9 @@ class _AircloneAppState extends ConsumerState<AircloneApp> {
   Widget build(BuildContext context) {
     // A look being tried on goes before the stored one.
     final tryOn = ref.watch(lookPreviewProvider);
-    final stored = ref.watch(
+    final mode = ref.watch(
       settingsControllerProvider.select((s) => s.themeMode),
     );
-    final mode = tryOn?.theme ?? stored;
     final Skin skin = tryOn?.skin ?? ref.watch(shownSkinProvider);
     final backdrop = ref.watch(windowBackdropProvider);
     final interfaceScale = ref.watch(interfaceScaleProvider);
