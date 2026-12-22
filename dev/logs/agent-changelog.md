@@ -224,6 +224,18 @@ close the page first; those two changes have not been run. Reviewed the same day
 counted on that device, a stored look always means an existing user, the app's own config is checked for remotes on phones and
 the App Store build, a second press closes nothing behind the page, and Airclone is not called the suggestion for a system
 whose own layout is still experimental.
+## [2026-12-22] - Our own icon set, drawn in code
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/icons/` (new), `app/test/{app_glyph,icon_sheets}_test.dart`,
+`wiki/components/{app-glyphs,components-index}.md`, `wiki/core/04-directory-structure.md`, this changelog.
+**Database/API Changes:** None
+**Summary:** Line icons (`AppGlyph`) and colored pictures (`AppArt`) of our own, for every platform and layout, in a sharp and a
+soft style from the same drawings. Lines are fitted to device pixels, and the icon itself is moved onto whole ones, so they stay
+clear at 16 and at 125% and 150%. A second pass redrew 33 glyphs and 2 pictures that were unclear when small or too close to
+another set's drawing. No screen uses them yet:
+`wiki/components/app-glyphs.md` lists which glyph replaces which icon. Contact sheets go to `app/build/icon_sheets`.
+
 ## [2026-12-22] - No transfer replaces a file without asking
 
 **Agent:** Claude Code (Claude Opus 5.6)

@@ -51,6 +51,7 @@ Airclone/
 │  │        ├─ layout_kit/                # what every layout with its own file views shares, without a look
 │  │        ├─ layouts/                   # what each layout registers, and going from one to another
 │  │        ├─ mac/, linux/               # macOS Style and Linux Style (experimental): shell, spec and keys
+│  │        ├─ icons/                     # our own icon set, drawn in code: AppGlyph and AppArt
 │  │        └─ theme/                     # design tokens + AppTheme / the OS skins
 │  ├─ test/                 # unit tests (run in the Linux container / CI)
 │  ├─ integration_test/ + test_driver/    # the `flutter drive` store-screenshot
