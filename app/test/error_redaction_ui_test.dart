@@ -1,0 +1,144 @@
+import 'package:airclone/src/rclone/models/remote.dart';
+import 'package:airclone/src/state/browser_controller.dart';
+import 'package:airclone/src/state/engine_controller.dart';
+import 'package:airclone/src/ui/dedupe_dialog.dart';
+import 'package:airclone/src/ui/folder_tools.dart';
+import 'package:airclone/src/ui/theme/app_theme.dart';
+import 'package:airclone_rc/airclone_rc.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+// flutter_test's binding also defines `EnginePhase`; hide it so ours wins.
+import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Fails [failing] the way the engine does: quoting the request it made.
+class _Client implements RcloneClient {
+  String failing = '';
+
+  @override
+  Future<Map<String, dynamic>> rpc(
+    String method, [
+    Map<String, dynamic>? params,
+  ]) async {
+    if (method == failing) {
+      throw RcloneException(
+        method,
+        'Post "https://jo:hunter2@host/a?X-Amz-Signature=abc123": EOF',
+      );
+    }
+    return {
+      'list': [
+        for (final n in ['a.txt', 'b.txt'])
+          {
+            'Name': n,
+            'Path': n,
+            'IsDir': false,
+            'Size': 1,
+            'Hashes': {'md5': 'same'},
+          },
+      ],
+    };
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeEngine extends EngineController {
+  _FakeEngine(this._client);
+  final RcloneClient _client;
+  @override
+  EngineUi build() => EngineUi(phase: EnginePhase.ready, client: _client);
+}
+
+const _remote = Remote(name: 'gd', type: 'drive', fs: 'gd:');
+
+void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  Future<void> pump(WidgetTester t, _Client client) async {
+    t.view
+      ..physicalSize = const Size(1400, 900)
+      ..devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final container = ProviderContainer(
+      overrides: [
+        engineControllerProvider.overrideWith(() => _FakeEngine(client)),
+      ],
+    );
+    addTearDown(container.dispose);
+    await container.read(browserAProvider.notifier).open(_remote);
+    await t.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: Scaffold(
+            body: Consumer(
+              builder: (context, ref, _) => Column(
+                children: [
+                  TextButton(
+                    onPressed: () => confirmEmptyTrash(context, ref, 0),
+                    child: const Text('trash'),
+                  ),
+                  TextButton(
+                    onPressed: () => showDedupeDialog(
+                      context,
+                      client: client,
+                      remote: _remote,
+                      fs: 'gd:',
+                      label: 'gd',
+                      basePath: '',
+                      onChanged: () async {},
+                    ),
+                    child: const Text('duplicates'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> tap(WidgetTester t, Finder f) async {
+    await t.tap(f);
+    await t.pumpAndSettle();
+  }
+
+  void expectRedacted() {
+    expect(find.textContaining('EOF'), findsOneWidget);
+    expect(find.textContaining('hunter2'), findsNothing);
+    expect(find.textContaining('abc123'), findsNothing);
+  }
+
+  testWidgets('emptying the trash', (t) async {
+    await pump(t, _Client()..failing = 'operations/cleanup');
+    await tap(t, find.text('trash'));
+    await tap(t, find.text('Empty'));
+    expect(find.textContaining("Couldn't empty the trash"), findsOneWidget);
+    expectRedacted();
+  });
+
+  testWidgets('scanning for duplicates', (t) async {
+    final client = _Client();
+    await pump(t, client);
+    client.failing = 'operations/list';
+    await tap(t, find.text('duplicates'));
+    await tap(t, find.widgetWithText(OutlinedButton, 'Scan'));
+    expectRedacted();
+  });
+
+  testWidgets('deleting duplicates, which still says so after the new scan', (
+    t,
+  ) async {
+    await pump(t, _Client()..failing = 'operations/deletefile');
+    await tap(t, find.text('duplicates'));
+    await tap(t, find.widgetWithText(OutlinedButton, 'Scan'));
+    await tap(t, find.widgetWithText(FilledButton, 'Delete 1'));
+    await tap(t, find.widgetWithText(FilledButton, 'Delete 1').last);
+    expect(find.textContaining('1 could not be removed'), findsOneWidget);
+    expectRedacted();
+  });
+}

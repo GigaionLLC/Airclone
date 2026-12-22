@@ -439,14 +439,11 @@ Future<void> confirmEmptyTrash(
   );
   if (ok != true || !context.mounted) return;
   final messenger = ScaffoldMessenger.of(context);
-  try {
-    await ref.read(fileOpsProvider).cleanup(state.remote!);
-    messenger.showSnackBar(const SnackBar(content: Text('Trash emptied.')));
-  } catch (e) {
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text('This remote can\'t empty trash, or it failed: $e'),
-      ),
-    );
-  }
+  final done = await runOrReport(
+    context,
+    "Couldn't empty the trash (not every remote has one)",
+    () => ref.read(fileOpsProvider).cleanup(state.remote!),
+  );
+  if (!done || !messenger.mounted) return;
+  messenger.showSnackBar(const SnackBar(content: Text('Trash emptied.')));
 }

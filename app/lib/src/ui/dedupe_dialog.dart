@@ -6,6 +6,7 @@ import '../state/cloud_placeholder.dart';
 import '../state/dedupe.dart';
 import 'dialog_body.dart';
 import 'format.dart';
+import 'op_failure.dart';
 import 'size_total.dart';
 import 'theme/tokens.dart';
 
@@ -61,6 +62,7 @@ class _DedupeDialogState extends State<_DedupeDialog> {
   bool _deleting = false;
   String? _error;
   String? _status;
+  bool _statusFailed = false;
   List<DupGroup>? _groups;
 
   /// Files that share a path with another one; see [sharedPaths].
@@ -74,12 +76,15 @@ class _DedupeDialogState extends State<_DedupeDialog> {
 
   int _gen = 0;
 
-  Future<void> _scan() async {
+  /// [status] stays up as the outcome of what was done just before, in the
+  /// error colour when some of it [failed].
+  Future<void> _scan({String? status, bool failed = false}) async {
     final g = ++_gen;
     setState(() {
       _scanning = true;
       _error = null;
-      _status = null;
+      _status = status;
+      _statusFailed = failed;
       _groups = null;
       _leftOut = 0;
       _keep.clear();
@@ -129,6 +134,7 @@ class _DedupeDialogState extends State<_DedupeDialog> {
             if (mounted && g == _gen) {
               setState(() {
                 _scanning = false;
+                _statusFailed = false;
                 _status = 'Scan cancelled - nothing was downloaded.';
               });
             }
@@ -185,6 +191,7 @@ class _DedupeDialogState extends State<_DedupeDialog> {
             if (mounted && g == _gen) {
               setState(() {
                 _scanning = false;
+                _statusFailed = false;
                 _status = 'Scan cancelled - nothing was downloaded.';
               });
             }
@@ -199,6 +206,7 @@ class _DedupeDialogState extends State<_DedupeDialog> {
             if (mounted && g == _gen) {
               setState(() {
                 _scanning = false;
+                _statusFailed = false;
                 _status = 'Scan cancelled — nothing was downloaded.';
               });
             }
@@ -234,7 +242,7 @@ class _DedupeDialogState extends State<_DedupeDialog> {
       if (g != _gen || !mounted) return;
       setState(() {
         _scanning = false;
-        _error = e is RcloneException ? e.message : '$e';
+        _error = failureReason(e);
       });
     }
   }
@@ -319,7 +327,7 @@ class _DedupeDialogState extends State<_DedupeDialog> {
         done++;
       } catch (e) {
         failed++;
-        firstError ??= e is RcloneException ? e.message : '$e';
+        firstError ??= failureReason(e);
       }
     }
     // Pane refresh is best-effort — never let it strand the dialog as busy.
@@ -329,14 +337,14 @@ class _DedupeDialogState extends State<_DedupeDialog> {
       /* ignore */
     }
     if (!mounted) return;
-    setState(() {
-      _deleting = false;
-      _status = failed == 0
+    setState(() => _deleting = false);
+    // Re-scan so the list reflects what's left, and keep saying what happened.
+    await _scan(
+      status: failed == 0
           ? 'Deleted $done duplicate ${done == 1 ? 'copy' : 'copies'}.'
-          : 'Deleted $done; $failed could not be removed'
-                '${firstError != null ? ' ($firstError)' : ''}.';
-    });
-    await _scan(); // re-scan so the list reflects what's left
+          : 'Deleted $done; $failed could not be removed ($firstError).',
+      failed: failed > 0,
+    );
   }
 
   Future<bool> _confirm(int n) async {
@@ -575,7 +583,12 @@ class _DedupeDialogState extends State<_DedupeDialog> {
           Expanded(
             child: Text(
               _status!,
-              style: TextStyle(color: c.success, fontSize: 12),
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: _statusFailed ? c.error : c.success,
+                fontSize: 12,
+              ),
             ),
           )
         else if (groups != null && groups.isNotEmpty)
