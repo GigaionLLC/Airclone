@@ -51,6 +51,9 @@ Future<void> showQuickLook(
   /// lost when the barrier is tapped, so this fires the moment it happens.
   VoidCallback? onChanged,
 
+  /// Told each time another file comes on screen, not about the first.
+  ValueChanged<RcloneFile>? onShows,
+
   /// The folder's FULL listing, when [entries] is a filtered view of it. A
   /// video finds its subtitle files here, and a filter for `mkv` must not hide
   /// the `.srt` beside it. Defaults to [entries].
@@ -105,6 +108,7 @@ Future<void> showQuickLook(
         initialIndex: initial,
         fullscreen: fullscreen,
         onChanged: onChanged,
+        onShows: onShows,
         allSiblings: allSiblings ?? entries,
       ),
     ),
@@ -167,6 +171,7 @@ class _QuickLook extends ConsumerStatefulWidget {
     required this.initialIndex,
     required this.fullscreen,
     this.onChanged,
+    this.onShows,
     required this.allSiblings,
   });
 
@@ -180,6 +185,9 @@ class _QuickLook extends ConsumerStatefulWidget {
 
   /// See showQuickLook.
   final VoidCallback? onChanged;
+
+  /// See showQuickLook.
+  final ValueChanged<RcloneFile>? onShows;
 
   /// See showQuickLook. Only read for sidecar subtitles.
   final List<RcloneFile> allSiblings;
@@ -291,6 +299,7 @@ class _QuickLookState extends ConsumerState<_QuickLook> {
         modTime: file.modTime,
       );
     });
+    if (at == _i) widget.onShows?.call(_files[_i]);
   }
 
   /// Copies the file's full `remote:path` to the clipboard — the string you
@@ -367,6 +376,7 @@ class _QuickLookState extends ConsumerState<_QuickLook> {
       if (before || _i >= _files.length) _i--;
     });
     if (before && _pager.hasClients) _pager.jumpToPage(_i);
+    widget.onShows?.call(_files[_i]);
   }
 
   /// A delete is running. A second one would ask about a file already going.
@@ -460,6 +470,7 @@ class _QuickLookState extends ConsumerState<_QuickLook> {
       _i = page;
       _chrome = true;
     });
+    widget.onShows?.call(_files[page]);
     if (!widget.fullscreen || _isMedia(_files[page])) return;
     // A film left behind takes the focus with it when it goes.
     WidgetsBinding.instance.addPostFrameCallback((_) {
