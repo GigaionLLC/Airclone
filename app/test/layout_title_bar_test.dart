@@ -5,7 +5,7 @@ library;
 import 'package:airclone/src/state/app_layout.dart';
 import 'package:airclone/src/state/device_form.dart';
 import 'package:airclone/src/state/title_bar.dart';
-import 'package:airclone/src/ui/commands/layout_keys.dart';
+import 'package:airclone/src/ui/linux/linux_keys.dart';
 import 'package:airclone/src/ui/home_screen.dart';
 import 'package:airclone/src/ui/layouts/layout_page.dart';
 import 'package:airclone/src/ui/layouts/layout_spec.dart';

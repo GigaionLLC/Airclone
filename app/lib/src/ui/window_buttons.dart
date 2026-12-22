@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/arranged_layout.dart';
 import '../state/title_bar.dart';
+import 'explorer/explorer_spec.dart';
 import 'layouts/layout_spec.dart';
 
 /// What is open over the home screen, for [WindowButtons], which is above the

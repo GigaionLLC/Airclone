@@ -10,7 +10,7 @@ import 'package:airclone/src/state/explorer_view.dart';
 import 'package:airclone/src/state/reconnect.dart';
 import 'package:airclone/src/state/remote_about.dart';
 import 'package:airclone/src/ui/commands/app_commands.dart';
-import 'package:airclone/src/ui/commands/layout_keys.dart';
+import 'package:airclone/src/ui/explorer/explorer_keys.dart';
 import 'package:airclone/src/ui/explorer/explorer_command_bar.dart';
 import 'package:airclone/src/ui/explorer/explorer_details_pane.dart';
 import 'package:airclone/src/ui/explorer/explorer_file_area.dart';

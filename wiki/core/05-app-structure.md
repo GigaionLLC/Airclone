@@ -266,7 +266,8 @@ by the pane's `HomeView` quick-access screen. Both states are pinned by
 ## 🧩 Layouts and what each one registers
 
 Every `AppLayout` has one `LayoutSpec` in
-[layout_spec.dart](../../app/lib/src/ui/layouts/layout_spec.dart): its shell, the device forms that shell
+[layout_spec.dart](../../app/lib/src/ui/layouts/layout_spec.dart), written beside its shell (`explorer_spec.dart`,
+`mac_spec.dart`, `linux_spec.dart`): its shell, the device forms that shell
 has, whether it uses window tabs, its key table, its parts (path bar, preview pane, column view ...), its
 rows in Settings, its theme and title bar. **Ask the spec, never "is this Explorer?"**; a command finds it
 as `CommandScope.spec`.

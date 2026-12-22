@@ -12,18 +12,9 @@ import '../../state/build_flavor.dart';
 import '../../state/device_form.dart';
 import '../commands/app_commands.dart';
 import '../commands/layout_keys.dart';
-import '../explorer/explorer_form.dart';
-import '../explorer/explorer_messages.dart';
-import '../explorer/explorer_session.dart';
-import '../explorer/explorer_shell.dart';
-import '../explorer/explorer_style.dart';
-import '../explorer/explorer_theme.dart';
-import '../layout_kit/text_size.dart';
-import '../linux/linux_shell.dart';
-import '../mac/mac_shell.dart';
-import '../settings_screen.dart' show TitleBarSettingsRow;
-import 'layout_page.dart';
-import 'layout_session.dart';
+import '../explorer/explorer_spec.dart';
+import '../linux/linux_spec.dart';
+import '../mac/mac_spec.dart';
 
 /// Parts not every layout has. The commands for them exist only where they are.
 enum LayoutPart { previewPane, pathBar, statusBar, columnView, iconView }
@@ -109,62 +100,13 @@ class LayoutSpec {
   final String favoritesName;
 }
 
-/// Leaves out what this build does not contain.
+/// Each beside its shell. Leaves out what this build does not contain.
 final Map<AppLayout, LayoutSpec> layoutSpecs = {
   AppLayout.airclone: LayoutSpec(keys: aircloneKeys),
-  AppLayout.explorer: LayoutSpec(
-    keys: explorerKeys,
-    shell: () =>
-        const ExplorerMessages(child: LayoutPage(child: ExplorerShell())),
-    forms: DeviceForm.values.toSet(),
-    windowTabs: true,
-    settings: const [TitleBarSettingsRow()],
-    enter: (ref, {required keepTabs}) =>
-        ref.read(explorerSessionProvider.notifier).enter(),
-    leave: (ref, {required keepTabs}) =>
-        ref.read(explorerSessionProvider.notifier).leave(keepTabs: keepTabs),
-    // A television has sizes of its own for all of this.
-    theme: (base, form) => form == DeviceForm.tv
-        ? base
-        : explorerTheme(
-            base,
-            touch: form == DeviceForm.phone || form == DeviceForm.tablet,
-          ),
-    titleBar: explorerTitleBar,
-    isSolid: true,
-    explorerViews: true,
-    renamesInPlace: explorerRenamesInPlace,
-  ),
+  AppLayout.explorer: explorerSpec,
   // The condition is a constant, so an Apple store build has none of its code.
-  if (kMacLayoutInBuild)
-    AppLayout.mac: LayoutSpec(
-      keys: macKeys,
-      shell: () => const LayoutPage(child: MacShell()),
-      forms: const {DeviceForm.desktop, DeviceForm.web},
-      windowTabs: true,
-      parts: const {LayoutPart.iconView, LayoutPart.columnView},
-      enter: (ref, {required keepTabs}) =>
-          ref.read(layoutSessionProvider(AppLayout.mac).notifier).enter(),
-      leave: (ref, {required keepTabs}) => ref
-          .read(layoutSessionProvider(AppLayout.mac).notifier)
-          .leave(keepTabs: keepTabs),
-      sidebarName: 'Sidebar',
-      favoritesName: 'Favorites',
-    ),
-  AppLayout.linux: LayoutSpec(
-    keys: linuxKeys,
-    shell: () => const LayoutPage(child: LinuxShell()),
-    forms: const {DeviceForm.desktop, DeviceForm.web},
-    windowTabs: true,
-    parts: const {LayoutPart.iconView},
-    enter: (ref, {required keepTabs}) =>
-        ref.read(layoutSessionProvider(AppLayout.linux).notifier).enter(),
-    leave: (ref, {required keepTabs}) => ref
-        .read(layoutSessionProvider(AppLayout.linux).notifier)
-        .leave(keepTabs: keepTabs),
-    sidebarName: 'Sidebar',
-    favoritesName: 'Bookmarks',
-  ),
+  if (kMacLayoutInBuild) AppLayout.mac: macSpec,
+  AppLayout.linux: linuxSpec,
 };
 
 LayoutSpec layoutSpec(AppLayout layout) =>
@@ -173,9 +115,3 @@ LayoutSpec layoutSpec(AppLayout layout) =>
 /// How the window is arranged on [form] when [layout] is chosen.
 AppLayout arrangementOf(AppLayout layout, DeviceForm form) =>
     layoutSpec(layout).forms.contains(form) ? layout : AppLayout.airclone;
-
-/// As high and as colored as the row of tabs there.
-final explorerTitleBar = TitleBarLook(
-  height: (context) => scaledHeight(context, ExplorerSizing.mouse.tabStrip),
-  color: (context) => ExplorerStyle.of(context).strip,
-);
