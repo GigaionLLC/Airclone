@@ -13,6 +13,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22] - Our own icon set, drawn in code
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/icons/` (new), `app/test/{app_glyph,icon_sheets}_test.dart`,
+`wiki/components/{app-glyphs,components-index}.md`, `wiki/core/04-directory-structure.md`, this changelog.
+**Database/API Changes:** None
+**Summary:** Line icons (`AppGlyph`) and colored pictures (`AppArt`) of our own, for every platform and layout, in a sharp and a
+soft style from the same drawings. Lines are fitted to device pixels, so they stay clear at 16. No screen uses them yet:
+`wiki/components/app-glyphs.md` lists which glyph replaces which icon. Contact sheets go to `app/build/icon_sheets`.
+
 ## [2026-12-22] - No transfer replaces a file without asking
 
 **Agent:** Claude Code (Claude Opus 5.6)
