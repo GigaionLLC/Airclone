@@ -51,6 +51,7 @@ class _Client implements RcloneClient, ObjectUploader {
 
   /// By fs; null is no answer.
   Map<String, bool?> ignoresCase = {};
+  Map<String, bool?> emptyFolders = {};
   final calls = <(String, Map<String, dynamic>)>[];
   final uploads = <String>[];
   Completer<void>? holdUpload;
@@ -123,8 +124,13 @@ class _Client implements RcloneClient, ObjectUploader {
         };
       case 'operations/fsinfo':
         final answer = ignoresCase[p['fs']];
+        final empty = emptyFolders[p['fs']];
         return {
-          if (answer != null) 'Features': {'CaseInsensitive': answer},
+          if (answer != null || empty != null)
+            'Features': {
+              'CaseInsensitive': ?answer,
+              'CanHaveEmptyDirectories': ?empty,
+            },
         };
       case 'operations/rmdir':
         await holdRmdir?.future;
@@ -264,7 +270,11 @@ void _test(
   await t.pump(const Duration(seconds: 6));
 });
 
-Finder _asks(int n, int of) => find.text('$n of $of already exist here');
+Finder _asks(int n, int of) => find.text(
+  of == 1
+      ? 'This item already exists here'
+      : '$n of $of already ${n == 1 ? 'exists' : 'exist'} here',
+);
 final _dialog = find.byType(AlertDialog);
 
 void main() {
@@ -777,6 +787,29 @@ void main() {
         expect(app.client.sent('operations/rmdir'), hasLength(1));
       },
     );
+
+    for (final (holds, asksForThem) in [
+      (true, true),
+      (false, null),
+      (null, null),
+    ]) {
+      _test(
+        'a copy takes empty folders along where they can be: $holds',
+        {
+          'work:': {'src/F/x.txt'},
+        },
+        (app) async {
+          app.client.emptyFolders['box:'] = holds;
+          await app.send(['F', 'a.txt']);
+          final call = app.client.sent('sync/copy').single;
+          expect(call['createEmptySrcDirs'], asksForThem);
+          expect(call.containsKey('deleteEmptySrcDirs'), isFalse);
+          expect(call['_config'], {'Immutable': true});
+          // Only a folder is worth the question.
+          expect(app.client.sent('operations/fsinfo'), hasLength(1));
+        },
+      );
+    }
 
     _test(
       'a copy leaves the source alone',

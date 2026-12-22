@@ -13,6 +13,18 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22] - Pasting thousands of files does not freeze the window
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/{jobs_controller,transfer_service,quit_guard}.dart`, `app/lib/src/ui/{paste_action,copy_conflict_dialog,quit_dialog}.dart`,
+`app/test/big_paste_test.dart` (new) and the tests of those files, `docs/guide/{transferring,troubleshooting,tray}.md`, `wiki/core/07-state-context.md`,
+`wiki/components/components-index.md`
+**Database/API Changes:** None
+**Summary:** In every layout, a list of more than 100 jobs tells its listeners four times a second instead of at every change, the engine is asked
+about 16 jobs at a time and never twice at once, and it gets 100 plain copies or moves at a time. A file the engine left alone is reported even when
+its numbers are forgotten. A copied folder keeps its empty subfolders where the remote can hold them. Quitting warns about a file that may stay behind
+unfinished; the conflict question reads right for one item and focuses "Keep both".
+
 ## [2026-12-22] - Explorer layout: no rows of files that are gone
 
 **Agent:** Claude Code (Claude Opus 5.6)

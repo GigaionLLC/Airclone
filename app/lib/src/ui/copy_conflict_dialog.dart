@@ -6,8 +6,11 @@ import 'theme/tokens.dart';
 
 /// Asks how to handle [collisions] of [total] pasted items that already exist
 /// at the destination. Those of them in [folders] are folders there: they are
-/// not replaced as a whole but merged, and the words say so. Returns the chosen [ConflictChoice] (or
-/// [ConflictChoice.cancel] if dismissed).
+/// not replaced as a whole but merged, and the words say so. Returns the chosen
+/// [ConflictChoice] (or [ConflictChoice.cancel] if dismissed).
+///
+/// "Keep both" has the focus: of the answers that do something, it is the one
+/// that loses nothing.
 Future<ConflictChoice> showCopyConflictDialog(
   BuildContext context, {
   required List<String> collisions,
@@ -21,7 +24,11 @@ Future<ConflictChoice> showCopyConflictDialog(
     context: context,
     builder: (_) => AlertDialog(
       backgroundColor: c.surfaceRaised,
-      title: Text('$n of $total already exist here'),
+      title: Text(
+        total == 1
+            ? 'This item already exists here'
+            : '$n of $total already ${n == 1 ? 'exists' : 'exist'} here',
+      ),
       content: DialogBody(
         width: 420,
         child: Column(
@@ -29,7 +36,9 @@ Future<ConflictChoice> showCopyConflictDialog(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'These items have the same name as something in this folder:',
+              n == 1
+                  ? 'It has the same name as something in this folder:'
+                  : 'They have the same names as things in this folder:',
               style: TextStyle(color: c.textMuted, fontSize: 13),
             ),
             const SizedBox(height: Space.x2),
@@ -40,18 +49,16 @@ Future<ConflictChoice> showCopyConflictDialog(
                 color: c.surfaceSunken,
                 borderRadius: BorderRadius.circular(Radii.md),
               ),
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (final name in collisions)
-                      Text(
-                        name,
-                        style: TextStyle(color: c.text, fontSize: 12),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                  ],
+              // Builds only the names in view: there can be thousands.
+              child: ListView.builder(
+                shrinkWrap: true,
+                padding: EdgeInsets.zero,
+                itemCount: n,
+                itemBuilder: (_, i) => Text(
+                  collisions[i],
+                  style: TextStyle(color: c.text, fontSize: 12),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ),
@@ -90,6 +97,7 @@ Future<ConflictChoice> showCopyConflictDialog(
           ),
         ),
         FilledButton(
+          autofocus: true,
           onPressed: () => Navigator.of(context).pop(ConflictChoice.keepBoth),
           child: const Text('Keep both'),
         ),

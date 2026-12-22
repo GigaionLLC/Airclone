@@ -222,11 +222,11 @@ void main() {
       await tester.tap(find.byTooltip('Copy to other pane'));
       await tester.pumpAndSettle();
       // One prompt per source folder (plan §4.D): group A first…
-      expect(find.text('1 of 1 already exist here'), findsOneWidget);
+      expect(find.text('This item already exists here'), findsOneWidget);
       await tester.tap(find.text('Replace'));
       await tester.pumpAndSettle();
       // …then group A/B.
-      expect(find.text('1 of 1 already exist here'), findsOneWidget);
+      expect(find.text('This item already exists here'), findsOneWidget);
       await tester.tap(find.text('Replace'));
       await tester.pumpAndSettle();
 

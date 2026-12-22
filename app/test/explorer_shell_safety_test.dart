@@ -298,13 +298,13 @@ void main() {
       final shell = await _pump(t, dual: true);
       await shell.click(_in(_files.first, 'beta.txt'));
       await shell.click(_button('copyToOther'));
-      expect(find.text('1 of 1 already exist here'), findsOneWidget);
+      expect(find.text('This item already exists here'), findsOneWidget);
       await shell.answer('Cancel');
 
       await shell.key(LogicalKeyboardKey.keyC, ctrl: true);
       await shell.click(_in(_files.last, 'alpha.txt'));
       await shell.key(LogicalKeyboardKey.keyV, ctrl: true);
-      expect(find.text('1 of 1 already exist here'), findsOneWidget);
+      expect(find.text('This item already exists here'), findsOneWidget);
       await shell.answer('Cancel');
 
       await shell.drop(
@@ -312,7 +312,7 @@ void main() {
         PaneDragData(kDrive, '', [_file('beta.txt')]),
         _in(_files.last, 'gamma.txt'),
       );
-      expect(find.text('1 of 1 already exist here'), findsOneWidget);
+      expect(find.text('This item already exists here'), findsOneWidget);
       await shell.answer('Cancel');
       expect(shell.engine.writes, isEmpty);
     });

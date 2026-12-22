@@ -149,11 +149,12 @@ Future<bool> transferSourcesInto(
   return _whileBusy(w, () async {
     final dest = await _Destination.read(w, destRemote, destPath);
     if (dest == null) return false;
-    dest.taken.addAll(knownNames ?? const []);
+    (knownNames ?? const []).forEach(dest.take);
     final svc = w.ref.read(transferServiceProvider);
     final move = type == JobType.move;
     var ran = false;
     final sent = <String>{};
+    var steps = 0;
     var alreadyThere = false;
     var insideItself = false;
     for (final s in sources) {
@@ -190,9 +191,11 @@ Future<bool> transferSourcesInto(
           replaces: await dest.has(step.dst),
         );
         // The next source may have a file of the same name.
-        dest.taken.add(step.dst);
+        dest.take(step.dst);
         sent.add(step.dst);
         ran = true;
+        // Lets the window draw and answer in between.
+        if (++steps % 250 == 0) await Future<void>.delayed(Duration.zero);
       }
     }
     if (!w.context.mounted) return ran;
@@ -278,10 +281,19 @@ void _say(BuildContext context, String text) => ScaffoldMessenger.maybeOf(
 
 /// The folder that is about to be written to, and the names taken there.
 class _Destination {
-  _Destination._(this.place, this.taken, this.ignoresCase);
+  _Destination._(this.place, this.taken, this.ignoresCase)
+    : _folded = {for (final n in taken) n.toLowerCase()};
 
   final List<String> place;
+
+  /// Added to by [take] only.
   final Set<String> taken;
+  final Set<String> _folded;
+
+  void take(String name) {
+    taken.add(name);
+    _folded.add(name.toLowerCase());
+  }
 
   /// Those of [taken] that are known to be folders.
   final folders = <String>{};
@@ -351,8 +363,7 @@ class _Destination {
   /// Whether [name] is taken.
   Future<bool> has(String name) async =>
       taken.contains(name) ||
-      (collidingNames([name], taken, ignoreCase: true).isNotEmpty &&
-          await ignoresCase());
+      (_folded.contains(name.toLowerCase()) && await ignoresCase());
 
   /// What to send of [names] and under which names, once the user has been asked
   /// about those that are taken. Empty when they cancel. [keepBoth] is the answer

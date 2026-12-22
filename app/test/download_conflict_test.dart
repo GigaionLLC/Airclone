@@ -111,7 +111,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // The bug: this dialog never appeared on the download path.
-    expect(find.text('1 of 1 already exist here'), findsOneWidget);
+    expect(find.text('This item already exists here'), findsOneWidget);
 
     // And cancelling must leave the local file alone.
     await tester.tap(find.text('Cancel'));

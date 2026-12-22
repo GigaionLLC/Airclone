@@ -111,7 +111,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // The conflict prompt appeared because the pre-list surfaced the collision.
-    expect(find.text('1 of 1 already exist here'), findsOneWidget);
+    expect(find.text('This item already exists here'), findsOneWidget);
 
     // Cancelling must run no transfer.
     await tester.tap(find.text('Cancel'));
@@ -158,7 +158,7 @@ void main() {
 
     await tester.tap(find.text('drop'));
     await tester.pumpAndSettle();
-    expect(find.text('1 of 1 already exist here'), findsOneWidget);
+    expect(find.text('This item already exists here'), findsOneWidget);
 
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
@@ -217,7 +217,7 @@ void main() {
 
     await tester.tap(find.text('cutpaste'));
     await tester.pumpAndSettle();
-    expect(find.text('1 of 1 already exist here'), findsOneWidget);
+    expect(find.text('This item already exists here'), findsOneWidget);
 
     await tester.tap(find.text('Skip these'));
     await tester.pumpAndSettle();

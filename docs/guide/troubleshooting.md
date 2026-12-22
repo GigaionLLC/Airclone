@@ -462,8 +462,8 @@ survived a restart would be a trap.
 
 **A concurrency limit is holding it.** Settings → Transfers →
 `Concurrent transfers` (Advanced mode). The default is `Unlimited`, in which
-case everything dispatches at once and the pause control has little visible
-effect. If you set a limit, the rest wait at `Queued` until a slot frees.
+case only what comes after the first 100 pasted or dropped items has to wait, and
+the pause control has little visible effect. If you set a limit, the rest wait at `Queued` until a slot frees.
 
 **A confirmation is waiting for you.** A real one-way `Sync` started from the
 run-now dialog always raises a dialog headed **`Sync deletes destination

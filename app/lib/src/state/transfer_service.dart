@@ -25,8 +25,8 @@ class TransferService {
   ///
   /// Decides file-vs-directory by stat'ing the source: a single file uses
   /// `operations/copyfile`/`operations/movefile`; a directory (or unknown) uses
-  /// `sync/copy`/`sync/move` over the full fs strings. A moved folder takes its
-  /// empty folders along and does not stay behind itself.
+  /// `sync/copy`/`sync/move` over the full fs strings. A folder takes its empty
+  /// folders along, and a moved one does not stay behind itself.
   ///
   /// Only with [replaces] may it write over what has the name already: the user
   /// has said so. Otherwise the name was free when they were last asked, and the
@@ -82,6 +82,8 @@ class TransferService {
         // If stat fails, fall back to the directory-safe sync path.
         isDir = true;
       }
+      final keepsEmpty =
+          isDir && (isMove || await _holdsEmptyFolders(client, dstRemote));
       // Stopped meanwhile.
       if (!jobs.isUnderWay(job.id, attempt)) return;
 
@@ -92,8 +94,8 @@ class TransferService {
         params = {
           'srcFs': folderFs(srcRemote, srcPath),
           'dstFs': folderFs(dstRemote, dstPath),
-          // Both, or a move leaves the empty folders where they were.
-          if (isMove) 'createEmptySrcDirs': true,
+          // A move needs both, or it leaves the empty folders where they were.
+          if (keepsEmpty) 'createEmptySrcDirs': true,
           if (isMove) 'deleteEmptySrcDirs': true,
           // `Immutable` accepts what an earlier attempt has copied and names
           // what differs, but a move would then delete sources it did not copy.
@@ -121,15 +123,19 @@ class TransferService {
           '_async': true,
         };
         if (!replaces) {
-          final group = _groupOf(job.id);
           final sent = _sent;
           final crowded = jobs.runningCount > _crowd;
           jobs.onEnded(job.id, (error) async {
             if (error != null) return error;
             // The engine forgets the numbers of the oldest of 1000 jobs, and
-            // says 0 then. Without them it can't be told.
-            if (crowded || _sent - sent > _crowd) return null;
-            return await _leftAlone(client, group)
+            // says 0 then.
+            final forgotten = crowded || _sent - sent > _crowd;
+            final files = jobs.filesSent(job.id);
+            if (jobs.wasSending(job.id) ||
+                (forgotten ? files ?? 0 : files) != 0) {
+              return null;
+            }
+            return !forgotten || await _notThere(client, where, isMove: isMove)
                 ? 'There is a file with this name there by now. It was not '
                       'replaced. ${isMove ? 'Move' : 'Copy'} it again to choose '
                       'what to do.'
@@ -138,29 +144,46 @@ class TransferService {
         }
       }
       await _dispatchResolved(jobs, client, job.id, method, params);
-    });
+    }, many: true);
   }
 
   /// Dispatches so far, to know how many came after one of them.
   int _sent = 0;
-  static const _crowd = 400;
+  static const _crowd = 300;
 
-  Job? _job(int id) {
-    for (final j in _ref.read(jobsControllerProvider)) {
-      if (j.id == id) return j;
-    }
-    return null;
-  }
-
+  Job? _job(int id) => _ref.read(jobsControllerProvider.notifier).jobOf(id);
   int _attemptOf(int id) => _job(id)?.attempts ?? 1;
   String _groupOf(int id) => _job(id)?.statsGroup ?? 'airclone/$id';
 
-  /// Whether the engine ended the job of [group] without having sent anything,
-  /// which it calls a success.
-  Future<bool> _leftAlone(RcloneClient client, String group) async {
+  /// Whether [remote] says it can hold an empty folder. Object storage cannot,
+  /// and some of it fails when it is asked to make one.
+  Future<bool> _holdsEmptyFolders(RcloneClient client, Remote remote) async {
     try {
-      final stats = await RcApi(client).core.stats(group: group);
-      return stats['transfers'] == 0;
+      final info = await RcApi(client).operations.fsInfo(remote.fs);
+      final features = info['Features'];
+      return features is Map && features['CanHaveEmptyDirectories'] == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Whether the files show that a transfer the engine called a success did not
+  /// happen: the source of a move is still there, or the two of a copy differ in
+  /// size. False when that cannot be told.
+  Future<bool> _notThere(
+    RcloneClient client,
+    Map<String, String> where, {
+    required bool isMove,
+  }) async {
+    final ops = RcApi(client).operations;
+    try {
+      final from = await ops.stat(where['srcFs']!, where['srcRemote']!);
+      if (from == null || isMove) return from != null;
+      final to = await ops.stat(where['dstFs']!, where['dstRemote']!);
+      return to != null &&
+          from.size >= 0 &&
+          to.size >= 0 &&
+          from.size != to.size;
     } catch (_) {
       return false;
     }
@@ -334,7 +357,8 @@ class TransferService {
     final names = <String>{};
     // No job yet: asking would only start the poller.
     if (!_ref.exists(jobsControllerProvider)) return names;
-    for (final job in _ref.read(jobsControllerProvider)) {
+    // A copy: jobs can be added while this waits.
+    for (final job in [..._ref.read(jobsControllerProvider)]) {
       final p = job.rcParams;
       if (!job.isActive || p == null) continue;
       final config = p['_config'];
