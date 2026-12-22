@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../state/browser_controller.dart';
 import '../../state/diagnostics.dart' show redactSensitive;
 import '../../state/explorer_view.dart';
+import '../../state/layout_options.dart';
 import '../format.dart';
 import '../layout_kit/drag.dart';
 import '../layout_kit/text_size.dart';
@@ -30,12 +31,14 @@ class ExplorerSearchResults extends StatefulWidget {
     required this.state,
     required this.controller,
     required this.rowHeight,
+    this.options = const LayoutOptions(),
     required this.artOf,
     required this.active,
     required this.focused,
     required this.onSelect,
     required this.onOpen,
     required this.onMenu,
+    this.onOpenBehind,
     this.onStop,
     this.onAgain,
   });
@@ -43,6 +46,7 @@ class ExplorerSearchResults extends StatefulWidget {
   final BrowserState state;
   final ScrollController controller;
   final double rowHeight;
+  final LayoutOptions options;
   final Widget Function(SearchHit hit) artOf;
 
   /// See [ExplorerFileItem.active].
@@ -53,6 +57,9 @@ class ExplorerSearchResults extends StatefulWidget {
   final void Function(SearchHit hit) onSelect;
   final void Function(SearchHit hit) onOpen;
   final void Function(SearchHit hit, Offset at) onMenu;
+
+  /// A folder, in a tab behind this one.
+  final void Function(SearchHit hit)? onOpenBehind;
 
   /// Null where another part of the window has the button.
   final VoidCallback? onStop;
@@ -69,11 +76,15 @@ class _ExplorerSearchResultsState extends State<ExplorerSearchResults> {
   String? _hover;
   SearchHit? _pressed;
 
+  /// The folder the middle button went down on.
+  SearchHit? _middle;
+
   /// The last click of a mouse, which a second one makes a double-click.
   (String, Duration, Offset)? _click;
 
   void _down(SearchHit hit, PointerDownEvent e) {
     _pressed = null;
+    _middle = e.buttons == kMiddleMouseButton && hit.entry.isDir ? hit : null;
     if (touchesScreen(e.kind) || e.buttons != kPrimaryButton) return;
     _pressed = hit;
     final before = _click;
@@ -133,7 +144,11 @@ class _ExplorerSearchResultsState extends State<ExplorerSearchResults> {
         'and its subfolders.',
       ),
       SearchScanStatus.done when search.hits.isEmpty => _message(
-        'No matches in subfolders.',
+        search.leftOut == 0
+            ? 'No matches in subfolders.'
+            : 'No matches in subfolders. '
+                  '${_count(search.leftOut, 'hidden item is', 'hidden items are')} '
+                  'not shown.',
       ),
       SearchScanStatus.done => _table(search.hits),
     };
@@ -364,8 +379,12 @@ class _ExplorerSearchResultsState extends State<ExplorerSearchResults> {
     final selected = widget.state.search.selectedPath == path;
     return Listener(
       onPointerDown: (e) => _down(hit, e),
-      onPointerUp: (_) => _pressed = null,
-      onPointerCancel: (_) => _pressed = null,
+      onPointerUp: (_) {
+        _pressed = null;
+        if (_middle == hit) widget.onOpenBehind?.call(hit);
+        _middle = null;
+      },
+      onPointerCancel: (_) => _pressed = _middle = null,
       child: MouseRegion(
         onEnter: (_) => setState(() => _hover = path),
         onExit: (_) => _hover == path ? setState(() => _hover = null) : null,
@@ -382,7 +401,8 @@ class _ExplorerSearchResultsState extends State<ExplorerSearchResults> {
               file: hit.entry,
               view: ExplorerView.details,
               art: widget.artOf(hit),
-              name: hit.entry.name,
+              name: shownName(hit.entry, widget.options),
+              hidden: widget.state.isHidden(hit.parentPath, hit.entry),
               columns: columns,
               folder: hit.relParent.isEmpty ? _here : hit.relParent,
               folderWidth: folder,
