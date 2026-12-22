@@ -38,6 +38,15 @@ class Remote {
     'showHash': false,
   };
 
+  /// The listing options for a check on which names are taken. Some backends
+  /// (S3 among them) need a request per file for its time or type, so a check
+  /// that asked for them would cost thousands in a big folder.
+  static const Map<String, Object?> namesOpt = {
+    'noModTime': true,
+    'noMimeType': true,
+    'showHash': false,
+  };
+
   /// Builds an `operations/list` parameter map for [path] within this remote.
   ///
   /// Kept for callers that send the map themselves; typed callers pass

@@ -13,6 +13,7 @@ import '../state/archive_service.dart';
 import '../state/browser_controller.dart';
 import '../state/clipboard_controller.dart';
 import '../state/cloud_placeholder.dart';
+import '../state/diagnostics.dart' show redactSensitive;
 import '../state/download_settings.dart';
 import '../state/engine_controller.dart';
 import '../state/file_ops.dart';
@@ -414,7 +415,7 @@ class BrowserPane extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                state.error!,
+                redactSensitive(state.error!),
                 textAlign: TextAlign.center,
                 style: TextStyle(color: c.error, fontSize: 13),
               ),
@@ -687,6 +688,7 @@ class BrowserPane extends ConsumerWidget {
   Widget _staleBar(BuildContext context, WidgetRef ref, BrowserState state) {
     final c = AircloneTheme.of(context);
     final signInAgain = _signInAgain(context, ref, state);
+    final why = redactSensitive(state.error!);
     final message = Row(
       children: [
         Icon(Icons.sync_problem, size: 16, color: c.warning),
@@ -700,9 +702,9 @@ class BrowserPane extends ConsumerWidget {
                 style: TextStyle(color: c.text, fontSize: 12),
               ),
               Tooltip(
-                message: state.error!,
+                message: why,
                 child: Text(
-                  state.error!,
+                  why,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(color: c.textMuted, fontSize: 11),
@@ -1364,11 +1366,13 @@ class BrowserPane extends ConsumerWidget {
     _EntryLoc loc,
   ) async {
     final otherCtrl = ref.read(paneProvider(_other).notifier);
+    // At once, not when the folder is in: by then the user may be back in this
+    // pane with a file selected, and Delete would act on the other one.
+    ref.read(activePaneProvider.notifier).state = _other;
     await otherCtrl.open(
       state.remote!,
       path: loc.file.isDir ? loc.path : loc.parentPath,
     );
-    ref.read(activePaneProvider.notifier).state = _other;
   }
 
   Future<void> _publicLink(
@@ -1715,9 +1719,11 @@ Future<bool> _transferGroups(
     try {
       // listOrNull, not list: an answer with NO listing in it is not an empty
       // folder, and this set is what decides whether a file gets overwritten.
-      final entries = await RcApi(
-        client,
-      ).operations.listOrNull(destRemote.listFs, destPath, opt: Remote.listOpt);
+      final entries = await RcApi(client).operations.listOrNull(
+        destRemote.listFs,
+        destPath,
+        opt: Remote.namesOpt,
+      );
       if (entries != null) read = {for (final f in entries) f.name};
     } catch (_) {
       // Fall through to the same fail-closed path as an empty answer.
