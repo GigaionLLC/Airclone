@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/browser_controller.dart';
@@ -30,6 +31,9 @@ class _Client implements RcloneClient {
   Object? listError;
   bool noListing = false;
 
+  /// The options of the last listing.
+  Object? listOpt;
+
   /// Held renames wait here until the test completes it.
   Completer<void>? hold;
 
@@ -40,6 +44,7 @@ class _Client implements RcloneClient {
   ]) async {
     switch (method) {
       case 'operations/list':
+        listOpt = params!['opt'];
         if (listError != null) throw listError!;
         if (noListing) return const {};
         return {
@@ -134,6 +139,28 @@ void main() {
         refuses('already exists'),
       );
       expect(client.moves, isEmpty);
+    });
+
+    test('the check asks for names only', () async {
+      // Times and types cost one request per file on some backends, which is
+      // thousands of them for renaming one file in a big folder.
+      final client = _Client(['a.txt', 'b.txt']);
+      await rename(client, 'a.txt', 'c.txt');
+      expect(client.listOpt, {
+        'noModTime': true,
+        'noMimeType': true,
+        'showHash': false,
+      });
+    });
+
+    test('and so does every other check on which names are taken', () {
+      // Those checks use listOrNull, because no answer is not an empty folder.
+      final withTimes = RegExp(r'listOrNull\([^;]*Remote\.listOpt');
+      expect([
+        for (final f in Directory('lib').listSync(recursive: true))
+          if (f is File && f.path.endsWith('.dart'))
+            if (withTimes.hasMatch(f.readAsStringSync())) f.path,
+      ], isEmpty);
     });
 
     test('a free name goes through', () async {

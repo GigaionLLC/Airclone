@@ -501,6 +501,9 @@ The desktop `Tools` menu, and the phone's `⋯` sheet, carry the things that act
 
 Copying, moving and syncing are covered in [moving files around](transferring.md).
 
+`Upload from URL…` never replaces a file: if the folder already has one with the name from the address,
+nothing is uploaded and a message says so.
+
 ## When a folder looks empty
 
 Three different messages, three different meanings:

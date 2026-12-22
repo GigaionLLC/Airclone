@@ -16,6 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class _Client implements RcloneClient {
   final done = <String>[];
+  final params = <String, Map<String, dynamic>?>{};
   Object? refuseWith;
 
   @override
@@ -23,6 +24,7 @@ class _Client implements RcloneClient {
     String method, [
     Map<String, dynamic>? params,
   ]) async {
+    this.params[method] = params;
     if (method == 'operations/mkdir' || method == 'operations/copyurl') {
       if (refuseWith != null) throw refuseWith!;
       done.add('$method ${params!['remote']}');
@@ -70,6 +72,8 @@ void main() {
       () => ops.newFolder(_remote, '', 'New'),
       () => ops.rename(_remote, 'a.txt', 'b.txt'),
       () => ops.copyUrl(_remote, '', 'https://example.com/a.zip'),
+      // It used to answer "0 files, 0 B".
+      () => ops.folderSize('gd:'),
     ]) {
       await expectLater(op(), throwsA(isA<RcloneException>()));
     }
@@ -169,6 +173,21 @@ void main() {
       find.text("Couldn't upload from that URL: Engine not ready"),
       findsOneWidget,
     );
+  });
+
+  test('an upload from a URL never replaces a file of that name', () async {
+    final client = _Client();
+    await make(
+      client,
+    ).read(fileOpsProvider).copyUrl(_remote, 'in', 'https://example.com/a.zip');
+    // The engine names the file itself, so only the engine can check.
+    expect(client.params['operations/copyurl'], {
+      'fs': 'gd:',
+      'remote': 'in',
+      'url': 'https://example.com/a.zip',
+      'autoFilename': true,
+      'noClobber': true,
+    });
   });
 
   testWidgets('its failure carries no credentials', (t) async {

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import '../rclone/models/remote.dart';
 import '../state/browser_controller.dart';
+import '../state/diagnostics.dart' show redactSensitive;
 import 'column_header.dart';
 import 'file_row.dart';
 import 'pane_drag.dart';
@@ -277,13 +278,16 @@ class _TreeViewState extends ConsumerState<TreeView> {
         child: Center(child: glyph),
       ),
     );
-    if (error != null) arrow = Tooltip(message: error, child: arrow);
+    if (error != null) {
+      arrow = Tooltip(message: redactSensitive(error), child: arrow);
+    }
     return arrow;
   }
 
   Widget _placeholder(TreeRow row, double indent, AircloneColors c) {
     final t = AircloneTheme.tokensOf(context);
     final isError = row.kind == TreeRowKind.error;
+    final why = redactSensitive(row.message);
     return SizedBox(
       key: ValueKey(row.key),
       height: t.rowHeight,
@@ -299,8 +303,8 @@ class _TreeViewState extends ConsumerState<TreeView> {
                 ? 'Empty'
                 : row.stale
                 ? "May be out of date. Couldn't refresh this folder: "
-                      '${row.message}'
-                : "Couldn't list this folder: ${row.message}",
+                      '$why'
+                : "Couldn't list this folder: $why",
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
