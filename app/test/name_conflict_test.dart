@@ -75,4 +75,65 @@ void main() {
       expect(dsts.contains('a (2).txt'), isTrue);
     });
   });
+
+  test('a free name differs by more than its case', () {
+    expect(uniqueName('a.txt', {'a.txt', 'A (2).txt'}), 'a (3).txt');
+  });
+
+  group('names that differ in case', () {
+    test('collide only where they are one name', () {
+      expect(collidingNames(['a', 'B', 'b', 'c'], {'A'}), isEmpty);
+      expect(collidingNames(['a', 'B', 'b', 'c'], {'A'}, ignoreCase: true), [
+        'a',
+        'b',
+      ]);
+    });
+
+    test('two that arrive together never land on each other', () {
+      for (final (choice, expected) in [
+        (ConflictChoice.skip, ['a']),
+        (ConflictChoice.overwrite, ['a', 'A (3)', 'A (2)']),
+        (ConflictChoice.keepBoth, ['a', 'A (3)', 'A (2)']),
+      ]) {
+        final names = ['a', 'A', if (choice != ConflictChoice.skip) 'A (2)'];
+        final plan = planPaste(names, {}, choice, ignoreCase: true);
+        expect(plan.map((p) => p.dst), expected, reason: '$choice');
+      }
+    });
+  });
+
+  group('placeOf', () {
+    test('one place, however it is written', () {
+      final same = placeOf('C:/', 'Users/me/Docs');
+      expect(same, ['C:', 'Users', 'me', 'Docs']);
+      expect(placeOf('C:/Users/me/', 'Docs'), same);
+      expect(placeOf('c:\\Users\\me', 'Docs'), same);
+      expect(placeOf('C:/Users/me/Docs/'), same);
+      expect(placeOf('gd:', 'a/b'), placeOf('gd:a/b/'));
+      expect(placeOf('/', 'a/b'), placeOf('/a/', 'b'));
+    });
+
+    test('different places', () {
+      expect(placeOf('a:', 'x'), isNot(placeOf('b:', 'x')));
+      expect(placeOf('sftp:/x'), isNot(placeOf('sftp:x')));
+      expect(placeOf(":alias,remote='gd:in':", 'x').last, 'x');
+      expect(placeOf(":alias,remote='gd:in':", 'x'), hasLength(2));
+    });
+
+    test('isWithin asks about case only when it matters', () async {
+      var asked = 0;
+      Future<bool> no() async {
+        asked++;
+        return false;
+      }
+
+      expect(await isWithin(['a:', 'F', 'x'], ['a:', 'F'], no), isTrue);
+      expect(await isWithin(['a:', 'Fx'], ['a:', 'F'], no), isFalse);
+      expect(await isWithin(['a:'], ['a:', 'F'], no), isFalse);
+      expect(await isWithin(['A:', 'F'], ['a:', 'F'], no), isFalse);
+      expect(asked, 0);
+      expect(await isWithin(['a:', 'f'], ['a:', 'F'], no), isFalse);
+      expect(asked, 1);
+    });
+  });
 }

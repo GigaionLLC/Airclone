@@ -35,6 +35,14 @@ class JobsController extends Notifier<List<Job>> {
   /// Drops a job's cancel hook (its owner has finished/cancelled it).
   void unregisterCancel(int jobId) => _cancels.remove(jobId);
 
+  /// What is left to do on the remote once a job has succeeded, before it
+  /// counts as done.
+  final Map<int, Future<void> Function()> _finishing = {};
+
+  /// Runs [finish] when job [jobId] succeeds, on a later attempt too.
+  void onSuccess(int jobId, Future<void> Function() finish) =>
+      _finishing[jobId] = finish;
+
   @override
   List<Job> build() {
     _timer = Timer.periodic(const Duration(seconds: 1), (_) => _poll());
@@ -168,6 +176,7 @@ class JobsController extends Notifier<List<Job>> {
 
   /// Drops a single job from the list (also un-queues it if pending).
   void remove(int id) {
+    _finishing.remove(id);
     _pending.removeWhere((p) => p.jobId == id);
     state = [
       for (final j in state)
@@ -188,6 +197,7 @@ class JobsController extends Notifier<List<Job>> {
       for (final j in state)
         if (j.isActive || !statuses.contains(j.status)) j,
     ];
+    _finishing.removeWhere((id, _) => _byId(id) == null);
   }
 
   /// Resets the finished, retryable job [id] for another attempt in the SAME
@@ -286,6 +296,7 @@ class JobsController extends Notifier<List<Job>> {
         if (finished) {
           final success = status['success'] == true;
           final err = status['error'];
+          if (success) await _finishing.remove(job.id)?.call();
           markDone(
             job.id,
             success ? JobStatus.success : JobStatus.failed,

@@ -2,7 +2,6 @@
 /// pane's toolbar and menus and the command list (`app_commands.dart`).
 library;
 
-import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -34,6 +33,7 @@ import '../public_link_dialog.dart';
 import '../quick_look.dart';
 import '../transfer_options_dialog.dart';
 import 'entry_target.dart';
+import 'window_scope.dart';
 
 /// Quick Look [loc], navigable across the folder it lives in.
 ///
@@ -86,17 +86,9 @@ Future<void> showInFolder(
   });
 }
 
-/// Move/copy [groups] into [destPath] through the conflict preflight, once
-/// per source folder — the same shape `uploadLocal` uses for an OS drop
-/// from several folders, and the honest one: each group is a different
-/// source, so each gets its own "N of M already exist" answer.
-///
-/// With more than one group the destination is listed ONCE up front (fail
-/// closed, like the helper) and the names each group dispatches are added to
-/// that set before the next group is checked: the transfers run async, so a
-/// re-list between groups could miss a file the previous group is still
-/// writing — and a same-named file from the second folder would then land on
-/// it without a word. Returns true when anything actually ran.
+/// Move/copy [groups] into [destPath] through [transferSourcesInto]. Each group
+/// is a different source folder, so each gets its own "N of M already exist"
+/// answer. Returns true when anything actually ran.
 Future<bool> transferGroups(
   BuildContext context,
   WidgetRef ref, {
@@ -106,75 +98,18 @@ Future<bool> transferGroups(
   required String destPath,
   required JobType type,
   Iterable<String>? knownNames,
-}) async {
-  if (groups.isEmpty) return false;
-  if (groups.length == 1) {
-    return transferNamesIntoFolder(
-      context,
-      ref,
-      srcRemote: srcRemote,
-      srcParentPath: groups.single.parentPath,
-      names: groups.single.names,
-      destRemote: destRemote,
-      destPath: destPath,
-      type: type,
-      knownNames: knownNames,
-    );
-  }
-  final Set<String> known;
-  if (knownNames != null) {
-    known = knownNames.toSet();
-  } else {
-    final client = ref.read(engineControllerProvider).client;
-    if (client == null) return false;
-    Set<String>? read;
-    try {
-      // listOrNull, not list: an answer with NO listing in it is not an empty
-      // folder, and this set is what decides whether a file gets overwritten.
-      final entries = await RcApi(client).operations.listOrNull(
-        destRemote.listFs,
-        destPath,
-        opt: Remote.namesOpt,
-      );
-      if (entries != null) read = {for (final f in entries) f.name};
-    } catch (_) {
-      // Fall through to the same fail-closed path as an empty answer.
-    }
-    if (read == null) {
-      if (!context.mounted) return false;
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        const SnackBar(
-          content: Text(
-            "Couldn't check the destination folder, so nothing was "
-            'copied — check the connection and try again.',
-          ),
-        ),
-      );
-      return false;
-    }
-    known = read;
-  }
-  var ran = false;
-  for (final g in groups) {
-    if (!context.mounted) return ran;
-    final r = await transferNamesIntoFolder(
-      context,
-      ref,
-      srcRemote: srcRemote,
-      srcParentPath: g.parentPath,
-      names: g.names,
-      destRemote: destRemote,
-      destPath: destPath,
-      type: type,
-      knownNames: known,
-    );
-    if (r) {
-      ran = true;
-      known.addAll(g.names);
-    }
-  }
-  return ran;
-}
+}) => transferSourcesInto(
+  context,
+  ref,
+  sources: [
+    for (final g in groups)
+      (remote: srcRemote, parentPath: g.parentPath, names: g.names),
+  ],
+  destRemote: destRemote,
+  destPath: destPath,
+  type: type,
+  knownNames: knownNames,
+);
 
 /// Stage [groups] on the clipboard for a later paste. The clipboard holds ONE
 /// source folder (its names are joined to one parent on paste), so a
@@ -349,7 +284,6 @@ Future<void> transferSelectionToOther(
     destRemote: to.remote!,
     destPath: to.path,
     type: type,
-    // The other pane's listing is already loaded - collision-check for free.
     knownNames: to.knownNames,
   );
   // Only on a real dispatch: a cancelled conflict prompt should leave the
@@ -364,9 +298,6 @@ Future<void> transferSelectionToOther(
 /// both) instead of being overwritten without a word. It also inherits the
 /// fail-closed behaviour: a destination we cannot list transfers nothing rather
 /// than assuming empty.
-///
-/// `knownNames` is left out on purpose: the destination can be anywhere, so its
-/// listing has to be fetched rather than reused from a pane.
 Future<void> sendGroupsTo(
   BuildContext context,
   WidgetRef ref,
@@ -405,14 +336,15 @@ Future<void> sendGroupsToPicked(
   required List<EntryGroup> groups,
   required bool move,
 }) async {
+  final w = windowOf(context, ref);
   final dst = await showDestinationPicker(
-    context,
+    w.context,
     title: move ? 'Move to…' : 'Copy to…',
   );
-  if (dst == null || !context.mounted) return;
+  if (dst == null || !w.context.mounted) return;
   await sendGroupsTo(
-    context,
-    ref,
+    w.context,
+    w.ref,
     index,
     srcRemote: srcRemote,
     groups: groups,
@@ -472,31 +404,28 @@ Future<void> pasteInto(
   Remote dstRemote,
   String dstPath,
 ) async {
-  // Pasting into a folder whose listing is loaded and up to date (the pane's
-  // folder, or an expanded tree folder) reuses it to detect collisions;
-  // anything else is listed by the helper. The pasted-into folder is
-  // re-listed afterwards — in the tree that is the one folder, not the whole
-  // forest.
-  final known = state.knownNamesIn(dstPath);
-  final clip = ref.read(clipboardControllerProvider);
+  // The pasted-into folder is re-listed afterwards — in the tree that is the one
+  // folder, not the whole forest.
+  final w = windowOf(context, ref);
+  final clip = w.ref.read(clipboardControllerProvider);
   if (clip.isEmpty || clip.remote == null) return;
-  final ctrl = ref.read(paneProvider(index).notifier);
+  final ctrl = w.ref.read(paneProvider(index).notifier);
   final tab = ctrl.currentTab;
   final ran = await transferNamesIntoFolder(
-    context,
-    ref,
+    w.context,
+    w.ref,
     srcRemote: clip.remote!,
     srcParentPath: clip.parentPath,
     names: clip.files.map((f) => f.name).toList(),
     destRemote: dstRemote,
     destPath: dstPath,
     type: clip.isCut ? JobType.move : JobType.copy,
-    knownNames: known,
+    knownNames: state.knownNamesIn(dstPath),
   );
-  if (!ran) return;
+  if (!ran || !w.context.mounted) return;
   final touched = [dstPath];
   if (clip.isCut) {
-    ref.read(clipboardControllerProvider.notifier).clear();
+    w.ref.read(clipboardControllerProvider.notifier).clear();
     // A cut from this pane's remote emptied its source folder too.
     if (clip.remote == state.remote) touched.add(clip.parentPath);
   }
@@ -635,7 +564,7 @@ Future<void> dropOnto(
     names.add(f.name);
   }
   // Same conflict-aware core as paste: prompt Skip/Replace/Keep-both on any
-  // name that already exists at the target (listing it when not already held).
+  // name that already exists at the target.
   await transferNamesIntoFolder(
     context,
     ref,
@@ -658,10 +587,9 @@ Future<void> uploadLocal(
   Remote dst,
   String dstPath,
 ) async {
-  // One drop can carry paths from several source folders, and the helper
-  // takes one source folder per call - so group by folder and run one
-  // conflict-checked transfer per group. The ordinary case, a drag out of
-  // a single Explorer window, is one group and therefore one prompt.
+  // One drop can carry paths from several folders, and each gets its own
+  // question. The ordinary case, a drag out of a single Explorer window, is one
+  // folder and therefore one prompt.
   final byDir = <String, List<String>>{};
   for (final p in paths) {
     final norm = p.replaceAll('\\', '/');
@@ -670,25 +598,26 @@ Future<void> uploadLocal(
     final name = slash >= 0 ? norm.substring(slash + 1) : norm;
     (byDir[dir] ??= <String>[]).add(name);
   }
-  for (final group in byDir.entries) {
-    if (!context.mounted) return;
-    final local = Remote(
-      name: 'local',
-      type: 'local',
-      fs: '${group.key}/',
-      isLocal: true,
-    );
-    await transferNamesIntoFolder(
-      context,
-      ref,
-      srcRemote: local,
-      srcParentPath: '',
-      names: group.value,
-      destRemote: dst,
-      destPath: dstPath,
-      type: JobType.copy,
-    );
-  }
+  await transferSourcesInto(
+    context,
+    ref,
+    sources: [
+      for (final MapEntry(key: dir, value: names) in byDir.entries)
+        (
+          remote: Remote(
+            name: 'local',
+            type: 'local',
+            fs: '$dir/',
+            isLocal: true,
+          ),
+          parentPath: '',
+          names: names,
+        ),
+    ],
+    destRemote: dst,
+    destPath: dstPath,
+    type: JobType.copy,
+  );
 }
 
 /// Opens the advanced Copy/Move/Sync (and Two-way) options dialog for pane

@@ -4,7 +4,9 @@ import '../rclone/models/job.dart';
 import '../rclone/models/remote.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'engine_controller.dart';
+import 'file_ops.dart';
 import 'jobs_controller.dart';
+import 'name_conflict.dart';
 import 'transfer_options.dart';
 
 /// Builds async rclone transfers and registers them as [Job]s so the Jobs panel
@@ -23,7 +25,8 @@ class TransferService {
   ///
   /// Decides file-vs-directory by stat'ing the source: a single file uses
   /// `operations/copyfile`/`operations/movefile`; a directory (or unknown) uses
-  /// `sync/copy`/`sync/move` over the full fs strings.
+  /// `sync/copy`/`sync/move` over the full fs strings. A moved folder takes its
+  /// empty folders along and does not stay behind itself.
   Future<void> transfer({
     required Remote srcRemote,
     required String srcPath,
@@ -48,6 +51,13 @@ class TransferService {
 
     final group = 'airclone/${job.id}';
     final isMove = type == JobType.move;
+    final where = {
+      'srcFs': srcRemote.fs,
+      'srcRemote': srcPath,
+      'dstFs': dstRemote.fs,
+      'dstRemote': dstPath,
+    };
+    jobs.update(job.id, rcParams: where);
 
     // Dispatched by the jobs queue once a transfer slot is free.
     jobs.enqueue(job.id, () async {
@@ -66,21 +76,29 @@ class TransferService {
       if (isDir) {
         method = isMove ? 'sync/move' : 'sync/copy';
         params = {
-          'srcFs': '${srcRemote.fs}$srcPath',
-          'dstFs': '${dstRemote.fs}$dstPath',
+          'srcFs': folderFs(srcRemote, srcPath),
+          'dstFs': folderFs(dstRemote, dstPath),
+          // Both, or a move leaves the empty folders where they were.
+          if (isMove) 'createEmptySrcDirs': true,
+          if (isMove) 'deleteEmptySrcDirs': true,
           '_async': true,
           '_group': group,
         };
+        if (isMove) {
+          jobs.onSuccess(job.id, () async {
+            // Where rclone moves file by file, or into a folder that exists,
+            // it empties the source folder and keeps it. This call removes
+            // only an empty one.
+            try {
+              await RcApi(client).operations.rmdir(srcRemote.fs, srcPath);
+            } catch (_) {
+              // Gone already, or not empty.
+            }
+          });
+        }
       } else {
         method = isMove ? 'operations/movefile' : 'operations/copyfile';
-        params = {
-          'srcFs': srcRemote.fs,
-          'srcRemote': srcPath,
-          'dstFs': dstRemote.fs,
-          'dstRemote': dstPath,
-          '_async': true,
-          '_group': group,
-        };
+        params = {...where, '_async': true, '_group': group};
       }
       await _dispatchResolved(jobs, client, job.id, method, params);
     });
@@ -192,11 +210,74 @@ class TransferService {
       ...call.params,
       '_group': 'airclone/${job.id}',
     };
+    jobs.update(job.id, rcParams: params);
     jobs.enqueue(
       job.id,
       () => _dispatchResolved(jobs, client, job.id, call.method, params),
     );
     return job.id;
+  }
+
+  /// The names that waiting and running transfers are going to write in
+  /// [folder] (see [placeOf]), which a listing of it may not show yet.
+  ///
+  /// A transfer of a whole folder writes the names its source has, so that is
+  /// listed when [folder] is in one. Throws when it cannot be read.
+  Future<Set<String>> namesOnTheWay(
+    List<String> folder,
+    Future<bool> Function() ignoresCase,
+  ) async {
+    final names = <String>{};
+    for (final job in _ref.read(jobsControllerProvider)) {
+      final p = job.rcParams;
+      if (!job.isActive || p == null) continue;
+      final config = p['_config'];
+      if (p['dryRun'] == true || (config is Map && config['DryRun'] == true)) {
+        continue;
+      }
+      for (final (srcFs, srcRemote, dstFs, dstRemote) in [
+        (p['srcFs'], p['srcRemote'], p['dstFs'], p['dstRemote']),
+        // A two-way sync writes on both sides.
+        (p['path1'], null, p['path2'], null),
+        (p['path2'], null, p['path1'], null),
+      ]) {
+        if (srcFs is! String || dstFs is! String) continue;
+        final target = placeOf(dstFs, dstRemote is String ? dstRemote : '');
+        if (target.length > folder.length) {
+          if (await isWithin(target, folder, ignoresCase)) {
+            names.add(target[folder.length]);
+          }
+        } else if (!(job.rcMethod ?? '').startsWith('operations/') &&
+            await isWithin(folder, target, ignoresCase)) {
+          final inside = [
+            if (srcRemote is String && srcRemote.isNotEmpty) srcRemote,
+            ...folder.skip(target.length),
+          ];
+          names.addAll(await _namesIn(srcFs, inside.join('/')));
+        }
+      }
+    }
+    return names;
+  }
+
+  /// The names in a source folder; none when there is no such folder.
+  Future<Iterable<String>> _namesIn(String fs, String path) async {
+    const method = 'operations/list';
+    final client = _ref.read(engineControllerProvider).client;
+    if (client == null) throw RcloneException(method, 'Engine not ready');
+    try {
+      final there = await RcApi(
+        client,
+      ).operations.listOrNull(fs, path, opt: Remote.namesOpt);
+      if (there == null) throw RcloneException(method, 'No listing');
+      return there.map((f) => f.name);
+    } on RcloneException catch (e) {
+      if (e.message.contains('directory not found') ||
+          e.message.contains('is a file not a directory')) {
+        return const [];
+      }
+      rethrow;
+    }
   }
 }
 

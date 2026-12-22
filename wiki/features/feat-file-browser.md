@@ -141,13 +141,17 @@ One routine owns every "put these named items into that folder" transfer:
 overwrites by default** — a same-named file at the destination is replaced with no prompt, no warning
 and no undo.
 
-What it does, in order: take the destination's names (from a pane whose listing is already loaded, or
-by listing it with `operations/list`), intersect them with the incoming names, and if anything
+What it does, in order: ask the remote for the destination's names (one `operations/list` for each
+user action, right before sending; the rows on screen only add to it), add the names that waiting and
+running transfers are about to write there, compare them with the incoming names, and if anything
 collides, ask — *"N of M already exist here"*, with the colliding names listed, and four answers:
 **Cancel · Skip these · Replace · Keep both**. "Keep both" renames through `uniqueName`, which puts
 the counter before the extension the way desktop file managers do (`report.pdf` → `report (2).pdf`;
 a dotfile or an extension-less name gets it at the end) and counts up against names it has already
-assigned in the same batch, so a plan never collides with itself.
+assigned in the same batch, so a plan never collides with itself. Names that differ only in case are
+one name unless the remote says that it tells them apart. Files a browser uploads go through the same
+question (`uploadNamesIntoFolder`). Nothing is moved onto itself, and no folder is put inside itself,
+also when the same folder is reached as a disk and as a pinned location.
 
 Three properties hold the whole thing together:
 
@@ -167,11 +171,8 @@ context menu, from the [inspector](../../app/lib/src/ui/inspector_panel.dart) an
 and the **"Copy / Move to other pane" buttons**. Downloading a file you already have, and dragging one
 into a folder that holds that name, are ordinary actions, not exotic edges. All five now share the
 helper.
-Two details of that fix are load-bearing: the pane-to-pane transfer hands over the *other pane's*
-loaded listing, so the check costs no extra round trip; and an OS drop that carries paths from
-several source folders is grouped by folder and checked once per group (a drag out of a single
-Explorer window — the normal case — is still one prompt). The two pickers pass no listing on purpose:
-"Copy to…" can land anywhere, so its destination has to be read rather than assumed.
+An OS drop that carries paths from several source folders is grouped by folder and asked about once
+per group (a drag out of a single Explorer window — the normal case — is still one prompt).
 
 **What this does not cover**, so nobody assumes more than is there: the prompt guards transfers of
 *named items into a folder*. A whole-folder Copy/Move/**Sync** from the options dialog is a different

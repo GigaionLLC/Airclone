@@ -1,5 +1,7 @@
-// material (not widgets) for the ScaffoldMessenger the fail-closed path uses to
-// tell the user why nothing was copied.
+// material (not widgets) for the ScaffoldMessenger that tells the user why
+// something was not copied.
+import 'dart:async';
+
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,15 +11,28 @@ import '../rclone/models/remote.dart';
 import '../state/browser_controller.dart';
 import '../state/clipboard_controller.dart';
 import '../state/engine_controller.dart';
+import '../state/file_ops.dart';
 import '../state/name_conflict.dart';
 import '../state/transfer_service.dart';
+import 'commands/window_scope.dart';
 import 'copy_conflict_dialog.dart';
 import 'pane_drag.dart' show joinPath;
 
-/// True while a [transferNamesIntoFolder] call (including its collision prompt)
-/// is in flight, so a second paste/drop can't dispatch the same move twice or
-/// stack a second conflict dialog.
-final _transferInFlightProvider = StateProvider<bool>((_) => false);
+/// Completes when the transfer that is being prepared (its question included)
+/// has been sent; null when there is none. A second paste/drop meanwhile is
+/// refused, so it can't dispatch the same move twice or stack a second conflict
+/// dialog.
+final _transferInFlightProvider = StateProvider<Completer<void>?>((_) => null);
+
+/// Where the files that this browser is uploading will be. No job knows them.
+final _uploadsProvider = Provider<List<List<String>>>((_) => []);
+
+/// Things to transfer that share one folder.
+typedef TransferSource = ({
+  Remote remote,
+  String parentPath,
+  List<String> names,
+});
 
 /// The single conflict-aware "paste the clipboard into [dest]" routine shared by
 /// the keyboard shortcut (home screen) and the per-pane context menu, so both
@@ -38,7 +53,6 @@ Future<void> pasteClipboardInto(
     destRemote: remote,
     destPath: dest.path,
     refreshPaneIndex: paneIndex,
-    // The pane's listing is already loaded — collision-check for free.
     knownNames: dest.knownNames,
   );
 }
@@ -54,11 +68,12 @@ Future<void> pasteClipboardIntoFolder(
   required int refreshPaneIndex,
   Iterable<String>? knownNames,
 }) async {
-  final clip = ref.read(clipboardControllerProvider);
+  final w = windowOf(context, ref);
+  final clip = w.ref.read(clipboardControllerProvider);
   if (clip.isEmpty || clip.remote == null) return;
   final ran = await transferNamesIntoFolder(
-    context,
-    ref,
+    w.context,
+    w.ref,
     srcRemote: clip.remote!,
     srcParentPath: clip.parentPath,
     names: clip.files.map((f) => f.name).toList(),
@@ -68,17 +83,14 @@ Future<void> pasteClipboardIntoFolder(
     refreshPaneIndex: refreshPaneIndex,
     knownNames: knownNames,
   );
-  if (ran && clip.isCut) ref.read(clipboardControllerProvider.notifier).clear();
+  if (ran && clip.isCut && w.context.mounted) {
+    w.ref.read(clipboardControllerProvider.notifier).clear();
+  }
 }
 
 /// The shared conflict-aware transfer core behind both paste and drag-drop:
 /// moves [names] (leaf names sharing [srcParentPath] on [srcRemote]) into
-/// [destPath] on [destRemote] as [type]. When any name already exists at the
-/// destination the user is prompted (Skip / Replace / Keep both); [knownNames]
-/// lets the caller supply the destination listing to skip the read-only
-/// `operations/list` collision probe. Refreshes pane [refreshPaneIndex] (if
-/// given) and returns true when the transfer actually ran (false if it was
-/// empty, cancelled, or the widget went away mid-probe).
+/// [destPath] on [destRemote] as [type]. See [transferSourcesInto].
 Future<bool> transferNamesIntoFolder(
   BuildContext context,
   WidgetRef ref, {
@@ -90,86 +102,246 @@ Future<bool> transferNamesIntoFolder(
   required JobType type,
   int? refreshPaneIndex,
   Iterable<String>? knownNames,
+}) => transferSourcesInto(
+  context,
+  ref,
+  sources: [(remote: srcRemote, parentPath: srcParentPath, names: names)],
+  destRemote: destRemote,
+  destPath: destPath,
+  type: type,
+  refreshPaneIndex: refreshPaneIndex,
+  knownNames: knownNames,
+);
+
+/// Copies or moves everything in [sources] into [destPath] on [destRemote].
+///
+/// The destination is asked for its names once, right before sending, and the
+/// user is prompted (Skip / Replace / Keep both) about every name that is taken,
+/// once per source. [knownNames], what the caller has on screen, only adds to
+/// that. A destination that cannot be read gets nothing.
+///
+/// Something that is in the folder already is not moved, and no folder is put
+/// inside itself.
+///
+/// Refreshes pane [refreshPaneIndex] (if given) and returns true when anything
+/// was actually sent. Goes on when the pane it was started from goes away.
+Future<bool> transferSourcesInto(
+  BuildContext context,
+  WidgetRef ref, {
+  required List<TransferSource> sources,
+  required Remote destRemote,
+  required String destPath,
+  required JobType type,
+  int? refreshPaneIndex,
+  Iterable<String>? knownNames,
 }) async {
-  if (names.isEmpty) return false;
-  // Re-entrancy latch: block a second paste/drop (and a stacked conflict
-  // dialog) while one is resolving.
-  if (ref.read(_transferInFlightProvider)) return false;
-  ref.read(_transferInFlightProvider.notifier).state = true;
+  if (sources.every((s) => s.names.isEmpty)) return false;
+  final w = windowOf(context, ref);
+  if (w.ref.read(_transferInFlightProvider) != null) return false;
+  return _whileBusy(w, () async {
+    final dest = await _Destination.read(w, destRemote, destPath);
+    if (dest == null) return false;
+    dest.taken.addAll(knownNames ?? const []);
+    final svc = w.ref.read(transferServiceProvider);
+    final move = type == JobType.move;
+    var ran = false;
+    var alreadyThere = false;
+    var insideItself = false;
+    for (final s in sources) {
+      final from = placeOf(s.remote.fs, s.parentPath);
+      final sameFolder =
+          from.length == dest.place.length &&
+          await isWithin(from, dest.place, dest.ignoresCase);
+      if (sameFolder && move) {
+        alreadyThere = true;
+        continue;
+      }
+      final names = <String>[];
+      for (final n in s.names) {
+        final self = placeOf(s.remote.fs, joinPath(s.parentPath, n));
+        if (await isWithin(dest.place, self, dest.ignoresCase)) {
+          insideItself = true;
+        } else {
+          names.add(n);
+        }
+      }
+      if (!w.context.mounted) return ran;
+      final plan = await dest.plan(w.context, names);
+      if (!w.context.mounted) return ran;
+      for (final step in plan) {
+        // Replacing a file with itself.
+        if (sameFolder && step.src == step.dst) continue;
+        await svc.transfer(
+          srcRemote: s.remote,
+          srcPath: joinPath(s.parentPath, step.src),
+          dstRemote: destRemote,
+          dstPath: joinPath(destPath, step.dst),
+          type: type,
+        );
+        // The next source may have a file of the same name.
+        dest.taken.add(step.dst);
+        ran = true;
+      }
+    }
+    if (!w.context.mounted) return ran;
+    if (insideItself) {
+      _say(w.context, 'A folder cannot be put inside itself.');
+    } else if (alreadyThere && !ran) {
+      _say(w.context, 'Already in this folder, so nothing was moved.');
+    }
+    if (ran && refreshPaneIndex != null) {
+      await w.ref.read(paneProvider(refreshPaneIndex).notifier).refresh();
+    }
+    // Only "true" (→ caller clears a cut clipboard) when something moved; a
+    // skip-everything choice dispatches nothing and must keep the selection.
+    return ran;
+  });
+}
+
+/// Uploads [names] from this browser into [folderPath] on [remote], asking about
+/// the names that are taken as [transferSourcesInto] does. [send] writes one
+/// file, named `src` here and `dst` there, and deals with its own failure.
+///
+/// Waits for a transfer that is being prepared: a dropped file can be read only
+/// now, so refusing it would lose it.
+Future<void> uploadNamesIntoFolder(
+  BuildContext context,
+  WidgetRef ref, {
+  required List<String> names,
+  required Remote remote,
+  required String folderPath,
+  required Future<void> Function(PastePlan step) send,
+}) async {
+  final w = windowOf(context, ref);
+  while (w.context.mounted) {
+    final other = w.ref.read(_transferInFlightProvider);
+    if (other == null) break;
+    await other.future;
+  }
+  if (names.isEmpty || !w.context.mounted) return;
+  final uploads = w.ref.read(_uploadsProvider);
+  final sending = <(PastePlan, List<String>)>[];
+  await _whileBusy(w, () async {
+    final dest = await _Destination.read(w, remote, folderPath);
+    if (dest == null || !w.context.mounted) return;
+    for (final step in await dest.plan(w.context, names)) {
+      sending.add((step, [...dest.place, step.dst]));
+    }
+    uploads.addAll(sending.map((s) => s.$2));
+  });
   try {
-    Set<String> destNames;
-    if (knownNames != null) {
-      destNames = knownNames.toSet();
-    } else {
-      final client = ref.read(engineControllerProvider).client;
-      if (client == null) return false;
-      Set<String>? read;
+    for (final (step, place) in sending) {
+      await send(step);
+      uploads.remove(place);
+    }
+  } finally {
+    for (final (_, place) in sending) {
+      uploads.remove(place);
+    }
+  }
+}
+
+Future<T> _whileBusy<T>(WindowScope w, Future<T> Function() prepare) async {
+  final latch = w.ref.read(_transferInFlightProvider.notifier);
+  final done = Completer<void>();
+  latch.state = done;
+  try {
+    return await prepare();
+  } finally {
+    if (latch.mounted) latch.state = null;
+    done.complete();
+  }
+}
+
+void _say(BuildContext context, String text) => ScaffoldMessenger.maybeOf(
+  context,
+)?.showSnackBar(SnackBar(content: Text(text)));
+
+/// The folder that is about to be written to, and the names taken there.
+class _Destination {
+  _Destination._(this.place, this.taken, this.ignoresCase);
+
+  final List<String> place;
+  final Set<String> taken;
+
+  /// Whether `A.txt` and `a.txt` are one file there. Asked at most once, and
+  /// only when it matters.
+  final Future<bool> Function() ignoresCase;
+
+  /// Asks [remote] what is in [path]. Null, once the user has been told, when it
+  /// does not say.
+  static Future<_Destination?> read(
+    WindowScope w,
+    Remote remote,
+    String path,
+  ) async {
+    final place = placeOf(remote.fs, path);
+    final ops = w.ref.read(fileOpsProvider);
+    Future<bool>? answer;
+    Future<bool> ignoresCase() => answer ??= ops.ignoresCase(remote);
+    final client = w.ref.read(engineControllerProvider).client;
+    if (client != null) {
       try {
+        // What is still on its way first: a transfer that ends in between is
+        // then in one of the two, or in both.
+        final taken = await w.ref
+            .read(transferServiceProvider)
+            .namesOnTheWay(place, ignoresCase);
+        if (!w.context.mounted) return null;
+        for (final u in [...w.ref.read(_uploadsProvider)]) {
+          if (u.length > place.length &&
+              await isWithin(u, place, ignoresCase)) {
+            taken.add(u[place.length]);
+          }
+        }
         // listOrNull, not list: an answer with NO listing in it must reach the
         // fail-closed path below rather than arriving here as "empty folder".
-        final entries = await RcApi(client).operations.listOrNull(
-          destRemote.listFs,
-          destPath,
-          opt: Remote.namesOpt,
-        );
-        if (!context.mounted) return false;
-        if (entries != null) read = {for (final f in entries) f.name};
+        final entries = await RcApi(
+          client,
+        ).operations.listOrNull(remote.listFs, path, opt: Remote.namesOpt);
+        if (!w.context.mounted) return null;
+        if (entries != null) {
+          taken.addAll(entries.map((f) => f.name));
+          return _Destination._(place, taken, ignoresCase);
+        }
       } catch (_) {
         // Fall through.
       }
-      if (read == null) {
-        // FAIL CLOSED. An unreadable destination used to become an empty name
-        // set, which reads as "no collisions" and dispatches a plain overwrite
-        // — the one path in this function that could destroy a file without
-        // ever asking. If we cannot see what is there, we do not write over it.
-        if (!context.mounted) return false;
-        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-          const SnackBar(
-            content: Text(
-              "Couldn't check the destination folder, so nothing was "
-              'copied — check the connection and try again.',
-            ),
-          ),
-        );
-        return false;
-      }
-      destNames = read;
     }
+    // FAIL CLOSED. An unreadable destination used to become an empty name
+    // set, which reads as "no collisions" and dispatches a plain overwrite
+    // — the one path in this function that could destroy a file without
+    // ever asking. If we cannot see what is there, we do not write over it.
+    if (w.context.mounted) {
+      _say(
+        w.context,
+        "Couldn't check the destination folder, so nothing was "
+        'copied — check the connection and try again.',
+      );
+    }
+    return null;
+  }
 
-    final collisions = [
-      for (final n in names)
-        if (destNames.contains(n)) n,
-    ];
-
+  /// What to send of [names] and under which names, once the user has been asked
+  /// about those that are taken. Empty when they cancel.
+  Future<List<PastePlan>> plan(BuildContext context, List<String> names) async {
+    var collisions = collidingNames(names, taken);
+    var byCase = false;
+    final alike = collidingNames(names, taken, ignoreCase: true);
+    if (alike.length > collisions.length && await ignoresCase()) {
+      byCase = true;
+      collisions = alike;
+    }
+    if (!context.mounted) return const [];
     var choice = ConflictChoice.overwrite; // no collisions ⇒ plain copy/move
     if (collisions.isNotEmpty) {
-      if (!context.mounted) return false;
       choice = await showCopyConflictDialog(
         context,
         collisions: collisions,
         total: names.length,
       );
-      if (!context.mounted || choice == ConflictChoice.cancel) return false;
+      if (!context.mounted) return const [];
     }
-
-    final svc = ref.read(transferServiceProvider);
-    final plan = planPaste(names, destNames, choice);
-    for (final step in plan) {
-      await svc.transfer(
-        srcRemote: srcRemote,
-        srcPath: joinPath(srcParentPath, step.src),
-        dstRemote: destRemote,
-        dstPath: joinPath(destPath, step.dst),
-        type: type,
-      );
-    }
-    if (refreshPaneIndex != null) {
-      await ref.read(paneProvider(refreshPaneIndex).notifier).refresh();
-    }
-    // Only "true" (→ caller clears a cut clipboard) when something moved; a
-    // skip-everything choice dispatches nothing and must keep the selection.
-    return plan.isNotEmpty;
-  } finally {
-    ref.read(_transferInFlightProvider.notifier).state = false;
+    return planPaste(names, taken, choice, ignoreCase: byCase);
   }
 }

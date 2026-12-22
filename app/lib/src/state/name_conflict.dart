@@ -4,28 +4,57 @@ enum ConflictChoice { skip, overwrite, keepBoth, cancel }
 /// A planned paste: copy/move source name [src] to destination name [dst].
 typedef PastePlan = ({String src, String dst});
 
+String _exact(String name) => name;
+String _folded(String name) => name.toLowerCase();
+
+/// The [names] that cannot be written as they are: something in [destNames]
+/// has the name already, or an earlier one of [names] does.
+///
+/// With [ignoreCase] `A.txt` and `a.txt` are one name, as they are on Windows.
+List<String> collidingNames(
+  Iterable<String> names,
+  Iterable<String> destNames, {
+  bool ignoreCase = false,
+}) {
+  final key = ignoreCase ? _folded : _exact;
+  final taken = destNames.map(key).toSet();
+  return [
+    for (final n in names)
+      if (!taken.add(key(n))) n,
+  ];
+}
+
 /// Resolves [names] against [destNames] under [choice] into the concrete set of
-/// transfers to run:
+/// transfers to run; [collidingNames] says which names collide:
 /// - [ConflictChoice.skip]: colliding names are dropped.
-/// - [ConflictChoice.overwrite]: every name kept as-is (rclone replaces).
-/// - [ConflictChoice.keepBoth]: each name routed through [uniqueName] against a
-///   running set so nothing (existing or newly-assigned) is clobbered.
+/// - [ConflictChoice.overwrite]: every name kept as-is (rclone replaces). Only
+///   what is in the folder is replaced: of two incoming files that would land
+///   on each other, the second gets a name of its own.
+/// - [ConflictChoice.keepBoth]: a colliding name gets one that nothing has,
+///   neither in the folder nor among [names].
 /// [ConflictChoice.cancel] is handled by the caller and yields an empty plan.
 List<PastePlan> planPaste(
   List<String> names,
   Set<String> destNames,
-  ConflictChoice choice,
-) {
+  ConflictChoice choice, {
+  bool ignoreCase = false,
+}) {
   if (choice == ConflictChoice.cancel) return const [];
+  final key = ignoreCase ? _folded : _exact;
+  final there = destNames.map(key).toSet();
+  final used = {...destNames.map(_folded), ...names.map(_folded)};
+  final incoming = <String>{};
   final out = <PastePlan>[];
-  final taken = {...destNames};
   for (final name in names) {
-    final collides = destNames.contains(name);
-    if (collides && choice == ConflictChoice.skip) continue;
+    final inFolder = there.contains(key(name));
+    final twice = !incoming.add(key(name));
     var dst = name;
-    if (choice == ConflictChoice.keepBoth) {
-      dst = uniqueName(name, taken);
-      taken.add(dst);
+    if (inFolder || twice) {
+      if (choice == ConflictChoice.skip) continue;
+      if (twice || choice == ConflictChoice.keepBoth) {
+        dst = _free(name, used);
+        used.add(_folded(dst));
+      }
     }
     out.add((src: name, dst: dst));
   }
@@ -37,14 +66,83 @@ List<PastePlan> planPaste(
 /// matching how desktop file managers de-duplicate: `report.pdf` →
 /// `report (2).pdf`. Dotfiles (`.gitignore`) and extension-less names get the
 /// suffix at the end.
-String uniqueName(String name, Set<String> existing) {
-  if (!existing.contains(name)) return name;
+///
+/// The new name differs from every one in [existing] by more than its case, so
+/// it is free on every remote.
+String uniqueName(String name, Set<String> existing) =>
+    existing.contains(name) ? _free(name, existing.map(_folded).toSet()) : name;
+
+String _free(String name, Set<String> folded) {
   final dot = name.lastIndexOf('.');
   final hasExt = dot > 0; // dot == 0 → dotfile, treat as no extension
   final base = hasExt ? name.substring(0, dot) : name;
   final ext = hasExt ? name.substring(dot) : '';
   for (var i = 2; ; i++) {
     final candidate = '$base ($i)$ext';
-    if (!existing.contains(candidate)) return candidate;
+    if (!folded.contains(_folded(candidate))) return candidate;
   }
+}
+
+// ---- Places -----------------------------------------------------------------
+
+final _windowsPath = RegExp(r'^([A-Za-z]:[/\\]|\\\\)');
+
+/// Where [path] on [fs] really is: the remote, then one part per folder.
+///
+/// The same place can be written in several ways. A disk and a pinned folder on
+/// it are two remotes to the app, and a running job has the folder as part of
+/// its fs, where a pane has it as a path.
+List<String> placeOf(String fs, [String path = '']) {
+  final joined =
+      path.isEmpty || fs.isEmpty || fs.endsWith(':') || fs.endsWith('/');
+  var full = '$fs${joined ? '' : '/'}$path';
+  if (_windowsPath.hasMatch(full)) {
+    full = full.replaceAll(r'\', '/');
+    full = full[0].toUpperCase() + full.substring(1);
+  }
+  final colon = _remoteEnd(full);
+  var root = full.substring(0, colon);
+  // `sftp:/x` starts at the top of the server, `sftp:x` in the home folder.
+  if (full.startsWith('/', colon) && !_windowsPath.hasMatch(full)) root += '/';
+  return [
+    root,
+    for (final part in full.substring(colon).split('/'))
+      if (part.isNotEmpty) part,
+  ];
+}
+
+/// The end of the `remote:` in front of a path, 0 when there is none. A remote
+/// written out with its options can hold a colon between quotes.
+int _remoteEnd(String full) {
+  if (full.startsWith('/')) return 0;
+  String? quote;
+  for (var i = 1; i < full.length; i++) {
+    final c = full[i];
+    if (quote != null) {
+      if (c == quote) quote = null;
+    } else if (c == '"' || c == "'") {
+      quote = c;
+    } else if (c == ':') {
+      return i + 1;
+    }
+  }
+  return 0;
+}
+
+/// Whether [place] is [folder] or somewhere below it. [ignoresCase] is asked
+/// only when they differ in nothing but case.
+Future<bool> isWithin(
+  List<String> place,
+  List<String> folder,
+  Future<bool> Function() ignoresCase,
+) async {
+  if (place.length < folder.length) return false;
+  var sameCase = true;
+  for (var i = 0; i < folder.length; i++) {
+    if (place[i] == folder[i]) continue;
+    // The names of remotes are always told apart by case.
+    if (i == 0 || _folded(place[i]) != _folded(folder[i])) return false;
+    sameCase = false;
+  }
+  return sameCase || await ignoresCase();
 }

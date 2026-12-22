@@ -422,17 +422,25 @@ class FileOps {
         otherCase = e.name;
       }
     }
-    if (otherCase == null) return null;
-    // Two files on one backend, the same file on another. Without a clear
-    // answer it counts as the same.
+    if (otherCase == null || !await _ignoresCase(client, r)) return null;
+    return otherCase;
+  }
+
+  /// Whether names on [r] that differ only in case are one name: two files on
+  /// one backend, the same file on another. Without a clear answer they are.
+  Future<bool> ignoresCase(Remote r) async {
+    final client = _client;
+    return client == null || await _ignoresCase(client, r);
+  }
+
+  Future<bool> _ignoresCase(RcloneClient client, Remote r) async {
     try {
       final info = await RcApi(client).operations.fsInfo(r.fs);
       final features = info['Features'];
-      if (features is Map && features['CaseInsensitive'] == false) return null;
+      return !(features is Map && features['CaseInsensitive'] == false);
     } catch (_) {
-      // Not known.
+      return true;
     }
-    return otherCase;
   }
 
   /// Deletes [f] (located under [parentPath]) within [r].
