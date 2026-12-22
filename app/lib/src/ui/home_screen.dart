@@ -22,6 +22,8 @@ import '../state/external_config_backup.dart';
 import '../state/file_ops.dart';
 import '../state/ios_background.dart';
 import '../state/jobs_controller.dart';
+import '../state/look_intro.dart';
+import '../state/look_preview.dart';
 import '../state/mount_policy.dart';
 import '../state/pane_layout.dart';
 import '../state/recent_locations.dart';
@@ -104,6 +106,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Future<void> _offerBackupRestore(FoundBackup found) async {
     if (_offeredRestore || !mounted) return;
     _offeredRestore = true;
+    // One question at a time.
+    await ref.read(lookIntroProvider.notifier).done;
+    if (!mounted) return;
     await showRestoreBackupOffer(context, found);
   }
 
@@ -544,7 +549,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   /// phone's too, so that a layout that gave way there counts as gone.
   AppLayout _resolveLayout(Size window) {
     final form = ref.watch(deviceFormProvider);
-    final savedName = ref.watch(savedLayoutsProvider)[form];
+    // A look being tried on goes before the stored one.
+    final savedName =
+        ref.watch(lookPreviewProvider)?.layout.name ??
+        ref.watch(savedLayoutsProvider)[form];
     final showExperimental = ref.watch(showExperimentalLayoutsProvider);
     final choice = (savedName, form, showExperimental);
     if (choice != _layoutChoice) {

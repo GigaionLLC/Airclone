@@ -13,6 +13,20 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22] - Choose how Airclone looks
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/look_{intro,preview}.dart`, `app/lib/src/ui/look_intro{,_choice,_preview}.dart` (new),
+`app/lib/src/ui/{app,home_screen,settings_screen}.dart`, `app/lib/main.dart`, `app/test/look_intro_*test.dart` (new),
+`app/test/support/shell_harness.dart`, `app/integration_test/store_screenshots_test.dart`,
+`.github/workflows/{mas,linux}-screenshot*.yml`, `docs/guide/{getting-started,platforms}.md`, `wiki/core/{05,07}`, this changelog.
+**Database/API Changes:** New preferences `look_intro_seen` (the revision answered) and `look_intro_new` (a new install that has not
+answered yet)
+**Summary:** A page with pictures to choose layout, skin and theme, shown once to new and existing users and from Settings >
+Appearance. The app wears a choice while it is tried on and stores it only when the button is pressed. Explorer is on the page
+where it is confirmed, or with experimental layouts on. A new layout needs one row in `kLookRows`. The screenshot workflows
+close the page first; those two changes have not been run.
+
 ## [2026-12-22] - The Explorer layout can be tried
 
 **Agent:** Claude Code (Claude Opus 5.6)

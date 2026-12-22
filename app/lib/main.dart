@@ -9,6 +9,7 @@ import 'src/state/app_layout.dart';
 import 'src/state/host_platform.dart';
 import 'src/state/interface_scale.dart';
 import 'src/state/local_locations.dart';
+import 'src/state/look_intro.dart';
 import 'src/state/window_backdrop.dart';
 import 'src/ui/app.dart';
 import 'src/ui/error_surface.dart';
@@ -115,10 +116,13 @@ Future<void> main(List<String> args) async {
   // The chosen layout has to be known before the first frame, or the window
   // would open in one layout and change to another.
   final layoutPreferences = await loadLayoutPreferences();
+  // Whether this is a new install has to be known before anything is stored.
+  final lookStart = startLookIntro(layoutPreferences);
   runApp(
     ProviderScope(
       overrides: [
         layoutPreferencesProvider.overrideWithValue(layoutPreferences),
+        lookStartProvider.overrideWithValue(lookStart),
       ],
       child: const AircloneApp(),
     ),

@@ -56,6 +56,7 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 | Search, find duplicates, get a public link | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Desktop layout (sidebar, two panes, top bar) | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ tablets | ❌ | ⚠️ iPad |
 | Explorer layout (experimental, turned on in Settings) | | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ tablets | ❌ | ⚠️ iPad |
+| Choose your look: layout, skin and theme on one page | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Interface size (80–250%, and `AIRCLONE_SCALE`) | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | Tree view | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | Drag and drop (between panes and to or from the OS) | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
@@ -74,6 +75,9 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
   experimental layouts** under Settings → Appearance. It needs a window of at least 700 by 470 pixels;
   a phone and a television never have it. The Web UI offers it too. See
   [The Explorer layout](browsing.md#the-explorer-layout).
+- **Choose your look** is shown once when you first open Airclone, and again from Settings →
+  Appearance. It offers only the layouts your device has, so on most it is about skin and theme. See
+  [Choosing how Airclone looks](getting-started.md#choosing-how-airclone-looks).
 - **Open in another app** on a desktop opens a file straight from a drive you have already mounted
   for that remote, with no download first. Without a mount, and on phones, it downloads a copy
   first, as before. This follows wherever mounting works; see

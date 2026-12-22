@@ -198,20 +198,25 @@ List<Override> _overrides(ShellClient client, EnginePhase phase) {
 Future<void> pumpApp(
   WidgetTester tester, {
   Map<String, Object> prefs = const {},
+  Size size = const Size(1280, 800),
+  double textScale = 0.5,
+  EnginePhase phase = EnginePhase.ready,
+  List<Override> overrides = const [],
 }) async {
   SharedPreferences.setMockInitialValues(prefs);
-  tester.view.physicalSize = const Size(1280, 800);
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
   // As the MediaQuery in [pumpShell], which the app has no room for.
-  tester.platformDispatcher.textScaleFactorTestValue = 0.5;
+  tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   final loaded = await loadLayoutPreferences();
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        ..._overrides(ShellClient(), EnginePhase.ready),
+        ..._overrides(ShellClient(), phase),
         layoutPreferencesProvider.overrideWithValue(loaded),
+        ...overrides,
       ],
       child: const AircloneApp(),
     ),

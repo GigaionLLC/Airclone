@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:airclone/main.dart' as app;
+import 'package:airclone/src/state/look_intro.dart' show kLookSeenKey;
 
 /// Drives the real app on a simulator and captures App Store screenshots.
 ///
@@ -27,6 +29,11 @@ void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('App Store screenshots', (tester) async {
+    // A fresh install would open on "Choose how Airclone looks", over
+    // everything these pictures are of.
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(kLookSeenKey, 1 << 20);
+
     app.main(const <String>[]);
 
     // NOT pumpAndSettle: the engine starts asynchronously and the app shows a

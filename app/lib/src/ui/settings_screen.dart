@@ -63,6 +63,7 @@ import 'scan_from_desktop_sheet.dart';
 import 'tasks_panel.dart';
 import 'theme/tokens.dart';
 import 'webui_section.dart';
+import 'look_intro.dart';
 import 'mount_panel.dart';
 
 /// Opens the app settings dialog (theme, engine path override, update check).
@@ -124,6 +125,8 @@ class SettingsContent extends ConsumerWidget {
         _ModeSection(),
         const SizedBox(height: Space.x5),
         const _GroupHeader('Appearance'),
+        const _ChooseLookButton(),
+        const SizedBox(height: Space.x4),
         _ThemeSection(),
         const SizedBox(height: Space.x4),
         const LayoutSettingsSection(),
@@ -1380,6 +1383,21 @@ class _EngineModeSectionState extends ConsumerState<_EngineModeSection> {
       ],
     );
   }
+}
+
+/// Layout, skin and theme together, with pictures: the page everybody sees once.
+class _ChooseLookButton extends StatelessWidget {
+  const _ChooseLookButton();
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.centerLeft,
+    child: OutlinedButton.icon(
+      onPressed: () => showLookIntro(context, LookIntroReason.settings),
+      icon: const Icon(Icons.palette_outlined, size: 16),
+      label: const Text('Choose your look…'),
+    ),
+  );
 }
 
 class _ThemeSection extends ConsumerWidget {
