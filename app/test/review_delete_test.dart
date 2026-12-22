@@ -563,7 +563,7 @@ void main() {
         'a.bin',
         'b.bin',
       ], platform: TargetPlatform.android);
-      await t.tap(find.byIcon(Icons.more_vert));
+      await t.tap(find.byIcon(Icons.more_vert).hitTestable());
       await t.pumpAndSettle();
       await t.tap(find.text('Delete'));
       await t.pumpAndSettle();
