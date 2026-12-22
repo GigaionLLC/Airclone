@@ -309,7 +309,14 @@ class _QuickLookState extends ConsumerState<_QuickLook> {
   Future<void> _deleteCurrent() async {
     if (_deleting) return;
     final file = _files[_i];
-    final ok = await showDeleteConfirm(context, [file]);
+    final ok = await showDeleteConfirm(
+      context,
+      [file],
+      // [_files] shrinks with every delete in here; the pane's listing does not.
+      sharedNames: sharingNames([
+        (parentPath: widget.parentPath, file: file),
+      ], (_) => _files),
+    );
     if (!ok || !mounted) return;
     _deleting = true;
     try {

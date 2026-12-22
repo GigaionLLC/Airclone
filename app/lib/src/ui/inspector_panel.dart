@@ -314,6 +314,7 @@ class _InspectorPanelState extends ConsumerState<InspectorPanel> {
             remote,
             state.path,
             f,
+            siblings: state.entries,
             onChanged: () => ctrl.refresh(tab: tab),
           );
         }),

@@ -43,6 +43,9 @@ Future<void> showPreviewDialog(
   String parentPath,
   RcloneFile file, {
 
+  /// The listing of [parentPath] that [file] is from.
+  required List<RcloneFile> siblings,
+
   /// Called when the file was deleted from in here, so the pane behind can
   /// re-list: it cannot see an edit made inside a dialog.
   VoidCallback? onChanged,
@@ -54,6 +57,7 @@ Future<void> showPreviewDialog(
       remote: remote,
       parentPath: parentPath,
       file: file,
+      siblings: siblings,
       onChanged: onChanged,
     ),
   );
@@ -166,12 +170,16 @@ class _PreviewDialog extends ConsumerWidget {
     required this.remote,
     required this.parentPath,
     required this.file,
+    required this.siblings,
     this.onChanged,
   });
 
   final Remote remote;
   final String parentPath;
   final RcloneFile file;
+
+  /// See showPreviewDialog.
+  final List<RcloneFile> siblings;
 
   /// See showPreviewDialog.
   final VoidCallback? onChanged;
@@ -205,7 +213,7 @@ class _PreviewDialog extends ConsumerWidget {
                 onDelete: () async {
                   final result = await confirmAndDelete(context, ref, remote, [
                     (parentPath: parentPath, file: file),
-                  ]);
+                  ], listing: (_) => siblings);
                   // Still there: leave it on screen, under the message.
                   if (!result.ran || result.failed > 0) return;
                   onChanged?.call();

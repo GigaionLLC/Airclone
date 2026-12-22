@@ -1222,7 +1222,7 @@ class BrowserPane extends ConsumerWidget {
     if (state.remote == null) return;
     await _deleteGroups(context, ref, index, state.remote!, [
       _Group(loc.parentPath, [loc.file]),
-    ]);
+    ], listing: (_) => loc.siblings);
   }
 
   /// "Copy to…" / "Move to…" both go through [transferNamesIntoFolder] — the
@@ -1799,8 +1799,9 @@ Future<void> _deleteGroups(
   WidgetRef ref,
   int index,
   Remote remote,
-  List<_Group> groups,
-) async {
+  List<_Group> groups, {
+  required FolderListing listing,
+}) async {
   // Taken now: before a long delete ends the pane may be closed, and its `ref`
   // with it, or another tab may be in front.
   final ctrl = ref.read(paneProvider(index).notifier);
@@ -1808,7 +1809,7 @@ Future<void> _deleteGroups(
   final result = await confirmAndDelete(context, ref, remote, [
     for (final g in groups)
       for (final f in g.files) (parentPath: g.parentPath, file: f),
-  ]);
+  ], listing: listing);
   if (!result.ran) return;
   await ctrl.reloadFolders(groups.map((g) => g.parentPath), tab: tab);
 }
@@ -1858,6 +1859,7 @@ Future<void> _deleteSelection(
     index,
     state.remote!,
     _selectionGroups(state),
+    listing: state.childrenOf,
   );
 }
 

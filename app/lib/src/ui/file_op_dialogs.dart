@@ -78,17 +78,37 @@ Future<String?> showRenameDialog(
   );
 }
 
+/// The extra warning when [shared], some of the entries being deleted, have the
+/// same name as others that are staying (see `sharingNames`).
+String sharedNameWarning(List<RcloneFile> shared) {
+  if (shared.length == 1) {
+    final f = shared.single;
+    final kind = f.isDir ? 'folder' : 'file';
+    return 'Another $kind here is also called "${f.name}". '
+        "They can't be told apart, so that one may be deleted instead.";
+  }
+  final names = {for (final f in shared) '"${f.name}"'}.toList();
+  final list = names.length <= 3
+      ? names.join(', ')
+      : '${names.take(3).join(', ')} and ${names.length - 3} more';
+  return 'Other items beside these have the same name: $list. '
+      "They can't be told apart, so those may be deleted instead.";
+}
+
 /// Asks the user to confirm deleting [files]. Resolves to `true` on confirm.
+/// [sharedNames] are those of them that [sharedNameWarning] is about.
 Future<bool> showDeleteConfirm(
   BuildContext context,
-  List<RcloneFile> files,
-) async {
+  List<RcloneFile> files, {
+  required List<RcloneFile> sharedNames,
+}) async {
   final (:title, :warning) = deleteWarning(files);
   final result = await showDialog<bool>(
     context: context,
     builder: (ctx) {
       final c = AircloneTheme.of(ctx);
       return AlertDialog(
+        scrollable: true,
         backgroundColor: c.surfaceRaised,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(Radii.md),
@@ -101,9 +121,19 @@ Future<bool> showDeleteConfirm(
             fontWeight: FontWeight.w600,
           ),
         ),
-        content: Text(
-          warning,
-          style: TextStyle(color: c.textMuted, fontSize: 13),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(warning, style: TextStyle(color: c.textMuted, fontSize: 13)),
+            if (sharedNames.isNotEmpty) ...[
+              const SizedBox(height: Space.x3),
+              Text(
+                sharedNameWarning(sharedNames),
+                style: TextStyle(color: c.error, fontSize: 13),
+              ),
+            ],
+          ],
         ),
         actionsPadding: const EdgeInsets.fromLTRB(
           Space.x4,

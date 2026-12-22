@@ -146,6 +146,16 @@ class FileOps {
         'Could not check whether the name is free.',
       );
     }
+    // Google Drive allows two files with one name; a path cannot say which.
+    for (final dir in [false, true]) {
+      if (there.where((e) => e.name == oldName && e.isDir == dir).length > 1) {
+        throw RcloneException(
+          method,
+          'There are several here with the name "$oldName", and they '
+          "can't be told apart by it.",
+        );
+      }
+    }
     final taken = await _takenBy(client, r, there, oldName, newName);
     if (taken != null) {
       throw RcloneException(

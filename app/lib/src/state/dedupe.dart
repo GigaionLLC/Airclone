@@ -45,6 +45,18 @@ class DupFile {
   }
 }
 
+/// The paths that more than one file of an `operations/list` answer has. Google
+/// Drive allows that; such a file cannot be deleted on purpose, because deleting
+/// its path may remove the other one, whatever is in it.
+Set<String> sharedPaths(Iterable<Map<String, dynamic>> items) {
+  final seen = <String>{};
+  return {
+    for (final m in items)
+      if (m['IsDir'] != true && !seen.add((m['Path'] ?? '') as String))
+        (m['Path'] ?? '') as String,
+  };
+}
+
 /// A set of two-or-more files with identical content (same signature).
 @immutable
 class DupGroup {

@@ -11,8 +11,8 @@ import 'theme/tokens.dart';
 
 /// Finds content-identical files (same size + hash) under [basePath] and lets
 /// the user keep one copy per group and delete the rest. Deletion targets each
-/// copy by its unique path via `operations/deletefile`, so it is unambiguous
-/// (unlike same-name Drive duplicates, which share a path). [onChanged] is
+/// copy by its path via `operations/deletefile`, so files that share one path
+/// (Google Drive allows it) are left out, and counted. [onChanged] is
 /// called after any deletion so the caller can refresh the pane.
 Future<void> showDedupeDialog(
   BuildContext context, {
@@ -63,6 +63,9 @@ class _DedupeDialogState extends State<_DedupeDialog> {
   String? _status;
   List<DupGroup>? _groups;
 
+  /// Files that share a path with another one; see [sharedPaths].
+  int _leftOut = 0;
+
   /// Per-group index of the copy to KEEP (default 0); the rest are deleted.
   final _keep = <int, int>{};
 
@@ -78,6 +81,7 @@ class _DedupeDialogState extends State<_DedupeDialog> {
       _error = null;
       _status = null;
       _groups = null;
+      _leftOut = 0;
       _keep.clear();
       _skip.clear();
     });
@@ -208,14 +212,22 @@ class _DedupeDialogState extends State<_DedupeDialog> {
         'opt': {'recurse': true, 'showHash': true, 'noModTime': true},
       });
       if (g != _gen || !mounted) return;
+      final items = [
+        for (final item in (res['list'] as List? ?? const []))
+          (item as Map).cast<String, dynamic>(),
+      ];
+      final shared = sharedPaths(items);
       final files = <DupFile>[];
-      for (final item in (res['list'] as List? ?? const [])) {
-        final f = DupFile.fromJson((item as Map).cast<String, dynamic>());
-        if (f != null) files.add(f);
+      var leftOut = 0;
+      for (final m in items) {
+        final f = DupFile.fromJson(m);
+        if (f == null) continue;
+        shared.contains(f.path) ? leftOut++ : files.add(f);
       }
       final groups = findDuplicateGroups(files);
       setState(() {
         _scanning = false;
+        _leftOut = leftOut;
         _groups = groups;
       });
     } catch (e) {
@@ -409,6 +421,15 @@ class _DedupeDialogState extends State<_DedupeDialog> {
                   'that expose no file hashes can’t be scanned.',
                   style: TextStyle(color: c.textFaint, fontSize: 11),
                 ),
+                if (_leftOut > 0) ...[
+                  const SizedBox(height: Space.x1),
+                  Text(
+                    '${_leftOut == 1 ? '1 file was' : '$_leftOut files were'} '
+                    'left out: another file in the same folder has the same '
+                    'name, so the wrong one could be deleted.',
+                    style: TextStyle(color: c.warning, fontSize: 12),
+                  ),
+                ],
                 const SizedBox(height: Space.x3),
                 Expanded(child: _body(c)),
                 const SizedBox(height: Space.x2),

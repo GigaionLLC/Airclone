@@ -47,7 +47,7 @@ Future<bool> selectionDelete(
   if (remote == null || files.isEmpty) return false;
   final result = await confirmAndDelete(context, ref, remote, [
     for (final f in files) (parentPath: state.path, file: f),
-  ]);
+  ], listing: state.childrenOf);
   if (!result.ran) return false;
   await ctrl.refresh(tab: tab);
   return true;
