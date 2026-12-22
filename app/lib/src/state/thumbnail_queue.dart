@@ -28,6 +28,7 @@ class ThumbWant {
     for (final job in _jobs.toList()) {
       job.wants.remove(this);
       job.dropIfWaiting();
+      if (!job.wanted) job.turn?.onUnwanted?.call();
     }
     _jobs.clear();
   }
@@ -77,6 +78,25 @@ class ThumbGate {
   }
 }
 
+/// Held by work while it runs: whether anybody still waits for it.
+class ThumbTurn {
+  ThumbTurn._(this._job);
+  final _Job<Object> _job;
+
+  /// Called when the last want is released while the work runs. The work may
+  /// go on; to stop it has to ask [call] first.
+  void Function()? onUnwanted;
+
+  /// Whether to go on. Once this answers false the work is on its own and
+  /// should return null: a tile that asks again starts it anew.
+  bool call() {
+    // In the same step as deciding to stop, so that a tile asking again right
+    // after starts a new job and does not join one about to answer null.
+    if (!_job.wanted) _job.queue._forget(_job);
+    return _job.wanted;
+  }
+}
+
 class _Job<T extends Object> {
   _Job(this.queue, this.key, this.seq);
 
@@ -86,9 +106,12 @@ class _Job<T extends Object> {
   final done = Completer<T?>();
   final wants = <ThumbWant>{};
 
-  /// Asked for by something that is not a tile (pre-warming a folder). It is
+  /// Asked for by something that is not a tile and has no want. It is
   /// never dropped, and it waits behind everything that is on screen.
   bool background = false;
+
+  /// Set while the work runs.
+  ThumbTurn? turn;
 
   /// The gate this job is waiting at, if it is waiting.
   ThumbGate? gate;
@@ -126,13 +149,23 @@ class _Job<T extends Object> {
   }
 }
 
+/// The limits of one place: a remote, or this computer. Each place has its own,
+/// so that a remote that hangs only holds up itself.
+class ThumbPlace {
+  /// Everything that reads file bytes, whatever it draws from them.
+  final files = ThumbGate(4);
+
+  /// Folder covers: each lists a folder first.
+  final folders = ThumbGate(3);
+}
+
 /// The one line that file thumbnails and folder covers wait in.
 ///
 /// What is on screen now goes first, work nobody wants any more is dropped
 /// before it starts, and the same key is never worked on twice at once.
 class ThumbQueue {
-  /// Everything that reads file bytes, whatever it draws from them.
-  final general = ThumbGate(4);
+  /// All work together.
+  final all = ThumbGate(8);
 
   /// Video keyframes are FAR heavier than image decodes: each one spins up a
   /// whole libmpv player that streams and decodes real media. On a phone,
@@ -145,12 +178,18 @@ class ThumbQueue {
   /// videos doesn't have to fill in single file.
   final video = ThumbGate(HostPlatform.isIOS ? 1 : 2);
 
-  /// Folder covers on a remote: each lists a folder, then reads up to 4 files.
-  final folder = ThumbGate(3);
+  final _places = <String, ThumbPlace>{};
 
-  /// Folder covers on a local disk. Their own gate, and never [general], so a
-  /// slow cloud pane cannot hold up a local one beside it.
-  final localFolder = ThumbGate(4);
+  /// The gates of one job in [place], in the order every job takes them. With
+  /// one order for all, no two jobs can wait for each other.
+  List<ThumbGate> gates(
+    String place, {
+    bool video = false,
+    bool folder = false,
+  }) {
+    final own = _places.putIfAbsent(place, ThumbPlace.new);
+    return [if (video) this.video, if (folder) own.folders, own.files, all];
+  }
 
   final _jobs = <String, _Job<Object>>{};
   int _batch = 0;
@@ -160,7 +199,11 @@ class ThumbQueue {
   /// A new want, placed ahead of every earlier one. Wants taken in one go (the
   /// tiles built in one frame) form a batch and keep their order inside it, so
   /// a screen fills from the top instead of from the bottom.
-  ThumbWant want() {
+  ///
+  /// With [last] it waits behind everything on screen: for loading a folder that
+  /// nobody is looking at yet.
+  ThumbWant want({bool last = false}) {
+    if (last) return ThumbWant._(0, _count++);
     if (!_batchOpen) {
       _batchOpen = true;
       _batch++;
@@ -170,17 +213,16 @@ class ThumbQueue {
   }
 
   /// Runs [work] once it holds a slot in each of [gates], taken in the order
-  /// given. Every caller must list a special gate before [general]: with one
-  /// order for all, no two jobs can wait for each other.
+  /// given: see [gates].
   ///
   /// A second call for a [key] already queued or running shares its result.
   /// Null means the work failed, or was dropped because every want was
-  /// released. [work] can call `keepGoing` between two expensive steps; once it
-  /// answers false, nobody is waiting any more and [work] should return null.
+  /// released. [work] gets a [ThumbTurn] that tells it when nobody is waiting any
+  /// more.
   Future<T?> run<T extends Object>(
     String key, {
     required List<ThumbGate> gates,
-    required Future<T?> Function(bool Function() keepGoing) work,
+    required Future<T?> Function(ThumbTurn turn) work,
     ThumbWant? want,
   }) {
     if (want != null && want._released) return Future.value();
@@ -198,16 +240,10 @@ class ThumbQueue {
   Future<void> _run<T extends Object>(
     _Job<T> job,
     List<ThumbGate> gates,
-    Future<T?> Function(bool Function() keepGoing) work,
+    Future<T?> Function(ThumbTurn turn) work,
   ) async {
     final held = <ThumbGate>[];
-    // Forgetting the job in the same step as deciding to stop is what makes
-    // this safe: a tile asking again right after starts a new job instead of
-    // joining one that is about to answer null.
-    bool keepGoing() {
-      if (!job.wanted) _forget(job);
-      return job.wanted;
-    }
+    final turn = ThumbTurn._(job);
 
     T? result;
     try {
@@ -217,12 +253,14 @@ class ThumbQueue {
         job.gate = null;
         if (!entered) return;
         held.add(gate);
-        if (!keepGoing()) return;
+        if (!turn()) return;
       }
-      result = await work(keepGoing);
+      job.turn = turn;
+      result = await work(turn);
     } catch (_) {
       // A thumbnail that fails is a tile that keeps its icon.
     } finally {
+      job.turn = null;
       for (final gate in held.reversed) {
         gate._leave();
       }

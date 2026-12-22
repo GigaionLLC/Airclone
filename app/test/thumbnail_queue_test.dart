@@ -7,11 +7,14 @@ import 'package:flutter_test/flutter_test.dart';
 /// abandoned work never starts, one job per picture, limits always kept.
 void main() {
   late ThumbQueue queue;
+  late ThumbGate general;
+  late ThumbGate folder;
   late List<String> started;
   late Map<String, Completer<String?>> open;
 
   setUp(() {
     queue = ThumbQueue();
+    [folder, general, _] = queue.gates('cloud:', folder: true);
     started = [];
     open = {};
   });
@@ -19,7 +22,7 @@ void main() {
   Future<String?> ask(String key, {ThumbWant? want, List<ThumbGate>? gates}) =>
       queue.run<String>(
         key,
-        gates: gates ?? [queue.general],
+        gates: gates ?? [general],
         want: want,
         work: (_) {
           started.add(key);
@@ -29,7 +32,7 @@ void main() {
 
   Future<void> tick() => Future<void>.delayed(Duration.zero);
 
-  /// Fills every general slot so that whatever is asked next has to wait.
+  /// Fills every slot of the place so that whatever is asked next has to wait.
   Future<void> fill() async {
     for (var i = 0; i < 4; i++) {
       unawaited(ask('busy$i', want: queue.want()));
@@ -146,7 +149,7 @@ void main() {
     var peak = 0;
     Future<String?> job(String key) => queue.run<String>(
       key,
-      gates: [queue.folder],
+      gates: [folder],
       want: queue.want(),
       work: (_) async {
         if (++now > peak) peak = now;
@@ -159,24 +162,20 @@ void main() {
       for (var i = 0; i < 30; i++)
         job('a$i').then((_) => job('b$i')).then((_) => job('c$i')),
     ]);
-    expect(peak, queue.folder.slots);
+    expect(peak, folder.slots);
   });
 
   test('a dropped job gives back the gate it already held', () async {
     await fill(); // general is full
     final wants = [for (var i = 0; i < 3; i++) queue.want()];
     for (var i = 0; i < 3; i++) {
-      unawaited(
-        ask('cover$i', want: wants[i], gates: [queue.folder, queue.general]),
-      );
+      unawaited(ask('cover$i', want: wants[i], gates: [folder, general]));
     }
     await tick(); // all three folder slots taken, waiting at general
     for (final w in wants) {
       w.release();
     }
-    unawaited(
-      ask('next', want: queue.want(), gates: [queue.folder, queue.general]),
-    );
+    unawaited(ask('next', want: queue.want(), gates: [folder, general]));
     await drain();
     expect(started, ['next']);
   });
@@ -186,7 +185,7 @@ void main() {
       expect(
         await queue.run<String>(
           'bad$i',
-          gates: [queue.general],
+          gates: [general],
           want: queue.want(),
           work: (_) => throw StateError('no'),
         ),
@@ -204,7 +203,7 @@ void main() {
     bool? wanted;
     final result = queue.run<String>(
       'x',
-      gates: [queue.general],
+      gates: [general],
       want: want,
       work: (keepGoing) async {
         await gate.future;

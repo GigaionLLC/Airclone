@@ -271,6 +271,7 @@ class _MediaTile extends StatelessWidget {
     final Widget thumb = request != null
         ? ThumbnailImage(
             request: request!,
+            extent: state.gridSize,
             placeholder: Center(
               child: Icon(iconFor(file), color: iconColorFor(file, c)),
             ),

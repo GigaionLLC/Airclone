@@ -215,6 +215,7 @@ class _GridTile extends StatelessWidget {
     final Widget content = request != null
         ? ThumbnailImage(
             request: request!,
+            extent: gridSize,
             placeholder: Center(child: icon),
           )
         : (file.isDir && folderPreviews && !onlineOnly)

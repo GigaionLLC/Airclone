@@ -647,10 +647,12 @@ void main() {
       'Details',
       'Large icons',
       'Media gallery',
-      'Show thumbnails',
-      'Reload thumbnails',
-      'Load all in this folder',
-      'Rebuild (clear cache)',
+      'Pictures and videos',
+      'Pictures only',
+      'Off, show icons',
+      'Load all in this folder…',
+      'Load missing thumbnails',
+      'Make thumbnails again',
     ]);
     await inSheet('More', [
       'Refresh',

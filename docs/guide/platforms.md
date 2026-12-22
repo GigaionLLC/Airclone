@@ -53,6 +53,7 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 | Feature | Advanced | Windows | Windows (MS Store) | macOS | macOS (App Store) | Linux | Linux (Flatpak) | Android | Android TV | iPhone / iPad |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | Browse every remote, previews, thumbnails, video and audio | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Save mobile data: only small thumbnails load | | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ❌ | ⏳ |
 | Search, find duplicates, get a public link | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Desktop layout (sidebar, two panes, top bar) | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ | ⚠️ | ⚠️ |
 | Explorer layout (experimental, turned on in Settings) | | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ |
@@ -68,6 +69,9 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 | Compress, extract and list archives | | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ |
 | Window backdrop (Mica / Acrylic) | | ✅ Win 11 | ✅ Win 11 | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 
+- **Save mobile data** matters on phones and tablets only (❌ is "not needed"). The iPhone app cannot
+  tell yet whether it is on mobile data, so it loads thumbnails as usual. See
+  [Thumbnails](browsing.md#thumbnails).
 - **Tablets** (⚠️) get these only in the desktop layout, which needs a window at least 700 pixels
   wide. Android TV always uses the phone layout, with the tabs as a side rail, and you drive it with
   the remote.

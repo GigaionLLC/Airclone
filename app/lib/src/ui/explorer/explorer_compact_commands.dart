@@ -109,12 +109,7 @@ abstract final class ExplorerCompactCommands {
         // The tree needs a mouse; a pane on a phone refuses it.
         if (v != AppCommands.viewTree || !touch) v,
     ],
-    [
-      AppCommands.showThumbnails,
-      AppCommands.reloadThumbnails,
-      AppCommands.loadAllThumbnails,
-      AppCommands.rebuildThumbnails,
-    ],
+    [for (final group in AppCommands.thumbnails.children!(s)) ...group],
     // Only to undo one that was made in a larger window.
     if (s.split) [AppCommands.splitView],
   ];

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:airclone/src/state/cache_crypto.dart';
+import 'package:airclone/src/state/thumbnail_rule.dart';
 import 'package:airclone/src/state/thumbnail_service.dart';
 import 'package:airclone/src/ui/thumbnail_image.dart';
 import 'package:flutter/material.dart';
@@ -14,12 +15,12 @@ import 'support/thumb_harness.dart';
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  ThumbRequest request(String name, {String? switchFs}) => ThumbRequest(
+  ThumbRequest request(String name, {String? place}) => ThumbRequest(
     url: 'http://127.0.0.1:1/$name',
     headers: const {},
     cacheKey: name,
     cacheSecret: 'cloud',
-    switchFs: switchFs,
+    source: place == null ? null : ThumbSource(place: place),
   );
 
   Widget tile(ThumbRequest req) => Center(
@@ -74,9 +75,9 @@ void main() {
       final c = cloudContainer(cloud);
       final service = c.read(thumbnailServiceProvider);
       await tester.runAsync(() async {
-        expect(await service.load(request('a', switchFs: 'cloud:')), isNull);
+        expect(await service.load(request('a', place: 'cloud:')), isNull);
         expect(cloud.fetched, isEmpty);
-        expect(await service.load(request('a', switchFs: 'other:')), isNotNull);
+        expect(await service.load(request('a', place: 'other:')), isNotNull);
       });
     }, () => cloud.web);
   });
@@ -98,7 +99,7 @@ void main() {
       await tester.runAsync(() async {
         await service.load(request('a'));
         expect(await saved('a'), isTrue);
-        await clearDiskCaches();
+        await clearThumbCache();
         await service.load(request('b'));
         expect(await saved('b'), isTrue);
       });

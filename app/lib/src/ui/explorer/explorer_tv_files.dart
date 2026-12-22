@@ -11,32 +11,26 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
 import '../../state/clipboard_controller.dart';
-import '../../state/cloud_placeholder.dart';
-import '../../state/engine_controller.dart';
 import '../../state/explorer_view.dart';
 import '../../state/pane_layout.dart';
 import '../../state/reconnect.dart';
-import '../../state/thumbnail_prefs.dart';
 import '../../state/window_tabs.dart';
 import '../add_remote_dialog.dart';
-import '../browser_pane.dart' show buildThumbRequest;
 import '../commands/app_commands.dart';
 import '../commands/entry_target.dart';
 import '../commands/file_actions.dart';
 import '../commands/side_panes.dart';
 import '../commands/window_scope.dart';
-import '../folder_thumbnail.dart';
 import '../format.dart';
 import '../listing_notices.dart';
-import '../pane_drag.dart' show joinPath;
 import '../pane_search_box.dart';
 import '../theme/tokens.dart';
-import '../thumbnail_image.dart';
 import '../touch.dart' show textEditingHasFocus;
 import 'explorer_file_area.dart' show ExplorerFileArea;
 import 'explorer_file_area_details.dart' show explorerDate;
 import 'explorer_file_area_failed.dart' show explorerFailureReason;
 import 'explorer_icons.dart';
+import 'explorer_item_art.dart';
 import 'explorer_style.dart';
 import 'explorer_tv_commands.dart';
 import 'explorer_tv_home.dart' show ExplorerTvHint;
@@ -782,34 +776,12 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
   /// The thumbnail where there can be one, or else the icon.
   Widget _art(BrowserState s, RcloneFile f, double side) {
     final size = side.floorToDouble();
-    final remote = s.remote!;
-    final icon = Center(
-      child: ExplorerFileIcon(file: f, size: min(size, 72)),
+    return ExplorerItemArt(
+      state: s,
+      file: f,
+      size: size,
+      largestIcon: 72,
+      cloudMark: false,
     );
-    Widget art = icon;
-    if (size >= 48 &&
-        thumbnailsOn(remote, ref.watch(thumbnailsDisabledProvider))) {
-      final request = buildThumbRequest(
-        s,
-        ref.read(engineControllerProvider).client,
-        f,
-        hydrationAllowed: ref.watch(thumbnailOptInProvider),
-      );
-      if (request != null) {
-        art = ClipRRect(
-          borderRadius: BorderRadius.circular(Radii.sm),
-          child: ThumbnailImage(request: request, placeholder: icon),
-        );
-      } else if (f.isDir &&
-          !wouldHydrateOnRead(remote, joinPath(s.path, f.name), entry: f)) {
-        art = FolderThumbnail(
-          remote: remote,
-          parentPath: s.path,
-          folder: f,
-          placeholder: icon,
-        );
-      }
-    }
-    return SizedBox.square(dimension: size, child: art);
   }
 }

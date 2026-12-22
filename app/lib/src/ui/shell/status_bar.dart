@@ -7,6 +7,7 @@ import '../../state/remote_about.dart';
 import '../format.dart';
 import '../size_total.dart';
 import '../theme/tokens.dart';
+import '../thumbnail_load_status.dart';
 
 /// Engine state on the left, a summary of the active pane on the right.
 class ShellStatusBar extends ConsumerWidget {
@@ -64,6 +65,9 @@ class ShellStatusBar extends ConsumerWidget {
           const SizedBox(width: Space.x2),
           Text(label, style: TextStyle(color: c.textMuted, fontSize: 11)),
           const Spacer(),
+          ThumbnailLoadStatus(
+            style: TextStyle(color: c.textMuted, fontSize: 11),
+          ),
           if (parts.isNotEmpty)
             Text(
               parts.join('   ·   '),

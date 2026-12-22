@@ -9,6 +9,8 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -105,6 +107,9 @@ class NativeChannel private constructor(
             // package installer for a sideloaded APK. Dart maps this to an
             // update channel so a store install is never shown an out-of-store
             // download link (see install_source.dart).
+            // Decides whether thumbnails may be downloaded (see
+            // thumbnail_rule.dart). A VPN reports the network it runs over.
+            "onMobileData" -> result.success(onMobileData())
             "installerPackage" -> result.success(installerPackageName())
             // The user-facing device name, for the per-device backup folder
             // (task_kind.dart `deviceFolderName`). Settings.Global.DEVICE_NAME
@@ -432,6 +437,16 @@ class NativeChannel private constructor(
             return true
         }
         return context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+    }
+
+    /// Whether the network in use now is a mobile one.
+    private fun onMobileData(): Boolean = try {
+        val net = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        net?.getNetworkCapabilities(net.activeNetwork)
+            ?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
+    } catch (e: Exception) {
+        // Some devices throw instead of answering; load as usual then.
+        false
     }
 
     /// The package that installed this app, or null when nothing claims it (an

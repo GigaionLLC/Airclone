@@ -12,6 +12,7 @@ import '../state/os_integration.dart';
 import '../state/remote_features.dart';
 import '../state/thumbnail_prefs.dart';
 import '../state/thumbnail_service.dart';
+import 'browser_pane.dart' show buildThumbRequest;
 import 'file_icon.dart';
 import 'format.dart';
 import 'pane_drag.dart';
@@ -251,35 +252,23 @@ class _InspectorPanelState extends ConsumerState<InspectorPanel> {
   Widget _preview(AircloneColors c, BrowserState state, RcloneFile f) {
     final remote = state.remote!;
     final client = ref.read(engineControllerProvider).client;
-    final thumbsOn =
-        thumbnailsOn(remote, ref.watch(thumbnailsDisabledProvider)) &&
-        isThumbnailable(f) &&
-        client != null &&
-        // Don't hydrate an online-only cloud placeholder just to preview it.
-        !wouldHydrateOnRead(remote, joinPath(state.path, f.name), entry: f);
+    final request = thumbnailsOn(remote, ref.watch(thumbnailPrefsProvider))
+        ? buildThumbRequest(
+            state,
+            client,
+            f,
+            size: kLargeThumbPx,
+            hydrationAllowed: ref.watch(thumbnailOptInProvider),
+          )
+        : null;
 
     final placeholder = Center(
       child: Icon(iconFor(f), color: iconColorFor(f, c), size: 56),
     );
 
     Widget inner = placeholder;
-    if (thumbsOn) {
-      final ObjectRef oref = client.objectRef(
-        remote.fs,
-        joinPath(state.path, f.name),
-      );
-      inner = ThumbnailImage(
-        request: ThumbRequest(
-          url: oref.url,
-          headers: oref.headers,
-          cacheKey: thumbCacheKey(remote.fs, f.path, f.modTime, f.size, 512),
-          cacheSecret: remote.name,
-          size: 512,
-          isVideo: isVideoThumbnailable(f),
-          switchFs: remote.isLocal ? null : remote.fs,
-        ),
-        placeholder: placeholder,
-      );
+    if (request != null) {
+      inner = ThumbnailImage(request: request, placeholder: placeholder);
     }
 
     return AspectRatio(

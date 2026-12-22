@@ -44,12 +44,11 @@ import '../state/remotes_provider.dart';
 import '../state/settings_controller.dart';
 import '../state/app_layout.dart';
 import '../state/device_form.dart';
-import '../state/folder_preview.dart';
-import '../state/thumbnail_service.dart';
 import '../state/tray_controller.dart';
 import '../state/window_backdrop.dart';
 import 'config_encryption_dialog.dart';
 import 'config_export_dialog.dart';
+import 'format.dart';
 import 'photo_backup_section.dart';
 import 'tray_settings_section.dart';
 import 'config_import_dialog.dart';
@@ -62,6 +61,7 @@ import 'remove_all_remotes.dart';
 import 'scan_from_desktop_sheet.dart';
 import 'tasks_panel.dart';
 import 'theme/tokens.dart';
+import 'thumbnail_settings.dart';
 import 'webui_section.dart';
 import 'look_intro.dart';
 import 'mount_panel.dart';
@@ -136,6 +136,9 @@ class SettingsContent extends ConsumerWidget {
           _InterfaceSizeSection(),
         ],
         if (desktop) ...[const SizedBox(height: Space.x4), _BackdropSection()],
+        const SizedBox(height: Space.x5),
+        const _GroupHeader('Thumbnails and previews'),
+        const ThumbnailSettingsSection(),
         // Tray (#54): close-to-tray and the sign-in launch. Desktop only.
         if (desktop) ...[
           const SizedBox(height: Space.x5),
@@ -236,8 +239,11 @@ class SettingsContent extends ConsumerWidget {
         ],
         const SizedBox(height: Space.x5),
         const _GroupHeader('Storage & updates'),
-        _CacheSection(),
-        const SizedBox(height: Space.x4),
+        // A browser has no folder to keep copies in.
+        if (!HostPlatform.isWeb) ...[
+          _CacheSection(),
+          const SizedBox(height: Space.x4),
+        ],
         _UpdatesSection(),
         // Diagnostics last: it exists to be found AFTER something has gone
         // wrong, and it is the only supported way to get evidence out of the
@@ -470,7 +476,7 @@ class _DownloadsSection extends ConsumerWidget {
   }
 }
 
-/// Preview-cache controls: size, clear, and a memory-only privacy toggle.
+/// The copies of files that were previewed or opened: size and clear.
 class _CacheSection extends ConsumerStatefulWidget {
   @override
   ConsumerState<_CacheSection> createState() => _CacheSectionState();
@@ -487,55 +493,37 @@ class _CacheSectionState extends ConsumerState<_CacheSection> {
   }
 
   Future<void> _refreshSize() async {
-    final s = await diskCacheSize();
+    final s = await copyCacheSize();
     if (mounted) setState(() => _size = s);
   }
 
   Future<void> _clear() async {
     setState(() => _clearing = true);
-    await clearDiskCaches();
-    // The in-RAM half too, or the thumbnails just deleted keep showing.
-    ref.read(thumbnailServiceProvider).clearMemoryCache();
-    ref.read(folderPreviewServiceProvider).clearMemoryCache();
+    await clearCopyCache();
     if (!mounted) return;
     setState(() => _clearing = false);
     _refreshSize();
   }
 
-  static String _human(int b) {
-    if (b < 1024) return '$b B';
-    const u = ['KB', 'MB', 'GB'];
-    var v = b / 1024;
-    var i = 0;
-    while (v >= 1024 && i < u.length - 1) {
-      v /= 1024;
-      i++;
-    }
-    return '${v.toStringAsFixed(1)} ${u[i]}';
-  }
-
   @override
   Widget build(BuildContext context) {
     final c = AircloneTheme.of(context);
-    final memoryOnly = ref.watch(cacheMemoryOnlyProvider);
-    final ctrl = ref.read(cacheMemoryOnlyProvider.notifier);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const _SectionLabel(
           'Cache',
           help:
-              'Thumbnails, and copies of files you previewed or opened in '
-              'another app (those are trimmed on their own). Clear '
-              'cache empties it now. Thumbnails are encrypted at rest — bound '
-              'to your rclone config password when the config is encrypted.',
+              'Copies of files you previewed or opened in another app. They are '
+              'trimmed on their own; Clear cache empties it now. Stored '
+              'thumbnails are under Thumbnails and previews.',
         ),
         Row(
           children: [
             Icon(Icons.image_outlined, size: 16, color: c.textMuted),
             const SizedBox(width: Space.x2),
             Text(
-              _size == null ? 'Calculating…' : 'On disk: ${_human(_size!)}',
+              _size == null ? 'Calculating…' : 'On disk: ${humanSize(_size!)}',
               style: TextStyle(color: c.textMuted, fontSize: 13),
             ),
             const Spacer(),
@@ -543,27 +531,6 @@ class _CacheSectionState extends ConsumerState<_CacheSection> {
               onPressed: _clearing ? null : _clear,
               child: Text(_clearing ? 'Clearing…' : 'Clear cache'),
             ),
-          ],
-        ),
-        const SizedBox(height: Space.x1),
-        Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Keep cache in memory only',
-                    style: TextStyle(color: c.text, fontSize: 13),
-                  ),
-                  Text(
-                    'Never write previews to disk (highest privacy).',
-                    style: TextStyle(color: c.textFaint, fontSize: 11),
-                  ),
-                ],
-              ),
-            ),
-            Switch(value: memoryOnly, onChanged: ctrl.set),
           ],
         ),
       ],

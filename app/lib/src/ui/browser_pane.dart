@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../rclone/models/job.dart';
+import '../rclone/models/remote.dart';
 
 import 'package:airclone_rc/airclone_rc.dart';
 
@@ -21,6 +22,7 @@ import '../state/remotes_provider.dart';
 import '../state/sync_source.dart';
 import '../state/thumbnail_prefs.dart';
 import '../state/thumbnail_reload.dart';
+import '../state/thumbnail_rule.dart';
 import '../state/thumbnail_service.dart';
 import 'add_remote_dialog.dart';
 import 'archive_dialogs.dart';
@@ -28,6 +30,7 @@ import 'column_header.dart';
 import 'commands/archive_actions.dart';
 import 'commands/entry_target.dart';
 import 'commands/file_actions.dart';
+import 'commands/thumbnail_commands.dart';
 import 'context_menu.dart';
 import 'file_grid.dart';
 import 'file_icon.dart';
@@ -56,13 +59,14 @@ export 'commands/file_actions.dart' show runAdvancedTransfer;
 
 /// Builds the [ThumbRequest] for a single file, or null when it isn't
 /// thumbnailable (a directory, an unsupported kind, or no engine/remote).
-/// Shared by the per-tile builder and the whole-folder pre-warm so both derive
-/// the identical URL + cache key.
+/// Shared by the per-tile builder and "Load all" so both derive the identical
+/// URL + cache key. Whether it may be downloaded is for [ThumbRule] to say, which
+/// the thumbnail service asks before it reads anything.
 ThumbRequest? buildThumbRequest(
   BrowserState state,
   RcloneClient? client,
   RcloneFile f, {
-  int size = 256,
+  int size = kThumbPx,
 
   /// Paths the user has explicitly allowed to hydrate — see
   /// [thumbnailOptInProvider]. Passed in rather than read here so this stays a
@@ -74,63 +78,46 @@ ThumbRequest? buildThumbRequest(
     return null;
   }
   final within = joinPath(state.path, f.name);
-  // Never fetch an online-only cloud placeholder's bytes just to preview it —
-  // that silently hydrates (downloads) the whole file from Proton/OneDrive/
-  // iCloud "Files On-Demand". Show the kind icon instead. (Windows Cloud Files
-  // API; a no-op on other platforms — see cloud_placeholder.dart.)
-  // ...unless the user asked for this one by name. See thumbnailOptInProvider:
-  // the refusal is a default, not a rule.
-  if (wouldHydrateOnRead(remote, within, entry: f) &&
-      !hydrationAllowed.contains(ThumbnailOptIn.keyFor(remote.fs, within))) {
-    return null;
-  }
-  // Cross-platform net: skip an absurdly large IMAGE original (videos stream a
-  // keyframe, so they're gated by the placeholder check above, not by size).
-  if (!isVideoThumbnailable(f) && f.size > kMaxPreviewImageBytes) return null;
   final oref = client.objectRef(remote.fs, within);
+  String key(int px) => thumbCacheKey(remote.fs, f.path, f.modTime, f.size, px);
   return ThumbRequest(
     url: oref.url,
     headers: oref.headers,
-    cacheKey: thumbCacheKey(remote.fs, f.path, f.modTime, f.size, size),
+    cacheKey: key(size),
+    twinKey: key(size == kThumbPx ? kLargeThumbPx : kThumbPx),
     cacheSecret: remote.name,
+    size: size,
     isVideo: isVideoThumbnailable(f),
-    switchFs: remote.isLocal ? null : remote.fs,
+    source: thumbSourceOf(
+      remote,
+      within,
+      f,
+      asked: hydrationAllowed.contains(
+        ThumbnailOptIn.keyFor(remote.fs, within),
+      ),
+    ),
   );
 }
 
-/// Warm the thumbnail cache for EVERY image/video in pane [index]'s current
-/// listing — not just the tiles on screen — so scrolling is instant.
+/// What the rule needs to know about [f], which is at [path] in [remote].
 ///
-/// Top-level so the phone's actions sheet fires the identical action as the
-/// desktop View menu.
-Future<void> prewarmFolderThumbnails(
-  BuildContext context,
-  WidgetRef ref,
-  int index,
-) async {
-  final state = ref.read(paneProvider(index));
-  final client = ref.read(engineControllerProvider).client;
-  final reqs = <ThumbRequest>[
-    for (final f in state.visibleEntries)
-      ?buildThumbRequest(
-        state,
-        client,
-        f,
-        hydrationAllowed: ref.read(thumbnailOptInProvider),
-      ),
-  ];
-  final messenger = ScaffoldMessenger.maybeOf(context);
-  if (reqs.isEmpty) {
-    messenger?.showSnackBar(
-      const SnackBar(content: Text('No images or videos to load here')),
-    );
-    return;
-  }
-  messenger?.showSnackBar(
-    SnackBar(content: Text('Loading ${reqs.length} thumbnails…')),
-  );
-  await ref.read(thumbnailReloadProvider.notifier).prewarm(reqs);
-}
+/// Online-only matters most: fetching the bytes of a cloud placeholder silently
+/// downloads the whole file from Proton/OneDrive/iCloud "Files On-Demand". See
+/// cloud_placeholder.dart.
+ThumbSource thumbSourceOf(
+  Remote remote,
+  String path,
+  RcloneFile f, {
+  bool asked = false,
+}) => ThumbSource(
+  place: thumbPlaceOf(remote),
+  local: isOnThisMachine(remote),
+  video: isVideoThumbnailable(f),
+  kind: thumbKindOf(f),
+  size: f.size,
+  onlineOnly: wouldHydrateOnRead(remote, path, entry: f),
+  asked: asked,
+);
 
 /// One of the two dual-pane browsers. [index] 0 = A (left), 1 = B (right).
 ///
@@ -420,20 +407,26 @@ class BrowserPane extends ConsumerWidget {
       final visible = state.visibleEntries;
       final thumbsOn = thumbnailsOn(
         state.remote!,
-        ref.watch(thumbnailsDisabledProvider),
+        ref.watch(thumbnailPrefsProvider),
       );
       final client = ref.read(engineControllerProvider).client;
 
       // Build a thumbnail request for an image OR video when thumbnails are on
       // for this remote — shared by the grid and media views.
-      ThumbRequest? thumbReqFor(RcloneFile f) => thumbsOn
-          ? buildThumbRequest(
-              state,
-              client,
-              f,
-              hydrationAllowed: ref.watch(thumbnailOptInProvider),
-            )
-          : null;
+      ThumbRequest? thumbReqFor(RcloneFile f) {
+        if (!thumbsOn) return null;
+        final request = buildThumbRequest(
+          state,
+          client,
+          f,
+          hydrationAllowed: ref.watch(thumbnailOptInProvider),
+        );
+        // An online-only file is marked by its icon here, so it keeps that.
+        final source = request?.source;
+        return source != null && source.onlineOnly && !source.asked
+            ? null
+            : request;
+      }
 
       // Where an entry of the FLAT listing lives: the pane's folder.
       EntryLoc flatLoc(RcloneFile f) => EntryLoc(
@@ -468,7 +461,9 @@ class BrowserPane extends ConsumerWidget {
               joinPath(state.path, f.name),
             ),
             thumbRequestFor: thumbReqFor,
-            folderPreviews: thumbsOn,
+            folderPreviews: ref
+                .watch(thumbnailPrefsProvider)
+                .showsFolderPictures(state.remote!),
             physics: physics,
           );
         case ViewMode.media:
@@ -670,10 +665,7 @@ class BrowserPane extends ConsumerWidget {
       canPublicLink: feats?['PublicLink'] == true,
       isLocal: state.remote!.isLocal,
       isArchive: !file.isDir && looksLikeArchive(file.name),
-      onlineOnly:
-          !file.isDir &&
-          isThumbnailable(file) &&
-          wouldHydrateOnRead(state.remote!, loc.path, entry: file),
+      showThumbnailLabel: showThumbnailLabel(ref, state.remote!, loc),
       canSelect: isTouchPrimary && !searchResult,
       showInFolder: searchResult,
       advanced: ref.read(advancedModeProvider),
@@ -1113,7 +1105,9 @@ class _PaneToolbar extends ConsumerWidget {
                   visualDensity: VisualDensity.compact,
                 ),
                 IconButton(
-                  onPressed: state.remote == null ? null : ctrl.refresh,
+                  onPressed: state.remote == null
+                      ? null
+                      : () => refreshPane(ref, index),
                   icon: const Icon(Icons.refresh, size: 15),
                   tooltip: 'Refresh',
                   visualDensity: VisualDensity.compact,
@@ -1847,8 +1841,8 @@ class _PaneToolbar extends ConsumerWidget {
     final remote = state.remote;
     final isGrid = state.viewMode == ViewMode.grid;
     final near = nearestIconSize(state.gridSize);
-    final disabled = ref.watch(thumbnailsDisabledProvider);
-    final thumbsOn = remote != null && thumbnailsOn(remote, disabled);
+    final prefs = ref.watch(thumbnailPrefsProvider);
+    final thumbsOn = remote != null && thumbnailsOn(remote, prefs);
 
     return MenuAnchor(
       menuChildren: [
@@ -1879,14 +1873,14 @@ class _PaneToolbar extends ConsumerWidget {
         const Divider(height: 8),
         MenuItemButton(
           leadingIcon: _check(c, thumbsOn),
-          onPressed: (remote == null || remote.isLocal)
+          onPressed: (remote == null || prefs.never)
               ? null
               : () => ref
-                    .read(thumbnailsDisabledProvider.notifier)
-                    .toggle(remote.fs),
+                    .read(thumbnailPrefsProvider.notifier)
+                    .toggle(thumbPlaceOf(remote)),
           child: Text(
-            remote != null && remote.isLocal
-                ? 'Thumbnails (always on)'
+            prefs.never
+                ? 'Thumbnails (off everywhere in Settings)'
                 : 'Thumbnails',
           ),
         ),
@@ -1904,7 +1898,7 @@ class _PaneToolbar extends ConsumerWidget {
               size: 16,
               color: c.textMuted,
             ),
-            onPressed: () => prewarmFolderThumbnails(context, ref, index),
+            onPressed: () => loadAllThumbnails(context, ref, index),
             child: const Text('Load all in this folder'),
           ),
           MenuItemButton(

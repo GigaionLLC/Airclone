@@ -90,7 +90,7 @@ Future<FileMenuAction?> showFileContextMenu(
   bool canPublicLink = false,
   bool isLocal = false,
   bool isArchive = false,
-  bool onlineOnly = false,
+  String? showThumbnailLabel,
   bool canSelect = false,
   bool showInFolder = false,
   bool advanced = false,
@@ -161,14 +161,14 @@ Future<FileMenuAction?> showFileContextMenu(
     _item(FileMenuAction.copyPath, Icons.content_copy_outlined, 'Copy path'),
     if (!isDir)
       _item(FileMenuAction.checksums, Icons.tag_outlined, 'Checksums…'),
-    // Only for a file whose contents are not on this device. The default is to
-    // draw no thumbnail rather than download one silently; this is how a user
-    // asks for that one file anyway.
-    if (onlineOnly)
+    // Only for a file whose thumbnail is not made unasked: it is not on this
+    // device, or large. The default is to draw none rather than download it
+    // silently; this is how a user asks for that one file anyway.
+    if (showThumbnailLabel != null)
       _item(
         FileMenuAction.showThumbnail,
         Icons.cloud_download_outlined,
-        'Show thumbnail (downloads it)',
+        showThumbnailLabel,
       ),
     const _Entry.divider(),
     _item(FileMenuAction.copy, Icons.copy_outlined, 'Copy'),

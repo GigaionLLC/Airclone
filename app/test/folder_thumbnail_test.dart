@@ -11,7 +11,6 @@ import 'package:airclone/src/state/thumbnail_prefs.dart';
 import 'package:airclone/src/state/thumbnail_reload.dart';
 import 'package:airclone/src/ui/folder_thumbnail.dart';
 import 'package:airclone_rc/airclone_rc.dart';
-import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
@@ -23,7 +22,9 @@ import 'support/thumb_harness.dart';
 /// Folder covers: what is asked of the remote and when, how an old cover is
 /// replaced, and that a tile never shows another folder's picture.
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  // Covers of a remote are off unless somebody asks for them.
+  const everywhere = {'thumb_folder_pictures': 'everywhere'};
+  setUp(() => SharedPreferences.setMockInitialValues(everywhere));
 
   final day1 = DateTime.utc(2026, 1, 1);
 
@@ -107,11 +108,14 @@ void main() {
     cloud,
   ) async {
     // The saved choice loads a moment after the first tiles are built.
-    SharedPreferences.setMockInitialValues({'thumb_disabled': '["cloud:"]'});
+    SharedPreferences.setMockInitialValues({
+      ...everywhere,
+      'thumb_disabled': '["cloud:"]',
+    });
     final c = cloudContainer(cloud);
     await tester.pumpWidget(thumbApp(c, tile('photos')));
     await settle(tester);
-    expect(c.read(thumbnailsDisabledProvider), {'cloud:'});
+    expect(c.read(thumbnailPrefsProvider).off, {'cloud:'});
     expect(cloud.listed, isEmpty);
     expect(cloud.fetched, isEmpty);
   });
@@ -173,7 +177,7 @@ void main() {
     await tester.pumpWidget(thumbApp(c, tile('photos', modTime: day3)));
     expect(find.byType(Image), findsOneWidget);
     await settle(tester);
-    expect(cloud.fetched, hasLength(4));
+    expect(cloud.fetched, hasLength(1));
     cloud.resetCounts();
 
     // All images gone: back to the folder icon.
@@ -235,7 +239,7 @@ void main() {
     c.read(thumbnailReloadProvider.notifier).rebuild();
     await settle(tester);
     expect(cloud.listed, hasLength(1));
-    expect(cloud.fetched, hasLength(4));
+    expect(cloud.fetched, hasLength(1));
     expect(find.byType(Image), findsOneWidget);
   });
 
@@ -247,7 +251,7 @@ void main() {
     final c = cloudContainer(cloud);
     await tester.pumpWidget(thumbApp(c, tile('photos', remote: disk)));
     await settle(tester);
-    expect(cloud.fetched, hasLength(4));
+    expect(cloud.fetched, hasLength(1));
     await leave(tester, c);
     cloud.resetCounts();
 
@@ -258,57 +262,23 @@ void main() {
     expect(cloud.fetched, contains('p/photos/0new.jpg'));
   });
 
-  withCloud('a cover missing an image is completed at the next check', (
+  withCloud('a cover that failed to load is made at the next check', (
     tester,
     cloud,
   ) async {
     final ok = cloud.serve;
-    cloud.serve = (path) =>
-        path.endsWith('b.jpg') ? http.Response('', 503) : ok(path);
+    cloud.serve = (_) => http.Response('', 503);
     final c = cloudContainer(cloud);
     await tester.pumpWidget(thumbApp(c, tile('photos')));
     await settle(tester);
-    expect(find.byType(Image), findsOneWidget);
-    cloud.resetCounts();
+    expect(find.byType(Image), findsNothing);
 
     cloud.serve = ok;
     await tester.pumpWidget(
       thumbApp(c, tile('photos', modTime: DateTime.utc(2026, 1, 2))),
     );
     await settle(tester);
-    expect(cloud.fetched, hasLength(4));
-  });
-
-  withCloud('a cover from an older version is taken over, not downloaded', (
-    tester,
-    cloud,
-  ) async {
-    final c = cloudContainer(cloud);
-    late File old;
-    await tester.runAsync(() async {
-      final dir = await Directory(
-        '${(await tempCachePath())!}/airclone_folderthumbs',
-      ).create();
-      final key = folderThumbCacheKey('cloud:', 'p/photos', day1, 5);
-      old = File('${dir.path}/${sha1.convert(key.codeUnits)}.bin');
-      await old.writeAsBytes(
-        await c.read(cacheCryptoProvider).seal(kTinyPng, 'cloud'),
-      );
-    });
-
-    await tester.pumpWidget(thumbApp(c, tile('photos')));
-    await settle(tester);
     expect(find.byType(Image), findsOneWidget);
-    expect(cloud.fetched, isEmpty);
-    expect(old.existsSync(), isFalse);
-
-    // Now stored in the new form: a restart needs no listing either.
-    cloud.resetCounts();
-    await tester.pumpWidget(const SizedBox());
-    await tester.pumpWidget(thumbApp(cloudContainer(cloud), tile('photos')));
-    await settle(tester);
-    expect(find.byType(Image), findsOneWidget);
-    expect(cloud.listed, isEmpty);
   });
 
   withCloud('names never appear in the cache folder', (tester, cloud) async {
@@ -367,7 +337,7 @@ void main() {
 
     c.read(thumbnailReloadProvider.notifier).rebuild();
     await settle(tester, frames: 80);
-    expect(cloud.fetched, hasLength(4));
+    expect(cloud.fetched, hasLength(1));
     expect(find.byType(Image), findsOneWidget);
   });
 

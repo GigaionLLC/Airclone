@@ -29,8 +29,6 @@ import '../column_header.dart' show SortKey;
 import '../commands/entry_target.dart';
 import '../commands/file_actions.dart';
 import '../commands/window_scope.dart';
-import '../file_icon.dart' show kOnlineOnlyIcon;
-import '../folder_thumbnail.dart';
 import '../listing_notices.dart';
 import '../media_gallery.dart';
 import '../native_drag.dart';
@@ -40,7 +38,6 @@ import '../pane_search_box.dart';
 import '../paste_action.dart';
 import '../reveal_row.dart';
 import '../theme/tokens.dart';
-import '../thumbnail_image.dart';
 import '../touch.dart';
 import 'explorer_compact_row.dart';
 import 'explorer_compact_search.dart';
@@ -54,7 +51,7 @@ import 'explorer_file_area_tile.dart';
 import 'explorer_file_area_touch.dart';
 import 'explorer_file_area_tree.dart';
 import 'explorer_form.dart';
-import 'explorer_icons.dart';
+import 'explorer_item_art.dart';
 import 'explorer_search_results.dart';
 import 'explorer_style.dart';
 
@@ -1492,65 +1489,10 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
   );
 
   bool _thumbsOn(BrowserState s) =>
-      thumbnailsOn(s.remote!, ref.watch(thumbnailsDisabledProvider));
+      thumbnailsOn(s.remote!, ref.watch(thumbnailPrefsProvider));
 
-  Widget _art(BrowserState s, RcloneFile f, double size) {
-    final remote = s.remote!;
-    final icon = ExplorerFileIcon(file: f, size: size);
-    final away = wouldHydrateOnRead(remote, joinPath(s.path, f.name), entry: f);
-    Widget art = icon;
-    // Below this a picture is a smudge.
-    if (size >= 40 && _thumbsOn(s)) {
-      final request = buildThumbRequest(
-        s,
-        ref.read(engineControllerProvider).client,
-        f,
-        hydrationAllowed: ref.watch(thumbnailOptInProvider),
-      );
-      if (request != null) {
-        art = ClipRRect(
-          borderRadius: BorderRadius.circular(Radii.sm),
-          child: ThumbnailImage(
-            request: request,
-            placeholder: Center(child: icon),
-          ),
-        );
-      } else if (f.isDir && !away) {
-        art = FolderThumbnail(
-          remote: remote,
-          parentPath: s.path,
-          folder: f,
-          placeholder: Center(child: icon),
-        );
-      }
-    }
-    if (!away) return SizedBox.square(dimension: size, child: art);
-    // Its contents are not on this device; opening it downloads them.
-    final c = AircloneTheme.of(context);
-    final badge = size < 48 ? 10.0 : 18.0;
-    return SizedBox.square(
-      dimension: size,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          art,
-          Align(
-            alignment: Alignment.bottomLeft,
-            child: Tooltip(
-              message: 'Online only',
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: c.surface,
-                  borderRadius: BorderRadius.circular(badge / 2),
-                ),
-                child: Icon(kOnlineOnlyIcon, size: badge, color: c.primary),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _art(BrowserState s, RcloneFile f, double size) =>
+      ExplorerItemArt(state: s, file: f, size: size);
 
   Widget _item(
     BrowserState s,

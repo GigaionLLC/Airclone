@@ -180,11 +180,14 @@ Threat model and the full secrets posture live in [15-security.md](15-security.m
 
 | Provider | File | Kind → state | Notes |
 | :--- | :--- | :--- | :--- |
-| `thumbnailServiceProvider` | [state/thumbnail_service.dart:484](../../app/lib/src/state/thumbnail_service.dart) | `Provider<ThumbnailService>` | RAM and disk cache for file thumbnails + a session-scoped "undecodable" negative cache. What is not cached goes through `thumbQueueProvider`. |
-| `thumbQueueProvider` | [state/thumbnail_queue.dart:243](../../app/lib/src/state/thumbnail_queue.dart) | `Provider<ThumbQueue>` | The one line file thumbnails and folder covers wait in: newest screen first, one job per key, unwanted work dropped. Gates: general, video, folder, local folder. |
-| `thumbnailReloadProvider` | [state/thumbnail_reload.dart:67](../../app/lib/src/state/thumbnail_reload.dart) | `NotifierProvider<…, ThumbnailReloadSignal>` | Carries only a `tick` + `force` epoch — deliberately **not** per-item progress, so tiles wake rarely. `reload()`, `rebuild()`, `prewarm()` (batched). |
-| `thumbnailsDisabledProvider` | [state/thumbnail_prefs.dart:69](../../app/lib/src/state/thumbnail_prefs.dart) | `NotifierProvider<ThumbnailPrefs, Set<String>>` | Per-remote **opt-out** keyed by fs — thumbnails are on by default. `toggle(fs)`, `isDisabled(fs)`, and `isEnabled(fs)`, which waits for the saved choices and is the one to ask before using the network. |
-| `folderPreviewServiceProvider` | [state/folder_preview.dart:515](../../app/lib/src/state/folder_preview.dart) | `Provider<FolderPreviewService>` | Composites a folder's images into a 2×2 card thumbnail, kept in RAM and sealed on disk. Looks in the cache before listing the folder. |
+| `thumbnailServiceProvider` | [state/thumbnail_service.dart](../../app/lib/src/state/thumbnail_service.dart) | `Provider<ThumbnailService>` | RAM and disk cache for file thumbnails + session-scoped lists of files that cannot be decoded and of downloads that were given up. Asks `thumbRuleProvider` before anything is downloaded, then goes through `thumbQueueProvider`. |
+| `thumbQueueProvider` | [state/thumbnail_queue.dart](../../app/lib/src/state/thumbnail_queue.dart) | `Provider<ThumbQueue>` | The one line file thumbnails and folder covers wait in: newest screen first, one job per key, unwanted work dropped. Gates: each place its own files and folders, video, all. |
+| `thumbnailReloadProvider` | [state/thumbnail_reload.dart](../../app/lib/src/state/thumbnail_reload.dart) | `NotifierProvider<…, ThumbnailReloadSignal>` | Carries only a `tick` + `force` epoch — deliberately **not** per-item progress, so tiles wake rarely. `reload()`, `refreshed()` (only what was given up), `rebuild()`. |
+| `thumbnailPrefsProvider` | [state/thumbnail_prefs.dart](../../app/lib/src/state/thumbnail_prefs.dart) | `NotifierProvider<ThumbnailPrefsController, ThumbnailPrefs>` | What each place shows (keyed by fs; `kThisComputer` for all local disks), never at all, folder pictures, save mobile data. Its state reads as "on everywhere" until the saved choices are in, so whoever uses the network awaits `ready` first. |
+| `thumbRuleProvider` | [state/thumbnail_rule.dart](../../app/lib/src/state/thumbnail_rule.dart) | `Provider<ThumbRule>` | Decides for each file whether its thumbnail may be made: the prefs, `decodableKindsProvider` (HEIC, AVIF and TIFF tried once per start) and `mobileDataProvider`. Pure `refuses(ThumbSource)`. |
+| `thumbDiskProvider` | [state/thumbnail_disk.dart](../../app/lib/src/state/thumbnail_disk.dart) | `Provider<ThumbDisk>` | The stored thumbnails and folder pictures, under one limit. |
+| `thumbnailLoadProvider` | [state/thumbnail_load.dart](../../app/lib/src/state/thumbnail_load.dart) | `NotifierProvider<ThumbnailLoader, ThumbLoadProgress?>` | "Load all in this folder": progress, `stop()`, and stops by itself when the pane shows another folder. |
+| `folderPreviewServiceProvider` | [state/folder_preview.dart](../../app/lib/src/state/folder_preview.dart) | `Provider<FolderPreviewService>` | The first image of a folder, whole, kept in RAM and sealed on disk. Looks in the cache before listing the folder. |
 | `repeatPlaybackProvider` | [state/media_prefs.dart:47](../../app/lib/src/state/media_prefs.dart) | `NotifierProvider<RepeatPlayback, bool>` | Whether a previewed video/audio file restarts at the end. Persisted, app-wide (a "how I like my player to behave" choice), default **off**. Applied *after* `Player.open` and re-applied mid-playback from a `ref.listen` — see [14 §4](14-performance-standards.md). |
 
 Exact slot counts, timeouts and batch sizes are budgets, not state — they belong to
@@ -346,7 +349,11 @@ Three backing stores, plus rclone's own config which this layer does **not** own
 | `scheduler_poll_minutes` | `pollCadenceProvider` | int — clamped, because the OS registration built from it outlives the process |
 | `skin` | `skinProvider` | enum name |
 | `themeMode` | `settingsControllerProvider` | enum name |
-| `thumb_disabled` | `thumbnailsDisabledProvider` | JSON string (list of fs) |
+| `thumb_disabled` | `thumbnailPrefsProvider` | JSON string (list of places that are off; older versions read it too) |
+| `thumb_folder_pictures` | `thumbnailPrefsProvider` | enum name |
+| `thumb_never` | `thumbnailPrefsProvider` | bool |
+| `thumb_pictures_only` | `thumbnailPrefsProvider` | JSON string (list of places) |
+| `thumb_save_mobile_data` | `thumbnailPrefsProvider` | bool |
 | `transfer_concurrency` | `transferConcurrencyProvider` | int |
 | `transfer_tasks` | `tasksProvider` | JSON string |
 | `user_locations` | `userLocationsProvider` | JSON string |
