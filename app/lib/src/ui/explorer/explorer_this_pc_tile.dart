@@ -11,11 +11,11 @@ import '../theme/tokens.dart';
 import 'explorer_file_area_touch.dart';
 import 'explorer_icons.dart';
 import 'explorer_nav_pane_label.dart';
-import 'explorer_nav_pane_place.dart';
+import '../layout_kit/places.dart';
 import 'explorer_nav_pane_row.dart';
-import 'explorer_place_drop.dart';
+import '../layout_kit/place_drop.dart';
 import 'explorer_style.dart';
-import 'explorer_this_pc_storage.dart';
+import '../layout_kit/storage.dart';
 
 const _iconSize = 48.0;
 

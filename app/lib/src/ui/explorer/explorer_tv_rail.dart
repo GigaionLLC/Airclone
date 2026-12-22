@@ -7,11 +7,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../state/browser_controller.dart';
 import '../theme/tokens.dart';
 import 'explorer_nav_pane_label.dart';
-import 'explorer_nav_pane_place.dart';
+import '../layout_kit/places.dart';
 import 'explorer_nav_pane_row.dart' show explorerIconOf;
-import 'explorer_nav_row_path.dart' show kExplorerHome;
+import '../layout_kit/address.dart' show kExplorerHome;
 import 'explorer_style.dart';
-import 'explorer_transfers_state.dart';
+import '../layout_kit/transfers.dart';
 import 'explorer_tv_commands.dart';
 import 'explorer_tv_parts.dart';
 

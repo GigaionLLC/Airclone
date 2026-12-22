@@ -10,7 +10,7 @@ import '../add_remote_dialog.dart';
 import '../commands/window_scope.dart';
 import '../disclosure.dart';
 import '../theme/tokens.dart';
-import 'explorer_style.dart';
+import '../explorer/explorer_style.dart';
 
 /// Why a folder could not be listed, in words for people. [error] is what the
 /// engine said, which the card keeps under Details. A failure this does not know

@@ -6,7 +6,7 @@ import '../../state/window_tabs.dart';
 import '../commands/app_commands.dart';
 import '../commands/command_menus.dart';
 import 'explorer_form.dart';
-import 'explorer_menu.dart';
+import '../layout_kit/menu.dart';
 import 'explorer_menu_commands.dart';
 import 'explorer_nav_row_button.dart';
 import 'explorer_style.dart';

@@ -11,7 +11,7 @@ import 'package:airclone/src/state/remotes_provider.dart';
 import 'package:airclone/src/state/skin.dart';
 import 'package:airclone/src/state/window_tabs.dart';
 import 'package:airclone/src/ui/explorer/explorer_nav_pane.dart';
-import 'package:airclone/src/ui/explorer/explorer_nav_pane_place.dart';
+import 'package:airclone/src/ui/layout_kit/places.dart';
 import 'package:airclone/src/ui/explorer/explorer_nav_pane_row.dart';
 import 'package:airclone/src/ui/explorer/explorer_nav_pane_tree.dart';
 import 'package:airclone/src/ui/native_drag.dart';

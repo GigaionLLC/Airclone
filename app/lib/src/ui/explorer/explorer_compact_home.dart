@@ -10,7 +10,7 @@ import '../commands/app_commands.dart';
 import '../theme/tokens.dart';
 import 'explorer_compact_commands.dart';
 import 'explorer_compact_sheet.dart';
-import 'explorer_nav_pane_place.dart';
+import '../layout_kit/places.dart';
 import 'explorer_nav_row_button.dart';
 import 'explorer_style.dart';
 import 'explorer_this_pc.dart' show ExplorerPcGroup;

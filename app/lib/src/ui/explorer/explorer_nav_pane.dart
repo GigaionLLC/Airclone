@@ -11,7 +11,7 @@ import '../../state/remotes_provider.dart';
 import '../add_remote_dialog.dart';
 import '../theme/tokens.dart';
 import 'explorer_form.dart';
-import 'explorer_nav_pane_place.dart';
+import '../layout_kit/places.dart';
 import 'explorer_nav_pane_row.dart';
 import 'explorer_nav_pane_tree.dart';
 import 'explorer_style.dart';

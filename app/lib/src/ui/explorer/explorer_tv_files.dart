@@ -28,7 +28,7 @@ import '../theme/tokens.dart';
 import '../touch.dart' show textEditingHasFocus;
 import 'explorer_file_area.dart' show ExplorerFileArea;
 import 'explorer_file_area_details.dart' show explorerDate;
-import 'explorer_file_area_failed.dart' show explorerFailureReason;
+import '../layout_kit/folder_failed.dart' show explorerFailureReason;
 import 'explorer_icons.dart';
 import 'explorer_item_art.dart';
 import 'explorer_style.dart';

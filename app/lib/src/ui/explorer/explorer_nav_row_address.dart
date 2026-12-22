@@ -11,7 +11,7 @@ import '../theme/tokens.dart';
 import 'explorer_form.dart';
 import 'explorer_nav_row_button.dart';
 import 'explorer_nav_row_crumbs.dart';
-import 'explorer_nav_row_path.dart';
+import '../layout_kit/address.dart';
 import 'explorer_style.dart';
 
 /// Where [pane] is, as crumbs to click or, once clicked beside them, as text to

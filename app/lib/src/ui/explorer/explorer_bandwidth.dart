@@ -10,7 +10,7 @@ import '../commands/window_scope.dart';
 import '../format.dart';
 import '../theme/tokens.dart';
 import 'explorer_form.dart';
-import 'explorer_menu.dart';
+import '../layout_kit/menu.dart';
 import 'explorer_style.dart';
 import 'explorer_transfers_parts.dart';
 

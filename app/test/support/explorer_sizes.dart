@@ -21,7 +21,7 @@ import 'package:airclone/src/ui/explorer/explorer_details_pane.dart';
 import 'package:airclone/src/ui/explorer/explorer_file_area.dart';
 import 'package:airclone/src/ui/explorer/explorer_form.dart';
 import 'package:airclone/src/ui/explorer/explorer_menu_commands.dart';
-import 'package:airclone/src/ui/explorer/explorer_menu_panel.dart';
+import 'package:airclone/src/ui/layout_kit/menu_panel.dart';
 import 'package:airclone/src/ui/explorer/explorer_nav_pane.dart';
 import 'package:airclone/src/ui/explorer/explorer_nav_pane_row.dart';
 import 'package:airclone/src/ui/explorer/explorer_nav_row_button.dart';

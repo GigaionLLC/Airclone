@@ -11,7 +11,7 @@ import '../../state/explorer_view.dart';
 import '../../state/window_tabs.dart';
 import '../commands/app_commands.dart';
 import '../commands/side_panes.dart';
-import 'explorer_back.dart';
+import '../layout_kit/back.dart';
 import 'explorer_compact_shell.dart';
 import 'explorer_content.dart';
 import 'explorer_form.dart';

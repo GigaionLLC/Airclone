@@ -9,12 +9,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../touch.dart';
-import 'explorer_back.dart';
-import 'explorer_file_area_touch.dart';
-import 'explorer_form.dart';
-import 'explorer_menu_panel.dart';
+import 'back.dart';
+import '../explorer/explorer_file_area_touch.dart';
+import '../explorer/explorer_form.dart';
+import 'menu_panel.dart';
 
-export 'explorer_menu_panel.dart'
+export 'menu_panel.dart'
     show ExplorerMenuEntry, ExplorerMenuItem, ExplorerMenuSeparator;
 
 /// Opens a menu at a point of the screen, such as the pointer. [strip] is the

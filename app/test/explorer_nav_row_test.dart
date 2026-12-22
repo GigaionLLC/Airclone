@@ -7,7 +7,7 @@ import 'package:airclone/src/state/local_locations.dart';
 import 'package:airclone/src/state/remotes_provider.dart';
 import 'package:airclone/src/state/skin.dart';
 import 'package:airclone/src/ui/explorer/explorer_nav_row.dart';
-import 'package:airclone/src/ui/explorer/explorer_nav_row_path.dart';
+import 'package:airclone/src/ui/layout_kit/address.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
 import 'package:airclone/src/ui/theme/tokens.dart';
 import 'package:airclone_rc/airclone_rc.dart';

@@ -10,8 +10,8 @@ import '../commands/command.dart' show CommandMark;
 import '../theme/motion.dart';
 import '../theme/tokens.dart';
 import '../tv.dart' show tvOverscan;
-import 'explorer_menu_panel.dart' show ExplorerMenuEntry, ExplorerMenuItem;
-import 'explorer_menu_panel.dart' as menu show ExplorerMenuSeparator;
+import '../layout_kit/menu_panel.dart' show ExplorerMenuEntry, ExplorerMenuItem;
+import '../layout_kit/menu_panel.dart' as menu show ExplorerMenuSeparator;
 import 'explorer_style.dart';
 import 'explorer_tv_parts.dart';
 

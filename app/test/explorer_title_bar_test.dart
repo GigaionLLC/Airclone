@@ -6,7 +6,7 @@ import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/device_form.dart';
 import 'package:airclone/src/state/skin.dart';
 import 'package:airclone/src/state/title_bar.dart';
-import 'package:airclone/src/ui/explorer/explorer_menu.dart';
+import 'package:airclone/src/ui/layout_kit/menu.dart';
 import 'package:airclone/src/ui/explorer/explorer_tabs.dart';
 import 'package:airclone/src/ui/home_screen.dart';
 import 'package:airclone/src/ui/look_intro.dart';

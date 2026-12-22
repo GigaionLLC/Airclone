@@ -5,8 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/tokens.dart';
-import 'explorer_back.dart';
-import 'explorer_file_area_touch.dart';
+import 'back.dart';
+import '../explorer/explorer_file_area_touch.dart';
 
 const _font = 12.0;
 const _line = 14.5;

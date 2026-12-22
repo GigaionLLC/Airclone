@@ -9,9 +9,9 @@ import '../commands/command_menus.dart';
 import 'explorer_command_bar_button.dart';
 import 'explorer_command_icons.dart';
 import 'explorer_form.dart';
-import 'explorer_menu.dart';
+import '../layout_kit/menu.dart';
 import 'explorer_menu_commands.dart';
-import 'explorer_menu_panel.dart' show ExplorerCommandGlyph;
+import '../layout_kit/menu_panel.dart' show ExplorerCommandGlyph;
 import 'explorer_style.dart';
 import 'explorer_this_pc.dart' show explorerPcPickedProvider;
 

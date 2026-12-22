@@ -11,9 +11,9 @@ import '../../state/window_tabs.dart';
 import '../theme/motion.dart';
 import '../theme/tokens.dart';
 import 'explorer_form.dart';
-import 'explorer_nav_pane_place.dart';
+import '../layout_kit/places.dart';
 import 'explorer_nav_row_button.dart';
-import 'explorer_place_drop.dart';
+import '../layout_kit/place_drop.dart';
 import 'explorer_style.dart';
 import 'explorer_tabs_tab.dart';
 

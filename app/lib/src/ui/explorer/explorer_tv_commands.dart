@@ -22,8 +22,8 @@ import '../commands/command_menus.dart';
 import '../commands/entry_target.dart';
 import 'explorer_compact_commands.dart';
 import 'explorer_menu_commands.dart';
-import 'explorer_menu_panel.dart';
-import 'explorer_nav_pane_place.dart';
+import '../layout_kit/menu_panel.dart';
+import '../layout_kit/places.dart';
 import 'explorer_tv_menu.dart';
 
 const _line = ExplorerMenuSeparator();

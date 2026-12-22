@@ -8,7 +8,7 @@ import 'package:airclone/src/state/jobs_controller.dart';
 import 'package:airclone/src/ui/commands/app_commands.dart';
 import 'package:airclone/src/ui/commands/thumbnail_commands.dart';
 import 'package:airclone/src/ui/explorer/explorer_menu_commands.dart';
-import 'package:airclone/src/ui/explorer/explorer_menu_panel.dart';
+import 'package:airclone/src/ui/layout_kit/menu_panel.dart';
 import 'package:airclone/src/ui/explorer/explorer_tv_menu.dart';
 import 'package:airclone/src/ui/explorer/explorer_tv_shell.dart';
 import 'package:airclone/src/ui/home_screen.dart';

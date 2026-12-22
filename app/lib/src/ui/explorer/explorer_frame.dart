@@ -12,7 +12,7 @@ import '../commands/side_panes.dart';
 import 'explorer_command_bar.dart';
 import 'explorer_form.dart';
 import 'explorer_menu_commands.dart';
-import 'explorer_nav_pane_place.dart';
+import '../layout_kit/places.dart';
 import 'explorer_nav_row.dart';
 import 'explorer_nav_row_button.dart';
 import 'explorer_regions.dart';

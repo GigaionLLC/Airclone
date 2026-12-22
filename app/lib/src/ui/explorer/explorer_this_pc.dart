@@ -14,7 +14,7 @@ import '../add_remote_dialog.dart';
 import '../theme/tokens.dart';
 import '../touch.dart' show textEditingHasFocus;
 import 'explorer_form.dart';
-import 'explorer_nav_pane_place.dart';
+import '../layout_kit/places.dart';
 import 'explorer_nav_pane_row.dart';
 import 'explorer_style.dart';
 import 'explorer_this_pc_tile.dart';

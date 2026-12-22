@@ -13,8 +13,8 @@ import '../commands/app_commands.dart';
 import '../commands/command_menus.dart';
 import '../commands/entry_target.dart';
 import 'explorer_command_icons.dart';
-import 'explorer_menu.dart';
-import 'explorer_nav_pane_place.dart';
+import '../layout_kit/menu.dart';
+import '../layout_kit/places.dart';
 import 'explorer_this_pc.dart' show explorerPcPickedProvider;
 
 /// What [c] is called here. The two that send across name the folder they send

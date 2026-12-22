@@ -12,7 +12,7 @@ import '../../state/jobs_controller.dart';
 import '../../state/listing_error.dart';
 import '../../state/name_order.dart';
 import '../../state/remotes_provider.dart';
-import 'explorer_nav_pane_place.dart';
+import '../layout_kit/places.dart';
 
 /// What is unfolded in the navigation pane, and the folders known so far.
 @immutable

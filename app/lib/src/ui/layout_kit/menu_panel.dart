@@ -6,8 +6,8 @@ import 'package:flutter/material.dart';
 import '../commands/command.dart' show CommandMark;
 import '../theme/motion.dart';
 import '../theme/tokens.dart';
-import 'explorer_form.dart';
-import 'explorer_style.dart';
+import '../explorer/explorer_form.dart';
+import '../explorer/explorer_style.dart';
 
 /// One line of a menu.
 sealed class ExplorerMenuEntry {

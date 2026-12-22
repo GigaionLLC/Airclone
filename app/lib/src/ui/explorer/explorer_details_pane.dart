@@ -19,18 +19,18 @@ import '../size_total.dart';
 import '../theme/tokens.dart';
 import '../thumbnail_image.dart';
 import 'explorer_command_icons.dart';
-import 'explorer_details_pane_facts.dart';
+import '../layout_kit/facts.dart';
 import 'explorer_file_area_details.dart' show explorerDate;
 import 'explorer_form.dart';
 import 'explorer_icons.dart';
 import 'explorer_menu_commands.dart';
 import 'explorer_nav_pane_label.dart';
-import 'explorer_nav_pane_place.dart';
+import '../layout_kit/places.dart';
 import 'explorer_nav_pane_row.dart' show explorerHoverTime, explorerIconOf;
 import 'explorer_nav_row_button.dart';
 import 'explorer_style.dart';
 import 'explorer_this_pc.dart';
-import 'explorer_this_pc_storage.dart';
+import '../layout_kit/storage.dart';
 
 /// The width the user dragged the details pane to.
 final explorerDetailsWidthProvider = StateProvider<double>(

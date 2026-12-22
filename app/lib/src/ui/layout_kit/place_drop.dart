@@ -13,10 +13,10 @@ import '../native_drag.dart';
 import '../pane_drag.dart';
 import '../paste_action.dart';
 import '../theme/tokens.dart';
-import 'explorer_file_area_drag.dart';
-import 'explorer_file_area_keys.dart';
-import 'explorer_nav_pane_place.dart';
-import 'explorer_nav_pane_tree.dart';
+import 'drag.dart';
+import 'drag_keys.dart';
+import 'places.dart';
+import '../explorer/explorer_nav_pane_tree.dart';
 
 bool _movesItself(WidgetRef ref, Remote remote) =>
     ref.read(remoteFeaturesProvider(remote.fs)).valueOrNull?['Move'] == true;

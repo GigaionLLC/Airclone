@@ -14,9 +14,9 @@ import '../commands/entry_target.dart';
 import '../file_icon.dart' show FileKind, kindOf;
 import '../format.dart';
 import '../size_total.dart';
-import 'explorer_icons.dart' show explorerServiceName;
-import 'explorer_nav_pane_place.dart' show ExplorerPlace, ExplorerPlaceKind;
-import 'explorer_nav_row_path.dart';
+import '../explorer/explorer_icons.dart' show explorerServiceName;
+import 'places.dart' show ExplorerPlace, ExplorerPlaceKind;
+import 'address.dart';
 
 /// [isPath]: may lose its middle, and shows whole in a tooltip.
 @immutable

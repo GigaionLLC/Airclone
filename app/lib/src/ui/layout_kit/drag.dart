@@ -10,10 +10,10 @@ import '../native_drag.dart';
 import '../pane_drag.dart';
 import '../theme/tokens.dart';
 import '../touch.dart';
-import 'explorer_file_area_keys.dart';
-import 'explorer_icons.dart';
-import 'explorer_nav_pane_place.dart';
-import 'explorer_style.dart';
+import 'drag_keys.dart';
+import '../explorer/explorer_icons.dart';
+import 'places.dart';
+import '../explorer/explorer_style.dart';
 
 /// Whether dropping [files] on [to] moves them: only within one remote that can
 /// move on its own side ([movesItself]), because any other move is a download,

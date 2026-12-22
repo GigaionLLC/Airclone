@@ -8,13 +8,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../rclone/models/job.dart';
 import '../../state/jobs_controller.dart';
 import '../theme/tokens.dart';
-import 'explorer_back.dart';
+import '../layout_kit/back.dart';
 import 'explorer_form.dart';
 import 'explorer_style.dart';
 import 'explorer_transfers_parts.dart';
-import 'explorer_transfers_state.dart';
+import '../layout_kit/transfers.dart';
 
-export 'explorer_transfers_state.dart';
+export '../layout_kit/transfers.dart';
 
 /// "2 transfers, 45%" with a thin bar. Opens [_TransferPanel] above it.
 ///

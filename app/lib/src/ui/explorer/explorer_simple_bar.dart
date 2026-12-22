@@ -10,7 +10,7 @@ import 'explorer_form.dart';
 import 'explorer_frame.dart';
 import 'explorer_nav_pane_label.dart';
 import 'explorer_nav_row_button.dart';
-import 'explorer_nav_row_path.dart';
+import '../layout_kit/address.dart';
 import 'explorer_style.dart';
 import 'explorer_tabs_button.dart';
 

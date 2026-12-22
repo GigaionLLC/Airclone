@@ -12,7 +12,7 @@ import '../op_failure.dart';
 import '../theme/tokens.dart';
 import 'explorer_form.dart';
 import 'explorer_style.dart';
-import 'explorer_transfers_state.dart';
+import '../layout_kit/transfers.dart';
 
 /// The flat buttons of the status bar and its transfer panel: no ripple, a
 /// quick hover fade and a clear outline for keyboard focus.

@@ -9,7 +9,7 @@ import '../theme/tokens.dart';
 import 'explorer_form.dart';
 import 'explorer_icons.dart';
 import 'explorer_nav_pane_label.dart';
-import 'explorer_nav_row_path.dart';
+import '../layout_kit/address.dart';
 import 'explorer_style.dart';
 
 /// The folder a pane shows, above it while there are two. The line under it is

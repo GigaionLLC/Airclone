@@ -7,9 +7,9 @@ import '../theme/tokens.dart';
 import 'explorer_form.dart';
 import 'explorer_icons.dart';
 import 'explorer_nav_pane_label.dart';
-import 'explorer_nav_pane_place.dart';
+import '../layout_kit/places.dart';
 import 'explorer_nav_pane_tree.dart';
-import 'explorer_place_drop.dart';
+import '../layout_kit/place_drop.dart';
 import 'explorer_style.dart';
 
 /// How long colors take to change under the pointer.

@@ -12,7 +12,7 @@ import '../../state/explorer_view.dart';
 import '../../state/type_to_find.dart';
 import '../pane_drag.dart';
 import 'explorer_file_area_details.dart';
-import 'explorer_file_area_layout.dart';
+import '../layout_kit/item_layout.dart';
 import 'explorer_file_area_tile.dart';
 import 'explorer_file_area_touch.dart';
 import 'explorer_style.dart';

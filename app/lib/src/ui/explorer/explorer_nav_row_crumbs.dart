@@ -12,9 +12,9 @@ import '../../state/remotes_provider.dart';
 import '../theme/tokens.dart';
 import 'explorer_form.dart';
 import 'explorer_nav_row_button.dart';
-import 'explorer_nav_row_folders.dart';
+import '../layout_kit/known_folders.dart';
 import 'explorer_nav_row_menu.dart';
-import 'explorer_nav_row_path.dart';
+import '../layout_kit/address.dart';
 import 'explorer_style.dart';
 
 /// Blank space always left after the trail, to click for typing.

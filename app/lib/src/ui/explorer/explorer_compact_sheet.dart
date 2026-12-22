@@ -14,9 +14,9 @@ import '../commands/window_scope.dart';
 import '../theme/tokens.dart';
 import 'explorer_compact_commands.dart';
 import 'explorer_form.dart';
-import 'explorer_menu.dart';
+import '../layout_kit/menu.dart';
 import 'explorer_menu_commands.dart';
-import 'explorer_nav_pane_place.dart';
+import '../layout_kit/places.dart';
 import 'explorer_style.dart';
 
 /// Opens [child] as a sheet at the bottom of the window. It is a page, so the

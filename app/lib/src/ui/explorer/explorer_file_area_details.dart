@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/file_type_label.dart';
-import 'explorer_file_area_layout.dart';
+import '../layout_kit/item_layout.dart';
 import 'explorer_form.dart';
 import 'explorer_style.dart';
 
