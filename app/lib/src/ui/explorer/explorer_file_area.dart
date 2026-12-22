@@ -273,6 +273,8 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
       if (mounted) views.fit(pane);
     });
     _afterFrame(_takeFocus);
+    // Over from "This PC" in another tab: these rows may be old.
+    _afterFrame(() => unawaited(_ctrl.catchUp()));
   }
 
   @override
@@ -314,8 +316,25 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
     _watchLoading(now);
   }
 
+  /// The other side of a split was listed again. When it shows this folder too
+  /// and found something else in it, this side follows: a file that was deleted
+  /// or renamed over there must not stay here to be acted on.
+  void _otherChanged(BrowserState? was, BrowserState now) {
+    if (!(was?.loading ?? false) || now.loading || now.error != null) return;
+    if (ref.read(activePaneProvider) == _pane) return;
+    final s = _state;
+    if (s.remote?.fs != now.remote?.fs || s.path != now.path) return;
+    Set<Object> rows(BrowserState s) => {
+      for (final f in s.entries) (f.name, f.isDir, f.size, f.modTime),
+    };
+    if (setEquals(rows(s), rows(now))) return;
+    _afterFrame(() => unawaited(_ctrl.catchUp(always: true)));
+  }
+
   /// Another folder or tab is on screen.
   void _arrive(BrowserState now) {
+    // A tab that was in the background may show what is no longer there.
+    _afterFrame(() => unawaited(_ctrl.catchUp()));
     final from = _place;
     final to = _place = _placeOf(now);
     final below = to.$3.isEmpty ? '' : '${to.$3}/';
@@ -2033,6 +2052,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
   @override
   Widget build(BuildContext context) {
     ref.listen(paneProvider(_pane), _paneChanged);
+    ref.listen(paneProvider(1 - _pane), _otherChanged);
     ref.listen(explorerFileAskProvider(_pane), (_, ask) => _asked(ask));
     ref.listen(folderOutcomeProvider, (_, o) => _outcome(o));
     ref.listen(activePaneProvider, (_, active) {

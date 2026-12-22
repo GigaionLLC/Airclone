@@ -524,4 +524,49 @@ void main() {
     expect(order(up: true), ['App', 'Many', 'Tabs', 'small.txt', 'big.txt']);
     expect(order(up: false), ['App', 'Many', 'Tabs', 'big.txt', 'small.txt']);
   });
+
+  group('nothing that is gone stays to be acted on', () {
+    Future<void> deleteHere(Shell shell) async {
+      await shell.key(delete);
+      await shell.answer('Delete');
+    }
+
+    _test('on the other side of a split', (t) async {
+      final shell = await _pump(t);
+      shell.container.read(windowTabsProvider.notifier).setSplit(true);
+      await shell.settle();
+      expect(shell.state(1).entries, hasLength(5));
+      shell.container.read(activePaneProvider.notifier).state = 1;
+      await shell.settle();
+      shell.pane(1).selectOnly('beta.txt');
+      await deleteHere(shell);
+      List<String> names(int i) => [
+        for (final f in shell.state(i).entries) f.name,
+      ];
+      expect(names(1), isNot(contains('beta.txt')));
+      expect(names(0), names(1));
+    });
+
+    _test('in a tab that was in the background', (t) async {
+      final shell = await _pump(t);
+      final win = shell.container.read(windowTabsProvider.notifier);
+      final first = shell.win.tabs.single.id;
+      win.duplicate(first);
+      await shell.settle();
+      expect(shell.win.current, 1);
+      expect(shell.state(0).entries, hasLength(5));
+      shell.pane(0).selectOnly('beta.txt');
+      await deleteHere(shell);
+      win.select(first);
+      await shell.settle();
+      expect(shell.state(0).entries, hasLength(4));
+      // Seen now, so going to and fro asks nothing more.
+      final asked = shell.client.sent('operations/list').length;
+      win.next();
+      await shell.settle();
+      win.next();
+      await shell.settle();
+      expect(shell.client.sent('operations/list'), hasLength(asked));
+    });
+  });
 }

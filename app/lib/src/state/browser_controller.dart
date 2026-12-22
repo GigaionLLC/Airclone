@@ -342,6 +342,10 @@ class _Session {
   /// More jobs finished meanwhile: list once more when [jobTimer] is done.
   bool jobAgain = false;
 
+  /// What [_changesProvider] said when the rows on screen were asked for. Null
+  /// until there are some.
+  int? listedAt;
+
   /// How often [dropLoads] ran, so slow work can tell whether the tab is still
   /// where it was when the work began.
   int moves = 0;
@@ -378,6 +382,10 @@ class _Session {
     searchCacheAt = null;
   }
 }
+
+/// How often something in either pane was listed again because it was, or may
+/// have been, changed. Tabs that were listed before that may be out of date.
+final _changesProvider = StateProvider<int>((_) => 0);
 
 /// Drives ONE browser pane with **tabs**: each tab is an independent session
 /// (remote/path/selection/view + its own back/forward history). The public
@@ -775,6 +783,22 @@ class BrowserController extends Notifier<BrowserState> {
     final ses = tab is _Session ? tab : _s;
     if (!_isOpen(ses) || ses.state.remote == null) return;
     if (tab == null && _jobsFinished()) return _refreshForJobs(ses);
+    ref.read(_changesProvider.notifier).state++;
+    await _relist(ses);
+  }
+
+  /// List the tab in front again if a delete, a rename, a transfer or a refresh
+  /// somewhere else came after its listing. With [always], do so in any case.
+  Future<void> catchUp({bool always = false}) async {
+    final ses = _s;
+    final s = ses.state;
+    final at = ses.listedAt;
+    if (at == null || s.remote == null || s.loading || s.error != null) return;
+    if (!always && at >= ref.read(_changesProvider)) return;
+    await _relist(ses);
+  }
+
+  Future<void> _relist(_Session ses) async {
     // Whatever made the pane re-list (an operation, a pull, F5) may have
     // changed the tree a scan describes. Showing results: scan again.
     ses.dropSearchCache();
@@ -1402,6 +1426,7 @@ class BrowserController extends Notifier<BrowserState> {
     // would leave the pane waiting for as long as finishing transfers keep
     // refreshing it faster than the remote answers.
     final gen = ++ses.loadGen;
+    final changes = ref.read(_changesProvider);
     bool outdated() => gen <= ses.loadShown;
     final remote = ses.state.remote;
     final client = ref.read(engineControllerProvider).client;
@@ -1422,6 +1447,7 @@ class BrowserController extends Notifier<BrowserState> {
       ).operations.list(remote.listFs, path, opt: Remote.listOpt);
       if (outdated()) return;
       ses.loadShown = gen;
+      ses.listedAt = changes;
       ref
           .read(folderPreviewServiceProvider)
           .folderListed(remote, path, entries);
