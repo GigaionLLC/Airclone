@@ -5,7 +5,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../state/browser_controller.dart' show activePaneProvider;
+import '../../state/browser_controller.dart'
+    show PaneHistory, activePaneProvider, paneProvider;
 import '../../state/device_form.dart';
 import '../../state/explorer_view.dart';
 import '../../state/layout_options.dart';
@@ -191,6 +192,13 @@ class _ExplorerShellState extends ConsumerState<ExplorerShell> {
         if (to != null) win.select(to.id);
         return KeyEventResult.handled;
       }
+    }
+    // Wherever the keyboard is, as the button in the address row does.
+    if (e.logicalKey == LogicalKeyboardKey.escape) {
+      final pane = paneProvider(ref.read(activePaneProvider));
+      if (!ref.read(pane).isListing) return KeyEventResult.ignored;
+      ref.read(pane.notifier).stop();
+      return KeyEventResult.handled;
     }
     // With the keyboard on a folder of the navigation pane, these would take the
     // files highlighted elsewhere.
