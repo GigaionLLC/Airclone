@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'host_platform.dart';
@@ -273,10 +274,21 @@ String? definitionFingerprint(String xml) =>
 /// [ProcessRunner] seam exists for testability; production shells out to the
 /// in-box `schtasks.exe`.
 class WindowsTaskScheduler {
-  WindowsTaskScheduler({ProcessRunner? runner})
-    : _run = runner ?? ((e, a) => Process.run(e, a, runInShell: false));
+  WindowsTaskScheduler({ProcessRunner? runner}) : _run = runner ?? _runForReal;
+
+  /// Never under `flutter test`. Showing the main screen reconciles the OS
+  /// with the saved tasks, and a test's are empty: without this, running the
+  /// tests would unregister the developer's own scheduled transfers.
+  static Future<ProcessResult> _runForReal(String exe, List<String> args) =>
+      HostPlatform.environment.containsKey('FLUTTER_TEST')
+      ? Future.value(ProcessResult(0, 1, '', 'Not available in tests'))
+      : Process.run(exe, args, runInShell: false);
 
   final ProcessRunner _run;
+
+  @visibleForTesting
+  Future<ProcessResult> runForTest(String exe, List<String> args) =>
+      _run(exe, args);
 
   /// The Task Scheduler name for [id] under the grouping folder. The backslash
   /// makes `Airclone` a folder that holds every Airclone task.
