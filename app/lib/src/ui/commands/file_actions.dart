@@ -14,6 +14,7 @@ import '../../state/download_settings.dart';
 import '../../state/engine_controller.dart';
 import '../../state/file_ops.dart';
 import '../../state/host_platform.dart';
+import '../../state/name_conflict.dart';
 import '../../state/os_integration.dart';
 import '../../state/sync_source.dart';
 import '../../state/transfer_options.dart';
@@ -680,6 +681,27 @@ Future<void> runAdvancedTransfer(
     for (final g in groups ?? selectionGroups(from))
       for (final f in g.files) (parent: g.parentPath, file: f),
   ];
+  // From two folders, two entries can have one name. They would end up in one
+  // place, the second over the first, and a Sync or Move would lose files.
+  final names = [for (final s in selected) s.file.name];
+  var twice = collidingNames(names, const []);
+  final alike = collidingNames(names, const [], ignoreCase: true);
+  if (alike.length > twice.length &&
+      await ref.read(fileOpsProvider).ignoresCase(dstRemote)) {
+    twice = alike;
+  }
+  if (!context.mounted) return;
+  if (twice.isNotEmpty) {
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(
+        content: Text(
+          'More than one of the selected items is called "${twice.first}". '
+          'Transfer them one at a time, each into its own folder.',
+        ),
+      ),
+    );
+    return;
+  }
   final whole = selected.isEmpty; // no selection ⇒ whole-folder (Sync) transfer
   final options = await showTransferOptionsDialog(
     context,

@@ -121,6 +121,9 @@ void main() {
     TransferMode mode = TransferMode.sync,
   }) async {
     final svc = _SpyTransfers();
+    // Every tick is a process of its own: the claim of the one before may still
+    // be held, and asking its holder takes longer than the wait below.
+    final locks = tmp.createTempSync();
     final c = ProviderContainer(
       overrides: [
         tasksProvider.overrideWith(() => _FixedTasks([_task(mode: mode)])),
@@ -129,7 +132,7 @@ void main() {
         // The run claim (#55) takes a real lock file; keep it out of the
         // machine's support directory.
         taskRunLocksProvider.overrideWithValue(
-          TaskRunLocks(baseDir: () async => tmp),
+          TaskRunLocks(baseDir: () async => locks, useNameServer: false),
         ),
       ],
     );
@@ -137,7 +140,8 @@ void main() {
     c.read(schedulerProvider.notifier).tick();
     // The dispatch is fire-and-forget, behind the claim's file I/O and the
     // source check: wait until it has either dispatched or recorded a refusal.
-    for (var i = 0; i < 200; i++) {
+    final waited = Stopwatch()..start();
+    while (waited.elapsed < const Duration(seconds: 20)) {
       if (svc.dispatched.isNotEmpty ||
           c.read(tasksProvider).single.history.isNotEmpty) {
         break;

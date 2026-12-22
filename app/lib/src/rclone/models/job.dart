@@ -65,10 +65,10 @@ class Job {
   /// rclone async job id (from the `{jobid}` response). Null until assigned.
   final int? jobid;
 
-  /// The resolved RC method + params this job dispatched, retained so the job
-  /// can be replayed. The method is null until dispatch (or for jobs that
-  /// failed before it), which also means the job isn't retryable. A waiting
-  /// transfer has the params already, for where it is going to write.
+  /// The RC method + params of this job, retained so the job can be replayed;
+  /// without them it isn't retryable. A waiting transfer has them already, for
+  /// where it is going to write. Until its source has been looked at, the method
+  /// is the one for folders.
   final String? rcMethod;
   final Map<String, dynamic>? rcParams;
 

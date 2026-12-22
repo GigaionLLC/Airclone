@@ -153,7 +153,15 @@ one name unless the remote says that it tells them apart. Files a browser upload
 question (`uploadNamesIntoFolder`). Nothing is moved onto itself, a copy beside the original keeps both
 without asking, and no folder is put inside itself, also when the same folder is reached as a disk and as
 a pinned location. A moved folder takes its empty folders along, and its own emptied folder is removed
-before the job counts as done (`JobsController.onSuccess`).
+before the job counts as done (`JobsController.onEnded`).
+
+The question covers what was there when it was asked. For what comes later, a transfer of a name that was
+not answered with Replace carries an override that makes rclone leave an existing file alone
+(`TransferService.transfer`, `replaces`), and a retry carries it too. It is `IgnoreExisting` for single
+files and moves, and `Immutable` for copied folders: `copyfile` and `movefile` ignore `Immutable`, and a
+`sync/move` with it could delete a source it has not copied. rclone calls a skipped file a success, so the
+job checks and ends as Failed. When the engine goes away its jobs fail at once, because a new engine
+numbers its jobs from 1 again.
 
 Three properties hold the whole thing together:
 

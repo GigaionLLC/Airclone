@@ -137,7 +137,14 @@ Future<bool> transferSourcesInto(
 }) async {
   if (sources.every((s) => s.names.isEmpty)) return false;
   final w = windowOf(context, ref);
-  if (w.ref.read(_transferInFlightProvider) != null) return false;
+  if (w.ref.read(_transferInFlightProvider) != null) {
+    _say(
+      w.context,
+      'Nothing was sent: the folder for the transfer before this one is still '
+      'being checked. Try again in a moment.',
+    );
+    return false;
+  }
   return _whileBusy(w, () async {
     final dest = await _Destination.read(w, destRemote, destPath);
     if (dest == null) return false;
@@ -177,6 +184,8 @@ Future<bool> transferSourcesInto(
           dstRemote: destRemote,
           dstPath: joinPath(destPath, step.dst),
           type: type,
+          // A name that is taken and still in the plan: "Replace" was chosen.
+          replaces: await dest.has(step.dst),
         );
         // The next source may have a file of the same name.
         dest.taken.add(step.dst);
@@ -321,6 +330,12 @@ class _Destination {
     }
     return null;
   }
+
+  /// Whether [name] is taken.
+  Future<bool> has(String name) async =>
+      taken.contains(name) ||
+      (collidingNames([name], taken, ignoreCase: true).isNotEmpty &&
+          await ignoresCase());
 
   /// What to send of [names] and under which names, once the user has been asked
   /// about those that are taken. Empty when they cancel. [keepBoth] is the answer

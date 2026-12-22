@@ -35,17 +35,25 @@ class JobsController extends Notifier<List<Job>> {
   /// Drops a job's cancel hook (its owner has finished/cancelled it).
   void unregisterCancel(int jobId) => _cancels.remove(jobId);
 
-  /// What is left to do on the remote once a job has succeeded, before it
-  /// counts as done.
-  final Map<int, Future<void> Function()> _finishing = {};
+  /// The dispatch closures of all jobs that came through [enqueue], for another
+  /// attempt.
+  final Map<int, Future<void> Function()> _runs = {};
+
+  /// What is left to do or to check once the engine has ended a job, before the
+  /// job counts as over.
+  final Map<int, Future<String?> Function(String? error)> _finishing = {};
 
   /// Jobs a poll is ending right now. The next tick can come before that is
   /// over, and must not call them done.
   final Set<int> _ending = {};
 
-  /// Runs [finish] when job [jobId] succeeds, on a later attempt too.
-  void onSuccess(int jobId, Future<void> Function() finish) =>
+  /// Runs [finish] when the engine has ended job [jobId]. It gets the engine's
+  /// error, null after a success, and returns the one the job ends with.
+  void onEnded(int jobId, Future<String?> Function(String? error) finish) =>
       _finishing[jobId] = finish;
+
+  /// The closure job [jobId] was dispatched with, if it came through [enqueue].
+  Future<void> Function()? runOf(int jobId) => _runs[jobId];
 
   @override
   List<Job> build() {
@@ -54,7 +62,32 @@ class JobsController extends Notifier<List<Job>> {
       _timer?.cancel();
       _timer = null;
     });
+    ref.listen(engineControllerProvider.select((e) => e.client), (prev, next) {
+      if (prev != null && !identical(prev, next)) _engineGone();
+    });
     return const [];
+  }
+
+  /// Ends every job the engine that has just gone had, or was to get.
+  ///
+  /// A new engine counts its jobs from 1 again. The old numbers would lead to
+  /// jobs of others: a transfer that was cut off would be called done when one of
+  /// those is, and Stop would stop the wrong one. Waiting jobs do not go on by
+  /// themselves either, because the new engine may have another config, in which
+  /// the same names are other remotes.
+  void _engineGone() {
+    _pending.clear();
+    for (final j in state) {
+      final onEngine = j.jobid != null || _runs.containsKey(j.id);
+      if (!j.isActive || !onEngine) continue;
+      markDone(
+        j.id,
+        JobStatus.failed,
+        error: j.isQueued
+            ? 'The engine stopped before this was started.'
+            : 'The engine stopped before this was finished.',
+      );
+    }
   }
 
   /// Registers a new job and returns it. Defaults to [JobStatus.running] for
@@ -84,6 +117,7 @@ class JobsController extends Notifier<List<Job>> {
   /// closure is invoked (which sets the rclone jobid or marks the job failed)
   /// as soon as a slot is free under the configured concurrency limit.
   void enqueue(int jobId, Future<void> Function() run) {
+    _runs[jobId] = run;
     _pending.add((jobId: jobId, run: run));
     _pump();
   }
@@ -181,6 +215,7 @@ class JobsController extends Notifier<List<Job>> {
   /// Drops a single job from the list (also un-queues it if pending).
   void remove(int id) {
     _finishing.remove(id);
+    _runs.remove(id);
     _pending.removeWhere((p) => p.jobId == id);
     state = [
       for (final j in state)
@@ -201,7 +236,9 @@ class JobsController extends Notifier<List<Job>> {
       for (final j in state)
         if (j.isActive || !statuses.contains(j.status)) j,
     ];
-    _finishing.removeWhere((id, _) => _byId(id) == null);
+    final left = {for (final j in state) j.id};
+    _finishing.removeWhere((id, _) => !left.contains(id));
+    _runs.removeWhere((id, _) => !left.contains(id));
   }
 
   /// Resets the finished, retryable job [id] for another attempt in the SAME
@@ -211,6 +248,8 @@ class JobsController extends Notifier<List<Job>> {
   Job? beginRetry(int id) {
     final existing = _byId(id);
     if (existing == null || !existing.canRetry) return null;
+    // Of the attempt before; the next one says again what it needs.
+    _finishing.remove(id);
     final reset = existing.forRetry();
     state = [
       for (final j in state)
@@ -246,6 +285,16 @@ class JobsController extends Notifier<List<Job>> {
     markDone(id, JobStatus.canceled);
   }
 
+  /// Whether attempt number [attempt] of job [id] is still under way: not
+  /// stopped, and not followed by another one.
+  bool isUnderWay(int id, int attempt) {
+    final job = _byId(id);
+    return job != null && job.isRunning && job.attempts == attempt;
+  }
+
+  /// How many transfers the engine is working on.
+  int get runningCount => _runningCount;
+
   Job? _byId(int id) {
     for (final j in state) {
       if (j.id == id) return j;
@@ -273,6 +322,7 @@ class JobsController extends Notifier<List<Job>> {
       // rclone jobid.)
       try {
         final stats = await api.core.stats(group: job.statsGroup);
+        if (!isUnderWay(job.id, job.attempts)) continue;
         final bytes = _asInt(stats['bytes']);
         final speed = _asDouble(stats['speed']);
         final items = TransferItem.listFrom(stats['transferring']);
@@ -297,15 +347,22 @@ class JobsController extends Notifier<List<Job>> {
       try {
         final status = await api.job.status(jobid);
         final finished = status['finished'] == true;
+        // Stopped, or started again, while this was asked.
+        if (!isUnderWay(job.id, job.attempts)) continue;
         if (finished && _ending.add(job.id)) {
           try {
-            final success = status['success'] == true;
-            final err = status['error'];
-            if (success) await _finishing.remove(job.id)?.call();
+            var success = status['success'] == true;
+            final said = status['error'];
+            var err = (said is String && said.isNotEmpty) ? said : null;
+            if (_finishing.remove(job.id) case final finish?) {
+              err = await finish(success ? null : err ?? 'unknown error');
+              success = err == null;
+              if (!isUnderWay(job.id, job.attempts)) continue;
+            }
             markDone(
               job.id,
               success ? JobStatus.success : JobStatus.failed,
-              error: (err is String && err.isNotEmpty) ? err : null,
+              error: err,
             );
           } finally {
             _ending.remove(job.id);

@@ -27,14 +27,19 @@ class TransferService {
   /// `operations/copyfile`/`operations/movefile`; a directory (or unknown) uses
   /// `sync/copy`/`sync/move` over the full fs strings. A moved folder takes its
   /// empty folders along and does not stay behind itself.
+  ///
+  /// Only with [replaces] may it write over what has the name already: the user
+  /// has said so. Otherwise the name was free when they were last asked, and the
+  /// engine is told to leave alone what may have come since, while the job was
+  /// waiting or before a [retry]. The job then fails and says why.
   Future<void> transfer({
     required Remote srcRemote,
     required String srcPath,
     required Remote dstRemote,
     required String dstPath,
     required JobType type,
+    bool replaces = false,
   }) async {
-    final client = _ref.read(engineControllerProvider).client;
     final jobs = _ref.read(jobsControllerProvider.notifier);
 
     final job = jobs.add(
@@ -44,23 +49,30 @@ class TransferService {
       status: JobStatus.queued,
     );
 
-    if (client == null) {
+    if (_ref.read(engineControllerProvider).client == null) {
       jobs.markDone(job.id, JobStatus.failed, error: 'Engine not ready');
       return;
     }
 
-    final group = 'airclone/${job.id}';
     final isMove = type == JobType.move;
+    final folderMethod = isMove ? 'sync/move' : 'sync/copy';
     final where = {
       'srcFs': srcRemote.fs,
       'srcRemote': srcPath,
       'dstFs': dstRemote.fs,
       'dstRemote': dstPath,
     };
-    jobs.update(job.id, rcParams: where);
+    jobs.update(job.id, rcMethod: folderMethod, rcParams: where);
 
-    // Dispatched by the jobs queue once a transfer slot is free.
+    // Dispatched by the jobs queue once a transfer slot is free, and again by
+    // [retry]: what failed may have been the look at the source.
     jobs.enqueue(job.id, () async {
+      final client = _ref.read(engineControllerProvider).client;
+      if (client == null) {
+        jobs.markDone(job.id, JobStatus.failed, error: 'Engine not ready');
+        return;
+      }
+      final attempt = _attemptOf(job.id);
       // Learn whether the source is a directory.
       var isDir = false;
       try {
@@ -70,43 +82,126 @@ class TransferService {
         // If stat fails, fall back to the directory-safe sync path.
         isDir = true;
       }
+      // Stopped meanwhile.
+      if (!jobs.isUnderWay(job.id, attempt)) return;
 
       final Map<String, dynamic> params;
       final String method;
       if (isDir) {
-        method = isMove ? 'sync/move' : 'sync/copy';
+        method = folderMethod;
         params = {
           'srcFs': folderFs(srcRemote, srcPath),
           'dstFs': folderFs(dstRemote, dstPath),
           // Both, or a move leaves the empty folders where they were.
           if (isMove) 'createEmptySrcDirs': true,
           if (isMove) 'deleteEmptySrcDirs': true,
+          // `Immutable` accepts what an earlier attempt has copied and names
+          // what differs, but a move would then delete sources it did not copy.
+          if (!replaces)
+            '_config': {isMove ? 'IgnoreExisting' : 'Immutable': true},
           '_async': true,
-          '_group': group,
         };
-        if (isMove) {
-          jobs.onSuccess(job.id, () async {
-            // Where rclone moves file by file, or into a folder that exists,
-            // it empties the source folder and keeps it. This call removes
-            // only an empty one.
-            try {
-              await RcApi(client).operations.rmdir(srcRemote.fs, srcPath);
-            } catch (_) {
-              // Gone already, or not empty.
-            }
-          });
-        }
+        jobs.onEnded(
+          job.id,
+          (error) => _folderEnded(
+            client,
+            srcRemote,
+            srcPath,
+            error,
+            isMove: isMove,
+            replaces: replaces,
+          ),
+        );
       } else {
         method = isMove ? 'operations/movefile' : 'operations/copyfile';
-        params = {...where, '_async': true, '_group': group};
+        params = {
+          ...where,
+          // Not `Immutable`, which these two calls take no notice of.
+          if (!replaces) '_config': const {'IgnoreExisting': true},
+          '_async': true,
+        };
+        if (!replaces) {
+          final group = _groupOf(job.id);
+          final sent = _sent;
+          final crowded = jobs.runningCount > _crowd;
+          jobs.onEnded(job.id, (error) async {
+            if (error != null) return error;
+            // The engine forgets the numbers of the oldest of 1000 jobs, and
+            // says 0 then. Without them it can't be told.
+            if (crowded || _sent - sent > _crowd) return null;
+            return await _leftAlone(client, group)
+                ? 'There is a file with this name there by now. It was not '
+                      'replaced. ${isMove ? 'Move' : 'Copy'} it again to choose '
+                      'what to do.'
+                : null;
+          });
+        }
       }
       await _dispatchResolved(jobs, client, job.id, method, params);
     });
   }
 
+  /// Dispatches so far, to know how many came after one of them.
+  int _sent = 0;
+  static const _crowd = 400;
+
+  Job? _job(int id) {
+    for (final j in _ref.read(jobsControllerProvider)) {
+      if (j.id == id) return j;
+    }
+    return null;
+  }
+
+  int _attemptOf(int id) => _job(id)?.attempts ?? 1;
+  String _groupOf(int id) => _job(id)?.statsGroup ?? 'airclone/$id';
+
+  /// Whether the engine ended the job of [group] without having sent anything,
+  /// which it calls a success.
+  Future<bool> _leftAlone(RcloneClient client, String group) async {
+    try {
+      final stats = await RcApi(client).core.stats(group: group);
+      return stats['transfers'] == 0;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// The end of the transfer of a folder: removes the source of a move, and puts
+  /// [error] in words. Returns what the job ends with.
+  Future<String?> _folderEnded(
+    RcloneClient client,
+    Remote srcRemote,
+    String srcPath,
+    String? error, {
+    required bool isMove,
+    required bool replaces,
+  }) async {
+    if (error != null) {
+      return error.contains('immutable file modified')
+          ? 'There are other files with the same names there by now. They were '
+                'not replaced. Copy the folder again to choose what to do.'
+          : error;
+    }
+    if (!isMove) return null;
+    // Where rclone moves file by file, or into a folder that exists, it empties
+    // the source folder and keeps it. This call removes only an empty one.
+    try {
+      await RcApi(client).operations.rmdir(srcRemote.fs, srcPath);
+    } on RcloneException catch (e) {
+      if (!replaces && e.message.contains('not empty')) {
+        return 'Not everything was moved. What is left in the old folder may '
+            'have a file with the same name in the new one, which was not '
+            'replaced. Move the folder again to choose what to do.';
+      }
+    } catch (_) {
+      // Gone already.
+    }
+    return null;
+  }
+
   /// Stores the resolved [method]/[params] on the job (so it can be replayed by
-  /// [retry]), fires the async RC call, and records the rclone jobid — or marks
-  /// the job failed. Never throws.
+  /// [retry]), fires the async RC call under the group of this attempt, and
+  /// records the rclone jobid — or marks the job failed. Never throws.
   Future<void> _dispatchResolved(
     JobsController jobs,
     RcloneClient client,
@@ -114,11 +209,17 @@ class TransferService {
     String method,
     Map<String, dynamic> params,
   ) async {
-    jobs.update(jobId, rcMethod: method, rcParams: params);
+    final attempt = _attemptOf(jobId);
+    final call = {...params, '_group': _groupOf(jobId)};
+    _sent++;
+    jobs.update(jobId, rcMethod: method, rcParams: call);
     try {
-      final res = await client.rpc(method, params);
+      final res = await client.rpc(method, call);
       final jobid = res['jobid'];
-      if (jobid is num) {
+      if (!jobs.isUnderWay(jobId, attempt)) {
+        // Stopped before there was a number to stop it by.
+        if (jobid is num) await RcApi(client).job.stop(jobid.toInt());
+      } else if (jobid is num) {
         jobs.update(jobId, jobid: jobid.toInt());
       } else {
         jobs.markDone(
@@ -128,15 +229,18 @@ class TransferService {
         );
       }
     } catch (e) {
-      jobs.markDone(jobId, JobStatus.failed, error: '$e');
+      if (jobs.isUnderWay(jobId, attempt)) {
+        jobs.markDone(jobId, JobStatus.failed, error: '$e');
+      }
     }
   }
 
-  /// Re-runs a failed/canceled job by replaying its stored RC call in the SAME
-  /// row: the job goes back to queued, keeps its id, and gets a fresh per-attempt
-  /// `_group` ([Job.statsGroup]). Reusing the row is the point: a retry that
-  /// works must not leave the old Failed line behind looking like it failed
-  /// again. No-op if the job never reached dispatch, or is already re-running.
+  /// Re-runs a failed/canceled job in the SAME row: the job goes back to queued,
+  /// keeps its id, and gets a fresh per-attempt `_group` ([Job.statsGroup]).
+  /// Reusing the row is the point: a retry that works must not leave the old
+  /// Failed line behind looking like it failed again. It may replace no more than
+  /// the first attempt. No-op if the job has nothing to run, or is already
+  /// re-running.
   Future<void> retry(int jobId) async {
     final jobs = _ref.read(jobsControllerProvider.notifier);
     final job = jobs.beginRetry(jobId);
@@ -148,10 +252,10 @@ class TransferService {
       jobs.markDone(job.id, JobStatus.failed, error: 'Engine not ready');
       return;
     }
-    final fresh = {...params, '_group': job.statsGroup};
     jobs.enqueue(
       job.id,
-      () => _dispatchResolved(jobs, client, job.id, method, fresh),
+      jobs.runOf(job.id) ??
+          () => _dispatchResolved(jobs, client, job.id, method, params),
     );
   }
 
@@ -206,15 +310,15 @@ class TransferService {
         forceResync ||
         (options.mode == TransferMode.bisync && !options.baselineEstablished);
     final call = buildRcCall(options, srcFs, dstFs, resync: resync);
-    final params = <String, dynamic>{
-      ...call.params,
-      '_group': 'airclone/${job.id}',
-    };
-    jobs.update(job.id, rcParams: params);
-    jobs.enqueue(
-      job.id,
-      () => _dispatchResolved(jobs, client, job.id, call.method, params),
-    );
+    jobs.update(job.id, rcMethod: call.method, rcParams: call.params);
+    jobs.enqueue(job.id, () async {
+      final client = _ref.read(engineControllerProvider).client;
+      if (client == null) {
+        jobs.markDone(job.id, JobStatus.failed, error: 'Engine not ready');
+        return;
+      }
+      await _dispatchResolved(jobs, client, job.id, call.method, call.params);
+    });
     return job.id;
   }
 

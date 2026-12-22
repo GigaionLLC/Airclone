@@ -18,13 +18,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
 **Agent:** Claude Code (Claude Opus 5.6)
 **Files Modified:** `app/lib/src/ui/{paste_action,browser_transfer_actions}.dart`, `app/lib/src/ui/commands/file_actions.dart`,
 `app/lib/src/state/{name_conflict,transfer_service,jobs_controller,file_ops}.dart`, `app/lib/src/rclone/models/job.dart`,
-`app/test/{transfer_overwrite,name_conflict}_test.dart`, `docs/guide/transferring.md`, `wiki/features/feat-file-browser.md`,
+`app/test/{transfer_overwrite,name_conflict,scheduler_empty_source}_test.dart`, `docs/guide/transferring.md`, `wiki/features/feat-file-browser.md`,
 this changelog.
 **Database/API Changes:** None
 **Summary:** In both layouts every copy, move, drop, paste, send to the other pane and browser upload asks the destination for its
 names right before sending, and counts names that waiting and running transfers will write. Names are compared as the
 destination compares them. Nothing goes onto or into itself. A moved folder takes its empty folders along and leaves no empty
-source behind, checked against rclone 1.75.1. Not covered: Retry of a failed transfer replays it without asking again.
+source behind, checked against rclone 1.75.1. A name that was not answered with Replace is sent with an rclone override that
+leaves an existing file alone, so a file that arrives while a transfer waits, or before Retry, survives. Retry looks at the
+source again. Jobs end when their engine does, and Stop holds before the engine has given a job number. The dialog with
+options refuses two selected items of one name.
 
 ## [2026-12-22] - The Explorer layout can be tried
 
