@@ -38,6 +38,7 @@ class _Client implements RcloneClient {
   final skipAt = <int>{};
   Object? probeError;
   Object? startError;
+  Object statusError = RcloneException('job/status', 'transport error');
   int statusErrors = 0;
 
   final _jobs = <int, String?>{};
@@ -128,7 +129,7 @@ class _Client implements RcloneClient {
       case 'job/status':
         if (statusErrors > 0) {
           statusErrors--;
-          throw RcloneException(method, 'transport error');
+          throw statusError;
         }
         final error = _jobs[params!['jobid']];
         return {
@@ -364,6 +365,27 @@ void main() {
         _fails('did not answer'),
       );
       expect(client.moves, isEmpty);
+    });
+
+    test('is not moved back after an answer that is no answer', () async {
+      // A proxy in front of a remote engine: an error page, or its own status.
+      for (final error in [
+        const FormatException('<html>'),
+        RcloneException('sync/move', 'gateway timeout', statusCode: 504),
+      ]) {
+        final client = _Client({
+          'photos': ['a'],
+        }, ignoresCase: true)..startError = error;
+        await expectLater(
+          rename(client, 'photos', 'Photos'),
+          _fails('did not answer'),
+        );
+      }
+      final client = _Client({'old': []})
+        ..statusErrors = 2
+        ..statusError = const FormatException('<html>');
+      await rename(client, 'old', 'new');
+      expect(client.dirs.keys, ['new']);
     });
 
     test('with a backslash is refused on a Windows engine only', () async {

@@ -280,7 +280,7 @@ class FileOps {
         }
         now = await _present(client, r, parent, candidates);
       }
-      final why = e is RcloneException ? e.message : '$e';
+      final why = _reason(e);
       if (now != null && now.length == 1 && now.single == oldName) {
         throw RcloneException(method, why);
       }
@@ -347,10 +347,12 @@ class FileOps {
         extra: const {'createEmptySrcDirs': true, 'deleteEmptySrcDirs': true},
       );
       jobid = job.id;
-    } on RcloneException catch (e) {
-      if (e.statusCode != null) rethrow;
-      // No answer at all, so it may have started.
-      throw _LostJob(method, 'The engine did not answer (${e.message}).');
+    } catch (e) {
+      // rclone itself says 500 at most. Anything else, such as no answer or a
+      // proxy's error page, leaves open whether it has started.
+      final status = e is RcloneException ? e.statusCode : null;
+      if (status != null && status <= 500) rethrow;
+      throw _LostJob(method, 'The engine did not answer (${_reason(e)}).');
     }
     await _finished(client, method, jobid, patience: 10);
   }
@@ -380,6 +382,13 @@ class FileOps {
       return null;
     }
   }
+
+  /// [e] in a few words. The text of a failed decode is a piece of the answer.
+  String _reason(Object e) => switch (e) {
+    RcloneException() => e.message,
+    FormatException() => 'unreadable answer',
+    _ => '$e',
+  };
 
   /// Tells the user where to look for a folder whose rename went wrong.
   String _whereabouts(List<String>? names, {List<String> orElse = const []}) {
@@ -468,13 +477,13 @@ class FileOps {
       try {
         st = await RcApi(client).job.status(jobid);
         missed = 0;
-      } on RcloneException catch (e) {
+      } catch (e) {
         if (patience == 0) rethrow;
         if (++missed > patience) {
           throw _LostJob(
             method,
             'The engine stopped answering, and may still be busy with it '
-            '(${e.message}).',
+            '(${_reason(e)}).',
           );
         }
       }
