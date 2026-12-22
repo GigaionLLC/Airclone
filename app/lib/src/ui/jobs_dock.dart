@@ -15,12 +15,16 @@ class JobsDock extends ConsumerStatefulWidget {
     super.key,
     required this.atMaxHeight,
     required this.onToggleHeight,
+    this.onClose,
   });
 
   /// Whether the dock is already as tall as the shell allows — the chevron
   /// flips to "put it back" rather than offering a no-op.
   final bool atMaxHeight;
   final VoidCallback onToggleHeight;
+
+  /// Null shows no close button.
+  final VoidCallback? onClose;
 
   @override
   ConsumerState<JobsDock> createState() => _JobsDockState();
@@ -62,6 +66,18 @@ class _JobsDockState extends ConsumerState<JobsDock> {
                     ? 'Shrink the transfers dock'
                     : 'Expand the transfers dock',
               ),
+              if (widget.onClose case final close?)
+                IconButton(
+                  onPressed: close,
+                  icon: const Icon(Icons.close, size: 16),
+                  color: c.textMuted,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 30,
+                    height: 26,
+                  ),
+                  tooltip: 'Hide transfers',
+                ),
               const SizedBox(width: Space.x1),
             ],
           ),

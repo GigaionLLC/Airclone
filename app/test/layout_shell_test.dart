@@ -6,6 +6,8 @@ import 'package:airclone/src/state/device_form.dart';
 import 'package:airclone/src/ui/app.dart';
 import 'package:airclone/src/ui/explorer/explorer_shell.dart';
 import 'package:airclone/src/ui/home_screen.dart';
+import 'package:airclone/src/ui/inspector_panel.dart';
+import 'package:airclone/src/ui/jobs_dock.dart';
 import 'package:airclone/src/ui/mobile_home.dart';
 import 'package:airclone/src/ui/shell/classic_shell.dart';
 import 'package:airclone/src/ui/theme/tokens.dart';
@@ -25,8 +27,10 @@ _Shown _shown() {
     expect(find.byType(ClassicShell), findsNothing);
     return _Shown.phone;
   }
-  // The explorer shell is a stand-in that shows the classic one.
-  if (find.byType(ExplorerShell).evaluate().isNotEmpty) return _Shown.explorer;
+  if (find.byType(ExplorerShell).evaluate().isNotEmpty) {
+    expect(find.byType(ClassicShell), findsNothing);
+    return _Shown.explorer;
+  }
   expect(find.byType(ClassicShell), findsOneWidget);
   return _Shown.airclone;
 }
@@ -100,7 +104,7 @@ void main() {
       expect(_shown(), _Shown.airclone);
     }, variant: shellPlatform);
 
-    testWidgets('the arrangement survives a change of layout', (tester) async {
+    testWidgets('each layout keeps its own arrangement', (tester) async {
       final shell = await pumpShell(tester, prefs: _explorerSaved);
       await tester.tap(find.byTooltip('Hide transfers'));
       await tester.tap(find.byTooltip('Hide sidebar'));
@@ -111,10 +115,22 @@ void main() {
           .set(true);
       await tester.pumpAndSettle();
       expect(_shown(), _Shown.explorer);
-      expect(shell.state(0), same(before));
+      expect(shell.state(0).entries, same(before.entries));
+      expect((await _stored())['show_experimental_layouts'], true);
+      shell.set(jobsDockExpandedProvider, true);
+      shell.set(inspectorVisibleProvider, true);
+      await tester.pumpAndSettle();
+      expect(find.byType(JobsDock), findsOneWidget);
+      expect((await _stored())['explorer_details'], true);
+      await shell.container
+          .read(showExperimentalLayoutsProvider.notifier)
+          .set(false);
+      await tester.pumpAndSettle();
+      expect(_shown(), _Shown.airclone);
+      expect(shell.state(0).entries, same(before.entries));
       expect(find.byTooltip('Show transfers'), findsOneWidget);
       expect(find.byTooltip('Show sidebar'), findsOneWidget);
-      expect((await _stored())['show_experimental_layouts'], true);
+      expect(find.byType(InspectorPanel), findsNothing);
     }, variant: shellPlatform);
   });
 

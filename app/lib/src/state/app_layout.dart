@@ -409,16 +409,22 @@ final layoutSkinProvider = Provider.family<Skin, AppLayout>(
       : ref.watch(layoutSkinsProvider)[layout] ?? layout.defaultSkin,
 );
 
-/// The skin the app wears now: the one of the layout chosen on this device.
-/// The window's size has no say in it (see [ResolvedLayout]), so the theme can
-/// be built above the point where that is known.
-final shownSkinProvider = Provider<Skin>((ref) {
+/// The layout chosen on this device, or what stands in for a choice that cannot
+/// be used here. The window's size has no say in it: this one is in use as soon
+/// as there is room.
+final chosenLayoutProvider = Provider<AppLayout>((ref) {
   final form = ref.watch(deviceFormProvider);
-  final resolved = resolveLayout(
+  return resolveLayout(
     savedName: ref.watch(savedLayoutsProvider)[form],
     form: form,
     window: Size.infinite,
     showExperimental: ref.watch(showExperimentalLayoutsProvider),
-  );
-  return ref.watch(layoutSkinProvider(resolved.skinLayout));
+  ).skinLayout;
 });
+
+/// The skin the app wears now: the one of the chosen layout. Not depending on
+/// the window's size (see [ResolvedLayout]), the theme can be built above the
+/// point where that is known.
+final shownSkinProvider = Provider<Skin>(
+  (ref) => ref.watch(layoutSkinProvider(ref.watch(chosenLayoutProvider))),
+);

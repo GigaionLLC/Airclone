@@ -594,12 +594,7 @@ void main() {
       var steps = 0;
       c.listen(paneProvider(0), (_, _) => steps++);
       void to(Set<String> names) {
-        selectExactly(
-          pane,
-          c.read(paneProvider(0)).selected,
-          names,
-          shown: all,
-        );
+        selectExactly(pane, c.read(paneProvider(0)).selected, names);
         expect(c.read(paneProvider(0)).selected, names);
       }
 

@@ -47,7 +47,7 @@ Airclone/
 │  │     └─ ui/             # app shell, home screen, TV shell, format helpers
 │  │        ├─ commands/                  # file actions, and the one list of commands and menus built on them
 │  │        ├─ shell/                     # the desktop shell, one region per file
-│  │        ├─ explorer/                  # the Explorer layout (experimental, a stand-in)
+│  │        ├─ explorer/                  # the Explorer layout (experimental), one region per file
 │  │        └─ theme/                     # design tokens + AppTheme / the OS skins
 │  ├─ test/                 # unit tests (run in the Linux container / CI)
 │  ├─ integration_test/ + test_driver/    # the `flutter drive` store-screenshot

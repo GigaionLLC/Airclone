@@ -42,7 +42,8 @@ import '../state/mount_defaults.dart';
 import '../state/mount_policy.dart';
 import '../state/remotes_provider.dart';
 import '../state/settings_controller.dart';
-import '../state/skin.dart';
+import '../state/app_layout.dart';
+import '../state/device_form.dart';
 import '../state/folder_preview.dart';
 import '../state/thumbnail_service.dart';
 import '../state/tray_controller.dart';
@@ -125,6 +126,7 @@ class SettingsContent extends ConsumerWidget {
         const _GroupHeader('Appearance'),
         _ThemeSection(),
         const SizedBox(height: Space.x4),
+        const LayoutSettingsSection(),
         _SkinSection(),
         if (desktop) ...[
           const SizedBox(height: Space.x4),
@@ -1418,35 +1420,125 @@ class _ThemeSection extends ConsumerWidget {
   }
 }
 
-/// Desktop window background material (Mica/Acrylic on Windows 11).
+/// Which layout this device uses. Takes no room at all where there is only one
+/// and no other is being tried out, such as on a phone or a television.
+class LayoutSettingsSection extends ConsumerWidget {
+  const LayoutSettingsSection({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = AircloneTheme.of(context);
+    final form = ref.watch(deviceFormProvider);
+    final experimental = ref.watch(showExperimentalLayoutsProvider);
+    final layouts = availableLayouts(form, showExperimental: experimental);
+    final hasExperimental = AppLayout.values.any(
+      (l) => l.statusOn(form) == LayoutStatus.experimental,
+    );
+    if (layouts.length < 2 && !hasExperimental) return const SizedBox.shrink();
+    final least = ref.watch(chosenLayoutProvider).minWindow;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _SectionLabel(
+          'Layout',
+          help: least == null
+              ? 'Where the controls are and how they work.'
+              : 'Where the controls are and how they work. In a window smaller '
+                    'than ${least.width.round()} by ${least.height.round()} '
+                    'the Airclone layout takes over until there is room again.',
+        ),
+        if (layouts.length > 1)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: DropdownButton<AppLayout>(
+              value: ref.watch(chosenLayoutProvider),
+              dropdownColor: c.surfaceRaised,
+              underline: const SizedBox.shrink(),
+              borderRadius: BorderRadius.circular(Radii.md),
+              items: [
+                for (final l in layouts)
+                  DropdownMenuItem(
+                    value: l,
+                    child: Text(
+                      l.statusOn(form) == LayoutStatus.experimental
+                          ? '${l.label} (experimental)'
+                          : l.label,
+                    ),
+                  ),
+              ],
+              onChanged: (v) {
+                if (v != null) {
+                  ref.read(savedLayoutsProvider.notifier).set(form, v);
+                }
+              },
+            ),
+          ),
+        if (hasExperimental)
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Show experimental layouts',
+                      style: TextStyle(color: c.text, fontSize: 13),
+                    ),
+                    Text(
+                      'Layouts that are still being tested on this kind of '
+                      'device. Turning this off goes back to a finished one.',
+                      style: TextStyle(color: c.textFaint, fontSize: 11),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: Space.x2),
+              Switch(
+                value: experimental,
+                onChanged: ref
+                    .read(showExperimentalLayoutsProvider.notifier)
+                    .set,
+              ),
+            ],
+          ),
+        const SizedBox(height: Space.x4),
+      ],
+    );
+  }
+}
+
 /// Optional visual skin: Airclone (default brand look) + native-feel OS skins.
 class _SkinSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = AircloneTheme.of(context);
-    final skin = ref.watch(skinProvider);
+    // Each layout has skins of its own and remembers which one it wears.
+    final layout = ref.watch(chosenLayoutProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const _SectionLabel(
+        _SectionLabel(
           'Skin',
-          help:
-              'Airclone is the default look; the others approximate each '
-              "OS's native file manager (optional).",
+          help: layout == AppLayout.airclone
+              ? 'Airclone is the default look; the others approximate each '
+                    "OS's native file manager (optional)."
+              : 'The looks that suit the ${layout.label} layout.',
         ),
         Align(
           alignment: Alignment.centerLeft,
           child: DropdownButton<Skin>(
-            value: skin,
+            value: ref.watch(layoutSkinProvider(layout)),
             dropdownColor: c.surfaceRaised,
             underline: const SizedBox.shrink(),
             borderRadius: BorderRadius.circular(Radii.md),
             items: [
-              for (final s in Skin.values)
+              for (final s in skinsFor(layout))
                 DropdownMenuItem(value: s, child: Text(s.label)),
             ],
             onChanged: (v) {
-              if (v != null) ref.read(skinProvider.notifier).set(v);
+              if (v != null) {
+                ref.read(layoutSkinsProvider.notifier).set(layout, v);
+              }
             },
           ),
         ),

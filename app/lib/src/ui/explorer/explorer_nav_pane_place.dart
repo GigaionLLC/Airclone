@@ -144,7 +144,7 @@ typedef ExplorerPlaceDrop = void Function(PaneDragData files, ExplorerPlace to);
 /// Shows [place] in the active pane, or This PC when it is null.
 void explorerOpen(WidgetRef ref, ExplorerPlace? place) {
   final pane = ref.read(paneProvider(ref.read(activePaneProvider)).notifier);
-  place == null ? pane.clear() : pane.open(place.remote, path: place.path);
+  place == null ? pane.goHome() : pane.goTo(place.remote, place.path);
 }
 
 /// Opens [place] (This PC when it is null) in a new tab of the window.

@@ -177,8 +177,10 @@ Future<(ProviderContainer, _Client)> _pump(
   );
 }
 
-Finder _row(String label) =>
-    find.ancestor(of: find.text(label), matching: find.byType(ExplorerNavRow));
+Finder _row(String label) => find.ancestor(
+  of: find.text(label),
+  matching: find.byType(ExplorerNavPaneRow),
+);
 
 /// The fold arrow of the row [label].
 Future<void> _fold(WidgetTester t, String label) async {
@@ -195,12 +197,14 @@ Future<void> _fold(WidgetTester t, String label) async {
 }
 
 List<String> _labels(WidgetTester t) => [
-  for (final r in t.widgetList<ExplorerNavRow>(find.byType(ExplorerNavRow)))
+  for (final r in t.widgetList<ExplorerNavPaneRow>(
+    find.byType(ExplorerNavPaneRow),
+  ))
     r.item.label,
 ];
 
 String _current(WidgetTester t) => t
-    .widgetList<ExplorerNavRow>(find.byType(ExplorerNavRow))
+    .widgetList<ExplorerNavPaneRow>(find.byType(ExplorerNavPaneRow))
     .singleWhere((r) => r.current)
     .item
     .id;
@@ -259,7 +263,7 @@ void main() {
     final tree = ProviderScope.containerOf(
       t.element(find.byType(ExplorerNavPane)),
     ).read(explorerNavTreeProvider.notifier);
-    final item = t.widget<ExplorerNavRow>(_row('Invoices')).item;
+    final item = t.widget<ExplorerNavPaneRow>(_row('Invoices')).item;
     tree.collapse(item.id, item.place);
     client.held['work: Photos']!.complete();
     await t.pumpAndSettle();

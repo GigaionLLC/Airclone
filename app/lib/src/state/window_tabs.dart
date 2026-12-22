@@ -58,6 +58,10 @@ class WindowTabs extends Notifier<WindowTabsState> {
   /// closed tabs still find their neighbours after coming back.
   final Expando<int> _idOf = Expando();
 
+  /// The tab of pane B that was the other side of a tab of pane A when window
+  /// tabs were last left, and which side was active.
+  final Expando<({PaneTab b, int side})> _splitOf = Expando();
+
   BrowserController get _a => ref.read(browserAProvider.notifier);
   BrowserController get _b => ref.read(browserBProvider.notifier);
 
@@ -75,7 +79,8 @@ class WindowTabs extends Notifier<WindowTabsState> {
 
   /// Take over the tabs the panes have now. Nothing is closed or listed again:
   /// pane A's tabs become window tabs; the tab showing in pane B becomes the
-  /// split of the current one if both panes were showing; pane B's other tabs
+  /// split of the current one if both panes were showing. Other tabs that were
+  /// split when window tabs were last left are so again; the rest of pane B's
   /// become window tabs of their own, except those on Home, which hold nothing.
   void enter() {
     if (_busy) {
@@ -100,6 +105,18 @@ class WindowTabs extends Notifier<WindowTabsState> {
           ..b = t
           ..split = true
           ..side = side;
+        continue;
+      }
+      final was = _wins
+          .where(
+            (w) => w != _current && !w.split && _splitOf[w.a as Object]?.b == t,
+          )
+          .firstOrNull;
+      if (was != null) {
+        was
+          ..b = t
+          ..split = true
+          ..side = _splitOf[was.a as Object]!.side;
         continue;
       }
       final inUse = shown && side == 1;
@@ -151,6 +168,7 @@ class WindowTabs extends Notifier<WindowTabsState> {
     final before = _wins.take(at + 1).where((w) => w.split).length - 1;
     for (final w in _wins) {
       _idOf[w.a as Object] = w.id;
+      _splitOf[w.a as Object] = w.split ? (b: w.b, side: w.side) : null;
     }
     _busy = true;
     try {
@@ -718,7 +736,11 @@ class _Win {
     final s = t.view;
     final r = s.remote;
     if (r == null) {
-      return const WindowTabSide(label: 'Home', location: 'Home', isHome: true);
+      return const WindowTabSide(
+        label: 'This PC',
+        location: 'This PC',
+        isHome: true,
+      );
     }
     final root = !r.isLocal
         ? '${r.name}:'

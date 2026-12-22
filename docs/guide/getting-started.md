@@ -71,6 +71,20 @@ the three tabs shown as a side rail on the left instead of along the bottom.
 
 This guide says "on the desktop" to mean the wide layout and "on the phone" to mean the narrow one.
 
+### The Explorer layout (experimental)
+
+The desktop shell has a second arrangement, built like Windows Explorer. It is still being tested, so it
+is off until you ask for it: turn on **Settings → Appearance → Show experimental layouts**, then pick
+`Explorer (experimental)` under **Layout**. Pick `Airclone` there to go back. Your tabs, folders and
+selections stay open either way, and nothing is listed again.
+
+It works on Windows, macOS, Linux, tablets and the Web UI, in a window of at least 700 by 470 logical
+pixels. In a smaller one the Airclone layout takes over, and Explorer returns when there is room.
+[Browsing your files](browsing.md#the-explorer-layout) describes what is different in it.
+
+Each layout has its own list of skins and remembers the one you chose for it. The Explorer layout has
+one for now, `Windows Explorer`.
+
 ### Making everything bigger or smaller
 
 On Windows, macOS and Linux, **Settings → Appearance → Interface size** makes everything in Airclone

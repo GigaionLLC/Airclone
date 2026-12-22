@@ -123,7 +123,7 @@ class _ExplorerThisPcState extends ConsumerState<ExplorerThisPc> {
   }
 
   void _open(ExplorerPlace p) =>
-      ref.read(paneProvider(widget.pane).notifier).open(p.remote, path: p.path);
+      ref.read(paneProvider(widget.pane).notifier).goTo(p.remote, p.path);
 
   void _press(ExplorerPlace p) {
     _clickTimer?.cancel();

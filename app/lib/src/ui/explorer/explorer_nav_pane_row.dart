@@ -22,8 +22,8 @@ bool explorerTabbing() => HardwareKeyboard.instance.logicalKeysPressed.contains(
 );
 
 /// One row of the navigation pane, whatever it stands for.
-class ExplorerNavRow extends StatefulWidget {
-  const ExplorerNavRow({
+class ExplorerNavPaneRow extends StatefulWidget {
+  const ExplorerNavPaneRow({
     super.key,
     required this.item,
     required this.current,
@@ -51,10 +51,10 @@ class ExplorerNavRow extends StatefulWidget {
   final ValueChanged<PaneDragData> onDrop;
 
   @override
-  State<ExplorerNavRow> createState() => _ExplorerNavRowState();
+  State<ExplorerNavPaneRow> createState() => _ExplorerNavPaneRowState();
 }
 
-class _ExplorerNavRowState extends State<ExplorerNavRow> {
+class _ExplorerNavPaneRowState extends State<ExplorerNavPaneRow> {
   bool _hover = false;
 
   Widget _icon(ExplorerStyle s) {

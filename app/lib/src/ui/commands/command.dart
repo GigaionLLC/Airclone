@@ -14,6 +14,7 @@ import '../../state/advanced_mode.dart';
 import '../../state/bookmarks_controller.dart';
 import '../../state/browser_controller.dart';
 import '../../state/clipboard_controller.dart';
+import '../../state/explorer_view.dart';
 import '../../state/pane_layout.dart';
 import '../../state/remote_features.dart';
 import '../../state/shell_layout.dart';
@@ -172,6 +173,7 @@ void watchCommands(WidgetRef ref) {
     ..watch(activePaneProvider)
     ..watch(singlePaneProvider)
     ..watch(windowTabsProvider)
+    ..watch(explorerViewProvider)
     ..watch(clipboardControllerProvider)
     ..watch(syncSourceProvider)
     ..watch(bookmarksProvider)

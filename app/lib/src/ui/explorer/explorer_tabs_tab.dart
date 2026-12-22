@@ -79,7 +79,7 @@ class _ExplorerTabChipState extends State<ExplorerTabChip> {
       return icon(FluentIcons.error_circle_20_regular, s.c.error);
     }
     final side = tab.sides[tab.side];
-    if (side.isHome) return icon(FluentIcons.home_20_regular, s.c.primary);
+    if (side.isHome) return icon(FluentIcons.desktop_20_regular, s.c.primary);
     // The top level of a remote is "name:" and of a disk ends in "/".
     if (side.location == '${side.label}:') {
       return icon(FluentIcons.cloud_20_filled, s.c.info);

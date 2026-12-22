@@ -154,6 +154,9 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
 
   /// The folder just left for one above it, to put the keyboard on.
   String? _cameFrom;
+
+  /// Where the keyboard was when this step of the history was left.
+  String? _wasOn;
   String? _anchor;
   String? _focus;
   bool _ring = false; // the keyboard ring, only after keyboard use
@@ -217,7 +220,10 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
     _across.addListener(() => _slid(_across, _titles));
     _titles.addListener(() => _slid(_titles, _across));
     _node.addListener(_focusChanged);
+    _wasOn = _ctrl.place.focused;
+    _scroll.start = _ctrl.place.scroll;
     _readRows(_state);
+    _landed();
     _watchLoading(_state);
     _wasActive = ref.read(activePaneProvider) == _pane;
     final pane = _pane;
@@ -279,6 +285,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
             from.$3.startsWith(below)
         ? from.$3.substring(below.length).split('/').first
         : null;
+    _wasOn = _ctrl.place.focused;
     if (_offsets.length > 200) _offsets.clear();
     _anchor = _focus = null;
     _press = null;
@@ -302,6 +309,8 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
 
   void _startAtRememberedPlace() => _scroll.start = switch (_offsets[_place]) {
     (final view, final at) when view == _view => at,
+    // Another page was here in between.
+    null => _ctrl.place.scroll,
     _ => 0,
   };
 
@@ -333,6 +342,8 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
       _afterFrame(_revealFocused);
     }
     _cameFrom = null;
+    if (_at.containsKey(_wasOn)) _focus ??= _wasOn;
+    _wasOn = null;
     if (_renamed case (
       final place,
       final name,
@@ -356,6 +367,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
     final first = _files.indexWhere((f) => now.isSelected(f.name));
     if (first < 0) return;
     _focus = _anchor = _ids[first];
+    _ctrl.rememberPlace(_ctrl.place.visit, focused: _focus);
     if (now.selected.length == 1) _afterFrame(_revealFocused);
   }
 
@@ -475,7 +487,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
     }
     _selecting = true;
     try {
-      selectExactly(_ctrl, _state.selected, names, shown: _files);
+      selectExactly(_ctrl, _state.selected, names);
     } finally {
       _selecting = false;
     }
@@ -483,6 +495,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
       _anchor = next.anchor;
       _focus = next.focus;
     });
+    _ctrl.rememberPlace(_ctrl.place.visit, focused: _focus);
   }
 
   // ---- Scrolling ----
@@ -518,7 +531,10 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
 
   void _scrolled() {
     if (_layingOut) return;
-    if (_ids.isNotEmpty) _offsets[_place] = (_view, _offset);
+    if (_ids.isNotEmpty) {
+      _offsets[_place] = (_view, _offset);
+      _ctrl.rememberPlace(_ctrl.place.visit, scroll: _offset);
+    }
     _updateHover();
     if (_box != null) _updateBox();
   }
@@ -879,7 +895,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
       if (_keys.isControlPressed || _keys.isMetaPressed) return false;
       switch (key) {
         case LogicalKeyboardKey.arrowUp:
-          _ctrl.up();
+          _ctrl.upOrHome();
         case LogicalKeyboardKey.arrowLeft:
           _ctrl.back();
         case LogicalKeyboardKey.arrowRight:
@@ -1814,31 +1830,11 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
   }
 }
 
-/// Makes exactly [to] the selection of a pane that shows [shown] and has [from]
-/// selected, through as few of the pane's own steps as possible.
-void selectExactly(
-  BrowserController pane,
-  Set<String> from,
-  Set<String> to, {
-  required List<RcloneFile> shown,
-}) {
-  final add = to.difference(from);
-  final drop = from.difference(to);
-  final steps = add.length + drop.length;
-  if (steps == 0) return;
-  if (to.isEmpty) return pane.clearSelection();
-  if (to.length == 1) return pane.selectOnly(to.single);
-  if (steps > shown.length - to.length + 1) {
-    pane.selectAll();
-    for (final f in {for (final f in shown) f.name}.difference(to)) {
-      pane.toggleSelect(f);
-    }
-  } else if (steps > to.length + 1) {
-    pane.clearSelection();
-    to.forEach(pane.toggleSelect);
-  } else {
-    drop.followedBy(add).forEach(pane.toggleSelect);
-  }
+/// Makes exactly [to] the selection of a pane that has [from] selected. Nothing
+/// is told when they are the same.
+void selectExactly(BrowserController pane, Set<String> from, Set<String> to) {
+  if (setEquals(from, to)) return;
+  to.isEmpty ? pane.clearSelection() : pane.setSelection(to);
 }
 
 /// Below and beside the pointer, and always inside the pane.

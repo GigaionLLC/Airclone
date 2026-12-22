@@ -68,6 +68,9 @@ enum ExplorerView {
   }
 }
 
+/// Whether an Explorer window this wide has room for the details pane.
+bool explorerDetailsFit(double window) => window > 960;
+
 /// What is remembered for one remote.
 @immutable
 class ExplorerPref {

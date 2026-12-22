@@ -57,6 +57,9 @@ class ShellClient implements RcloneClient {
   /// What every remote says it can do, by rclone's names. Empty: not known.
   Map<String, bool> features = const {};
 
+  /// Another tree to serve, by path.
+  Map<String, List<Map<String, dynamic>>>? folders;
+
   /// Folder listings, by path. The same tree is served for every remote.
   static final Map<String, List<Map<String, dynamic>>> _tree = {
     '': [
@@ -104,7 +107,9 @@ class ShellClient implements RcloneClient {
     final p = params ?? const <String, dynamic>{};
     calls.add((method, p));
     return switch (method) {
-      'operations/list' => {'list': _tree[p['remote']] ?? const []},
+      'operations/list' => {
+        'list': (folders ?? _tree)[p['remote']] ?? const [],
+      },
       'operations/about' => {'total': 4096, 'used': 1024, 'free': 3072},
       'operations/fsinfo' => {'Features': features},
       'job/status' => {'finished': true, 'success': true},
@@ -228,26 +233,30 @@ Future<Shell> pumpShell(
   Remote? open = kDrive,
   EnginePhase phase = EnginePhase.ready,
   Map<String, Object> prefs = const {},
+  ShellClient? client,
+  List<Override> overrides = const [],
+  // The test font draws every glyph a full em wide, about twice a real UI font.
+  // Half-size text takes the room real text does; without it rows that fit on a
+  // user's screen overflow here.
+  double textScale = 0.5,
 }) async {
   SharedPreferences.setMockInitialValues(prefs);
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
 
-  final client = ShellClient();
+  client ??= ShellClient();
   final ready = phase == EnginePhase.ready;
   await tester.pumpWidget(
     ProviderScope(
-      overrides: _overrides(client, phase),
+      overrides: [..._overrides(client, phase), ...overrides],
       child: MaterialApp(
         theme: AppTheme.build(skin, brightness),
-        // The test font draws every glyph a full em wide, about twice a real UI
-        // font. Half-size text takes the room real text does; without it rows
-        // that fit on a user's screen overflow here.
+        debugShowCheckedModeBanner: false,
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(
             context,
-          ).copyWith(textScaler: const TextScaler.linear(0.5)),
+          ).copyWith(textScaler: TextScaler.linear(textScale)),
           child: child!,
         ),
         home: const HomeScreen(),

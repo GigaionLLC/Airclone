@@ -330,8 +330,13 @@ void main() {
     }
 
     await tab(0, 'Close tab');
-    expect(labels(), ['work'], reason: 'the only tab stays');
+    expect(labels(), ['This PC'], reason: 'the last one leaves an empty tab');
+    await tab(0, 'Close tab');
+    expect(labels(), ['This PC'], reason: 'which stays');
     await r.key(LogicalKeyboardKey.escape);
+    await tab(0, 'Reopen closed tab');
+    tabs.closeOthers(r.container.read(windowTabsProvider).tabs.first.id);
+    expect(labels(), ['work']);
     tabs.openNew(remote: kDrive, path: 'Photos');
     await t.pumpAndSettle();
     await tab(0, 'Duplicate tab');

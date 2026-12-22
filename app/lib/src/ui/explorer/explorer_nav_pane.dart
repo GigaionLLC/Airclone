@@ -286,7 +286,7 @@ class _NavListState extends ConsumerState<_NavList> {
       );
     }
     final action = _actions[item.id];
-    return ExplorerNavRow(
+    return ExplorerNavPaneRow(
       key: ValueKey(item.id),
       item: item,
       current: i == _current,

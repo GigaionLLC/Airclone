@@ -55,6 +55,7 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 | Browse every remote, previews, thumbnails, video and audio | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Search, find duplicates, get a public link | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Desktop layout (sidebar, two panes, top bar) | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ tablets | ❌ | ⚠️ iPad |
+| Explorer layout (experimental, turned on in Settings) | | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ tablets | ❌ | ⚠️ iPad |
 | Interface size (80–250%, and `AIRCLONE_SCALE`) | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | Tree view | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | Drag and drop (between panes and to or from the OS) | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
@@ -69,6 +70,10 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 - **Tablets** (⚠️) get these only in the desktop layout, which needs a window at least 700 pixels
   wide. Android TV always uses the phone layout, with the tabs as a side rail, and you drive it with
   the remote.
+- **The Explorer layout** (⚠️) is still being tested, so it is hidden until you turn on **Show
+  experimental layouts** under Settings → Appearance. It needs a window of at least 700 by 470 pixels;
+  a phone and a television never have it. The Web UI offers it too. See
+  [The Explorer layout](browsing.md#the-explorer-layout).
 - **Open in another app** on a desktop opens a file straight from a drive you have already mounted
   for that remote, with no download first. Without a mount, and on phones, it downloads a copy
   first, as before. This follows wherever mounting works; see

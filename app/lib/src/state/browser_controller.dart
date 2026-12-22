@@ -1082,6 +1082,13 @@ class BrowserController extends Notifier<BrowserState> {
     ),
   );
 
+  /// Make [names] the selection, less those the view does not show. The tree has
+  /// a selection of its own and is left alone.
+  void setSelection(Set<String> names) {
+    if (state.viewMode == ViewMode.tree || state.search.inSubfolders) return;
+    _set(_selectVisible(state.copyWith(selected: names)));
+  }
+
   /// Replace the selection with just [name] (used by type-to-navigate and the
   /// search dialog's reveal). Both hand over a root-level name, so in the tree
   /// this selects the top-level row and moves the cursor to it — type-to-jump

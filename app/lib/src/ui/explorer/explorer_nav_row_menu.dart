@@ -9,7 +9,7 @@ import 'explorer_style.dart';
 /// The icon of a place: This PC, a remote or disk, or a folder in one.
 Widget explorerPlaceIcon(ExplorerStyle s, Remote? remote, String path) =>
     remote == null
-    ? Icon(FluentIcons.home_20_regular, size: 16, color: s.c.primary)
+    ? Icon(FluentIcons.desktop_20_regular, size: 16, color: s.c.primary)
     : path.isNotEmpty
     ? Icon(FluentIcons.folder_20_filled, size: 16, color: s.folder)
     : remote.isLocal

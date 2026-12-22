@@ -142,8 +142,8 @@ void main() {
 
       await t.tap(find.byTooltip('New tab (Ctrl+T)'));
       await t.pumpAndSettle();
-      expect(r.labels, ['c', 'Home']);
-      expect(r.current, 'Home');
+      expect(r.labels, ['c', 'This PC']);
+      expect(r.current, 'This PC');
     },
   );
 
@@ -153,7 +153,7 @@ void main() {
     final r = await _pump(t, folders: ['a']);
     await t.tap(find.byTooltip('Close tab (Ctrl+W)'));
     await t.pumpAndSettle();
-    expect(r.labels, ['Home']);
+    expect(r.labels, ['This PC']);
     expect(find.byTooltip('Close tab (Ctrl+W)'), findsNothing);
   });
 

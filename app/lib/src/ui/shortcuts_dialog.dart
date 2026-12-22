@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../state/window_tabs.dart';
 import 'dialog_body.dart';
 import 'theme/tokens.dart';
 
@@ -45,17 +47,72 @@ const _groups = <(String, List<(String, String)>)>[
   ),
 ];
 
+/// The same for the Explorer layout, which has keys of its own.
+const _explorerGroups = <(String, List<(String, String)>)>[
+  (
+    'Navigate',
+    [
+      ('Backspace', 'Back'),
+      ('Alt + ←', 'Back'),
+      ('Alt + →', 'Forward'),
+      ('Alt + ↑', 'Up a folder'),
+      ('F5', 'Refresh'),
+      ('Ctrl + L', 'Type an address'),
+      ('Ctrl + F', 'Search this folder'),
+      ('Ctrl + Shift + F', 'Search here and in subfolders'),
+      ('Ctrl + K', 'Command palette'),
+      ('type…', 'Jump to a name'),
+    ],
+  ),
+  (
+    'Tabs & panes',
+    [
+      ('Ctrl + T', 'New tab'),
+      ('Ctrl + W', 'Close tab'),
+      ('Ctrl + Shift + T', 'Reopen closed tab'),
+      ('Ctrl + Tab', 'Next tab'),
+      ('Ctrl + 1 … 8', 'Go to a tab'),
+      ('Ctrl + 9', 'Go to the last tab'),
+      ('Ctrl + I', 'Toggle details'),
+    ],
+  ),
+  (
+    'Select',
+    [
+      ('Shift + ↑ ↓', 'Select more'),
+      ('Ctrl + Space', 'Select or deselect'),
+      ('Ctrl + A', 'Select all'),
+      ('Esc', 'Clear selection'),
+      ('Enter', 'Open folder / preview file'),
+    ],
+  ),
+  (
+    'Edit',
+    [
+      ('F2', 'Rename'),
+      ('Del', 'Delete'),
+      ('Ctrl + C', 'Copy'),
+      ('Ctrl + X', 'Cut'),
+      ('Ctrl + V', 'Paste'),
+      ('Ctrl + Shift + C', 'Copy as path'),
+      ('Ctrl + Shift + N', 'New folder'),
+    ],
+  ),
+];
+
 /// A read-only cheat-sheet of the Explorer keyboard shortcuts (opened with F1).
 Future<void> showShortcutsDialog(BuildContext context) => showDialog<void>(
   context: context,
   builder: (_) => const _ShortcutsDialog(),
 );
 
-class _ShortcutsDialog extends StatelessWidget {
+class _ShortcutsDialog extends ConsumerWidget {
   const _ShortcutsDialog();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // On exactly while the Explorer layout is shown.
+    final explorer = ref.watch(windowTabsProvider.select((s) => s.enabled));
     final c = AircloneTheme.of(context);
     return Dialog(
       backgroundColor: c.surfaceRaised,
@@ -64,7 +121,7 @@ class _ShortcutsDialog extends StatelessWidget {
       ),
       child: DialogBody(
         width: 520,
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(Space.x5),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -95,7 +152,8 @@ class _ShortcutsDialog extends StatelessWidget {
                 spacing: Space.x6,
                 runSpacing: Space.x4,
                 children: [
-                  for (final (title, rows) in _groups)
+                  for (final (title, rows)
+                      in explorer ? _explorerGroups : _groups)
                     SizedBox(width: 220, child: _group(c, title, rows)),
                 ],
               ),

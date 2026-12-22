@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../rclone/models/job.dart';
+import '../rclone/models/remote.dart';
 import '../state/advanced_mode.dart';
 import '../state/android_native.dart';
 import '../state/android_transfer_service.dart';
@@ -28,6 +29,7 @@ import '../state/remotes_provider.dart';
 import '../state/scheduler_controller.dart';
 import '../state/serve_policy.dart';
 import '../state/shell_layout.dart';
+import '../state/window_tabs.dart';
 import 'add_remote_dialog.dart';
 import 'command_palette.dart';
 import 'commands/command.dart' show paletteRequestProvider;
@@ -47,6 +49,7 @@ import 'settings_screen.dart';
 import 'shortcuts_dialog.dart';
 import 'tasks_panel.dart';
 import 'touch.dart';
+import 'explorer/explorer_session.dart';
 import 'explorer/explorer_shell.dart';
 import 'shell/classic_shell.dart';
 import 'shell/remote_actions.dart';
@@ -363,6 +366,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   List<PaletteAction> _paletteActions(BuildContext context) {
     final idx = ref.read(activePaneProvider);
     BrowserController pane() => ref.read(paneProvider(idx).notifier);
+    // With window tabs every place is a step that Back returns from.
+    void go(Remote remote, String path) => ref.read(windowTabsProvider).enabled
+        ? pane().goTo(remote, path)
+        : pane().open(remote, path: path);
     final advanced = ref.read(advancedModeProvider);
     final remotes = ref.read(remotesProvider).valueOrNull ?? const [];
     final active = ref.read(paneProvider(idx));
@@ -432,7 +439,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           icon: Icons.star,
           hint: 'Favorite',
           keywords: 'bookmark favourite pinned ${bm.type}',
-          run: () => pane().open(bm.remote, path: bm.path),
+          run: () => go(bm.remote, bm.path),
         ),
       for (final loc in recents)
         PaletteAction(
@@ -440,7 +447,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           icon: Icons.history,
           hint: 'Recent',
           keywords: 'recent history visited ${loc.remote.type}',
-          run: () => pane().open(loc.remote, path: loc.path),
+          run: () => go(loc.remote, loc.path),
         ),
       PaletteAction(
         label: 'Add or encrypt a remote',
@@ -523,7 +530,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           icon: r.isLocal ? Icons.computer : Icons.cloud_outlined,
           hint: r.type,
           keywords: 'open browse remote location ${r.type}',
-          run: () => pane().open(r),
+          run: () => go(r, ''),
         ),
     ];
   }
@@ -552,7 +559,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       current: _layout,
     ).layout;
     if (!window.isEmpty) _layout = layout;
+    _follow(layout);
     return layout;
+  }
+
+  AppLayout? _followed;
+
+  /// The panes work as window tabs while the Explorer layout is shown, and as
+  /// two panes with tabs of their own in every other. Providers cannot change
+  /// during a build, so it happens right after the frame.
+  void _follow(AppLayout shown) {
+    if (shown == _followed) return;
+    _followed = shown;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final session = ref.read(explorerSessionProvider.notifier);
+      _followed == AppLayout.explorer ? session.enter() : session.leave();
+    });
   }
 
   @override
@@ -602,6 +625,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     // needed. TV-specific chrome (side rail, overscan, focus) lives inside it.
     if (androidIsTelevision || window.width < 700) {
       return const MobileHomeScreen();
+    }
+    if (layout == AppLayout.explorer) {
+      // It has keys of its own: Backspace, for one, goes back there.
+      return const Scaffold(body: SafeArea(child: ExplorerShell()));
     }
     return Scaffold(
       body: CallbackShortcuts(
@@ -663,12 +690,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           // mobile_home.dart); the desktop shell never did because desktop
           // platforms have a real title bar. SafeArea is inert where the view
           // padding is zero, so no platform gate is needed.
-          child: SafeArea(
-            child: switch (layout) {
-              AppLayout.airclone => const ClassicShell(),
-              AppLayout.explorer => const ExplorerShell(),
-            },
-          ),
+          child: const SafeArea(child: ClassicShell()),
         ),
       ),
     );

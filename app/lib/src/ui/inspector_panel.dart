@@ -28,7 +28,10 @@ final inspectorVisibleProvider = StateProvider<bool>((ref) => false);
 /// Right-rail details panel reflecting the ACTIVE pane's current selection:
 /// a single-file detail card, a multi-select summary, or an empty/folder state.
 class InspectorPanel extends ConsumerStatefulWidget {
-  const InspectorPanel({super.key});
+  const InspectorPanel({super.key, this.background});
+
+  /// Null is the color of a raised surface.
+  final Color? background;
 
   @override
   ConsumerState<InspectorPanel> createState() => _InspectorPanelState();
@@ -46,7 +49,7 @@ class _InspectorPanelState extends ConsumerState<InspectorPanel> {
 
     return Container(
       decoration: BoxDecoration(
-        color: c.surfaceRaised,
+        color: widget.background ?? c.surfaceRaised,
         border: Border(left: BorderSide(color: c.border)),
       ),
       child: Column(

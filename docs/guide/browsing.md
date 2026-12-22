@@ -21,7 +21,8 @@ So an Android tablet or an iPad gets the desktop layout, and a desktop window dr
 switches to the phone layout while you watch. An Android TV always gets the phone shell, with the
 bottom tabs moved to a left-hand side rail.
 
-Everything below says which shell it applies to when the two differ.
+Everything below says which shell it applies to when the two differ. The desktop shell also has an
+experimental second arrangement, described in [The Explorer layout](#the-explorer-layout).
 
 ## Panes
 
@@ -561,6 +562,44 @@ clears after about a second of not typing.
 None of these fire while you are typing in the search box or the address bar (except `Esc`, which
 steps out of the search there too). The keys belong to the
 field you are in.
+
+In the Explorer layout `F1` lists that layout's own keys instead.
+
+## The Explorer layout
+
+This layout is **experimental** and off by default;
+[getting started](getting-started.md#the-explorer-layout-experimental) says how to turn it on. It shows
+the same files through the same engine, arranged like Windows Explorer:
+
+- **Tabs** run along the top of the window, one row for everything. A tab shows one folder, or two side
+  by side with **View → Split view**. Drag tabs to reorder them; `Ctrl+Shift+T` brings back a closed one.
+- **The address row** has back, forward, up, refresh, the path and the search box. Above the top folder
+  of a remote is **This PC**, a page with your folders, disks and remotes, and it is a step like any
+  other: Back returns from it. While a folder loads, refresh becomes a stop button.
+- **The command bar** has `New`, the clipboard, `Rename`, `Share`, `Delete`, `Sort`, `View` and
+  `Transfer`. In split view it also has `Copy to` and `Move to` with the name of the other folder.
+  Everything without a button is under `...`, and a button that cannot be used says why when you point
+  at it.
+- **The navigation pane** on the left has your pinned folders, This PC and your remotes. A folder is
+  listed only when you open or expand it. Drag its edge to resize it.
+- **The status bar** shows running transfers. Click them for a list, and `Show all` there for the full
+  transfers panel.
+- **Details** needs a window wider than 960 pixels.
+
+What works differently from the Airclone layout:
+
+- A click selects only that item. `Ctrl` adds or removes one, `Shift` selects a range, and dragging from
+  an empty spot draws a box.
+- `Backspace` goes **back**; `Alt+↑` goes up. The mouse's back and forward buttons work.
+- `Ctrl+Tab` and `Ctrl+1` to `Ctrl+9` switch tabs. `F4` edits the address and `F3` searches.
+- `F2` edits the name in place.
+- There are three more ways to look at files: `List`, `Tiles` and sorting by `Type`. The view is
+  remembered per remote, separately from the Airclone layout's.
+- Dragging files to another folder **on the same remote moves them** when the remote can do that itself.
+  A label beside the pointer says `Move to` or `Copy to` before you let go; hold `Ctrl` to copy or
+  `Shift` to move. Between two remotes, and onto the navigation pane or This PC, it copies.
+
+`Delete` always asks first and is permanent, as everywhere in Airclone.
 
 ## Where next
 

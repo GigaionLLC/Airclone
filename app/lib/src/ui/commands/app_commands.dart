@@ -13,6 +13,7 @@ import '../../state/bookmarks_controller.dart';
 import '../../state/browser_controller.dart';
 import '../../state/build_flavor.dart';
 import '../../state/clipboard_controller.dart';
+import '../../state/explorer_view.dart';
 import '../../state/cloud_placeholder.dart';
 import '../../state/archive_command.dart';
 import '../../state/host_platform.dart';
@@ -221,7 +222,9 @@ abstract final class AppCommands {
     icon: (_) => Icons.drive_file_rename_outline,
     keys: const [SingleActivator(LogicalKeyboardKey.f2)],
     blocked: (s) => s.one == null ? 'Select one item to rename' : null,
-    run: (s) => renameEntry(s.context, s.ref, s.pane, s.remote!, s.one!),
+    run: (s) => _renamesInPlace(s)
+        ? askExplorerFiles(s.ref, s.pane, ExplorerFileAsk.rename)
+        : renameEntry(s.context, s.ref, s.pane, s.remote!, s.one!),
   );
 
   /// The one button for passing something on: the share sheet of a phone, and
@@ -304,7 +307,9 @@ abstract final class AppCommands {
     icon: (_) => Icons.folder_open_outlined,
     applies: (s) => s.place != null || _onlyFolders(s),
     blocked: (s) => s.folders.length == 1 ? null : 'Select one folder to open',
-    run: (s) => s.place == null
+    run: (s) => s.tabs.enabled
+        ? s.controller.goTo(s.folder!.remote, s.folder!.path)
+        : s.place == null
         ? s.controller.navigateTo(s.folder!.path)
         : s.controller.open(s.folder!.remote, path: s.folder!.path),
   );
@@ -463,7 +468,8 @@ abstract final class AppCommands {
     icon: (_) => Icons.info_outline,
     keys: const [SingleActivator(LogicalKeyboardKey.enter, alt: true)],
     whileTyping: true,
-    blocked: (s) => s.groups.isEmpty ? _noFolder(s) : null,
+    blocked: (s) =>
+        _noRoomForDetails(s) ?? (s.groups.isEmpty ? _noFolder(s) : null),
     run: (s) => s.ref.read(inspectorVisibleProvider.notifier).state = true,
   );
 
@@ -510,8 +516,10 @@ abstract final class AppCommands {
     keys: const [SingleActivator(LogicalKeyboardKey.arrowUp, alt: true)],
     whileTyping: true,
     blocked: (s) =>
-        s.state.segments.isEmpty ? 'This is already the top folder' : null,
-    run: (s) => s.controller.up(),
+        (s.tabs.enabled ? s.remote == null : s.state.segments.isEmpty)
+        ? 'This is already the top folder'
+        : null,
+    run: (s) => s.tabs.enabled ? s.controller.upOrHome() : s.controller.up(),
   );
 
   static final refresh = AppCommand(
@@ -531,9 +539,11 @@ abstract final class AppCommands {
     keys: const [
       SingleActivator(LogicalKeyboardKey.keyL, control: true),
       SingleActivator(LogicalKeyboardKey.keyD, alt: true),
+      SingleActivator(LogicalKeyboardKey.f4),
     ],
     whileTyping: true,
-    blocked: _noFolder,
+    // This PC has an address too, where a path can be typed.
+    blocked: (s) => s.tabs.enabled ? null : _noFolder(s),
     run: (s) => s.ref.read(pathEditRequestProvider(s.pane).notifier).state++,
   );
 
@@ -541,7 +551,10 @@ abstract final class AppCommands {
     id: 'search',
     label: (_) => 'Search this folder',
     icon: (_) => Icons.search,
-    keys: const [SingleActivator(LogicalKeyboardKey.keyF, control: true)],
+    keys: const [
+      SingleActivator(LogicalKeyboardKey.keyF, control: true),
+      SingleActivator(LogicalKeyboardKey.f3),
+    ],
     whileTyping: true,
     run: (s) => s.ref.read(paneFilterFocusProvider(s.pane)).requestFocus(),
   );
@@ -617,15 +630,29 @@ abstract final class AppCommands {
 
   // -- Sort and view ----------------------------------------------------------
 
-  static AppCommand _sortBy(SortKey key, String id, String label) => AppCommand(
+  /// Without a [key], by type, which only the Explorer layout can do.
+  static AppCommand _sortBy(
+    SortKey? key,
+    String id,
+    String label,
+  ) => AppCommand(
     id: id,
     label: (_) => label,
     mark: CommandMark.radio,
-    isOn: (s) => s.state.sortKey == key,
+    applies: (s) => key != null || s.tabs.enabled,
+    isOn: (s) => _sortedBy(s) == key,
     run: (s) {
-      if (s.state.sortKey == key) return;
+      if (_sortedBy(s) == key) return;
+      if (s.tabs.enabled) {
+        final up = _sortsUp(s);
+        final views = s.ref.read(explorerViewProvider.notifier);
+        views.sortBy(s.pane, key);
+        // Sorting by the same column again turns it round.
+        if (!up) views.sortBy(s.pane, key);
+        return;
+      }
       // A new column starts ascending, and asking for it again turns it round.
-      s.controller.setSort(key);
+      s.controller.setSort(key!);
       if (!s.state.ascending) s.controller.setSort(key);
     },
   );
@@ -634,9 +661,14 @@ abstract final class AppCommands {
     id: up ? 'sortAscending' : 'sortDescending',
     label: (_) => up ? 'Ascending' : 'Descending',
     mark: CommandMark.radio,
-    isOn: (s) => s.state.ascending == up,
+    isOn: (s) => _sortsUp(s) == up,
     run: (s) {
-      if (s.state.ascending != up) s.controller.setSort(s.state.sortKey);
+      if (_sortsUp(s) == up) return;
+      s.tabs.enabled
+          ? s.ref
+                .read(explorerViewProvider.notifier)
+                .sortBy(s.pane, _sortedBy(s))
+          : s.controller.setSort(s.state.sortKey);
     },
   );
 
@@ -646,6 +678,7 @@ abstract final class AppCommands {
     'sortModified',
     'Date modified',
   );
+  static final sortType = _sortBy(null, 'sortType', 'Type');
   static final sortSize = _sortBy(SortKey.size, 'sortSize', 'Size');
   static final sortAscending = _direction(true);
   static final sortDescending = _direction(false);
@@ -656,28 +689,41 @@ abstract final class AppCommands {
     icon: (_) => Icons.swap_vert,
     blocked: (s) => s.remote == null ? 'Open a folder to sort it' : null,
     children: (_) => [
-      [sortName, sortModified, sortSize],
+      [sortName, sortModified, sortType, sortSize],
       [sortAscending, sortDescending],
     ],
   );
 
-  static AppCommand _view(ViewMode mode, String label, IconData icon) =>
+  static AppCommand _view(ViewMode mode, ExplorerView own, IconData icon) =>
       AppCommand(
         id: 'view.${mode.name}',
-        label: (_) => label,
+        label: (_) => own.label,
         icon: (_) => icon,
         mark: CommandMark.radio,
-        isOn: (s) => s.state.viewMode == mode,
+        isOn: (s) => _shows(s, own) ?? s.state.viewMode == mode,
         blocked: _noFolderToView,
-        run: (s) => s.controller.setViewMode(mode),
+        run: (s) => _show(s, own, () => s.controller.setViewMode(mode)),
+      );
+
+  /// A view that only the Explorer layout has.
+  static AppCommand _explorerView(ExplorerView own, String id, IconData icon) =>
+      AppCommand(
+        id: 'view.$id',
+        label: (_) => own.label,
+        icon: (_) => icon,
+        mark: CommandMark.radio,
+        applies: (s) => s.tabs.enabled,
+        isOn: (s) => _shows(s, own) ?? false,
+        blocked: _noFolderToView,
+        run: (s) => _show(s, own, () {}),
       );
 
   static final _iconViews = [
-    for (final ((label, size), icon) in [
-      (kIconSizePresets[0], Icons.crop_square),
-      (kIconSizePresets[1], Icons.image_outlined),
-      (kIconSizePresets[2], Icons.grid_view),
-      (kIconSizePresets[3], Icons.grid_on),
+    for (final ((label, size), own, icon) in [
+      (kIconSizePresets[0], ExplorerView.extraLarge, Icons.crop_square),
+      (kIconSizePresets[1], ExplorerView.large, Icons.image_outlined),
+      (kIconSizePresets[2], ExplorerView.medium, Icons.grid_view),
+      (kIconSizePresets[3], ExplorerView.small, Icons.grid_on),
     ])
       AppCommand(
         id: 'view.icons${size.round()}',
@@ -685,34 +731,51 @@ abstract final class AppCommands {
         icon: (_) => icon,
         mark: CommandMark.radio,
         isOn: (s) =>
+            _shows(s, own) ??
             s.state.viewMode == ViewMode.grid &&
-            nearestIconSize(s.state.gridSize) == size,
+                nearestIconSize(s.state.gridSize) == size,
         blocked: _noFolderToView,
-        run: (s) => s.controller
-          ..setViewMode(ViewMode.grid)
-          ..setGridSize(size),
+        run: (s) => _show(
+          s,
+          own,
+          () => s.controller
+            ..setViewMode(ViewMode.grid)
+            ..setGridSize(size),
+        ),
       ),
   ];
 
   static final viewDetails = _view(
     ViewMode.list,
-    'Details',
+    ExplorerView.details,
     Icons.view_headline,
   );
   static final viewGallery = _view(
     ViewMode.media,
-    'Media gallery',
+    ExplorerView.gallery,
     Icons.photo_library_outlined,
   );
   static final viewTree = _view(
     ViewMode.tree,
-    'Tree',
+    ExplorerView.tree,
     Icons.account_tree_outlined,
+  );
+  static final viewList = _explorerView(
+    ExplorerView.list,
+    'columns',
+    Icons.view_list_outlined,
+  );
+  static final viewTiles = _explorerView(
+    ExplorerView.tiles,
+    'tiles',
+    Icons.view_module_outlined,
   );
 
   static List<AppCommand> get views => [
     ..._iconViews,
+    viewList,
     viewDetails,
+    viewTiles,
     viewGallery,
     viewTree,
   ];
@@ -803,7 +866,9 @@ abstract final class AppCommands {
     ],
     whileTyping: true,
     mark: CommandMark.check,
-    isOn: (s) => s.ref.read(inspectorVisibleProvider),
+    isOn: (s) =>
+        s.ref.read(inspectorVisibleProvider) && _noRoomForDetails(s) == null,
+    blocked: _noRoomForDetails,
     run: (s) => s.ref.read(inspectorVisibleProvider.notifier).update((v) => !v),
   );
 
@@ -1145,7 +1210,11 @@ abstract final class AppCommands {
     icon: (_) => Icons.close,
     keys: const [SingleActivator(LogicalKeyboardKey.keyW, control: true)],
     whileTyping: true,
-    blocked: _onlyTab,
+    // With window tabs, closing the last one leaves an empty one.
+    blocked: (s) =>
+        s.tabs.enabled && s.tabs.tabs[s.tabIndex].sides.any((x) => !x.isHome)
+        ? null
+        : _onlyTab(s),
     run: (s) => s.tabs.enabled
         ? s.ref.read(windowTabsProvider.notifier).close(s.tabId)
         : s.controller.closeTab(s.tabIndex),
@@ -1204,7 +1273,8 @@ abstract final class AppCommands {
     ...[back, forward, up, refresh, editAddress, search, searchSubfolders],
     ...[testRemote, editRemote, signInAgain, duplicateRemote, deleteRemote],
     removeLocation,
-    ...[sort, sortName, sortModified, sortSize, sortAscending, sortDescending],
+    ...[sort, sortName, sortModified, sortType, sortSize],
+    ...[sortAscending, sortDescending],
     ...[view, ...views, thumbnails, showThumbnails, reloadThumbnails],
     ...[loadAllThumbnails, rebuildThumbnails],
     ...[show, navPane, details, splitView],
@@ -1241,6 +1311,43 @@ KeyEventResult runCommandKey(KeyEvent event, CommandScope Function() scope) {
 }
 
 // -- What the rules above are made of -----------------------------------------
+
+// Window tabs are on exactly while the Explorer layout is shown, which has more
+// views and orders than a pane knows.
+
+/// The column sorted by; null is Type.
+SortKey? _sortedBy(CommandScope s) =>
+    s.tabs.enabled && _byType(s) != null ? null : s.state.sortKey;
+
+bool _sortsUp(CommandScope s) =>
+    (s.tabs.enabled ? _byType(s) : null) ?? s.state.ascending;
+
+bool? _byType(CommandScope s) =>
+    s.ref.read(explorerViewProvider.notifier).byTypeIn(s.state);
+
+/// Whether [view] is the one on screen, or null where there are no such views.
+bool? _shows(CommandScope s, ExplorerView view) => s.tabs.enabled
+    ? s.ref.read(explorerViewProvider.notifier).viewOf(s.state) == view
+    : null;
+
+void _show(CommandScope s, ExplorerView view, VoidCallback elsewhere) =>
+    s.tabs.enabled
+    ? s.ref.read(explorerViewProvider.notifier).choose(s.pane, view)
+    : elsewhere();
+
+/// Whether the file area can edit the name where it is. It edits the selected
+/// entry, so not for one that was only clicked.
+bool _renamesInPlace(CommandScope s) =>
+    s.tabs.enabled &&
+    !s.state.search.inSubfolders &&
+    s.ref.read(explorerViewProvider.notifier).viewOf(s.state).isFlat &&
+    s.state.selected.length == 1 &&
+    s.state.selected.single == s.one?.file.name;
+
+String? _noRoomForDetails(CommandScope s) =>
+    s.tabs.enabled && !explorerDetailsFit(MediaQuery.sizeOf(s.context).width)
+    ? 'Make the window wider to show this'
+    : null;
 
 /// A television has nothing to share to, and a desktop has no share sheet.
 bool get _hasShareSheet =>

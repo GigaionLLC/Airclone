@@ -19,6 +19,7 @@ import '../../state/os_integration.dart';
 import '../../state/sync_source.dart';
 import '../../state/transfer_options.dart';
 import '../../state/transfer_service.dart';
+import '../../state/window_tabs.dart';
 import '../bisync_confirm.dart';
 import '../browser_transfer_actions.dart';
 import '../checksum_dialog.dart';
@@ -514,7 +515,10 @@ Future<void> openInOtherPane(
   // At once, not when the folder is in: by then the user may be back in this
   // pane with a file selected, and Delete would act on the other one.
   ref.read(activePaneProvider.notifier).state = other;
-  await otherCtrl.open(remote, path: path);
+  // Where This PC is a step of the history, Back returns to it.
+  await (ref.read(windowTabsProvider).enabled
+      ? otherCtrl.goTo(remote, path)
+      : otherCtrl.open(remote, path: path));
 }
 
 Future<void> publicLinkFor(

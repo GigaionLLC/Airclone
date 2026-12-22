@@ -386,7 +386,13 @@ void main() {
     shell.container.read(windowTabsProvider.notifier).enter();
     WindowTabsState tabs() => shell.container.read(windowTabsProvider);
     final first = tabs().tabs.single.id;
+    // Closing the last tab leaves an empty one, which cannot be closed.
+    expect(AppCommands.closeTab.blocked(shell.scope()), isNull);
+    AppCommands.closeTab.call(shell.scope());
+    expect(tabs().tabs.single.sides.single.isHome, isTrue);
     expect(AppCommands.closeTab.blocked(shell.scope()), isNotNull);
+    AppCommands.reopenTab.call(shell.scope());
+    AppCommands.closeOtherTabs.call(shell.scope(clickedTab: first));
 
     AppCommands.duplicateTab.call(shell.scope(clickedTab: first));
     AppCommands.newTab.call(shell.scope());

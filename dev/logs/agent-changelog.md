@@ -13,6 +13,20 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22] - The Explorer layout can be tried
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/explorer/` (the regions, and new `explorer_{shell,session,pane_caption}.dart`),
+`app/lib/src/ui/shell/{work_area,with_jobs_dock}.dart`, `app/lib/src/ui/commands/`,
+`app/lib/src/ui/{home_screen,settings_screen,shortcuts_dialog,jobs_dock,inspector_panel,listing_notices,browser_pane}.dart`,
+`app/lib/src/state/{app_layout,explorer_view,window_tabs,pane_history,browser_controller}.dart`, `app/test/explorer_*_test.dart`,
+`docs/guide/{getting-started,browsing,platforms}.md`, `wiki/core/{04,05,07}`, this changelog.
+**Database/API Changes:** New preferences `explorer_nav_width`, `explorer_details`, `explorer_view_v1`
+**Summary:** Settings > Appearance has "Show experimental layouts" and, with it, a Layout picker; the Skin picker shows the skins of
+the chosen layout. The Explorer layout is tabs with one or two panes each, address row, command bar, navigation pane, This PC,
+details, and transfers in the status bar, over the same panes and actions. The classic layout looks and works as before.
+Finished transfers now re-list a folder at most once a second, in every layout. Not yet tried by hand with real remotes.
+
 ## [2026-12-22] - One command list, and one copy of every file action
 
 **Agent:** Claude Code (Claude Opus 5.6)

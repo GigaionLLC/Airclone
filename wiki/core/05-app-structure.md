@@ -263,6 +263,35 @@ by the pane's `HomeView` quick-access screen. Both states are pinned by
 
 ---
 
+## 🪟 The Explorer layout (experimental)
+
+A second desktop arrangement over the same state, chosen under Settings → Appearance once **Show
+experimental layouts** is on. `HomeScreen` picks the shell from `resolveLayout()`
+([app_layout.dart](../../app/lib/src/state/app_layout.dart)); under 700 × 470 it gives way to the shells
+above and comes back by itself, and the saved choice is never rewritten.
+
+```
+tab strip                                   ExplorerTabStrip        windowTabsProvider
+back forward up refresh | address | search  ExplorerNavRow          the active pane
+New | clipboard | Sort View | Transfer ...  ExplorerCommandBar      ui/commands/
+navigation | This PC, files or a console,   ExplorerNavPane, ExplorerThisPc,
+pane       | one pane or two with captions  ExplorerFileArea, ConsolePane    | InspectorPanel
+           | JobsDock, opened from the bar
+counts, transfers, bandwidth, engine        ExplorerStatusBar
+```
+
+- [`ExplorerShell`](../../app/lib/src/ui/explorer/explorer_shell.dart) only arranges the regions and
+  routes keys. Its keys come from the command list (`runCommandKey`), **not** from the shortcuts in
+  `HomeScreen`, which belong to the classic shell: Backspace is Back here and Up there.
+- [`ExplorerSession`](../../app/lib/src/ui/explorer/explorer_session.dart) is the switch between the two.
+  Window tabs are on exactly while this layout is shown, so `windowTabsProvider.enabled` is how a shared
+  command knows to use this layout's views, orders and history (`goTo`, `goHome`, `upOrHome`).
+- An action goes into [`ui/commands/`](../../app/lib/src/ui/commands/) and a menu, never into a region.
+  [explorer_shell_test.dart](../../app/test/explorer_shell_test.dart) walks every surface of the classic
+  shell and fails when one has no place here.
+
+---
+
 ## 📱 Mobile — Touch-First Browser + System Storage
 
 Touch-first, single-pane **by default** — and no FUSE mount. The shell is chosen by **width**, not by

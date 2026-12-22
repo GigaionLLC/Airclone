@@ -200,7 +200,7 @@ void main() {
       r.win.enter();
       r.check();
       expect(r.tab.kind, PaneKind.console);
-      expect(r.labels, ['Home', 'Console', 'two']);
+      expect(r.labels, ['This PC', 'Console', 'two']);
     });
 
     test(
@@ -258,7 +258,7 @@ void main() {
       expect([for (final t in r.ui.tabs) t.id], ids);
       r.win.reopenClosed();
       r.check();
-      expect(r.labels, ['Home', 'one', 'two', 'three']);
+      expect(r.labels, ['This PC', 'one', 'two', 'three']);
     });
 
     test('again and again changes nothing', () {
@@ -314,7 +314,7 @@ void main() {
       r.win.enter();
       r.win.openNew(remote: _one, path: '/deep/photos/', background: true);
       r.check();
-      expect(r.labels, ['Home', 'photos']);
+      expect(r.labels, ['This PC', 'photos']);
       expect(r.ui.current, 0);
       expect(r.client.asked, isEmpty);
 
@@ -389,7 +389,7 @@ void main() {
         ..openNew(remote: _two, background: true)
         ..openNew();
       r.check();
-      expect(r.labels, ['Home', 'one', 'two', 'Home', 'Home']);
+      expect(r.labels, ['This PC', 'one', 'two', 'This PC', 'This PC']);
       expect(r.ui.current, 4);
       r.win.next();
       expect(r.ui.current, 0);
@@ -405,11 +405,11 @@ void main() {
         ..openNew(remote: _two);
       r.win.move(r.id('two'), 0);
       r.check();
-      expect(r.labels, ['two', 'Home', 'one']);
+      expect(r.labels, ['two', 'This PC', 'one']);
       expect(r.ui.current, 0);
-      r.win.move(r.id('Home'), 99);
+      r.win.move(r.id('This PC'), 99);
       r.check();
-      expect(r.labels, ['two', 'one', 'Home']);
+      expect(r.labels, ['two', 'one', 'This PC']);
       expect(r.tab.label, 'two');
     });
 
@@ -427,10 +427,10 @@ void main() {
       r.win.next();
       r.win.close(r.tab.id);
       expect(r.tab.label, 'two');
-      r.win.close(r.id('Home'));
+      r.win.close(r.id('This PC'));
       r.win.close(r.id('two'));
       r.check();
-      expect(r.labels, ['Home']);
+      expect(r.labels, ['This PC']);
     });
 
     test('close others and to the right come back in their places', () {
@@ -470,7 +470,7 @@ void main() {
       final asked = r.client.asked.length;
       r.win.duplicate(id);
       r.check();
-      expect(r.labels, ['Home', 'c', 'c']);
+      expect(r.labels, ['This PC', 'c', 'c']);
       expect(r.tab.id, isNot(id));
       expect(r.tab.side, 1);
       expect(r.pane(0).path, 'a/b');
@@ -496,7 +496,7 @@ void main() {
 
       r.win.setSplit(false);
       r.check();
-      expect(r.labels, ['Home', 'x']);
+      expect(r.labels, ['This PC', 'x']);
       expect(r.pane(0).remote, _two);
       expect(r.pane(1).remote, isNull);
 
@@ -577,17 +577,17 @@ void main() {
         ..setSide(1);
       r.ctrl(1).newTab();
       r.check();
-      expect(r.labels, ['one', 'Home']);
+      expect(r.labels, ['one', 'This PC']);
       expect(r.ui.current, 1);
       r.ctrl(0).switchTab(0);
       r.check();
       expect(r.active, 1);
       r.ctrl(1).closeTab(0);
       r.check();
-      expect(r.labels, ['Home']);
+      expect(r.labels, ['This PC']);
       r.win.reopenClosed();
       r.check();
-      expect(r.labels, ['one', 'Home']);
+      expect(r.labels, ['one', 'This PC']);
       expect(r.tab.split, isTrue);
     });
 
@@ -674,7 +674,7 @@ void main() {
         r.ctrl(0).clear();
         r.ctrl(1).clear();
         r.check();
-        expect(r.labels, ['Home']);
+        expect(r.labels, ['This PC']);
         expect(r.tab.split, isTrue);
         r.single = true;
         r.check();
@@ -695,7 +695,7 @@ void main() {
         });
         r.win.openNew(remote: _one);
         r.check();
-        expect(r.labels, ['Home', 'one', 'Home']);
+        expect(r.labels, ['This PC', 'one', 'This PC']);
       },
     );
   });
@@ -717,7 +717,7 @@ void main() {
       once(r, 1, () => r.win.openNew(remote: _two));
       r.win.openNew(remote: _one);
       r.check();
-      expect(r.labels, ['Home', 'one', 'two']);
+      expect(r.labels, ['This PC', 'one', 'two']);
     });
 
     test('the dual-pane switch splits', () {
@@ -763,7 +763,7 @@ void main() {
       });
       r.win.openNew(remote: _one);
       r.check();
-      expect(r.labels, ['Home']);
+      expect(r.labels, ['This PC']);
     });
 
     test('one that never gives in does not freeze the app', () {
