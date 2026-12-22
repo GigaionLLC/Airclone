@@ -218,6 +218,7 @@ void main() {
     await start(tester, tray: true, jobs: [_job(1, JobStatus.running)]);
     final got = await close(tester);
     expect(find.text('Keep Airclone running in the tray?'), findsOneWidget);
+    expect(find.textContaining('1 transfer is running.'), findsOneWidget);
     // Quitting from here disconnects the drive, so it is named here.
     expect(find.textContaining('X: is mounted'), findsOneWidget);
     await answer(tester, 'Quit Airclone');
@@ -252,6 +253,25 @@ void main() {
     expect(got, [AppExitResponse.exit]);
     await stop(tester);
   });
+
+  for (final saved in [null, true]) {
+    testWidgets('logging off skips the tray (saved choice: $saved)', (
+      tester,
+    ) async {
+      sessionEnding = true;
+      await start(
+        tester,
+        tray: true,
+        prefs: {CloseToTray.prefsKey: ?saved},
+        jobs: [_job(1, JobStatus.running)],
+      );
+      final got = await close(tester);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(windowCalls, isNot(contains('hide')));
+      expect(got, [AppExitResponse.exit]);
+      await stop(tester);
+    });
+  }
 
   testWidgets('logging off is not held up', (tester) async {
     sessionEnding = true;

@@ -18,6 +18,8 @@ enum CloseToTrayAnswer {
 /// running and the user has never chosen what closing should do. The answer
 /// is saved (Settings > Tray changes it later), so this never shows again.
 ///
+/// [activity] is a whole sentence saying what is going on.
+///
 /// [mounts] are the drives a quit would disconnect. They are named here because
 /// "Quit Airclone" is then the whole answer: nothing asks again after it.
 ///
@@ -34,7 +36,7 @@ Future<CloseToTrayAnswer> askCloseToTray(
     builder: (dctx) => AlertDialog(
       title: const Text('Keep Airclone running in the tray?'),
       content: Text(
-        '$activity. Airclone can keep working in the tray when you close the '
+        '$activity Airclone can keep working in the tray when you close the '
         'window: transfers, mounted drives and scheduled tasks carry on, and '
         'you quit from the tray icon. Or it can quit now, which stops them.\n\n'
         '${mounts.isEmpty ? '' : '${mountsWarning(mounts)}\n\n'}'

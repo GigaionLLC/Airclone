@@ -26,7 +26,8 @@ says how many there are, and names any mounted drive that quitting would disconn
 leaves everything as it is; *Quit anyway* stops them, and they do not carry on by themselves next
 time. You are asked once per quit: *Quit Airclone* in the question above already counts as your
 answer. Airclone does not ask about transfers when it can tell that Windows or macOS is logging off
-or shutting down, or while an update is waiting for it to close.
+or shutting down, or while an update is waiting for it to close. When the system is logging off or
+shutting down it does not stay in the tray either.
 
 The switch is greyed out when there is no tray to hide in. Closing the window then always quits,
 so Airclone never ends up running with no window and no icon. See [Linux needs a tray

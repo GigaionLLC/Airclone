@@ -156,10 +156,17 @@ class _AircloneAppState extends ConsumerState<AircloneApp> {
     final mounts = await _activeMountPoints();
     final context = _navigatorKey.currentContext;
     if (context == null || !context.mounted) return CloseAction.quit;
-    final line = trayStatusLine(activity);
+    // The count the quit question would give, since "Quit Airclone" here is
+    // the whole answer. Without a job, a file is moving some other way.
+    final cost = QuitCost.of(
+      jobs: ref.read(jobsControllerProvider),
+      mounts: mounts,
+    );
     final answer = await askCloseToTray(
       context,
-      activity: line == 'Idle' ? 'Transfers are queued' : line,
+      activity: cost.stopsTransfers
+          ? quitTransfersLine(cost)
+          : '${trayStatusLine(activity)}.',
       mounts: mounts,
     );
     switch (answer) {
@@ -239,11 +246,11 @@ class _AircloneAppState extends ConsumerState<AircloneApp> {
 
   /// Cancels only for a choice the user just made: hide to the tray, keep the
   /// transfers or mounts, or cancel the close-to-tray question. Otherwise the
-  /// close always goes through, and we take the chance to stop `rcd` first. Bounded and
-  /// failure-tolerant:
-  /// `quit()` has its own internal timeouts and the outer one guarantees a wedged
-  /// engine can never leave the window hanging (a user clicking X and getting
-  /// nothing is far worse than a stray process, which the job object reaps).
+  /// close always goes through, and we take the chance to stop `rcd` first.
+  /// Bounded and failure-tolerant: `quit()` has its own internal timeouts and
+  /// the outer one guarantees a wedged engine can never leave the window
+  /// hanging (a user clicking X and getting nothing is far worse than a stray
+  /// process, which the job object reaps).
   Future<AppExitResponse> _onExitRequested() {
     // One exit at a time: a second close or quit while the first is still
     // asking (close-to-tray, mounted drives) shares its answer instead of
@@ -258,12 +265,16 @@ class _AircloneAppState extends ConsumerState<AircloneApp> {
   }
 
   Future<AppExitResponse> _handleExitRequest() async {
+    // Then the system is closing us, not the user: hiding in the tray, or
+    // waiting for an answer about it, would hold a log-off or shutdown up.
+    final sessionEnding = await DesktopWindow.sessionEnding();
     // Close-to-tray (#54). Windows and Linux deliver the close button here, so
     // it is decided here; macOS routes the button to [_onMacWindowClose], and
     // what arrives here is always a real quit (Cmd-Q, the app menu, logout).
     // A question from the close button that is still open is answered first,
     // whatever asked to quit, so two are never stacked.
-    if (_closeDecision != null || (!_explicitQuit && !HostPlatform.isMacOS)) {
+    if (!sessionEnding &&
+        (_closeDecision != null || (!_explicitQuit && !HostPlatform.isMacOS))) {
       final action = await _resolveCloseOnce();
       if (action == null) return AppExitResponse.cancel;
       if (action == CloseAction.hideToTray) {
@@ -271,12 +282,12 @@ class _AircloneAppState extends ConsumerState<AircloneApp> {
         return AppExitResponse.cancel;
       }
     }
-    final response = await _quitFlow();
+    final response = await _quitFlow(sessionEnding: sessionEnding);
     if (response == AppExitResponse.cancel) _quitCancelled();
     return response;
   }
 
-  Future<AppExitResponse> _quitFlow() async {
+  Future<AppExitResponse> _quitFlow({required bool sessionEnding}) async {
     // Mounted drives are the one thing a close can take away from OTHER apps:
     // an editor with an unsaved file on X:, a copy running in Explorer. Ask
     // before pulling them out from under it. Queried fresh rather than read off
@@ -286,11 +297,12 @@ class _AircloneAppState extends ConsumerState<AircloneApp> {
     // single question.
     if (!_quitAgreed) {
       final mounts = await _activeMountPoints();
-      final transfersMayStop = await _transfersMayStop();
       final cost = QuitCost.of(
         jobs: ref.read(jobsControllerProvider),
         mounts: mounts,
-        transfersMayStop: transfersMayStop,
+        // An update's installer waiting for us to close is not held up either.
+        transfersMayStop:
+            sessionEnding || ref.read(updateJobProvider) is UpdateAwaitingExit,
       );
       if (!cost.isFree && !await _confirmQuit(cost)) {
         return AppExitResponse.cancel;
@@ -362,12 +374,6 @@ class _AircloneAppState extends ConsumerState<AircloneApp> {
       return const [];
     }
   }
-
-  /// Whether this quit must not be held up by a question about transfers: the
-  /// session is ending, or an update's installer is waiting for us to close.
-  Future<bool> _transfersMayStop() async =>
-      ref.read(updateJobProvider) is UpdateAwaitingExit ||
-      await DesktopWindow.sessionEnding();
 
   /// True when the user still wants to close. Fails OPEN (returns true) when
   /// there is no navigator to ask on — never strand a close behind a dialog
