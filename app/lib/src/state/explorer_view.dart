@@ -56,7 +56,8 @@ enum ExplorerView {
     ViewMode.tree || ViewMode.columns => tree,
     ViewMode.media => gallery,
     ViewMode.list => details,
-    ViewMode.grid => [extraLarge, large, medium, small].reduce(
+    ViewMode.grid ||
+    ViewMode.gallery => [extraLarge, large, medium, small].reduce(
       (a, b) =>
           (a.gridSize! - s.gridSize).abs() <= (b.gridSize! - s.gridSize).abs()
           ? a
