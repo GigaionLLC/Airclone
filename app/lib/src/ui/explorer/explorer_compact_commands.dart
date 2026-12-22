@@ -15,6 +15,7 @@ import '../commands/command_menus.dart';
 import '../scan_from_desktop_sheet.dart';
 import '../settings_screen.dart' show SettingsContent;
 import '../theme/tokens.dart';
+import 'explorer_menu_commands.dart' show explorerOpening;
 import 'explorer_style.dart';
 
 typedef ExplorerCommandGroups = List<List<AppCommand>>;
@@ -161,6 +162,11 @@ abstract final class ExplorerCompactCommands {
         if (v != AppCommands.viewTree || !touch) v,
     ],
     [for (final group in AppCommands.thumbnails.children!(s)) ...group],
+    [
+      AppCommands.extensions,
+      AppCommands.hiddenItems,
+      if (!touch) ...[AppCommands.compactView, AppCommands.checkBoxes],
+    ],
     // Only to undo one that was made in a larger window.
     if (s.split) [AppCommands.splitView],
   ];
@@ -244,7 +250,7 @@ abstract final class ExplorerCompactCommands {
 
   /// The menu of an entry without what the command bar has already.
   static ExplorerCommandGroups _item(CommandScope s) => _alone(s, [
-    for (final group in CommandMenus.item)
+    for (final group in explorerOpening(s, CommandMenus.item))
       [
         for (final c in group)
           if (c == AppCommands.transfer) ...[

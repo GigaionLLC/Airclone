@@ -33,6 +33,24 @@ String explorerCommandLabel(AppCommand c, CommandScope s) {
   return '${c.short} to $name';
 }
 
+/// The menu of an entry as Windows has it: Open comes first and does what a
+/// double-click does. A second row that does the same is left out.
+List<List<AppCommand>> explorerOpening(
+  CommandScope s,
+  List<List<AppCommand>> groups,
+) {
+  final inItsApp = AppCommands.openWith.applies(s);
+  return [
+    for (final g in groups)
+      [
+        for (final c in g)
+          if (c != AppCommands.openWith &&
+              (c != AppCommands.preview || inItsApp))
+            c,
+      ],
+  ];
+}
+
 /// What the commands call [place].
 CommandPlace explorerCommandPlace(KitPlace place) => CommandPlace(
   switch (place.kind) {
@@ -108,7 +126,7 @@ Future<void> showExplorerItemMenu(
   return showExplorerMenu(
     context,
     at,
-    explorerMenuRows(s, CommandMenus.item),
+    explorerMenuRows(s, explorerOpening(s, CommandMenus.item)),
     strip: [
       for (final c in menuGroups(s, CommandMenus.itemStrip).expand((g) => g))
         _row(s, c),

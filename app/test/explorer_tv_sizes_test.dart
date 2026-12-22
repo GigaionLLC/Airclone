@@ -211,6 +211,12 @@ void main() {
       AppCommands.goToFolder: 'for a keyboard',
       AppCommands.nextTab: 'Tabs',
       AppCommands.previousTab: 'Tabs',
+      AppCommands.preview: 'Open',
+      AppCommands.groupBy: 'for rows under a mouse',
+      for (final g in AppCommands.groupings) g: 'for rows under a mouse',
+      AppCommands.compactView: 'for a mouse',
+      AppCommands.checkBoxes: 'for a mouse',
+      AppCommands.extensions: 'on every other device',
       for (final v in AppCommands.views) v: 'Rows and Pictures',
     };
     // Each needs something that is not set up in this test.

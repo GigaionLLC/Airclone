@@ -21,6 +21,12 @@ final explorerSpec = LayoutSpec(
       const ExplorerMessages(child: LayoutPage(child: ExplorerShell())),
   forms: DeviceForm.values.toSet(),
   windowTabs: true,
+  parts: const {
+    LayoutPart.hiddenItems,
+    LayoutPart.extensions,
+    LayoutPart.checkBoxes,
+    LayoutPart.compact,
+  },
   settings: const [TitleBarSettingsRow()],
   enter: (ref, {required keepTabs}) =>
       ref.read(explorerSessionProvider.notifier).enter(),

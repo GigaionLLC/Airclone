@@ -7,6 +7,7 @@ import '../../state/window_tabs.dart';
 import '../theme/motion.dart';
 import '../theme/tokens.dart';
 import 'explorer_form.dart';
+import 'explorer_keys.dart';
 import 'explorer_nav_row_button.dart';
 import 'explorer_style.dart';
 
@@ -248,7 +249,7 @@ class _ExplorerTabChipState extends State<ExplorerTabChip> {
                       child: Center(
                         child: ExplorerChromeButton(
                           icon: FluentIcons.dismiss_12_regular,
-                          tooltip: 'Close tab (Ctrl+W)',
+                          tooltip: explorerTip('Close tab', 'closeTab'),
                           width: close,
                           height: close,
                           iconSize: 12,

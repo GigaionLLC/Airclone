@@ -27,6 +27,7 @@ const Map<String, IconData> kExplorerCommandIcons = {
   'invertSelection': FluentIcons.arrow_swap_20_regular,
   // Opening and looking.
   'open': FluentIcons.folder_open_20_regular,
+  'openFile': FluentIcons.open_20_regular,
   'preview': FluentIcons.eye_20_regular,
   'openWith': FluentIcons.open_20_regular,
   'openExternal': FluentIcons.open_20_regular,
@@ -57,6 +58,7 @@ const Map<String, IconData> kExplorerCommandIcons = {
   'removeLocation': FluentIcons.subtract_circle_20_regular,
   // Sort and view.
   'sort': FluentIcons.arrow_sort_20_regular,
+  'groupBy': FluentIcons.group_list_20_regular,
   'view': FluentIcons.grid_20_regular,
   'view.icons168': FluentIcons.square_20_regular,
   'view.icons128': FluentIcons.image_20_regular,
@@ -65,6 +67,7 @@ const Map<String, IconData> kExplorerCommandIcons = {
   'view.columns': FluentIcons.text_bullet_list_square_20_regular,
   'view.list': FluentIcons.apps_list_20_regular,
   'view.tiles': FluentIcons.apps_list_detail_20_regular,
+  'view.content': FluentIcons.text_bullet_list_square_20_regular,
   'view.media': FluentIcons.image_multiple_20_regular,
   'view.tree': FluentIcons.text_bullet_list_tree_20_regular,
   'thumbnails': FluentIcons.image_20_regular,
@@ -79,6 +82,11 @@ const Map<String, IconData> kExplorerCommandIcons = {
   'show': FluentIcons.eye_20_regular,
   'navPane': FluentIcons.panel_left_20_regular,
   'details': FluentIcons.panel_right_20_regular,
+  'previewPane': FluentIcons.panel_right_contract_20_regular,
+  'compactView': FluentIcons.text_line_spacing_20_regular,
+  'checkBoxes': FluentIcons.checkbox_checked_20_regular,
+  'extensions': FluentIcons.rename_20_regular,
+  'hiddenItems': FluentIcons.eye_off_20_regular,
   'splitView': FluentIcons.layout_column_two_20_regular,
   // Transfers.
   'transfer': FluentIcons.arrow_swap_20_regular,

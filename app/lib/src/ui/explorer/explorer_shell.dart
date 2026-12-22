@@ -11,6 +11,7 @@ import '../../state/explorer_view.dart';
 import '../../state/layout_options.dart';
 import '../../state/window_tabs.dart';
 import '../commands/app_commands.dart';
+import '../commands/primary_key.dart';
 import '../commands/side_panes.dart';
 import '../layout_kit/back.dart';
 import 'explorer_compact_shell.dart';
@@ -176,9 +177,14 @@ class _ExplorerShellState extends ConsumerState<ExplorerShell> {
       ExplorerRegion.go(_window, back: keys.isShiftPressed);
       return KeyEventResult.handled;
     }
-    if (keys.isControlPressed && !keys.isAltPressed && !keys.isMetaPressed) {
+    // One of them, and on a Mac either.
+    final primary = isAppleKeys
+        ? keys.isControlPressed != keys.isMetaPressed
+        : keys.isControlPressed && !keys.isMetaPressed;
+    if (primary && !keys.isAltPressed) {
       final win = ref.read(windowTabsProvider.notifier);
-      if (e.logicalKey == LogicalKeyboardKey.tab) {
+      // The system has Command and Tab.
+      if (e.logicalKey == LogicalKeyboardKey.tab && keys.isControlPressed) {
         keys.isShiftPressed ? win.previous() : win.next();
         return KeyEventResult.handled;
       }

@@ -17,6 +17,7 @@ import '../../state/bookmarks_controller.dart';
 import '../../state/browser_controller.dart';
 import '../../state/clipboard_controller.dart';
 import '../../state/explorer_view.dart';
+import '../../state/layout_options.dart';
 import '../../state/pane_layout.dart';
 import '../../state/remote_features.dart';
 import '../../state/shell_layout.dart';
@@ -209,6 +210,7 @@ void watchCommands(WidgetRef ref) {
     ..watch(syncSourceProvider)
     ..watch(bookmarksProvider)
     ..watch(advancedModeProvider)
+    ..watch(layoutOptionsProvider)
     ..watch(thumbRuleProvider)
     ..watch(thumbnailOptInProvider)
     ..watch(inspectorVisibleProvider)
