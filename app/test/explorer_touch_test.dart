@@ -300,8 +300,7 @@ void main() {
     expect(await _back(t), isTrue);
     expect(_sheet, findsNothing);
 
-    await t.longPress(_in(_files, 'Folder 101'));
-    await t.pumpAndSettle();
+    await _tap(t, find.bySemanticsLabel('Menu of Folder 101'));
     expect(_menu, findsOneWidget);
     await shell.resize(_phone);
     if (_menu.evaluate().isNotEmpty) await _back(t);
@@ -361,7 +360,17 @@ void main() {
     expect(await _back(t), isTrue);
     expect(shell.state(0).path, '');
     expect(shell.container.read(windowTabsProvider).tabs, hasLength(2));
+    // This PC, then the tab from before and its own This PC.
+    expect(await _back(t), isTrue);
+    expect(shell.state(0).remote, isNull);
+    expect(shell.container.read(windowTabsProvider).current, 1);
+    expect(await _back(t), isTrue);
+    expect(shell.container.read(windowTabsProvider).current, 0);
+    expect(shell.state(0).remote, kDrive);
+    expect(await _back(t), isTrue);
+    expect(shell.state(0).remote, isNull);
     expect(await _back(t), isFalse);
+    expect(shell.container.read(windowTabsProvider).tabs, hasLength(2));
   });
 }
 

@@ -223,7 +223,10 @@ a folder, use `Folder size`.
 **On touch**, long-press an item and choose `Select` at the top of the menu. The pane drops into
 selection mode: a plain tap now toggles items instead of opening them, and the pane header turns
 into a selection bar with a close button, the live count, select-all, `Copy`, `Cut` and `Delete`.
-The system Back button clears a selection before it does anything else.
+The system Back button clears a selection before it does anything else. In the Explorer layout, Back at
+the top of a tab goes to This PC, from there to the tab you used before, and only then out of the app.
+Leaving with Back while files are on their way puts Airclone in the background: they go on, and are still
+listed when you come back.
 
 `Select all` is deliberately narrower than it sounds in two views:
 
@@ -481,7 +484,8 @@ deleting them all together is safe.
 ## Drag and drop
 
 Dragging is a **desktop** gesture. On Android and iOS it is switched off deliberately, because the
-long press that would start a drag is the long press that opens the item menu.
+long press that would start a drag is the long press that opens the item menu. The one exception is a
+mouse attached to a tablet in [the Explorer layout](#the-explorer-layout).
 
 On the desktop you can:
 
@@ -591,8 +595,10 @@ the same files through the same engine, arranged like Windows Explorer:
   button before Back, and Details opens over them too. Two panes need 840 pixels; a tab that is split
   shows one side at a time below that, with both names above to switch. In a very low window all the
   bars share one row, and the tabs are under the button with their number.
-- **On a tablet** everything to press is larger, and a long press opens the menu a right-click does. With
-  a mouse attached the tablet becomes a desktop window.
+- **On a tablet** everything to press is larger. A long press on a file starts picking files: each then
+  has a circle, a tap picks one more or lets it go, and Back or `...` → `Select none` ends it. The menu
+  is under the `⋮` button of each file and place. With a mouse attached the tablet becomes a desktop
+  window, and the mouse can drag files inside Airclone. The first touch brings the larger sizes back.
 
 What works differently from the Airclone layout:
 

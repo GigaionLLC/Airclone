@@ -101,7 +101,9 @@ class _ExplorerTvShellState extends ConsumerState<ExplorerTvShell> {
         return KeyEventResult.handled;
       }
     }
-    if (!files && _line(e.logicalKey)) return KeyEventResult.handled;
+    if (!files && explorerTvLine(_page, e.logicalKey)) {
+      return KeyEventResult.handled;
+    }
     if (e is KeyDownEvent &&
         files &&
         e.logicalKey == LogicalKeyboardKey.contextMenu) {
@@ -109,35 +111,6 @@ class _ExplorerTvShellState extends ConsumerState<ExplorerTvShell> {
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
-  }
-
-  /// Up and Down on a page of settings: to the nearest line, and on it to what
-  /// is nearest. By itself Flutter prefers what is straight below, however far,
-  /// and so passes over a short control at the other side of the page.
-  bool _line(LogicalKeyboardKey key) {
-    final down = key == LogicalKeyboardKey.arrowDown;
-    final at = FocusManager.instance.primaryFocus;
-    if (!down && key != LogicalKeyboardKey.arrowUp || at == null) return false;
-    if (at is FocusScopeNode) return false;
-    final here = at.rect;
-    double gap(FocusNode n) =>
-        down ? n.rect.top - here.bottom : here.top - n.rect.bottom;
-    double aside(FocusNode n) => (n.rect.center.dx - here.center.dx).abs();
-    final ahead = [
-      for (final n in _page.traversalDescendants)
-        if (n != at && gap(n) > -4) n,
-    ];
-    if (ahead.isEmpty) {
-      explorerTvScroll(down: down);
-      return true;
-    }
-    final least = ahead.map(gap).reduce(min);
-    final next = ahead
-        .where((n) => gap(n) < least + 16)
-        .reduce((a, b) => aside(b) < aside(a) ? b : a);
-    next.requestFocus();
-    if (next.context case final context?) explorerTvReveal(context);
-    return true;
   }
 
   /// Whether something in [scope] is left of what has the focus, at the same

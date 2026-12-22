@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:super_drag_and_drop/super_drag_and_drop.dart';
 
@@ -20,17 +21,32 @@ class NativePaneDraggable extends StatelessWidget {
   const NativePaneDraggable({
     super.key,
     required this.data,
+    this.picture,
     required this.child,
   });
 
   final PaneDragData data;
+
+  /// Goes along beside the mouse where the app drags by itself, which without
+  /// this it does not.
+  final Widget Function(PaneDragData files)? picture;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     // Phones don't drag between panes — and DraggableWidget's long-press drag
     // recognizer would swallow the long-press that opens the context menu.
-    if (isTouchPrimary) return child;
+    if (dragsInApp) {
+      final picture = this.picture;
+      return picture == null
+          ? child
+          : InAppDraggable(
+              canStart: () => true,
+              start: () => data,
+              picture: picture,
+              child: child,
+            );
+    }
     return DragItemWidget(
       allowedOperations: () => const [DropOperation.copy],
       canAddItemToExistingSession: true,
@@ -58,6 +74,134 @@ class NativePaneDraggable extends StatelessWidget {
       },
       child: DraggableWidget(child: child),
     );
+  }
+}
+
+/// What a drag made by the app itself carries, where [dragsInApp].
+class InAppDrag {
+  PaneDragData? files;
+}
+
+/// Drags files with a mouse where [dragsInApp]. Fingers and pens never start
+/// one: they scroll, and hold things.
+class InAppDraggable extends StatefulWidget {
+  const InAppDraggable({
+    super.key,
+    required this.canStart,
+    required this.start,
+    required this.picture,
+    required this.child,
+  });
+
+  /// Whether the press going on now is on something to drag.
+  final bool Function() canStart;
+
+  /// Called once when a drag starts; what it carries.
+  final PaneDragData? Function() start;
+
+  /// Goes along beside the pointer.
+  final Widget Function(PaneDragData files) picture;
+  final Widget child;
+
+  @override
+  State<InAppDraggable> createState() => _InAppDraggableState();
+}
+
+class _InAppDraggableState extends State<InAppDraggable> {
+  final _drag = InAppDrag();
+
+  @override
+  Widget build(BuildContext context) => _MouseDraggable(
+    drag: _drag,
+    // The recognizer is made once, and outlives the widget of today.
+    canStart: () => widget.canStart(),
+    start: () => widget.start(),
+    feedback: Transform.translate(
+      offset: const Offset(8, 8),
+      child: Builder(
+        builder: (_) => switch (_drag.files) {
+          final files? => widget.picture(files),
+          null => const SizedBox(),
+        },
+      ),
+    ),
+    child: widget.child,
+  );
+}
+
+class _MouseDraggable extends Draggable<InAppDrag> {
+  const _MouseDraggable({
+    required InAppDrag drag,
+    required this.canStart,
+    required this.start,
+    required super.feedback,
+    required super.child,
+  }) : super(
+         data: drag,
+         maxSimultaneousDrags: 1,
+         rootOverlay: true,
+         dragAnchorStrategy: pointerDragAnchorStrategy,
+       );
+
+  final bool Function() canStart;
+  final PaneDragData? Function() start;
+
+  @override
+  MultiDragGestureRecognizer createRecognizer(
+    GestureMultiDragStartCallback onStart,
+  ) {
+    final drag = data!;
+    return _MouseDragRecognizer(canStart)
+      ..onStart = (at) {
+        final files = start();
+        if (files == null || files.files.isEmpty) return null;
+        drag.files = files;
+        return onStart(at);
+      };
+  }
+}
+
+class _MouseDragRecognizer extends MultiDragGestureRecognizer {
+  _MouseDragRecognizer(this.canStart)
+    : super(
+        debugOwner: null,
+        supportedDevices: const {PointerDeviceKind.mouse},
+      );
+  final bool Function() canStart;
+
+  @override
+  bool isPointerAllowed(PointerDownEvent event) =>
+      super.isPointerAllowed(event) && canStart();
+
+  @override
+  MultiDragPointerState createNewPointerState(PointerDownEvent event) =>
+      _MouseDragState(event.position, event.kind, gestureSettings);
+
+  @override
+  String get debugDescription => 'mouse drag of files';
+}
+
+class _MouseDragState extends MultiDragPointerState {
+  _MouseDragState(super.initialPosition, super.kind, super.gestureSettings);
+
+  /// Set once nothing else wants the pointer, which can be as soon as it is
+  /// down: a click must not start a drag.
+  GestureMultiDragStartCallback? _starter;
+
+  @override
+  void checkForResolutionAfterMove() {
+    // Flutter's own starts after one pixel, which a click can make too.
+    if (pendingDelta!.distance <= 4) return;
+    final starter = _starter;
+    starter == null
+        ? resolve(GestureDisposition.accepted)
+        : starter(initialPosition);
+  }
+
+  @override
+  void accepted(GestureMultiDragStartCallback starter) {
+    _starter = starter;
+    checkForResolutionAfterMove();
   }
 }
 
@@ -218,9 +362,31 @@ class _NativePaneDropRegionState extends State<NativePaneDropRegion> {
 
   @override
   Widget build(BuildContext context) {
-    // No drags can start on touch (see NativePaneDraggable), so the drop
-    // machinery is dead weight there — skip it entirely.
-    if (isTouchPrimary) return widget.child;
+    // No drag of the system can start on touch (see NativePaneDraggable), so its
+    // drop machinery is dead weight there. A mouse can drag inside the app.
+    if (dragsInApp) {
+      return DragTarget<InAppDrag>(
+        onWillAcceptWithDetails: (_) {
+          if (widget.onDrop == null) return false;
+          _setOver(true);
+          return true;
+        },
+        onMove: (d) {
+          final box = context.findRenderObject()! as RenderBox;
+          _updateAutoScroll(box.globalToLocal(d.offset).dy);
+        },
+        onLeave: (_) {
+          _setOver(false);
+          _stopAutoScroll();
+        },
+        onAcceptWithDetails: (d) {
+          _setOver(false);
+          _stopAutoScroll();
+          if (d.data.files case final files?) widget.onDrop?.call(files);
+        },
+        builder: (_, _, _) => _highlighted(),
+      );
+    }
     return DropRegion(
       formats: widget.onOsFiles != null || widget.onOsFileData != null
           ? const [Formats.plainText, Formats.fileUri]
@@ -274,25 +440,28 @@ class _NativePaneDropRegionState extends State<NativePaneDropRegion> {
         // nothing, having already shown a copy badge. Read the bytes instead.
         await _readDroppedData(items);
       },
-      child: Stack(
-        children: [
-          widget.child,
-          if (_over)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color:
-                        (widget.highlightColor ??
-                                Theme.of(context).colorScheme.primary)
-                            .withValues(alpha: 0.12),
-                    borderRadius: widget.borderRadius,
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
+      child: _highlighted(),
     );
   }
+
+  Widget _highlighted() => Stack(
+    children: [
+      widget.child,
+      // Transparent is no highlight. With an opacity it would be a black veil.
+      if (_over && widget.highlightColor?.a != 0)
+        Positioned.fill(
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color:
+                    (widget.highlightColor ??
+                            Theme.of(context).colorScheme.primary)
+                        .withValues(alpha: 0.12),
+                borderRadius: widget.borderRadius,
+              ),
+            ),
+          ),
+        ),
+    ],
+  );
 }

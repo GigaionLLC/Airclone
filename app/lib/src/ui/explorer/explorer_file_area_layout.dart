@@ -26,18 +26,20 @@ class ExplorerItemLayout {
       );
 
   /// [denseRow] is how high a row of names is. With [fill] the columns share the
-  /// whole width, where the blank space beside them would be much of it.
+  /// whole width, where the blank space beside them would be much of it. With
+  /// [corners] there is room for a button beside the smaller icons.
   factory ExplorerItemLayout.of(
     ExplorerView view,
     Size pane, {
     double denseRow = 26,
     bool fill = false,
+    bool corners = false,
   }) {
     // Column pitch, row pitch, and the gaps inside them.
     final (double w, double h, double gapW, double gapH) = switch (view) {
       ExplorerView.extraLarge => (291, 291, 24, 2),
       ExplorerView.large => (109, 131, 8, 2),
-      ExplorerView.medium => (75, 83, 5, 2),
+      ExplorerView.medium => (corners ? 125 : 75, 83, 5, 2),
       ExplorerView.small => (310, denseRow, 4, 0),
       ExplorerView.tiles => (254, 75, 4, 4),
       _ => (230, denseRow, 4, 0),

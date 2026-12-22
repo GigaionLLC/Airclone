@@ -44,6 +44,7 @@ class MediaGallery extends ConsumerWidget {
     required this.onPreview,
     required this.onContextMenu,
     required this.onDropInto,
+    this.dragPicture,
     required this.thumbRequestFor,
     this.physics,
   });
@@ -69,6 +70,9 @@ class MediaGallery extends ConsumerWidget {
   final void Function(RcloneFile) onPreview;
   final void Function(RcloneFile file, Offset globalPosition) onContextMenu;
   final void Function(RcloneFile dir, PaneDragData data) onDropInto;
+
+  /// See [NativePaneDraggable.picture].
+  final Widget Function(PaneDragData files)? dragPicture;
 
   /// Null => render an icon only (no thumbnail).
   final ThumbRequest? Function(RcloneFile) thumbRequestFor;
@@ -179,6 +183,7 @@ class MediaGallery extends ConsumerWidget {
                 onToggle: onToggle,
                 onPreview: onPreview,
                 onContextMenu: onContextMenu,
+                dragPicture: dragPicture,
                 request: thumbRequestFor(files[i]),
               ),
               childCount: files.length,
@@ -246,6 +251,7 @@ class _MediaTile extends StatelessWidget {
     required this.onToggle,
     required this.onPreview,
     required this.onContextMenu,
+    this.dragPicture,
     required this.request,
   });
 
@@ -256,6 +262,7 @@ class _MediaTile extends StatelessWidget {
   final void Function(RcloneFile) onToggle;
   final void Function(RcloneFile) onPreview;
   final void Function(RcloneFile file, Offset globalPosition) onContextMenu;
+  final Widget Function(PaneDragData files)? dragPicture;
   final ThumbRequest? request;
 
   @override
@@ -334,6 +341,10 @@ class _MediaTile extends StatelessWidget {
       ),
     );
 
-    return NativePaneDraggable(data: payload, child: gestures);
+    return NativePaneDraggable(
+      data: payload,
+      picture: dragPicture,
+      child: gestures,
+    );
   }
 }

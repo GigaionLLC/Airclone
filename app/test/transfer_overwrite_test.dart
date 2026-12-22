@@ -264,7 +264,11 @@ void _test(
   await t.pump(const Duration(seconds: 6));
 });
 
-Finder _asks(int n, int of) => find.text('$n of $of already exist here');
+Finder _asks(int n, int of) => find.text(
+  of == 1
+      ? 'It already exists in the destination'
+      : '$n of $of already exist in the destination',
+);
 final _dialog = find.byType(AlertDialog);
 
 void main() {

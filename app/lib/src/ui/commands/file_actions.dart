@@ -194,6 +194,7 @@ Future<void> renameEntry(
   final name = await showRenameDialog(
     context,
     f.name,
+    isFolder: f.isDir,
     taken: {
       for (final e in loc.siblings)
         if (e.name != f.name) e.name,

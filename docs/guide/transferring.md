@@ -229,7 +229,7 @@ you, so later runs are ordinary two-way syncs.
 
 When you paste, drop or `Copy to…` something whose name already exists in the
 destination folder, Airclone stops and asks. The dialog is headed
-`N of M already exist here` and lists the colliding names. Your choices:
+`N of M already exist in the destination` and lists the colliding names. Your choices:
 
 | Button | Result |
 |---|---|

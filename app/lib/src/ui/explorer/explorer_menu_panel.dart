@@ -143,7 +143,8 @@ class ExplorerMenuPanel extends StatelessWidget {
           (h, e) => h + (e is ExplorerMenuSeparator ? 7 : rowHeight + 4),
         );
     // The strip stays next to the pointer.
-    final up = _opensUp(level.side, level.anchor, height, window.height);
+    final room = _room(context, window);
+    final up = _opensUp(level.side, level.anchor, height, room);
     final line = Divider(height: 9, thickness: 1, color: s.c.border);
     final strip = Padding(
       padding: const EdgeInsets.symmetric(horizontal: Space.x1),
@@ -159,7 +160,7 @@ class ExplorerMenuPanel extends StatelessWidget {
     final marks = items.any((e) => e.mark != null);
     final icons = items.any((e) => e.icon != null);
     return CustomSingleChildLayout(
-      delegate: _MenuPlace(level.anchor, level.side),
+      delegate: _MenuPlace(level.anchor, level.side, room),
       child: _FadeIn(
         child: Semantics(
           container: true,
@@ -458,47 +459,54 @@ class _FadeIn extends StatelessWidget {
   );
 }
 
-bool _opensUp(
-  ExplorerMenuSide side,
-  Rect anchor,
-  double height,
-  double window,
-) {
+/// Where in the [window] a menu can be: clear of the bars of the system, where a
+/// finger that means to scroll would go home instead, and of its keyboard.
+Rect _room(BuildContext context, Size window) {
+  final bars = MediaQuery.viewPaddingOf(context);
+  final keys = MediaQuery.viewInsetsOf(context).bottom;
+  return Rect.fromLTRB(
+    bars.left + kExplorerMenuEdge,
+    bars.top + kExplorerMenuEdge,
+    window.width - bars.right - kExplorerMenuEdge,
+    window.height - max(bars.bottom, keys) - kExplorerMenuEdge,
+  );
+}
+
+bool _opensUp(ExplorerMenuSide side, Rect anchor, double height, Rect room) {
   final gap = side == ExplorerMenuSide.below ? 4 : 0;
-  final below = window - kExplorerMenuEdge - anchor.bottom - gap;
-  final above = anchor.top - kExplorerMenuEdge - gap;
+  final below = room.bottom - anchor.bottom - gap;
+  final above = anchor.top - room.top - gap;
   return side != ExplorerMenuSide.beside && height > below && height <= above;
 }
 
 /// Puts a menu by its anchor, turned round or nudged to stay in the window.
 class _MenuPlace extends SingleChildLayoutDelegate {
-  const _MenuPlace(this.anchor, this.side);
+  const _MenuPlace(this.anchor, this.side, this.room);
   final Rect anchor;
   final ExplorerMenuSide side;
+  final Rect room;
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints box) {
-    var height = box.maxHeight - 2 * kExplorerMenuEdge;
+    var height = room.height;
     if (side == ExplorerMenuSide.below) {
       // A long menu scrolls rather than cover the button it belongs to.
-      final below = box.maxHeight - kExplorerMenuEdge - anchor.bottom - 4;
-      final above = anchor.top - kExplorerMenuEdge - 4;
+      final below = room.bottom - anchor.bottom - 4;
+      final above = anchor.top - room.top - 4;
       height = max(below, above);
     }
     return BoxConstraints(
-      maxWidth: max(0, box.maxWidth - 2 * kExplorerMenuEdge),
+      maxWidth: max(0, room.width),
       maxHeight: max(0, height),
     );
   }
 
   @override
   Offset getPositionForChild(Size window, Size menu) {
-    double keep(double at, double size, double room) => at.clamp(
-      kExplorerMenuEdge,
-      max(kExplorerMenuEdge, room - kExplorerMenuEdge - size),
-    );
-    final right = window.width - kExplorerMenuEdge;
-    final up = _opensUp(side, anchor, menu.height, window.height);
+    double keep(double at, double size, double from, double to) =>
+        at.clamp(from, max(from, to - size));
+    final right = room.right;
+    final up = _opensUp(side, anchor, menu.height, room);
     final (x, y) = switch (side) {
       ExplorerMenuSide.point => (
         anchor.left + menu.width > right
@@ -513,19 +521,19 @@ class _MenuPlace extends SingleChildLayoutDelegate {
       // Overlaps its parent a little; the first row lines up with the owner.
       ExplorerMenuSide.beside => (
         anchor.right - 4 + menu.width > right &&
-                anchor.left + 4 - menu.width >= kExplorerMenuEdge
+                anchor.left + 4 - menu.width >= room.left
             ? anchor.left + 4 - menu.width
             : anchor.right - 4,
         anchor.top - _padding - 1,
       ),
     };
     return Offset(
-      keep(x, menu.width, window.width),
-      keep(y, menu.height, window.height),
+      keep(x, menu.width, room.left, right),
+      keep(y, menu.height, room.top, room.bottom),
     );
   }
 
   @override
   bool shouldRelayout(_MenuPlace old) =>
-      old.anchor != anchor || old.side != side;
+      old.anchor != anchor || old.side != side || old.room != room;
 }

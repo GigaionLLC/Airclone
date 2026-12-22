@@ -20,6 +20,7 @@ import 'package:airclone_rc/airclone_rc.dart';
 
 import '../../state/add_remote_controller.dart';
 import '../theme/tokens.dart';
+import '../tv.dart' show TvFirst;
 import 'fields.dart';
 
 /// rclone's own guide. Linked rather than copied: it is maintained, and it
@@ -70,16 +71,18 @@ class SharedClientIdChoice extends ConsumerWidget {
                 style: TextStyle(color: c.textMuted, fontSize: 13),
               ),
               const SizedBox(height: Space.x5),
-              _Choice(
-                key: const ValueKey('own-client-id'),
-                title: 'Set up my own sign-in',
-                recommended: true,
-                body:
-                    'Ten minutes in the Google Cloud console, once. It keeps '
-                    'working, and it is yours rather than shared with every '
-                    'other rclone user.',
-                // FALSE declines the shared id, which is rclone's own default.
-                onTap: () => ctrl.answer('false'),
+              TvFirst(
+                child: _Choice(
+                  key: const ValueKey('own-client-id'),
+                  title: 'Set up my own sign-in',
+                  recommended: true,
+                  body:
+                      'Ten minutes in the Google Cloud console, once. It keeps '
+                      'working, and it is yours rather than shared with every '
+                      'other rclone user.',
+                  // FALSE declines the shared id, rclone's own default.
+                  onTap: () => ctrl.answer('false'),
+                ),
               ),
               const SizedBox(height: Space.x3),
               _Choice(

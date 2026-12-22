@@ -459,6 +459,7 @@ class _ExplorerThisPcState extends ConsumerState<ExplorerThisPc> {
       onNewTab: () => explorerOpenInTab(ref, p),
       onMenu: (at) => _menu(p, at),
       onDrop: widget.onDrop,
+      menuButton: ExplorerSizing.of(context).touch,
     );
   }
 }

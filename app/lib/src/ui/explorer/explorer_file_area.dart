@@ -237,8 +237,21 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
   bool get _compact =>
       ExplorerFormScope.read(context).form == ExplorerForm.compact;
 
-  /// And used with fingers: a tap opens, a long one selects.
-  bool get _fingers => _compact && ExplorerFormScope.read(context).touch;
+  /// Used with fingers: a long press starts picking items, and then a tap picks
+  /// one more or lets it go.
+  bool get _touch => ExplorerFormScope.read(context).touch;
+
+  /// One narrow column under fingers, where a tap opens.
+  bool get _fingers => _compact && _touch;
+
+  /// Items are being picked, which they say themselves. With one column that is
+  /// whenever something is selected. Where a tap selects it is not: there it
+  /// takes a long press, or a command that selects several.
+  bool get _picking => _touch && _state.hasSelection && (_compact || _pickMode);
+  bool _pickMode = false;
+
+  /// The pointer that went down on the menu button of an item.
+  int? _onCorner;
 
   /// The view with items this class lays out itself is on screen.
   bool get _flat => _view.isFlat && !_state.search.inSubfolders;
@@ -263,6 +276,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
     _node.addListener(_focusChanged);
     _wasOn = _ctrl.place.focused;
     _scroll.start = _ctrl.place.scroll;
+    _pickMode = _state.selected.length > 1;
     _readRows(_state);
     _landed();
     _watchLoading(_state);
@@ -305,6 +319,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
 
   void _paneChanged(BrowserState? was, BrowserState now) {
     if (_selecting) return;
+    if (now.selected.isEmpty) _pickMode = false;
     final sameTab = identical(_place.$1, _ctrl.currentTab);
     _views.follow(_pane, was, now, sameTab: sameTab);
     if (_place != _placeOf(now)) {
@@ -353,6 +368,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
     _press = null;
     _hover = null;
     _renaming = null;
+    _pickMode = now.selected.length > 1;
     _slow = false;
     _quietTimer?.cancel();
     _quietTimer = null;
@@ -385,8 +401,9 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
       focus: _focus,
     ).retain(_ids, previous: before);
     // After a delete the keyboard is on a row that is not selected; show it.
+    // Fingers have no use for that.
     if (moved.focus != _focus && moved.focus != null) {
-      _ring = true;
+      _ring = _ring || !_touch;
       _afterFrame(_revealFocused);
       if (_deleted) _selectSoon({moved.focus!});
     }
@@ -476,7 +493,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
         _added = const {};
         return _ctrl.selectOnly(there.first);
       }
-      if (_fingers || !_flat) {
+      if (_fingers || !_flat || _touch && there.length > 1) {
         _added = const {};
         return _reveal(_at[there.first]!);
       }
@@ -498,6 +515,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
     if (identical(was?.selected, now.selected) || now.selected.isEmpty) return;
     // A listing only takes away. The user picked something else.
     if (!(was?.selected.containsAll(now.selected) ?? false)) _added = const {};
+    if (now.selected.length > 1) _pickMode = true;
     final focus = _at[_focus];
     if (focus != null && now.isSelected(_files[focus].name)) return;
     final first = _files.indexWhere((f) => now.isSelected(f.name));
@@ -619,6 +637,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
         if (_at[id] case final i?) _files[i].name,
     };
     _added = const {};
+    if (names.isEmpty) _pickMode = false;
     if (_at[toggled] case final i? when !next.contains(toggled!)) {
       names.remove(_files[i].name);
     }
@@ -804,6 +823,12 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
 
   void _down(PointerDownEvent e) {
     if (_press != null) return;
+    if (e.pointer == _onCorner) {
+      _forgetClick();
+      _halting = _halted;
+      _finishRename(e.position);
+      return;
+    }
     if (e.buttons == kBackMouseButton || e.buttons == kForwardMouseButton) {
       return; // The window handles these for every region.
     }
@@ -837,7 +862,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
             _node.requestFocus();
             if (_fingers) return;
           }
-          if (_fingers) return _tapped(id);
+          if (_fingers || _picking) return _tapped(id);
           if (id == null) return _select(_selection.clear());
           if (_isDoubleClick(id, e)) return _open(id);
           _select(EntrySelection.only(id));
@@ -1041,27 +1066,37 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
     return false;
   }
 
-  /// A finger in one narrow column: opens the item, or while some are picked
-  /// picks it as well. Beside the items it does nothing, for that is where one
+  /// A finger in one narrow column opens the item, and in any form while some are
+  /// picked picks it as well. Beside the items it does nothing, for that is where one
   /// misses.
   void _tapped(String? id) {
     if (id == null) return;
     _state.hasSelection ? _pickToo(id) : _open(id);
   }
 
-  void _pickToo(String id) =>
-      _select(_selection.click(_ids, id, toggle: true), toggled: id);
+  void _pickToo(String id) {
+    _pickMode = true;
+    _select(_selection.click(_ids, id, toggle: true), toggled: id);
+  }
+
+  /// The menu button of an item, which is there under fingers only.
+  void _cornerMenu(String id, Offset at) {
+    if (_halting) return;
+    _node.requestFocus();
+    _select(_selection.forMenu(id));
+    _openMenu(id, at);
+  }
 
   void _touchMenu(LongPressStartDetails d) {
     if (_halting || !_finishRename(d.globalPosition)) return;
     _press = null;
     final i = _itemAt(d.localPosition);
-    if (_fingers) {
-      if (i == null) return;
+    if (_touch && i != null) {
       HapticFeedback.selectionClick();
-      if (!_state.isSelected(_files[i].name)) _pickToo(_ids[i]);
-      return;
+      if (!_state.isSelected(_files[i].name)) return _pickToo(_ids[i]);
+      return setState(() => _pickMode = true);
     }
+    if (_fingers) return;
     if (i != null) _select(_selection.forMenu(_ids[i]));
     _openMenu(i == null ? null : _ids[i], d.globalPosition);
   }
@@ -1563,13 +1598,21 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
     final id = _ids[i];
     final renaming = _renaming == id;
     final compact = _compact;
-    final picking = _fingers && s.hasSelection;
+    final picking = _picking;
     final Widget item = ExplorerFileItem(
       file: f,
       view: view,
       compact: compact,
       ticked: picking ? s.isSelected(f.name) : null,
       tapOpens: _fingers && !picking,
+      corner: !_touch || compact || renaming
+          ? null
+          : ExplorerItemCorner(
+              name: f.name,
+              ticked: picking ? s.isSelected(f.name) : null,
+              onDown: (e) => _onCorner = e.pointer,
+              onMenu: (at) => _cornerMenu(id, at),
+            ),
       art: _art(
         s,
         f,
@@ -1588,7 +1631,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
       onKeyboard: _node.hasFocus && _focus == id,
       onSelect: () {
         _node.requestFocus();
-        _fingers ? _pickToo(id) : _select(EntrySelection.only(id));
+        _fingers || _picking ? _pickToo(id) : _select(EntrySelection.only(id));
       },
       onOpen: () => _open(id),
       editor: !renaming
@@ -1596,6 +1639,12 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
           : ExplorerRenameField(
               key: _editor,
               file: f,
+              tall:
+                  _touch &&
+                  !compact &&
+                  (view == ExplorerView.details ||
+                      view == ExplorerView.small ||
+                      view == ExplorerView.list),
               textAlign:
                   view == ExplorerView.extraLarge ||
                       view == ExplorerView.large ||
@@ -1899,19 +1948,20 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
     remote: s.remote!,
     gridSize: s.gridSize,
     onOpen: _ctrl.enterDir,
-    onToggle: (f) => _toggle || _fingers && s.hasSelection
+    onToggle: (f) => _toggle || _touch && s.hasSelection
         ? _ctrl.toggleSelect(f.name)
         : _ctrl.selectOnly(f.name),
     onSwitchToList: () => _views.choose(_pane, ExplorerView.details),
     onPreview: (f) => _preview(_galleryLoc(s, f)),
     onContextMenu: (f, at) {
-      if (_fingers) {
+      if (_touch) {
         if (!s.isSelected(f.name)) _ctrl.toggleSelect(f.name);
         return;
       }
       if (!s.isSelected(f.name)) _ctrl.selectOnly(f.name);
       widget.onItemMenu(_galleryLoc(s, f), at);
     },
+    dragPicture: ExplorerDragPicture.new,
     onDropInto: (f, files) => _dropInto(files, joinPath(s.path, f.name)),
     thumbRequestFor: (f) => _thumbsOn(s)
         ? buildThumbRequest(
@@ -1960,6 +2010,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
                       scroll: _scroll,
                       active: ref.watch(activePaneProvider) == _pane,
                       focused: _node.hasFocus,
+                      touch: ExplorerFormScope.of(context).touch,
                       cut: {
                         if (clip.isCut && clip.remote == s.remote)
                           for (final f in clip.files)
@@ -2101,6 +2152,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
                         view,
                         area.biggest,
                         fill: _compact,
+                        corners: _touch && !_compact,
                         denseRow: ExplorerSizing.of(context).denseRow,
                       ),
               );

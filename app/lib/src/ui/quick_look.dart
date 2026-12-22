@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:airclone_rc/airclone_rc.dart';
 import '../rclone/models/remote.dart';
+import '../state/android_native.dart' show androidIsTelevision;
 import '../state/engine_controller.dart';
 import '../state/open_external.dart';
 import 'op_failure.dart';
@@ -18,6 +19,8 @@ import 'popout_image_args.dart';
 import 'preview_dialog.dart';
 import 'theme/motion.dart';
 import 'theme/tokens.dart';
+import 'touch.dart' show textEditingHasFocus;
+import 'tv.dart' show tvOverscan;
 
 /// Opens an immersive Quick Look overlay over [entries] (a listing within
 /// [parentPath] of [remote]), starting near [startIndex]. Only files are shown;
@@ -370,6 +373,24 @@ class _QuickLookState extends ConsumerState<_QuickLook> {
   /// Fullscreen only: whether the top bar and hint are showing.
   bool _chrome = true;
 
+  /// Fullscreen only: the page, for keys. It fills the screen, so a television
+  /// draws no ring around it. A film and a song have their own keys there.
+  final _surface = FocusNode(debugLabel: 'preview', skipTraversal: true);
+  final _bar = FocusNode(
+    debugLabel: 'preview bar',
+    canRequestFocus: false,
+    skipTraversal: true,
+  );
+
+  /// What scrolls each text, by the file itself: two can have one name.
+  final _scrolls = Map<RcloneFile, ScrollController>.identity();
+
+  static bool _isMedia(RcloneFile f) => isAudioPreview(f) || isVideoPreview(f);
+
+  /// A page to read, which has to begin below the bar. The others fill the
+  /// screen and have the bar over them.
+  static bool _isDocument(RcloneFile f) => !_isMedia(f) && !isImagePreview(f);
+
   @override
   void initState() {
     super.initState();
@@ -387,6 +408,11 @@ class _QuickLookState extends ConsumerState<_QuickLook> {
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     }
     _pager.dispose();
+    _surface.dispose();
+    _bar.dispose();
+    for (final s in _scrolls.values) {
+      s.dispose();
+    }
     super.dispose();
   }
 
@@ -421,6 +447,107 @@ class _QuickLookState extends ConsumerState<_QuickLook> {
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
+  }
+
+  void _turned(int page) {
+    setState(() {
+      _i = page;
+      _chrome = true;
+    });
+    if (!widget.fullscreen || _isMedia(_files[page])) return;
+    // A film left behind takes the focus with it when it goes.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_bar.hasFocus) _surface.requestFocus();
+    });
+  }
+
+  static final _pageKeys = {
+    LogicalKeyboardKey.pageDown: 1,
+    LogicalKeyboardKey.channelDown: 1,
+    LogicalKeyboardKey.pageUp: -1,
+    LogicalKeyboardKey.channelUp: -1,
+  };
+
+  /// Keys on the fullscreen shape: a remote, or a keyboard on a tablet. Left and
+  /// Right go through the files, Up and Down through a text; Up from its start
+  /// goes to the bar, and Down comes back.
+  KeyEventResult _onTouchKey(FocusNode node, KeyEvent event) {
+    if (event is KeyUpEvent || _isMedia(_files[_i])) {
+      return KeyEventResult.ignored;
+    }
+    final key = event.logicalKey;
+    final track = key == LogicalKeyboardKey.mediaTrackNext
+        ? 1
+        : key == LogicalKeyboardKey.mediaTrackPrevious
+        ? -1
+        : 0;
+    if (track != 0) {
+      if (event is KeyDownEvent) _go(track);
+      return KeyEventResult.handled;
+    }
+    if (_bar.hasFocus) {
+      if (key != LogicalKeyboardKey.arrowDown) return KeyEventResult.ignored;
+      _surface.requestFocus();
+      return KeyEventResult.handled;
+    }
+    // In a text one can select, the arrows move the cursor.
+    if (!_surface.hasFocus || textEditingHasFocus()) {
+      return KeyEventResult.ignored;
+    }
+    if (key == LogicalKeyboardKey.arrowRight ||
+        key == LogicalKeyboardKey.arrowLeft) {
+      if (event is KeyDownEvent) {
+        _go(key == LogicalKeyboardKey.arrowRight ? 1 : -1);
+      }
+      return KeyEventResult.handled;
+    }
+    if (_pageKeys[key] case final by?) {
+      _scrollText(by, page: true);
+      return KeyEventResult.handled;
+    }
+    if (!_surface.hasPrimaryFocus) return KeyEventResult.ignored;
+    if (key == LogicalKeyboardKey.arrowDown) {
+      if (!_scrollText(1)) {
+        // Such as the button that opens the file in another app.
+        _surface.traversalDescendants.firstOrNull?.requestFocus();
+      }
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowUp) {
+      // Not while it is held: that was for the text.
+      if (!_scrollText(-1) && event is KeyDownEvent) _toBar();
+      return KeyEventResult.handled;
+    }
+    if (isImagePreview(_files[_i]) &&
+        (key == LogicalKeyboardKey.select || key == LogicalKeyboardKey.enter)) {
+      if (event is KeyDownEvent) setState(() => _chrome = !_chrome);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  void _toBar() {
+    void go() => _bar.traversalDescendants.firstOrNull?.requestFocus();
+    if (_chrome || _isDocument(_files[_i])) return go();
+    setState(() => _chrome = true);
+    // Hidden, it could not have the focus until this frame is done.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) go();
+    });
+  }
+
+  /// False when there is no text to scroll, or no more of it that way.
+  bool _scrollText(int by, {bool page = false}) {
+    final scroll = _scrolls[_files[_i]];
+    if (scroll == null || !scroll.hasClients) return false;
+    final p = scroll.position;
+    final to = (p.pixels + by * (page ? p.viewportDimension * .9 : 90)).clamp(
+      p.minScrollExtent,
+      p.maxScrollExtent,
+    );
+    if (to == p.pixels) return false;
+    p.jumpTo(to);
+    return true;
   }
 
   /// Desktop only: open the current image in its own independently-resizable OS
@@ -539,26 +666,35 @@ class _QuickLookState extends ConsumerState<_QuickLook> {
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      // All of it where there is room, and scrolling where there is not: half
+      // of a television or of a phone on its side is too low for the list.
+      isScrollControlled: true,
+      useSafeArea: true,
       builder: (sheetCtx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final a in actions) ...[
-              if (a.danger) const Divider(height: 1),
-              ListTile(
-                leading: Icon(a.icon, color: a.danger ? c.error : c.textMuted),
-                title: Text(
-                  a.label,
-                  style: a.danger ? TextStyle(color: c.error) : null,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final a in actions) ...[
+                if (a.danger) const Divider(height: 1),
+                ListTile(
+                  leading: Icon(
+                    a.icon,
+                    color: a.danger ? c.error : c.textMuted,
+                  ),
+                  title: Text(
+                    a.label,
+                    style: a.danger ? TextStyle(color: c.error) : null,
+                  ),
+                  onTap: () {
+                    Navigator.pop(sheetCtx);
+                    a.run();
+                  },
                 ),
-                onTap: () {
-                  Navigator.pop(sheetCtx);
-                  a.run();
-                },
-              ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -615,12 +751,13 @@ class _QuickLookState extends ConsumerState<_QuickLook> {
   Widget _pagerView() => PageView.builder(
     controller: _pager,
     itemCount: _files.length,
-    onPageChanged: (p) => setState(() => _i = p),
+    onPageChanged: _turned,
     itemBuilder: (context, p) {
       final f = _files[p];
       final previous = sameKindNeighbour(_files, p, -1);
       final next = sameKindNeighbour(_files, p, 1);
-      return PreviewContent(
+      final document = widget.fullscreen && _isDocument(f);
+      final content = PreviewContent(
         key: ValueKey(f.path),
         remote: widget.remote,
         parentPath: widget.parentPath,
@@ -635,8 +772,49 @@ class _QuickLookState extends ConsumerState<_QuickLook> {
         onPrevious: previous == null ? null : () => _goTo(previous),
         onNext: next == null ? null : () => _goTo(next),
         siblings: widget.allSiblings,
+        scroll: document ? _scrolls.putIfAbsent(f, ScrollController.new) : null,
+        onControls: widget.fullscreen
+            ? (shown) {
+                if (mounted && identical(_files[_i], f)) {
+                  setState(() => _chrome = shown);
+                }
+              }
+            : null,
       );
+      return document ? _documentPage(f, content) : content;
     },
+  );
+
+  /// A page to read, on the theme's ground, below the bar and clear of the
+  /// edges of the screen.
+  Widget _documentPage(RcloneFile f, Widget content) => ColoredBox(
+    color: AircloneTheme.of(context).surfaceSunken,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Exactly as high as the bar, at any size of the letters.
+        Visibility(
+          visible: false,
+          maintainState: true,
+          maintainAnimation: true,
+          maintainSize: true,
+          child: _topBar(f, solid: true),
+        ),
+        Expanded(
+          child: androidIsTelevision
+              ? Padding(padding: tvOverscan.copyWith(top: 0), child: content)
+              : SafeArea(top: false, child: content),
+        ),
+      ],
+    ),
+  );
+
+  Widget _topBar(RcloneFile f, {required bool solid}) => _TopBar(
+    name: f.name,
+    counter: _files.length > 1 ? '${_i + 1} / ${_files.length}' : null,
+    solid: solid,
+    onClose: () => Navigator.of(context).pop(),
+    onActions: _showActions,
   );
 
   @override
@@ -648,43 +826,55 @@ class _QuickLookState extends ConsumerState<_QuickLook> {
 
   Widget _buildFullscreen() {
     final file = _files[_i];
-    final many = _files.length > 1;
+    final document = _isDocument(file);
+    final chrome = _chrome || document;
     return Material(
       color: Colors.black,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          // Tap toggles the chrome. As an ANCESTOR detector this only fires
-          // where nothing deeper claims the tap, so the video controls keep
-          // their own tap handling and pinch-zoom is untouched (that's a
-          // scale gesture, not a tap).
-          GestureDetector(
-            behavior: HitTestBehavior.translucent,
-            onTap: () => setState(() => _chrome = !_chrome),
-            child: _pagerView(),
-          ),
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: IgnorePointer(
-              ignoring: !_chrome,
-              child: AnimatedOpacity(
-                opacity: _chrome ? 1 : 0,
-                duration: motionDuration(
-                  context,
-                  const Duration(milliseconds: 160),
-                ),
-                child: _TopBar(
-                  name: file.name,
-                  counter: many ? '${_i + 1} / ${_files.length}' : null,
-                  onClose: () => Navigator.of(context).pop(),
-                  onActions: _showActions,
+      child: Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onKeyEvent: _onTouchKey,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            // Tap toggles the chrome. As an ANCESTOR detector this only fires
+            // where nothing deeper claims the tap, so the video controls keep
+            // their own tap handling and pinch-zoom is untouched (that's a
+            // scale gesture, not a tap).
+            Focus(
+              focusNode: _surface,
+              canRequestFocus: !_isMedia(file),
+              autofocus: !_isMedia(file),
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onTap: () => setState(() => _chrome = !_chrome),
+                child: _pagerView(),
+              ),
+            ),
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: Focus(
+                focusNode: _bar,
+                child: ExcludeFocus(
+                  excluding: !chrome,
+                  child: IgnorePointer(
+                    ignoring: !chrome,
+                    child: AnimatedOpacity(
+                      opacity: chrome ? 1 : 0,
+                      duration: motionDuration(
+                        context,
+                        const Duration(milliseconds: 160),
+                      ),
+                      child: _topBar(file, solid: document),
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -855,6 +1045,7 @@ class _TopBar extends StatelessWidget {
     required this.counter,
     required this.onClose,
     required this.onActions,
+    required this.solid,
   });
 
   final String name;
@@ -862,20 +1053,32 @@ class _TopBar extends StatelessWidget {
   final VoidCallback onClose;
   final VoidCallback? onActions;
 
+  /// Over a page to read, which begins below it, rather than over a picture.
+  final bool solid;
+
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xCC000000), Color(0x00000000)],
-        ),
-      ),
+      decoration: solid
+          ? const BoxDecoration(color: Colors.black)
+          : const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xCC000000), Color(0x00000000)],
+              ),
+            ),
       child: SafeArea(
         bottom: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(Space.x2, Space.x1, Space.x2, 0),
+          padding: androidIsTelevision
+              ? tvOverscan.copyWith(bottom: Space.x2)
+              : EdgeInsets.fromLTRB(
+                  Space.x2,
+                  Space.x1,
+                  Space.x2,
+                  solid ? Space.x1 : 0,
+                ),
           child: Row(
             children: [
               IconButton(

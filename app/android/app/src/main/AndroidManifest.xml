@@ -44,7 +44,7 @@
          headless engine can reach nativeLibraryDir, and the Application is what
          tells that worker whether the app is on screen. -->
     <application
-        android:label="airclone"
+        android:label="Airclone"
         android:name=".AircloneApplication"
         android:icon="@mipmap/ic_launcher"
         android:banner="@drawable/tv_banner"

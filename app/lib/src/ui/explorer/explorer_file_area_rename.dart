@@ -22,6 +22,7 @@ class ExplorerRenameField extends StatefulWidget {
     required this.onDone,
     required this.onRefused,
     this.textAlign = TextAlign.start,
+    this.tall = false,
   });
   final RcloneFile file;
 
@@ -34,6 +35,9 @@ class ExplorerRenameField extends StatefulWidget {
   /// The editor was left with a name that cannot be used, and has closed.
   final void Function(String problem) onRefused;
   final TextAlign textAlign;
+
+  /// High enough to put the cursor somewhere with a finger.
+  final bool tall;
 
   @override
   State<ExplorerRenameField> createState() => _ExplorerRenameFieldState();
@@ -182,9 +186,9 @@ class _ExplorerRenameFieldState extends State<ExplorerRenameField> {
                       // Whole pixels: one line is 15 or 18 high.
                       contentPadding: wraps
                           ? const EdgeInsets.fromLTRB(3, 0, 3, .5)
-                          : const EdgeInsets.symmetric(
+                          : EdgeInsets.symmetric(
                               horizontal: 3,
-                              vertical: 1.75,
+                              vertical: widget.tall ? 11.75 : 1.75,
                             ),
                     ),
                 onChanged: (_) {

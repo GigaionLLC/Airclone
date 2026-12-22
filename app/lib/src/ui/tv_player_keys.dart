@@ -534,6 +534,12 @@ class TvPlaybackController extends ChangeNotifier {
     return false;
   }
 
+  /// Every key the global half acts on, ⏪/⏩ included.
+  static bool isTransportKey(LogicalKeyboardKey key) =>
+      _isMediaKey(key) ||
+      key == LogicalKeyboardKey.mediaFastForward ||
+      key == LogicalKeyboardKey.mediaRewind;
+
   static bool _isMediaKey(LogicalKeyboardKey key) =>
       key == LogicalKeyboardKey.mediaPlayPause ||
       key == LogicalKeyboardKey.mediaPlay ||
@@ -831,11 +837,25 @@ class _TvPlaybackKeysState extends State<TvPlaybackKeys> {
   bool _global(KeyEvent event) =>
       widget.controller.handleMediaKeyGlobally(event);
 
+  /// Flutter hands every key to BOTH paths: a global handler that says
+  /// "handled" does not keep the event from the focus tree. So a transport key
+  /// was acted on twice, and ⏯, Pause and Stop paused and at once resumed (TV
+  /// emulator, 2026-12-22). The global half has done the work by the time this
+  /// runs; all that is left is to keep the key from anything further out.
+  KeyEventResult _focused(FocusNode _, KeyEvent event) {
+    if (TvPlaybackController.isTransportKey(event.logicalKey)) {
+      return TvPlaybackController._mediaKeyOwners.isEmpty
+          ? KeyEventResult.ignored
+          : KeyEventResult.handled;
+    }
+    return widget.controller.handleKey(event);
+  }
+
   @override
   Widget build(BuildContext context) => Focus(
     canRequestFocus: false,
     skipTraversal: true,
-    onKeyEvent: (_, event) => widget.controller.handleKey(event),
+    onKeyEvent: _focused,
     child: widget.child,
   );
 }

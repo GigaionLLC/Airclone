@@ -13,6 +13,33 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22] - Explorer layout: what a second pass on Android emulators found
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/android/` (`MainActivity.kt`); `app/lib/src/ui/`: `native_drag.dart`, `explorer/explorer_file_area.dart`, `explorer/explorer_tv_files.dart`, `explorer/explorer_tv_rail.dart`; tests `explorer_compact_test.dart`, `explorer_tablet_test.dart`, `explorer_tv_walk_test.dart`
+**Database/API Changes:** None
+**Summary:** A window that takes over a kept engine also takes over the color of the status bar icons. No keyboard ring after a delete with fingers.
+No grey veil over the files while something is dragged over them. On a television the first Down after an unused search moves, and the rail no longer fades the row it marks.
+
+## [2026-12-22] - Phones: leaving with Back, the command bar, the bandwidth timetable and small dialogs
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/android/` (`MainActivity.kt`, `TransferService.kt`, `NativeChannel.kt`, `DueTasksWorker.kt`, the app's name in the manifest);
+`app/lib/src/state/`: `android_transfer_service.dart`, `bandwidth_controller.dart`, `bw_schedule_controller.dart`, `pane_search.dart`;
+`app/lib/src/ui/`: `file_op_dialogs.dart`, `copy_conflict_dialog.dart`, `home_screen.dart`, `commands/`, `explorer/explorer_{back,messages,compact_*}.dart`; their tests; `docs/guide/{browsing,transferring}.md`
+**Database/API Changes:** None
+**Summary:** Back goes to This PC, then to the tab used before, then out; while transfers run that is the background, and an Activity that Android
+takes down leaves its engine to the next one. A bandwidth limit reaches every engine that starts. The Kotlin side has not been run on a device yet.
+
+## [2026-12-22] - Television: previews, transport keys, dialogs and the Explorer form
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/`: `quick_look.dart`, `preview_dialog.dart`, `media_preview.dart`, `tv.dart`, `tv_player_keys.dart`, `add_remote_dialog.dart`, `add_remote/`, `destination_picker.dart`, `look_intro_choice.dart`, `photo_backup_section.dart`, `explorer/explorer_tv_*.dart`; tests `tv_preview_test.dart`, `tv_dialogs_test.dart`, `explorer_tv_walk_test.dart`; `dev/android-tv.md`
+**Database/API Changes:** None
+**Summary:** One press of Play/Pause, Pause or Stop is one press. Texts begin below the title bar on every touch device and scroll with a remote;
+Left and Right go through photos. Back is one step in the folder picker and in Add a remote (Android only), no text field takes the focus by
+itself on a television, and the picture moves up when its keyboard would cover the field.
+
 ## [2026-12-22] - Explorer layout: no rows of files that are gone
 
 **Agent:** Claude Code (Claude Opus 5.6)

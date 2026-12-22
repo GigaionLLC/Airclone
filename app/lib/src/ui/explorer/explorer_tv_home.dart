@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/android_native.dart' show allFilesAccessProvider;
@@ -84,6 +85,14 @@ class _ExplorerTvHomeState extends ConsumerState<ExplorerTvHome> {
     }
   }
 
+  KeyEventResult _key(KeyEvent e) {
+    if (e is KeyUpEvent || textEditingHasFocus()) return KeyEventResult.ignored;
+    final scope = FocusScope.of(context, createDependency: false);
+    return explorerTvLine(scope, e.logicalKey)
+        ? KeyEventResult.handled
+        : KeyEventResult.ignored;
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = ExplorerStyle.of(context);
@@ -105,114 +114,121 @@ class _ExplorerTvHomeState extends ConsumerState<ExplorerTvHome> {
 
     return ExplorerTvKeeper(
       onCheck: _check,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ExplorerTvHeader(
-            title: kExplorerHome,
-            buttons: [
-              ExplorerTvButton(
-                icon: FluentIcons.more_horizontal_24_regular,
-                label: 'More',
-                onPressed: () => showExplorerTvMenu(
-                  context,
-                  title: kExplorerHome,
-                  rows: explorerTvFolderRows(context, ref),
+      child: Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onKeyEvent: (_, e) => _key(e),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ExplorerTvHeader(
+              title: kExplorerHome,
+              buttons: [
+                ExplorerTvButton(
+                  icon: FluentIcons.more_horizontal_24_regular,
+                  label: 'More',
+                  onPressed: () => showExplorerTvMenu(
+                    context,
+                    title: kExplorerHome,
+                    rows: explorerTvFolderRows(context, ref),
+                  ),
                 ),
-              ),
-            ],
-          ),
-          if (needsAccess) const StorageAccessBanner(),
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, box) {
-                final columns = max(1, box.maxWidth ~/ 200);
-                final width =
-                    (box.maxWidth - 2 * _gap - (columns - 1) * _gap) / columns;
-                var first = true;
-                final sections = <Widget>[];
-                for (final (group, places) in groups) {
-                  final top = first;
-                  final tiles = [
-                    for (final (i, p) in places.indexed)
-                      _Tile(
-                        key: ValueKey(p),
-                        place: p,
-                        node: _node(p),
-                        onOpen: () => _open(p),
-                        onMenu: () => showExplorerTvPlaceMenu(context, ref, p),
-                        onFocus: () => _focused(p, top: top && i < columns),
-                      ),
-                    if (group == ExplorerPcGroup.cloud) ...[
-                      if (failed)
+              ],
+            ),
+            if (needsAccess) const StorageAccessBanner(),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  final columns = max(1, box.maxWidth ~/ 200);
+                  final width =
+                      (box.maxWidth - 2 * _gap - (columns - 1) * _gap) /
+                      columns;
+                  var first = true;
+                  final sections = <Widget>[];
+                  for (final (group, places) in groups) {
+                    final top = first;
+                    final tiles = [
+                      for (final (i, p) in places.indexed)
+                        _Tile(
+                          key: ValueKey(p),
+                          place: p,
+                          node: _node(p),
+                          onOpen: () => _open(p),
+                          onMenu: () =>
+                              showExplorerTvPlaceMenu(context, ref, p),
+                          onFocus: () => _focused(p, top: top && i < columns),
+                        ),
+                      if (group == ExplorerPcGroup.cloud) ...[
+                        if (failed)
+                          _action(
+                            s,
+                            _retry,
+                            FluentIcons.arrow_clockwise_24_regular,
+                            'Could not load. Retry',
+                            () => ref.invalidate(remotesProvider),
+                          ),
                         _action(
                           s,
-                          _retry,
-                          FluentIcons.arrow_clockwise_24_regular,
-                          'Could not load. Retry',
-                          () => ref.invalidate(remotesProvider),
+                          _add,
+                          FluentIcons.add_circle_32_regular,
+                          'Add a remote',
+                          () => showAddRemoteDialog(context),
                         ),
-                      _action(
-                        s,
-                        _add,
-                        FluentIcons.add_circle_32_regular,
-                        'Add a remote',
-                        () => showAddRemoteDialog(context),
-                      ),
-                    ],
-                  ];
-                  if (tiles.isEmpty) continue;
-                  first = false;
-                  sections.addAll([
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        _gap,
-                        Space.x2,
-                        0,
-                        Space.x1,
-                      ),
-                      child: Semantics(
-                        header: true,
-                        child: Text(
-                          group.title,
-                          style: ExplorerTvText.of(
-                            s,
-                            ExplorerTvText.small,
-                            strong: true,
-                            muted: true,
-                          ),
-                        ),
-                      ),
-                    ),
-                    Wrap(
-                      spacing: _gap,
-                      runSpacing: _gap,
-                      children: [
-                        for (final t in tiles)
-                          SizedBox(
-                            width: width,
-                            height: explorerTvHeight(context, 84, lines: 2),
-                            child: t,
-                          ),
                       ],
+                    ];
+                    if (tiles.isEmpty) continue;
+                    first = false;
+                    sections.addAll([
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          _gap,
+                          Space.x2,
+                          0,
+                          Space.x1,
+                        ),
+                        child: Semantics(
+                          header: true,
+                          child: Text(
+                            group.title,
+                            style: ExplorerTvText.of(
+                              s,
+                              ExplorerTvText.small,
+                              strong: true,
+                              muted: true,
+                            ),
+                          ),
+                        ),
+                      ),
+                      Wrap(
+                        spacing: _gap,
+                        runSpacing: _gap,
+                        children: [
+                          for (final t in tiles)
+                            SizedBox(
+                              width: width,
+                              height: explorerTvHeight(context, 84, lines: 2),
+                              child: t,
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: Space.x2),
+                    ]);
+                  }
+                  return SingleChildScrollView(
+                    controller: _scroll,
+                    // Room for the ring.
+                    padding: const EdgeInsets.fromLTRB(_gap, 0, _gap, Space.x2),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: sections,
                     ),
-                    const SizedBox(height: Space.x2),
-                  ]);
-                }
-                return SingleChildScrollView(
-                  controller: _scroll,
-                  // Room for the ring.
-                  padding: const EdgeInsets.fromLTRB(_gap, 0, _gap, Space.x2),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: sections,
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             ),
-          ),
-          const ExplorerTvHint(),
-        ],
+            const ExplorerTvHint(),
+          ],
+        ),
       ),
     );
   }

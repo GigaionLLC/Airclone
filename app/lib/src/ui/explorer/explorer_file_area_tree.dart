@@ -79,6 +79,7 @@ class ExplorerTreeView extends StatefulWidget {
     required this.scroll,
     required this.active,
     required this.focused,
+    this.touch = false,
     required this.cut,
     required this.dropTarget,
     required this.artOf,
@@ -102,6 +103,10 @@ class ExplorerTreeView extends StatefulWidget {
 
   /// Whether the file area has the keyboard.
   final bool focused;
+
+  /// Used with fingers: a long press starts picking rows, and a button on each
+  /// has the menu.
+  final bool touch;
 
   /// Paths that were cut and not pasted yet.
   final Set<String> cut;
@@ -129,7 +134,7 @@ class ExplorerTreeViewState extends State<ExplorerTreeView> {
   String? _anchor;
 
   /// The row a mouse button went down on, and what its release still has to do.
-  /// Only a mouse drags: a finger scrolls, and holding it opens the menu.
+  /// Only a mouse drags: a finger scrolls, and holding it picks the row.
   ({TreeRow row, Offset at, bool drags, VoidCallback? onUp})? _press;
   ({String path, Duration time})? _click;
 
@@ -153,9 +158,14 @@ class ExplorerTreeViewState extends State<ExplorerTreeView> {
     return row.isDir ? row : null;
   }
 
+  /// Rows are being picked with fingers: a tap picks one more or lets it go.
+  bool get _picking => widget.touch && _pickMode && _tree.selected.isNotEmpty;
+  late bool _pickMode = _tree.selected.length > 1;
+
   @override
   void didUpdateWidget(ExplorerTreeView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (_tree.selected.isEmpty) _pickMode = false;
     if (oldWidget.state.tree.cursor != _tree.cursor) {
       _reveal(_indexOf(_tree.cursor));
     }
@@ -228,7 +238,11 @@ class ExplorerTreeViewState extends State<ExplorerTreeView> {
         row: row,
         at: e.position,
         drags: false,
-        onUp: () => twice ? _open(row) : _selectOnly(path),
+        onUp: () => _picking
+            ? _pick(path)
+            : twice
+            ? _open(row)
+            : _selectOnly(path),
       );
       return;
     }
@@ -266,8 +280,23 @@ class ExplorerTreeViewState extends State<ExplorerTreeView> {
 
   void _held(TreeRow row, LongPressStartDetails d) {
     _press = _click = null;
+    if (widget.touch) {
+      HapticFeedback.selectionClick();
+      setState(() => _pickMode = true);
+      if (!widget.state.isTreeSelected(row.path)) _pick(row.path);
+      return;
+    }
+    _menu(row, d.globalPosition);
+  }
+
+  void _pick(String path) {
+    _anchor = path;
+    _pane.toggleTreeSelect(path);
+  }
+
+  void _menu(TreeRow row, Offset at) {
     if (!widget.state.isTreeSelected(row.path)) _selectOnly(row.path);
-    widget.onMenu(row, d.globalPosition);
+    widget.onMenu(row, at);
   }
 
   bool get canDrag => _press?.drags ?? false;
@@ -471,7 +500,8 @@ class ExplorerTreeViewState extends State<ExplorerTreeView> {
     );
   }
 
-  /// The pointer that went down on an arrow, which selects nothing.
+  /// The pointer that went down on an arrow or a menu button, which selects
+  /// nothing.
   int? _onArrow;
 
   Widget _entry(ExplorerStyle s, TreeRow row) {
@@ -510,6 +540,18 @@ class ExplorerTreeViewState extends State<ExplorerTreeView> {
               leadingWidth: explorerTreeIndent(row, name),
               expanded: row.isDir ? _tree.expanded.contains(path) : null,
               selected: selected,
+              ticked: _picking ? selected : null,
+              corner: !widget.touch
+                  ? null
+                  : ExplorerItemCorner(
+                      name: row.file.name,
+                      ticked: _picking ? selected : null,
+                      onDown: (e) {
+                        _onArrow = e.pointer;
+                        widget.onFocus();
+                      },
+                      onMenu: (at) => _menu(row, at),
+                    ),
               onKeyboard: onIt,
               focused: _ring && onIt,
               hovered: _hover == path,
@@ -518,7 +560,7 @@ class ExplorerTreeViewState extends State<ExplorerTreeView> {
               active: widget.active,
               onSelect: () {
                 widget.onFocus();
-                _selectOnly(path);
+                _picking ? _pick(path) : _selectOnly(path);
               },
               onOpen: () => _open(row),
             ),

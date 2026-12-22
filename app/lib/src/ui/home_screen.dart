@@ -52,6 +52,7 @@ import 'shortcuts_dialog.dart';
 import 'tasks_panel.dart';
 import 'touch.dart';
 import 'explorer/explorer_session.dart';
+import 'explorer/explorer_messages.dart';
 import 'explorer/explorer_shell.dart';
 import 'shell/classic_shell.dart';
 import 'shell/remote_actions.dart';
@@ -284,6 +285,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final name = await showRenameDialog(
       context,
       f.name,
+      isFolder: f.isDir,
       taken: {
         for (final e in st.entries)
           if (e.name != f.name) e.name,
@@ -600,7 +602,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (layout == AppLayout.explorer) {
       // It arranges itself for every size and device, and has keys of its own:
       // Backspace, for one, goes back there.
-      return const Scaffold(body: SafeArea(child: ExplorerShell()));
+      return const ExplorerMessages(
+        child: Scaffold(body: SafeArea(child: ExplorerShell())),
+      );
     }
     // Phone-sized windows get the touch-first shell (bottom tabs, one pane).
     // The listeners above stay active for both shells.

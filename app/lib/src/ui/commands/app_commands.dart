@@ -236,7 +236,11 @@ abstract final class AppCommands {
     blocked: (s) {
       if (s.one == null) return 'Select one item to share';
       if (_hasShareSheet && s.oneFile != null) return null;
-      if (s.remote!.isLocal) return 'Only items on a remote can be shared';
+      if (s.remote!.isLocal) {
+        return _hasShareSheet
+            ? 'Folders on this device cannot be shared'
+            : 'Only items on a remote can be shared';
+      }
       final can = s.featuresOf(s.remote!);
       if (can == null) return 'It is not known yet if this remote can share';
       return can['PublicLink'] == true
@@ -808,7 +812,7 @@ abstract final class AppCommands {
     mark: CommandMark.check,
     isOn: _thumbsOn,
     blocked: (s) =>
-        s.remote?.isLocal ?? true ? 'Always on for this computer' : null,
+        s.remote?.isLocal ?? true ? 'Always on for files on this device' : null,
     run: (s) =>
         s.ref.read(thumbnailsDisabledProvider.notifier).toggle(s.remote!.fs),
   );

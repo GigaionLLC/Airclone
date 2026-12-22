@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../state/android_native.dart' show androidIsTelevision;
 import '../state/android_work_channel.dart';
 import '../state/android_work_registration.dart';
 import '../state/android_work_settings.dart';
@@ -24,6 +25,8 @@ import 'destination_picker.dart';
 import 'dialog_body.dart';
 import 'format.dart';
 import 'theme/tokens.dart';
+
+String get _device => androidIsTelevision ? 'TV' : 'phone';
 
 /// Settings → Automation, Android only: **Back up your photos** and
 /// **Background on this phone**.
@@ -60,7 +63,7 @@ class PhotoBackupSection extends ConsumerWidget {
           'Back up your photos',
           help:
               'Copies your camera roll (and any folders you add) to a remote, '
-              'on a schedule. Copy only — nothing on the phone is ever moved '
+              'on a schedule. Copy only — nothing on the $_device is ever moved '
               'or deleted.',
         ),
         if (photo == null)
@@ -75,7 +78,10 @@ class PhotoBackupSection extends ConsumerWidget {
         else
           _PhotoBackupCard(task: photo),
         const SizedBox(height: Space.x4),
-        _Label('Background on this phone', help: androidWorkExplanation(plan)),
+        _Label(
+          'Background on this $_device',
+          help: androidWorkExplanation(plan),
+        ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           dense: true,
@@ -605,7 +611,7 @@ class _PhotoBackupDialogState extends ConsumerState<_PhotoBackupDialog> {
               ),
               Text(
                 'Runs in the background on Wi-Fi by default — see "Background '
-                'on this phone" in Settings to change that.',
+                'on this $_device" in Settings to change that.',
                 style: faint,
               ),
               if (_error != null) ...[

@@ -8,7 +8,9 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../touch.dart';
 import 'explorer_back.dart';
+import 'explorer_file_area_touch.dart';
 import 'explorer_form.dart';
 import 'explorer_menu_panel.dart';
 
@@ -320,6 +322,11 @@ class _MenuHostState extends State<_MenuHost> with WidgetsBindingObserver {
   }
 
   KeyEventResult _onKey(FocusNode _, KeyEvent e) {
+    // The Back of the system is a key too, which it does not act on when told
+    // that the key was used here.
+    if (e.logicalKey == LogicalKeyboardKey.goBack) {
+      return KeyEventResult.ignored;
+    }
     // The menu is modal for the keyboard: nothing leaks to what is behind it.
     if (e is KeyUpEvent) return KeyEventResult.handled;
     final level = _levels[_active];
@@ -384,6 +391,17 @@ class _MenuHostState extends State<_MenuHost> with WidgetsBindingObserver {
     return KeyEventResult.handled;
   }
 
+  /// A finger that went down outside. It closes the menu when it is lifted: one
+  /// that comes in from the edge of the screen turns into the Back of the
+  /// system, which would find no menu any more and do something else as well.
+  int? _finger;
+
+  void _outside(PointerDownEvent e) {
+    final fingers = ExplorerFormScope.read(context).touch || isTouchPrimary;
+    if (!fingers || !explorerTouches(e.kind)) return widget.close();
+    _finger = e.pointer;
+  }
+
   @override
   Widget build(BuildContext context) => Focus(
     focusNode: _focus,
@@ -391,11 +409,16 @@ class _MenuHostState extends State<_MenuHost> with WidgetsBindingObserver {
     child: Stack(
       children: [
         // Sees a press outside, closes, and lets the press through, so one
-        // click both closes the menu and acts on what was clicked.
+        // click both closes the menu and acts on what was clicked. Not under
+        // fingers, which cannot help touching something.
         Positioned.fill(
           child: Listener(
-            behavior: HitTestBehavior.translucent,
-            onPointerDown: (_) => widget.close(),
+            behavior: ExplorerFormScope.of(context).touch
+                ? HitTestBehavior.opaque
+                : HitTestBehavior.translucent,
+            onPointerDown: _outside,
+            onPointerUp: (e) => e.pointer == _finger ? widget.close() : null,
+            onPointerCancel: (_) => _finger = null,
             onPointerSignal: (_) => widget.close(),
           ),
         ),

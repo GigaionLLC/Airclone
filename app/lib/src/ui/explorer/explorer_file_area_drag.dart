@@ -6,6 +6,7 @@ import 'package:super_drag_and_drop/super_drag_and_drop.dart';
 
 import '../../rclone/models/remote.dart';
 import '../../state/host_platform.dart';
+import '../native_drag.dart';
 import '../pane_drag.dart';
 import '../theme/tokens.dart';
 import '../touch.dart';
@@ -102,6 +103,59 @@ class ExplorerDragReader {
   void forget() => _session = _files = null;
 }
 
+/// Tells where a drag over [child] is, whoever carries it: the system, or the app
+/// itself where [dragsInApp]. It takes no drops.
+class ExplorerDragWatch extends StatefulWidget {
+  const ExplorerDragWatch({
+    super.key,
+    required this.onOver,
+    required this.onLeft,
+    required this.child,
+  });
+
+  /// [files] is null for files from another app.
+  final void Function(PaneDragData? files, Offset local, Offset global) onOver;
+  final VoidCallback onLeft;
+  final Widget child;
+
+  @override
+  State<ExplorerDragWatch> createState() => _ExplorerDragWatchState();
+}
+
+class _ExplorerDragWatchState extends State<ExplorerDragWatch> {
+  final _drag = ExplorerDragReader();
+
+  @override
+  Widget build(BuildContext context) => dragsInApp
+      ? DragTarget<InAppDrag>(
+          // The drop goes to what is around this.
+          onWillAcceptWithDetails: (_) => false,
+          onMove: (d) {
+            final box = context.findRenderObject()! as RenderBox;
+            widget.onOver(d.data.files, box.globalToLocal(d.offset), d.offset);
+          },
+          onLeave: (_) => widget.onLeft(),
+          builder: (_, _, _) => widget.child,
+        )
+      : DropMonitor(
+          formats: const [Formats.plainText, Formats.fileUri],
+          hitTestBehavior: HitTestBehavior.opaque,
+          onDropOver: (e) => e.isInside
+              ? widget.onOver(
+                  _drag.read(e.session),
+                  e.position.local,
+                  e.position.global,
+                )
+              : widget.onLeft(),
+          onDropLeave: (_) => widget.onLeft(),
+          onDropEnded: (_) {
+            _drag.forget();
+            widget.onLeft();
+          },
+          child: widget.child,
+        );
+}
+
 /// Reports a drag over [child] with its position. It takes no drops itself: that
 /// is the pane's `NativePaneDropRegion`, which asks for the target the last
 /// report gave.
@@ -137,8 +191,6 @@ class ExplorerDropMonitor extends StatefulWidget {
 }
 
 class ExplorerDropMonitorState extends State<ExplorerDropMonitor> {
-  final _drag = ExplorerDragReader();
-
   /// A drag of [files], or of files from another app when null, is at [at].
   @visibleForTesting
   void over(PaneDragData? files, Offset at) =>
@@ -159,24 +211,12 @@ class ExplorerDropMonitorState extends State<ExplorerDropMonitor> {
     );
   }
 
-  void _left() => widget.onOver(null, null);
-
   @override
-  Widget build(BuildContext context) => isTouchPrimary
-      ? widget.child
-      : DropMonitor(
-          formats: const [Formats.plainText, Formats.fileUri],
-          hitTestBehavior: HitTestBehavior.opaque,
-          onDropOver: (e) => e.isInside
-              ? over(_drag.read(e.session), e.position.local)
-              : _left(),
-          onDropLeave: (_) => _left(),
-          onDropEnded: (_) {
-            _drag.forget();
-            _left();
-          },
-          child: widget.child,
-        );
+  Widget build(BuildContext context) => ExplorerDragWatch(
+    onOver: (files, at, _) => over(files, at),
+    onLeft: () => widget.onOver(null, null),
+    child: widget.child,
+  );
 }
 
 /// Puts a drop label below and beside the pointer, always inside its area.
@@ -226,7 +266,14 @@ class _ExplorerFilesDraggableState extends State<ExplorerFilesDraggable> {
 
   @override
   Widget build(BuildContext context) {
-    if (isTouchPrimary) return widget.child;
+    if (dragsInApp) {
+      return InAppDraggable(
+        canStart: widget.canStart,
+        start: widget.start,
+        picture: ExplorerDragPicture.new,
+        child: widget.child,
+      );
+    }
     return DragItemWidget(
       // Copy only, though a drop inside the app may move: another app offered a
       // move would take the files out of this folder unasked.
@@ -238,7 +285,7 @@ class _ExplorerFilesDraggableState extends State<ExplorerFilesDraggable> {
       dragBuilder: (context, _) => SnapshotSettings(
         constraintsTransform: (_) => const BoxConstraints(maxWidth: 260),
         translation: (_, at) => at + const Offset(8, 8),
-        child: _data == null ? const SizedBox() : _DragPicture(_data!),
+        child: _data == null ? const SizedBox() : ExplorerDragPicture(_data!),
       ),
       child: DraggableWidget(
         hitTestBehavior: HitTestBehavior.opaque,
@@ -270,8 +317,8 @@ class _ExplorerFilesDraggableState extends State<ExplorerFilesDraggable> {
 }
 
 /// Under the pointer while dragging: the first item, and how many there are.
-class _DragPicture extends StatelessWidget {
-  const _DragPicture(this.data);
+class ExplorerDragPicture extends StatelessWidget {
+  const ExplorerDragPicture(this.data, {super.key});
   final PaneDragData data;
 
   @override

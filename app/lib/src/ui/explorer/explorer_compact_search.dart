@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/browser_controller.dart';
 import '../theme/tokens.dart';
+import 'explorer_compact_bars.dart';
 import 'explorer_compact_row.dart';
 import 'explorer_form.dart';
 import 'explorer_nav_row_button.dart';
@@ -145,9 +146,41 @@ class _ExplorerCompactSearchState extends ConsumerState<ExplorerCompactSearch> {
   }
 }
 
+/// How far the search reaches.
+class ExplorerCompactScope extends ConsumerWidget {
+  const ExplorerCompactScope({super.key, required this.pane});
+  final int pane;
+
+  @override
+  Widget build(
+    BuildContext context,
+    WidgetRef ref,
+  ) => MediaQuery.withClampedTextScaling(
+    maxScaleFactor: 1.3,
+    child: SegmentedButton<SearchScope>(
+      style: ButtonStyle(
+        textStyle: WidgetStatePropertyAll(explorerButtonText(context)),
+        visualDensity: VisualDensity.standard,
+        padding: const WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: Space.x3, vertical: 17),
+        ),
+      ),
+      segments: const [
+        ButtonSegment(value: SearchScope.folder, label: Text('This folder')),
+        ButtonSegment(value: SearchScope.subfolders, label: Text('Subfolders')),
+      ],
+      selected: {ref.watch(paneProvider(pane).select((s) => s.search.scope))},
+      showSelectedIcon: false,
+      onSelectionChanged: (to) =>
+          ref.read(paneProvider(pane).notifier).setSearchScope(to.first),
+    ),
+  );
+}
+
 /// Under the search of the compact form: how far it reaches, what it found, and
 /// a way to stop it or to try again. It takes a second line where the text
-/// needs one.
+/// needs one. In a low window every line counts, so there [ExplorerCompactScope]
+/// is in the top row.
 class ExplorerCompactSearchStrip extends ConsumerWidget {
   const ExplorerCompactSearchStrip({
     super.key,
@@ -180,11 +213,13 @@ class ExplorerCompactSearchStrip extends ConsumerWidget {
       _ => ('', null),
     };
     final text = explorerButtonText(context);
+    final low = ExplorerCompactTopBar.takesAll(context);
+    if (low && status.isEmpty && act == null) return const SizedBox.shrink();
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(
+      padding: EdgeInsets.symmetric(
         horizontal: Space.x3,
-        vertical: Space.x1,
+        vertical: low ? 2 : Space.x1,
       ),
       decoration: BoxDecoration(
         color: s.chrome,
@@ -195,31 +230,7 @@ class ExplorerCompactSearchStrip extends ConsumerWidget {
         crossAxisAlignment: WrapCrossAlignment.center,
         spacing: Space.x2,
         children: [
-          MediaQuery.withClampedTextScaling(
-            maxScaleFactor: 1.3,
-            child: SegmentedButton<SearchScope>(
-              style: ButtonStyle(
-                textStyle: WidgetStatePropertyAll(text),
-                visualDensity: VisualDensity.standard,
-                padding: const WidgetStatePropertyAll(
-                  EdgeInsets.symmetric(horizontal: Space.x3, vertical: 17),
-                ),
-              ),
-              segments: const [
-                ButtonSegment(
-                  value: SearchScope.folder,
-                  label: Text('This folder'),
-                ),
-                ButtonSegment(
-                  value: SearchScope.subfolders,
-                  label: Text('Subfolders'),
-                ),
-              ],
-              selected: {search.scope},
-              showSelectedIcon: false,
-              onSelectionChanged: (to) => ctrl.setSearchScope(to.first),
-            ),
-          ),
+          if (!low) ExplorerCompactScope(pane: pane),
           if (status.isNotEmpty)
             Semantics(
               liveRegion: true,

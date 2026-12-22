@@ -256,6 +256,8 @@ class PreviewContent extends ConsumerWidget {
     this.onPrevious,
     this.onNext,
     this.siblings,
+    this.scroll,
+    this.onControls,
   });
 
   final Remote remote;
@@ -278,6 +280,12 @@ class PreviewContent extends ConsumerWidget {
   /// others, but an audio player has neither on a television remote.
   final VoidCallback? onPrevious;
   final VoidCallback? onNext;
+
+  /// Scrolls a text, for a host with keys to scroll it by.
+  final ScrollController? scroll;
+
+  /// See [MediaPreviewBody.onControls].
+  final ValueChanged<bool>? onControls;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -349,9 +357,9 @@ class PreviewContent extends ConsumerWidget {
       case _PreviewKind.image:
         return _ImageBody(ref0: ref0, background: imageBackground);
       case _PreviewKind.text:
-        return _TextBody(ref0: ref0, asMarkdown: false);
+        return _TextBody(ref0: ref0, asMarkdown: false, scroll: scroll);
       case _PreviewKind.markdown:
-        return _TextBody(ref0: ref0, asMarkdown: true);
+        return _TextBody(ref0: ref0, asMarkdown: true, scroll: scroll);
       case _PreviewKind.pdf:
         return _PdfBody(ref0: ref0);
       case _PreviewKind.video:
@@ -377,6 +385,7 @@ class PreviewContent extends ConsumerWidget {
           onOpenExternally: openExternally,
           onPrevious: onPrevious,
           onNext: onNext,
+          onControls: onControls,
           // Only the television now-playing screen renders this; every other
           // media surface sits under a host that already names the file.
           title: file.name,
@@ -521,10 +530,11 @@ class _ImageBody extends StatelessWidget {
 /// Text / code / markdown preview: fetches the body once via http, then renders
 /// either monospace [SelectableText] or a [Markdown] view.
 class _TextBody extends StatefulWidget {
-  const _TextBody({required this.ref0, required this.asMarkdown});
+  const _TextBody({required this.ref0, required this.asMarkdown, this.scroll});
 
   final ObjectRef ref0;
   final bool asMarkdown;
+  final ScrollController? scroll;
 
   @override
   State<_TextBody> createState() => _TextBodyState();
@@ -536,11 +546,12 @@ class _TextBodyState extends State<_TextBody> {
   /// Shared by the code view's Scrollbar and its scroll view. A Scrollbar with
   /// no controller cannot find the scrollable to drive, so its thumb renders
   /// and then ignores the mouse — visible, and inert.
-  final _codeScroll = ScrollController();
+  late final _ownScroll = ScrollController();
+  ScrollController get _codeScroll => widget.scroll ?? _ownScroll;
 
   @override
   void dispose() {
-    _codeScroll.dispose();
+    if (widget.scroll == null) _ownScroll.dispose();
     super.dispose();
   }
 
@@ -612,6 +623,7 @@ class _TextBodyState extends State<_TextBody> {
     try {
       return Markdown(
         data: text,
+        controller: _codeScroll,
         padding: const EdgeInsets.all(Space.x4),
         selectable: true,
       );
@@ -815,6 +827,9 @@ class _OnlineOnlyGateState extends State<_OnlineOnlyGate> {
 }
 
 /// A centered icon + title + detail block used for empty/error/fallback states.
+///
+/// It brings its own ground: its letters are for the theme's surface, and in
+/// the light theme they could not be read on the black behind photos and films.
 class _Message extends StatelessWidget {
   const _Message({
     required this.icon,
@@ -836,8 +851,10 @@ class _Message extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AircloneTheme.of(context);
     final accent = color ?? c.textMuted;
-    return Center(
-      child: Padding(
+    return Container(
+      color: c.surface,
+      alignment: Alignment.center,
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(Space.x6),
         child: Column(
           mainAxisSize: MainAxisSize.min,

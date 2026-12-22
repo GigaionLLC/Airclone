@@ -135,6 +135,7 @@ class MediaPreviewBody extends ConsumerStatefulWidget {
     this.onNext,
     this.title = '',
     this.loadSidecars,
+    this.onControls,
   });
 
   /// Direct/streamable URL of the media to play.
@@ -178,6 +179,11 @@ class MediaPreviewBody extends ConsumerStatefulWidget {
   /// re-ADDS what it found to the new player but does not look again. Null when
   /// the host has no folder to look in, and for audio.
   final Future<List<SidecarSource>> Function()? loadSidecars;
+
+  /// Told when the controls over a video come and go on a television, so that
+  /// the host's own title bar can go with them: a remote has no tap to hide it.
+  /// Until the film plays, and when it cannot, they count as shown.
+  final ValueChanged<bool>? onControls;
 
   @override
   ConsumerState<MediaPreviewBody> createState() => _MediaPreviewBodyState();
@@ -274,17 +280,20 @@ class _MediaPreviewBodyState extends ConsumerState<MediaPreviewBody> {
         ),
       );
       _player = player;
-      _tv = TvPlaybackController(
-        target: MediaKitPlaybackTarget(player),
-        onPrevious: widget.onPrevious,
-        onNext: widget.onNext,
-        // The audio screen's controls ARE the screen, so they never hide and
-        // the arrows belong to focus traversal. A video overlay hides, and its
-        // arrows scrub.
-        alwaysVisible: widget.audioOnly,
-        tvKeysEnabled: tvPlayerEnabled,
-        imageSubsRenderable: _imageSubsRenderable,
-      )..onTrackPicked = _onTrackPicked;
+      _tv =
+          TvPlaybackController(
+              target: MediaKitPlaybackTarget(player),
+              onPrevious: widget.onPrevious,
+              onNext: widget.onNext,
+              // The audio screen's controls ARE the screen, so they never hide and
+              // the arrows belong to focus traversal. A video overlay hides, and its
+              // arrows scrub.
+              alwaysVisible: widget.audioOnly,
+              tvKeysEnabled: tvPlayerEnabled,
+              imageSubsRenderable: _imageSubsRenderable,
+            )
+            ..onTrackPicked = _onTrackPicked
+            ..addListener(_reportControls);
       if (!widget.audioOnly) {
         controller = VideoController(player);
         _controller = controller;
@@ -614,6 +623,22 @@ class _MediaPreviewBodyState extends ConsumerState<MediaPreviewBody> {
     return true;
   }
 
+  bool? _reported;
+
+  void _reportControls() {
+    if (!mounted || widget.onControls == null) return;
+    if (!tvPlayerEnabled || widget.audioOnly) return;
+    final shown = _error != null || !_started || (_tv?.controlsVisible ?? true);
+    if (shown == _reported) return;
+    _reported = shown;
+    // It can come from a build, and the host builds anew because of it.
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        if (mounted) widget.onControls?.call(shown);
+      })
+      ..scheduleFrame();
+  }
+
   Future<void> _retry() async {
     setState(() {
       _error = null;
@@ -632,6 +657,7 @@ class _MediaPreviewBodyState extends ConsumerState<MediaPreviewBody> {
       final player = _player;
       if (player != null) _applyRepeat(player, repeat);
     });
+    _reportControls();
     final colors = AircloneTheme.of(context);
     if (_error != null) return _errorCard(colors, _error!);
     try {
