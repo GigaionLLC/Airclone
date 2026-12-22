@@ -265,7 +265,7 @@ extension _Drawing on _ExplorerFileAreaState {
       onPointerCancel: _cancel,
       child: MouseRegion(
         onHover: (e) {
-          _pointer = e.localPosition;
+          _pointer = e.position;
           _updateHover();
         },
         onExit: (_) {

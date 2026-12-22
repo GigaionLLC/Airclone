@@ -20,11 +20,13 @@ import '../../state/explorer_view.dart';
 import '../../state/file_ops.dart';
 import '../../state/folder_outcome.dart';
 import '../../state/list_navigation.dart';
+import '../../state/reconnect.dart' show remoteUsesSignInProvider;
 import '../../state/remote_features.dart';
 import '../../state/thumbnail_prefs.dart';
 import '../../state/type_to_find.dart';
 import '../browser_pane.dart' show buildThumbRequest;
 import '../browser_transfer_actions.dart';
+import '../change_failure.dart';
 import '../column_header.dart' show SortKey;
 import '../commands/entry_target.dart';
 import '../commands/file_actions.dart';
@@ -196,7 +198,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
   double _wheel = 0;
   double _width = 0;
 
-  Offset? _pointer; // the mouse, while it hovers
+  Offset? _pointer; // the mouse on the screen, while it hovers
   int? _hover;
   _Press? _press;
 

@@ -76,6 +76,8 @@ extension _Pointing on _ExplorerFileAreaState {
     _laidOut = _place;
     final keepPicked = _keepPicked;
     _keepPicked = false;
+    // Another item may lie under the pointer now, though it has not moved.
+    if (old == null || !old.sameLinesAs(next)) _afterFrame(_updateHover);
     if (old == null || !stayed || !_scroll.hasClients || _ids.isEmpty) return;
     if (old.sameLinesAs(next)) return;
     final first = math.min(old.firstAt(_offset), _ids.length - 1);
@@ -114,7 +116,10 @@ extension _Pointing on _ExplorerFileAreaState {
 
   void _updateHover() {
     final p = _pointer;
-    final next = p == null ? null : _itemAt(p);
+    final area = _areaBox;
+    final next = p == null || area == null || !area.hasSize
+        ? null
+        : _itemAt(area.globalToLocal(p));
     if (next != _hover && mounted) _redraw(() => _hover = next);
   }
 

@@ -17,6 +17,7 @@ import 'explorer_form.dart';
 import 'explorer_nav_row_button.dart';
 import 'explorer_nav_row_menu.dart';
 import 'explorer_nav_row_path.dart';
+import 'explorer_place_drop.dart';
 import 'explorer_style.dart';
 
 /// Blank space always left after the trail, to click for typing.
@@ -125,22 +126,34 @@ class ExplorerCrumbs extends ConsumerWidget {
       for (var i = hidden; i < titles.length; i++) {
         final width = max(0.0, min(widths[i], left) - chevron);
         left -= width + chevron;
+        final crumb = ExplorerChromeButton(
+          key: ValueKey('crumb-$i'),
+          tooltip: explorerAddress(i == 0 ? null : remote, pathOf(i)),
+          width: width,
+          height: height,
+          onPressed: () => go(i),
+          child: Text(
+            titles[i],
+            style: style,
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
+          ),
+        );
         children
           ..add(
-            ExplorerChromeButton(
-              key: ValueKey('crumb-$i'),
-              tooltip: explorerAddress(i == 0 ? null : remote, pathOf(i)),
-              width: width,
-              height: height,
-              onPressed: () => go(i),
-              child: Text(
-                titles[i],
-                style: style,
-                maxLines: 1,
-                softWrap: false,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
+            i == 0
+                ? crumb
+                : ExplorerPlaceDropArea(
+                    place: KitPlace(
+                      kind: KitPlaceKind.folder,
+                      remote: remote!,
+                      path: pathOf(i),
+                      label: titles[i],
+                    ),
+                    borderRadius: BorderRadius.circular(Radii.sm),
+                    child: crumb,
+                  ),
           )
           ..add(
             _Chevron(

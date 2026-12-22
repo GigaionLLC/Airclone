@@ -18,6 +18,7 @@ import '../layout_kit/menu_panel.dart';
 import '../layout_kit/places.dart';
 import 'explorer_command_icons.dart';
 import 'explorer_menu.dart';
+import 'explorer_nav_row_path.dart' show explorerNameBeside;
 
 /// What [c] is called here. The two that send across name the folder they send
 /// to, since there is room for it and "other pane" makes one look for it.
@@ -25,7 +26,10 @@ String explorerCommandLabel(AppCommand c, CommandScope s) {
   if (c.pointsLeft == null || c.short == null) return c.label(s);
   final remote = s.other.remote;
   if (remote == null) return c.label(s);
-  final all = (s.other.segments.lastOrNull ?? remote.name).characters;
+  final all = explorerNameBeside(
+    (remote, s.other.openFolder),
+    (s.remote, s.state.openFolder),
+  ).characters;
   // The middle goes: folders often differ only at the end.
   final name = all.length <= 24
       ? '$all'

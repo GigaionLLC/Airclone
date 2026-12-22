@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -73,10 +75,13 @@ class _ExplorerShellState extends ConsumerState<ExplorerShell> {
     _window.addListener(_focusMoved);
     _tracker.addListener(_trackerChanged);
     GestureBinding.instance.pointerRouter.addGlobalRoute(_pointer);
+    // Or the browser puts its own menu over the one of this layout.
+    if (kIsWeb) unawaited(BrowserContextMenu.disableContextMenu());
   }
 
   @override
   void dispose() {
+    if (kIsWeb) unawaited(BrowserContextMenu.enableContextMenu());
     _window.dispose();
     _tracker.removeListener(_trackerChanged);
     GestureBinding.instance.pointerRouter.removeGlobalRoute(_pointer);

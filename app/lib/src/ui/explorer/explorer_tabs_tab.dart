@@ -9,6 +9,7 @@ import '../theme/tokens.dart';
 import 'explorer_form.dart';
 import 'explorer_keys.dart';
 import 'explorer_nav_row_button.dart';
+import 'explorer_nav_row_menu.dart' show ExplorerLocalIcon;
 import 'explorer_style.dart';
 
 /// How far the current tab's foot curves out on each side.
@@ -87,7 +88,7 @@ class _ExplorerTabChipState extends State<ExplorerTabChip> {
       return icon(FluentIcons.cloud_20_filled, s.c.info);
     }
     return side.location.endsWith('/')
-        ? icon(FluentIcons.hard_drive_20_regular, s.c.textMuted)
+        ? ExplorerLocalIcon(side.location)
         : icon(FluentIcons.folder_20_filled, s.folder);
   }
 
