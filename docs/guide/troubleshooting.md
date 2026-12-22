@@ -94,7 +94,8 @@ Two limits to expect:
 If the file with your settings is damaged, for example after a power cut, Airclone starts with default
 settings and tells you so once. The damaged file is kept beside the original, with `-damaged-` and the
 date in its name; the message shows where. Your scheduled tasks and favorites were in that file, so set
-them up again. Remotes are in rclone's own config and are not affected.
+them up again. Remotes are in rclone's own config and are not affected; if you had chosen another config
+file than rclone's usual one, choose it again in Settings.
 
 If the message says your settings **could not be opened**, nothing is damaged: another program was using
 the file. Airclone left it alone, and what you change in Settings during that run is not kept. Quit

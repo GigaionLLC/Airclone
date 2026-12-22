@@ -17,9 +17,9 @@ import 'package:airclone/src/state/settings_file.dart';
 import 'package:airclone/src/state/tasks_controller.dart';
 import 'package:airclone/src/state/windows_task_scheduler.dart';
 import 'package:airclone/src/webui/webui_controller.dart';
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show Uint8List, debugPrint;
 import 'package:flutter/material.dart' show ThemeMode, SelectableText;
-import 'package:flutter/services.dart' show MethodChannel;
+import 'package:flutter/services.dart' show LogicalKeyboardKey, MethodChannel;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 // ignore: depend_on_referenced_packages
@@ -197,6 +197,55 @@ void main() {
       expect(p.getString('themeMode'), 'dark');
     });
 
+    test('that are half written when the lock ends are not damaged', () async {
+      file.writeAsStringSync(_healthy);
+      var reads = 0;
+      final start = await open(
+        read: (_) async => ++reads < 5
+            ? throw const FileSystemException('busy')
+            : Uint8List(0),
+      );
+      expect(start.trouble, SettingsTrouble.unreadable);
+      expect(file.readAsStringSync(), _healthy);
+      expect(files(), hasLength(1));
+    });
+
+    test('that another program is still writing are not damaged', () async {
+      file.writeAsStringSync(_healthy);
+      var reads = 0;
+      final start = await open(
+        read: (_) async => utf8.encode(_healthy.substring(0, 9 * ++reads)),
+      );
+      expect(start.trouble, SettingsTrouble.unreadable);
+      expect(file.readAsStringSync(), _healthy);
+      expect(files(), hasLength(1));
+    });
+
+    test('that were emptied just before the plugin read them', () async {
+      file.writeAsStringSync(_healthy);
+      final start = await open(
+        read: (f) async {
+          final bytes = await f.readAsBytes();
+          f.writeAsBytesSync(const []);
+          return bytes;
+        },
+      );
+      expect(start.trouble, SettingsTrouble.unreadable);
+      // The other program writes the rest, and this run does not undo that.
+      file.writeAsStringSync(_healthy);
+      final p = await SharedPreferences.getInstance();
+      await p.setString('themeMode', 'light');
+      expect(file.readAsStringSync(), _healthy);
+    });
+
+    test('says where the copy is when the new store fails too', () async {
+      SharedPreferencesStorePlatform.instance = _Broken();
+      file.writeAsStringSync('broken');
+      final start = await open();
+      expect(start.trouble, SettingsTrouble.setAside);
+      expect(File(start.path!).readAsStringSync(), 'broken');
+    });
+
     Future<void> isLeftAlone(SettingsStart start) async {
       expect(start.trouble, SettingsTrouble.unreadable);
       expect(start.path, file.path);
@@ -274,8 +323,29 @@ void main() {
         await problem(read: (_) => throw const FileSystemException('locked')),
         contains('cannot be opened'),
       );
+      // The next run, which has read nothing yet.
+      SharedPreferences.resetStatic();
+      SharedPreferencesStorePlatform.instance = SharedPreferencesLinux()
+        ..pathProvider = _Folder(folder.path);
       expect(await problem(), isNull);
       expect(files(), hasLength(1));
+    },
+  );
+
+  test(
+    'nor when the file is emptied just before the plugin reads it',
+    () async {
+      file.writeAsStringSync(_healthy);
+      final problem = await settingsProblemUnattended(
+        file: file,
+        pause: Duration.zero,
+        read: (f) async {
+          final bytes = await f.readAsBytes();
+          f.writeAsBytesSync(const []);
+          return bytes;
+        },
+      );
+      expect(problem, contains('cannot be read'));
     },
   );
 
@@ -346,8 +416,12 @@ void main() {
         findsOneWidget,
       );
       final p = await SharedPreferences.getInstance();
+      // A click beside it must not count as read: it is said only once.
+      await tester.tapAt(const Offset(4, 4));
+      await tester.pumpAndSettle();
+      expect(find.text('OK'), findsOneWidget);
       expect(p.containsKey(kDamagedSettingsKey), isTrue);
-      await tester.tap(find.text('OK'));
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(p.containsKey(kDamagedSettingsKey), isFalse);
     }, variant: shellPlatform);

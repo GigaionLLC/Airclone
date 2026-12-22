@@ -76,6 +76,20 @@ void main() {
     }
   });
 
+  testWidgets('a held Escape closes the question and nothing behind it', (
+    tester,
+  ) async {
+    await _open(tester, ['X:']);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.escape);
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.escape);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('go'), findsOneWidget);
+  });
+
   group('confirmCloseWithMounts', () {
     testWidgets('names a single drive and warns about unsaved work', (
       tester,

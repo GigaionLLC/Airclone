@@ -85,30 +85,44 @@ Future<File?> _settingsFile() async {
   }
 }
 
-Future<_State> _check(File file, ReadFile read, Duration pause) async {
-  var found = _State.fine;
+/// Also whether there are settings of the app in it.
+Future<(_State, bool)> _check(File file, ReadFile read, Duration pause) async {
+  Uint8List? before;
+  var found = _State.unreadable;
   for (var i = 0; i < _tries; i++) {
     if (i > 0) await Future<void>.delayed(pause);
+    Uint8List? bytes;
     try {
-      found = _isSettings(await read(file)) ? _State.fine : _State.damaged;
+      bytes = await read(file);
     } on PathNotFoundException {
-      found = _State.fine;
+      return (_State.fine, false);
     } catch (_) {
-      found = _State.unreadable;
+      // Locked.
     }
-    if (found == _State.fine) break;
+    final settings = bytes == null ? null : _settingsIn(bytes);
+    if (settings != null) {
+      return (_State.fine, settings.keys.any((k) => k.startsWith('flutter.')));
+    }
+    // Only when it stays the same: one that changes is still being written.
+    found = bytes != null && listEquals(bytes, before)
+        ? _State.damaged
+        : _State.unreadable;
+    before = bytes;
   }
-  return found;
+  return (found, false);
 }
 
-/// Whether the plugin can read [bytes]. It takes an empty file, a list or a
-/// number for "no settings yet" and would write over it.
-bool _isSettings(Uint8List bytes) {
+/// What the plugin reads from [bytes]; null when they are damaged. The plugin
+/// takes an empty file, a list or a number for "no settings yet" and would
+/// write over it.
+Map<String, dynamic>? _settingsIn(Uint8List bytes) {
   try {
     final data = jsonDecode(utf8.decode(bytes));
-    return data is Map<String, dynamic> && !data.containsValue(null);
+    return data is Map<String, dynamic> && !data.containsValue(null)
+        ? data
+        : null;
   } on FormatException {
-    return false;
+    return null;
   }
 }
 
@@ -138,12 +152,17 @@ Future<SettingsStart> openSettings({
   @visibleForTesting Duration pause = _pause,
 }) async {
   file ??= await _settingsFile();
-  var state = file == null ? _State.fine : await _check(file, read, pause);
+  var (state, any) = file == null
+      ? (_State.fine, false)
+      : await _check(file, read, pause);
   String? copy;
   if (state == _State.damaged) copy = await _setAside(file!);
   if (state == _State.fine || copy != null) {
     try {
       final prefs = await SharedPreferences.getInstance();
+      // Another Airclone emptied the file to write it again, just before the
+      // plugin read it. The first change here would then replace everything.
+      if (any && prefs.getKeys().isEmpty) throw StateError('being written');
       if (copy != null) await prefs.setString(kDamagedSettingsKey, copy);
       return switch (prefs.get(kDamagedSettingsKey)) {
         final String path => SettingsStart(
@@ -159,6 +178,10 @@ Future<SettingsStart> openSettings({
   // In memory from here on, so that no default replaces what is stored.
   SharedPreferencesStorePlatform.instance =
       InMemorySharedPreferencesStore.empty();
+  if (copy != null) {
+    // This is the only time it can be said.
+    return SettingsStart(trouble: SettingsTrouble.setAside, path: copy);
+  }
   return SettingsStart(
     trouble: state == _State.damaged
         ? SettingsTrouble.damaged
@@ -186,7 +209,9 @@ Future<String?> settingsProblemUnattended({
   @visibleForTesting Duration pause = _pause,
 }) async {
   file ??= await _settingsFile();
-  final state = file == null ? _State.fine : await _check(file, read, pause);
+  final (state, any) = file == null
+      ? (_State.fine, false)
+      : await _check(file, read, pause);
   switch (state) {
     case _State.damaged:
       return 'the settings file is damaged and was left as it is: '
@@ -198,7 +223,9 @@ Future<String?> settingsProblemUnattended({
     case _State.fine:
   }
   try {
-    await SharedPreferences.getInstance();
+    final prefs = await SharedPreferences.getInstance();
+    // As in [openSettings].
+    if (any && prefs.getKeys().isEmpty) throw StateError('being written');
     return null;
   } catch (_) {
     return 'the saved settings cannot be read.';

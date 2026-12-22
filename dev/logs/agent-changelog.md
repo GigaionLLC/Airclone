@@ -27,6 +27,8 @@ defaults and says so once. One that is only locked is left alone and nothing is 
 with its opt-in stored, so losing the settings cannot skip the fingerprint prompt. Also: Escape cancels the questions about closing; on the look page
 Tab goes through every choice before the button, nothing moves when another layout is picked and the button shows the keyboard; the first remote opened
 has its remembered view; a wrong password and the engine's state are said in plain words.
+**Review:** A file counts as damaged only when two reads in a row find the same bytes, so one that another program is still writing is never
+renamed or replaced; the copy is named also when nothing can be stored after it; a click beside the message no longer closes it unread.
 
 ## [2026-12-22] - Explorer layout: no rows of files that are gone
 

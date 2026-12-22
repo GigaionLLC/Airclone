@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../state/settings_file.dart';
+import 'escape_cancels.dart';
 import 'theme/tokens.dart';
 
 /// Tells the user that Airclone started without their settings, and where the
@@ -39,30 +40,34 @@ Future<void> showSettingsNotice(
   };
   await showDialog<void>(
     context: context,
-    builder: (dctx) => AlertDialog(
-      title: Text(title),
-      scrollable: true,
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(text),
-          if (start.path case final path?) ...[
-            const SizedBox(height: Space.x2),
-            SelectableText(
-              path,
-              style: TextStyle(color: AircloneTheme.of(dctx).textMuted),
-            ),
+    // It is said only once, so a stray click must not close it unread.
+    barrierDismissible: false,
+    builder: (dctx) => EscapeCancels(
+      child: AlertDialog(
+        title: Text(title),
+        scrollable: true,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(text),
+            if (start.path case final path?) ...[
+              const SizedBox(height: Space.x2),
+              SelectableText(
+                path,
+                style: TextStyle(color: AircloneTheme.of(dctx).textMuted),
+              ),
+            ],
           ],
+        ),
+        actions: [
+          FilledButton(
+            autofocus: true,
+            onPressed: () => Navigator.pop(dctx),
+            child: const Text('OK'),
+          ),
         ],
       ),
-      actions: [
-        FilledButton(
-          autofocus: true,
-          onPressed: () => Navigator.pop(dctx),
-          child: const Text('OK'),
-        ),
-      ],
     ),
   );
 }
