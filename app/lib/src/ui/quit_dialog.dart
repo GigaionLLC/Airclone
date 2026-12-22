@@ -13,6 +13,14 @@ String quitTransfersLine(QuitCost cost) {
   return '${count(r)} ${are(r)} running and $w ${are(w)} waiting.';
 }
 
+/// What a quit can leave at the destination. Not every remote does: many write
+/// under another name first, or show a file only once it is whole. Airclone does
+/// not remove it, because it cannot tell which it is.
+const kUnfinishedWarning =
+    'A file that is being sent right now can be left at the destination '
+    'unfinished, under its normal name. Check there before you rely on it. '
+    'The original is not changed.';
+
 /// Asks before a quit that would stop transfers. With drives mounted as well,
 /// this one question covers both, so a quit never asks twice.
 ///
@@ -41,6 +49,7 @@ Future<bool> confirmQuitWithTransfers(
                     'next time.'
               : '$line Quitting stops them, and they will not carry on by '
                     'themselves next time.',
+          if (cost.writing > 0) kUnfinishedWarning,
           if (cost.mounts.isNotEmpty) mountsWarning(cost.mounts),
         ].join('\n\n'),
       ),

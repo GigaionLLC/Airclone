@@ -29,6 +29,10 @@ answer. Airclone does not ask about transfers when it can tell that Windows or m
 or shutting down, or while an update is waiting for it to close. When the system is logging off or
 shutting down it does not stay in the tray either.
 
+While files are being sent, both questions also warn that one of
+them can be left at the destination unfinished, under its normal name: some remotes, such as WebDAV,
+show a file before all of it is there. Airclone does not delete it. The original is not changed.
+
 The switch is greyed out when there is no tray to hide in. Closing the window then always quits,
 so Airclone never ends up running with no window and no icon. See [Linux needs a tray
 host](#linux-needs-a-tray-host).

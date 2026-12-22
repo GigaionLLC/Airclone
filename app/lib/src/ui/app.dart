@@ -178,6 +178,7 @@ class _AircloneAppState extends ConsumerState<AircloneApp> {
           ? quitTransfersLine(cost)
           : '${trayStatusLine(activity)}.',
       mounts: mounts,
+      sending: cost.writing > 0 || !cost.stopsTransfers,
     );
     switch (answer) {
       case CloseToTrayAnswer.keepRunning:

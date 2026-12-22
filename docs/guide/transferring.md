@@ -63,6 +63,9 @@ in-app drag between panes is always a **copy**, never a move. Drag and drop is
 desktop layout: the long-press gesture a drag would need is the one that opens the
 context menu.
 
+A folder takes its empty subfolders along, copied or moved. Object storage such as B2,
+and Google Photos, cannot hold an empty folder: there a copy leaves them out.
+
 All of these run through the same conflict check described in
 [When a name already exists](#when-a-name-already-exists).
 
@@ -229,7 +232,9 @@ you, so later runs are ordinary two-way syncs.
 
 When you paste, drop or `Copy to…` something whose name already exists in the
 destination folder, Airclone stops and asks. The dialog is headed
-`N of M already exist in the destination` and lists the colliding names. Your choices:
+`N of M already exist in the destination` (`It already exists in the destination` for a
+single one) and lists the colliding names. `Keep both` has the focus, so Enter loses
+nothing. Your choices:
 
 | Button | Result |
 |---|---|
@@ -316,14 +321,18 @@ So:
 - The pause is for this session only. It is not remembered across a restart, on
   purpose: a queue that came back paused after launch would be a trap.
 - Pause has visible effect only when transfers are actually queueing. Out of the
-  box, `Concurrent transfers` is `Unlimited`, so everything dispatches at once and
-  there is rarely anything in the queue to hold.
+  box, `Concurrent transfers` is `Unlimited`, so there is something in the queue to
+  hold only when you send more than 100 files or folders.
 
 ### Limiting how many run at once
 
 Settings → `Transfers` → `Concurrent transfers`: "Run a limited number of transfers
 at once; the rest wait in the queue." The choices are `Unlimited` (the default),
 then `1 at a time` through `8 at a time`.
+
+With `Unlimited`, pasting, dropping and `Copy to…` still send no more than 100 items
+at the same moment; the rest show as waiting and follow as soon as others are done.
+Saved tasks and transfers from the transfer dialog do not wait for those.
 
 This setting requires **Advanced mode**. On a phone the whole `Transfers` group in
 Settings only appears in Advanced mode; on the desktop the group is always there

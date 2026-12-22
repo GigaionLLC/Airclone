@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:airclone/src/rclone/models/job.dart';
 import 'package:airclone/src/state/quit_guard.dart';
 import 'package:airclone/src/ui/quit_dialog.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Job _job(JobStatus status) =>
@@ -46,5 +49,28 @@ void main() {
     expect(line(0, 2), '2 transfers are waiting to start.');
     expect(line(1, 4), '1 transfer is running and 4 are waiting.');
     expect(line(2, 1), '2 transfers are running and 1 is waiting.');
+  });
+
+  testWidgets('says that a file being sent may be left unfinished', (t) async {
+    const warning = 'left at the destination unfinished';
+    Future<void> ask(List<Job> jobs, Matcher warns) async {
+      await t.pumpWidget(const MaterialApp(home: Scaffold()));
+      unawaited(
+        confirmQuitWithTransfers(
+          t.element(find.byType(Scaffold)),
+          QuitCost.of(jobs: jobs, mounts: const []),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(find.textContaining(warning), warns);
+      await t.tap(find.text('Keep running'));
+      await t.pumpAndSettle();
+    }
+
+    await ask([_job(JobStatus.running)], findsOneWidget);
+    await ask([_job(JobStatus.queued)], findsNothing);
+    await ask([
+      const Job(id: 0, type: JobType.command, source: 'ls', dest: ''),
+    ], findsNothing);
   });
 }

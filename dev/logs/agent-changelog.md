@@ -70,6 +70,26 @@ inside a folder shape, on this computer only unless asked. Choices per place, a 
 **Summary:** Only while the Explorer layout shows its row of tabs, and switched while running. Our minimize, maximize and close are above
 every dialog. Setting: Use the Windows title bar. Checked by script on a real window (styles, rectangles, hit tests, maximize, tray, full
 screen); how it looks, Snap Layouts, Narrator and a second monitor at another scale still need a person.
+## [2026-12-22] - Big paste, after review: empty folders, forgotten jobs
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/{jobs_controller,transfer_service}.dart`, `app/lib/src/ui/{app,close_to_tray_dialog}.dart`, tests, `docs/guide/tray.md`
+**Database/API Changes:** None
+**Summary:** The engine makes nothing for a folder with nothing in it and calls that done, and a move to another remote then removed the old one: the
+folder is now made, or the job fails and the old one stays. A job the engine has dropped fails instead of running for ever and holding one of the 100
+slots. Without any numbers from the engine, the files say whether one was left alone. The keep-in-tray question has the unfinished-file warning too.
+
+## [2026-12-22] - Pasting thousands of files does not freeze the window
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/{jobs_controller,transfer_service,quit_guard}.dart`, `app/lib/src/ui/{paste_action,copy_conflict_dialog,quit_dialog}.dart`,
+`app/test/big_paste_test.dart` (new) and the tests of those files, `docs/guide/{transferring,troubleshooting,tray}.md`, `wiki/core/07-state-context.md`,
+`wiki/components/components-index.md`
+**Database/API Changes:** None
+**Summary:** In every layout, a list of more than 100 jobs tells its listeners four times a second instead of at every change, the engine is asked
+about 16 jobs at a time and never twice at once, and it gets 100 plain copies or moves at a time. A file the engine left alone is reported even when
+its numbers are forgotten. A copied folder keeps its empty subfolders where the remote can hold them. Quitting warns about a file that may stay behind
+unfinished; the conflict question reads right for one item and focuses "Keep both".
 
 ## [2026-12-22] - Explorer layout: no rows of files that are gone
 

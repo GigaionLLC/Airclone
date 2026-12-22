@@ -110,9 +110,9 @@ Paths are relative to `app/lib/src/`. Line numbers are the declaration site at t
 
 | Provider | File | Kind → state | Owns / mutated by |
 | :--- | :--- | :--- | :--- |
-| `jobsControllerProvider` | [state/jobs_controller.dart:280](../../app/lib/src/state/jobs_controller.dart) | `NotifierProvider<JobsController, List<Job>>` | The **one 1 Hz job poller** + the transfer concurrency queue. `add`, `enqueue`, `update`, `markDone`, `remove`, `clearFinished`, `clear(statuses)`, `beginRetry` (retry re-runs the same row, per-attempt stats group `Job.statsGroup`), `stop`, `pumpQueue`, `registerCancel`/`unregisterCancel`. |
+| `jobsControllerProvider` | [state/jobs_controller.dart:280](../../app/lib/src/state/jobs_controller.dart) | `NotifierProvider<JobsController, List<Job>>` | The **one 1 Hz job poller** + the transfer concurrency queue. `add`, `enqueue`, `update`, `markDone`, `remove`, `clearFinished`, `clear(statuses)`, `beginRetry` (retry re-runs the same row, per-attempt stats group `Job.statsGroup`), `stop`, `pumpQueue`, `registerCancel`/`unregisterCancel`. Above 100 jobs listeners are told at most every 250 ms (`ref.read` is always current, `prev` is what they were told last), so a paste of thousands does not rebuild everything per file. |
 | `queuePausedProvider` | [state/jobs_controller.dart:298](../../app/lib/src/state/jobs_controller.dart) | `NotifierProvider<QueuePaused, bool>` | Session only — deliberately **not** persisted (a paused queue surviving a restart is a trap). `toggle()`. |
-| `transferConcurrencyProvider` | [state/jobs_controller.dart:336](../../app/lib/src/state/jobs_controller.dart) | `NotifierProvider<TransferConcurrency, int>` | `0` = unlimited. Persisted; `set()` re-pumps the queue. |
+| `transferConcurrencyProvider` | [state/jobs_controller.dart:336](../../app/lib/src/state/jobs_controller.dart) | `NotifierProvider<TransferConcurrency, int>` | `0` = unlimited, though plain copies and moves (`enqueue(many: true)`) stay at `JobsController.atOnce` = 100 at the engine, which forgets the stats of all but its last 1000 groups. Persisted; `set()` re-pumps the queue. |
 | `statsProvider` | [state/stats_controller.dart:83](../../app/lib/src/state/stats_controller.dart) | `NotifierProvider<StatsController, CoreStats>` | 1 Hz `core/stats`; keeps the last good snapshot on any failure. |
 | `transferServiceProvider` | [state/transfer_service.dart:220](../../app/lib/src/state/transfer_service.dart) | `Provider<TransferService>` | Dispatches transfers with `_async: true` and `_group: 'airclone/<local jobId>'`. |
 | `recentTransfersProvider` | [state/recent_activity_controller.dart:10](../../app/lib/src/state/recent_activity_controller.dart) | `FutureProvider.autoDispose<List<TransferredItem>>` | `core/transferred`. The **only** autoDispose provider; the panel refreshes by invalidating it. |
@@ -401,7 +401,7 @@ Six app-lifetime timers exist. Every one is created in `build()` and cancelled i
 
 | Provider | Interval | Work |
 | :--- | :--- | :--- |
-| `jobsControllerProvider` | 1 s | `core/stats` (per job group) + `job/status` for every running job |
+| `jobsControllerProvider` | 1 s | `job/status` + `core/stats` (per job group) for every running job, 16 at a time and never two rounds at once; sooner than 1 s while small files end and others wait |
 | `statsProvider` | 1 s | global `core/stats` |
 | `mountControllerProvider` | 2 s | `mount/listmounts` |
 | `serveControllerProvider` | 2 s | `serve/list` |
