@@ -1,0 +1,290 @@
+/// What a command is, and what it acts on. The commands themselves are in
+/// `app_commands.dart`.
+library;
+
+import 'dart:async';
+
+import 'package:airclone_rc/airclone_rc.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../rclone/models/remote.dart';
+import '../../state/advanced_mode.dart';
+import '../../state/bookmarks_controller.dart';
+import '../../state/browser_controller.dart';
+import '../../state/clipboard_controller.dart';
+import '../../state/pane_layout.dart';
+import '../../state/remote_features.dart';
+import '../../state/shell_layout.dart';
+import '../../state/sync_source.dart';
+import '../../state/thumbnail_prefs.dart';
+import '../../state/window_tabs.dart';
+import '../inspector_panel.dart' show inspectorVisibleProvider;
+import '../pane_drag.dart' show joinPath;
+import 'entry_target.dart';
+
+enum PlaceKind { favorite, location, disk, cloud }
+
+/// A row of the navigation pane or a tile of This PC.
+@immutable
+class CommandPlace {
+  const CommandPlace(this.kind, this.remote, {this.path = ''});
+  final PlaceKind kind;
+  final Remote remote;
+  final String path;
+}
+
+typedef FolderRef = ({Remote remote, String path});
+
+/// What a command acts on, read once when it is made: the entries that are
+/// selected in [pane] or were [clicked], or a [place] or tab that was
+/// right-clicked, or (with [background]) the open folder itself.
+///
+/// Make a new one for every menu, button press and key. [context] must outlive
+/// the menu, because dialogs open after it is gone. A widget that draws commands
+/// calls [watchCommands] so that it is rebuilt when they change.
+class CommandScope {
+  CommandScope(
+    this.context,
+    this.ref, {
+    int? pane,
+    this.clicked,
+    this.place,
+    int? tabId,
+    this.background = false,
+  }) : pane = pane ?? ref.read(activePaneProvider),
+       _tabId = tabId;
+
+  final BuildContext context;
+  final WidgetRef ref;
+
+  /// 0 left, 1 right; the active one unless given.
+  final int pane;
+
+  /// The entry under the pointer. When it is part of the selection the command
+  /// acts on the whole selection, otherwise on this entry alone.
+  final EntryLoc? clicked;
+  final CommandPlace? place;
+  final bool background;
+  final int? _tabId;
+
+  late final BrowserState state = ref.read(paneProvider(pane));
+  late final BrowserState other = ref.read(paneProvider(otherPane));
+  BrowserController get controller => ref.read(paneProvider(pane).notifier);
+
+  int get otherPane => pane == 0 ? 1 : 0;
+  bool get otherIsLeft => pane == 1;
+  late final bool split = !ref.read(singlePaneProvider);
+
+  Remote? get remote => state.remote;
+  late final bool advanced = ref.read(advancedModeProvider);
+
+  late final EntryLoc? _hit = () {
+    final path = state.search.selectedPath;
+    if (!state.search.inSubfolders || path == null) return null;
+    final hit = state.search.hits.where((h) => h.absPath == path).firstOrNull;
+    return hit == null ? null : searchHitLoc(ref, pane, hit);
+  }();
+
+  /// The entries acted on, by the folder they live in.
+  late final List<EntryGroup> groups = () {
+    if (place != null || background || remote == null) {
+      return const <EntryGroup>[];
+    }
+    if (clicked case final loc?) return targetGroups(state, loc);
+    if (state.search.inSubfolders) {
+      return [
+        if (_hit case final hit?) EntryGroup(hit.parentPath, [hit.file]),
+      ];
+    }
+    return selectionGroups(state);
+  }();
+
+  late final List<RcloneFile> files = [for (final g in groups) ...g.files];
+
+  /// The entry acted on, when it is exactly one.
+  late final EntryLoc? one = () {
+    if (files.length != 1) return null;
+    final folder = groups.single.parentPath;
+    for (final loc in [clicked, _hit]) {
+      if (loc?.parentPath == folder && loc?.file == files.single) return loc;
+    }
+    final siblings = state.childrenOf(folder) ?? const <RcloneFile>[];
+    return EntryLoc(
+      parentPath: folder,
+      file: files.single,
+      siblings: siblings,
+      visibleSiblings: state.viewMode == ViewMode.tree
+          ? siblings
+          : state.visibleEntries,
+    );
+  }();
+
+  /// [one], when it is a file.
+  EntryLoc? get oneFile => one?.file.isDir ?? true ? null : one;
+
+  /// The folders among what is acted on.
+  late final List<FolderRef> folders = [
+    if (place case final p?) (remote: p.remote, path: p.path),
+    for (final g in groups)
+      for (final f in g.files)
+        if (f.isDir) (remote: remote!, path: joinPath(g.parentPath, f.name)),
+  ];
+
+  /// The one folder meant: the place or folder clicked, or else the open one.
+  /// Null when files or several things are selected.
+  late final FolderRef? folder = place == null && groups.isEmpty
+      ? (remote == null ? null : (remote: remote!, path: state.path))
+      : (folders.length == 1 && files.length < 2 ? folders.single : null);
+
+  /// What [r] can do, by rclone's names, or null while that is not known. The
+  /// first time asks the remote, without waiting for the answer.
+  Map<String, bool>? featuresOf(Remote r) {
+    final known = ref.read(remoteFeaturesProvider(r.fs)).valueOrNull;
+    return known == null || known.isEmpty ? null : known;
+  }
+
+  /// Whether a move to [to] stays on the server: nothing is downloaded or
+  /// uploaded.
+  bool movesOnServer(Remote to) =>
+      remote == to && featuresOf(to)?['Move'] == true;
+
+  late final WindowTabsState tabs = ref.read(windowTabsProvider);
+
+  /// Position of the tab meant: the one clicked, or else the one in front.
+  late final int tabIndex = () {
+    if (!tabs.enabled) return state.activeTab;
+    final at = tabs.tabs.indexWhere((t) => t.id == _tabId);
+    return at < 0 ? tabs.current : at;
+  }();
+  int get tabId => tabs.tabs[tabIndex].id;
+}
+
+/// Rebuild the calling widget when anything the commands look at changes.
+void watchCommands(WidgetRef ref) {
+  for (final pane in const [0, 1]) {
+    final remote = ref.watch(paneProvider(pane)).remote;
+    if (remote != null) ref.watch(remoteFeaturesProvider(remote.fs));
+  }
+  ref
+    ..watch(activePaneProvider)
+    ..watch(singlePaneProvider)
+    ..watch(windowTabsProvider)
+    ..watch(clipboardControllerProvider)
+    ..watch(syncSourceProvider)
+    ..watch(bookmarksProvider)
+    ..watch(advancedModeProvider)
+    ..watch(thumbnailsDisabledProvider)
+    ..watch(inspectorVisibleProvider)
+    ..watch(sidebarVisibleProvider)
+    ..watch(jobsDockExpandedProvider);
+}
+
+/// How a menu row shows that it is on: a tick, or a dot for one of several.
+enum CommandMark { check, radio }
+
+String? _never(CommandScope _) => null;
+bool _always(CommandScope _) => true;
+
+/// One thing the user can do. The command bar, its "See more" menu, every
+/// right-click menu and the keyboard read the same objects.
+class AppCommand {
+  const AppCommand({
+    required this.id,
+    required this.label,
+    this.icon,
+    this.keys = const [],
+    this.applies = _always,
+    this.blocked = _never,
+    this.children,
+    this.pointsLeft,
+    this.mark,
+    this.isOn,
+    this.whileTyping = false,
+    this.danger = false,
+    this.short,
+    this.detail,
+    this.run,
+  }) : assert((run == null) != (children == null));
+
+  final String id;
+  final String Function(CommandScope s) label;
+
+  /// A word to use on a button when the whole [label] does not fit.
+  final String? short;
+
+  /// More to say in the tooltip, such as a full path.
+  final String? Function(CommandScope s)? detail;
+  final IconData Function(CommandScope s)? icon;
+
+  /// The keys that run it; menus show the first.
+  final List<SingleActivator> keys;
+
+  /// Whether it makes sense here at all, or this build can do it; hidden when
+  /// not.
+  final bool Function(CommandScope s) applies;
+
+  /// Why it cannot run right now; shown disabled with this reason.
+  final String? Function(CommandScope s) blocked;
+
+  /// A command with children opens a menu of these groups instead of running.
+  final List<List<AppCommand>> Function(CommandScope s)? children;
+
+  /// For a command that sends across: whether that is to the left.
+  final bool Function(CommandScope s)? pointsLeft;
+  final CommandMark? mark;
+  final bool Function(CommandScope s)? isOn;
+
+  /// Whether its keys also work while the search or address box has focus.
+  final bool whileTyping;
+
+  /// Deletes, or can delete.
+  final bool danger;
+  final FutureOr<void> Function(CommandScope s)? run;
+
+  /// The first of [keys] in words, such as `Ctrl+Shift+N`.
+  String? get shortcut {
+    if (keys.isEmpty) return null;
+    final k = keys.first;
+    return [
+      if (k.control) 'Ctrl',
+      if (k.alt) 'Alt',
+      if (k.shift) 'Shift',
+      _keyNames[k.trigger] ?? k.trigger.keyLabel,
+    ].join('+');
+  }
+
+  /// Runs it, unless it does not apply or is blocked.
+  FutureOr<void> call(CommandScope s) {
+    if (applies(s) && blocked(s) == null) return run?.call(s);
+  }
+
+  @override
+  String toString() => 'AppCommand($id)';
+}
+
+final _keyNames = {
+  LogicalKeyboardKey.delete: 'Del',
+  LogicalKeyboardKey.arrowLeft: 'Left',
+  LogicalKeyboardKey.arrowRight: 'Right',
+  LogicalKeyboardKey.arrowUp: 'Up',
+};
+
+/// [groups] as a menu shows them: what does not apply is left out, and so is a
+/// group with nothing left in it. Draw a separator between the groups.
+List<List<AppCommand>> menuGroups(
+  CommandScope s,
+  List<List<AppCommand>> groups,
+) => [
+  for (final group in groups)
+    if ([
+          for (final c in group)
+            if (c.applies(s)) c,
+        ]
+        case final shown when shown.isNotEmpty)
+      shown,
+];
+
+/// Counts requests to open the command palette, which the screen itself does.
+final paletteRequestProvider = StateProvider<int>((_) => 0);

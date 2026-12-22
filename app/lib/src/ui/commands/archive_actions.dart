@@ -21,7 +21,6 @@ Future<void> compressGroup(
   WidgetRef ref,
   BrowserState state,
   EntryGroup group,
-  EntryLoc loc,
 ) async {
   final remote = state.remote!;
   final targets = group.files;

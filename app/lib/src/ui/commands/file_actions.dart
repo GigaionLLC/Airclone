@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../rclone/models/job.dart';
 import '../../rclone/models/remote.dart';
+import '../../state/bookmarks_controller.dart';
 import '../../state/browser_controller.dart';
 import '../../state/clipboard_controller.dart';
 import '../../state/download_settings.dart';
@@ -21,6 +22,7 @@ import '../../state/transfer_service.dart';
 import '../bisync_confirm.dart';
 import '../browser_transfer_actions.dart';
 import '../checksum_dialog.dart';
+import '../dedupe_dialog.dart';
 import '../delete_action.dart';
 import '../destination_picker.dart';
 import '../file_op_dialogs.dart';
@@ -326,23 +328,23 @@ void stageSelection(
   );
 }
 
-/// "Copy / Move to other pane": the selection, one conflict-checked transfer
-/// per source folder, into the other pane's folder.
+/// "Copy / Move to other pane": the selection, or [groups], one
+/// conflict-checked transfer per source folder, into the other pane's folder.
 Future<void> transferSelectionToOther(
   BuildContext context,
   WidgetRef ref,
   int index,
-  JobType type,
-) async {
+  JobType type, {
+  List<EntryGroup>? groups,
+}) async {
   final from = ref.read(paneProvider(index));
   final to = ref.read(paneProvider(index == 0 ? 1 : 0));
   if (from.remote == null || to.remote == null) return;
-  final groups = selectionGroups(from);
   final ran = await transferGroups(
     context,
     ref,
     srcRemote: from.remote!,
-    groups: groups,
+    groups: groups ?? selectionGroups(from),
     destRemote: to.remote!,
     destPath: to.path,
     type: type,
@@ -355,57 +357,66 @@ Future<void> transferSelectionToOther(
   if (ran) ref.read(paneProvider(index).notifier).clearSelection();
 }
 
-/// "Copy to…" / "Move to…" both go through [transferNamesIntoFolder] — the
-/// same path paste and drag-drop use — so a name that already exists at the
-/// destination prompts (Skip / Replace / Keep both) instead of being
-/// overwritten without a word. It also inherits the fail-closed behaviour: a
-/// destination we cannot list transfers nothing rather than assuming empty.
+/// Copy or move [groups] into [destPath], the way "Copy to…" and "Move to…" do:
+/// through [transferNamesIntoFolder], the same path paste and drag-drop use, so
+/// a name that already exists at the destination prompts (Skip / Replace / Keep
+/// both) instead of being overwritten without a word. It also inherits the
+/// fail-closed behaviour: a destination we cannot list transfers nothing rather
+/// than assuming empty.
 ///
-/// `knownNames: null` on purpose — the picker can land anywhere, so the
-/// destination listing has to be fetched rather than reused from a pane.
-Future<void> copyToPicker(
+/// `knownNames` is left out on purpose: the destination can be anywhere, so its
+/// listing has to be fetched rather than reused from a pane.
+Future<void> sendGroupsTo(
   BuildContext context,
   WidgetRef ref,
-  Remote remote,
-  List<EntryGroup> groups,
-) async {
-  final dst = await showDestinationPicker(context, title: 'Copy to…');
-  if (dst == null || !context.mounted) return;
-  await transferGroups(
-    context,
-    ref,
-    srcRemote: remote,
-    groups: groups,
-    destRemote: dst.remote,
-    destPath: dst.path,
-    type: JobType.copy,
-  );
-}
-
-Future<void> moveToPicker(
-  BuildContext context,
-  WidgetRef ref,
-  int index,
-  Remote remote,
-  List<EntryGroup> groups,
-) async {
-  final dst = await showDestinationPicker(context, title: 'Move to…');
-  if (dst == null || !context.mounted) return;
-  // The source folder loses the entry on a move, so it has to re-list — and
-  // only after the transfer is actually dispatched. In the tree that is the
-  // row's own folder, not necessarily the root the helper would refresh.
+  int index, {
+  required Remote srcRemote,
+  required List<EntryGroup> groups,
+  required Remote destRemote,
+  required String destPath,
+  required bool move,
+}) async {
   final ran = await transferGroups(
     context,
     ref,
-    srcRemote: remote,
+    srcRemote: srcRemote,
+    groups: groups,
+    destRemote: destRemote,
+    destPath: destPath,
+    type: move ? JobType.move : JobType.copy,
+  );
+  // The source folder loses the entry on a move, so it has to re-list - and
+  // only after the transfer is actually dispatched. In the tree that is the
+  // row's own folder, not necessarily the root the helper would refresh.
+  if (ran && move) {
+    await reloadFolders(ref, index, groups.map((g) => g.parentPath));
+  }
+}
+
+/// "Copy to…" and "Move to…": ask where, then [sendGroupsTo] there.
+Future<void> sendGroupsToPicked(
+  BuildContext context,
+  WidgetRef ref,
+  int index, {
+  required Remote srcRemote,
+  required List<EntryGroup> groups,
+  required bool move,
+}) async {
+  final dst = await showDestinationPicker(
+    context,
+    title: move ? 'Move to…' : 'Copy to…',
+  );
+  if (dst == null || !context.mounted) return;
+  await sendGroupsTo(
+    context,
+    ref,
+    index,
+    srcRemote: srcRemote,
     groups: groups,
     destRemote: dst.remote,
     destPath: dst.path,
-    type: JobType.move,
+    move: move,
   );
-  if (ran) {
-    await reloadFolders(ref, index, groups.map((g) => g.parentPath));
-  }
 }
 
 /// Download [groups]: into this browser on the web, else into the download
@@ -781,4 +792,40 @@ double nearestIconSize(double size) {
     if ((s - size).abs() < (best - size).abs()) best = s;
   }
   return best;
+}
+
+/// Look for files with the same content in pane [index]'s folder, and let the
+/// user delete the spare copies.
+void findDuplicates(BuildContext context, WidgetRef ref, int index) {
+  final st = ref.read(paneProvider(index));
+  final remote = st.remote;
+  final client = ref.read(engineControllerProvider).client;
+  if (remote == null || client == null) return;
+  showDedupeDialog(
+    context,
+    client: client,
+    remote: remote,
+    fs: remote.fs,
+    label: st.path.isEmpty ? remote.name : '${remote.name}/${st.path}',
+    basePath: st.path,
+    onChanged: () => ref.read(paneProvider(index).notifier).refresh(),
+  );
+}
+
+/// Pin [path] on [remote] to Favorites, or take it off.
+void toggleFavorite(WidgetRef ref, Remote remote, String path) {
+  final favorites = ref.read(bookmarksProvider.notifier);
+  if (favorites.isPinned(remote.fs, path)) {
+    favorites.remove(remote.fs, path);
+    return;
+  }
+  favorites.add(
+    Bookmark(
+      name: remote.name,
+      type: remote.type,
+      fs: remote.fs,
+      path: path,
+      isLocal: remote.isLocal,
+    ),
+  );
 }

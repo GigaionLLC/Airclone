@@ -945,15 +945,29 @@ class BrowserPane extends ConsumerWidget {
         }
       case FileMenuAction.copyTo:
         if (context.mounted) {
-          await copyToPicker(context, ref, state.remote!, [
-            EntryGroup(loc.parentPath, [loc.file]),
-          ]);
+          await sendGroupsToPicked(
+            context,
+            ref,
+            index,
+            srcRemote: state.remote!,
+            groups: [
+              EntryGroup(loc.parentPath, [loc.file]),
+            ],
+            move: false,
+          );
         }
       case FileMenuAction.moveTo:
         if (context.mounted) {
-          await moveToPicker(context, ref, index, state.remote!, [
-            EntryGroup(loc.parentPath, [loc.file]),
-          ]);
+          await sendGroupsToPicked(
+            context,
+            ref,
+            index,
+            srcRemote: state.remote!,
+            groups: [
+              EntryGroup(loc.parentPath, [loc.file]),
+            ],
+            move: true,
+          );
         }
       case FileMenuAction.openInOtherPane:
         await openInOtherPane(
@@ -970,13 +984,7 @@ class BrowserPane extends ConsumerWidget {
         if (context.mounted) await publicLinkFor(context, ref, state, loc);
       case FileMenuAction.compress:
         if (context.mounted) {
-          await compressGroup(
-            context,
-            ref,
-            state,
-            clickedGroup(groups, loc),
-            loc,
-          );
+          await compressGroup(context, ref, state, clickedGroup(groups, loc));
         }
       case FileMenuAction.extractHere:
         if (context.mounted) {
