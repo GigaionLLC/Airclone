@@ -1,0 +1,784 @@
+/// What can be done with files and folders. The one implementation behind the
+/// pane's toolbar and menus and the command list (`app_commands.dart`).
+library;
+
+import 'package:airclone_rc/airclone_rc.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../rclone/models/job.dart';
+import '../../rclone/models/remote.dart';
+import '../../state/browser_controller.dart';
+import '../../state/clipboard_controller.dart';
+import '../../state/download_settings.dart';
+import '../../state/engine_controller.dart';
+import '../../state/file_ops.dart';
+import '../../state/host_platform.dart';
+import '../../state/os_integration.dart';
+import '../../state/sync_source.dart';
+import '../../state/transfer_options.dart';
+import '../../state/transfer_service.dart';
+import '../bisync_confirm.dart';
+import '../browser_transfer_actions.dart';
+import '../checksum_dialog.dart';
+import '../delete_action.dart';
+import '../destination_picker.dart';
+import '../file_op_dialogs.dart';
+import '../op_failure.dart';
+import '../pane_drag.dart';
+import '../paste_action.dart';
+import '../public_link_dialog.dart';
+import '../quick_look.dart';
+import '../transfer_options_dialog.dart';
+import 'entry_target.dart';
+
+/// Quick Look [loc], navigable across the folder it lives in.
+///
+/// [ref] and [index] are here only so a delete made INSIDE the overlay re-lists
+/// the pane behind it. Without that the file stays on screen until something
+/// else happens to refresh, which reads as the delete having failed.
+Future<void> previewEntry(
+  BuildContext context,
+  BrowserState state,
+  EntryLoc loc, {
+  required WidgetRef ref,
+  required int index,
+}) {
+  final remote = state.remote;
+  if (remote == null) return Future<void>.value();
+  // Taken now: a delete can finish after the pane, its `ref` or the overlay
+  // are gone, or with another tab in front.
+  final ctrl = ref.read(paneProvider(index).notifier);
+  final tab = ctrl.currentTab;
+  return showQuickLook(
+    context,
+    remote,
+    loc.parentPath,
+    loc.visibleSiblings,
+    loc.visibleSiblings.indexOf(loc.file),
+    // The unfiltered listing, for the subtitle files beside a video.
+    allSiblings: loc.siblings,
+    onChanged: () => ctrl.reloadFolders([loc.parentPath], tab: tab),
+  );
+}
+
+/// Leave the results for [loc]'s folder with [loc] selected and on screen —
+/// what the old Search dialog did when a result was clicked.
+Future<void> showInFolder(
+  BuildContext context,
+  WidgetRef ref,
+  int index,
+  EntryLoc loc, {
+  required double rowHeight,
+}) async {
+  final i = await ref
+      .read(paneProvider(index).notifier)
+      .showEntry(loc.parentPath, loc.file.name);
+  if (i < 0) return;
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!context.mounted) return;
+    final sc = ref.read(paneScrollProvider(index));
+    if (!sc.hasClients) return;
+    sc.jumpTo((i * rowHeight).clamp(0.0, sc.position.maxScrollExtent));
+  });
+}
+
+/// Re-list the folders an operation touched, in the pane's current tab.
+Future<void> reloadFolders(
+  WidgetRef ref,
+  int index,
+  Iterable<String> folders,
+) => ref.read(paneProvider(index).notifier).reloadFolders(folders);
+
+/// Move/copy [groups] into [destPath] through the conflict preflight, once
+/// per source folder — the same shape `uploadLocal` uses for an OS drop
+/// from several folders, and the honest one: each group is a different
+/// source, so each gets its own "N of M already exist" answer.
+///
+/// With more than one group the destination is listed ONCE up front (fail
+/// closed, like the helper) and the names each group dispatches are added to
+/// that set before the next group is checked: the transfers run async, so a
+/// re-list between groups could miss a file the previous group is still
+/// writing — and a same-named file from the second folder would then land on
+/// it without a word. Returns true when anything actually ran.
+Future<bool> transferGroups(
+  BuildContext context,
+  WidgetRef ref, {
+  required Remote srcRemote,
+  required List<EntryGroup> groups,
+  required Remote destRemote,
+  required String destPath,
+  required JobType type,
+  Iterable<String>? knownNames,
+}) async {
+  if (groups.isEmpty) return false;
+  if (groups.length == 1) {
+    return transferNamesIntoFolder(
+      context,
+      ref,
+      srcRemote: srcRemote,
+      srcParentPath: groups.single.parentPath,
+      names: groups.single.names,
+      destRemote: destRemote,
+      destPath: destPath,
+      type: type,
+      knownNames: knownNames,
+    );
+  }
+  final Set<String> known;
+  if (knownNames != null) {
+    known = knownNames.toSet();
+  } else {
+    final client = ref.read(engineControllerProvider).client;
+    if (client == null) return false;
+    Set<String>? read;
+    try {
+      // listOrNull, not list: an answer with NO listing in it is not an empty
+      // folder, and this set is what decides whether a file gets overwritten.
+      final entries = await RcApi(
+        client,
+      ).operations.listOrNull(destRemote.listFs, destPath, opt: Remote.listOpt);
+      if (entries != null) read = {for (final f in entries) f.name};
+    } catch (_) {
+      // Fall through to the same fail-closed path as an empty answer.
+    }
+    if (read == null) {
+      if (!context.mounted) return false;
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        const SnackBar(
+          content: Text(
+            "Couldn't check the destination folder, so nothing was "
+            'copied — check the connection and try again.',
+          ),
+        ),
+      );
+      return false;
+    }
+    known = read;
+  }
+  var ran = false;
+  for (final g in groups) {
+    if (!context.mounted) return ran;
+    final r = await transferNamesIntoFolder(
+      context,
+      ref,
+      srcRemote: srcRemote,
+      srcParentPath: g.parentPath,
+      names: g.names,
+      destRemote: destRemote,
+      destPath: destPath,
+      type: type,
+      knownNames: known,
+    );
+    if (r) {
+      ran = true;
+      known.addAll(g.names);
+    }
+  }
+  return ran;
+}
+
+/// Stage [groups] on the clipboard for a later paste. The clipboard holds ONE
+/// source folder (its names are joined to one parent on paste), so a
+/// selection spanning folders stages the group the user clicked in and says
+/// what was left out — rather than silently pairing the other names with the
+/// wrong parent.
+void stageGroups(
+  BuildContext context,
+  WidgetRef ref,
+  Remote remote,
+  List<EntryGroup> groups,
+  EntryLoc? clicked, {
+  required bool cut,
+}) {
+  if (groups.isEmpty) return;
+  final g = clicked == null
+      ? groups.first
+      : groups.firstWhere(
+          (g) => g.parentPath == clicked.parentPath,
+          orElse: () => groups.first,
+        );
+  final clip = ref.read(clipboardControllerProvider.notifier);
+  cut
+      ? clip.cut(remote, g.parentPath, g.files)
+      : clip.copy(remote, g.parentPath, g.files);
+  if (groups.length > 1) {
+    final left =
+        groups.fold<int>(0, (n, x) => n + x.files.length) - g.files.length;
+    final where = g.parentPath.isEmpty ? remote.name : g.parentPath;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(
+        content: Text(
+          '${cut ? 'Cut' : 'Copied'} ${g.files.length} from $where — the '
+          'clipboard holds one folder at a time, so $left selected elsewhere '
+          'were left out.',
+        ),
+      ),
+    );
+  }
+}
+
+/// Delete every entry in [groups] after one confirm, each from its own folder,
+/// then re-list the folders touched.
+Future<void> deleteGroups(
+  BuildContext context,
+  WidgetRef ref,
+  int index,
+  Remote remote,
+  List<EntryGroup> groups, {
+  required FolderListing listing,
+}) async {
+  // Taken now: before a long delete ends the pane may be closed, and its `ref`
+  // with it, or another tab may be in front.
+  final ctrl = ref.read(paneProvider(index).notifier);
+  final tab = ctrl.currentTab;
+  final result = await confirmAndDelete(context, ref, remote, [
+    for (final g in groups)
+      for (final f in g.files) (parentPath: g.parentPath, file: f),
+  ], listing: listing);
+  if (!result.ran) return;
+  await ctrl.reloadFolders(groups.map((g) => g.parentPath), tab: tab);
+}
+
+/// Rename [loc] in place, then re-list its folder.
+Future<void> renameEntry(
+  BuildContext context,
+  WidgetRef ref,
+  int index,
+  Remote remote,
+  EntryLoc loc,
+) async {
+  final f = loc.file;
+  // Taken now: another tab may be in front before the remote has answered.
+  final ctrl = ref.read(paneProvider(index).notifier);
+  final tab = ctrl.currentTab;
+  final name = await showRenameDialog(
+    context,
+    f.name,
+    taken: {
+      for (final e in loc.siblings)
+        if (e.name != f.name) e.name,
+    },
+  );
+  if (name == null || name == f.name || !context.mounted) return;
+  await runOrReport(
+    context,
+    "Couldn't rename ${f.name}",
+    () => ref.read(fileOpsProvider).rename(remote, loc.path, name),
+  );
+  // Also after a failure: what was in the way may not be on screen yet.
+  await ctrl.reloadFolders([loc.parentPath], tab: tab);
+}
+
+Future<void> deleteSelection(
+  BuildContext context,
+  WidgetRef ref,
+  int index,
+) async {
+  final state = ref.read(paneProvider(index));
+  if (state.remote == null) return;
+  await deleteGroups(
+    context,
+    ref,
+    index,
+    state.remote!,
+    selectionGroups(state),
+    listing: state.childrenOf,
+  );
+}
+
+/// F2 / the Rename button: exactly one selected entry, wherever it lives.
+Future<void> renameSelection(
+  BuildContext context,
+  WidgetRef ref,
+  int index,
+) async {
+  final state = ref.read(paneProvider(index));
+  if (state.remote == null) return;
+  final groups = selectionGroups(state);
+  final files = [for (final g in groups) ...g.files];
+  if (files.length != 1) return;
+  final g = groups.single;
+  final loc = EntryLoc(
+    parentPath: g.parentPath,
+    file: files.single,
+    siblings: state.childrenOf(g.parentPath) ?? const [],
+    visibleSiblings: const [],
+  );
+  await renameEntry(context, ref, index, state.remote!, loc);
+}
+
+void stageSelection(
+  BuildContext context,
+  WidgetRef ref,
+  int index, {
+  required bool cut,
+}) {
+  final state = ref.read(paneProvider(index));
+  if (state.remote == null) return;
+  stageGroups(
+    context,
+    ref,
+    state.remote!,
+    selectionGroups(state),
+    null,
+    cut: cut,
+  );
+}
+
+/// "Copy / Move to other pane": the selection, one conflict-checked transfer
+/// per source folder, into the other pane's folder.
+Future<void> transferSelectionToOther(
+  BuildContext context,
+  WidgetRef ref,
+  int index,
+  JobType type,
+) async {
+  final from = ref.read(paneProvider(index));
+  final to = ref.read(paneProvider(index == 0 ? 1 : 0));
+  if (from.remote == null || to.remote == null) return;
+  final groups = selectionGroups(from);
+  final ran = await transferGroups(
+    context,
+    ref,
+    srcRemote: from.remote!,
+    groups: groups,
+    destRemote: to.remote!,
+    destPath: to.path,
+    type: type,
+    // The other pane's listing is already loaded - collision-check for free.
+    knownNames: to.knownNames,
+  );
+  // Only on a real dispatch: a cancelled conflict prompt should leave the
+  // selection alone so the user can retry without re-selecting. The panes
+  // re-list through the jobs-done auto-refresh, as before.
+  if (ran) ref.read(paneProvider(index).notifier).clearSelection();
+}
+
+/// "Copy to…" / "Move to…" both go through [transferNamesIntoFolder] — the
+/// same path paste and drag-drop use — so a name that already exists at the
+/// destination prompts (Skip / Replace / Keep both) instead of being
+/// overwritten without a word. It also inherits the fail-closed behaviour: a
+/// destination we cannot list transfers nothing rather than assuming empty.
+///
+/// `knownNames: null` on purpose — the picker can land anywhere, so the
+/// destination listing has to be fetched rather than reused from a pane.
+Future<void> copyToPicker(
+  BuildContext context,
+  WidgetRef ref,
+  Remote remote,
+  List<EntryGroup> groups,
+) async {
+  final dst = await showDestinationPicker(context, title: 'Copy to…');
+  if (dst == null || !context.mounted) return;
+  await transferGroups(
+    context,
+    ref,
+    srcRemote: remote,
+    groups: groups,
+    destRemote: dst.remote,
+    destPath: dst.path,
+    type: JobType.copy,
+  );
+}
+
+Future<void> moveToPicker(
+  BuildContext context,
+  WidgetRef ref,
+  int index,
+  Remote remote,
+  List<EntryGroup> groups,
+) async {
+  final dst = await showDestinationPicker(context, title: 'Move to…');
+  if (dst == null || !context.mounted) return;
+  // The source folder loses the entry on a move, so it has to re-list — and
+  // only after the transfer is actually dispatched. In the tree that is the
+  // row's own folder, not necessarily the root the helper would refresh.
+  final ran = await transferGroups(
+    context,
+    ref,
+    srcRemote: remote,
+    groups: groups,
+    destRemote: dst.remote,
+    destPath: dst.path,
+    type: JobType.move,
+  );
+  if (ran) {
+    await reloadFolders(ref, index, groups.map((g) => g.parentPath));
+  }
+}
+
+/// Download [groups]: into this browser on the web, else into the download
+/// folder.
+Future<void> downloadGroups(
+  BuildContext context,
+  WidgetRef ref,
+  BrowserState state,
+  List<EntryGroup> groups,
+) async {
+  if (state.remote == null || groups.isEmpty) return;
+  // In a browser there is no folder to download INTO — the browser's own
+  // download handling is the destination, and it is the only one the page is
+  // allowed to reach. So "Download" means "send it to this browser" here,
+  // rather than "copy it to a folder on the host", which is what it means
+  // everywhere else and would be a surprising thing to do remotely.
+  if (HostPlatform.isWeb) {
+    await downloadToBrowser(context, ref, state.remote!, groups);
+    return;
+  }
+  final dir = await resolveDownloadDir(ref); // prompts / uses saved default
+  if (dir == null || !context.mounted) return; // cancelled
+  final local = Remote(
+    name: 'Download',
+    type: 'local',
+    fs: '$dir/',
+    isLocal: true,
+  );
+  // Through the conflict-aware helper, not straight at the service: rclone
+  // overwrites by default, so downloading a file you already have used to
+  // destroy the local copy without asking. destPath is empty because the
+  // local Remote's fs already points AT the chosen download folder.
+  await transferGroups(
+    context,
+    ref,
+    srcRemote: state.remote!,
+    groups: groups,
+    destRemote: local,
+    destPath: '',
+    type: JobType.copy,
+  );
+}
+
+/// Paste the clipboard into [dstPath] on the remote pane [index] shows.
+Future<void> pasteInto(
+  BuildContext context,
+  WidgetRef ref,
+  int index,
+  BrowserState state,
+  Remote dstRemote,
+  String dstPath,
+) async {
+  // Pasting into a folder whose listing is loaded and up to date (the pane's
+  // folder, or an expanded tree folder) reuses it to detect collisions;
+  // anything else is listed by the helper. The pasted-into folder is
+  // re-listed afterwards — in the tree that is the one folder, not the whole
+  // forest.
+  final known = state.knownNamesIn(dstPath);
+  final clip = ref.read(clipboardControllerProvider);
+  if (clip.isEmpty || clip.remote == null) return;
+  final ran = await transferNamesIntoFolder(
+    context,
+    ref,
+    srcRemote: clip.remote!,
+    srcParentPath: clip.parentPath,
+    names: clip.files.map((f) => f.name).toList(),
+    destRemote: dstRemote,
+    destPath: dstPath,
+    type: clip.isCut ? JobType.move : JobType.copy,
+    knownNames: known,
+  );
+  if (!ran) return;
+  final touched = [dstPath];
+  if (clip.isCut) {
+    ref.read(clipboardControllerProvider.notifier).clear();
+    // A cut from this pane's remote emptied its source folder too.
+    if (clip.remote == state.remote) touched.add(clip.parentPath);
+  }
+  await reloadFolders(ref, index, touched);
+}
+
+/// Open [path] on [remote] in the pane beside [index] and make it active.
+Future<void> openInOtherPane(
+  WidgetRef ref,
+  int index,
+  Remote remote,
+  String path,
+) async {
+  final other = index == 0 ? 1 : 0;
+  final otherCtrl = ref.read(paneProvider(other).notifier);
+  await otherCtrl.open(remote, path: path);
+  ref.read(activePaneProvider.notifier).state = other;
+}
+
+Future<void> publicLinkFor(
+  BuildContext context,
+  WidgetRef ref,
+  BrowserState state,
+  EntryLoc loc,
+) async {
+  final client = ref.read(engineControllerProvider).client;
+  if (client == null || state.remote == null) return;
+  await showPublicLinkDialog(
+    context,
+    client,
+    fs: state.remote!.fs,
+    remote: loc.path,
+    name: loc.file.name,
+  );
+}
+
+Future<void> checksumsOf(
+  BuildContext context,
+  WidgetRef ref,
+  BrowserState state,
+  EntryLoc loc,
+) async {
+  final client = ref.read(engineControllerProvider).client;
+  if (client == null || state.remote == null) return;
+  await showChecksumDialog(
+    context,
+    client,
+    remoteInfo: state.remote!,
+    fs: state.remote!.fs,
+    remote: loc.path,
+    name: loc.file.name,
+    entry: loc.file,
+    // Local files are hashed by reading them — restrict to the common types
+    // so the stat doesn't compute ~13 hashes over the whole file.
+    hashTypes: state.remote!.isLocal ? localHashTypes : null,
+  );
+}
+
+/// The real on-disk path of [path] on a local-disk [remote] (else null).
+String? localOsPath(Remote? remote, String path) =>
+    remote == null || !remote.isLocal ? null : '${remote.fs}$path';
+
+Future<void> openLocal(WidgetRef ref, BrowserState state, EntryLoc loc) async {
+  final p = localOsPath(state.remote, loc.path);
+  if (p == null) return;
+  await ref.read(osIntegrationProvider).openWithDefaultApp(p);
+}
+
+Future<void> revealLocal(
+  WidgetRef ref,
+  BrowserState state,
+  EntryLoc loc,
+) async {
+  final p = localOsPath(state.remote, loc.path);
+  if (p == null) return;
+  await ref.read(osIntegrationProvider).revealInFileManager(p);
+}
+
+/// Put [paths] on the system clipboard as text, one a line.
+Future<void> copyPaths(WidgetRef ref, Remote remote, List<String> paths) => ref
+    .read(osIntegrationProvider)
+    .copyToClipboard([for (final p in paths) pathText(remote, p)].join('\n'));
+
+/// Local: the OS path; cloud: the rclone `remote:path` form.
+String pathText(Remote remote, String path) =>
+    localOsPath(remote, path) ?? '${remote.name}:$path';
+
+/// Record [path] on [remote] as the source of the next sync, and say so. A
+/// mark that produces no visible change is indistinguishable from a menu item
+/// that did nothing — and this one arms a destructive action several clicks
+/// later, so it has to be obvious that it took.
+void markSyncSource(
+  BuildContext context,
+  WidgetRef ref,
+  Remote remote,
+  String path,
+) {
+  ref.read(syncSourceProvider.notifier).mark(remote, path);
+  ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+    SnackBar(
+      content: Text('Sync source: ${remote.name}:$path'),
+      action: SnackBarAction(
+        label: 'Clear',
+        onPressed: () => ref.read(syncSourceProvider.notifier).clear(),
+      ),
+    ),
+  );
+}
+
+/// Copy what was dragged inside the app into [dstPath] on [dstRemote].
+Future<void> dropOnto(
+  BuildContext context,
+  WidgetRef ref,
+  int index,
+  PaneDragData data,
+  Remote dstRemote,
+  String dstPath, {
+  Iterable<String>? knownNames,
+}) async {
+  final sameRemote = data.remote == dstRemote;
+  // No-op: dropping items back into the folder they already live in
+  // (e.g. releasing a drag over the current pane) — avoids a copy-to-self.
+  if (sameRemote && data.parentPath == dstPath) return;
+  final names = <String>[];
+  for (final f in data.files) {
+    final srcPath = joinPath(data.parentPath, f.name);
+    // No-op: dropping a folder onto itself or into its own subtree.
+    if (sameRemote && (dstPath == srcPath || dstPath.startsWith('$srcPath/'))) {
+      continue;
+    }
+    names.add(f.name);
+  }
+  // Same conflict-aware core as paste: prompt Skip/Replace/Keep-both on any
+  // name that already exists at the target (listing it when not already held).
+  await transferNamesIntoFolder(
+    context,
+    ref,
+    srcRemote: data.remote,
+    srcParentPath: data.parentPath,
+    names: names,
+    destRemote: dstRemote,
+    destPath: dstPath,
+    type: JobType.copy,
+    refreshPaneIndex: index,
+    knownNames: knownNames,
+  );
+}
+
+/// Copy files dragged in from the OS into [dstPath] on [dst].
+Future<void> uploadLocal(
+  BuildContext context,
+  WidgetRef ref,
+  List<String> paths,
+  Remote dst,
+  String dstPath,
+) async {
+  // One drop can carry paths from several source folders, and the helper
+  // takes one source folder per call - so group by folder and run one
+  // conflict-checked transfer per group. The ordinary case, a drag out of
+  // a single Explorer window, is one group and therefore one prompt.
+  final byDir = <String, List<String>>{};
+  for (final p in paths) {
+    final norm = p.replaceAll('\\', '/');
+    final slash = norm.lastIndexOf('/');
+    final dir = slash >= 0 ? norm.substring(0, slash) : '.';
+    final name = slash >= 0 ? norm.substring(slash + 1) : norm;
+    (byDir[dir] ??= <String>[]).add(name);
+  }
+  for (final group in byDir.entries) {
+    if (!context.mounted) return;
+    final local = Remote(
+      name: 'local',
+      type: 'local',
+      fs: '${group.key}/',
+      isLocal: true,
+    );
+    await transferNamesIntoFolder(
+      context,
+      ref,
+      srcRemote: local,
+      srcParentPath: '',
+      names: group.value,
+      destRemote: dst,
+      destPath: dstPath,
+      type: JobType.copy,
+    );
+  }
+}
+
+/// Opens the advanced Copy/Move/Sync (and Two-way) options dialog for pane
+/// [index] and runs it. With a selection it transfers the selected entries;
+/// with NO selection it transfers the whole current folder → destination (the
+/// natural target for Sync / Two-way). Destination is the OTHER pane when it has
+/// a remote open, otherwise the user picks one — so this works in single-pane
+/// mode too.
+///
+/// [groups] names what to transfer instead of the selection; empty is the whole
+/// folder.
+Future<void> runAdvancedTransfer(
+  BuildContext context,
+  WidgetRef ref,
+  int index, {
+  List<EntryGroup>? groups,
+}) async {
+  final from = ref.read(paneProvider(index));
+  if (from.remote == null) return;
+
+  final other = ref.read(paneProvider(index == 0 ? 1 : 0));
+  Remote dstRemote;
+  String dstPath;
+  if (other.remote != null) {
+    dstRemote = other.remote!;
+    dstPath = other.path;
+  } else {
+    final dst = await showDestinationPicker(context, title: 'Transfer to…');
+    if (dst == null) return;
+    dstRemote = dst.remote;
+    dstPath = dst.path;
+  }
+  if (!context.mounted) return;
+
+  // The selection as (folder, entry) pairs — one folder in the flat views, and
+  // in the tree whichever folders the selected rows live in.
+  final selected = [
+    for (final g in groups ?? selectionGroups(from))
+      for (final f in g.files) (parent: g.parentPath, file: f),
+  ];
+  final whole = selected.isEmpty; // no selection ⇒ whole-folder (Sync) transfer
+  final options = await showTransferOptionsDialog(
+    context,
+    fromLabel: whole
+        ? '${from.remote!.name}:${from.path}  (whole folder)'
+        : '${from.remote!.name}:${from.path}  (${selected.length} selected)',
+    toLabel: '${dstRemote.name}:$dstPath',
+    // Run dispatches immediately here, so the destructive-Sync confirm
+    // applies (task definition passes false and confirms nothing).
+    isRunNow: true,
+  );
+  if (options == null) return;
+  final svc = ref.read(transferServiceProvider);
+
+  // Two-way sync (bisync) is a folder-pair operation, never per-file, and an
+  // ad-hoc run has no saved baseline — so transferAdvancedRaw would auto-fire
+  // a DESTRUCTIVE --resync. Run it exactly once on the current-folder ↔
+  // destination-folder pair, behind a baseline confirm.
+  if (options.mode == TransferMode.bisync) {
+    if (!context.mounted) return;
+    final choice = await showBisyncBaselineConfirm(
+      context,
+      path1Label: '${from.remote!.name}:${from.path}',
+      path2Label: '${dstRemote.name}:$dstPath',
+    );
+    if (choice == null) return;
+    await svc.transferAdvanced(
+      srcRemote: from.remote!,
+      srcPath: from.path,
+      dstRemote: dstRemote,
+      dstPath: dstPath,
+      options: options.copyWith(dryRun: choice.dryRun || options.dryRun),
+    );
+    ref.read(paneProvider(index).notifier).clearSelection();
+    return;
+  }
+
+  if (whole) {
+    await svc.transferAdvanced(
+      srcRemote: from.remote!,
+      srcPath: from.path,
+      dstRemote: dstRemote,
+      dstPath: dstPath,
+      options: options,
+    );
+  } else {
+    for (final s in selected) {
+      await svc.transferAdvanced(
+        srcRemote: from.remote!,
+        srcPath: joinPath(s.parent, s.file.name),
+        dstRemote: dstRemote,
+        dstPath: joinPath(dstPath, s.file.name),
+        options: options,
+      );
+    }
+    ref.read(paneProvider(index).notifier).clearSelection();
+  }
+}
+
+/// Icon-size presets for the View menu (label → grid `maxCrossAxisExtent`).
+const List<(String, double)> kIconSizePresets = [
+  ('Extra large icons', 168.0),
+  ('Large icons', 128.0),
+  ('Medium icons', 96.0),
+  ('Small icons', 72.0),
+];
+
+double nearestIconSize(double size) {
+  var best = kIconSizePresets.first.$2;
+  for (final (_, s) in kIconSizePresets) {
+    if ((s - size).abs() < (best - size).abs()) best = s;
+  }
+  return best;
+}
