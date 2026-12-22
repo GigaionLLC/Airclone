@@ -6,8 +6,7 @@ import '../rclone/models/remote.dart';
 import '../state/browser_controller.dart';
 import '../state/clipboard_controller.dart';
 import '../state/download_settings.dart';
-import '../state/file_ops.dart';
-import 'file_op_dialogs.dart';
+import 'delete_action.dart';
 import 'paste_action.dart';
 
 /// Bulk operations over pane [index]'s current multi-selection, factored out so
@@ -28,12 +27,11 @@ void selectionClip(WidgetRef ref, int index, {required bool cut}) {
       : clip.copy(remote, state.path, files);
 }
 
-/// Confirm, then delete every selected entry and refresh. Returns `ran` = false
-/// when there was nothing to delete or the user cancelled; otherwise `ran` = true
-/// with `failed` = how many entries could NOT be deleted (a per-item failure
-/// never aborts the rest, and the folder ALWAYS refreshes so the pane can't show
-/// items that are actually gone).
-Future<({bool ran, int failed})> selectionDelete(
+/// Confirm, then delete every selected entry and refresh (see
+/// [confirmAndDelete], which also reports what could not be deleted). Returns
+/// false when there was nothing to delete or the user cancelled. The folder
+/// ALWAYS refreshes afterwards, so the pane can't show items that are gone.
+Future<bool> selectionDelete(
   BuildContext context,
   WidgetRef ref,
   int index,
@@ -45,25 +43,13 @@ Future<({bool ran, int failed})> selectionDelete(
   final state = ref.read(paneProvider(index));
   final remote = state.remote;
   final files = state.selectedEntries;
-  if (remote == null || files.isEmpty) return (ran: false, failed: 0);
-  final ok = await showDeleteConfirm(
-    context,
-    files.length == 1 ? files.first.name : '${files.length} items',
-    // Warn about the recursive folder purge whenever the batch includes a folder.
-    isDir: files.any((f) => f.isDir),
-  );
-  if (!ok) return (ran: false, failed: 0);
-  final ops = ref.read(fileOpsProvider);
-  var failed = 0;
-  for (final f in files) {
-    try {
-      await ops.deleteEntry(remote, f, state.path);
-    } catch (_) {
-      failed++; // keep going; the caller surfaces the count
-    }
-  }
+  if (remote == null || files.isEmpty) return false;
+  final result = await confirmAndDelete(context, ref, remote, [
+    for (final f in files) (parentPath: state.path, file: f),
+  ]);
+  if (!result.ran) return false;
   await ctrl.refresh();
-  return (ran: true, failed: failed);
+  return true;
 }
 
 /// Download the selection to the user's download folder (prompts / uses the saved

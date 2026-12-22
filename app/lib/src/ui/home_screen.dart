@@ -58,6 +58,7 @@ import 'pane_split.dart';
 import 'paste_action.dart';
 import 'quick_look.dart';
 import 'serve_panel.dart';
+import 'selection_actions.dart';
 import 'settings_screen.dart';
 import 'shortcuts_dialog.dart';
 import 'tasks_panel.dart';
@@ -331,25 +332,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   /// Delete on the active pane: confirm, then delete every selected entry.
+  /// (The tree view handles its own Delete key; its selection spans folders.)
   Future<void> _deleteActiveSelection() async {
-    final idx = ref.read(activePaneProvider);
-    final st = ref.read(paneProvider(idx));
-    if (st.remote == null) return;
-    final sel = st.selectedEntries;
-    if (sel.isEmpty) return;
-    final ok = sel.length == 1
-        ? await showDeleteConfirm(
-            context,
-            sel.first.name,
-            isDir: sel.first.isDir,
-          )
-        : await showDeleteConfirm(context, '${sel.length} items');
-    if (!ok) return;
-    final ops = ref.read(fileOpsProvider);
-    for (final f in sel) {
-      await ops.deleteEntry(st.remote!, f, st.path);
-    }
-    await ref.read(paneProvider(idx).notifier).refresh();
+    await selectionDelete(context, ref, ref.read(activePaneProvider));
   }
 
   /// Ctrl+Shift+F: the active pane's search box, reaching into subfolders.

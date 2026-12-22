@@ -296,7 +296,7 @@ class _QuickLookState extends ConsumerState<_QuickLook> {
   /// the last one is gone.
   Future<void> _deleteCurrent() async {
     final file = _files[_i];
-    final ok = await showDeleteConfirm(context, file.name, isDir: file.isDir);
+    final ok = await showDeleteConfirm(context, [file]);
     if (!ok || !mounted) return;
     try {
       await ref

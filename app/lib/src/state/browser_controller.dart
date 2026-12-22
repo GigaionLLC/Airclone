@@ -207,12 +207,16 @@ class BrowserState {
     return entries.where((e) => matchesName(e.name, filter)).toList();
   }
 
+  /// Keeps [error] unless a new one is given or [clearError] is set. Losing it
+  /// has to be deliberate: a failed listing without its error looks exactly
+  /// like an empty folder.
   BrowserState copyWith({
     Remote? remote,
     String? path,
     List<RcloneFile>? entries,
     bool? loading,
     String? error,
+    bool clearError = false,
     Set<String>? selected,
     String? filter,
     SortKey? sortKey,
@@ -229,7 +233,7 @@ class BrowserState {
     path: path ?? this.path,
     entries: entries ?? this.entries,
     loading: loading ?? this.loading,
-    error: error,
+    error: clearError ? null : error ?? this.error,
     selected: selected ?? this.selected,
     filter: filter ?? this.filter,
     sortKey: sortKey ?? this.sortKey,
@@ -255,8 +259,12 @@ class _Session {
   PaneKind kind = PaneKind.browser;
   String consoleId = '';
 
-  /// Per-node superseded guard for tree listings (the per-folder form of the
-  /// remote+path check in `_load`). Every tree listing takes the next
+  /// Superseded guard for the folder listing: each load takes the next number,
+  /// and a reply whose number is no longer current commits nothing.
+  int loadGen = 0;
+
+  /// Per-node superseded guard for tree listings (the per-folder form of
+  /// [loadGen]). Every tree listing takes the next
   /// [treeSeq] and records it under its folder; a response whose number is no
   /// longer the one on record was overtaken — by a reload, a refresh, or the
   /// remote changing — and commits nothing. One counter for the whole session
@@ -391,6 +399,7 @@ class BrowserController extends Notifier<BrowserState> {
     // map as well strands any listing still in flight for the old remote.
     _s.treeGen.clear();
     _s
+      ..loadGen += 1
       ..cancelScan()
       ..dropSearchCache();
     _set(BrowserState(viewMode: state.viewMode, gridSize: state.gridSize));
@@ -526,6 +535,7 @@ class BrowserController extends Notifier<BrowserState> {
         path: path,
         entries: const [],
         loading: true,
+        clearError: true,
         selected: const {},
         filter: '',
         tree: state.tree.copyWith(selected: const {}, clearCursor: true),
@@ -546,7 +556,7 @@ class BrowserController extends Notifier<BrowserState> {
     // changed the tree a scan describes. Showing results: scan again.
     _s.dropSearchCache();
     if (state.search.inSubfolders) unawaited(_startScan());
-    _set(state.copyWith(loading: true));
+    _set(state.copyWith(loading: true, clearError: true));
     if (state.viewMode == ViewMode.tree) {
       final visible = visibleExpandedFolders(state.path, state.tree);
       final tree = state.tree;
@@ -693,10 +703,10 @@ class BrowserController extends Notifier<BrowserState> {
   static String _scanKey(Remote remote, String path) => '${remote.fs}|$path';
 
   /// Commit a search change to [ses] - possibly no longer the active tab by
-  /// the time a scan lands. Keeps the root's error, as [_setTree] does.
+  /// the time a scan lands.
   void _setSearch(_Session ses, PaneSearch Function(PaneSearch) fn) {
     final s = ses.state;
-    ses.state = s.copyWith(search: fn(s.search), error: s.error);
+    ses.state = s.copyWith(search: fn(s.search));
     if (identical(ses, _s)) state = _emit();
   }
 
@@ -982,12 +992,10 @@ class BrowserController extends Notifier<BrowserState> {
   );
 
   /// Commit a tree change to [ses] — which may no longer be the active tab by
-  /// the time an async listing lands, so the emit is conditional. `copyWith`
-  /// drops `error` unless it is passed; a tree change must not clear the
-  /// root's error message.
+  /// the time an async listing lands, so the emit is conditional.
   void _setTree(_Session ses, TreeState Function(TreeState) fn) {
     final s = ses.state;
-    ses.state = s.copyWith(tree: fn(s.tree), error: s.error);
+    ses.state = s.copyWith(tree: fn(s.tree));
     if (identical(ses, _s)) state = _emit();
   }
 
@@ -1044,21 +1052,33 @@ class BrowserController extends Notifier<BrowserState> {
     }
   }
 
+  /// List the active tab's folder, committed to the tab that asked for it —
+  /// which may no longer be the active one when the reply lands — and only if
+  /// nothing overtook it.
   Future<void> _load() async {
-    final remote = state.remote;
+    final ses = _s;
+    void commit(BrowserState s) {
+      ses.state = s;
+      if (identical(ses, _s)) state = _emit();
+    }
+
+    // Loads overlap (fast folder clicks, a pull-to-refresh, the jobs-done
+    // auto-refresh, or slow cloud lists racing thumbnail traffic on the one
+    // engine), and whichever RPC returns last would otherwise win — clobbering
+    // the current folder with a stale/empty response and flashing "Empty
+    // folder". Everything that changes a tab's remote or path takes a new
+    // number, so an overtaken reply bails and commits nothing. Comparing
+    // remote+path instead would let an old reply in after leaving and coming
+    // back, or after a second refresh.
+    final gen = ++ses.loadGen;
+    bool superseded() => ses.loadGen != gen;
+    final remote = ses.state.remote;
     final client = ref.read(engineControllerProvider).client;
     if (remote == null || client == null) {
-      _set(state.copyWith(loading: false, error: 'Engine not ready'));
+      commit(ses.state.copyWith(loading: false, error: 'Engine not ready'));
       return;
     }
-    // Snapshot what THIS load targets. Loads overlap (fast folder clicks, a
-    // pull-to-refresh, the jobs-done auto-refresh, or slow cloud lists racing
-    // thumbnail traffic on the one engine), and whichever RPC returns last would
-    // otherwise win — clobbering the current folder with a stale/empty response
-    // and flashing "Empty folder". Guard by re-checking remote+path after the
-    // await and bailing (committing nothing) if navigation has moved on.
-    final path = state.path;
-    bool superseded() => state.remote != remote || state.path != path;
+    final path = ses.state.path;
     // Sample the undecryptable-name counter across the request. rclone answers
     // 200 with the surviving entries and says nothing about the ones it dropped,
     // so the count of notices the engine emitted WHILE this listing ran is the
@@ -1071,12 +1091,14 @@ class BrowserController extends Notifier<BrowserState> {
       if (superseded()) return;
       final list = [...entries]
         ..sort(
-          (a, b) => compareRcloneFiles(a, b, state.sortKey, state.ascending),
+          (a, b) =>
+              compareRcloneFiles(a, b, ses.state.sortKey, ses.state.ascending),
         );
-      _set(
-        state.copyWith(
+      commit(
+        ses.state.copyWith(
           entries: list,
           loading: false,
+          clearError: true,
           hiddenUndecryptable: hiddenForBackend(
             remote.type,
             skipsBefore,
@@ -1086,8 +1108,8 @@ class BrowserController extends Notifier<BrowserState> {
       );
     } catch (e) {
       if (superseded()) return;
-      _set(
-        state.copyWith(
+      commit(
+        ses.state.copyWith(
           entries: const [],
           loading: false,
           error: '$e',

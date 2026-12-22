@@ -1,3 +1,4 @@
+import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter/material.dart';
 
 import 'dialog_body.dart';
@@ -41,13 +42,48 @@ Future<String?> showRenameDialog(
   ),
 );
 
-/// Asks the user to confirm deleting [label]. When [isDir] is true the copy
-/// warns that the folder's contents go too. Resolves to `true` on confirm.
+/// The title and warning for deleting [files]. It takes the entries themselves,
+/// not a label and a flag, so no caller can forget to mention a folder: a
+/// deleted folder takes everything inside it along.
+({String title, String warning}) deleteWarning(List<RcloneFile> files) {
+  final folders = files.where((f) => f.isDir).length;
+  final plain = files.length - folders;
+  if (files.length == 1) {
+    return (
+      title: 'Delete "${files.single.name}"?',
+      warning: folders == 1
+          ? 'This permanently deletes the folder and everything inside it. '
+                'This cannot be undone.'
+          : 'This permanently deletes the file. This cannot be undone.',
+    );
+  }
+  final fileCount = plain == 1 ? '1 file' : '$plain files';
+  final folderCount = folders == 1 ? '1 folder' : '$folders folders';
+  final inside = 'everything inside ${folders == 1 ? 'it' : 'them'}';
+  if (folders == 0) {
+    return (
+      title: 'Delete $fileCount?',
+      warning: 'This permanently deletes $fileCount. This cannot be undone.',
+    );
+  }
+  return (
+    title: plain == 0
+        ? 'Delete $folderCount?'
+        : 'Delete ${files.length} items?',
+    warning: plain == 0
+        ? 'This permanently deletes $folderCount and $inside. '
+              'This cannot be undone.'
+        : 'This permanently deletes $fileCount, and $folderCount with '
+              '$inside. This cannot be undone.',
+  );
+}
+
+/// Asks the user to confirm deleting [files]. Resolves to `true` on confirm.
 Future<bool> showDeleteConfirm(
   BuildContext context,
-  String label, {
-  bool isDir = false,
-}) async {
+  List<RcloneFile> files,
+) async {
+  final (:title, :warning) = deleteWarning(files);
   final result = await showDialog<bool>(
     context: context,
     builder: (ctx) {
@@ -58,7 +94,7 @@ Future<bool> showDeleteConfirm(
           borderRadius: BorderRadius.circular(Radii.md),
         ),
         title: Text(
-          'Delete "$label"?',
+          title,
           style: TextStyle(
             color: c.text,
             fontSize: 16,
@@ -66,10 +102,7 @@ Future<bool> showDeleteConfirm(
           ),
         ),
         content: Text(
-          isDir
-              ? 'This permanently deletes the folder and everything inside it. '
-                    'This cannot be undone.'
-              : 'This permanently deletes the file. This cannot be undone.',
+          warning,
           style: TextStyle(color: c.textMuted, fontSize: 13),
         ),
         actionsPadding: const EdgeInsets.fromLTRB(

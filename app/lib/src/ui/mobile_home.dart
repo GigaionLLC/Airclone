@@ -742,14 +742,8 @@ class _MobilePaneHeader extends ConsumerWidget {
           ),
           IconButton(
             onPressed: () async {
-              final r = await selectionDelete(context, ref, index);
-              if (!r.ran) return;
+              if (!await selectionDelete(context, ref, index)) return;
               ctrl.clearSelection();
-              if (r.failed > 0 && context.mounted) {
-                snack(
-                  "Couldn't delete ${r.failed} item${r.failed == 1 ? '' : 's'}.",
-                );
-              }
             },
             visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.delete_outline, size: 22),

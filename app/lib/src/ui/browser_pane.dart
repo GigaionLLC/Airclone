@@ -36,6 +36,7 @@ import 'context_menu.dart';
 import 'destination_picker.dart';
 import 'file_grid.dart';
 import 'file_icon.dart';
+import 'delete_action.dart';
 import 'file_op_dialogs.dart';
 import 'file_row.dart';
 import 'folder_tools.dart';
@@ -1707,20 +1708,15 @@ Future<void> _deleteGroups(
   Remote remote,
   List<_Group> groups,
 ) async {
-  final files = [for (final g in groups) ...g.files];
-  if (files.isEmpty) return;
-  final ok = await showDeleteConfirm(
-    context,
-    files.length == 1 ? files.first.name : '${files.length} items',
-    isDir: files.length == 1 && files.first.isDir,
-  );
-  if (!ok) return;
-  final ops = ref.read(fileOpsProvider);
-  for (final g in groups) {
-    for (final f in g.files) {
-      await ops.deleteEntry(remote, f, g.parentPath);
-    }
-  }
+  // Taken now: the pane may be closed before a long delete ends, and its
+  // `ref` goes with it. The controller stays.
+  final ctrl = ref.read(paneProvider(index).notifier);
+  final result = await confirmAndDelete(context, ref, remote, [
+    for (final g in groups)
+      for (final f in g.files) (parentPath: g.parentPath, file: f),
+  ]);
+  if (!result.ran) return;
+  if (!context.mounted) return ctrl.refresh();
   await _reloadFolders(ref, index, groups.map((g) => g.parentPath));
 }
 

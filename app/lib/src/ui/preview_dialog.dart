@@ -1,5 +1,4 @@
-import 'file_op_dialogs.dart';
-import '../state/file_ops.dart';
+import 'delete_action.dart';
 import '../state/cloud_placeholder.dart';
 import '../state/host_platform.dart';
 import '../state/media_formats.dart';
@@ -192,15 +191,11 @@ class _PreviewDialog extends ConsumerWidget {
                 kind: kind,
                 // Folders are not previewable here, so this is always a file.
                 onDelete: () async {
-                  final ok = await showDeleteConfirm(
-                    context,
-                    file.name,
-                    isDir: file.isDir,
-                  );
-                  if (!ok || !context.mounted) return;
-                  await ref
-                      .read(fileOpsProvider)
-                      .deleteEntry(remote, file, parentPath);
+                  final result = await confirmAndDelete(context, ref, remote, [
+                    (parentPath: parentPath, file: file),
+                  ]);
+                  // Still there: leave it on screen, under the message.
+                  if (!result.ran || result.failed > 0) return;
                   // Unlike Quick Look there is no next file to move to, so the
                   // dialog closes. The pane re-lists on its own when the
                   // inspector's selection goes stale.
