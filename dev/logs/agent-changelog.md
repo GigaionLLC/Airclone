@@ -13,6 +13,14 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22] - Replace no longer loses a new file that looks like the old one
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/`: `transfer_service.dart`, `jobs_controller.dart`, `archive_service.dart`; `write_safety_test.dart`; `wiki/features/feat-file-browser.md`
+**Database/API Changes:** None
+**Summary:** Replace sends a file of the same size and time too; a move used to delete it instead. An alias counts as the remote it leads to. A retry does not go over a file that was set aside.
+Pressing Stop twice does not end a job early. A stopped archive job, and a failed copy that took the old file with it, say so.
+
 ## [2026-12-22] - Nothing is replaced, renamed over or deleted without a word
 
 **Agent:** Claude Code (Claude Opus 5.6)

@@ -227,7 +227,15 @@ class ArchiveService {
       jobs.markDone(
         job.id,
         left == null ? JobStatus.canceled : JobStatus.failed,
-        error: left == null ? null : 'Stopped. $left',
+        error: left != null
+            ? 'Stopped. $left'
+            : extracts
+            ? 'Stopped. What was extracted is still there, and the last file '
+                  'may not be complete.'
+            // Some remotes keep an old one until the new one is whole.
+            : replaces
+            ? null
+            : 'Stopped. If there is an archive now, it is not complete.',
       );
     }
 

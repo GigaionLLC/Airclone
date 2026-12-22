@@ -148,6 +148,9 @@ class JobsController extends Notifier<List<Job>> {
   void registerCancel(int jobId, Future<void> Function() cancel) =>
       _cancels[jobId] = cancel;
 
+  /// Jobs whose cancel hook is running.
+  final Set<int> _stopping = {};
+
   /// Drops a job's cancel hook (its owner has finished/cancelled it).
   void unregisterCancel(int jobId) => _cancels.remove(jobId);
 
@@ -428,9 +431,15 @@ class JobsController extends Notifier<List<Job>> {
     _unqueue(id);
     // A registered cancel (e.g. a console command) owns its own teardown +
     // terminal state — invoke it instead of job/stop.
-    final hook = _cancels.remove(id);
-    if (hook != null) {
-      await hook();
+    // It stays until the job is over, so that pressing Stop again does not call
+    // a job canceled whose owner is still putting things right.
+    if (_cancels[id] case final hook?) {
+      if (!_stopping.add(id)) return;
+      try {
+        await hook();
+      } finally {
+        _stopping.remove(id);
+      }
       return;
     }
     final client = ref.read(engineControllerProvider).client;

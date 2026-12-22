@@ -889,6 +889,8 @@ void main() {
 
   group('what comes after the question', () {
     const only = {'IgnoreExisting': true};
+    // Replaced even when the two look alike.
+    const over = {'IgnoreTimes': true};
 
     _test(
       'only a name that was asked about may be replaced, on a retry too',
@@ -901,13 +903,13 @@ void main() {
         List<Object?> configs() => [
           for (final p in app.client.sent('operations/copyfile')) p['_config'],
         ];
-        expect(configs(), [null, only]);
+        expect(configs(), [over, only]);
         for (final j in [...app.ref.read(jobsControllerProvider)]) {
           app.jobs.markDone(j.id, JobStatus.failed, error: 'offline');
           await app.service.retry(j.id);
         }
         await app.settle();
-        expect(configs(), [null, only, null, only]);
+        expect(configs(), [over, only, over, only]);
       },
     );
 
@@ -927,10 +929,7 @@ void main() {
           ..calls.clear();
         await app.send(['a.txt'], fromPath: 'other');
         await app.choose('Replace');
-        expect(
-          app.client.sent('operations/copyfile').single['_config'],
-          isNull,
-        );
+        expect(app.client.sent('operations/copyfile').single['_config'], over);
       },
     );
 

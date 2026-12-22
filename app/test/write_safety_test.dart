@@ -41,6 +41,12 @@ class _Disk implements RcloneClient {
   bool moves = true;
   bool ignoresCase = false;
 
+  /// No room for a copy; what it was to replace goes with it.
+  bool full = false;
+
+  /// The engine's own names for remotes, by fs.
+  final names = <String, String>{};
+
   /// Runs right before a call is carried out, by method.
   final before = <String, void Function()>{};
   final calls = <(String, Map<String, dynamic>)>[];
@@ -69,6 +75,12 @@ class _Disk implements RcloneClient {
     if (!files.containsKey(from)) return 'object not found';
     if (files.containsKey(to)) {
       if (config['IgnoreExisting'] == true) return null;
+      // Equal to the engine where there are no times.
+      if (config['IgnoreTimes'] != true &&
+          files[from]!.length == files[to]!.length) {
+        files.remove(from);
+        return null;
+      }
       if (config['Suffix'] case final String s) files['$to$s'] = files[to]!;
       if (config['BackupDir'] case final String dir) {
         files['${_at(dir)}/${to.split('/').last}'] = files[to]!;
@@ -83,6 +95,10 @@ class _Disk implements RcloneClient {
   String? _run(String method, Map<String, dynamic> p) {
     final config = {...?p['_config'] as Map?}.cast<String, dynamic>();
     switch (method) {
+      case 'operations/copyfile':
+        if (!full) return null;
+        files.remove(_at(p['dstFs'], p['dstRemote']));
+        return 'Insufficient Storage';
       case 'operations/movefile':
         return _moveFile(
           _at(p['srcFs'], p['srcRemote']),
@@ -123,6 +139,7 @@ class _Disk implements RcloneClient {
     switch (method) {
       case 'operations/fsinfo':
         return {
+          'Name': names['${p['fs']}'],
           'Features': {'Move': moves, 'CaseInsensitive': ignoresCase},
         };
       case 'operations/stat':
@@ -319,6 +336,98 @@ void main() {
       expect(disk.files, {'a/f': 'new', 'b/f': 'old one'});
     });
 
+    test('one of the same size arrives as well, also in a folder', () async {
+      final disk = _Disk({
+        'a/f': 'new',
+        'b/f': 'old',
+        'a/d/1': 'new',
+        'b/d/1': 'old',
+      });
+      final c = _container(disk);
+      for (final path in ['f', 'd']) {
+        final job = await _move(c, 'a/$path', 'b/$path');
+        expect(job.status, JobStatus.success, reason: job.error);
+      }
+      expect(disk.files, {'b/f': 'new', 'b/d/1': 'new'});
+    });
+
+    test('is sent whatever it looks like, also as a copy', () async {
+      final disk = _Disk({
+        'a/f': 'new',
+        'b/f': 'old',
+        'a/d/1': '',
+        'b/d/1': '',
+      });
+      final c = _container(disk);
+      await _move(c, 'a/f', 'b/f', type: JobType.copy);
+      expect(disk.sent('operations/copyfile').single['_config'], {
+        'IgnoreTimes': true,
+      });
+      // The fake has no times.
+      await _move(c, 'a/d', 'b/d', type: JobType.copy);
+      expect(disk.sent('sync/copy').single['_config'], {'IgnoreTimes': true});
+    });
+
+    test('an alias counts as the remote it leads to', () async {
+      final disk = _Disk({'a/f': 'new', 'b/f': 'old one'})
+        ..locked.add('a/f')
+        ..names.addAll({'gd:': 'gd', 'al:': 'gd'});
+      const alias = Remote(name: 'al', type: 'alias', fs: 'al:');
+      final job = await _move(_container(disk), 'a/f', 'b/f', dst: alias);
+      expect(job.status, JobStatus.failed);
+      expect(disk.files, {'a/f': 'new', 'b/f': 'old one'});
+    });
+
+    test('another attempt does not go over what was set aside', () async {
+      final disk = _Disk({'a/f': 'new', 'b/f': 'old one'})..locked.add('a/f');
+      disk.before['job/status'] = () => disk.locked.addAll(disk.files.keys);
+      final c = _container(disk);
+      await _move(c, 'a/f', 'b/f');
+      final aside = disk.files.keys.singleWhere((f) => f.startsWith('b/'));
+      disk.locked.clear();
+      disk.files['b/f'] = 'someone else';
+      await c.read(transferServiceProvider).retry(0);
+      expect((await _over(c)).error, contains(aside.substring(2)));
+      expect(disk.files, {
+        'a/f': 'new',
+        'b/f': 'someone else',
+        aside: 'old one',
+      });
+    });
+
+    test('a failed copy says when the old file went with it', () async {
+      final disk = _Disk({'a/f': 'new', 'b/f': 'old one'})..full = true;
+      final job = await _move(
+        _container(disk),
+        'a/f',
+        'b/f',
+        type: JobType.copy,
+      );
+      expect(job.error, contains('no longer there either'));
+    });
+
+    test('pressing Stop twice does not cut the first short', () async {
+      final c = _container(_Disk({}));
+      final jobs = c.read(jobsControllerProvider.notifier);
+      final job = jobs.add(
+        type: JobType.move,
+        source: 'a',
+        dest: 'b',
+        status: JobStatus.running,
+      );
+      final putBack = Completer<void>();
+      jobs.registerCancel(job.id, () async {
+        await putBack.future;
+        jobs.markDone(job.id, JobStatus.failed, error: 'where it is');
+      });
+      final first = jobs.stop(job.id);
+      await jobs.stop(job.id);
+      expect(jobs.jobOf(job.id)!.isRunning, isTrue);
+      putBack.complete();
+      await first;
+      expect(jobs.jobOf(job.id)!.error, 'where it is');
+    });
+
     test('an old file that cannot be put back is named', () async {
       final disk = _Disk({'a/f': 'new', 'b/f': 'old one'})..locked.add('a/f');
       disk.before['job/status'] = () => disk.locked.addAll(disk.files.keys);
@@ -330,15 +439,16 @@ void main() {
     test('costs nothing where the engine writes over it, or copies', () async {
       Object? config(_Disk d, String method) =>
           d.sent(method).single['_config'];
+      const only = {'IgnoreTimes': true};
       final bucket = _Disk({'a/f': 'n', 'b/f': 'o'})..moves = false;
       await _move(_container(bucket), 'a/f', 'b/f');
-      expect(config(bucket, 'operations/movefile'), isNull);
+      expect(config(bucket, 'operations/movefile'), only);
       final other = _Disk({'a/f': 'n', 'b/f': 'o'});
       await _move(_container(other), 'a/f', 'b/f', dst: _box);
-      expect(config(other, 'operations/movefile'), isNull);
+      expect(config(other, 'operations/movefile'), only);
       final copy = _Disk({'a/f': 'n', 'b/f': 'o'});
       await _move(_container(copy), 'a/f', 'b/f', type: JobType.copy);
-      expect(config(copy, 'operations/copyfile'), isNull);
+      expect(config(copy, 'operations/copyfile'), only);
     });
 
     test('a folder that is not empty afterwards is not "done"', () async {
@@ -747,6 +857,69 @@ void _realEngine() {
       timeout: const Timeout.factor(3),
     );
 
+    test('files alike in size and time are moved all the same', () async {
+      final alias = Remote(
+        name: 'al',
+        type: 'alias',
+        fs: ":alias,remote='$root/w':",
+      );
+      final time = DateTime(2024);
+      for (final dst in [disk, alias]) {
+        write({'a/f': 'new', 'b/f': 'old', 'a/d/1': 'new', 'b/d/1': 'old'});
+        for (final p in read().keys) {
+          File('$root/w/$p').setLastModifiedSync(time);
+        }
+        for (final path in ['f', 'd']) {
+          final job = await _move(c, 'a/$path', 'b/$path', src: disk, dst: dst);
+          expect(job.status, JobStatus.success, reason: job.error);
+        }
+        expect(read(), {'b/f': 'new', 'b/d/1': 'new'});
+        if (!Platform.isWindows) continue;
+        write({'a/f': 'newer'});
+        final l = lock('a/f');
+        final job = await _move(c, 'a/f', 'b/f', src: disk, dst: dst);
+        l.closeSync();
+        expect(job.status, JobStatus.failed);
+        expect(read(), {'a/f': 'newer', 'b/f': 'new', 'b/d/1': 'new'});
+      }
+    });
+
+    test('Stop at any moment of a move loses neither old nor new', () async {
+      final jobs = c.read(jobsControllerProvider.notifier);
+      const files = 150;
+      for (var round = 0; round < 8; round++) {
+        write({
+          for (var i = 0; i < files; i++) ...{
+            'r$round/a/d/$i': 'new $i',
+            'r$round/b/d/$i': 'old $i',
+          },
+        });
+        await c
+            .read(transferServiceProvider)
+            .transfer(
+              srcRemote: disk,
+              srcPath: 'r$round/a/d',
+              dstRemote: disk,
+              dstPath: 'r$round/b/d',
+              type: JobType.move,
+              replaces: true,
+            );
+        await Future<void>.delayed(Duration(milliseconds: round * 300));
+        await jobs.stop(c.read(jobsControllerProvider).last.id);
+        await _over(c);
+        final now = read()..removeWhere((p, _) => !p.startsWith('r$round/'));
+        for (var i = 0; i < files; i++) {
+          final there = now.remove('r$round/b/d/$i');
+          if (now.remove('r$round/a/d/$i') case final from?) {
+            expect((from, there), ('new $i', 'old $i'));
+          } else {
+            expect(there, 'new $i');
+          }
+        }
+        expect(now, isEmpty);
+      }
+    }, timeout: const Timeout.factor(4));
+
     test('files are renamed, by case only too, also in a crypt', () async {
       final ops = c.read(fileOpsProvider);
       write({'a.txt': 'a'});
@@ -833,6 +1006,20 @@ void _realEngine() {
       expect((await _over(c)).status, JobStatus.canceled);
       expect(File('$root/w/big.tar').readAsStringSync(), 'old');
       expect(Directory('$root/w').listSync(), hasLength(2));
+
+      File('$root/w/big.tar').deleteSync();
+      await archives.runJob(
+        buildArchiveCommand(
+          op: ArchiveOp.create,
+          source: '${disk.fs}big',
+          dest: '${disk.fs}big.tar',
+          format: ArchiveFormat.tar,
+          extraFlags: ['--bwlimit', '5M'],
+        ),
+      );
+      await Future<void>.delayed(const Duration(seconds: 2));
+      await c.read(jobsControllerProvider.notifier).stop(1);
+      expect((await _over(c)).error, contains('not complete'));
     }, timeout: const Timeout.factor(3));
   });
 }

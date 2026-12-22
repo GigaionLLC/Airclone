@@ -194,9 +194,18 @@ incoming names to intersect, which is exactly why it needs a change-set instead.
 for the move, so a move that then failed left neither. With Replace such a move now sets the old one aside
 first ([`set_aside.dart`](../../app/lib/src/state/set_aside.dart)): `Suffix` for a file, `BackupDir` for a
 folder. It is deleted when the new one is there, and put back after a failure or a Stop. That is one rename
-and one delete per replaced file, only where the backend has `Move`; elsewhere the engine writes over the
-old one after the new one is complete. If the app or the engine is killed in between, the old file is still
-there under a name with `airclone-old-` in it.
+and one delete per replaced file, only where the backend has `Move`. An alias counts as the remote it leads
+to. If the app or the engine is killed in between, the old file is still there under a name with
+`airclone-old-` in it; a retry that cannot put it back stops there, so that it does not go over it.
+
+**What looks alike is sent all the same.** rclone takes two files of one size and time for the same file, and
+of one size alone where a backend has no times (plain WebDAV). It then copies nothing, but a move still
+deletes the source, which was the only copy of the new contents. So Replace sends `IgnoreTimes` with every
+move, with a copy of one file, and with a copy of a folder where one side has no times.
+
+**Not protected:** an upload to another remote that fails on a full WebDAV server. rclone deletes what is left
+of it, and the old file with it; the job says so for a single file. rclone also looks for a file with the name
+only when a transfer starts, so what another program writes there during a long copy is replaced.
 
 **Archives.** *Extract here* (into a subfolder named after the archive), *Extract to…* and *Compress…* ask
 the same question (`askWhereToWrite`). The archive commands ignore `--ignore-existing` and `--immutable`,

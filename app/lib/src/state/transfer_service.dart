@@ -38,6 +38,11 @@ class TransferService {
   ///
   /// A move within one remote keeps what it replaces until the new one is there
   /// (see [SetAside]).
+  ///
+  /// The engine takes two files of one size and time for the same file, and of
+  /// one size alone where a remote has no times. It would then copy nothing, and
+  /// a move would still delete the new one. Where that matters it is told to
+  /// send the file whatever it looks like.
   Future<void> transfer({
     required Remote srcRemote,
     required String srcPath,
@@ -110,14 +115,33 @@ class TransferService {
                 srcRemote.fs,
                 srcPath,
               );
-        // Of an attempt that was cut off.
-        if (attempt > 1) await old.putBack();
+        // Of an attempt that was cut off. Another one could go over it.
+        if (attempt > 1) {
+          final left = await old.putBack();
+          if (left != null) {
+            jobs.markDone(job.id, JobStatus.failed, error: left);
+            return;
+          }
+        }
       }
+      final sendsAll =
+          replaces &&
+          (isMove ||
+              !isDir ||
+              !await _hasTimes(client, [srcRemote, dstRemote]));
       // Stopped meanwhile.
       if (!jobs.isUnderWay(job.id, attempt)) return;
 
       final Map<String, dynamic> params;
       final String method;
+      final config = {
+        // `Immutable` accepts what an earlier attempt has copied and names what
+        // differs, but a move would then delete sources it did not copy, and
+        // the calls for one file take no notice of it.
+        if (!replaces) isDir && !isMove ? 'Immutable' : 'IgnoreExisting': true,
+        if (sendsAll) 'IgnoreTimes': true,
+        ...?old?.config,
+      };
       if (isDir) {
         method = folderMethod;
         params = {
@@ -126,11 +150,7 @@ class TransferService {
           // A move needs both, or it leaves the empty folders where they were.
           if (keepsEmpty) 'createEmptySrcDirs': true,
           if (isMove) 'deleteEmptySrcDirs': true,
-          // `Immutable` accepts what an earlier attempt has copied and names
-          // what differs, but a move would then delete sources it did not copy.
-          if (!replaces)
-            '_config': {isMove ? 'IgnoreExisting' : 'Immutable': true},
-          '_config': ?old?.config,
+          if (config.isNotEmpty) '_config': config,
           '_async': true,
         };
         jobs.onEnded(
@@ -154,17 +174,13 @@ class TransferService {
         );
       } else {
         method = isMove ? 'operations/movefile' : 'operations/copyfile';
-        params = {
-          ...where,
-          // Not `Immutable`, which these two calls take no notice of.
-          if (!replaces) '_config': const {'IgnoreExisting': true},
-          '_config': ?old?.config,
-          '_async': true,
-        };
-        if (old != null) {
+        params = {...where, '_config': config, '_async': true};
+        if (replaces) {
           jobs.onEnded(
             job.id,
-            (error) => _settled(old, error, () async => error),
+            (error) => old != null
+                ? _settled(old, error, () async => error)
+                : _orGone(client, dstRemote, dstPath, error),
           );
         }
         if (!replaces) {
@@ -210,8 +226,63 @@ class TransferService {
     // Two disks are one remote to the engine.
     final same =
         from.isLocal && to.isLocal ||
-        placeOf(from.fs).first == placeOf(to.fs).first;
+        placeOf(from.fs).first == placeOf(to.fs).first ||
+        await _isOneRemote(client, from, to);
     return same && await SetAside.neededOn(client, to.fs);
+  }
+
+  /// Whether two remotes are one to the engine: an alias is what it leads to.
+  Future<bool> _isOneRemote(RcloneClient client, Remote from, Remote to) async {
+    final ops = RcApi(client).operations;
+    try {
+      final there = await ops.fsInfo(to.fs);
+      final features = there['Features'];
+      if (features is Map && features['ServerSideAcrossConfigs'] == true) {
+        return true;
+      }
+      final name = there['Name'];
+      return name != null && (await ops.fsInfo(from.fs))['Name'] == name;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Whether all of [remotes] keep the time of a file. False when one does not
+  /// say.
+  Future<bool> _hasTimes(RcloneClient client, List<Remote> remotes) async {
+    try {
+      for (final r in remotes) {
+        final precision = (await RcApi(
+          client,
+        ).operations.fsInfo(r.fs))['Precision'];
+        // The engine says a hundred years when there are no times.
+        if (precision is! num || precision > 1e18) return false;
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Adds to [error] that the file at [path], which was to be replaced, is gone
+  /// as well. On some remotes the engine deletes what a failed upload has left,
+  /// and with it what was there before.
+  Future<String?> _orGone(
+    RcloneClient client,
+    Remote remote,
+    String path,
+    String? error,
+  ) async {
+    if (error == null) return null;
+    try {
+      if (await RcApi(client).operations.stat(remote.fs, path) == null) {
+        return '$error The file that was to be replaced is no longer there '
+            'either.';
+      }
+    } catch (_) {
+      // Then nobody knows.
+    }
+    return error;
   }
 
   /// What a job ends with that may have set something aside: what [ended] says,
