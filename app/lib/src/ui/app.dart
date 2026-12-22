@@ -18,9 +18,11 @@ import '../state/engine_controller.dart';
 import '../state/host_platform.dart';
 import '../state/interface_scale.dart';
 import '../state/jobs_controller.dart';
+import '../state/look_preview.dart';
 import '../state/mount_controller.dart';
 import '../state/quit_guard.dart';
 import '../state/settings_controller.dart';
+import '../state/skin.dart';
 import '../state/stats_controller.dart';
 import '../state/tray_controller.dart';
 import '../state/tray_status.dart';
@@ -29,6 +31,7 @@ import '../update/update_controller.dart';
 import 'close_to_tray_dialog.dart';
 import 'close_with_mounts_dialog.dart';
 import 'home_screen.dart';
+import 'look_intro.dart';
 import 'quit_dialog.dart';
 import 'theme/app_theme.dart';
 import 'tv.dart';
@@ -391,10 +394,13 @@ class _AircloneAppState extends ConsumerState<AircloneApp> {
 
   @override
   Widget build(BuildContext context) {
-    final mode = ref.watch(
+    // A look being tried on goes before the stored one.
+    final tryOn = ref.watch(lookPreviewProvider);
+    final stored = ref.watch(
       settingsControllerProvider.select((s) => s.themeMode),
     );
-    final skin = ref.watch(shownSkinProvider);
+    final mode = tryOn?.theme ?? stored;
+    final Skin skin = tryOn?.skin ?? ref.watch(shownSkinProvider);
     final backdrop = ref.watch(windowBackdropProvider);
     final interfaceScale = ref.watch(interfaceScaleProvider);
     // A translucent backdrop (Mica/Acrylic) only shows if the app paints behind
@@ -434,7 +440,7 @@ class _AircloneAppState extends ConsumerState<AircloneApp> {
         );
         return androidIsTelevision ? TvShell(child: scaled) : scaled;
       },
-      home: const HomeScreen(),
+      home: const LookIntroGate(child: HomeScreen()),
     );
   }
 }

@@ -21,6 +21,8 @@ import '../state/external_config_backup.dart';
 import '../state/file_ops.dart';
 import '../state/ios_background.dart';
 import '../state/jobs_controller.dart';
+import '../state/look_intro.dart';
+import '../state/look_preview.dart';
 import '../state/mount_policy.dart';
 import '../state/pane_layout.dart';
 import '../state/recent_locations.dart';
@@ -103,6 +105,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Future<void> _offerBackupRestore(FoundBackup found) async {
     if (_offeredRestore || !mounted) return;
     _offeredRestore = true;
+    // One question at a time.
+    await ref.read(lookIntroProvider.notifier).done;
+    if (!mounted) return;
     await showRestoreBackupOffer(context, found);
   }
 
@@ -582,7 +587,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       final found = next.valueOrNull;
       if (found != null) unawaited(_offerBackupRestore(found));
     });
-    final layout = ref.watch(chosenLayoutProvider);
+    final layout =
+        // A look being tried on goes before the stored one.
+        ref.watch(lookPreviewProvider)?.layout ??
+        ref.watch(chosenLayoutProvider);
     _follow(layout);
     if (layout == AppLayout.explorer) {
       // It arranges itself for every size and device, and has keys of its own:

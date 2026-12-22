@@ -55,6 +55,24 @@ without it; only local browsing needs it.
 
 Once the engine is up, the desktop status bar along the bottom reads `engine ok · rclone <version>`.
 
+## Choosing how Airclone looks
+
+The first time you open Airclone it asks how it should look. If you already had Airclone, it asks once
+after the update. The page has a picture of each choice, and the window behind it changes as you try
+them:
+
+- **Layout**: where everything is. It is only there when your device has more than one to offer.
+- **Skin**: the colors and the style. There are four for the Airclone layout.
+- **Theme**: `System`, `Light` or `Dark`.
+
+On a new install, the look that suits your system is already selected. If you had Airclone before, what
+you use now is selected, and nothing changes unless you choose something else and press **Use this
+look**. Closing the page with **✕**, `Esc` or Back puts everything back as it was, including your tabs.
+
+You can open the page again at any time with **Settings → Appearance → Choose your look…**. Airclone
+only asks by itself again when there is a new layout for your device. If you start Airclone in the tray,
+it waits until you open the window. In the Web UI, each browser is asked once.
+
 ## Which layout you get
 
 Airclone has two shells, and which one you see depends on **window width**, not on the operating

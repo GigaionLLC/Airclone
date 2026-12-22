@@ -110,6 +110,9 @@ jobs:
           build/linux/x64/release/bundle/airclone >/tmp/app.log 2>&1 &
           app_pid=$!
           sleep "${SECONDS_TO_SETTLE:-30}"
+          # A fresh install opens on "Choose how Airclone looks". Escape closes it.
+          xdotool key Escape || true
+          sleep 2
 
           if [ -n "$CLICK" ]; then
             import -window root /tmp/airclone-linux-before-click.png || true

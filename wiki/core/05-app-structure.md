@@ -307,6 +307,29 @@ counts, transfers, bandwidth, engine        ExplorerStatusBar
 
 ---
 
+## 🎨 "Choose how Airclone looks"
+
+One page for layout, skin and theme: [`look_intro.dart`](../../app/lib/src/ui/look_intro.dart), with its cards in
+[`look_intro_choice.dart`](../../app/lib/src/ui/look_intro_choice.dart) and drawn previews in
+[`look_intro_preview.dart`](../../app/lib/src/ui/look_intro_preview.dart). `LookIntroGate` wraps the home screen in
+`app.dart` and shows it once; Settings → Appearance → **Choose your look…** opens the same page.
+
+- **A new layout is one row** in `kLookRows` ([`look_intro.dart`](../../app/lib/src/state/look_intro.dart)): its sentence, its
+  drawing, the systems it is suggested on, and its `LookNews`. Everything counts only where the layout is **confirmed**. When
+  one becomes confirmed somewhere after this page has shipped, add a `LookNews` with the next revision for those devices, or
+  the people who have answered never hear of it.
+- **Existing users never lose their look.** `startLookIntro()` decides new or existing in `main()`, before anything is stored:
+  existing if there is any preference or a remote in rclone's config, and whenever in doubt. Someone who has
+  chosen a layout, skin or theme is never new. For them the current look is
+  selected. Only what differs is written, and only by the button. Preferences that cannot be read mean nobody is asked.
+- **Trying a look on stores nothing.** `lookPreviewProvider` goes before the stored look in `HomeScreen` and `app.dart`.
+  Window tabs merge the tabs of both panes, so `LookPreview` keeps each pane's list and puts it back afterwards.
+- **It waits its turn**: for the window of a tray start, and for any dialog that is open. It does not wait for the engine; the
+  password card and the download card are behind it, and it keeps the focus until it is closed. The offer to restore a backup
+  waits for the page (`LookIntro.done`).
+
+---
+
 ## 📱 Mobile — Touch-First Browser + System Storage
 
 Touch-first, single-pane **by default** — and no FUSE mount. The shell is chosen by **width**, not by
