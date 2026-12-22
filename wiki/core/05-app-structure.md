@@ -291,7 +291,7 @@ counts, transfers, bandwidth, engine        ExplorerStatusBar
 ```
 
 - [`ExplorerShell`](../../app/lib/src/ui/explorer/explorer_shell.dart) picks the form and holds what all
-  forms share: keys, the system's Back (`ExplorerBack`), and the one `ExplorerContent`, whose global key
+  forms share: keys, the system's Back (`KitBack`), and the one `ExplorerContent`, whose global key
   keeps the file area alive when the form changes. A form only places that content. Its keys come from the command list (`runCommandKey`), **not** from the shortcuts in
   `HomeScreen`, which belong to the classic shell: Backspace is Back here and Up there.
 - A region never compares the window's width or holds a row height: it reads `ExplorerFormScope` and
@@ -312,6 +312,10 @@ counts, transfers, bandwidth, engine        ExplorerStatusBar
 - An action goes into [`ui/commands/`](../../app/lib/src/ui/commands/) and a menu, never into a region.
   [explorer_shell_test.dart](../../app/test/explorer_shell_test.dart) walks every surface of the classic
   shell and fails when one has no place here.
+- **What another layout can use is in [`ui/layout_kit/`](../../app/lib/src/ui/layout_kit/)**: menus, places and drops on
+  them, addresses, item geometry, the selection box, drags, the rename field, transfers, facts and the "could not
+  open this folder" card. The kit imports no layout (`layout_kit_test.dart` checks it): colors, icons and words like "This PC" are
+  passed in, as `explorer_menu.dart` does. `ExplorerFileArea` is not shared; it is one class in six files.
 
 ---
 

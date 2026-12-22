@@ -13,6 +13,13 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22] - Layouts: a shared kit, and options for how files are shown
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/layout_kit/` (moved out of `ui/explorer/`); `app/lib/src/ui/explorer/`; `app/lib/src/state/`: `layout_options.dart` (new), `explorer_view.dart`, `shell_layout.dart`; `ui/commands/side_panes.dart`; `pubspec.yaml` (`intl`, already locked); tests `layout_kit_test.dart`, `layout_options_test.dart`, `explorer_options_test.dart`, `support/explorer_names.dart`
+**Database/API Changes:** New preference `layout_options_v1`; `explorer_view_v1` may hold `groupBy`
+**Summary:** The parts every layout needs have neutral names and take their look from the layout. Options, grouping, a Content view, a preview pane and check boxes have their place in the code; no menu offers them yet, so nothing looks different.
+
 ## [2026-12-22] - Explorer layout: what a second pass on Android emulators found
 
 **Agent:** Claude Code (Claude Opus 5.6)
