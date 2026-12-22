@@ -10,7 +10,9 @@ import 'package:airclone/src/state/explorer_view.dart';
 import 'package:airclone/src/state/look_intro.dart';
 import 'package:airclone/src/state/window_tabs.dart';
 import 'package:airclone/src/ui/column_header.dart' show SortKey;
+import 'package:airclone/src/ui/commands/side_panes.dart';
 import 'package:airclone/src/ui/explorer/explorer_command_bar.dart';
+import 'package:airclone/src/ui/explorer/explorer_details_pane.dart';
 import 'package:airclone/src/ui/explorer/explorer_file_area.dart';
 import 'package:airclone/src/ui/explorer/explorer_nav_pane.dart';
 import 'package:airclone/src/ui/explorer/explorer_status_bar.dart';
@@ -386,6 +388,24 @@ void main() {
     await shell.key(delete);
     expect(find.textContaining('beta.txt'), findsWidgets);
     expect(_dialog, findsOneWidget);
+  });
+
+  _test('F6 goes into the details pane, not onto its edge', (t) async {
+    final shell = await _pump(t);
+    await shell.clickFile('beta.txt');
+    shell.container
+        .read(sidePanesProvider.notifier)
+        .show(SidePane.details, true);
+    await shell.settle();
+    await shell.key(LogicalKeyboardKey.f6);
+    final on = FocusManager.instance.primaryFocus!;
+    expect(
+      on.context!.findAncestorWidgetOfExactType<ExplorerDetailsPane>(),
+      isNotNull,
+    );
+    final width = shell.container.read(explorerDetailsWidthProvider);
+    await shell.key(LogicalKeyboardKey.arrowRight);
+    expect(shell.container.read(explorerDetailsWidthProvider), width);
   });
 
   group('selected afterwards', () {

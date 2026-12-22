@@ -16,10 +16,10 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
 ## [2026-12-22] - Explorer layout: no rows of files that are gone
 
 **Agent:** Claude Code (Claude Opus 5.6)
-**Files Modified:** `app/lib/src/state/browser_controller.dart`, `app/lib/src/ui/explorer/explorer_file_area.dart`, `app/test/explorer_keyboard_test.dart`
+**Files Modified:** `app/lib/src/state/browser_controller.dart`, `app/lib/src/ui/explorer/explorer_{file_area,regions}.dart`, `app/test/explorer_keyboard_test.dart`
 **Database/API Changes:** None
 **Summary:** After a delete, a rename or a new folder, the other side of a split that shows the same folder is listed again too. A tab that was
-in the background is listed again when it is shown, if anything was changed or refreshed since; otherwise it asks the remote nothing.
+in the background is listed again when it is shown, if anything was changed or refreshed since; otherwise it asks the remote nothing. F6 no longer lands on the edge that resizes the details pane.
 
 ## [2026-12-22] - Explorer layout: dialogs, wording, search results and the transfers list
 

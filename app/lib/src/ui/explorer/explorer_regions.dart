@@ -23,8 +23,13 @@ class _RegionNode extends FocusNode {
         ) {
           if (first == null) return n;
           final (a, b) = (first.rect, n.rect);
+          // The edge that resizes a pane is the last resort: arrow keys meant
+          // for what is in the pane would drag it.
+          if (_edge(a) != _edge(b)) return _edge(a) ? n : first;
           return b.top < a.top || b.top == a.top && b.left < a.left ? n : first;
         });
+
+  static bool _edge(Rect r) => r.width < 12;
 }
 
 /// Marks a part of the window: F6 and Shift+F6 go from one to the next.
