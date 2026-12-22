@@ -173,8 +173,12 @@ class BrowserPane extends ConsumerWidget {
         : null;
     final isConsole = activeTab != null && activeTab.kind == PaneKind.console;
 
-    return GestureDetector(
-      onTap: () => ref.read(activePaneProvider.notifier).state = index,
+    // On pointer DOWN, and not a tap: a row or a button wins the tap for itself,
+    // and the pane would stay inactive while its file is selected. Delete, cut
+    // and rename act on the active pane, so they would hit the other side.
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (_) => ref.read(activePaneProvider.notifier).state = index,
       child: Container(
         color: c.surface,
         child: Column(
