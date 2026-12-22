@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
 import '../theme/tokens.dart';
+import 'explorer_form.dart';
 import 'explorer_nav_row_address.dart';
 import 'explorer_nav_row_button.dart';
 import 'explorer_nav_row_folders.dart';
@@ -21,16 +22,22 @@ import 'explorer_style.dart';
 /// [pathEditRequestProvider] and Ctrl+F focuses [paneFilterFocusProvider], both
 /// for the active pane.
 class ExplorerNavRow extends ConsumerWidget {
-  const ExplorerNavRow({super.key, this.onFocusFiles});
+  const ExplorerNavRow({super.key, this.leading, this.onFocusFiles});
+
+  /// Before Back; as wide as one button.
+  final Widget? leading;
 
   /// The keyboard should go to the files of the active pane; with `first` to
   /// the first of them, which is how a search is left with Enter.
   final void Function({required bool first})? onFocusFiles;
 
-  static const double height = 46;
-
   /// Below this the search is folded down to its icon.
   static const double _narrow = 560;
+
+  /// Refresh and then Forward go before the address gets narrower than this.
+  /// Up stays: it is the way out of a folder that was opened directly.
+  static const double _leastAddress = 110;
+  static const double _gap = 2;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -118,47 +125,61 @@ class ExplorerNavRow extends ConsumerWidget {
         builder: (context, _) {
           final narrow = box.maxWidth < _narrow;
           final searching = narrow && focus.hasFocus;
-          const gap = SizedBox(width: 2);
-          const buttons = 4 * 32.0 + 3 * 2;
+          final sizing = ExplorerSizing.of(context);
+          const gap = SizedBox(width: _gap);
+          final pitch = sizing.button + _gap;
+          final before = leading == null ? 0.0 : pitch;
+          // What the row needs besides the steps.
+          final rest = 4 * Space.x2 + before + _leastAddress + sizing.button;
+          final fit = ((box.maxWidth - rest) / pitch).floor();
+          final refresh = fit >= 4;
+          final forward = fit >= 3;
+          final buttons =
+              before +
+              (2 + (refresh ? 1 : 0) + (forward ? 1 : 0)) * pitch -
+              _gap;
           final searchWidth = searching
               ? box.maxWidth - 2 * Space.x2 - buttons - Space.x2
               : narrow
-              ? 32.0
+              ? sizing.button
               // Grows with the window: about 260 at 1125, 490 at 1920.
               : (259 + (box.maxWidth - 1125) * .29).clamp(160.0, 520.0);
           return Container(
-            height: explorerHeight(context, height),
+            height: explorerHeight(context, sizing.navRow),
             color: ExplorerStyle.of(context).chrome,
             padding: const EdgeInsets.symmetric(horizontal: Space.x2),
             child: Row(
               children: [
+                if (leading case final leading?) ...[leading, gap],
                 step(back: true),
                 gap,
-                step(back: false),
-                gap,
+                if (forward) ...[step(back: false), gap],
                 ExplorerChromeButton(
                   icon: FluentIcons.arrow_up_20_regular,
                   tooltip: open ? 'Up to $above' : 'Up',
                   onPressed: open ? ctrl.upOrHome : null,
                 ),
-                gap,
-                at.scanning || at.loading
-                    ? ExplorerChromeButton(
-                        icon: FluentIcons.dismiss_20_regular,
-                        tooltip: at.scanning
-                            ? 'Stop searching $title'
-                            : 'Stop loading $title',
-                        onPressed: () => ctrl
-                          ..cancelSearch()
-                          ..stop(),
-                      )
-                    : ExplorerChromeButton(
-                        icon: FluentIcons.arrow_clockwise_20_regular,
-                        tooltip: 'Refresh $title',
-                        onPressed: open
-                            ? () => unawaited(ctrl.refresh())
-                            : null,
-                      ),
+                if (refresh) gap,
+                if (!refresh)
+                  const SizedBox.shrink()
+                else
+                  at.scanning || at.loading
+                      ? ExplorerChromeButton(
+                          icon: FluentIcons.dismiss_20_regular,
+                          tooltip: at.scanning
+                              ? 'Stop searching $title'
+                              : 'Stop loading $title',
+                          onPressed: () => ctrl
+                            ..cancelSearch()
+                            ..stop(),
+                        )
+                      : ExplorerChromeButton(
+                          icon: FluentIcons.arrow_clockwise_20_regular,
+                          tooltip: 'Refresh $title',
+                          onPressed: open
+                              ? () => unawaited(ctrl.refresh())
+                              : null,
+                        ),
                 if (!searching) ...[
                   const SizedBox(width: Space.x2),
                   Expanded(

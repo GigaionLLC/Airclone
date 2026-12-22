@@ -16,8 +16,10 @@ import 'package:airclone/src/ui/column_header.dart' show SortKey;
 import 'package:airclone/src/ui/console_pane.dart';
 import 'package:airclone/src/ui/engine_gate.dart';
 import 'package:airclone/src/ui/explorer/explorer_command_bar.dart';
+import 'package:airclone/src/ui/explorer/explorer_compact_shell.dart';
 import 'package:airclone/src/ui/explorer/explorer_details_pane.dart';
 import 'package:airclone/src/ui/explorer/explorer_file_area.dart';
+import 'package:airclone/src/ui/explorer/explorer_medium_shell.dart';
 import 'package:airclone/src/ui/explorer/explorer_nav_pane.dart';
 import 'package:airclone/src/ui/explorer/explorer_nav_row.dart';
 import 'package:airclone/src/ui/explorer/explorer_pane_caption.dart';
@@ -25,11 +27,11 @@ import 'package:airclone/src/ui/explorer/explorer_shell.dart';
 import 'package:airclone/src/ui/explorer/explorer_status_bar.dart';
 import 'package:airclone/src/ui/explorer/explorer_tabs.dart';
 import 'package:airclone/src/ui/explorer/explorer_this_pc.dart';
+import 'package:airclone/src/ui/explorer/explorer_wide_shell.dart';
 import 'package:airclone/src/ui/home_screen.dart';
 import 'package:airclone/src/ui/inspector_panel.dart'
     show inspectorVisibleProvider;
 import 'package:airclone/src/ui/jobs_dock.dart';
-import 'package:airclone/src/ui/mobile_home.dart';
 import 'package:airclone/src/ui/settings_screen.dart';
 import 'package:airclone/src/ui/shell/classic_shell.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
@@ -475,26 +477,28 @@ void main() {
     expect(shell.client.sent('operations/list'), hasLength(listings));
   });
 
-  _test('a window of 699 px gives way, and Explorer comes back by itself', (
-    t,
-  ) async {
+  _test('every size keeps the place, the selection and the tabs', (t) async {
     final shell = await _pump(t);
     await shell.open(_in(_files, 'Photos'));
     await shell.click(_in(_files, 'one.txt'));
     await shell.key(LogicalKeyboardKey.keyT, ctrl: true);
     await shell.key(LogicalKeyboardKey.digit1, ctrl: true);
-    await shell.resize(const Size(699, 800));
-    expect(find.byType(MobileHomeScreen), findsOneWidget);
-    expect(shell.win.enabled, isFalse);
-    expect(shell.at(0), (kDrive, 'Photos'));
-    await shell.resize(const Size(1280, 800));
-    expect(find.byType(ExplorerShell), findsOneWidget);
-    expect(shell.win.enabled, isTrue);
-    expect(shell.labels, ['Photos', 'This PC']);
-    expect(shell.picked, {'one.txt'});
-    // As narrow as it goes.
-    await shell.resize(const Size(700, 470));
-    expect(find.byType(ExplorerShell), findsOneWidget);
+    final area = t.state(_files);
+    for (final (size, form) in const [
+      (Size(700, 800), ExplorerMediumShell),
+      (Size(320, 568), ExplorerCompactShell),
+      (Size(700, 470), ExplorerMediumShell),
+      (Size(1280, 800), ExplorerWideShell),
+    ]) {
+      await shell.resize(size);
+      expect(find.byType(form), findsOneWidget, reason: '$size');
+      expect(shell.win.enabled, isTrue);
+      expect(shell.at(0), (kDrive, 'Photos'));
+      expect(shell.labels, ['Photos', 'This PC']);
+      expect(shell.picked, {'one.txt'});
+      // The very same widget, so nothing in it starts over.
+      expect(t.state(_files), same(area), reason: '$size');
+    }
   });
 
   _test('until the engine is ready the frame stands and the gate shows', (
@@ -535,11 +539,11 @@ void main() {
     final p = await SharedPreferences.getInstance();
     expect(p.getBool('explorer_details'), isFalse);
     expect(p.getDouble('explorer_nav_width'), 200);
-    // No room for it here; the switch says so and stays as it was.
+    // A narrow window has no room for it, and brings it back when it has.
     await shell.click(_button('details'));
-    await shell.resize(const Size(960, 800));
+    await shell.resize(const Size(959, 800));
     expect(find.byType(ExplorerDetailsPane), findsNothing);
-    await shell.resize(const Size(961, 800));
+    await shell.resize(const Size(1000, 800));
     expect(find.byType(ExplorerDetailsPane), findsOneWidget);
   });
 
@@ -586,13 +590,8 @@ void main() {
       expect(p.getString('skin'), 'gnome');
     });
 
-    for (final (form, shown) in [
-      (DeviceForm.phone, false),
-      (DeviceForm.tv, false),
-      (DeviceForm.tablet, true),
-      (DeviceForm.web, true),
-    ]) {
-      _test('${form.name}: ${shown ? 'offered' : 'hidden'}', (t) async {
+    for (final form in DeviceForm.values) {
+      _test('${form.name}: offered', (t) async {
         SharedPreferences.setMockInitialValues({
           'show_experimental_layouts': true,
         });
@@ -606,9 +605,8 @@ void main() {
           ),
         );
         await t.pumpAndSettle();
-        final n = shown ? findsOneWidget : findsNothing;
-        expect(picker, n);
-        expect(find.text('Show experimental layouts'), n);
+        expect(picker, findsOneWidget);
+        expect(find.text('Show experimental layouts'), findsOneWidget);
       });
     }
   });

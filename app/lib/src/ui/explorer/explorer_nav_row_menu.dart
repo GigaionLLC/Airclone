@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../rclone/models/remote.dart';
 import '../theme/motion.dart';
 import '../theme/tokens.dart';
+import 'explorer_form.dart';
 import 'explorer_style.dart';
 
 /// The icon of a place: This PC, a remote or disk, or a folder in one.
@@ -62,7 +63,16 @@ Future<T?> showExplorerJumpMenu<T>(
     popUpAnimationStyle: AnimationStyle(
       duration: motionDuration(context, const Duration(milliseconds: 120)),
     ),
-    items: [_JumpList<T>(jumps: jumps, later: later, empty: empty)],
+    items: [
+      _JumpList<T>(
+        jumps: jumps,
+        later: later,
+        empty: empty,
+        rowHeight: ExplorerSizing.of(context).touch
+            ? ExplorerSizing.touching
+            : 32,
+      ),
+    ],
   );
 }
 
@@ -71,7 +81,9 @@ class _JumpList<T> extends PopupMenuEntry<T> {
     required this.jumps,
     required this.later,
     required this.empty,
+    required this.rowHeight,
   });
+  final double rowHeight;
   final List<ExplorerJump<T>> jumps;
   final Future<List<ExplorerJump<T>>> Function()? later;
   final String empty;
@@ -123,7 +135,7 @@ class _JumpListState<T> extends State<_JumpList<T>> {
         for (final j in jumps.take(kExplorerMenuLimit))
           PopupMenuItem<T>(
             value: j.value,
-            height: 32,
+            height: widget.rowHeight,
             padding: const EdgeInsets.symmetric(horizontal: Space.x3),
             child: Row(
               mainAxisSize: MainAxisSize.min,

@@ -1,26 +1,16 @@
 import 'package:airclone/src/state/app_layout.dart';
 import 'package:airclone/src/state/device_form.dart';
 import 'package:airclone/src/state/skin.dart';
-import 'package:flutter/widgets.dart' show Size;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const _roomy = Size(1280, 800);
-
 ResolvedLayout _resolve(
   String? saved, {
   DeviceForm form = DeviceForm.desktop,
-  Size window = _roomy,
   bool experimental = true,
-  AppLayout? current,
-}) => resolveLayout(
-  savedName: saved,
-  form: form,
-  window: window,
-  showExperimental: experimental,
-  current: current,
-);
+}) =>
+    resolveLayout(savedName: saved, form: form, showExperimental: experimental);
 
 /// Lets the providers' asynchronous loads finish.
 Future<void> _settle() => Future<void>.delayed(Duration.zero);
@@ -42,10 +32,10 @@ Future<ProviderContainer> _start() async {
   return c;
 }
 
-/// The skin on screen on a roomy desktop.
+/// The skin on screen on a desktop.
 Skin _skinShown(ProviderContainer c) => c.read(
   layoutSkinProvider(
-    _resolve(c.read(savedLayoutsProvider)[DeviceForm.desktop]).skinLayout,
+    _resolve(c.read(savedLayoutsProvider)[DeviceForm.desktop]).layout,
   ),
 );
 
@@ -74,7 +64,6 @@ void main() {
 
     test('Airclone can always be the fallback', () {
       const a = AppLayout.airclone;
-      expect(a.minWindow, isNull);
       expect(a.status.values.toSet(), {LayoutStatus.confirmed});
       expect(a.skins, Skin.values);
       expect(a.defaultSkin, Skin.forHost());
@@ -84,13 +73,8 @@ void main() {
       const e = AppLayout.explorer;
       expect(e.skins, [Skin.windows]);
       expect(e.defaultSkin, Skin.windows);
-      expect(e.minWindow, const Size(700, 470));
       expect(e.status, {
-        DeviceForm.desktop: LayoutStatus.experimental,
-        DeviceForm.tablet: LayoutStatus.experimental,
-        DeviceForm.phone: LayoutStatus.unsupported,
-        DeviceForm.tv: LayoutStatus.unsupported,
-        DeviceForm.web: LayoutStatus.experimental,
+        for (final form in DeviceForm.values) form: LayoutStatus.experimental,
       });
     });
 
@@ -109,20 +93,10 @@ void main() {
   group('pickers', () {
     const both = [AppLayout.airclone, AppLayout.explorer];
     const only = [AppLayout.airclone];
-    const withExperimental = {
-      DeviceForm.desktop: both,
-      DeviceForm.tablet: both,
-      DeviceForm.phone: only,
-      DeviceForm.tv: only,
-      DeviceForm.web: both,
-    };
     for (final form in DeviceForm.values) {
       test('availableLayouts on ${form.name}', () {
         expect(availableLayouts(form, showExperimental: false), only);
-        expect(
-          availableLayouts(form, showExperimental: true),
-          withExperimental[form],
-        );
+        expect(availableLayouts(form, showExperimental: true), both);
       });
     }
 
@@ -140,14 +114,9 @@ void main() {
       String what,
       ResolvedLayout Function() resolve,
       AppLayout layout,
-      LayoutReason reason, {
-      AppLayout? skinLayout,
-    }) => test('$what -> ${layout.name}, ${reason.name}', () {
-      expect(resolve(), (
-        layout: layout,
-        skinLayout: skinLayout ?? layout,
-        reason: reason,
-      ));
+      LayoutReason reason,
+    ) => test('$what -> ${layout.name}, ${reason.name}', () {
+      expect(resolve(), (layout: layout, reason: reason));
     });
 
     for (final form in DeviceForm.values) {
@@ -158,13 +127,8 @@ void main() {
         LayoutReason.nothingSaved,
       );
       check(
-        'airclone saved on ${form.name}, tiny window, nothing experimental',
-        () => _resolve(
-          'airclone',
-          form: form,
-          window: const Size(200, 200),
-          experimental: false,
-        ),
+        'airclone saved on ${form.name}, nothing experimental',
+        () => _resolve('airclone', form: form, experimental: false),
         a,
         LayoutReason.chosen,
       );
@@ -179,11 +143,7 @@ void main() {
       );
     }
 
-    for (final form in [
-      DeviceForm.desktop,
-      DeviceForm.tablet,
-      DeviceForm.web,
-    ]) {
+    for (final form in DeviceForm.values) {
       check(
         'explorer on ${form.name}, experimental shown',
         () => _resolve('explorer', form: form),
@@ -197,63 +157,6 @@ void main() {
         LayoutReason.experimentalHidden,
       );
     }
-    for (final form in [DeviceForm.phone, DeviceForm.tv]) {
-      for (final experimental in [true, false]) {
-        check(
-          'explorer on ${form.name}, experimental $experimental',
-          () => _resolve('explorer', form: form, experimental: experimental),
-          a,
-          LayoutReason.unsupportedOnForm,
-        );
-      }
-    }
-
-    // (window, layout on screen, explorer shown?)
-    const sizes = <(Size, AppLayout?, bool)>[
-      // First frame, or just picked: the plain minimum, inclusive.
-      (Size(700, 470), null, true),
-      (Size(699.9, 470), null, false),
-      (Size(700, 469.9), null, false),
-      // On screen already: stays down to the minimum.
-      (Size(700, 470), e, true),
-      (Size(699, 800), e, false),
-      (Size(1280, 469), e, false),
-      // Gave way: returns only past the margin, in both directions.
-      (Size(700, 800), a, false),
-      (Size(723.9, 800), a, false),
-      (Size(1280, 493.9), a, false),
-      (Size(724, 494), a, true),
-      // No area is not a measurement: keep what is on screen.
-      (Size.zero, e, true),
-      (Size(1280, 0), e, true),
-      (Size.zero, a, false),
-      (Size.zero, null, false),
-    ];
-    for (final (window, current, shown) in sizes) {
-      check(
-        'explorer at $window while ${current?.name ?? 'nothing'} is shown',
-        () => _resolve('explorer', window: window, current: current),
-        shown ? e : a,
-        shown ? LayoutReason.chosen : LayoutReason.windowTooSmall,
-        // The colours never follow the window.
-        skinLayout: e,
-      );
-    }
-
-    test('an edge trembling around the minimum swaps only once', () {
-      AppLayout? current;
-      final seen = <AppLayout>[];
-      for (final width in [760, 701, 699, 701, 698, 710, 699, 723, 740, 701]) {
-        final next = _resolve(
-          'explorer',
-          window: Size(width.toDouble(), 800),
-          current: current,
-        ).layout;
-        if (next != current) seen.add(next);
-        current = next;
-      }
-      expect(seen, [e, a, e]);
-    });
   });
 
   group('upgrade from existing preferences', () {

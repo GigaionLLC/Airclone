@@ -13,6 +13,7 @@ class ExplorerCommandButton extends StatefulWidget {
   const ExplorerCommandButton({
     super.key,
     required this.width,
+    this.height = 34,
     required this.text,
     required this.icon,
     required this.name,
@@ -27,6 +28,7 @@ class ExplorerCommandButton extends StatefulWidget {
   });
 
   final double width;
+  final double height;
   final TextStyle text;
   final Widget icon;
   final String name;
@@ -126,7 +128,7 @@ class _ButtonState extends State<ExplorerCommandButton> {
           },
           child: SizedBox(
             width: widget.width,
-            height: 34,
+            height: widget.height,
             child: AnimatedContainer(
               duration: motionDuration(
                 context,

@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/file_type_label.dart';
 import 'explorer_file_area_layout.dart';
+import 'explorer_form.dart';
 import 'explorer_style.dart';
 
 const _pad = 8.0; // inside each cell
@@ -178,8 +179,6 @@ class ExplorerDetailsHeader extends StatefulWidget {
   final void Function(ExplorerColumn column) onSort;
   final VoidCallback onResized;
 
-  static const double height = 32;
-
   @override
   State<ExplorerDetailsHeader> createState() => _ExplorerDetailsHeaderState();
 }
@@ -305,7 +304,7 @@ class _ExplorerDetailsHeaderState extends State<ExplorerDetailsHeader> {
     final shown = widget.columns.fit(_room);
     var at = ExplorerItemLayout.detailsInset;
     return Container(
-      height: ExplorerDetailsHeader.height,
+      height: explorerHeight(context, ExplorerSizing.of(context).columnTitles),
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: s.c.border)),
       ),

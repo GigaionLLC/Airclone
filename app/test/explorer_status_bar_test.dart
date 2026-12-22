@@ -5,6 +5,7 @@ import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/explorer_view.dart';
 import 'package:airclone/src/state/jobs_controller.dart';
+import 'package:airclone/src/ui/explorer/explorer_form.dart';
 import 'package:airclone/src/ui/explorer/explorer_status_bar.dart';
 import 'package:airclone/src/ui/explorer/explorer_transfers.dart';
 import 'package:airclone/src/ui/explorer/explorer_transfers_parts.dart';
@@ -242,7 +243,7 @@ void main() {
     await pump(t, scale: 2);
     final bar = t.getRect(find.byType(ExplorerStatusBar));
     final text = t.getRect(find.text('12 items'));
-    expect(bar.height, greaterThan(ExplorerStatusBar.height));
+    expect(bar.height, greaterThan(ExplorerSizing.mouse.statusBar));
     expect(bar.expandToInclude(text), bar);
   });
 

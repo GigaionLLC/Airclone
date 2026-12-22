@@ -265,10 +265,20 @@ by the pane's `HomeView` quick-access screen. Both states are pinned by
 
 ## 🪟 The Explorer layout (experimental)
 
-A second desktop arrangement over the same state, chosen under Settings → Appearance once **Show
-experimental layouts** is on. `HomeScreen` picks the shell from `resolveLayout()`
-([app_layout.dart](../../app/lib/src/state/app_layout.dart)); under 700 × 470 it gives way to the shells
-above and comes back by itself, and the saved choice is never rewritten.
+A second arrangement over the same state, chosen under Settings → Appearance once **Show experimental
+layouts** is on. `HomeScreen` picks the shell from `chosenLayoutProvider`
+([app_layout.dart](../../app/lib/src/state/app_layout.dart)). It has no minimum window: the phone shell
+and its 700 px rule belong to the Airclone layout.
+
+It takes one of four **forms** from the device, the window and the input
+([explorer_form.dart](../../app/lib/src/ui/explorer/explorer_form.dart), pure and tested):
+
+| Form | When | Shell |
+|---|---|---|
+| wide | a mouse, 960 px and wider | `ExplorerWideShell`, drawn below |
+| medium | a mouse from 600 px; tablets by finger | `ExplorerMediumShell`: side panes over the files, navigation docked from 960 |
+| compact | narrower than 600 px; every phone | `ExplorerCompactShell`, a simple version for now |
+| tv | televisions | `ExplorerTvShell`, a simple version for now |
 
 ```
 tab strip                                   ExplorerTabStrip        windowTabsProvider
@@ -280,9 +290,14 @@ pane       | one pane or two with captions  ExplorerFileArea, ConsolePane    | I
 counts, transfers, bandwidth, engine        ExplorerStatusBar
 ```
 
-- [`ExplorerShell`](../../app/lib/src/ui/explorer/explorer_shell.dart) only arranges the regions and
-  routes keys. Its keys come from the command list (`runCommandKey`), **not** from the shortcuts in
+- [`ExplorerShell`](../../app/lib/src/ui/explorer/explorer_shell.dart) picks the form and holds what all
+  forms share: keys, the system's Back (`ExplorerBack`), and the one `ExplorerContent`, whose global key
+  keeps the file area alive when the form changes. A form only places that content. Its keys come from the command list (`runCommandKey`), **not** from the shortcuts in
   `HomeScreen`, which belong to the classic shell: Backspace is Back here and Up there.
+- A region never compares the window's width or holds a row height: it reads `ExplorerFormScope` and
+  `ExplorerSizing`. Commands show and hide side panes through
+  [`sidePanesProvider`](../../app/lib/src/ui/commands/side_panes.dart), which knows whether a pane docks
+  or floats now. `explorer_sizes*_test.dart` walk every size, theme and text size.
 - [`ExplorerSession`](../../app/lib/src/ui/explorer/explorer_session.dart) is the switch between the two.
   Window tabs are on exactly while this layout is shown, so `windowTabsProvider.enabled` is how a shared
   command knows to use this layout's views, orders and history (`goTo`, `goHome`, `upOrHome`).

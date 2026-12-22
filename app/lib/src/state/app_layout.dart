@@ -10,7 +10,6 @@
 /// per [DeviceForm], so a foldable can keep one choice folded and another open.
 library;
 
-import 'package:flutter/widgets.dart' show Size;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -58,13 +57,10 @@ enum AppLayout {
     status: {
       DeviceForm.desktop: LayoutStatus.experimental,
       DeviceForm.tablet: LayoutStatus.experimental,
-      DeviceForm.phone: LayoutStatus.unsupported,
-      DeviceForm.tv: LayoutStatus.unsupported,
+      DeviceForm.phone: LayoutStatus.experimental,
+      DeviceForm.tv: LayoutStatus.experimental,
       DeviceForm.web: LayoutStatus.experimental,
     },
-    // 700 is where the phone shell takes over today, so this layout never has
-    // to share a window with it.
-    minWindow: Size(700, 470),
   );
 
   const AppLayout({
@@ -72,7 +68,6 @@ enum AppLayout {
     required this.skins,
     required this.status,
     this._fixedDefaultSkin,
-    this.minWindow,
   });
 
   final String label;
@@ -84,10 +79,6 @@ enum AppLayout {
   /// form is a decision and not an oversight (a test enforces it).
   final Map<DeviceForm, LayoutStatus> status;
 
-  /// The smallest window, in logical pixels, this layout works in. Null means
-  /// any size.
-  final Size? minWindow;
-
   /// Null means the host's own skin, which is not known at compile time.
   final Skin? _fixedDefaultSkin;
 
@@ -97,7 +88,8 @@ enum AppLayout {
   LayoutStatus statusOn(DeviceForm form) =>
       status[form] ?? LayoutStatus.unsupported;
 
-  /// Whether this layout may be used on [form] at all, window size aside.
+  /// Whether this layout may be used on [form]. The size of the window has no
+  /// say in it: a layout handles every size itself.
   bool isAvailableOn(DeviceForm form, {required bool showExperimental}) =>
       switch (statusOn(form)) {
         LayoutStatus.confirmed => true,
@@ -114,9 +106,7 @@ enum AppLayout {
   }
 }
 
-/// The layouts a picker may offer on [form]. Window size is left out on
-/// purpose: a layout that needs a wider window is still a valid choice, it just
-/// waits for one.
+/// The layouts a picker may offer on [form].
 List<AppLayout> availableLayouts(
   DeviceForm form, {
   required bool showExperimental,
@@ -144,53 +134,23 @@ enum LayoutReason {
 
   /// The saved layout is experimental here and those are not shown.
   experimentalHidden,
-
-  /// The saved layout needs a larger window. Temporary: it comes back when
-  /// there is room.
-  windowTooSmall,
 }
 
 /// The answer of [resolveLayout].
-///
-/// `skinLayout` is the layout whose skin to wear. It differs from `layout` only
-/// for [LayoutReason.windowTooSmall]: dragging a window edge must not repaint
-/// the app in other colours. It never depends on the window size, so the theme
-/// can be built above the point where that size is known.
-typedef ResolvedLayout = ({
-  AppLayout layout,
-  AppLayout skinLayout,
-  LayoutReason reason,
-});
-
-/// A layout that gave way to a small window returns only once the window is
-/// this much larger than its minimum, so an edge dragged around the limit does
-/// not flicker between two layouts.
-const double kLayoutReturnMargin = 24;
+typedef ResolvedLayout = ({AppLayout layout, LayoutReason reason});
 
 /// Which layout to show. Pure - unit-tested.
 ///
 /// [savedName] is the stored string, untouched. A fallback is only this
 /// function's answer: nothing here, and no caller, writes it back, so the
 /// saved layout returns when the reason goes away.
-///
-/// [window] is the logical size after interface zoom, the one `MediaQuery`
-/// reports. [current] is the layout on screen now, for the margin above. It is
-/// for resizes only. Pass null when there is none to flicker against: until a
-/// frame has had an area, and whenever [savedName], [form] or [showExperimental]
-/// is not what it was last time (a pick, an unfolded phone). The layout then
-/// applies wherever it fits, instead of waiting for a margin it never lost.
 ResolvedLayout resolveLayout({
   required String? savedName,
   required DeviceForm form,
-  required Size window,
   required bool showExperimental,
-  AppLayout? current,
 }) {
-  ResolvedLayout fallback(LayoutReason reason, {AppLayout? skinLayout}) => (
-    layout: AppLayout.airclone,
-    skinLayout: skinLayout ?? AppLayout.airclone,
-    reason: reason,
-  );
+  ResolvedLayout fallback(LayoutReason reason) =>
+      (layout: AppLayout.airclone, reason: reason);
 
   if (savedName == null) return fallback(LayoutReason.nothingSaved);
   final saved = AppLayout.fromName(savedName);
@@ -202,23 +162,7 @@ ResolvedLayout resolveLayout({
           : LayoutReason.unsupportedOnForm,
     );
   }
-  if (!_fits(saved, window, current)) {
-    return fallback(LayoutReason.windowTooSmall, skinLayout: saved);
-  }
-  return (layout: saved, skinLayout: saved, reason: LayoutReason.chosen);
-}
-
-bool _fits(AppLayout layout, Size window, AppLayout? current) {
-  final min = layout.minWindow;
-  if (min == null) return true;
-  // A window with no area is minimised or not laid out yet, which is not a
-  // measurement. Keep what is on screen.
-  if (window.isEmpty) return current == layout;
-  final margin = current == null || current == layout
-      ? 0.0
-      : kLayoutReturnMargin;
-  return window.width >= min.width + margin &&
-      window.height >= min.height + margin;
+  return (layout: saved, reason: LayoutReason.chosen);
 }
 
 /// The stored preferences, when they were read before the first frame.
@@ -401,30 +345,25 @@ final layoutSkinsProvider = NotifierProvider<LayoutSkins, Map<AppLayout, Skin>>(
   LayoutSkins.new,
 );
 
-/// The skin a layout wears: the remembered one, else its default. Ask for
-/// [ResolvedLayout]'s `skinLayout`.
+/// The skin a layout wears: the remembered one, else its default.
 final layoutSkinProvider = Provider.family<Skin, AppLayout>(
   (ref, layout) => layout == AppLayout.airclone
       ? ref.watch(skinProvider)
       : ref.watch(layoutSkinsProvider)[layout] ?? layout.defaultSkin,
 );
 
-/// The layout chosen on this device, or what stands in for a choice that cannot
-/// be used here. The window's size has no say in it: this one is in use as soon
-/// as there is room.
+/// The layout in use on this device: the chosen one, or what stands in for a
+/// choice that cannot be used here.
 final chosenLayoutProvider = Provider<AppLayout>((ref) {
   final form = ref.watch(deviceFormProvider);
   return resolveLayout(
     savedName: ref.watch(savedLayoutsProvider)[form],
     form: form,
-    window: Size.infinite,
     showExperimental: ref.watch(showExperimentalLayoutsProvider),
-  ).skinLayout;
+  ).layout;
 });
 
-/// The skin the app wears now: the one of the chosen layout. Not depending on
-/// the window's size (see [ResolvedLayout]), the theme can be built above the
-/// point where that is known.
+/// The skin the app wears now: the one of the layout in use.
 final shownSkinProvider = Provider<Skin>(
   (ref) => ref.watch(layoutSkinProvider(ref.watch(chosenLayoutProvider))),
 );

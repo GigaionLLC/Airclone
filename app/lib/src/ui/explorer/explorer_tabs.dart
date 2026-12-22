@@ -10,6 +10,7 @@ import '../../state/browser_controller.dart';
 import '../../state/window_tabs.dart';
 import '../theme/motion.dart';
 import '../theme/tokens.dart';
+import 'explorer_form.dart';
 import 'explorer_nav_pane_place.dart';
 import 'explorer_nav_row_button.dart';
 import 'explorer_place_drop.dart';
@@ -17,7 +18,6 @@ import 'explorer_style.dart';
 import 'explorer_tabs_tab.dart';
 
 const double _widest = 215;
-const double _narrowest = 100;
 const double _arrow = 28;
 
 /// The window's tabs, above everything else. The tabs take only the width they
@@ -30,9 +30,6 @@ class ExplorerTabStrip extends ConsumerStatefulWidget {
   /// A tab was right-clicked: its [WindowTab.id] and where on the screen. The
   /// tab is not brought to the front for it.
   final void Function(int id, Offset globalPosition)? onMenu;
-
-  /// At the normal text size; see [explorerHeight].
-  static const double height = 40;
 
   @override
   ConsumerState<ExplorerTabStrip> createState() => _ExplorerTabStripState();
@@ -56,6 +53,8 @@ class _ExplorerTabStripState extends ConsumerState<ExplorerTabStrip> {
   double _tabWidth = _widest;
   double _view = 0;
   Object? _revealed;
+  ExplorerSizing _sizing = ExplorerSizing.mouse;
+  double get _height => explorerHeight(context, _sizing.tabStrip);
 
   WindowTabs get _win => ref.read(windowTabsProvider.notifier);
   WindowTabsState get _state => ref.read(windowTabsProvider);
@@ -196,7 +195,7 @@ class _ExplorerTabStripState extends ConsumerState<ExplorerTabStrip> {
       left: explorerTabFlare + (dragged ? _dragX : i * _tabWidth),
       top: 0,
       width: _tabWidth,
-      height: explorerHeight(context, ExplorerTabStrip.height),
+      height: _height,
       child: ExplorerPlaceDropArea(
         // Files go into the folder of a tab once it is in front, which holding
         // them over it does.
@@ -268,22 +267,36 @@ class _ExplorerTabStripState extends ConsumerState<ExplorerTabStrip> {
       ).select((s) => (s.remote, s.path, s.activeIsConsole)),
     );
     final count = state.tabs.length;
+    final sizing = _sizing = ExplorerSizing.of(context);
+    // The bare strip above belongs to a tab, but not to a button.
+    final button = sizing.tabStrip - explorerTabTop - 4;
     return Container(
-      height: explorerHeight(context, ExplorerTabStrip.height),
+      height: _height,
       color: ExplorerStyle.of(context).strip,
       child: count == 0
           ? null
           : LayoutBuilder(
               builder: (context, box) {
                 // Left margin, "+" and its margins.
-                final room = max(0.0, box.maxWidth - 2 - 40);
+                final room = max(
+                  0.0,
+                  box.maxWidth - 2 - sizing.button - 2 * Space.x1,
+                );
                 const flares = 2 * explorerTabFlare;
-                final fits = count * _narrowest + flares <= room;
+                // More tabs than this scroll, except that one always shows.
+                final narrowest = min(
+                  sizing.narrowestTab,
+                  max(1.0, room - flares),
+                );
+                final widest = max(_widest, narrowest);
+                final fits = count * narrowest + flares <= room;
                 final width = ((room - flares) / count)
-                    .clamp(_narrowest, _widest)
+                    .clamp(narrowest, widest)
                     .floorToDouble();
-                // Too narrow for arrows as well: the wheel still works.
-                final arrows = !fits && room >= 2 * _arrow + 48;
+                // Too narrow for arrows as well: the wheel still works. A finger
+                // moves the tabs themselves.
+                final arrows =
+                    !fits && !sizing.touch && room >= 2 * _arrow + 48;
                 if (width != _tabWidth) _settling = false;
                 _tabWidth = width;
                 _view = fits
@@ -315,13 +328,12 @@ class _ExplorerTabStripState extends ConsumerState<ExplorerTabStrip> {
                         child: SingleChildScrollView(
                           controller: _scroll,
                           scrollDirection: Axis.horizontal,
-                          physics: const NeverScrollableScrollPhysics(),
+                          physics: sizing.touch
+                              ? null
+                              : const NeverScrollableScrollPhysics(),
                           child: SizedBox(
                             width: count * width + flares,
-                            height: explorerHeight(
-                              context,
-                              ExplorerTabStrip.height,
-                            ),
+                            height: _height,
                             child: Stack(
                               clipBehavior: Clip.none,
                               children: [
@@ -342,7 +354,7 @@ class _ExplorerTabStripState extends ConsumerState<ExplorerTabStrip> {
                       ExplorerChromeButton(
                         icon: FluentIcons.add_20_regular,
                         tooltip: 'New tab (Ctrl+T)',
-                        height: 28,
+                        height: sizing.touch ? button + 4 : button,
                         onPressed: _win.openNew,
                       ),
                     ),

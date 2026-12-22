@@ -584,7 +584,12 @@ the same files through the same engine, arranged like Windows Explorer:
   listed only when you open or expand it. Drag its edge to resize it.
 - **The status bar** shows running transfers. Click them for a list, and `Show all` there for the full
   transfers panel.
-- **Details** needs a window wider than 960 pixels.
+- **In a smaller window**, under 960 pixels wide, the navigation pane opens over the files from the
+  button before Back, and Details opens over them too. Two panes need 840 pixels; a tab that is split
+  shows one side at a time below that, with both names above to switch. In a very low window all the
+  bars share one row, and the tabs are under the button with their number.
+- **On a tablet** everything to press is larger, and a long press opens the menu a right-click does. With
+  a mouse attached the tablet becomes a desktop window.
 
 What works differently from the Airclone layout:
 

@@ -6,6 +6,7 @@ import '../../state/browser_controller.dart' show PaneKind;
 import '../../state/window_tabs.dart';
 import '../theme/motion.dart';
 import '../theme/tokens.dart';
+import 'explorer_form.dart';
 import 'explorer_nav_row_button.dart';
 import 'explorer_style.dart';
 
@@ -92,6 +93,10 @@ class _ExplorerTabChipState extends State<ExplorerTabChip> {
   @override
   Widget build(BuildContext context) {
     final s = ExplorerStyle.of(context);
+    final sizing = ExplorerSizing.of(context);
+    final close = sizing.smallButton;
+    // The larger one goes up to the edges of the tab.
+    final closeEdge = sizing.touch ? 0.0 : 6.0;
     final tab = widget.tab;
     final current = widget.current;
     final showClose =
@@ -101,7 +106,11 @@ class _ExplorerTabChipState extends State<ExplorerTabChip> {
     final body = Listener(
       // On press, as people expect of tabs, rather than on release.
       onPointerDown: (e) {
-        if (e.buttons == kPrimaryButton) widget.onSelect();
+        // Where fingers move the strip along, one selects when lifted.
+        if (e.buttons == kPrimaryButton &&
+            !(sizing.touch && e.kind == PointerDeviceKind.touch)) {
+          widget.onSelect();
+        }
       },
       child: FocusableActionDetector(
         mouseCursor: SystemMouseCursors.basic,
@@ -115,6 +124,14 @@ class _ExplorerTabChipState extends State<ExplorerTabChip> {
           behavior: HitTestBehavior.opaque,
           excludeFromSemantics: true,
           dragStartBehavior: DragStartBehavior.down,
+          // Then they also cannot take a tab along by accident.
+          supportedDevices: sizing.touch
+              ? const {
+                  PointerDeviceKind.mouse,
+                  PointerDeviceKind.stylus,
+                  PointerDeviceKind.trackpad,
+                }
+              : null,
           onHorizontalDragStart: widget.onDragStart,
           onHorizontalDragUpdate: widget.onDragUpdate,
           onHorizontalDragEnd: (_) => widget.onDragEnd(),
@@ -123,7 +140,7 @@ class _ExplorerTabChipState extends State<ExplorerTabChip> {
             padding: EdgeInsets.only(
               left: 10,
               top: explorerTabTop,
-              right: showClose ? 32 : 10,
+              right: showClose ? close + closeEdge + 2 : 10,
             ),
             child: ExcludeSemantics(
               child: Row(
@@ -174,58 +191,73 @@ class _ExplorerTabChipState extends State<ExplorerTabChip> {
         onSecondaryTapUp: widget.onMenu == null
             ? null
             : (d) => widget.onMenu!(d.globalPosition),
-        child: Semantics(
-          container: true,
-          selected: current,
-          button: true,
-          label: [
-            tab.label,
-            if (tab.split) 'two panes',
-            if (tab.loading) 'loading',
-            if (tab.error != null) 'could not be listed',
-          ].join(', '),
-          onTap: widget.onSelect,
-          child: TweenAnimationBuilder<double>(
-            duration: motionDuration(context, const Duration(milliseconds: 83)),
-            tween: Tween(end: widget.hovered ? .05 : 0),
-            builder: (context, hover, child) => CustomPaint(
-              painter: _TabPainter(
-                color: current ? s.chrome : s.c.text.withValues(alpha: hover),
-                joined: current,
-                lifted: widget.lifted,
-                ring: _focused ? s.c.text : null,
-                separator: widget.separator ? s.c.borderStrong : null,
+        child: GestureDetector(
+          excludeFromSemantics: true,
+          supportedDevices: const {PointerDeviceKind.touch},
+          onTap: sizing.touch ? widget.onSelect : null,
+          onLongPressStart: widget.onMenu == null
+              ? null
+              : (d) => widget.onMenu!(d.globalPosition),
+          child: Semantics(
+            container: true,
+            selected: current,
+            button: true,
+            label: [
+              tab.label,
+              if (tab.split) 'two panes',
+              if (tab.loading) 'loading',
+              if (tab.error != null) 'could not be listed',
+            ].join(', '),
+            onTap: widget.onSelect,
+            child: TweenAnimationBuilder<double>(
+              duration: motionDuration(
+                context,
+                const Duration(milliseconds: 83),
               ),
-              child: child,
-            ),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                Tooltip(
-                  message: [
-                    for (final side in tab.sides) side.location,
-                    if (tab.error != null) 'This folder could not be listed',
-                  ].join('\n'),
-                  waitDuration: const Duration(milliseconds: 700),
-                  child: body,
+              tween: Tween(end: widget.hovered ? .05 : 0),
+              builder: (context, hover, child) => CustomPaint(
+                painter: _TabPainter(
+                  color: current ? s.chrome : s.c.text.withValues(alpha: hover),
+                  joined: current,
+                  lifted: widget.lifted,
+                  ring: _focused ? s.c.text : null,
+                  separator: widget.separator ? s.c.borderStrong : null,
                 ),
-                if (showClose)
-                  Positioned(
-                    right: 6,
-                    top: explorerTabTop,
-                    bottom: 0,
-                    child: Center(
-                      child: ExplorerChromeButton(
-                        icon: FluentIcons.dismiss_12_regular,
-                        tooltip: 'Close tab (Ctrl+W)',
-                        width: 24,
-                        height: 24,
-                        iconSize: 12,
-                        onPressed: widget.onClose,
+                child: child,
+              ),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Tooltip(
+                    // On a finger's long press the menu opens instead.
+                    triggerMode: sizing.touch
+                        ? TooltipTriggerMode.manual
+                        : null,
+                    message: [
+                      for (final side in tab.sides) side.location,
+                      if (tab.error != null) 'This folder could not be listed',
+                    ].join('\n'),
+                    waitDuration: const Duration(milliseconds: 700),
+                    child: body,
+                  ),
+                  if (showClose)
+                    Positioned(
+                      right: closeEdge,
+                      top: explorerTabTop,
+                      bottom: 0,
+                      child: Center(
+                        child: ExplorerChromeButton(
+                          icon: FluentIcons.dismiss_12_regular,
+                          tooltip: 'Close tab (Ctrl+W)',
+                          width: close,
+                          height: close,
+                          iconSize: 12,
+                          onPressed: widget.onClose,
+                        ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

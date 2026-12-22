@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../commands/command.dart' show CommandMark;
 import '../theme/motion.dart';
 import '../theme/tokens.dart';
+import 'explorer_form.dart';
 import 'explorer_style.dart';
 
 /// One line of a menu.
@@ -132,7 +133,7 @@ class ExplorerMenuPanel extends StatelessWidget {
     final scale = max(1.0, MediaQuery.textScalerOf(context).scale(12) / 12);
     final hasStrip = level.stripCount > 0;
     final list = level.rows.skip(level.stripCount);
-    final rowHeight = 28 * scale;
+    final rowHeight = max(ExplorerSizing.of(context).menuRow, 28 * scale);
     final height =
         2 +
         2 * _padding +

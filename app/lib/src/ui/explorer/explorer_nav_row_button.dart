@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/motion.dart';
 import '../theme/tokens.dart';
+import 'explorer_form.dart';
 import 'explorer_style.dart';
 
 /// The flat button of the tab strip and the navigation row.
@@ -13,8 +14,8 @@ class ExplorerChromeButton extends StatefulWidget {
     this.icon,
     this.child,
     this.onMenu,
-    this.width = 32,
-    this.height = 32,
+    this.width,
+    this.height,
     this.iconSize = 16,
     this.muted = false,
     this.toggled = false,
@@ -30,8 +31,10 @@ class ExplorerChromeButton extends StatefulWidget {
 
   /// Right-click or long-press. The context is the button's own.
   final void Function(BuildContext context)? onMenu;
-  final double width;
-  final double height;
+
+  /// Null for a button of a bar, which is as large as the input needs.
+  final double? width;
+  final double? height;
   final double iconSize;
   final bool muted;
   final bool toggled;
@@ -63,8 +66,8 @@ class _ExplorerChromeButtonState extends State<ExplorerChromeButton> {
         button: true,
         enabled: enabled,
         child: SizedBox(
-          width: widget.width,
-          height: widget.height,
+          width: widget.width ?? ExplorerSizing.of(context).button,
+          height: widget.height ?? ExplorerSizing.of(context).button,
           child: Material(
             color: widget.toggled ? s.toggled : Colors.transparent,
             borderRadius: radius,
@@ -138,7 +141,7 @@ class ExplorerFieldBox extends StatelessWidget {
     final s = ExplorerStyle.of(context);
     final radius = BorderRadius.circular(Radii.sm);
     return Container(
-      height: explorerHeight(context, 32),
+      height: explorerHeight(context, ExplorerSizing.of(context).field),
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(borderRadius: radius),
       child: Stack(

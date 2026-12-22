@@ -39,7 +39,6 @@ import '../column_header.dart' show SortKey;
 import '../encrypt_remote_dialog.dart';
 import '../file_icon.dart' show isThumbnailable;
 import '../folder_tools.dart';
-import '../inspector_panel.dart' show inspectorVisibleProvider;
 import '../mount_panel.dart';
 import '../network_stream_dialog.dart';
 import '../new_folder_action.dart';
@@ -64,6 +63,7 @@ import 'file_actions.dart';
 import 'file_actions.dart'
     as actions
     show findDuplicates, pasteInto, showInFolder;
+import 'side_panes.dart';
 
 export 'command.dart';
 
@@ -468,9 +468,8 @@ abstract final class AppCommands {
     icon: (_) => Icons.info_outline,
     keys: const [SingleActivator(LogicalKeyboardKey.enter, alt: true)],
     whileTyping: true,
-    blocked: (s) =>
-        _noRoomForDetails(s) ?? (s.groups.isEmpty ? _noFolder(s) : null),
-    run: (s) => s.ref.read(inspectorVisibleProvider.notifier).state = true,
+    blocked: (s) => s.groups.isEmpty ? _noFolder(s) : null,
+    run: (s) => _sidePanes(s).show(SidePane.details, true),
   );
 
   static final pin = AppCommand(
@@ -852,8 +851,8 @@ abstract final class AppCommands {
     label: (_) => 'Navigation pane',
     icon: (_) => Icons.vertical_split_outlined,
     mark: CommandMark.check,
-    isOn: (s) => s.ref.read(sidebarVisibleProvider),
-    run: (s) => s.ref.read(sidebarVisibleProvider.notifier).update((v) => !v),
+    isOn: (s) => _sidePanes(s).isShown(SidePane.navigation),
+    run: (s) => _sidePanes(s).toggle(SidePane.navigation),
   );
 
   static final details = AppCommand(
@@ -866,10 +865,8 @@ abstract final class AppCommands {
     ],
     whileTyping: true,
     mark: CommandMark.check,
-    isOn: (s) =>
-        s.ref.read(inspectorVisibleProvider) && _noRoomForDetails(s) == null,
-    blocked: _noRoomForDetails,
-    run: (s) => s.ref.read(inspectorVisibleProvider.notifier).update((v) => !v),
+    isOn: (s) => _sidePanes(s).isShown(SidePane.details),
+    run: (s) => _sidePanes(s).toggle(SidePane.details),
   );
 
   static final splitView = AppCommand(
@@ -878,8 +875,9 @@ abstract final class AppCommands {
     icon: (_) => Icons.splitscreen_outlined,
     mark: CommandMark.check,
     isOn: (s) => s.split,
-    blocked: (s) =>
-        s.state.activeIsConsole ? 'A console cannot be split' : null,
+    blocked: (s) => s.state.activeIsConsole
+        ? 'A console cannot be split'
+        : _noRoomToSplit(s),
     run: (s) => s.ref.read(singlePaneProvider.notifier).state = s.split,
   );
 
@@ -1348,10 +1346,14 @@ bool _renamesInPlace(CommandScope s) =>
     s.state.selected.length == 1 &&
     s.state.selected.single == s.one?.file.name;
 
-String? _noRoomForDetails(CommandScope s) =>
-    s.tabs.enabled && !explorerDetailsFit(MediaQuery.sizeOf(s.context).width)
-    ? 'Make the window wider to show this'
-    : null;
+SidePanes _sidePanes(CommandScope s) => s.ref.read(sidePanesProvider.notifier);
+
+/// Two panes of files need room. A tab that is split already can still be put
+/// back together.
+String? _noRoomToSplit(CommandScope s) =>
+    s.split || s.ref.read(sidePanesProvider).splits
+    ? null
+    : 'There is no room for two panes here';
 
 /// A television has nothing to share to, and a desktop has no share sheet.
 bool get _hasShareSheet =>

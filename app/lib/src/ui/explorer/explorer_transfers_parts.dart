@@ -9,6 +9,7 @@ import '../format.dart';
 import '../jobs_panel.dart' show looksLikeBisyncNeedsResync;
 import '../op_failure.dart';
 import '../theme/tokens.dart';
+import 'explorer_form.dart';
 import 'explorer_style.dart';
 import 'explorer_transfers_state.dart';
 
@@ -59,8 +60,8 @@ class StatusIconButton extends StatelessWidget {
     required this.tooltip,
     required this.onPressed,
     this.on,
-    this.width = 28,
-    this.height = 28,
+    this.width,
+    this.height,
   });
 
   final IconData icon;
@@ -69,8 +70,10 @@ class StatusIconButton extends StatelessWidget {
 
   /// Null for a plain button, else whether this switch is on.
   final bool? on;
-  final double width;
-  final double height;
+
+  /// Null for 28, or what a finger needs.
+  final double? width;
+  final double? height;
 
   @override
   Widget build(BuildContext context) => Tooltip(
@@ -83,8 +86,8 @@ class StatusIconButton extends StatelessWidget {
         toggled: on,
         label: tooltip,
         child: SizedBox(
-          width: width,
-          height: height,
+          width: width ?? _side(context),
+          height: height ?? _side(context),
           child: TextButton(
             onPressed: onPressed,
             style: statusButtonStyle(
@@ -99,6 +102,9 @@ class StatusIconButton extends StatelessWidget {
     ),
   );
 }
+
+double _side(BuildContext context) =>
+    ExplorerSizing.of(context).touch ? ExplorerSizing.touching : 28;
 
 /// A thin progress bar; moving back and forth when [value] is null.
 class TransferLine extends StatelessWidget {
@@ -385,7 +391,7 @@ class TransferItemRow extends ConsumerWidget {
                 onPressed: () => _cancel(ref, [job]),
               )
             else
-              const SizedBox(width: 28),
+              SizedBox(width: _side(context)),
           ],
         ),
       ),

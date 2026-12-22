@@ -10,6 +10,7 @@ import '../../state/browser_controller.dart';
 import '../../state/local_locations.dart';
 import '../../state/remotes_provider.dart';
 import '../theme/tokens.dart';
+import 'explorer_form.dart';
 import 'explorer_nav_row_button.dart';
 import 'explorer_nav_row_folders.dart';
 import 'explorer_nav_row_menu.dart';
@@ -18,7 +19,6 @@ import 'explorer_style.dart';
 
 /// Blank space always left after the trail, to click for typing.
 const double _editRoom = 40;
-const double _chevron = 20;
 const double _more = 28;
 const double _pad = 7;
 
@@ -70,6 +70,10 @@ class ExplorerCrumbs extends ConsumerWidget {
         for (final n in path.split('/'))
           if (n.isNotEmpty) n,
       ];
+      final sizing = ExplorerSizing.of(context);
+      final chevron = sizing.chevron;
+      final more = max(_more, sizing.touch ? sizing.button : 0.0);
+      final height = sizing.touch ? sizing.field : explorerHeight(context, 26);
       final titles = [
         kExplorerHome,
         if (remote != null) ...[remote.name, ...names],
@@ -95,13 +99,27 @@ class ExplorerCrumbs extends ConsumerWidget {
         )..layout();
         final width = painter.width.ceilToDouble();
         painter.dispose();
-        return width + 2 * _pad;
+        return max(width + 2 * _pad, sizing.touch ? sizing.button : 0);
       }
 
-      final widths = [for (final t in titles) measure(t) + _chevron];
       final room = max(0.0, box.maxWidth - _editRoom);
-      final hidden = hiddenExplorerCrumbs(widths, room);
-      var left = room - (hidden > 0 ? _more : 0);
+      // No room for buttons: only where it is. A press starts typing.
+      if (room < more + chevron + (sizing.touch ? sizing.button : 0)) {
+        return Align(
+          alignment: Alignment.centerLeft,
+          child: Text(
+            titles.last,
+            style: style,
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
+          ),
+        );
+      }
+
+      final widths = [for (final t in titles) measure(t) + chevron];
+      final hidden = hiddenExplorerCrumbs(widths, room, more: more);
+      var left = room - (hidden > 0 ? more : 0);
 
       final children = <Widget>[
         if (hidden > 0)
@@ -109,8 +127,8 @@ class ExplorerCrumbs extends ConsumerWidget {
             builder: (context) => ExplorerChromeButton(
               icon: FluentIcons.more_horizontal_20_regular,
               tooltip: 'Show hidden folders of this path',
-              width: _more,
-              height: explorerHeight(context, 26),
+              width: more,
+              height: height,
               onPressed: () async {
                 final to = await showExplorerJumpMenu(
                   context,
@@ -129,15 +147,15 @@ class ExplorerCrumbs extends ConsumerWidget {
           ),
       ];
       for (var i = hidden; i < titles.length; i++) {
-        final width = max(0.0, min(widths[i], left) - _chevron);
-        left -= width + _chevron;
+        final width = max(0.0, min(widths[i], left) - chevron);
+        left -= width + chevron;
         children
           ..add(
             ExplorerChromeButton(
               key: ValueKey('crumb-$i'),
               tooltip: explorerAddress(i == 0 ? null : remote, pathOf(i)),
               width: width,
-              height: explorerHeight(context, 26),
+              height: height,
               onPressed: () => go(i),
               child: Text(
                 titles[i],
@@ -155,6 +173,8 @@ class ExplorerCrumbs extends ConsumerWidget {
               title: titles[i],
               remote: i == 0 ? null : remote,
               path: pathOf(i),
+              width: chevron,
+              height: height,
               next: i + 1 < titles.length ? titles[i + 1] : null,
             ),
           );
@@ -172,9 +192,13 @@ class _Chevron extends ConsumerStatefulWidget {
     required this.remote,
     required this.path,
     required this.next,
+    required this.width,
+    required this.height,
   });
   final int pane;
   final String title;
+  final double width;
+  final double height;
 
   /// Null for This PC, whose menu lists the places.
   final Remote? remote;
@@ -247,8 +271,8 @@ class _ChevronState extends ConsumerState<_Chevron> {
     tooltip: widget.remote == null
         ? 'All places'
         : 'Folders in ${widget.title}',
-    width: _chevron,
-    height: explorerHeight(context, 26),
+    width: widget.width,
+    height: widget.height,
     iconSize: 10,
     muted: true,
     onPressed: _show,

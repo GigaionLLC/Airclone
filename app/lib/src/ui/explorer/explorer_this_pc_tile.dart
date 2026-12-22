@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -83,9 +84,16 @@ class _ExplorerPlaceTileState extends ConsumerState<ExplorerPlaceTile> {
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             excludeFromSemantics: true,
-            onTapDown: (_) => widget.onPress(),
+            // A finger may be about to scroll, so it counts when lifted.
+            onTapDown: (d) {
+              if (d.kind != PointerDeviceKind.touch) widget.onPress();
+            },
+            onTapUp: (d) {
+              if (d.kind == PointerDeviceKind.touch) widget.onPress();
+            },
             // Takes the tap, so that the page does not clear the selection.
             onTap: () {},
+            onLongPressStart: (d) => widget.onMenu(d.globalPosition),
             onTertiaryTapUp: (_) => widget.onNewTab(),
             onSecondaryTapUp: (d) => widget.onMenu(d.globalPosition),
             child: AnimatedContainer(

@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
 import '../theme/tokens.dart';
+import 'explorer_form.dart';
 import 'explorer_nav_row_button.dart';
 import 'explorer_nav_row_crumbs.dart';
 import 'explorer_nav_row_path.dart';
@@ -171,8 +172,8 @@ class _ExplorerAddressBarState extends ConsumerState<ExplorerAddressBar> {
         child: ExplorerChromeButton(
           icon: FluentIcons.dismiss_12_regular,
           tooltip: 'Clear the address',
-          width: 26,
-          height: 24,
+          width: ExplorerSizing.of(context).smallButton + 2,
+          height: ExplorerSizing.of(context).smallButton,
           iconSize: 12,
           muted: true,
           skipTab: true,

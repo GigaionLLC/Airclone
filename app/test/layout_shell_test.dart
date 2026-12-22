@@ -65,29 +65,41 @@ void main() {
       }, variant: shellPlatform);
     }
 
-    testWidgets('a small window falls back and the layout returns', (
-      tester,
-    ) async {
+    testWidgets('Explorer stays in a window of any size', (tester) async {
       final shell = await pumpShell(tester, open: null, prefs: _explorerOn);
-      // At these widths the sidebar leaves the pane too little; not the point.
-      shell.set(sidebarVisibleProvider, false);
-      for (final (size, expected) in const [
-        (Size(1280, 460), _Shown.airclone),
-        (Size(1280, 800), _Shown.explorer),
-        (Size(700, 800), _Shown.explorer),
-        (Size(699, 800), _Shown.phone),
-        // Gave way, so it waits for the margin.
-        (Size(710, 800), _Shown.airclone),
-        (Size(730, 800), _Shown.explorer),
+      for (final size in const [
+        Size(1280, 460),
+        Size(700, 800),
+        Size(320, 568),
+        Size(420, 400),
+        Size(1280, 800),
       ]) {
         await shell.resize(size);
-        expect(_shown(), expected, reason: '$size');
+        expect(_shown(), _Shown.explorer, reason: '$size');
       }
       expect(await _stored(), _explorerOn);
       expect(tester.takeException(), isNull);
     }, variant: shellPlatform);
 
-    testWidgets('a pick applies at once, without the margin', (tester) async {
+    testWidgets('the phone shell is for the Airclone layout only', (
+      tester,
+    ) async {
+      final shell = await pumpShell(
+        tester,
+        open: null,
+        size: const Size(400, 800),
+        prefs: const {'show_experimental_layouts': true},
+      );
+      expect(_shown(), _Shown.phone);
+      await shell.container
+          .read(savedLayoutsProvider.notifier)
+          .set(DeviceForm.desktop, AppLayout.explorer);
+      await tester.pumpAndSettle();
+      expect(_shown(), _Shown.explorer);
+      expect(tester.takeException(), isNull);
+    }, variant: shellPlatform);
+
+    testWidgets('a pick applies at once', (tester) async {
       final shell = await pumpShell(
         tester,
         open: null,
@@ -179,7 +191,7 @@ void main() {
       tester.view.physicalSize = const Size(1280, 460);
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
-      expect(_shown(), _Shown.airclone);
+      expect(_shown(), _Shown.explorer);
       expect(_chrome(tester), same(SkinChrome.of(Skin.windows)));
       expect(find.byType(AircloneApp), findsOneWidget);
     }, variant: shellPlatform);

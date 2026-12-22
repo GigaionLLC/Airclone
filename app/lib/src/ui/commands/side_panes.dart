@@ -1,0 +1,98 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../state/shell_layout.dart';
+import '../inspector_panel.dart' show inspectorVisibleProvider;
+
+/// The panes beside the files that can be shown and hidden.
+enum SidePane { navigation, details }
+
+/// Where the side panes are when they are shown, and which one is open over the
+/// files.
+@immutable
+class SidePanesState {
+  const SidePanesState({
+    this.floating = const {},
+    this.open,
+    this.splits = true,
+  });
+
+  /// The panes there is no room for beside the files. They come over them when
+  /// asked for, one at a time.
+  final Set<SidePane> floating;
+
+  /// The one of [floating] that is open.
+  final SidePane? open;
+
+  /// Whether two panes of files fit next to each other.
+  final bool splits;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SidePanesState &&
+      setEquals(other.floating, floating) &&
+      other.open == open &&
+      other.splits == splits;
+
+  @override
+  int get hashCode =>
+      Object.hash(Object.hashAllUnordered(floating), open, splits);
+}
+
+/// The one switch for each side pane, whatever the size of the window.
+///
+/// A pane that stands beside the files is the setting that was there before
+/// ([sidebarVisibleProvider], [inspectorVisibleProvider]) and is remembered. One
+/// that comes over the files is only open for a moment, so it leaves that
+/// setting alone: a window made small and large again looks as it did.
+///
+/// Only a layout that floats its panes calls [arrange]. For every other this
+/// changes nothing.
+class SidePanes extends Notifier<SidePanesState> {
+  @override
+  SidePanesState build() => const SidePanesState();
+
+  static StateProvider<bool> _docked(SidePane pane) => switch (pane) {
+    SidePane.navigation => sidebarVisibleProvider,
+    SidePane.details => inspectorVisibleProvider,
+  };
+
+  /// Not during a build.
+  void arrange({Set<SidePane> floating = const {}, bool splits = true}) {
+    state = SidePanesState(
+      floating: floating,
+      open: floating.contains(state.open) ? state.open : null,
+      splits: splits,
+    );
+  }
+
+  bool isShown(SidePane pane) => state.floating.contains(pane)
+      ? state.open == pane
+      : ref.read(_docked(pane));
+
+  void show(SidePane pane, bool shown) {
+    if (!state.floating.contains(pane)) {
+      ref.read(_docked(pane).notifier).state = shown;
+    } else if (shown || state.open == pane) {
+      state = SidePanesState(
+        floating: state.floating,
+        open: shown ? pane : null,
+        splits: state.splits,
+      );
+    }
+  }
+
+  void toggle(SidePane pane) => show(pane, !isShown(pane));
+
+  /// Closes what is open over the files. False when nothing was.
+  bool close() {
+    final open = state.open;
+    if (open == null) return false;
+    show(open, false);
+    return true;
+  }
+}
+
+final sidePanesProvider = NotifierProvider<SidePanes, SidePanesState>(
+  SidePanes.new,
+);

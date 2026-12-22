@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import '../theme/motion.dart';
 import '../theme/tokens.dart';
+import 'explorer_form.dart';
 import 'explorer_icons.dart';
 import 'explorer_nav_pane_label.dart';
 import 'explorer_nav_pane_place.dart';
@@ -125,6 +126,9 @@ class _ExplorerNavPaneRowState extends State<ExplorerNavPaneRow> {
           onTap: widget.onOpen,
           onTertiaryTapUp: (_) => widget.onNewTab(),
           onSecondaryTapUp: (d) => widget.onMenu(d.globalPosition),
+          onLongPressStart: item.kind != ExplorerNavKind.place
+              ? null
+              : (d) => widget.onMenu(d.globalPosition),
           child: AnimatedContainer(
             duration: explorerHoverTime(context),
             margin: const EdgeInsets.symmetric(vertical: 1),
@@ -183,12 +187,15 @@ class _ExplorerNavPaneRowState extends State<ExplorerNavPaneRow> {
 
   Widget _content(ExplorerStyle s, ExplorerNavItem item, bool enabled) {
     final problem = item.kind == ExplorerNavKind.problem;
+    final arrow = ExplorerSizing.of(context).touch
+        ? ExplorerSizing.touching
+        : 20.0;
     return LayoutBuilder(
       builder: (context, box) {
         // Deep folders stop indenting before the name runs out of room.
         final indent = (item.depth * Space.x4).clamp(
           0.0,
-          (box.maxWidth - 110).clamp(0.0, double.infinity),
+          (box.maxWidth - 90 - arrow).clamp(0.0, double.infinity),
         );
         return Padding(
           padding: EdgeInsets.only(left: Space.x1 + indent, right: Space.x1),
@@ -198,7 +205,7 @@ class _ExplorerNavPaneRowState extends State<ExplorerNavPaneRow> {
                 behavior: HitTestBehavior.opaque,
                 onTap: item.canExpand || item.loading ? widget.onToggle : null,
                 child: SizedBox(
-                  width: 20,
+                  width: arrow,
                   height: double.infinity,
                   child: _chevron(s),
                 ),

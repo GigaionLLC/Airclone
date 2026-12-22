@@ -13,6 +13,18 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22] - The Explorer layout takes a form for every size
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/explorer/` (new `explorer_{form,content,frame,back,side_overlay,simple_bar,tabs_button}.dart` and
+`explorer_{wide,medium,compact,tv}_shell.dart`; every region reads its sizes), `app/lib/src/ui/commands/{side_panes,app_commands,command}.dart`,
+`app/lib/src/state/{app_layout,explorer_view}.dart`, `app/lib/src/ui/{home_screen,settings_screen,bandwidth_control}.dart`,
+`app/test/explorer_{form,medium,sizes,sizes_large}_test.dart` and `support/explorer_sizes.dart` (new), `docs/guide/`, `wiki/core/{05,07}`.
+**Database/API Changes:** None
+**Summary:** Explorer no longer needs 700 x 470. Medium windows and tablets have side panes over the files, finger sizes and long-press
+menus; low windows put all bars in one row. Phone and television are experimental with a simple bar. The Airclone layout is unchanged.
+Checked at simulated sizes only, not on a real tablet, phone or television.
+
 ## [2026-12-22] - The Explorer layout can be tried
 
 **Agent:** Claude Code (Claude Opus 5.6)

@@ -1421,7 +1421,7 @@ class _ThemeSection extends ConsumerWidget {
 }
 
 /// Which layout this device uses. Takes no room at all where there is only one
-/// and no other is being tried out, such as on a phone or a television.
+/// and no other is being tried out.
 class LayoutSettingsSection extends ConsumerWidget {
   const LayoutSettingsSection({super.key});
 
@@ -1435,17 +1435,12 @@ class LayoutSettingsSection extends ConsumerWidget {
       (l) => l.statusOn(form) == LayoutStatus.experimental,
     );
     if (layouts.length < 2 && !hasExperimental) return const SizedBox.shrink();
-    final least = ref.watch(chosenLayoutProvider).minWindow;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _SectionLabel(
+        const _SectionLabel(
           'Layout',
-          help: least == null
-              ? 'Where the controls are and how they work.'
-              : 'Where the controls are and how they work. In a window smaller '
-                    'than ${least.width.round()} by ${least.height.round()} '
-                    'the Airclone layout takes over until there is room again.',
+          help: 'Where the controls are and how they work.',
         ),
         if (layouts.length > 1)
           Align(

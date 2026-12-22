@@ -6,6 +6,7 @@ import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
 import '../../state/local_locations.dart';
 import '../theme/tokens.dart';
+import 'explorer_form.dart';
 import 'explorer_icons.dart';
 import 'explorer_nav_pane_label.dart';
 import 'explorer_nav_row_path.dart';
@@ -14,10 +15,13 @@ import 'explorer_style.dart';
 /// The folder a pane shows, above it while there are two. The line under it is
 /// in the accent color for the pane that commands act on.
 class ExplorerPaneCaption extends ConsumerWidget {
-  const ExplorerPaneCaption({super.key, required this.pane});
+  const ExplorerPaneCaption({super.key, required this.pane, this.onTap});
 
   /// 0 left, 1 right.
   final int pane;
+
+  /// Shows this pane, where there is only room for one.
+  final VoidCallback? onTap;
 
   static const double height = 28;
 
@@ -33,12 +37,16 @@ class ExplorerPaneCaption extends ConsumerWidget {
         : path.isEmpty
         ? remote.name
         : path.split('/').last;
-    return Semantics(
+    final caption = Semantics(
       container: true,
-      header: true,
+      header: onTap == null,
+      button: onTap != null,
       selected: active,
       child: Container(
-        height: explorerHeight(context, height),
+        height: explorerHeight(
+          context,
+          onTap == null ? height : ExplorerSizing.of(context).button,
+        ),
         // Icon and name stand over the icons and names of the rows below.
         padding: const EdgeInsets.only(left: 20, right: Space.x3),
         decoration: BoxDecoration(
@@ -75,6 +83,8 @@ class ExplorerPaneCaption extends ConsumerWidget {
         ),
       ),
     );
+    if (onTap == null) return caption;
+    return InkWell(onTap: onTap, child: caption);
   }
 
   Widget _icon(WidgetRef ref, ExplorerStyle s, Remote? remote, String path) {

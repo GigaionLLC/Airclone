@@ -24,6 +24,7 @@ import '../../state/window_tabs.dart';
 import '../inspector_panel.dart' show inspectorVisibleProvider;
 import '../pane_drag.dart' show joinPath;
 import 'entry_target.dart';
+import 'side_panes.dart';
 import 'window_scope.dart';
 
 enum PlaceKind { favorite, location, disk, cloud }
@@ -201,6 +202,7 @@ void watchCommands(WidgetRef ref) {
     ..watch(thumbnailsDisabledProvider)
     ..watch(inspectorVisibleProvider)
     ..watch(sidebarVisibleProvider)
+    ..watch(sidePanesProvider)
     ..watch(jobsDockExpandedProvider);
 }
 

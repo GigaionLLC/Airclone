@@ -25,15 +25,20 @@ class ExplorerItemLayout {
         const Offset(detailsInset, 4),
       );
 
-  factory ExplorerItemLayout.of(ExplorerView view, Size pane) {
+  /// [denseRow] is how high a row of names is.
+  factory ExplorerItemLayout.of(
+    ExplorerView view,
+    Size pane, {
+    double denseRow = 26,
+  }) {
     // Column pitch, row pitch, and the gaps inside them.
     final (double w, double h, double gapW, double gapH) = switch (view) {
       ExplorerView.extraLarge => (291, 291, 24, 2),
       ExplorerView.large => (109, 131, 8, 2),
       ExplorerView.medium => (75, 83, 5, 2),
-      ExplorerView.small => (310, 26, 4, 0),
+      ExplorerView.small => (310, denseRow, 4, 0),
       ExplorerView.tiles => (254, 75, 4, 4),
-      _ => (230, 26, 4, 0),
+      _ => (230, denseRow, 4, 0),
     };
     const inset = 10.0;
     if (view != ExplorerView.list) {

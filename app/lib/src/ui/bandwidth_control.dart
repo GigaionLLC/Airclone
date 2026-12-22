@@ -11,7 +11,10 @@ const _presets = ['off', '256k', '512k', '1M', '5M', '10M', '50M', '100M'];
 
 /// Top-bar control for the global bandwidth limit (`core/bwlimit`).
 class BandwidthButton extends ConsumerWidget {
-  const BandwidthButton({super.key});
+  const BandwidthButton({super.key, this.least = Size.zero});
+
+  /// The least it takes up, for fingers.
+  final Size least;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -62,6 +65,10 @@ class BandwidthButton extends ConsumerWidget {
         ),
       ],
       child: Container(
+        constraints: BoxConstraints(
+          minWidth: least.width,
+          minHeight: least.height,
+        ),
         padding: const EdgeInsets.symmetric(
           horizontal: Space.x2,
           vertical: Space.x1,

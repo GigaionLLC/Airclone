@@ -8,6 +8,8 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'explorer_back.dart';
+import 'explorer_form.dart';
 import 'explorer_menu_panel.dart';
 
 export 'explorer_menu_panel.dart'
@@ -52,6 +54,7 @@ Future<void> _show(
   final overlay = Overlay.of(context, rootOverlay: true);
   final box = overlay.context.findRenderObject()! as RenderBox;
   final before = FocusManager.instance.primaryFocus;
+  final fit = ExplorerFormScope.read(context);
   // Opened with a key: start on the first row. With the mouse: on none.
   final byKeyboard = HardwareKeyboard.instance.logicalKeysPressed.any(
     {
@@ -68,6 +71,7 @@ Future<void> _show(
   void close([VoidCallback? action]) {
     if (done.isCompleted) return;
     _closeOpenMenu = null;
+    ExplorerFloats.instance.remove(close);
     removed = true;
     entry.remove();
     if (before?.context?.mounted ?? false) before!.requestFocus();
@@ -75,24 +79,29 @@ Future<void> _show(
   }
 
   entry = OverlayEntry(
-    builder: (_) => _MenuHost(
-      anchor: box.globalToLocal(anchor.topLeft) & anchor.size,
-      window: box.size,
-      side: side,
-      items: items,
-      strip: strip,
-      byKeyboard: byKeyboard,
-      close: close,
-      // The whole app went away with the menu open.
-      gone: () {
-        if (done.isCompleted) return;
-        _closeOpenMenu = null;
-        done.complete(null);
-      },
+    builder: (_) => ExplorerFormScope(
+      fit: fit,
+      child: _MenuHost(
+        anchor: box.globalToLocal(anchor.topLeft) & anchor.size,
+        window: box.size,
+        side: side,
+        items: items,
+        strip: strip,
+        byKeyboard: byKeyboard,
+        close: close,
+        // The whole app went away with the menu open.
+        gone: () {
+          if (done.isCompleted) return;
+          _closeOpenMenu = null;
+          ExplorerFloats.instance.remove(close);
+          done.complete(null);
+        },
+      ),
     ),
   );
   overlay.insert(entry);
   _closeOpenMenu = close;
+  ExplorerFloats.instance.add(close);
   final action = await done.future;
   if (!removed) entry.remove();
   entry.dispose();

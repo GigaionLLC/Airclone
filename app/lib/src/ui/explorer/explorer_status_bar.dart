@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +12,7 @@ import '../bandwidth_control.dart';
 import '../op_failure.dart';
 import '../size_total.dart';
 import '../theme/tokens.dart';
+import 'explorer_form.dart';
 import 'explorer_style.dart';
 import 'explorer_transfers.dart';
 import 'explorer_transfers_parts.dart';
@@ -170,13 +173,14 @@ class ExplorerStatusBar extends ConsumerWidget {
   /// Opens the jobs dock with the recent activity.
   final VoidCallback? onShowAllTransfers;
 
-  static const double height = 26;
   static const _pad = Space.x3;
   static const _gap = Space.x3;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ExplorerStyle.of(context);
+    final sizing = ExplorerSizing.of(context);
+    final viewWidth = sizing.touch ? ExplorerSizing.touching : 26.0;
     final side = ref.watch(activePaneProvider);
     // The view as this layout shows it: List and Tiles are not Details, though
     // the pane calls all three a list.
@@ -215,11 +219,13 @@ class ExplorerStatusBar extends ConsumerWidget {
 
     const divider = _gap * 2 + 1;
     // Icon, its gap and the padding of [BandwidthButton].
-    final bandwidth =
-        measure(limit.isLimited ? '${limit.rate}/s' : '∞') + 16 + Space.x1 * 5;
+    final bandwidth = max(
+      sizing.touch ? ExplorerSizing.touching : 0.0,
+      measure(limit.isLimited ? '${limit.rate}/s' : '∞') + 16 + Space.x1 * 5,
+    );
 
     return Container(
-      height: explorerHeight(context, height),
+      height: explorerHeight(context, sizing.statusBar),
       decoration: BoxDecoration(
         color: s.content,
         border: Border(top: BorderSide(color: s.c.border)),
@@ -234,7 +240,8 @@ class ExplorerStatusBar extends ConsumerWidget {
                 ExplorerStatusPart.size: measure(t) + divider,
               if (engine != null)
                 ExplorerStatusPart.engineText: measure(engine.$1) + Space.x1,
-              if (view != null) ExplorerStatusPart.views: 2 * 28 + Space.x1,
+              if (view != null)
+                ExplorerStatusPart.views: 2 * (viewWidth + 2) + Space.x1,
               if (texts.items case final t?)
                 ExplorerStatusPart.items: measure(t) + divider,
               if (texts.selected case final t?)
@@ -312,7 +319,11 @@ class ExplorerStatusBar extends ConsumerWidget {
                 onShowAll: onShowAllTransfers,
               ),
               const SizedBox(width: Space.x1),
-              const BandwidthButton(),
+              BandwidthButton(
+                least: sizing.touch
+                    ? const Size.square(ExplorerSizing.touching)
+                    : Size.zero,
+              ),
               if (view != null && has(ExplorerStatusPart.views)) ...[
                 const SizedBox(width: Space.x1),
                 for (final (to, icon, name) in const [
@@ -334,8 +345,8 @@ class ExplorerStatusBar extends ConsumerWidget {
                       tooltip: name,
                       on: view == to,
                       onPressed: () => views.choose(side, to),
-                      width: 26,
-                      height: explorerHeight(context, 22),
+                      width: viewWidth,
+                      height: explorerHeight(context, sizing.statusButton),
                     ),
                   ),
               ],

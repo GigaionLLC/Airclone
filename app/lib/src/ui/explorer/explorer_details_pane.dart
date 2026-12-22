@@ -13,13 +13,14 @@ import '../../state/thumbnail_prefs.dart';
 import '../browser_pane.dart' show buildThumbRequest;
 import '../commands/app_commands.dart';
 import '../commands/entry_target.dart';
-import '../inspector_panel.dart' show inspectorVisibleProvider;
+import '../commands/side_panes.dart';
 import '../size_total.dart';
 import '../theme/tokens.dart';
 import '../thumbnail_image.dart';
 import 'explorer_command_icons.dart';
 import 'explorer_details_pane_facts.dart';
 import 'explorer_file_area_details.dart' show explorerDate;
+import 'explorer_form.dart';
 import 'explorer_icons.dart';
 import 'explorer_menu_commands.dart';
 import 'explorer_nav_pane_label.dart';
@@ -42,8 +43,15 @@ typedef _Measured = ({Object of, SizeTotal? size, int files, bool failed});
 /// About what is selected in the active pane, or else the folder it shows: a
 /// picture, facts, and what can be done with it.
 class ExplorerDetailsPane extends ConsumerStatefulWidget {
-  const ExplorerDetailsPane({super.key, required this.width});
+  const ExplorerDetailsPane({
+    super.key,
+    required this.width,
+    this.resizable = true,
+  });
   final double width;
+
+  /// Whether its left edge can be dragged.
+  final bool resizable;
 
   static const minWidth = 220.0;
   static const maxWidth = 480.0;
@@ -171,6 +179,8 @@ class _ExplorerDetailsPaneState extends ConsumerState<ExplorerDetailsPane> {
     final style = ExplorerStyle.of(context);
     final s = explorerScope(context, ref);
     final d = _details(s, picked);
+    final fingers = ExplorerSizing.of(context).touch;
+    final closeSize = fingers ? ExplorerSizing.touching : 28.0;
     return Semantics(
       container: true,
       explicitChildNodes: true,
@@ -189,23 +199,25 @@ class _ExplorerDetailsPaneState extends ConsumerState<ExplorerDetailsPane> {
               ),
             ),
             Positioned(
-              top: Space.x2,
-              right: Space.x2,
+              top: fingers ? 0 : Space.x2,
+              right: fingers ? 0 : Space.x2,
               child: ExplorerChromeButton(
                 icon: FluentIcons.dismiss_16_regular,
                 tooltip: 'Close details',
-                width: 28,
-                height: 28,
-                onPressed: () =>
-                    ref.read(inspectorVisibleProvider.notifier).state = false,
+                width: closeSize,
+                height: closeSize,
+                onPressed: () => ref
+                    .read(sidePanesProvider.notifier)
+                    .show(SidePane.details, false),
               ),
             ),
-            Positioned(
-              left: 0,
-              top: 0,
-              bottom: 0,
-              child: _Edge(width: widget.width),
-            ),
+            if (widget.resizable)
+              Positioned(
+                left: 0,
+                top: 0,
+                bottom: 0,
+                child: _Edge(width: widget.width),
+              ),
           ],
         ),
       ),
@@ -370,7 +382,7 @@ class _ExplorerDetailsPaneState extends ConsumerState<ExplorerDetailsPane> {
           foregroundColor: style.c.text,
           backgroundColor: style.field,
           side: BorderSide(color: style.c.borderStrong),
-          minimumSize: const Size(0, 30),
+          minimumSize: Size(0, ExplorerSizing.of(context).touch ? 48 : 30),
           padding: const EdgeInsets.symmetric(horizontal: 10),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           visualDensity: VisualDensity.standard,
@@ -476,7 +488,7 @@ class _ExplorerDetailsPaneState extends ConsumerState<ExplorerDetailsPane> {
             ),
           TextButton(
             style: TextButton.styleFrom(
-              minimumSize: const Size(0, 20),
+              minimumSize: Size(0, ExplorerSizing.of(context).touch ? 48 : 20),
               padding: const EdgeInsets.symmetric(horizontal: Space.x1),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               visualDensity: VisualDensity.standard,

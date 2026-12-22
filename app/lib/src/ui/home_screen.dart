@@ -16,7 +16,6 @@ import '../state/browser_controller.dart';
 import '../state/build_flavor.dart';
 import '../state/bw_schedule_controller.dart';
 import '../state/clipboard_controller.dart';
-import '../state/device_form.dart';
 import '../state/engine_controller.dart';
 import '../state/external_config_backup.dart';
 import '../state/file_ops.dart';
@@ -28,12 +27,12 @@ import '../state/recent_locations.dart';
 import '../state/remotes_provider.dart';
 import '../state/scheduler_controller.dart';
 import '../state/serve_policy.dart';
-import '../state/shell_layout.dart';
 import '../state/window_tabs.dart';
 import 'add_remote_dialog.dart';
 import 'command_palette.dart';
 import 'commands/command.dart' show paletteRequestProvider;
 import 'commands/file_actions.dart' show findDuplicates, toggleFavorite;
+import 'commands/side_panes.dart';
 import 'external_backup_dialogs.dart';
 import 'file_op_dialogs.dart';
 import 'inspector_panel.dart';
@@ -479,25 +478,25 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         icon: Icons.info_outline,
         hint: 'Ctrl+I',
         keywords: 'inspector properties',
-        run: () => ref.read(inspectorVisibleProvider.notifier).state = !ref
-            .read(inspectorVisibleProvider),
+        run: () =>
+            ref.read(sidePanesProvider.notifier).toggle(SidePane.details),
       ),
       PaletteAction(
         label: 'Toggle sidebar',
         icon: Icons.menu,
         keywords: 'locations remotes show hide',
-        run: () => ref.read(sidebarVisibleProvider.notifier).state = !ref.read(
-          sidebarVisibleProvider,
-        ),
+        run: () =>
+            ref.read(sidePanesProvider.notifier).toggle(SidePane.navigation),
       ),
-      PaletteAction(
-        label: 'Toggle dual-pane view',
-        icon: Icons.splitscreen,
-        keywords: 'commander split two panes',
-        run: () => ref.read(singlePaneProvider.notifier).state = !ref.read(
-          singlePaneProvider,
+      if (ref.read(sidePanesProvider).splits || !ref.read(singlePaneProvider))
+        PaletteAction(
+          label: 'Toggle dual-pane view',
+          icon: Icons.splitscreen,
+          keywords: 'commander split two panes',
+          run: () => ref.read(singlePaneProvider.notifier).state = !ref.read(
+            singlePaneProvider,
+          ),
         ),
-      ),
       if (advanced)
         PaletteAction(
           label: 'Saved tasks',
@@ -533,34 +532,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           run: () => go(r, ''),
         ),
     ];
-  }
-
-  /// The layout of the last frame that had an area, and the choice it was
-  /// resolved from. See `current` of [resolveLayout].
-  AppLayout? _layout;
-  (String?, DeviceForm, bool)? _layoutChoice;
-
-  /// The layout for a window of this size. Asked for on every size, the
-  /// phone's too, so that a layout that gave way there counts as gone.
-  AppLayout _resolveLayout(Size window) {
-    final form = ref.watch(deviceFormProvider);
-    final savedName = ref.watch(savedLayoutsProvider)[form];
-    final showExperimental = ref.watch(showExperimentalLayoutsProvider);
-    final choice = (savedName, form, showExperimental);
-    if (choice != _layoutChoice) {
-      _layoutChoice = choice;
-      _layout = null;
-    }
-    final layout = resolveLayout(
-      savedName: savedName,
-      form: form,
-      window: window,
-      showExperimental: showExperimental,
-      current: _layout,
-    ).layout;
-    if (!window.isEmpty) _layout = layout;
-    _follow(layout);
-    return layout;
   }
 
   AppLayout? _followed;
@@ -611,8 +582,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       final found = next.valueOrNull;
       if (found != null) unawaited(_offerBackupRestore(found));
     });
-    final window = MediaQuery.sizeOf(context);
-    final layout = _resolveLayout(window);
+    final layout = ref.watch(chosenLayoutProvider);
+    _follow(layout);
+    if (layout == AppLayout.explorer) {
+      // It arranges itself for every size and device, and has keys of its own:
+      // Backspace, for one, goes back there.
+      return const Scaffold(body: SafeArea(child: ExplorerShell()));
+    }
     // Phone-sized windows get the touch-first shell (bottom tabs, one pane).
     // The listeners above stay active for both shells.
     //
@@ -623,12 +599,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     // single-tap-to-open maps exactly onto the remote's centre button, and
     // isTouchPrimary is already true on Android, so no gesture rewiring is
     // needed. TV-specific chrome (side rail, overscan, focus) lives inside it.
-    if (androidIsTelevision || window.width < 700) {
+    if (androidIsTelevision || MediaQuery.sizeOf(context).width < 700) {
       return const MobileHomeScreen();
-    }
-    if (layout == AppLayout.explorer) {
-      // It has keys of its own: Backspace, for one, goes back there.
-      return const Scaffold(body: SafeArea(child: ExplorerShell()));
     }
     return Scaffold(
       body: CallbackShortcuts(

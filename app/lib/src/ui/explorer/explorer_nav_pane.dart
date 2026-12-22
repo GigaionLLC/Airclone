@@ -10,6 +10,7 @@ import '../../state/engine_controller.dart';
 import '../../state/remotes_provider.dart';
 import '../add_remote_dialog.dart';
 import '../theme/tokens.dart';
+import 'explorer_form.dart';
 import 'explorer_nav_pane_place.dart';
 import 'explorer_nav_pane_row.dart';
 import 'explorer_nav_pane_tree.dart';
@@ -27,7 +28,9 @@ class ExplorerNavPane extends ConsumerWidget {
     this.onMenu,
     this.onAddRemote,
     this.onDrop,
+    this.onOpened,
     this.room = double.infinity,
+    this.fixedWidth,
   });
 
   /// Right-click on a place, or the menu key.
@@ -38,6 +41,12 @@ class ExplorerNavPane extends ConsumerWidget {
 
   /// Null does what the label under the pointer says.
   final ExplorerPlaceDrop? onDrop;
+
+  /// Something was opened from here, which closes a drawer.
+  final VoidCallback? onOpened;
+
+  /// As a drawer it is this wide, and has no edge to drag.
+  final double? fixedWidth;
 
   /// The most the window can spare. A small window squeezes the pane without
   /// forgetting the chosen width.
@@ -54,8 +63,9 @@ class ExplorerNavPane extends ConsumerWidget {
         .watch(explorerNavWidthProvider)
         .clamp(minWidth, max(minWidth, min(maxWidth, room)))
         .toDouble();
+    final fixed = fixedWidth;
     return SizedBox(
-      width: width,
+      width: fixed ?? width,
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: s.nav,
@@ -69,9 +79,12 @@ class ExplorerNavPane extends ConsumerWidget {
                 onMenu: onMenu,
                 onAddRemote: onAddRemote,
                 onDrop: onDrop,
+                onOpened: onOpened,
               ),
             ),
-            _Resizer(width: width),
+            fixed == null
+                ? _Resizer(width: width)
+                : const SizedBox(width: Space.x1),
           ],
         ),
       ),
@@ -80,7 +93,8 @@ class ExplorerNavPane extends ConsumerWidget {
 }
 
 class _NavList extends ConsumerStatefulWidget {
-  const _NavList({this.onMenu, this.onAddRemote, this.onDrop});
+  const _NavList({this.onMenu, this.onAddRemote, this.onDrop, this.onOpened});
+  final VoidCallback? onOpened;
   final ExplorerPlaceMenu? onMenu;
   final VoidCallback? onAddRemote;
   final ExplorerPlaceDrop? onDrop;
@@ -135,8 +149,10 @@ class _NavListState extends ConsumerState<_NavList> {
 
   /// What a click on [item] does, or null when that is nothing now.
   VoidCallback? _action(ExplorerNavItem item) => switch (item.kind) {
-    ExplorerNavKind.thisPc => () => explorerOpen(ref, null),
-    ExplorerNavKind.place => () => explorerOpen(ref, item.place),
+    ExplorerNavKind.thisPc || ExplorerNavKind.place => () {
+      explorerOpen(ref, item.place);
+      widget.onOpened?.call();
+    },
     // Cloud has no page of its own, so its row only folds.
     ExplorerNavKind.cloud => () => _toggle(item),
     ExplorerNavKind.problem when item.place == null => () => ref.invalidate(
@@ -153,6 +169,7 @@ class _NavListState extends ConsumerState<_NavList> {
     if (item.kind == ExplorerNavKind.thisPc ||
         item.kind == ExplorerNavKind.place) {
       explorerOpenInTab(ref, item.place);
+      widget.onOpened?.call();
     }
   }
 
@@ -314,7 +331,7 @@ class _NavListState extends ConsumerState<_NavList> {
 
   @override
   Widget build(BuildContext context) {
-    _rowHeight = explorerHeight(context, 32);
+    _rowHeight = explorerHeight(context, ExplorerSizing.of(context).row);
     final (remote, path, console) = ref.watch(
       paneProvider(
         ref.watch(activePaneProvider),
@@ -426,7 +443,9 @@ class _ResizerState extends ConsumerState<_Resizer> {
               color: _hover || _focused || _dragging
                   ? c.primary
                   : c.primary.withValues(alpha: 0),
-              margin: const EdgeInsets.only(left: Space.x1),
+              margin: EdgeInsets.only(
+                left: ExplorerSizing.of(context).touch ? Space.x4 : Space.x1,
+              ),
             ),
           ),
         ),

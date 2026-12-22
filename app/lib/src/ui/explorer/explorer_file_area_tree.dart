@@ -74,6 +74,7 @@ class ExplorerTreeView extends StatefulWidget {
     required this.rows,
     required this.columns,
     required this.rowHeight,
+    this.beside = 0,
     required this.scroll,
     required this.active,
     required this.focused,
@@ -90,6 +91,9 @@ class ExplorerTreeView extends StatefulWidget {
   final List<TreeRow> rows;
   final Map<ExplorerColumn, double> columns;
   final double rowHeight;
+
+  /// Blank space after the rows.
+  final double beside;
   final ScrollController scroll;
 
   /// Whether commands act on this pane.
@@ -547,10 +551,10 @@ class ExplorerTreeViewState extends State<ExplorerTreeView> {
     final s = ExplorerStyle.of(context);
     return ListView.builder(
       controller: widget.scroll,
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         ExplorerItemLayout.detailsInset,
         ExplorerTreeView.top,
-        ExplorerItemLayout.detailsInset,
+        ExplorerItemLayout.detailsInset + widget.beside,
         28,
       ),
       itemExtent: widget.rowHeight,

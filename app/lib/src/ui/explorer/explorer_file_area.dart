@@ -48,6 +48,7 @@ import 'explorer_file_area_layout.dart';
 import 'explorer_file_area_rename.dart';
 import 'explorer_file_area_tile.dart';
 import 'explorer_file_area_tree.dart';
+import 'explorer_form.dart';
 import 'explorer_icons.dart';
 import 'explorer_style.dart';
 
@@ -1431,6 +1432,9 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
       if (clip.isCut && clip.remote == s.remote && clip.parentPath == s.path)
         for (final f in clip.files) f.name,
     };
+    final besideRows = view == ExplorerView.details
+        ? _rowsWidth - _rowWidth
+        : 0.0;
     Widget list = CustomScrollView(
       key: ValueKey((_place, layout.axis)),
       controller: _scroll,
@@ -1446,7 +1450,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
               : EdgeInsets.fromLTRB(
                   layout.inset.dx,
                   layout.inset.dy,
-                  layout.inset.dx,
+                  layout.inset.dx + besideRows,
                   28,
                 ),
           sliver: SliverGrid(
@@ -1506,11 +1510,21 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
       .read(explorerColumnsProvider(_pane))
       .fit(ExplorerColumns.roomIn(_width));
 
-  double get _rowHeight =>
-      32 * math.max(1, MediaQuery.textScalerOf(context).scale(12) / 12);
+  double get _rowHeight => math.max(
+    ExplorerSizing.of(context).row,
+    32 * math.max(1, MediaQuery.textScalerOf(context).scale(12) / 12),
+  );
 
   double get _rowsWidth =>
       ref.read(explorerColumnsProvider(_pane)).rowsWidth(_width);
+
+  /// One row, blank edges included. On a very wide screen it ends well before
+  /// the pane does; what is left is blank space, to click or to draw a box from.
+  double get _rowWidth => math.min(
+    _rowsWidth,
+    math.max(_widestRow, ref.read(explorerColumnsProvider(_pane)).rowsWidth(0)),
+  );
+  static const _widestRow = 1600.0;
 
   /// Whether a row says that it has the keyboard.
   bool _onItem(BrowserState s) =>
@@ -1720,6 +1734,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
                       rows: rows,
                       columns: _columns,
                       rowHeight: _rowHeight,
+                      beside: _rowsWidth - _rowWidth,
                       scroll: _scroll,
                       active: ref.watch(activePaneProvider) == _pane,
                       focused: _node.hasFocus,
@@ -1836,8 +1851,12 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
             builder: (context, area) {
               _setLayout(
                 view == ExplorerView.details
-                    ? ExplorerItemLayout.details(_rowsWidth, _rowHeight)
-                    : ExplorerItemLayout.of(view, area.biggest),
+                    ? ExplorerItemLayout.details(_rowWidth, _rowHeight)
+                    : ExplorerItemLayout.of(
+                        view,
+                        area.biggest,
+                        denseRow: ExplorerSizing.of(context).denseRow,
+                      ),
               );
               return _flatArea(s, view);
             },

@@ -11,6 +11,7 @@ import '../../state/engine_controller.dart';
 import '../../state/remotes_provider.dart';
 import '../add_remote_dialog.dart';
 import '../theme/tokens.dart';
+import 'explorer_form.dart';
 import 'explorer_nav_pane_place.dart';
 import 'explorer_nav_pane_row.dart';
 import 'explorer_style.dart';
@@ -92,7 +93,9 @@ typedef _Spot = ({ExplorerPlace place, int row, int column, Rect at});
 
 class _ExplorerThisPcState extends ConsumerState<ExplorerThisPc> {
   static const _pitch = 254.0;
-  static const _header = 32.0;
+
+  /// Where the tiles share the whole width, they get no wider than this.
+  static const _widest = 380.0;
   static const _gap = Space.x2;
   static const _inset = EdgeInsets.fromLTRB(
     Space.x3,
@@ -273,8 +276,11 @@ class _ExplorerThisPcState extends ConsumerState<ExplorerThisPc> {
       builder: (context, box) {
         final room = max(0.0, box.maxWidth - _inset.horizontal);
         final columns = max(1, room ~/ _pitch);
-        final width = min(_pitch, room);
-        final header = _header * scale;
+        final sizing = ExplorerSizing.of(context);
+        final width = sizing.touch
+            ? min(room / columns, _widest)
+            : min(_pitch, room);
+        final header = max(sizing.columnTitles, 32 * scale);
         final spots = <_Spot>[];
         final slivers = <Widget>[];
         var y = _inset.top;

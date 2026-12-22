@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/browser_controller.dart';
 import '../theme/tokens.dart';
+import 'explorer_form.dart';
 import 'explorer_nav_row_button.dart';
 import 'explorer_nav_row_menu.dart';
 import 'explorer_style.dart';
@@ -128,42 +129,46 @@ class _ExplorerSearchBoxState extends ConsumerState<ExplorerSearchBox> {
     if (mounted) _focus.requestFocus();
   }
 
-  Widget _scope(ExplorerStyle s, SearchScope scope, {required bool words}) =>
-      TextFieldTapRegion(
-        child: Builder(
-          builder: (context) => ExplorerChromeButton(
-            key: const ValueKey('search-scope'),
-            tooltip: scope == SearchScope.folder
-                ? 'Searches this folder only'
-                : 'Searches this folder and everything in it',
-            width: words ? 88 : 24,
-            height: 24,
-            onPressed: () => _pickScope(context, scope),
-            child: words
-                ? Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          _scopeName(scope),
-                          maxLines: 1,
-                          softWrap: false,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 11, color: s.c.textMuted),
-                        ),
-                      ),
-                      const SizedBox(width: Space.x1),
-                      Icon(
-                        FluentIcons.chevron_down_12_regular,
-                        size: 10,
-                        color: s.c.textMuted,
-                      ),
-                    ],
-                  )
-                : Icon(_scopeIcon(scope), size: 16, color: s.c.textMuted),
-          ),
-        ),
-      );
+  Widget _scope(
+    ExplorerStyle s,
+    SearchScope scope, {
+    required bool words,
+    required double size,
+  }) => TextFieldTapRegion(
+    child: Builder(
+      builder: (context) => ExplorerChromeButton(
+        key: const ValueKey('search-scope'),
+        tooltip: scope == SearchScope.folder
+            ? 'Searches this folder only'
+            : 'Searches this folder and everything in it',
+        width: words ? 88 : size,
+        height: size,
+        onPressed: () => _pickScope(context, scope),
+        child: words
+            ? Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Flexible(
+                    child: Text(
+                      _scopeName(scope),
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11, color: s.c.textMuted),
+                    ),
+                  ),
+                  const SizedBox(width: Space.x1),
+                  Icon(
+                    FluentIcons.chevron_down_12_regular,
+                    size: 10,
+                    color: s.c.textMuted,
+                  ),
+                ],
+              )
+            : Icon(_scopeIcon(scope), size: 16, color: s.c.textMuted),
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -183,6 +188,7 @@ class _ExplorerSearchBoxState extends ConsumerState<ExplorerSearchBox> {
     final collapsed = widget.collapsed;
     final engaged = filter.isNotEmpty || scope == SearchScope.subfolders;
     final hint = 'Search ${widget.title}';
+    final small = ExplorerSizing.of(context).smallButton;
     return LayoutBuilder(
       builder: (context, box) => ExplorerFieldBox(
         focused: _focus.hasFocus,
@@ -240,15 +246,15 @@ class _ExplorerSearchBoxState extends ConsumerState<ExplorerSearchBox> {
                 child: ExplorerChromeButton(
                   icon: FluentIcons.dismiss_12_regular,
                   tooltip: 'Clear the search',
-                  width: 24,
-                  height: 24,
+                  width: small,
+                  height: small,
                   iconSize: 12,
                   muted: true,
                   onPressed: () => _ctrl.setFilter(''),
                 ),
               ),
             if (enabled && !collapsed)
-              _scope(s, scope, words: box.maxWidth >= _wordsFit),
+              _scope(s, scope, words: box.maxWidth >= _wordsFit, size: small),
             TextFieldTapRegion(
               child: ExplorerChromeButton(
                 icon: FluentIcons.search_20_regular,

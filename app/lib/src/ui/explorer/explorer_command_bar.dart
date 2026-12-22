@@ -8,6 +8,7 @@ import '../commands/app_commands.dart';
 import '../commands/command_menus.dart';
 import 'explorer_command_bar_button.dart';
 import 'explorer_command_icons.dart';
+import 'explorer_form.dart';
 import 'explorer_menu.dart';
 import 'explorer_menu_commands.dart';
 import 'explorer_menu_panel.dart' show ExplorerCommandGlyph;
@@ -18,9 +19,39 @@ import 'explorer_this_pc.dart' show explorerPcPickedProvider;
 /// not fit moves into "See more", which also has everything the app can do that
 /// has no button here.
 class ExplorerCommandBar extends ConsumerWidget {
-  const ExplorerCommandBar({super.key});
+  const ExplorerCommandBar({
+    super.key,
+    this.dense = false,
+    this.onlyMore = false,
+  });
 
-  static const double height = 46;
+  /// Shares its row with the address, which then may leave out buttons: those
+  /// are in "See more" too.
+  final bool dense;
+
+  /// Nothing but "See more", with every command in it.
+  final bool onlyMore;
+
+  static const double _denseSide = 4;
+
+  /// The least a [dense] bar needs: New, "See more" and Details.
+  static double leastWidth(BuildContext context) =>
+      3 * ExplorerSizing.of(context).commandWidth + 2 * _denseSide + 16;
+
+  /// What it needs with [onlyMore].
+  static double moreWidth(BuildContext context) =>
+      ExplorerSizing.of(context).commandWidth + 2 * _denseSide;
+
+  /// What the row of the address has, and may have no room for.
+  static final _steps = [
+    [
+      AppCommands.forward,
+      AppCommands.up,
+      AppCommands.refresh,
+      AppCommands.editAddress,
+      AppCommands.search,
+    ],
+  ];
 
   /// What moves to "See more" first when there is no room. Transfer stays long,
   /// because copying and syncing is what this app is for, and in split view the
@@ -85,6 +116,7 @@ class ExplorerCommandBar extends ConsumerWidget {
   }
 
   Widget _bar(BuildContext context, WidgetRef ref, double room) {
+    final sizing = ExplorerSizing.of(context);
     final style = ExplorerStyle.of(context);
     final s = explorerScope(context, ref);
     final text = DefaultTextStyle.of(
@@ -92,13 +124,17 @@ class ExplorerCommandBar extends ConsumerWidget {
     ).style.copyWith(fontSize: 12, color: style.c.text);
     final wide = room > 1190;
     final gap = wide ? 4.0 : 1.0;
-    final side = wide ? 15.0 : 10.0;
+    final side = dense || onlyMore
+        ? _denseSide
+        : wide
+        ? 15.0
+        : 10.0;
     final line = wide ? 21.0 : 13.0;
 
     final measured = <String, double>{};
     double widthOf(AppCommand c, String? label) {
       final arrow = c.pointsLeft == null ? 0.0 : 22.0;
-      if (label == null) return 38 + arrow;
+      if (label == null) return sizing.commandWidth + arrow;
       final words = measured.putIfAbsent(label, () {
         final painter = TextPainter(
           text: TextSpan(text: label, style: text),
@@ -114,13 +150,13 @@ class ExplorerCommandBar extends ConsumerWidget {
       return 11 + 18 + 9 + words + arrow + (c.children == null ? 0 : 16) + 11;
     }
 
-    final newLabel = AppCommands.newMenu.label(s);
+    final newLabel = dense && room < 400 ? null : AppCommands.newMenu.label(s);
     final detailsLabel = room > 680 ? 'Details' : null;
     final fixed =
         2 * side +
         widthOf(AppCommands.newMenu, newLabel) +
         gap +
-        38 + // See more
+        sizing.commandWidth + // See more
         widthOf(AppCommands.details, detailsLabel);
     // With a place selected on This PC, Paste goes into it.
     final into = s.place != null && AppCommands.pasteInto.applies(s);
@@ -147,6 +183,7 @@ class ExplorerCommandBar extends ConsumerWidget {
       for (final c in _leaving)
         if (commands.contains(c)) c,
     ];
+    assert(leaving.length == commands.length, 'each has to be able to leave');
     bool fits(int gone, _Words words) {
       final out = leaving.take(gone).toSet();
       var width = fixed;
@@ -171,7 +208,7 @@ class ExplorerCommandBar extends ConsumerWidget {
           (plan) => fits(plan.$1, plan.$2),
           orElse: () => (leaving.length, _Words.none),
         );
-    final out = leaving.take(gone).toSet();
+    final out = (onlyMore ? leaving : leaving.take(gone)).toSet();
     final hidden = commands.where(out.contains).toList();
 
     // A press reads everything again: this build may be a while old.
@@ -182,6 +219,7 @@ class ExplorerCommandBar extends ConsumerWidget {
       return ExplorerCommandButton(
         key: ValueKey(c.id),
         width: widthOf(c, label),
+        height: sizing.commandButton,
         text: text,
         icon: ExplorerCommandGlyph(
           explorerCommandIcon(c, s),
@@ -209,13 +247,19 @@ class ExplorerCommandBar extends ConsumerWidget {
     }
 
     return Container(
-      height: height,
+      height: sizing.commandBar,
       color: style.chrome,
       padding: EdgeInsets.symmetric(horizontal: side),
       child: Row(
         children: [
-          button(AppCommands.newMenu, label: newLabel, accent: style.c.primary),
-          SizedBox(width: gap),
+          if (!onlyMore) ...[
+            button(
+              AppCommands.newMenu,
+              label: newLabel,
+              accent: style.c.primary,
+            ),
+            SizedBox(width: gap),
+          ],
           for (final g in groups)
             if (!g.every(out.contains)) ...[
               SizedBox(
@@ -232,7 +276,8 @@ class ExplorerCommandBar extends ConsumerWidget {
             ],
           ExplorerCommandButton(
             key: const ValueKey('more'),
-            width: 38,
+            width: sizing.commandWidth,
+            height: sizing.commandButton,
             text: text,
             icon: ExplorerCommandGlyph(
               FluentIcons.more_horizontal_20_regular,
@@ -243,14 +288,18 @@ class ExplorerCommandBar extends ConsumerWidget {
               context,
               rect,
               explorerMenuRows(now(), [
+                if (onlyMore) [AppCommands.newMenu],
                 hidden,
+                if (dense || onlyMore) ..._steps,
                 [_selected, _selectedPlace],
                 ...CommandMenus.overflow,
               ]),
             ),
           ),
-          const Spacer(),
-          button(AppCommands.details, label: detailsLabel),
+          if (!onlyMore) ...[
+            const Spacer(),
+            button(AppCommands.details, label: detailsLabel),
+          ],
         ],
       ),
     );

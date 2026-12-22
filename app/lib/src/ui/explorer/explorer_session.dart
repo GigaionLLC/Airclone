@@ -8,6 +8,7 @@ import '../../state/app_layout.dart' show layoutPreferencesProvider;
 import '../../state/explorer_view.dart';
 import '../../state/shell_layout.dart';
 import '../../state/window_tabs.dart';
+import '../commands/side_panes.dart';
 import '../inspector_panel.dart' show inspectorVisibleProvider;
 import 'explorer_details_pane.dart';
 import 'explorer_nav_pane.dart';
@@ -77,6 +78,7 @@ class ExplorerSession extends Notifier<bool> {
     }
     _subs.clear();
     ref.read(windowTabsProvider.notifier).leave();
+    ref.read(sidePanesProvider.notifier).arrange();
     final views = ref.read(explorerViewProvider.notifier);
     for (final pane in const [0, 1]) {
       views.restoreClassic(pane);

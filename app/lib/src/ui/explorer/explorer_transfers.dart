@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../rclone/models/job.dart';
 import '../../state/jobs_controller.dart';
 import '../theme/tokens.dart';
+import 'explorer_back.dart';
+import 'explorer_form.dart';
 import 'explorer_style.dart';
 import 'explorer_transfers_parts.dart';
 import 'explorer_transfers_state.dart';
@@ -67,6 +69,7 @@ class _ExplorerTransferChipState extends ConsumerState<ExplorerTransferChip> {
 
   @override
   void dispose() {
+    ExplorerFloats.instance.remove(_close);
     _chipFocus.dispose();
     _panelFocus.dispose();
     super.dispose();
@@ -75,6 +78,7 @@ class _ExplorerTransferChipState extends ConsumerState<ExplorerTransferChip> {
   void _toggle() {
     if (_portal.isShowing) return _close();
     setState(_portal.show);
+    ExplorerFloats.instance.add(_close);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _portal.isShowing) _panelFocus.requestFocus();
     });
@@ -83,6 +87,7 @@ class _ExplorerTransferChipState extends ConsumerState<ExplorerTransferChip> {
   void _close({bool refocus = false}) {
     if (!_portal.isShowing) return;
     setState(_portal.hide);
+    ExplorerFloats.instance.remove(_close);
     // On closing, not on opening: what finishes while the panel is open was
     // seen as well.
     ref.read(seenTransfersProvider.notifier).markAll();
@@ -122,7 +127,10 @@ class _ExplorerTransferChipState extends ConsumerState<ExplorerTransferChip> {
                     expanded: open,
                     label: 'Transfers',
                     child: SizedBox(
-                      height: explorerHeight(context, 22),
+                      height: explorerHeight(
+                        context,
+                        ExplorerSizing.of(context).statusButton,
+                      ),
                       child: TextButton(
                         focusNode: _chipFocus,
                         onPressed: _toggle,
@@ -284,7 +292,7 @@ class _TransferPanelState extends ConsumerState<_TransferPanel> {
       context,
       s,
       padding: const EdgeInsets.symmetric(horizontal: Space.x2),
-      height: 28,
+      height: ExplorerSizing.of(context).touch ? 48 : 28,
     );
     final line = Divider(height: 1, thickness: 1, color: s.c.border);
     return Column(
