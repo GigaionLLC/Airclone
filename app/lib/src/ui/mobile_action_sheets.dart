@@ -6,7 +6,6 @@ import '../rclone/models/remote.dart';
 import '../state/browser_controller.dart';
 import '../state/clipboard_controller.dart';
 import '../state/engine_controller.dart';
-import '../state/file_ops.dart';
 import '../state/pane_layout.dart';
 import '../state/reconnect.dart';
 import '../state/remotes_provider.dart';
@@ -17,8 +16,8 @@ import 'browser_pane.dart';
 import 'column_header.dart';
 import 'connection_test_dialog.dart';
 import 'encrypt_remote_dialog.dart';
-import 'file_op_dialogs.dart';
 import 'folder_tools.dart';
+import 'new_folder_action.dart';
 import 'paste_action.dart';
 import 'scan_from_desktop_sheet.dart';
 import 'storage_breakdown.dart';
@@ -123,17 +122,9 @@ Future<void> showMobileCreateSheet(
         'New folder',
         remote == null
             ? null
-            : () async {
+            : () {
                 close();
-                final name = await showNewFolderDialog(
-                  context,
-                  taken: state.entries.map((e) => e.name).toSet(),
-                );
-                if (name == null) return;
-                await ref
-                    .read(fileOpsProvider)
-                    .newFolder(remote, state.path, name);
-                await ref.read(paneProvider(index).notifier).refresh();
+                createFolderIn(context, ref, index);
               },
       ),
       _tile(

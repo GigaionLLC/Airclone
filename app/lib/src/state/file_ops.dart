@@ -96,8 +96,9 @@ class CompareResult {
 ///
 /// These are the quick, non-streaming mutations the browser issues directly
 /// (create / rename / delete). Long-running transfers belong to the jobs module.
-/// Every method resolves once rclone reports success and throws [RcloneException]
-/// on failure; callers refresh the browser afterwards.
+/// Every method that changes something resolves once rclone reports success and
+/// throws [RcloneException] on failure, a missing engine included; callers
+/// refresh the browser afterwards.
 class FileOps {
   FileOps(this._ref);
 
@@ -116,8 +117,7 @@ class FileOps {
   /// Maps to `operations/mkdir {fs, remote}` where `remote` is the full
   /// remote-relative path of the new folder.
   Future<void> newFolder(Remote r, String parentPath, String name) async {
-    final client = _client;
-    if (client == null) return;
+    final client = _clientFor('operations/mkdir');
     await RcApi(client).operations.mkdir(r.fs, join(parentPath, name));
   }
 
@@ -338,8 +338,7 @@ class FileOps {
   /// Streams [url] straight into [r] at [folderPath] (`operations/copyurl`),
   /// deriving the filename from the URL — no local round-trip.
   Future<void> copyUrl(Remote r, String folderPath, String url) async {
-    final client = _client;
-    if (client == null) return;
+    final client = _clientFor('operations/copyurl');
     await RcApi(client).operations.copyUrl(
       fs: r.fs,
       remote: folderPath,

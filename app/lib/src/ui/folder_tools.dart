@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../state/browser_controller.dart';
 import '../state/file_ops.dart';
 import 'dialog_body.dart';
+import 'op_failure.dart';
 import 'size_total.dart';
 import 'theme/tokens.dart';
 
@@ -240,6 +241,9 @@ Future<void> showCopyUrlDialog(
 ) async {
   final state = ref.read(paneProvider(index));
   if (state.remote == null) return;
+  // Taken now: another tab may be in front by the time the upload ends.
+  final ctrl = ref.read(paneProvider(index).notifier);
+  final tab = ctrl.currentTab;
   final controller = TextEditingController();
   final url = await showDialog<String>(
     context: context,
@@ -280,13 +284,16 @@ Future<void> showCopyUrlDialog(
   );
   if (url == null || !context.mounted) return;
   final messenger = ScaffoldMessenger.of(context);
-  try {
-    await ref.read(fileOpsProvider).copyUrl(state.remote!, state.path, url);
-    await ref.read(paneProvider(index).notifier).refresh();
-    messenger.showSnackBar(const SnackBar(content: Text('Uploaded from URL.')));
-  } catch (e) {
-    messenger.showSnackBar(SnackBar(content: Text('Upload failed: $e')));
-  }
+  final ops = ref.read(fileOpsProvider);
+  final ok = await runOrReport(
+    context,
+    "Couldn't upload from that URL",
+    () => ops.copyUrl(state.remote!, state.path, url),
+  );
+  if (!ok) return;
+  await ctrl.refresh(tab: tab);
+  if (!messenger.mounted) return;
+  messenger.showSnackBar(const SnackBar(content: Text('Uploaded from URL.')));
 }
 
 // ── Folder size ─────────────────────────────────────────────────────────────

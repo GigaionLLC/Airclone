@@ -43,6 +43,7 @@ import 'folder_tools.dart';
 import 'inspector_panel.dart';
 import 'media_gallery.dart';
 import 'native_drag.dart';
+import 'new_folder_action.dart';
 import 'op_failure.dart';
 import 'open_external_action.dart';
 import 'pane_drag.dart';
@@ -1170,7 +1171,7 @@ class BrowserPane extends ConsumerWidget {
           );
         }
       case EmptyMenuAction.newFolder:
-        if (context.mounted) await _newFolder(context, ref, state);
+        if (context.mounted) await createFolderIn(context, ref, index);
       case EmptyMenuAction.refresh:
         await ctrl.refresh();
       case EmptyMenuAction.selectAll:
@@ -1200,20 +1201,6 @@ class BrowserPane extends ConsumerWidget {
         ),
       ),
     );
-  }
-
-  Future<void> _newFolder(
-    BuildContext context,
-    WidgetRef ref,
-    BrowserState state,
-  ) async {
-    final name = await showNewFolderDialog(
-      context,
-      taken: state.entries.map((e) => e.name).toSet(),
-    );
-    if (name == null || state.remote == null) return;
-    await ref.read(fileOpsProvider).newFolder(state.remote!, state.path, name);
-    await ref.read(paneProvider(index).notifier).refresh();
   }
 
   Future<void> _rename(
@@ -2963,15 +2950,8 @@ class _PaneToolbar extends ConsumerWidget {
   }
 
   // ── handlers ─────────────────────────────────────────────────────────────
-  Future<void> _newFolder(BuildContext context, WidgetRef ref) async {
-    final name = await showNewFolderDialog(
-      context,
-      taken: state.entries.map((e) => e.name).toSet(),
-    );
-    if (name == null || state.remote == null) return;
-    await ref.read(fileOpsProvider).newFolder(state.remote!, state.path, name);
-    await ref.read(paneProvider(index).notifier).refresh();
-  }
+  Future<void> _newFolder(BuildContext context, WidgetRef ref) =>
+      createFolderIn(context, ref, index);
 
   // The selection verbs are the shared, tree-aware routines: in the tree the
   // selection may span folders and each entry resolves from its own parent.
