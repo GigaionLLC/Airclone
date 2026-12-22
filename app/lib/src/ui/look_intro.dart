@@ -273,6 +273,7 @@ class _LookIntroPageState extends ConsumerState<LookIntroPage> {
   Widget build(BuildContext context) {
     final c = AircloneTheme.of(context);
     final form = ref.watch(deviceFormProvider);
+    final window = MediaQuery.sizeOf(context);
     final now = ref.watch(currentLookProvider);
     final offered = _offered(form);
     final suggested = _suggested(form);
