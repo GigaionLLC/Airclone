@@ -896,7 +896,9 @@ class BrowserPane extends ConsumerWidget {
     final ctrl = ref.read(paneProvider(index).notifier);
     switch (action) {
       case FileMenuAction.showInFolder:
-        await _showInFolder(ref, index, loc, rowHeight: rowHeight);
+        if (context.mounted) {
+          await _showInFolder(context, ref, index, loc, rowHeight: rowHeight);
+        }
       case FileMenuAction.select:
         // Enter multi-select on touch: pick this item; the phone selection bar
         // takes over and tapping other rows toggles them.
@@ -1586,18 +1588,18 @@ _EntryLoc _hitLoc(WidgetRef ref, int index, SearchHit hit) {
 /// Leave the results for [loc]'s folder with [loc] selected and on screen —
 /// what the old Search dialog did when a result was clicked.
 Future<void> _showInFolder(
+  BuildContext context,
   WidgetRef ref,
   int index,
   _EntryLoc loc, {
   required double rowHeight,
 }) async {
-  final ctrl = ref.read(paneProvider(index).notifier);
-  await ctrl.navigateTo(loc.parentPath);
-  ctrl.selectOnly(loc.file.name);
-  final st = ref.read(paneProvider(index));
-  final i = st.visibleEntries.indexWhere((e) => e.name == loc.file.name);
+  final i = await ref
+      .read(paneProvider(index).notifier)
+      .showEntry(loc.parentPath, loc.file.name);
   if (i < 0) return;
   WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!context.mounted) return;
     final sc = ref.read(paneScrollProvider(index));
     if (!sc.hasClients) return;
     sc.jumpTo((i * rowHeight).clamp(0.0, sc.position.maxScrollExtent));

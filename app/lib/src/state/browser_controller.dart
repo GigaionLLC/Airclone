@@ -295,7 +295,14 @@ class _Session {
 
   /// Forget every listing still in flight: this tab went somewhere else, or
   /// the engine that was asked is gone.
-  void dropLoads() => loadShown = loadGen;
+  void dropLoads() {
+    loadShown = loadGen;
+    moves++;
+  }
+
+  /// How often [dropLoads] ran, so slow work can tell whether the tab is still
+  /// where it was when the work began.
+  int moves = 0;
 
   /// Per-node superseded guard for tree listings. Every one takes the next
   /// [treeSeq] and records it under its folder; a response whose number is no
@@ -610,6 +617,27 @@ class BrowserController extends Notifier<BrowserState> {
     if (!canForward) return;
     _s.idx++;
     await _navigate(_s.history[_s.idx], record: false);
+  }
+
+  /// Go to [folder] and select [name] there. Returns its row among the visible
+  /// entries, or -1 when it was not selected: it is not there, or the user has
+  /// moved on while the folder loaded - to another tab or folder, a search, or a
+  /// selection of their own. Selecting then would put a file they did not pick
+  /// under the Delete key.
+  Future<int> showEntry(String folder, String name) async {
+    final ses = _s;
+    final going = navigateTo(folder);
+    final moves = ses.moves;
+    await going;
+    if (!identical(ses, _s) ||
+        ses.moves != moves ||
+        state.search.inSubfolders ||
+        state.hasSelection) {
+      return -1;
+    }
+    final row = state.visibleEntries.indexWhere((e) => e.name == name);
+    if (row >= 0) selectOnly(name);
+    return row;
   }
 
   /// Core navigation: optionally records history, resets selection + filter, loads.
@@ -946,7 +974,7 @@ class BrowserController extends Notifier<BrowserState> {
       selectTreeOnly(joinPath(state.path, name));
       return;
     }
-    _set(state.copyWith(selected: {name}));
+    _set(_selectVisible(state.copyWith(selected: {name})));
   }
 
   /// Select everything CURRENTLY DISPLAYED in this pane. In the media Gallery
