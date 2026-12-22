@@ -13,6 +13,19 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22] - No transfer replaces a file without asking
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/{paste_action,browser_transfer_actions}.dart`, `app/lib/src/ui/commands/file_actions.dart`,
+`app/lib/src/state/{name_conflict,transfer_service,jobs_controller,file_ops}.dart`, `app/lib/src/rclone/models/job.dart`,
+`app/test/{transfer_overwrite,name_conflict}_test.dart`, `docs/guide/transferring.md`, `wiki/features/feat-file-browser.md`,
+this changelog.
+**Database/API Changes:** None
+**Summary:** In both layouts every copy, move, drop, paste, send to the other pane and browser upload asks the destination for its
+names right before sending, and counts names that waiting and running transfers will write. Names are compared as the
+destination compares them. Nothing goes onto or into itself. A moved folder takes its empty folders along and leaves no empty
+source behind, checked against rclone 1.75.1. Not covered: Retry of a failed transfer replays it without asking again.
+
 ## [2026-12-22] - The Explorer layout can be tried
 
 **Agent:** Claude Code (Claude Opus 5.6)

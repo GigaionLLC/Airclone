@@ -591,12 +591,29 @@ Future<void> uploadLocal(
   // question. The ordinary case, a drag out of a single Explorer window, is one
   // folder and therefore one prompt.
   final byDir = <String, List<String>>{};
+  var disk = false;
   for (final p in paths) {
-    final norm = p.replaceAll('\\', '/');
+    // macOS ends the path of a folder in a slash. Left there it would have no
+    // name, and its files would go loose into the destination, unasked.
+    final norm = p.replaceAll('\\', '/').replaceFirst(RegExp(r'/+$'), '');
+    if (norm.isEmpty || RegExp(r'^[A-Za-z]:$').hasMatch(norm)) {
+      disk = true;
+      continue;
+    }
     final slash = norm.lastIndexOf('/');
     final dir = slash >= 0 ? norm.substring(0, slash) : '.';
     final name = slash >= 0 ? norm.substring(slash + 1) : norm;
     (byDir[dir] ??= <String>[]).add(name);
+  }
+  if (disk) {
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      const SnackBar(
+        content: Text(
+          'A whole disk has no name to copy it under. Drop what is on it '
+          'instead.',
+        ),
+      ),
+    );
   }
   await transferSourcesInto(
     context,

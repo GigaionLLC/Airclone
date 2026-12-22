@@ -39,6 +39,10 @@ class JobsController extends Notifier<List<Job>> {
   /// counts as done.
   final Map<int, Future<void> Function()> _finishing = {};
 
+  /// Jobs a poll is ending right now. The next tick can come before that is
+  /// over, and must not call them done.
+  final Set<int> _ending = {};
+
   /// Runs [finish] when job [jobId] succeeds, on a later attempt too.
   void onSuccess(int jobId, Future<void> Function() finish) =>
       _finishing[jobId] = finish;
@@ -293,15 +297,19 @@ class JobsController extends Notifier<List<Job>> {
       try {
         final status = await api.job.status(jobid);
         final finished = status['finished'] == true;
-        if (finished) {
-          final success = status['success'] == true;
-          final err = status['error'];
-          if (success) await _finishing.remove(job.id)?.call();
-          markDone(
-            job.id,
-            success ? JobStatus.success : JobStatus.failed,
-            error: (err is String && err.isNotEmpty) ? err : null,
-          );
+        if (finished && _ending.add(job.id)) {
+          try {
+            final success = status['success'] == true;
+            final err = status['error'];
+            if (success) await _finishing.remove(job.id)?.call();
+            markDone(
+              job.id,
+              success ? JobStatus.success : JobStatus.failed,
+              error: (err is String && err.isNotEmpty) ? err : null,
+            );
+          } finally {
+            _ending.remove(job.id);
+          }
         }
       } catch (_) {
         // Leave the job running; we'll try again next tick.

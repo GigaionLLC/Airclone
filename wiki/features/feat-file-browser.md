@@ -150,8 +150,10 @@ the counter before the extension the way desktop file managers do (`report.pdf` 
 a dotfile or an extension-less name gets it at the end) and counts up against names it has already
 assigned in the same batch, so a plan never collides with itself. Names that differ only in case are
 one name unless the remote says that it tells them apart. Files a browser uploads go through the same
-question (`uploadNamesIntoFolder`). Nothing is moved onto itself, and no folder is put inside itself,
-also when the same folder is reached as a disk and as a pinned location.
+question (`uploadNamesIntoFolder`). Nothing is moved onto itself, a copy beside the original keeps both
+without asking, and no folder is put inside itself, also when the same folder is reached as a disk and as
+a pinned location. A moved folder takes its empty folders along, and its own emptied folder is removed
+before the job counts as done (`JobsController.onSuccess`).
 
 Three properties hold the whole thing together:
 

@@ -120,8 +120,8 @@ Future<bool> transferNamesIntoFolder(
 /// once per source. [knownNames], what the caller has on screen, only adds to
 /// that. A destination that cannot be read gets nothing.
 ///
-/// Something that is in the folder already is not moved, and no folder is put
-/// inside itself.
+/// Something that is in the folder already is not moved, and a copy of it gets a
+/// name of its own without a question. No folder is put inside itself.
 ///
 /// Refreshes pane [refreshPaneIndex] (if given) and returns true when anything
 /// was actually sent. Goes on when the pane it was started from goes away.
@@ -166,10 +166,10 @@ Future<bool> transferSourcesInto(
         }
       }
       if (!w.context.mounted) return ran;
-      final plan = await dest.plan(w.context, names);
+      final plan = await dest.plan(w.context, names, keepBoth: sameFolder);
       if (!w.context.mounted) return ran;
       for (final step in plan) {
-        // Replacing a file with itself.
+        // Gone from there since, or it would have another name.
         if (sameFolder && step.src == step.dst) continue;
         await svc.transfer(
           srcRemote: s.remote,
@@ -323,8 +323,13 @@ class _Destination {
   }
 
   /// What to send of [names] and under which names, once the user has been asked
-  /// about those that are taken. Empty when they cancel.
-  Future<List<PastePlan>> plan(BuildContext context, List<String> names) async {
+  /// about those that are taken. Empty when they cancel. [keepBoth] is the answer
+  /// when there is nothing to ask: a file cannot replace itself.
+  Future<List<PastePlan>> plan(
+    BuildContext context,
+    List<String> names, {
+    bool keepBoth = false,
+  }) async {
     var collisions = collidingNames(names, taken);
     var byCase = false;
     final alike = collidingNames(names, taken, ignoreCase: true);
@@ -334,7 +339,9 @@ class _Destination {
     }
     if (!context.mounted) return const [];
     var choice = ConflictChoice.overwrite; // no collisions ⇒ plain copy/move
-    if (collisions.isNotEmpty) {
+    if (keepBoth) {
+      choice = ConflictChoice.keepBoth;
+    } else if (collisions.isNotEmpty) {
       choice = await showCopyConflictDialog(
         context,
         collisions: collisions,

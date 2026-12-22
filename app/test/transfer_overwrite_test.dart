@@ -3,6 +3,7 @@
 library;
 
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:airclone/src/rclone/models/job.dart';
 import 'package:airclone/src/rclone/models/remote.dart';
@@ -21,6 +22,7 @@ import 'package:airclone/src/ui/pane_drag.dart';
 import 'package:airclone/src/ui/paste_action.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
 import 'package:airclone_rc/airclone_rc.dart';
+import 'package:file_selector/file_selector.dart' show XFile;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 // flutter_test's binding also defines `EnginePhase`; hide it so ours wins.
@@ -54,6 +56,7 @@ class _Client implements RcloneClient, ObjectUploader {
   Completer<void>? holdUpload;
   Object? listError;
   bool finished = false;
+  Completer<void>? holdRmdir;
 
   List<Map<String, dynamic>> sent(String method) => [
     for (final (m, p) in calls)
@@ -111,6 +114,8 @@ class _Client implements RcloneClient, ObjectUploader {
         return {
           if (answer != null) 'Features': {'CaseInsensitive': answer},
         };
+      case 'operations/rmdir':
+        await holdRmdir?.future;
       case 'job/status':
         return {'finished': finished, 'success': true};
     }
@@ -295,6 +300,32 @@ void main() {
       expect(app.client.transfers, ['/x/a.txt > box:a.txt']);
       expect(app.client.sent('operations/list'), hasLength(1));
     });
+
+    _test(
+      'a dropped folder goes under its name, also with a slash behind it',
+      {
+        '/x/': {'F/a.txt'},
+        'box:': {'F/a.txt', 'a.txt'},
+      },
+      (app) async {
+        unawaited(uploadLocal(app.context, app.ref, ['/x/F/'], kBox, ''));
+        await app.settle();
+        expect(_asks(1, 1), findsOneWidget);
+        await app.answer('Keep both');
+        expect(app.client.transfers, ['/x/F/ > box:F (2)/']);
+      },
+    );
+
+    _test('a dropped disk, which has no name, goes nowhere', {}, (app) async {
+      for (final disk in [r'D:\', '/']) {
+        unawaited(uploadLocal(app.context, app.ref, [disk], kBox, ''));
+        await app.settle();
+        expect(find.textContaining('A whole disk'), findsOneWidget);
+        await app.tester.pump(const Duration(seconds: 6));
+        await app.settle();
+      }
+      expect(app.client.transfers, isEmpty);
+    });
   });
 
   group('transfers that are not there yet', () {
@@ -432,13 +463,19 @@ void main() {
         'work:': {'src/a.txt'},
       },
       (app) async {
+        // Twice: the first copy may not be there yet.
+        for (var i = 0; i < 2; i++) {
+          await app.send(['a.txt'], to: kDrive, toPath: 'src');
+          expect(_dialog, findsNothing);
+        }
+        expect(app.client.transfers, [
+          'work:src/a.txt > work:src/a (2).txt',
+          'work:src/a.txt > work:src/a (3).txt',
+        ]);
+        // Deleted since: nothing is sent onto its own name.
+        app.client.files = {};
         await app.send(['a.txt'], to: kDrive, toPath: 'src');
-        expect(_asks(1, 1), findsOneWidget);
-        await app.answer('Keep both');
-        expect(app.client.transfers, ['work:src/a.txt > work:src/a (2).txt']);
-        await app.send(['a.txt'], to: kDrive, toPath: 'src');
-        await app.choose('Replace');
-        expect(app.client.transfers, hasLength(1));
+        expect(app.client.transfers, hasLength(2));
       },
     );
 
@@ -568,6 +605,45 @@ void main() {
       },
     );
 
+    _test(
+      'files picked in the browser',
+      {
+        'box:': {'in/a.txt'},
+      },
+      (app) async {
+        Future<void> pick(String button) async {
+          unawaited(
+            uploadFromBrowser(
+              app.context,
+              app.ref,
+              kBox,
+              'in',
+              pick: () async => [
+                for (final n in ['a.txt', 'b.txt'])
+                  XFile.fromData(Uint8List(3), path: n, name: n, length: 3),
+              ],
+            ),
+          );
+          await app.settle();
+          expect(_asks(1, 2), findsOneWidget);
+          await app.tester.tap(find.text(button));
+          await app.settle();
+          await app.tester.pump(const Duration(seconds: 6));
+          await app.settle();
+        }
+
+        await pick('Cancel');
+        expect(app.client.uploads, isEmpty);
+        await pick('Skip these');
+        expect(app.client.uploads, ['box:in/b.txt']);
+        await pick('Keep both');
+        expect(app.client.uploads.skip(1), [
+          'box:in/a (2).txt',
+          'box:in/b.txt',
+        ]);
+      },
+    );
+
     _test('go nowhere when the folder cannot be read', {}, (app) async {
       app.client.listError = RcloneException('operations/list', 'offline');
       await drop(app, 'a.txt');
@@ -620,6 +696,29 @@ void main() {
           app.ref.read(jobsControllerProvider).single.status,
           JobStatus.success,
         );
+      },
+    );
+
+    _test(
+      'is not done before the source is gone, however slow that is',
+      {
+        'work:': {'src/F/x.txt'},
+      },
+      (app) async {
+        JobStatus status() =>
+            app.ref.read(jobsControllerProvider).single.status;
+        await app.send(['F'], type: JobType.move);
+        app.client
+          ..finished = true
+          ..holdRmdir = Completer();
+        for (var i = 0; i < 3; i++) {
+          await app.tester.pump(const Duration(seconds: 1));
+        }
+        expect(status(), JobStatus.running);
+        app.client.holdRmdir!.complete();
+        await app.settle();
+        expect(status(), JobStatus.success);
+        expect(app.client.sent('operations/rmdir'), hasLength(1));
       },
     );
 
