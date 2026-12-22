@@ -168,9 +168,10 @@ class _ExplorerTabStripState extends ConsumerState<ExplorerTabStrip> {
     final slides = (_drag != null || _settling) && !dragged;
     return AnimatedPositioned(
       key: ValueKey(tab.id),
-      duration: slides
-          ? motionDuration(context, const Duration(milliseconds: 200))
-          : Duration.zero,
+      duration: motionDuration(
+        context,
+        Duration(milliseconds: slides ? 200 : 0),
+      ),
       curve: Curves.easeOut,
       onEnd: () {
         if (_drag == null && _settling) setState(() => _settling = false);

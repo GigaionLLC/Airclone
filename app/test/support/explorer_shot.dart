@@ -1,6 +1,7 @@
 /// Pictures of the Explorer layout's regions, to look at while building them.
 library;
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -12,6 +13,14 @@ import 'package:flutter_test/flutter_test.dart';
 /// Loads real fonts, so a picture shows text and icons rather than boxes. Text
 /// needs a Windows machine; elsewhere it stays boxes and nothing fails.
 Future<void> loadExplorerFonts() async {
+  // Drop targets ask the native side for the engine. A picture runs in real
+  // time, so without an answer that call fails in the middle of it; leave it
+  // unanswered instead.
+  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      .setMockMethodCallHandler(
+        const MethodChannel('dev.irondash.engine_context'),
+        (_) => Completer<Object?>().future,
+      );
   final text = File(r'C:\Windows\Fonts\segoeui.ttf');
   if (text.existsSync()) {
     final bytes = ByteData.sublistView(text.readAsBytesSync());

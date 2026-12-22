@@ -3,6 +3,7 @@
 library;
 
 import 'dart:io';
+import 'dart:math';
 
 import 'package:airclone/src/ui/pane_split.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
@@ -159,7 +160,11 @@ void main() {
         if (m[0] == 'AnimatedBuilder(' || m[0] == 'AnimatedIcon(') continue;
         final rest = src.substring(m.end);
         final at = rest.indexOf('duration:');
-        if (at < 0 || !rest.startsWith('duration: motionDuration(', at)) {
+        // explorerHoverTime is motionDuration with the hover time filled in.
+        if (at < 0 ||
+            !RegExp(
+              r'duration: (motionDuration|explorerHoverTime)\(',
+            ).hasMatch(rest.substring(at, min(at + 40, rest.length)))) {
           offenders.add('${f.path}: ${m[0]}');
         }
       }

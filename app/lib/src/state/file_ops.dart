@@ -368,7 +368,7 @@ class FileOps {
     try {
       final there = await RcApi(
         client,
-      ).operations.listOrNull(r.listFs, parent, opt: Remote.listOpt);
+      ).operations.listOrNull(r.listFs, parent, opt: Remote.namesOpt);
       if (there == null) return null;
       final names = {
         for (final e in there)
