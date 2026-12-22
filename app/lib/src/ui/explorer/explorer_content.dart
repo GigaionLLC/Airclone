@@ -236,30 +236,53 @@ class _Pane extends ConsumerWidget {
         canRequestFocus: false,
         skipTraversal: true,
         onFocusChange: (has) => has ? activate() : null,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (caption) ExplorerPaneCaption(pane: pane),
-            Expanded(
-              // Keeps the view, and with it the keyboard, when a split starts.
-              key: const ValueKey('content'),
-              child: console != null
-                  ? ConsolePane(key: ValueKey(console), consoleId: console)
-                  : home
-                  ? ExplorerThisPc(
-                      pane: pane,
-                      onMenu: menus.place,
-                      onDrop: menus.drop,
-                    )
-                  : ExplorerFileArea(
-                      pane: pane,
-                      onItemMenu: (item, at) => menus.item(pane, item, at),
-                      onFolderMenu: (at) => menus.folder(pane, at),
-                    ),
-            ),
-          ],
+        child: _AtLeast(
+          // The titles and a row, also between a low window and the transfers.
+          height: 3 * explorerHeight(context, 32),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (caption) ExplorerPaneCaption(pane: pane),
+              Expanded(
+                // Keeps the view, and with it the keyboard, when a split starts.
+                key: const ValueKey('content'),
+                child: console != null
+                    ? ConsolePane(key: ValueKey(console), consoleId: console)
+                    : home
+                    ? ExplorerThisPc(
+                        pane: pane,
+                        onMenu: menus.place,
+                        onDrop: menus.drop,
+                      )
+                    : ExplorerFileArea(
+                        pane: pane,
+                        onItemMenu: (item, at) => menus.item(pane, item, at),
+                        onFolderMenu: (at) => menus.folder(pane, at),
+                      ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
+}
+
+/// Lays [child] out [height] high when there is less, and cuts off the rest.
+class _AtLeast extends StatelessWidget {
+  const _AtLeast({required this.height, required this.child});
+  final double height;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => ClipRect(
+      child: OverflowBox(
+        alignment: Alignment.topCenter,
+        minHeight: max(height, box.maxHeight),
+        maxHeight: max(height, box.maxHeight),
+        child: child,
+      ),
+    ),
+  );
 }

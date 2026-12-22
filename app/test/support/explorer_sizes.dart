@@ -54,7 +54,7 @@ void testExplorerSizes(List<ExplorerSize> sizes) {
           '${device.name} ${w.round()} x ${h.round()}, ${brightness.name}, '
           '${(text * 100).round()}% text',
           (t) async {
-            await _loadFont();
+            await loadExplorerTestFont();
             await _walk(t, device, Size(w, h), brightness, text);
             expect(t.takeException(), isNull);
             // Gives the tooltips and the notices time to go.
@@ -70,7 +70,7 @@ void testExplorerSizes(List<ExplorerSize> sizes) {
 
 /// A real font, because the one of flutter_test is about twice as wide as any
 /// other, and comes with every copy of Flutter.
-Future<void> _loadFont() async {
+Future<void> loadExplorerTestFont() async {
   if (_shots) return loadExplorerFonts();
   final fonts = File(
     Platform.resolvedExecutable,
@@ -194,6 +194,16 @@ Future<void> _walk(
     expect(find.byType(ExplorerFileArea), findsNWidgets(2));
     shell.pane(shell.container.read(activePaneProvider)).selectAll();
     await settle('split selected');
+    // The most there can be in it at once.
+    if (done) {
+      panes.show(SidePane.details, true);
+      if (fit.docksNav) panes.show(SidePane.navigation, true);
+      shell.set(jobsDockExpandedProvider, true);
+      await settle('everything');
+      expect(find.byType(ExplorerFileArea), findsNWidgets(2));
+      shell.set(jobsDockExpandedProvider, false);
+      panes.show(SidePane.details, false);
+    }
   } else {
     // A tab that was split in a larger window.
     shell.set(singlePaneProvider, false);
@@ -211,6 +221,8 @@ Future<void> _walk(
     findsOneWidget,
   );
   if (fit.touch && done) _expectTargets(t);
+  // Whole, not with its middle left out.
+  if (done) expect(find.text('3.0 KB free of 4.0 KB'), findsWidgets);
 }
 
 /// Every button of the bars can be hit with a finger.

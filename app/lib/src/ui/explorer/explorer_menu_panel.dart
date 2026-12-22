@@ -147,8 +147,8 @@ class ExplorerMenuPanel extends StatelessWidget {
     final line = Divider(height: 9, thickness: 1, color: s.c.border);
     final strip = Padding(
       padding: const EdgeInsets.symmetric(horizontal: Space.x1),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+      child: Wrap(
+        // A second line with large text in a narrow window.
         children: [
           for (var i = 0; i < level.stripCount; i++)
             _stripButton(context, s, i, 52 * scale),

@@ -1961,6 +1961,9 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
     final compact = ExplorerFormScope.of(context).form == ExplorerForm.compact;
     final s = ref.watch(paneProvider(_pane));
     final style = ExplorerStyle.of(context);
+    ref.read(explorerColumnsProvider(_pane)).textScale = explorerTextScale(
+      context,
+    );
     if (s.remote == null || s.activeIsConsole) {
       return ColoredBox(color: style.content, child: const SizedBox.expand());
     }

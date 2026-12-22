@@ -59,8 +59,12 @@ class ExplorerNavPane extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ExplorerStyle.of(context);
-    final width = ref
-        .watch(explorerNavWidthProvider)
+    final chosen = ref.watch(explorerNavWidthProvider);
+    // Until it is dragged, large text gets a little more room.
+    final more = chosen == defaultWidth
+        ? 60 * (min(explorerTextScale(context), 2) - 1)
+        : 0;
+    final width = (chosen + more)
         .clamp(minWidth, max(minWidth, min(maxWidth, room)))
         .toDouble();
     final fixed = fixedWidth;

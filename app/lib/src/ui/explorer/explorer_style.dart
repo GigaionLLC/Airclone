@@ -12,6 +12,11 @@ double explorerHeight(BuildContext context, double base) {
   return base + max(0, more * 1.35);
 }
 
+/// How much larger than normal the text is, for widths that have to follow it.
+/// Never less than 1: smaller text changes no size.
+double explorerTextScale(BuildContext context) =>
+    max(1, MediaQuery.textScalerOf(context).scale(12) / 12);
+
 /// For `ButtonStyle.textStyle`, which replaces the theme's whole text style: one
 /// with only a size in it would lose the font of the skin.
 TextStyle explorerButtonText(BuildContext context) =>
