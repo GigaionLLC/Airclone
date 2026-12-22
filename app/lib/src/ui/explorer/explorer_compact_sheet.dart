@@ -11,12 +11,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../commands/app_commands.dart';
 import '../commands/entry_target.dart';
 import '../commands/window_scope.dart';
+import '../layout_kit/menu.dart';
+import '../layout_kit/menu_panel.dart';
+import '../layout_kit/places.dart';
 import '../theme/tokens.dart';
 import 'explorer_compact_commands.dart';
 import 'explorer_form.dart';
-import 'explorer_menu.dart';
 import 'explorer_menu_commands.dart';
-import 'explorer_nav_pane_place.dart';
 import 'explorer_style.dart';
 
 /// Opens [child] as a sheet at the bottom of the window. It is a page, so the
@@ -63,12 +64,12 @@ Future<T?> showExplorerCompactPage<T>(
 Future<void> showExplorerCompactSheet(
   BuildContext context, {
   required String title,
-  required List<ExplorerMenuEntry> Function() rows,
-  List<ExplorerMenuItem> Function()? strip,
+  required List<KitMenuEntry> Function() rows,
+  List<KitMenuItem> Function()? strip,
   ExplorerFit? fit,
 }) async {
   final form = fit ?? ExplorerFormScope.read(context);
-  final chosen = await showExplorerCompactPage<ExplorerMenuItem>(
+  final chosen = await showExplorerCompactPage<KitMenuItem>(
     context,
     ExplorerCompactMenu(title: title, rows: rows, strip: strip),
     fit: form,
@@ -109,7 +110,7 @@ Future<void> showExplorerCompactCommands(
         : () {
             final s = scope(w);
             return [
-              ...explorerMenuRows(s, [strip(s)]).whereType<ExplorerMenuItem>(),
+              ...explorerMenuRows(s, [strip(s)]).whereType<KitMenuItem>(),
             ];
           },
   );
@@ -135,7 +136,7 @@ Future<void> showExplorerCompactItemMenu(
 Future<void> showExplorerCompactPlaceMenu(
   BuildContext context,
   WidgetRef ref,
-  ExplorerPlace place,
+  KitPlace place,
 ) => showExplorerCompactCommands(
   context,
   ref,
@@ -179,10 +180,10 @@ class ExplorerCompactMenu extends ConsumerWidget {
     this.strip,
   });
   final String title;
-  final List<ExplorerMenuEntry> Function() rows;
-  final List<ExplorerMenuItem> Function()? strip;
+  final List<KitMenuEntry> Function() rows;
+  final List<KitMenuItem> Function()? strip;
 
-  static void _choose(BuildContext context, ExplorerMenuItem item) =>
+  static void _choose(BuildContext context, KitMenuItem item) =>
       item.mark == null
       ? Navigator.of(context).pop(item)
       : item.onSelected?.call();
@@ -219,8 +220,8 @@ class ExplorerCompactMenu extends ConsumerWidget {
               ],
               for (final e in entries)
                 switch (e) {
-                  ExplorerMenuSeparator() => line,
-                  ExplorerMenuItem() => ExplorerCompactMenuRow(e),
+                  KitMenuSeparator() => line,
+                  KitMenuItem() => ExplorerCompactMenuRow(e),
                 },
             ],
           ),
@@ -232,7 +233,7 @@ class ExplorerCompactMenu extends ConsumerWidget {
 
 class ExplorerCompactMenuRow extends StatelessWidget {
   const ExplorerCompactMenuRow(this.item, {super.key});
-  final ExplorerMenuItem item;
+  final KitMenuItem item;
 
   @override
   Widget build(BuildContext context) {
@@ -304,7 +305,7 @@ class ExplorerCompactMenuRow extends StatelessWidget {
 
 class _StripButton extends StatelessWidget {
   const _StripButton(this.item);
-  final ExplorerMenuItem item;
+  final KitMenuItem item;
 
   @override
   Widget build(BuildContext context) {

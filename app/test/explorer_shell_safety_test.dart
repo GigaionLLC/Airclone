@@ -20,7 +20,6 @@ import 'package:airclone/src/ui/explorer/explorer_command_bar.dart';
 import 'package:airclone/src/ui/explorer/explorer_file_area.dart';
 import 'package:airclone/src/ui/explorer/explorer_file_area_drag.dart';
 import 'package:airclone/src/ui/explorer/explorer_nav_pane.dart';
-import 'package:airclone/src/ui/explorer/explorer_nav_pane_place.dart';
 import 'package:airclone/src/ui/explorer/explorer_place_drop.dart';
 import 'package:airclone/src/ui/explorer/explorer_tabs.dart';
 import 'package:airclone/src/ui/explorer/explorer_this_pc.dart';
@@ -35,6 +34,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 
+import 'support/explorer_names.dart';
 import 'support/shell_harness.dart';
 
 const _on = <String, Object>{

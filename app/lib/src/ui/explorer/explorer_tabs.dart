@@ -8,10 +8,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/browser_controller.dart';
 import '../../state/window_tabs.dart';
+import '../layout_kit/places.dart';
+import '../layout_kit/text_size.dart';
 import '../theme/motion.dart';
 import '../theme/tokens.dart';
 import 'explorer_form.dart';
-import 'explorer_nav_pane_place.dart';
 import 'explorer_nav_row_button.dart';
 import 'explorer_place_drop.dart';
 import 'explorer_style.dart';
@@ -54,7 +55,7 @@ class _ExplorerTabStripState extends ConsumerState<ExplorerTabStrip> {
   double _view = 0;
   Object? _revealed;
   ExplorerSizing _sizing = ExplorerSizing.mouse;
-  double get _height => explorerHeight(context, _sizing.tabStrip);
+  double get _height => scaledHeight(context, _sizing.tabStrip);
 
   WindowTabs get _win => ref.read(windowTabsProvider.notifier);
   WindowTabsState get _state => ref.read(windowTabsProvider);
@@ -163,12 +164,12 @@ class _ExplorerTabStripState extends ConsumerState<ExplorerTabStrip> {
   }
 
   /// The folder of the tab in front, or null for This PC and a console.
-  ExplorerPlace? get _here {
+  KitPlace? get _here {
     final at = ref.read(paneProvider(ref.read(activePaneProvider)));
     final remote = at.remote;
     if (remote == null || at.activeIsConsole) return null;
-    return ExplorerPlace(
-      kind: ExplorerPlaceKind.folder,
+    return KitPlace(
+      kind: KitPlaceKind.folder,
       remote: remote,
       path: at.path,
       label: '',

@@ -8,7 +8,6 @@ import 'package:airclone/src/state/jobs_controller.dart';
 import 'package:airclone/src/ui/commands/app_commands.dart';
 import 'package:airclone/src/ui/commands/thumbnail_commands.dart';
 import 'package:airclone/src/ui/explorer/explorer_menu_commands.dart';
-import 'package:airclone/src/ui/explorer/explorer_menu_panel.dart';
 import 'package:airclone/src/ui/explorer/explorer_tv_menu.dart';
 import 'package:airclone/src/ui/explorer/explorer_tv_shell.dart';
 import 'package:airclone/src/ui/home_screen.dart';
@@ -16,6 +15,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/explorer_names.dart';
 import 'support/tv_remote.dart';
 
 const _jobs = [
@@ -204,6 +204,13 @@ void main() {
       AppCommands.copyToOther: 'one pane',
       AppCommands.moveToOther: 'one pane',
       AppCommands.compare: 'one pane',
+      // Explorer has another way to do these, on every device.
+      AppCommands.moveHere: 'Cut, then Paste',
+      AppCommands.duplicate: 'Copy, then Paste',
+      AppCommands.getInfo: 'Properties',
+      AppCommands.goToFolder: 'for a keyboard',
+      AppCommands.nextTab: 'Tabs',
+      AppCommands.previousTab: 'Tabs',
       for (final v in AppCommands.views) v: 'Rows and Pictures',
     };
     // Each needs something that is not set up in this test.
@@ -224,7 +231,8 @@ void main() {
     };
     final missing = [
       for (final c in AppCommands.all)
-        if (!elsewhere.containsKey(c) &&
+        if (c.isIn(s.spec) &&
+            !elsewhere.containsKey(c) &&
             !notNow.contains(c) &&
             !reached.contains(explorerCommandLabel(c, s)) &&
             !reached.any((l) => l == c.label(s)))

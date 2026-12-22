@@ -16,6 +16,12 @@ import 'support/explorer_command_rig.dart';
 import 'support/explorer_shot.dart';
 import 'support/shell_harness.dart' show kBox, kDrive, shellPlatform;
 
+/// Commands this layout has under another name, or not at all.
+const _otherLayouts = {
+  ...{'openItem', 'getInfo', 'goToFolder', 'duplicate', 'moveHere'},
+  ...{'nextTab', 'previousTab'},
+};
+
 void main() {
   setUpAll(loadExplorerFonts);
 
@@ -134,6 +140,7 @@ void main() {
       ...{'search', 'searchSubfolders', 'pasteInto'},
       ...{'newTab', 'duplicateTab', 'closeTab', 'closeOtherTabs'},
       ...{'closeTabsRight', 'reopenTab'},
+      ..._otherLayouts,
     };
     expect([
       for (final c in AppCommands.all)
@@ -272,7 +279,8 @@ void main() {
     await r.settle();
     final s = r.scope();
     final all = [
-      ...AppCommands.all,
+      for (final c in AppCommands.all)
+        if (c.isIn(s.spec) && !_otherLayouts.contains(c.id)) c,
       ...AppCommands.copyTo.children!(s).expand((g) => g),
     ];
     expect([

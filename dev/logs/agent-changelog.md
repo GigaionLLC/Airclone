@@ -13,6 +13,29 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22] - The layout foundation joined, and columns act on the open folder
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/{explorer/explorer,mac/mac,linux/linux}_{spec,keys}.dart` (new, moved out of `ui/layouts/layout_spec.dart` and `ui/commands/layout_keys.dart`); `app/lib/src/state/`: `browser_controller.dart`, `window_tabs.dart`, `column_view.dart`, `column_lister.dart`, `column_widths.dart` (the last three new); `ui/commands/app_commands.dart`, `ui/commands/file_actions.dart`, `ui/folder_tools.dart`, `ui/tasks_panel.dart`, `ui/layout_kit/facts.dart`, `ui/go_to_folder_dialog.dart`; tests; wiki
+**Database/API Changes:** New preference for column widths
+**Summary:** In columns, Upload, Sync, Compare, Folder size, Find duplicates and copies to the other pane used the first column instead of the open one, and a deleted folder stayed open so that Paste made it again. Both are fixed; no other view changes. Each layout keeps its registration and keys beside its shell. The engine of the column view is in, without a screen yet.
+
+## [2026-12-22] - Room for more layouts: one registration and one key table each
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/`: `app_layout.dart`, `arranged_layout.dart`, `browser_controller.dart`, `build_flavor.dart`, `look_preview.dart`, `pane_layout.dart`, `shell_layout.dart`, `tree_state.dart`, `window_tabs.dart`;
+`app/lib/src/ui/`: `layouts/`, `mac/`, `linux/`, `commands/`, `title_bar_row.dart`, `go_to_folder_dialog.dart`, `window_buttons.dart`, `shortcuts_dialog.dart`, `home_screen.dart`, `app.dart`, `settings_screen.dart`; `ios-release.yml`, `release.yml`; tests; guide and wiki
+**Database/API Changes:** New preferences `mac_*` and `linux_*`; `view_memory_v1` gets keys such as `mac:work` beside `work`. Nothing stored before changes.
+**Summary:** Two experimental layouts, macOS Style and Linux Style, with placeholder shells, and everything they need: a spec, a session, keys, sizes and views of their own, a column view mode and a title bar row.
+The Explorer layout gets Command on Apple keyboards and more keys. Builds for Apple's stores do not contain macOS Style.
+
+## [2026-12-22] - Layouts: a shared kit, and options for how files are shown
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/layout_kit/` (moved out of `ui/explorer/`); `app/lib/src/ui/explorer/`; `app/lib/src/state/`: `layout_options.dart` (new), `explorer_view.dart`, `shell_layout.dart`; `ui/commands/side_panes.dart`; `pubspec.yaml` (`intl`, already locked); tests `layout_kit_test.dart`, `layout_options_test.dart`, `explorer_options_test.dart`, `support/explorer_names.dart`
+**Database/API Changes:** New preference `layout_options_v1`; `explorer_view_v1` may hold `groupBy`
+**Summary:** The parts every layout needs have neutral names and take their look from the layout. Options, grouping, a Content view, a preview pane and check boxes have their place in the code; no menu offers them yet, so nothing looks different.
+
 ## [2026-12-22] - Explorer layout: what a second pass on Android emulators found
 
 **Agent:** Claude Code (Claude Opus 5.6)

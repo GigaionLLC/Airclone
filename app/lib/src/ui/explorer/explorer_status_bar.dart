@@ -10,6 +10,7 @@ import '../../state/engine_controller.dart';
 import '../../state/explorer_view.dart';
 import '../../state/thumbnail_load.dart';
 import '../format.dart';
+import '../layout_kit/text_size.dart';
 import '../op_failure.dart';
 import '../size_total.dart';
 import '../theme/tokens.dart';
@@ -197,7 +198,7 @@ class ExplorerStatusBar extends ConsumerWidget {
       ),
     );
     final ExplorerStatusTexts texts = landing ?? ref.watch(_paneTextsProvider);
-    final sum = ref.watch(explorerTransferSummaryProvider);
+    final sum = ref.watch(transferSummaryProvider);
     final (phase, message) = ref.watch(
       engineControllerProvider.select((e) => (e.phase, e.message)),
     );
@@ -231,7 +232,7 @@ class ExplorerStatusBar extends ConsumerWidget {
     );
 
     return Container(
-      height: explorerHeight(context, sizing.statusBar),
+      height: scaledHeight(context, sizing.statusBar),
       decoration: BoxDecoration(
         color: s.content,
         border: Border(top: BorderSide(color: s.c.border)),
@@ -353,7 +354,7 @@ class ExplorerStatusBar extends ConsumerWidget {
                       on: view == to,
                       onPressed: () => views.choose(side, to),
                       width: viewWidth,
-                      height: explorerHeight(context, sizing.statusButton),
+                      height: scaledHeight(context, sizing.statusButton),
                     ),
                   ),
               ],

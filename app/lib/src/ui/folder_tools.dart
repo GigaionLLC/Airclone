@@ -29,10 +29,10 @@ Future<void> showCompareDialog(BuildContext context, WidgetRef ref) async {
   await showDialog<void>(
     context: context,
     builder: (_) => _CompareDialog(
-      srcFs: '${src.remote!.fs}${src.path}',
-      dstFs: '${dst.remote!.fs}${dst.path}',
-      srcLabel: '${src.remote!.name}:${src.path}',
-      dstLabel: '${dst.remote!.name}:${dst.path}',
+      srcFs: '${src.remote!.fs}${src.openFolder}',
+      dstFs: '${dst.remote!.fs}${dst.openFolder}',
+      srcLabel: '${src.remote!.name}:${src.openFolder}',
+      dstLabel: '${dst.remote!.name}:${dst.openFolder}',
     ),
   );
 }
@@ -241,6 +241,7 @@ Future<void> showCopyUrlDialog(
 ) async {
   final state = ref.read(paneProvider(index));
   if (state.remote == null) return;
+  final folder = state.openFolder;
   // Taken now: another tab may be in front by the time the upload ends.
   final ctrl = ref.read(paneProvider(index).notifier);
   final tab = ctrl.currentTab;
@@ -288,10 +289,10 @@ Future<void> showCopyUrlDialog(
   final ok = await runOrReport(
     context,
     "Couldn't upload from that URL",
-    () => ops.copyUrl(state.remote!, state.path, url),
+    () => ops.copyUrl(state.remote!, folder, url),
   );
   if (!ok) return;
-  await ctrl.refresh(tab: tab);
+  await ctrl.reloadFolders([folder], tab: tab);
   if (!messenger.mounted) return;
   messenger.showSnackBar(const SnackBar(content: Text('Uploaded from URL.')));
 }
@@ -307,11 +308,11 @@ Future<void> showFolderSizeDialog(
 ) async {
   final state = ref.read(paneProvider(index));
   if (state.remote == null) return;
-  final fs = '${state.remote!.fs}${state.path}';
+  final fs = '${state.remote!.fs}${state.openFolder}';
   await showDialog<void>(
     context: context,
     builder: (dctx) =>
-        _SizeDialog(fs: fs, label: '${state.remote!.name}:${state.path}'),
+        _SizeDialog(fs: fs, label: '${state.remote!.name}:${state.openFolder}'),
   );
 }
 

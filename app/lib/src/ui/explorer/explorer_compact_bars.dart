@@ -8,6 +8,10 @@ import '../../state/browser_controller.dart';
 import '../../state/explorer_view.dart';
 import '../commands/app_commands.dart';
 import '../commands/window_scope.dart';
+import '../layout_kit/menu.dart';
+import '../layout_kit/menu_panel.dart';
+import '../layout_kit/text_size.dart';
+import '../layout_kit/transfers.dart';
 import '../theme/tokens.dart';
 import 'explorer_command_icons.dart';
 import 'explorer_compact_commands.dart';
@@ -17,7 +21,6 @@ import 'explorer_compact_tabs.dart';
 import 'explorer_compact_transfers.dart';
 import 'explorer_form.dart';
 import 'explorer_frame.dart';
-import 'explorer_menu.dart';
 import 'explorer_menu_commands.dart';
 import 'explorer_nav_pane_label.dart';
 import 'explorer_nav_row_button.dart';
@@ -112,7 +115,7 @@ class _ExplorerCompactTopBarState extends ConsumerState<ExplorerCompactTopBar> {
             AppCommands.up,
             AppCommands.refresh,
           ],
-        ]).whereType<ExplorerMenuItem>(),
+        ]).whereType<KitMenuItem>(),
       ],
       rows: () {
         final s = w.ref.read(pane);
@@ -122,7 +125,7 @@ class _ExplorerCompactTopBarState extends ConsumerState<ExplorerCompactTopBar> {
         return [
           if (remote != null) ...[
             for (var i = names.length - 1; i >= 0; i--)
-              ExplorerMenuItem(
+              KitMenuItem(
                 label: names[i],
                 icon: i == names.length - 1
                     ? FluentIcons.folder_open_20_regular
@@ -130,7 +133,7 @@ class _ExplorerCompactTopBarState extends ConsumerState<ExplorerCompactTopBar> {
                 on: i == names.length - 1,
                 onSelected: () => ctrl.goToSegment(i),
               ),
-            ExplorerMenuItem(
+            KitMenuItem(
               label: remote.name,
               icon: remote.isLocal
                   ? FluentIcons.hard_drive_20_regular
@@ -139,7 +142,7 @@ class _ExplorerCompactTopBarState extends ConsumerState<ExplorerCompactTopBar> {
               onSelected: () => ctrl.goToSegment(-1),
             ),
           ],
-          ExplorerMenuItem(
+          KitMenuItem(
             label: kExplorerHome,
             icon: FluentIcons.desktop_20_regular,
             on: remote == null,
@@ -161,7 +164,7 @@ class _ExplorerCompactTopBarState extends ConsumerState<ExplorerCompactTopBar> {
     final s = ExplorerStyle.of(context);
     final sizing = ExplorerSizing.of(context);
     final height = max(
-      explorerHeight(context, sizing.navRow),
+      scaledHeight(context, sizing.navRow),
       _Title.heightOf(context) + 4,
     );
     final edge = Border(bottom: BorderSide(color: s.c.border));
@@ -517,7 +520,7 @@ class _TransfersButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = ExplorerStyle.of(context).c;
-    final sum = ref.watch(explorerTransferSummaryProvider);
+    final sum = ref.watch(transferSummaryProvider);
     final (icon, color) = switch (sum.mood) {
       TransferMood.failed => (FluentIcons.warning_20_filled, c.error),
       TransferMood.done => (FluentIcons.checkmark_circle_20_regular, c.success),

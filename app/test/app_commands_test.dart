@@ -87,6 +87,14 @@ const _ownHome = {
   'editAddress',
   'search',
   'searchSubfolders',
+  // For the key tables, and for layouts that put them in menus of their own.
+  'openItem',
+  'getInfo',
+  'goToFolder',
+  'duplicate',
+  'moveHere',
+  'nextTab',
+  'previousTab',
 };
 
 extension on Shell {
@@ -131,16 +139,10 @@ void main() {
     }
   });
 
-  test('ids and keys are used once', () {
+  // The keys: layout_keys_test.dart.
+  test('ids are used once', () {
     final ids = [for (final c in AppCommands.all) c.id];
     expect(ids.toSet().length, ids.length);
-    final keys = [
-      for (final c in AppCommands.all)
-        for (final k in c.keys) (k.trigger, k.control, k.alt, k.shift),
-    ];
-    expect(keys.toSet().length, keys.length);
-    expect(AppCommands.newFolder.shortcut, 'Ctrl+Shift+N');
-    expect(AppCommands.delete.shortcut, 'Del');
   });
 
   testWidgets('every command is in a menu, on the bar or in a row', (

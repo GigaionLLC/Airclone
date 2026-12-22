@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/file_type_label.dart';
+import '../layout_kit/text_size.dart';
 import 'explorer_file_area_layout.dart';
 import 'explorer_form.dart';
 import 'explorer_style.dart';
@@ -90,7 +91,7 @@ double explorerTextWidth(BuildContext context, String text) {
 
 /// Where the text of a name ends, from the left edge of the rows.
 double explorerNameEnd(BuildContext context, String name, double column) =>
-    ExplorerItemLayout.detailsInset +
+    explorerDetailsInset +
     math.min(
       column,
       _pad + _icon + _iconGap + explorerTextWidth(context, name) + 6,
@@ -156,12 +157,12 @@ class ExplorerColumns {
   }
 
   static double roomIn(double width) =>
-      math.max(0, width - 2 * ExplorerItemLayout.detailsInset);
+      math.max(0, width - 2 * explorerDetailsInset);
 
   /// How wide the rows are, blank edges included, in a pane [width] wide.
   double rowsWidth(double width) => math.max(
     width,
-    _sum(fit(roomIn(width)).values) + 2 * ExplorerItemLayout.detailsInset,
+    _sum(fit(roomIn(width)).values) + 2 * explorerDetailsInset,
   );
 }
 
@@ -184,6 +185,8 @@ class ExplorerDetailsHeader extends StatefulWidget {
     required this.onSort,
     required this.onResized,
     this.indentOf,
+    this.allChecked = false,
+    this.onCheckAll,
   });
 
   final List<RcloneFile> files;
@@ -199,6 +202,13 @@ class ExplorerDetailsHeader extends StatefulWidget {
   final bool ascending;
   final void Function(ExplorerColumn column) onSort;
   final VoidCallback onResized;
+
+  /// What the box before Name says: every item is selected, none is, or (null)
+  /// some are.
+  final bool? allChecked;
+
+  /// A click on that box. Without this there is none.
+  final VoidCallback? onCheckAll;
 
   @override
   State<ExplorerDetailsHeader> createState() => _ExplorerDetailsHeaderState();
@@ -253,7 +263,12 @@ class _ExplorerDetailsHeaderState extends State<ExplorerDetailsHeader> {
               Align(
                 alignment: Alignment.centerLeft,
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: _pad),
+                  padding: EdgeInsets.only(
+                    left: c == ExplorerColumn.name && widget.onCheckAll != null
+                        ? _pad + _icon + _iconGap
+                        : _pad,
+                    right: _pad,
+                  ),
                   child: Text(
                     c.title,
                     maxLines: 1,
@@ -280,6 +295,29 @@ class _ExplorerDetailsHeaderState extends State<ExplorerDetailsHeader> {
       ),
     );
   }
+
+  Widget _checkAll(ExplorerStyle s) => Semantics(
+    container: true,
+    checked: widget.allChecked ?? false,
+    mixed: widget.allChecked == null,
+    label: 'Select all',
+    onTap: widget.onCheckAll,
+    excludeSemantics: true,
+    child: GestureDetector(
+      key: const ValueKey('explorer check all'),
+      behavior: HitTestBehavior.opaque,
+      onTap: widget.onCheckAll,
+      child: Icon(
+        switch (widget.allChecked) {
+          true => FluentIcons.checkbox_checked_16_filled,
+          false => FluentIcons.checkbox_unchecked_16_regular,
+          null => FluentIcons.checkbox_indeterminate_16_regular,
+        },
+        size: _icon,
+        color: widget.allChecked == false ? s.c.textMuted : s.c.primary,
+      ),
+    ),
+  );
 
   Widget _edge(ExplorerStyle s, ExplorerColumn c, double at, double width) {
     final hot = _hotEdge == c;
@@ -324,9 +362,9 @@ class _ExplorerDetailsHeaderState extends State<ExplorerDetailsHeader> {
   Widget build(BuildContext context) {
     final s = ExplorerStyle.of(context);
     final shown = widget.columns.fit(_room);
-    var at = ExplorerItemLayout.detailsInset;
+    var at = explorerDetailsInset;
     return Container(
-      height: explorerHeight(context, ExplorerSizing.of(context).columnTitles),
+      height: scaledHeight(context, ExplorerSizing.of(context).columnTitles),
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: s.c.border)),
       ),
@@ -340,7 +378,7 @@ class _ExplorerDetailsHeaderState extends State<ExplorerDetailsHeader> {
             child: Stack(
               children: [
                 Positioned.fill(
-                  left: ExplorerItemLayout.detailsInset,
+                  left: explorerDetailsInset,
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -349,6 +387,14 @@ class _ExplorerDetailsHeaderState extends State<ExplorerDetailsHeader> {
                     ],
                   ),
                 ),
+                if (widget.onCheckAll != null)
+                  Positioned(
+                    left: explorerDetailsInset,
+                    top: 0,
+                    bottom: 0,
+                    width: _pad + _icon + _iconGap / 2,
+                    child: _checkAll(s),
+                  ),
                 for (final MapEntry(:key, :value) in shown.entries)
                   _edge(s, key, at += value, value),
               ],

@@ -277,6 +277,16 @@ List<String> visibleExpandedFolders(String rootPath, TreeState tree) {
   return out;
 }
 
+/// The folders that have to be open below [root] for [folder] to be on screen,
+/// [folder] itself included.
+Set<String> columnChain(String root, String folder) {
+  final chain = <String>{};
+  for (var p = folder; isUnder(p, root); p = parentOf(p)) {
+    chain.add(p);
+  }
+  return chain;
+}
+
 /// Groups entry rows by the folder they live in, keeping first-seen order for
 /// both the folders and the files within each. This is the shape every
 /// multi-item operation needs: `transferNamesIntoFolder` takes ONE source

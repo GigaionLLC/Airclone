@@ -81,7 +81,7 @@ class EntryGroup {
 /// group at the pane's folder; the tree yields one per folder its selected
 /// rows live in (plan §4.D). Empty when nothing is selected.
 List<EntryGroup> selectionGroups(BrowserState state) {
-  if (state.viewMode == ViewMode.tree) {
+  if (state.viewMode.byPath) {
     return [
       for (final e in groupByParent(state.selectedTreeRows).entries)
         EntryGroup(e.key, e.value),
@@ -96,7 +96,7 @@ List<EntryGroup> selectionGroups(BrowserState state) {
 /// its own folder. In the flat views that is one group; in the tree it may
 /// be several, and each carries its own parent.
 List<EntryGroup> targetGroups(BrowserState state, EntryLoc loc) {
-  final inSelection = state.viewMode == ViewMode.tree
+  final inSelection = state.viewMode.byPath
       ? state.isTreeSelected(loc.path)
       : state.isSelected(loc.file.name);
   if (inSelection) {

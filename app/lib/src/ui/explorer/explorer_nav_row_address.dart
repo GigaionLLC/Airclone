@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
+import '../layout_kit/address.dart';
+import '../layout_kit/places.dart';
 import '../theme/tokens.dart';
 import 'explorer_form.dart';
 import 'explorer_nav_row_button.dart';
@@ -115,11 +117,7 @@ class _ExplorerAddressBarState extends ConsumerState<ExplorerAddressBar> {
         typed == explorerAddress(widget.remote, widget.path);
     final (:remote, :path, :problem) = same
         ? (remote: widget.remote, path: widget.path, problem: null)
-        : readExplorerAddress(
-            typed,
-            current: widget.remote,
-            places: explorerPlaces(ref),
-          );
+        : readAddress(typed, current: widget.remote, places: allPlaces(ref));
     if (remote == null) {
       setState(() => _problem = problem);
       _focus.requestFocus();

@@ -9,6 +9,7 @@ import '../rclone/models/remote.dart';
 import '../ui/column_header.dart' show SortKey, compareRcloneFiles;
 import '../ui/file_icon.dart' show isGalleryMedia;
 import '../ui/pane_drag.dart' show joinPath;
+import 'arranged_layout.dart';
 import 'console/console_controller.dart';
 import 'engine_controller.dart';
 import 'folder_preview.dart';
@@ -33,7 +34,25 @@ const Duration kJobRefreshGap = Duration(seconds: 1);
 /// rooted at the pane's folder ([BrowserState.tree]; desktop only — the touch
 /// shell keeps its own navigation, so [BrowserController.setViewMode] never
 /// enters it there).
-enum ViewMode { list, grid, media, tree }
+///
+/// [columns] shows the pane's folder and each folder opened in it side by side.
+/// It is the tree drawn another way: the same cached listings, a selection of
+/// full paths, and rows that carry the folder they came from. The open columns
+/// are [BrowserState.columnPaths].
+///
+/// Stored by [name], so renaming a value loses the choices saved under it.
+enum ViewMode {
+  list,
+  grid,
+  media,
+  tree,
+  columns;
+
+  /// Whether many folders are on screen at once. The selection is then
+  /// [TreeState.selected], and nothing may build a path from the pane's folder
+  /// and a name.
+  bool get byPath => this == tree || this == columns;
+}
 
 /// Default grid tile target width (px). Tunable live via the density slider.
 const double kDefaultGridSize = 112;
@@ -171,7 +190,7 @@ class BrowserState {
   Iterable<String>? knownNamesIn(String folder) {
     final untrusted = folder == path
         ? error != null || (loading && entries.isEmpty)
-        : viewMode != ViewMode.tree ||
+        : !viewMode.byPath ||
               !tree.expanded.contains(folder) ||
               tree.errors[folder] != null;
     return untrusted ? null : childrenOf(folder)?.map((e) => e.name);
@@ -192,24 +211,53 @@ class BrowserState {
   ///
   /// Empty while Subfolders results are shown, for the same reason: a result
   /// lives in its own folder, not in [path].
-  List<RcloneFile> get selectedEntries =>
-      viewMode == ViewMode.tree || search.inSubfolders
+  List<RcloneFile> get selectedEntries => viewMode.byPath || search.inSubfolders
       ? const []
       : entries.where((e) => selected.contains(e.name)).toList();
 
   /// Whether anything is selected in whichever view is showing.
-  bool get hasSelection => viewMode == ViewMode.tree
-      ? tree.selected.isNotEmpty
-      : selected.isNotEmpty;
+  bool get hasSelection =>
+      viewMode.byPath ? tree.selected.isNotEmpty : selected.isNotEmpty;
 
   /// How many items are selected in whichever view is showing.
   int get selectionCount =>
-      viewMode == ViewMode.tree ? tree.selected.length : selected.length;
+      viewMode.byPath ? tree.selected.length : selected.length;
 
   /// The loaded listing of [folder]: the root's is [entries], any deeper
   /// folder's is its cached tree listing. Null when it has not been listed.
   List<RcloneFile>? childrenOf(String folder) =>
       folder == path ? entries : tree.children[folder];
+
+  /// The folders of the open columns, left to right; the first is [path]. Only
+  /// that one in any other view.
+  List<String> get columnPaths => [
+    path,
+    if (viewMode.byPath)
+      for (String? at = _openIn(path); at != null; at = _openIn(at)) at,
+  ];
+
+  String? _openIn(String folder) => tree.expanded
+      .where((p) => p.isNotEmpty && parentOf(p) == folder)
+      .firstOrNull;
+
+  /// The folder that is open, which New folder, Paste and an upload go to: the
+  /// last column, and [path] in every other view. The selection is usually in
+  /// another one: see [selectedTreeRows].
+  String get openFolder =>
+      viewMode == ViewMode.columns ? columnPaths.last : path;
+
+  /// What is known of [openFolder]: its rows, whether it is being listed, and
+  /// why it could not be.
+  List<RcloneFile> get openEntries => childrenOf(openFolder) ?? const [];
+  bool get openLoading =>
+      openFolder == path ? loading : tree.loading.contains(openFolder);
+  String? get openError => openFolder == path ? error : tree.errors[openFolder];
+
+  /// The column the selection is in, or [openFolder] without one.
+  String get selectionFolder =>
+      viewMode == ViewMode.columns && tree.selected.isNotEmpty
+      ? parentOf(tree.selected.first)
+      : openFolder;
 
   bool isTreeSelected(String fullPath) => tree.selected.contains(fullPath);
 
@@ -217,7 +265,7 @@ class BrowserState {
   /// A selected path whose folder is no longer loaded is dropped rather than
   /// guessed at — an operation must never run on an entry it cannot see.
   List<TreeRow> get selectedTreeRows {
-    if (viewMode != ViewMode.tree) return const [];
+    if (!viewMode.byPath) return const [];
     final rootDepth = segments.length;
     final out = <TreeRow>[];
     for (final p in tree.selected) {
@@ -310,6 +358,10 @@ class _Session {
 
   /// Opened in the background and not listed yet; see [PaneTabs].
   bool waiting = false;
+
+  /// How the tab looked in the layouts that are not in use now, by
+  /// [viewScopeOf].
+  final Map<String, ViewPref> views = {};
 
   /// Order guard for the folder listing: each load takes the next number.
   int loadGen = 0;
@@ -425,7 +477,7 @@ class BrowserController extends Notifier<BrowserState> {
     for (final ses in [..._sessions]) {
       final s = ses.state;
       final treeUnfinished =
-          s.viewMode == ViewMode.tree &&
+          s.viewMode.byPath &&
           (s.tree.loading.isNotEmpty || s.tree.errors.isNotEmpty);
       if (!s.loading && s.error == null && !treeUnfinished) continue;
       // Whatever the old engine still answers is about the old engine.
@@ -490,7 +542,7 @@ class BrowserController extends Notifier<BrowserState> {
   /// the selection, so a row hidden by a filter, by the gallery, or gone from
   /// the listing must not stay in it.
   static BrowserState _selectVisible(BrowserState s) {
-    if (s.viewMode == ViewMode.tree) {
+    if (s.viewMode.byPath) {
       if (s.tree.selected.isEmpty) return s;
       final shown = {
         for (final r in flattenTree(
@@ -613,7 +665,7 @@ class BrowserController extends Notifier<BrowserState> {
     _s.leaveRemote();
     // Restore how this remote was last viewed; otherwise keep the pane's
     // current view preference (list/grid + density + sort) across remotes.
-    final saved = ref.read(viewMemoryProvider)[remote.name];
+    final saved = ref.read(viewMemoryProvider)[_viewKey(remote)];
     _set(
       BrowserState(
         remote: remote,
@@ -656,18 +708,12 @@ class BrowserController extends Notifier<BrowserState> {
   void _rememberView() {
     final r = state.remote;
     if (r == null) return;
-    ref
-        .read(viewMemoryProvider.notifier)
-        .remember(
-          r.name,
-          ViewPref(
-            viewMode: state.viewMode.name,
-            sortKey: state.sortKey.name,
-            ascending: state.ascending,
-            gridSize: state.gridSize,
-          ),
-        );
+    ref.read(viewMemoryProvider.notifier).remember(_viewKey(r), _viewOf(state));
   }
+
+  /// Under which name the layout in use remembers views of [r].
+  String _viewKey(Remote r) =>
+      viewKey(viewScopeOf(ref.read(arrangedLayoutProvider)), r.name);
 
   Future<void> enterDir(RcloneFile dir) async {
     if (!dir.isDir) return;
@@ -811,7 +857,7 @@ class BrowserController extends Notifier<BrowserState> {
       ses,
       ses.state.copyWith(loading: true, clearError: ses.state.entries.isEmpty),
     );
-    if (ses.state.viewMode == ViewMode.tree) {
+    if (ses.state.viewMode.byPath) {
       final tree = ses.state.tree;
       final visible = visibleExpandedFolders(ses.state.path, tree);
       _commit(
@@ -875,7 +921,7 @@ class BrowserController extends Notifier<BrowserState> {
   /// rather than the whole forest. [tab] is as for [refresh].
   Future<void> reloadFolders(Iterable<String> folders, {Object? tab}) async {
     final ses = tab is _Session ? tab : _s;
-    if (ses.state.viewMode != ViewMode.tree) return refresh(tab: ses);
+    if (!ses.state.viewMode.byPath) return refresh(tab: ses);
     for (final f in folders.toSet()) {
       await reloadTreeFolder(f, tab: ses);
     }
@@ -1092,7 +1138,7 @@ class BrowserController extends Notifier<BrowserState> {
   /// root's children are the top-level rows, so this lands in the tree
   /// selection as the full path — the flat set stays empty there.
   void toggleSelect(String name) {
-    if (state.viewMode == ViewMode.tree) {
+    if (state.viewMode.byPath) {
       toggleTreeSelect(joinPath(state.path, name));
       return;
     }
@@ -1111,7 +1157,7 @@ class BrowserController extends Notifier<BrowserState> {
   /// Make [names] the selection, less those the view does not show. The tree has
   /// a selection of its own and is left alone.
   void setSelection(Set<String> names) {
-    if (state.viewMode == ViewMode.tree || state.search.inSubfolders) return;
+    if (state.viewMode.byPath || state.search.inSubfolders) return;
     _set(_selectVisible(state.copyWith(selected: names)));
   }
 
@@ -1120,7 +1166,7 @@ class BrowserController extends Notifier<BrowserState> {
   /// this selects the top-level row and moves the cursor to it — type-to-jump
   /// follows into the tree rather than quietly stopping there (plan §4.f).
   void selectOnly(String name) {
-    if (state.viewMode == ViewMode.tree) {
+    if (state.viewMode.byPath) {
       selectTreeOnly(joinPath(state.path, name));
       return;
     }
@@ -1137,7 +1183,23 @@ class BrowserController extends Notifier<BrowserState> {
     // Results are single-selection for now (plan Phase B); select-all must
     // never reach rows that live in other folders.
     if (state.search.inSubfolders) return;
-    if (state.viewMode == ViewMode.tree) {
+    if (state.viewMode == ViewMode.columns) {
+      // One column, and none after it: Delete never takes a second one.
+      final folder = state.selectionFolder;
+      final all = {
+        for (final f in state.childrenOf(folder) ?? const <RcloneFile>[])
+          if (matchesName(f.name, state.filter)) joinPath(folder, f.name),
+      };
+      _setTree(
+        _s,
+        (t) => t.copyWith(
+          expanded: columnChain(state.path, folder),
+          selected: all,
+        ),
+      );
+      return;
+    }
+    if (state.viewMode.byPath) {
       final rows = flattenTree(
         rootPath: state.path,
         rootEntries: state.entries,
@@ -1181,30 +1243,101 @@ class BrowserController extends Notifier<BrowserState> {
   /// Switch this pane's rendering. Expansion survives a round trip through
   /// another mode (plan §7); the selection is carried across where it can be
   /// — root-level rows exist in both worlds — and dropped where it cannot (a
-  /// deep tree selection has no flat equivalent).
+  /// deep tree selection has no flat equivalent). From the columns, the pane
+  /// goes to the folder the selection is in.
   void setViewMode(ViewMode mode) {
-    mode = _allowedHere(mode);
-    final was = state.viewMode;
-    var next = state.copyWith(viewMode: mode);
-    if (mode == ViewMode.tree && was != ViewMode.tree) {
-      next = next.copyWith(
-        selected: const {},
-        tree: state.tree.copyWith(
-          selected: {for (final n in state.selected) joinPath(state.path, n)},
-        ),
-      );
-    } else if (mode != ViewMode.tree && was == ViewMode.tree) {
-      next = next.copyWith(
-        selected: {
-          for (final p in state.tree.selected)
-            if (parentOf(p) == state.path) leafOf(p),
-        },
-        tree: state.tree.copyWith(selected: const {}, clearCursor: true),
-      );
-    }
-    _set(_selectVisible(next));
+    _putMode(_s, _allowedHere(mode));
+    _publish();
     _rememberView();
   }
+
+  void _putMode(_Session ses, ViewMode mode) {
+    final was = ses.state.viewMode;
+    if (was == ViewMode.columns && !mode.byPath) _leaveColumns(ses);
+    final s = ses.state;
+    var next = s.copyWith(viewMode: mode);
+    if (mode.byPath && !was.byPath) {
+      next = next.copyWith(
+        selected: const {},
+        tree: s.tree.copyWith(
+          selected: {for (final n in s.selected) joinPath(s.path, n)},
+          // Folders left open in the tree are not open columns.
+          expanded: mode == ViewMode.columns ? const {} : null,
+        ),
+      );
+    } else if (!mode.byPath && was.byPath) {
+      next = next.copyWith(
+        selected: {
+          for (final p in s.tree.selected)
+            if (parentOf(p) == s.path) leafOf(p),
+        },
+        tree: s.tree.copyWith(
+          selected: const {},
+          clearCursor: true,
+          expanded: was == ViewMode.columns ? const {} : null,
+        ),
+      );
+    } else if (mode == ViewMode.columns && was == ViewMode.tree) {
+      final chain = next.columnPaths.skip(1).toSet();
+      next = next.copyWith(tree: s.tree.copyWith(expanded: chain));
+    }
+    ses.state = _selectVisible(next);
+  }
+
+  /// The flat views show one folder: the one the selection is in, or the last
+  /// column when nothing is selected. Its listing is known, so nothing is asked
+  /// of the remote.
+  void _leaveColumns(_Session ses) {
+    final s = ses.state;
+    final to = s.selectionFolder;
+    final entries = to == s.path ? null : s.tree.children[to];
+    if (entries == null) return;
+    ses
+      ..dropLoads()
+      ..addStep(PanePlace(s.remote, to));
+    ses.state = s.copyWith(
+      path: to,
+      entries: entries,
+      loading: false,
+      clearError: true,
+      error: s.tree.errors[to],
+      filter: '',
+    );
+  }
+
+  /// Give every tab the view that layouts sharing [to] remember, and note the
+  /// one it had for those sharing [from]. See [viewScopeOf].
+  void changeViewScope(String from, String to) {
+    if (from == to) return;
+    final memory = ref.read(viewMemoryProvider);
+    for (final ses in _sessions) {
+      final s = ses.state;
+      ses.views[from] = _viewOf(s);
+      final view =
+          memory[viewKey(to, s.remote?.name ?? '')] ??
+          ses.views[to] ??
+          // The columns belong to the layout that is going away.
+          (s.viewMode == ViewMode.columns
+              ? _viewOf(s.copyWith(viewMode: ViewMode.list))
+              : null);
+      if (view == null) continue;
+      final mode = _viewModeFrom(view.viewMode);
+      if (mode != s.viewMode) _putMode(ses, mode);
+      final key = _sortKeyFrom(view.sortKey);
+      ses.state = ses.state.copyWith(gridSize: view.gridSize);
+      if (key != s.sortKey || view.ascending != s.ascending) {
+        ses.state = _sorted(ses.state, key, view.ascending);
+      }
+    }
+    _publish();
+  }
+
+  static ViewPref _viewOf(BrowserState s) => ViewPref(
+    viewMode: s.viewMode.name,
+    sortKey: s.sortKey.name,
+    ascending: s.ascending,
+    gridSize: s.gridSize,
+  );
 
   /// Set the grid tile target width (density), clamped to a sane range.
   void setGridSize(double px) {
@@ -1217,25 +1350,57 @@ class BrowserController extends Notifier<BrowserState> {
   /// that flattened the hierarchy is the first thing a user would notice.
   void setSort(SortKey key) {
     final asc = key == state.sortKey ? !state.ascending : true;
+    _set(_sorted(state, key, asc));
+    _rememberView();
+  }
+
+  static BrowserState _sorted(BrowserState s, SortKey key, bool asc) {
     int cmp(RcloneFile a, RcloneFile b) => compareRcloneFiles(a, b, key, asc);
-    final sorted = [...state.entries]..sort(cmp);
-    final tree = state.tree;
-    _set(
-      state.copyWith(
-        sortKey: key,
-        ascending: asc,
-        entries: sorted,
-        tree: tree.children.isEmpty
-            ? tree
-            : tree.copyWith(
-                children: {
-                  for (final e in tree.children.entries)
-                    e.key: [...e.value]..sort(cmp),
-                },
-              ),
+    final tree = s.tree;
+    return s.copyWith(
+      sortKey: key,
+      ascending: asc,
+      entries: [...s.entries]..sort(cmp),
+      tree: tree.children.isEmpty
+          ? tree
+          : tree.copyWith(
+              children: {
+                for (final e in tree.children.entries)
+                  e.key: [...e.value]..sort(cmp),
+              },
+            ),
+    );
+  }
+
+  // ── columns ────────────────────────────────────────────────────────────────
+
+  /// Show [folder], a row of an open column, as the last column and select it.
+  /// Columns to the right of its own go away. With [select] false only the
+  /// column opens, for a selection that is still being moved by keys.
+  Future<void> openColumn(String folder, {bool select = true}) async {
+    if (state.viewMode != ViewMode.columns) return;
+    if (!isUnder(folder, state.path)) return;
+    _setTree(
+      _s,
+      (t) => t.copyWith(
+        expanded: {...columnChain(state.path, parentOf(folder)), folder},
+        selected: select ? {folder} : null,
+        cursor: select ? folder : null,
       ),
     );
-    _rememberView();
+    if (!select) _set(_selectVisible(state));
+    if (state.tree.children[folder] == null &&
+        !state.tree.loading.contains(folder)) {
+      await _loadTreeFolder(folder);
+    }
+  }
+
+  /// Make [folder] the last column: those to the right of it go away, with what
+  /// is selected in them.
+  void closeColumnsAfter(String folder) {
+    if (state.viewMode != ViewMode.columns) return;
+    _setTree(_s, (t) => t.copyWith(expanded: columnChain(state.path, folder)));
+    _set(_selectVisible(state));
   }
 
   // ── tree view ──────────────────────────────────────────────────────────────
@@ -1328,6 +1493,24 @@ class BrowserController extends Notifier<BrowserState> {
     _changed(ses);
   }
 
+  /// The tree of [s] once a listing of [folder] holds only [names]. The columns
+  /// of a folder that was listed there and is gone go away: it would still be
+  /// the open folder, and Paste or New folder would make it again.
+  static TreeState _without(BrowserState s, String folder, Set<String> names) {
+    final tree = withoutGone(s.tree, folder, names);
+    if (s.viewMode != ViewMode.columns) return tree;
+    final closed = {
+      for (final f in s.childrenOf(folder) ?? const <RcloneFile>[])
+        if (!names.contains(f.name)) joinPath(folder, f.name),
+    };
+    return tree.copyWith(
+      expanded: {
+        for (final p in tree.expanded)
+          if (!closed.any((gone) => p == gone || isUnder(p, gone))) p,
+      },
+    );
+  }
+
   /// One `operations/list` for [folder], committed to the tab that asked for
   /// it — and only if nothing overtook it (see `_Session.treeGen`).
   Future<void> _loadTreeFolder(String folder, [_Session? of]) async {
@@ -1370,7 +1553,7 @@ class BrowserController extends Notifier<BrowserState> {
         ses,
         _selectVisible(
           ses.state.copyWith(
-            tree: withoutGone(t, folder, {for (final f in list) f.name})
+            tree: _without(ses.state, folder, {for (final f in list) f.name})
                 .copyWith(
                   children: {...t.children, folder: list},
                   loading: {...t.loading}..remove(folder),
@@ -1385,6 +1568,16 @@ class BrowserController extends Notifier<BrowserState> {
       _setTree(
         ses,
         (t) => (missing ? withoutGone(t, folder, const {}) : t).copyWith(
+          // A column that was there and now is not closes, see [_without].
+          expanded:
+              missing &&
+                  ses.state.viewMode == ViewMode.columns &&
+                  t.children[folder] != null
+              ? {
+                  for (final p in t.expanded)
+                    if (p != folder && !isUnder(p, folder)) p,
+                }
+              : null,
           children: missing ? ({...t.children}..remove(folder)) : null,
           errors: {...t.errors, folder: '$e'},
           loading: {...t.loading}..remove(folder),
@@ -1464,7 +1657,7 @@ class BrowserController extends Notifier<BrowserState> {
           ses.state.copyWith(
             entries: list,
             // For the cursor, which [_selectVisible] leaves alone.
-            tree: withoutGone(ses.state.tree, path, names),
+            tree: _without(ses.state, path, names),
             loading: false,
             clearError: true,
             hiddenUndecryptable: hiddenForBackend(

@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../state/window_tabs.dart';
+import '../state/app_layout.dart';
+import '../state/arranged_layout.dart';
 import 'commands/app_commands.dart';
 import 'dialog_body.dart';
 import 'theme/tokens.dart';
@@ -48,8 +49,8 @@ const _groups = <(String, List<(String, String)>)>[
   ),
 ];
 
-/// A line of the list for the Explorer layout: a command with all of its keys,
-/// or a key that no command has.
+/// A line of the list for a layout that takes its keys from the commands: a
+/// command with all of its keys, or a key of Explorer that no command has.
 typedef _Line = ({AppCommand? command, String? keys, String? label});
 
 _Line _of(AppCommand c, [String? label]) =>
@@ -57,10 +58,11 @@ _Line _of(AppCommand c, [String? label]) =>
 _Line _key(String keys, String label) =>
     (command: null, keys: keys, label: label);
 
-/// The Explorer layout takes its keys from the commands, and so does this list:
-/// it cannot say anything else than the menus do. The rest are keys of the file
-/// area and the tabs.
-final _explorerGroups = <(String, List<_Line>)>[
+/// Every layout but Airclone's takes its keys from the commands, and so does
+/// this list: it cannot say anything else than the menus do. A command without a
+/// key in the layout is left out. The rest are keys of Explorer's file area and
+/// tabs.
+final _commandGroups = <(String, List<_Line>)>[
   (
     'Navigate',
     [
@@ -69,6 +71,7 @@ final _explorerGroups = <(String, List<_Line>)>[
       _of(AppCommands.up),
       _of(AppCommands.refresh),
       _of(AppCommands.editAddress),
+      _of(AppCommands.goToFolder),
       _of(AppCommands.search),
       _of(AppCommands.searchSubfolders),
       _of(AppCommands.palette),
@@ -81,22 +84,32 @@ final _explorerGroups = <(String, List<_Line>)>[
       _of(AppCommands.newTab),
       _of(AppCommands.closeTab),
       _of(AppCommands.reopenTab),
+      _of(AppCommands.nextTab),
+      _of(AppCommands.previousTab),
       _key('Ctrl+Tab', 'Next tab'),
       _key('Ctrl+Shift+Tab', 'Previous tab'),
       _key('Ctrl+1 to 8', 'Go to a tab'),
       _key('Ctrl+9', 'Go to the last tab'),
       _key('F6', 'Next part of the window'),
       _of(AppCommands.details),
+      _of(AppCommands.navPane),
+      _of(AppCommands.previewPane),
+      _of(AppCommands.pathBar),
+      _of(AppCommands.statusBar),
       _of(AppCommands.properties),
+      _of(AppCommands.getInfo),
     ],
   ),
   (
     'Select and open',
     [
+      _of(AppCommands.openItem),
+      _of(AppCommands.preview),
       _key('Enter', 'Open folder / preview file'),
       _key('Shift+Arrows', 'Select more'),
       _key('Ctrl+Space', 'Select or deselect'),
       _of(AppCommands.selectAll),
+      _of(AppCommands.selectNone),
       _key('Esc', 'Select none'),
       _key('Shift+F10', 'Open the menu'),
       _key('Ctrl+Wheel', 'Larger or smaller icons'),
@@ -110,39 +123,35 @@ final _explorerGroups = <(String, List<_Line>)>[
       _of(AppCommands.cut),
       _of(AppCommands.copy),
       _of(AppCommands.paste),
+      _of(AppCommands.moveHere),
+      _of(AppCommands.duplicate),
       _of(AppCommands.copyPath),
       _of(AppCommands.newFolder, 'New folder'),
+      _of(AppCommands.settings),
       _of(AppCommands.keyboardHelp),
     ],
   ),
+  ('View', [for (final v in AppCommands.views) _of(v)]),
 ];
 
-/// [_explorerGroups] as text: every key of every command, in the menus' words.
-List<(String, List<(String, String)>)> explorerShortcuts(CommandScope s) => [
-  for (final (title, lines) in _explorerGroups)
-    (
-      title,
-      [
-        for (final line in lines)
-          if (line.command case final c?)
-            for (final key in c.keys)
-              (
-                // Spelled by the same code as in a menu.
-                AppCommand(
-                  id: c.id,
-                  label: c.label,
-                  keys: [key],
-                  run: (_) {},
-                ).shortcut!,
-                line.label ?? c.label(s),
-              )
-          else
-            (line.keys!, line.label!),
-      ],
-    ),
+/// [_commandGroups] as text for the layout in use: every key of every command, in
+/// the menus' words.
+List<(String, List<(String, String)>)> layoutShortcuts(CommandScope s) => [
+  for (final (title, lines) in _commandGroups)
+    if ([
+          for (final line in lines)
+            if (line.command case final c?) ...[
+              if (c.isIn(s.spec))
+                for (final keys in s.spec.keys.wordsOf(c.id))
+                  (keys, line.label ?? c.label(s)),
+            ] else if (s.layout == AppLayout.explorer)
+              (line.keys!, line.label!),
+        ]
+        case final rows when rows.isNotEmpty)
+      (title, rows),
 ];
 
-/// A read-only cheat-sheet of the Explorer keyboard shortcuts (opened with F1).
+/// A read-only cheat-sheet of the keyboard shortcuts (opened with F1).
 Future<void> showShortcutsDialog(BuildContext context) => showDialog<void>(
   context: context,
   builder: (_) => const _ShortcutsDialog(),
@@ -153,8 +162,7 @@ class _ShortcutsDialog extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // On exactly while the Explorer layout is shown.
-    final explorer = ref.watch(windowTabsProvider.select((s) => s.enabled));
+    final layout = ref.watch(arrangedLayoutProvider);
     final c = AircloneTheme.of(context);
     return Dialog(
       backgroundColor: c.surfaceRaised,
@@ -195,9 +203,9 @@ class _ShortcutsDialog extends ConsumerWidget {
                 runSpacing: Space.x4,
                 children: [
                   for (final (title, rows)
-                      in explorer
-                          ? explorerShortcuts(CommandScope(context, ref))
-                          : _groups)
+                      in layout == AppLayout.airclone
+                          ? _groups
+                          : layoutShortcuts(CommandScope(context, ref)))
                     SizedBox(width: 220, child: _group(c, title, rows)),
                 ],
               ),

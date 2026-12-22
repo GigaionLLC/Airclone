@@ -3,6 +3,8 @@
 library;
 
 import 'package:airclone/src/rclone/models/remote.dart';
+import 'package:airclone/src/state/app_layout.dart';
+import 'package:airclone/src/state/arranged_layout.dart';
 import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/local_locations.dart';
@@ -186,6 +188,7 @@ Future<CommandRig> pumpCommands(
   );
   final container = ProviderScope.containerOf(t.element(find.byType(_Page)));
   final rig = CommandRig(t, client, container, files);
+  container.read(arrangedLayoutProvider.notifier).state = AppLayout.explorer;
   container.read(windowTabsProvider.notifier).enter();
   await rig.pane(0).open(kDrive);
   if (split) {

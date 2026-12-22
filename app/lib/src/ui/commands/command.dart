@@ -6,11 +6,12 @@ import 'dart:async';
 
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../rclone/models/remote.dart';
 import '../../state/advanced_mode.dart';
+import '../../state/app_layout.dart';
+import '../../state/arranged_layout.dart';
 import '../../state/cloud_placeholder.dart';
 import '../../state/bookmarks_controller.dart';
 import '../../state/browser_controller.dart';
@@ -23,6 +24,7 @@ import '../../state/sync_source.dart';
 import '../../state/thumbnail_rule.dart';
 import '../../state/window_tabs.dart';
 import '../inspector_panel.dart' show inspectorVisibleProvider;
+import '../layouts/layout_spec.dart';
 import '../pane_drag.dart' show joinPath;
 import 'entry_target.dart';
 import 'side_panes.dart';
@@ -101,6 +103,14 @@ class CommandScope {
   bool get otherIsLeft => pane == 1;
   late final bool split = !ref.read(singlePaneProvider);
 
+  /// The layout the window is arranged for, and what it has. A command that is
+  /// different per layout asks [spec], not which layout it is.
+  late final AppLayout layout = ref.read(arrangedLayoutProvider);
+  late final LayoutSpec spec = layoutSpec(layout);
+
+  /// The key of [c] in this layout, in words, such as `Ctrl+Shift+N`.
+  String? shortcutOf(AppCommand c) => spec.keys.wordsOf(c.id).firstOrNull;
+
   Remote? get remote => state.remote;
   late final bool advanced = ref.read(advancedModeProvider);
 
@@ -139,9 +149,7 @@ class CommandScope {
       parentPath: folder,
       file: files.single,
       siblings: siblings,
-      visibleSiblings: state.viewMode == ViewMode.tree
-          ? siblings
-          : state.visibleEntries,
+      visibleSiblings: state.viewMode.byPath ? siblings : state.visibleEntries,
     );
   }();
 
@@ -159,7 +167,7 @@ class CommandScope {
   /// The one folder meant: the place or folder clicked, or else the open one.
   /// Null when files or several things are selected.
   late final FolderRef? folder = place == null && groups.isEmpty
-      ? (remote == null ? null : (remote: remote!, path: state.path))
+      ? (remote == null ? null : (remote: remote!, path: state.openFolder))
       : (folders.length == 1 && files.length < 2 ? folders.single : null);
 
   /// What [r] can do, by rclone's names, or null while that is not known. The
@@ -195,6 +203,7 @@ void watchCommands(WidgetRef ref) {
     ..watch(activePaneProvider)
     ..watch(singlePaneProvider)
     ..watch(windowTabsProvider)
+    ..watch(arrangedLayoutProvider)
     ..watch(explorerViewProvider)
     ..watch(clipboardControllerProvider)
     ..watch(syncSourceProvider)
@@ -204,6 +213,9 @@ void watchCommands(WidgetRef ref) {
     ..watch(thumbnailOptInProvider)
     ..watch(inspectorVisibleProvider)
     ..watch(sidebarVisibleProvider)
+    ..watch(previewPaneVisibleProvider)
+    ..watch(pathBarVisibleProvider)
+    ..watch(statusBarVisibleProvider)
     ..watch(sidePanesProvider)
     ..watch(jobsDockExpandedProvider);
 }
@@ -215,13 +227,14 @@ String? _never(CommandScope _) => null;
 bool _always(CommandScope _) => true;
 
 /// One thing the user can do. The command bar, its "See more" menu, every
-/// right-click menu and the keyboard read the same objects.
+/// right-click menu and the keyboard read the same objects. Which keys run it is
+/// up to the layout: `layout_keys.dart`, by [id].
 class AppCommand {
   const AppCommand({
     required this.id,
     required this.label,
     this.icon,
-    this.keys = const [],
+    this.part,
     this.applies = _always,
     this.blocked = _never,
     this.children,
@@ -245,8 +258,11 @@ class AppCommand {
   final String? Function(CommandScope s)? detail;
   final IconData Function(CommandScope s)? icon;
 
-  /// The keys that run it; menus show the first.
-  final List<SingleActivator> keys;
+  /// Only layouts with this part have the command.
+  final LayoutPart? part;
+
+  /// Whether the layout in use has it at all, whatever is selected.
+  bool isIn(LayoutSpec layout) => part == null || layout.parts.contains(part);
 
   /// Whether it makes sense here at all, or this build can do it; hidden when
   /// not.
@@ -270,18 +286,6 @@ class AppCommand {
   final bool danger;
   final FutureOr<void> Function(CommandScope s)? run;
 
-  /// The first of [keys] in words, such as `Ctrl+Shift+N`.
-  String? get shortcut {
-    if (keys.isEmpty) return null;
-    final k = keys.first;
-    return [
-      if (k.control) 'Ctrl',
-      if (k.alt) 'Alt',
-      if (k.shift) 'Shift',
-      _keyNames[k.trigger] ?? k.trigger.keyLabel,
-    ].join('+');
-  }
-
   /// Runs it, unless it does not apply or is blocked.
   FutureOr<void> call(CommandScope s) {
     if (applies(s) && blocked(s) == null) return run?.call(s);
@@ -290,13 +294,6 @@ class AppCommand {
   @override
   String toString() => 'AppCommand($id)';
 }
-
-final _keyNames = {
-  LogicalKeyboardKey.delete: 'Del',
-  LogicalKeyboardKey.arrowLeft: 'Left',
-  LogicalKeyboardKey.arrowRight: 'Right',
-  LogicalKeyboardKey.arrowUp: 'Up',
-};
 
 /// [groups] as a menu shows them: what does not apply is left out, and so is a
 /// group with nothing left in it. Draw a separator between the groups.

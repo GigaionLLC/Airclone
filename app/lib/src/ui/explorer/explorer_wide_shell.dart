@@ -11,6 +11,7 @@ import 'explorer_content.dart';
 import 'explorer_details_pane.dart';
 import 'explorer_frame.dart';
 import 'explorer_nav_pane.dart';
+import 'explorer_preview_pane.dart';
 import 'explorer_regions.dart';
 import 'explorer_session.dart';
 
@@ -29,14 +30,15 @@ class ExplorerWideShell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final menus = explorerMenus(context, ref);
     final window = MediaQuery.sizeOf(context).width;
-    final details =
+    final ready =
         ref.watch(explorerSessionProvider) &&
-        ref.watch(engineControllerProvider.select((e) => e.isReady)) &&
-        ref.watch(inspectorVisibleProvider);
+        ref.watch(engineControllerProvider.select((e) => e.isReady));
+    final details = ready && ref.watch(inspectorVisibleProvider);
+    final preview = ready && !details && ref.watch(previewPaneVisibleProvider);
     final nav = ref.watch(sidebarVisibleProvider);
     final files = ref.watch(singlePaneProvider) ? leastFiles : leastSplit;
     // A small window squeezes it without forgetting the chosen width.
-    final detailsWidth = !details
+    final sideWidth = !details && !preview
         ? 0.0
         : min(
             ref.watch(explorerDetailsWidthProvider),
@@ -54,12 +56,14 @@ class ExplorerWideShell extends ConsumerWidget {
               child: ExplorerNavPane(
                 onMenu: menus.place,
                 onDrop: menus.drop,
-                room: window - detailsWidth - files,
+                room: window - sideWidth - files,
               ),
             ),
           Expanded(child: content),
           if (details)
-            ExplorerRegion(child: ExplorerDetailsPane(width: detailsWidth)),
+            ExplorerRegion(child: ExplorerDetailsPane(width: sideWidth)),
+          if (preview)
+            ExplorerRegion(child: ExplorerPreviewPane(width: sideWidth)),
         ],
       ),
     );

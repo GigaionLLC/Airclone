@@ -33,6 +33,9 @@ enum ExplorerView {
   list('List', ViewMode.list),
   details('Details', ViewMode.list),
   tiles('Tiles', ViewMode.list),
+
+  /// Looks like [tiles] until it has a look of its own.
+  content('Content', ViewMode.list),
   gallery('Media gallery', ViewMode.media),
   tree('Tree', ViewMode.tree);
 
@@ -50,7 +53,7 @@ enum ExplorerView {
 
   /// The view that matches what the pane itself is set to.
   static ExplorerView of(BrowserState s) => switch (s.viewMode) {
-    ViewMode.tree => tree,
+    ViewMode.tree || ViewMode.columns => tree,
     ViewMode.media => gallery,
     ViewMode.list => details,
     ViewMode.grid => [extraLarge, large, medium, small].reduce(
@@ -64,8 +67,22 @@ enum ExplorerView {
   /// The next larger (-1) or smaller (1) view, or null at the end.
   ExplorerView? step(int by) {
     final to = index + by;
-    return isFlat && to >= 0 && values[to].isFlat ? values[to] : null;
+    // Content is not offered before it is more than a second Tiles.
+    final there = isFlat && to >= 0 && values[to].isFlat && to != content.index;
+    return there ? values[to] : null;
   }
+}
+
+/// What the rows are put together by, in the views that can.
+enum ExplorerGroupBy {
+  none('(None)'),
+  name('Name'),
+  modified('Date modified'),
+  type('Type'),
+  size('Size');
+
+  const ExplorerGroupBy(this.label);
+  final String label;
 }
 
 /// What is remembered for one remote.
@@ -76,6 +93,7 @@ class ExplorerPref {
     required this.sortKey,
     required this.ascending,
     this.byType,
+    this.groupBy = ExplorerGroupBy.none,
   });
 
   final ExplorerView view;
@@ -85,12 +103,22 @@ class ExplorerPref {
   /// Sorted by type, up (true) or down (false), which the pane itself cannot
   /// do. Null when the pane's own [sortKey] counts.
   final bool? byType;
+  final ExplorerGroupBy groupBy;
 
   ExplorerPref withView(ExplorerView to) => ExplorerPref(
     view: to,
     sortKey: sortKey,
     ascending: ascending,
     byType: byType,
+    groupBy: groupBy,
+  );
+
+  ExplorerPref withGroupBy(ExplorerGroupBy to) => ExplorerPref(
+    view: view,
+    sortKey: sortKey,
+    ascending: ascending,
+    byType: byType,
+    groupBy: to,
   );
 
   Map<String, dynamic> toJson() => {
@@ -98,6 +126,7 @@ class ExplorerPref {
     'sortKey': sortKey.name,
     'ascending': ascending,
     'byType': ?byType,
+    if (groupBy != ExplorerGroupBy.none) 'groupBy': groupBy.name,
   };
 
   static ExplorerPref fromJson(Map<String, dynamic> j) => ExplorerPref(
@@ -105,6 +134,9 @@ class ExplorerPref {
     sortKey: SortKey.values.asNameMap()[j['sortKey']] ?? SortKey.name,
     ascending: j['ascending'] as bool? ?? true,
     byType: j['byType'] as bool?,
+    groupBy:
+        ExplorerGroupBy.values.asNameMap()[j['groupBy']] ??
+        ExplorerGroupBy.none,
   );
 
   @override
@@ -113,10 +145,11 @@ class ExplorerPref {
       other.view == view &&
       other.sortKey == sortKey &&
       other.ascending == ascending &&
-      other.byType == byType;
+      other.byType == byType &&
+      other.groupBy == groupBy;
 
   @override
-  int get hashCode => Object.hash(view, sortKey, ascending, byType);
+  int get hashCode => Object.hash(view, sortKey, ascending, byType, groupBy);
 }
 
 /// The remembered choice per remote, by its name.
@@ -192,6 +225,17 @@ class ExplorerViews extends Notifier<Map<String, ExplorerPref>> {
   /// Whether [s] is sorted by type, and which way; see [ExplorerPref.byType].
   bool? byTypeIn(BrowserState s) => state[s.remote?.name]?.byType;
 
+  /// What the rows of [s] are to be grouped by.
+  ExplorerGroupBy groupByIn(BrowserState s) =>
+      state[s.remote?.name]?.groupBy ?? ExplorerGroupBy.none;
+
+  /// Groups the rows of [pane] and remembers it for the remote.
+  void groupBy(int pane, ExplorerGroupBy by) {
+    final s = ref.read(paneProvider(pane));
+    if (s.remote == null) return;
+    _save(s.remote!.name, _prefFor(s).withGroupBy(by));
+  }
+
   /// Shows [pane] in [view] and remembers it for the remote. Menus and buttons
   /// of this layout use this rather than the pane's own `setViewMode`.
   void choose(int pane, ExplorerView view) {
@@ -217,6 +261,7 @@ class ExplorerViews extends Notifier<Map<String, ExplorerPref>> {
             ? s.ascending
             : byType != null || key != s.sortKey || !s.ascending,
         byType: key == null ? !(byType ?? false) : null,
+        groupBy: pref.groupBy,
       ),
     );
     fit(pane);
@@ -316,6 +361,7 @@ class ExplorerViews extends Notifier<Map<String, ExplorerPref>> {
         sortKey: now.sortKey,
         ascending: now.ascending,
         byType: sortChanged ? null : pref?.byType,
+        groupBy: pref?.groupBy ?? ExplorerGroupBy.none,
       ),
     );
   }

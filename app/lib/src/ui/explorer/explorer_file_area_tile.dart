@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
@@ -110,7 +112,7 @@ class ExplorerFileItem extends StatelessWidget {
   static double artSize(ExplorerView view) => switch (view) {
     ExplorerView.extraLarge => 256,
     ExplorerView.large => 96,
-    ExplorerView.medium || ExplorerView.tiles => 48,
+    ExplorerView.medium || ExplorerView.tiles || ExplorerView.content => 48,
     _ => 16,
   };
 
@@ -135,7 +137,7 @@ class ExplorerFileItem extends StatelessWidget {
       ExplorerView.extraLarge ||
       ExplorerView.large ||
       ExplorerView.medium => _iconAbove(context, s, picture),
-      ExplorerView.tiles => _tile(context, s, picture),
+      ExplorerView.tiles || ExplorerView.content => _tile(context, s, picture),
       ExplorerView.small ||
       ExplorerView.list => _iconBeside(context, s, picture),
       _ => _row(context, s, picture),
@@ -178,7 +180,12 @@ class ExplorerFileItem extends StatelessWidget {
       focusable: onSelect != null,
       focused: onSelect != null && onKeyboard,
       // Only two of the views have the type in words.
-      value: columns.isEmpty && view != ExplorerView.tiles ? type : null,
+      value:
+          columns.isEmpty &&
+              view != ExplorerView.tiles &&
+              view != ExplorerView.content
+          ? type
+          : null,
       // As with the mouse: the first press selects and the next one opens.
       onTapHint: tapOpens
           ? 'open'
@@ -370,14 +377,16 @@ class ExplorerFileItem extends StatelessWidget {
               final wraps =
                   editor == null &&
                   explorerTextWidth(context, name) > box.maxWidth;
+              // Three lines fit in compact tiles too.
+              final line = min(_wideLine, box.maxHeight / 3);
               return Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  editor ?? _name(s, lines: 2, height: _wideLine),
-                  _detail(s, fileTypeLabel(file)),
+                  editor ?? _name(s, lines: 2, height: line),
+                  _detail(s, fileTypeLabel(file), line),
                   if (!wraps && editor == null && !file.isDir && file.size >= 0)
-                    _detail(s, humanSize(file.size)),
+                    _detail(s, humanSize(file.size), line),
                 ],
               );
             },
@@ -389,11 +398,11 @@ class ExplorerFileItem extends StatelessWidget {
     padding: EdgeInsets.fromLTRB(8, 4, corner == null ? 8 : 0, 4),
   );
 
-  Widget _detail(ExplorerStyle s, String text) => Text(
+  Widget _detail(ExplorerStyle s, String text, double line) => Text(
     text,
     maxLines: 1,
     overflow: TextOverflow.ellipsis,
-    style: TextStyle(color: s.c.textMuted, height: _wideLine / _font),
+    style: TextStyle(color: s.c.textMuted, height: line / _font),
   );
 }
 

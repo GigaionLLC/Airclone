@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../rclone/models/remote.dart';
+import 'arranged_layout.dart';
 import 'browser_controller.dart';
 import 'engine_controller.dart';
 import 'pane_layout.dart';
@@ -516,7 +517,9 @@ class WindowTabs extends Notifier<WindowTabsState> {
   PaneTab _tabAt(Remote remote, String path) => PaneTab.at(
     remote,
     path,
-    saved: ref.read(viewMemoryProvider)[remote.name],
+    saved: ref.read(
+      viewMemoryProvider,
+    )[viewKey(viewScopeOf(ref.read(arrangedLayoutProvider)), remote.name)],
     like: _like,
   );
 
@@ -747,11 +750,12 @@ class _Win {
         : r.fs.endsWith('/')
         ? r.fs
         : '${r.fs}/';
+    final at = s.openFolder;
     return WindowTabSide(
-      label: s.segments.lastOrNull ?? r.name,
-      location: '$root${s.path}',
-      loading: s.loading,
-      error: s.error,
+      label: at.isEmpty ? r.name : leafOf(at),
+      location: '$root$at',
+      loading: s.openLoading,
+      error: s.openError,
     );
   }
 }

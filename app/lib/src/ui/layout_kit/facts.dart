@@ -1,4 +1,5 @@
-/// What the details pane says, worked out without any widgets.
+/// What is known of a selection, a folder or a place, as lines for a details
+/// pane or an info window. Worked out without any widgets.
 library;
 
 import 'package:airclone_rc/airclone_rc.dart';
@@ -14,14 +15,14 @@ import '../commands/entry_target.dart';
 import '../file_icon.dart' show FileKind, kindOf;
 import '../format.dart';
 import '../size_total.dart';
-import 'explorer_icons.dart' show explorerServiceName;
-import 'explorer_nav_pane_place.dart' show ExplorerPlace, ExplorerPlaceKind;
-import 'explorer_nav_row_path.dart';
+import 'address.dart';
+import 'places.dart' show KitPlace, KitPlaceKind;
+import 'service_name.dart';
 
 /// [isPath]: may lose its middle, and shows whole in a tooltip.
 @immutable
-class ExplorerFact {
-  const ExplorerFact(this.label, this.value, {this.isPath = false, this.note});
+class KitFact {
+  const KitFact(this.label, this.value, {this.isPath = false, this.note});
   final String label;
   final String value;
   final bool isPath;
@@ -34,11 +35,11 @@ class ExplorerFact {
 }
 
 /// Items of one kind in a selection, with one of them for the icon.
-typedef ExplorerKindCount = ({String label, RcloneFile sample, int count});
+typedef KitKindCount = ({String label, RcloneFile sample, int count});
 
 @immutable
-class ExplorerDetails {
-  const ExplorerDetails({
+class KitDetails {
+  const KitDetails({
     required this.title,
     this.facts = const [],
     this.kinds = const [],
@@ -48,28 +49,28 @@ class ExplorerDetails {
   });
 
   final String title;
-  final List<ExplorerFact> facts;
+  final List<KitFact> facts;
 
   /// What a mixed selection is made of, the most common kind first.
-  final List<ExplorerKindCount> kinds;
+  final List<KitKindCount> kinds;
 
   /// What the picture shows: one entry, or the first few of several. Empty for
-  /// a place and for This PC.
+  /// a place and for the start page.
   final List<EntryLoc> art;
 
   /// The drive, remote or pinned folder this is about.
-  final ExplorerPlace? place;
+  final KitPlace? place;
 
   /// The one folder this is about, whose size can be asked for.
   final ({Remote remote, String path})? measures;
 }
 
 /// `12,345`.
-String explorerGrouped(int n) =>
+String groupDigits(int n) =>
     '$n'.replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => ',');
 
-String explorerCount(int n, String one) =>
-    '${explorerGrouped(n)} ${n == 1 ? one : '${one}s'}';
+String countOf(int n, String one) =>
+    '${groupDigits(n)} ${n == 1 ? one : '${one}s'}';
 
 String _kindLabel(FileKind kind) => switch (kind) {
   FileKind.folder => 'Folders',
@@ -82,23 +83,24 @@ String _kindLabel(FileKind kind) => switch (kind) {
   FileKind.generic => 'Other files',
 };
 
-/// The remote something is on, and what kind of remote that is.
-ExplorerFact _storedOn(Remote remote) {
-  if (remote.isLocal) return const ExplorerFact('Stored on', 'This PC');
-  final service = explorerServiceName(remote.type);
-  return ExplorerFact(
+/// The remote something is on, and what kind of remote that is. [home] is what
+/// the layout calls this computer.
+KitFact _storedOn(Remote remote, String home) {
+  if (remote.isLocal) return KitFact('Stored on', home);
+  final service = serviceName(remote.type);
+  return KitFact(
     'Stored on',
     service == remote.name ? service : '${remote.name} ($service)',
   );
 }
 
-ExplorerFact _location(Remote remote, String path) =>
-    ExplorerFact('Location', explorerAddress(remote, path), isPath: true);
+KitFact _location(Remote remote, String path) =>
+    KitFact('Location', addressOf(remote, path), isPath: true);
 
 /// How full a drive or remote is, as far as it says.
-List<ExplorerFact> explorerSpaceFacts(AsyncValue<RemoteAbout?> about) {
+List<KitFact> spaceFacts(AsyncValue<RemoteAbout?> about) {
   if (!about.hasValue && about.isLoading) {
-    return const [ExplorerFact('Space', 'Checking...')];
+    return const [KitFact('Space', 'Checking...')];
   }
   final a = about.valueOrNull;
   final total = a?.total;
@@ -110,50 +112,50 @@ List<ExplorerFact> explorerSpaceFacts(AsyncValue<RemoteAbout?> about) {
       : '';
   final facts = [
     if (used != null && used >= 0)
-      ExplorerFact('Space used', '${humanSize(used)}$share'),
-    if (free != null && free >= 0) ExplorerFact('Space free', humanSize(free)),
-    if (total != null && total > 0)
-      ExplorerFact('Total size', humanSize(total)),
+      KitFact('Space used', '${humanSize(used)}$share'),
+    if (free != null && free >= 0) KitFact('Space free', humanSize(free)),
+    if (total != null && total > 0) KitFact('Total size', humanSize(total)),
   ];
-  return facts.isEmpty ? const [ExplorerFact('Space', 'Not reported')] : facts;
+  return facts.isEmpty ? const [KitFact('Space', 'Not reported')] : facts;
 }
 
-/// A drive, remote or folder that is selected on This PC.
-ExplorerDetails explorerPlaceDetails(
-  ExplorerPlace place, {
+/// A drive, remote or folder that is selected on the start page.
+KitDetails placeDetails(
+  KitPlace place, {
   required AsyncValue<RemoteAbout?> about,
+  required String home,
 }) {
   final whole =
-      place.kind == ExplorerPlaceKind.drive ||
-      place.kind == ExplorerPlaceKind.remote;
-  return ExplorerDetails(
+      place.kind == KitPlaceKind.drive || place.kind == KitPlaceKind.remote;
+  return KitDetails(
     title: place.label,
     place: place,
     facts: [
-      ExplorerFact('Type', switch (place.kind) {
-        ExplorerPlaceKind.drive => 'Local disk',
-        ExplorerPlaceKind.remote => explorerServiceName(place.remote.type),
+      KitFact('Type', switch (place.kind) {
+        KitPlaceKind.drive => 'Local disk',
+        KitPlaceKind.remote => serviceName(place.remote.type),
         _ => 'File folder',
       }),
-      if (whole) ...explorerSpaceFacts(about),
+      if (whole) ...spaceFacts(about),
       if (!whole || place.remote.isLocal) _location(place.remote, place.path),
-      if (place.kind != ExplorerPlaceKind.remote) _storedOn(place.remote),
+      if (place.kind != KitPlaceKind.remote) _storedOn(place.remote, home),
     ],
     measures: whole ? null : (remote: place.remote, path: place.path),
   );
 }
 
-/// This PC with nothing selected.
-ExplorerDetails explorerPcDetails({
+/// The start page, which the layout calls [home], with nothing selected.
+KitDetails homeDetails(
+  String home, {
   required int folders,
   required int drives,
   required int? remotes,
-}) => ExplorerDetails(
-  title: kExplorerHome,
+}) => KitDetails(
+  title: home,
   facts: [
-    ExplorerFact('Folders', '$folders'),
-    ExplorerFact('Drives', '$drives'),
-    if (remotes != null) ExplorerFact('Remotes', '$remotes'),
+    KitFact('Folders', '$folders'),
+    KitFact('Drives', '$drives'),
+    if (remotes != null) KitFact('Remotes', '$remotes'),
   ],
 );
 
@@ -161,86 +163,88 @@ ExplorerDetails explorerPcDetails({
 ///
 /// [date] writes a date, [onlineOnly] says whether the content of an entry is not
 /// on this device, and [about] is how full the remote is, for its top level.
-ExplorerDetails explorerFolderDetails(
+KitDetails folderDetails(
   BrowserState s,
   List<EntryLoc> picked, {
   required String Function(DateTime) date,
   required bool Function(EntryLoc) onlineOnly,
   required AsyncValue<RemoteAbout?>? about,
-  ExplorerPlace? place,
+  required String home,
+  KitPlace? place,
 }) {
   final remote = s.remote!;
   if (picked case [final one]) {
     final f = one.file;
-    return ExplorerDetails(
+    return KitDetails(
       title: f.name,
       art: picked,
       measures: f.isDir ? (remote: remote, path: one.path) : null,
       facts: [
-        ExplorerFact('Type', fileTypeLabel(f)),
+        KitFact('Type', fileTypeLabel(f)),
         if (!f.isDir)
-          ExplorerFact('Size', f.size < 0 ? 'Unknown' : humanSize(f.size)),
-        ExplorerFact(
+          KitFact('Size', f.size < 0 ? 'Unknown' : humanSize(f.size)),
+        KitFact(
           'Date modified',
           f.modTime == null ? 'Unknown' : date(f.modTime!),
         ),
         _location(remote, one.parentPath),
-        _storedOn(remote),
-        if (onlineOnly(one)) const ExplorerFact('Available', 'Online only'),
+        _storedOn(remote, home),
+        if (onlineOnly(one)) const KitFact('Available', 'Online only'),
       ],
     );
   }
-  if (picked.isNotEmpty) return _several(remote, picked);
+  if (picked.isNotEmpty) return _several(remote, picked, home);
 
-  final top = s.path.isEmpty;
+  final at = s.openFolder;
+  final top = at.isEmpty;
   // Without rows it is not known what is in there.
-  final waiting = s.entries.isNotEmpty
+  final waiting = s.openEntries.isNotEmpty
       ? null
-      : s.loading
+      : s.openLoading
       ? 'Loading...'
-      : s.error != null
+      : s.openError != null
       ? 'Not loaded'
       : null;
-  final folders = s.entries.where((e) => e.isDir).length;
-  final all = s.entries.length;
-  return ExplorerDetails(
-    title: top ? remote.name : s.path.split('/').last,
+  final folders = s.openEntries.where((e) => e.isDir).length;
+  final all = s.openEntries.length;
+  return KitDetails(
+    title: top ? remote.name : at.split('/').last,
     place: top ? place : null,
-    measures: waiting == 'Not loaded' ? null : (remote: remote, path: s.path),
+    measures: waiting == 'Not loaded' ? null : (remote: remote, path: at),
     facts: [
-      ExplorerFact(
+      KitFact(
         'Type',
-        !top || place?.kind == ExplorerPlaceKind.location
+        !top || place?.kind == KitPlaceKind.location
             ? 'File folder'
             : remote.isLocal
             ? 'Local disk'
-            : explorerServiceName(remote.type),
+            : serviceName(remote.type),
       ),
-      ExplorerFact(
+      KitFact(
         'Items',
-        waiting ?? explorerGrouped(all),
-        note: s.hiddenUndecryptable > 0
-            ? 'Not counting ${explorerCount(s.hiddenUndecryptable, 'name')} '
+        waiting ?? groupDigits(all),
+        note: s.hiddenUndecryptable > 0 && at == s.path
+            ? 'Not counting ${countOf(s.hiddenUndecryptable, 'name')} '
                   'that could not be decrypted'
-            : s.isStale
+            : s.openError != null && all > 0
             ? 'May be out of date'
             : null,
       ),
       if (folders > 0 && folders < all) ...[
-        ExplorerFact('Folders', explorerGrouped(folders)),
-        ExplorerFact('Files', explorerGrouped(all - folders)),
+        KitFact('Folders', groupDigits(folders)),
+        KitFact('Files', groupDigits(all - folders)),
       ],
-      if (about != null) ...explorerSpaceFacts(about),
+      if (about != null) ...spaceFacts(about),
       if (!top)
-        _location(remote, parentOf(s.path))
+        _location(remote, parentOf(at))
       else if (remote.isLocal)
         _location(remote, ''),
-      if (!top || remote.isLocal) _storedOn(remote),
+      if (!top || remote.isLocal) _storedOn(remote, home),
     ],
   );
 }
 
-ExplorerDetails _several(Remote remote, List<EntryLoc> picked) {
+KitDetails _several(Remote remote, List<EntryLoc> picked, String home) {
   final files = [for (final p in picked) p.file];
   final counts = <String, (RcloneFile, int)>{};
   for (final f in files) {
@@ -254,17 +258,17 @@ ExplorerDetails _several(Remote remote, List<EntryLoc> picked) {
   ]..sort((a, b) => b.count.compareTo(a.count));
   final total = SizeTotal.ofFiles(files);
   final parents = {for (final p in picked) p.parentPath};
-  return ExplorerDetails(
-    title: '${explorerCount(files.length, 'item')} selected',
+  return KitDetails(
+    title: '${countOf(files.length, 'item')} selected',
     art: picked.take(3).toList(),
     kinds: kinds,
     facts: [
-      ExplorerFact('Total size', total.label ?? 'Unknown', note: total.missing),
+      KitFact('Total size', total.label ?? 'Unknown', note: total.missing),
       if (parents.length == 1)
         _location(remote, parents.single)
       else
-        ExplorerFact('Location', explorerCount(parents.length, 'folder')),
-      _storedOn(remote),
+        KitFact('Location', countOf(parents.length, 'folder')),
+      _storedOn(remote, home),
     ],
   );
 }

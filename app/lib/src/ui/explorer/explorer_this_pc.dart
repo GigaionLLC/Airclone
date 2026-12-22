@@ -11,10 +11,12 @@ import '../../state/engine_controller.dart';
 import '../../state/explorer_view.dart';
 import '../../state/remotes_provider.dart';
 import '../add_remote_dialog.dart';
+import '../layout_kit/home_pick.dart';
+import '../layout_kit/places.dart';
+import '../layout_kit/text_size.dart';
 import '../theme/tokens.dart';
 import '../touch.dart' show textEditingHasFocus;
 import 'explorer_form.dart';
-import 'explorer_nav_pane_place.dart';
 import 'explorer_nav_pane_row.dart';
 import 'explorer_style.dart';
 import 'explorer_this_pc_tile.dart';
@@ -33,51 +35,6 @@ final explorerPcFoldedProvider = StateProvider<Set<ExplorerPcGroup>>(
   (_) => const {},
 );
 
-/// The tile selected on This PC in a pane, for the details pane, the status bar
-/// and the commands.
-///
-/// Each tab has its own: a new one starts without, and Back finds the place that
-/// was opened from it.
-final explorerPcSelectedProvider =
-    NotifierProvider.family<ExplorerPcSelected, ExplorerPlace?, int>(
-      ExplorerPcSelected.new,
-    );
-
-class ExplorerPcSelected extends FamilyNotifier<ExplorerPlace?, int> {
-  final _byTab = Expando<ExplorerPlace>();
-  late Object _tab;
-
-  @override
-  ExplorerPlace? build(int arg) {
-    final pane = paneProvider(arg);
-    final ctrl = ref.watch(pane.notifier);
-    _tab = ref.watch(pane.select((_) => ctrl.currentTab));
-    return _byTab[_tab];
-  }
-
-  void select(ExplorerPlace? place) => state = _byTab[_tab] = place;
-}
-
-/// The same while it means something: the pane is on This PC, and the place is
-/// still there.
-final explorerPcPickedProvider = Provider.family<ExplorerPlace?, int>((
-  ref,
-  pane,
-) {
-  final picked = ref.watch(explorerPcSelectedProvider(pane));
-  if (picked == null) return null;
-  final home = ref.watch(
-    paneProvider(pane).select((s) => s.remote == null && !s.activeIsConsole),
-  );
-  if (!home) return null;
-  final there =
-      ref.watch(explorerPinsProvider).contains(picked) ||
-      ref.watch(explorerDrivesProvider).contains(picked) ||
-      (ref.watch(explorerRemotesProvider).valueOrNull?.contains(picked) ??
-          false);
-  return there ? picked : null;
-});
-
 /// What a pane shows on Home: folders, disks and remotes as tiles.
 class ExplorerThisPc extends ConsumerStatefulWidget {
   const ExplorerThisPc({
@@ -93,13 +50,13 @@ class ExplorerThisPc extends ConsumerStatefulWidget {
   final int pane;
 
   /// Right-click on a tile, or the menu key.
-  final ExplorerPlaceMenu? onMenu;
+  final KitPlaceMenu? onMenu;
 
   /// Null shows the app's own dialog.
   final VoidCallback? onAddRemote;
 
   /// Null does what the label under the pointer says.
-  final ExplorerPlaceDrop? onDrop;
+  final KitPlaceDrop? onDrop;
 
   /// Blank space after the last tile, so it can scroll clear of what floats
   /// over the pane.
@@ -110,7 +67,7 @@ class ExplorerThisPc extends ConsumerStatefulWidget {
 }
 
 /// A tile, where it is in reading order, and how far down the page.
-typedef _Spot = ({ExplorerPlace place, int row, int column, Rect at});
+typedef _Spot = ({KitPlace place, int row, int column, Rect at});
 
 class _ExplorerThisPcState extends ConsumerState<ExplorerThisPc> {
   /// How wide a tile is. Large text widens it, so that "120 GB free of 1.0 TB"
@@ -135,13 +92,12 @@ class _ExplorerThisPcState extends ConsumerState<ExplorerThisPc> {
   List<_Spot> _spots = const [];
 
   /// The tile clicked a moment ago; a second click on it opens it.
-  ExplorerPlace? _clicked;
+  KitPlace? _clicked;
   Timer? _clickTimer;
 
-  ExplorerPlace? get _selected =>
-      ref.read(explorerPcSelectedProvider(widget.pane));
-  set _selected(ExplorerPlace? place) =>
-      ref.read(explorerPcSelectedProvider(widget.pane).notifier).select(place);
+  KitPlace? get _selected => ref.read(homeSelectedProvider(widget.pane));
+  set _selected(KitPlace? place) =>
+      ref.read(homeSelectedProvider(widget.pane).notifier).select(place);
 
   @override
   void initState() {
@@ -184,10 +140,10 @@ class _ExplorerThisPcState extends ConsumerState<ExplorerThisPc> {
     }
   }
 
-  void _open(ExplorerPlace p) =>
+  void _open(KitPlace p) =>
       ref.read(paneProvider(widget.pane).notifier).goTo(p.remote, p.path);
 
-  void _press(ExplorerPlace p) {
+  void _press(KitPlace p) {
     _clickTimer?.cancel();
     if (_clicked == p) {
       _clicked = null;
@@ -201,7 +157,7 @@ class _ExplorerThisPcState extends ConsumerState<ExplorerThisPc> {
     _selected = p;
   }
 
-  void _menu(ExplorerPlace p, Offset at) {
+  void _menu(KitPlace p, Offset at) {
     _selected = p;
     widget.onMenu?.call(p, at);
   }
@@ -215,11 +171,11 @@ class _ExplorerThisPcState extends ConsumerState<ExplorerThisPc> {
     if (folding && _placesOf(group).contains(_selected)) _selected = null;
   }
 
-  List<ExplorerPlace> _placesOf(ExplorerPcGroup group) => switch (group) {
-    ExplorerPcGroup.folders => ref.read(explorerPinsProvider),
-    ExplorerPcGroup.drives => ref.read(explorerDrivesProvider),
+  List<KitPlace> _placesOf(ExplorerPcGroup group) => switch (group) {
+    ExplorerPcGroup.folders => ref.read(pinnedPlacesProvider),
+    ExplorerPcGroup.drives => ref.read(drivePlacesProvider),
     ExplorerPcGroup.cloud =>
-      ref.read(explorerRemotesProvider).valueOrNull ?? const [],
+      ref.read(remotePlacesProvider).valueOrNull ?? const [],
   };
 
   KeyEventResult _onKey(FocusNode node, KeyEvent e) {
@@ -239,7 +195,7 @@ class _ExplorerThisPcState extends ConsumerState<ExplorerThisPc> {
       if (at < 0) return KeyEventResult.ignored;
       final p = _spots[at].place;
       if (e is KeyDownEvent) {
-        keys.isControlPressed ? explorerOpenInTab(ref, p) : _open(p);
+        keys.isControlPressed ? openPlaceInTab(ref, p) : _open(p);
       }
       return KeyEventResult.handled;
     }
@@ -307,14 +263,14 @@ class _ExplorerThisPcState extends ConsumerState<ExplorerThisPc> {
         _focus.requestFocus();
       }
     });
-    final pins = ref.watch(explorerPinsProvider);
-    final drives = ref.watch(explorerDrivesProvider);
-    final remotes = ref.watch(explorerRemotesProvider);
+    final pins = ref.watch(pinnedPlacesProvider);
+    final drives = ref.watch(drivePlacesProvider);
+    final remotes = ref.watch(remotePlacesProvider);
     final folded = ref.watch(explorerPcFoldedProvider);
-    final selected = ref.watch(explorerPcSelectedProvider(widget.pane));
+    final selected = ref.watch(homeSelectedProvider(widget.pane));
     final active = ref.watch(activePaneProvider) == widget.pane;
     final ready = ref.watch(engineControllerProvider.select((e) => e.isReady));
-    final scale = explorerTextScale(context);
+    final scale = textScaleOf(context);
     final pitch = _pitchAt(scale);
 
     return LayoutBuilder(
@@ -333,7 +289,7 @@ class _ExplorerThisPcState extends ConsumerState<ExplorerThisPc> {
 
         void group(
           ExplorerPcGroup group,
-          List<ExplorerPlace> places, {
+          List<KitPlace> places, {
           List<Widget> extra = const [],
         }) {
           final count = places.length + extra.length;
@@ -446,7 +402,7 @@ class _ExplorerThisPcState extends ConsumerState<ExplorerThisPc> {
     );
   }
 
-  Widget _tile(ExplorerPlace p, ExplorerPlace? selected, bool active) {
+  Widget _tile(KitPlace p, KitPlace? selected, bool active) {
     final focusOn = selected ?? _spots.firstOrNull?.place;
     return ExplorerPlaceTile(
       key: ValueKey(p),
@@ -456,7 +412,7 @@ class _ExplorerThisPcState extends ConsumerState<ExplorerThisPc> {
       paneActive: active,
       onPress: () => _press(p),
       onOpen: () => _open(p),
-      onNewTab: () => explorerOpenInTab(ref, p),
+      onNewTab: () => openPlaceInTab(ref, p),
       onMenu: (at) => _menu(p, at),
       onDrop: widget.onDrop,
       menuButton: ExplorerSizing.of(context).touch,

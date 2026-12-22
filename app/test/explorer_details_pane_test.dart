@@ -10,9 +10,9 @@ import 'package:airclone/src/state/explorer_view.dart';
 import 'package:airclone/src/state/reconnect.dart';
 import 'package:airclone/src/state/remote_about.dart';
 import 'package:airclone/src/ui/commands/app_commands.dart';
+import 'package:airclone/src/ui/explorer/explorer_keys.dart';
 import 'package:airclone/src/ui/explorer/explorer_command_bar.dart';
 import 'package:airclone/src/ui/explorer/explorer_details_pane.dart';
-import 'package:airclone/src/ui/explorer/explorer_details_pane_facts.dart';
 import 'package:airclone/src/ui/explorer/explorer_file_area.dart';
 import 'package:airclone/src/ui/explorer/explorer_menu_commands.dart';
 import 'package:airclone/src/ui/explorer/explorer_shell.dart';
@@ -29,6 +29,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/explorer_names.dart';
 import 'support/explorer_shot.dart';
 import 'support/shell_harness.dart';
 
@@ -380,12 +381,12 @@ void main() {
     final page = t.element(find.byType(ExplorerShell));
     final scope = CommandScope(page, page as WidgetRef);
     final lines = [
-      for (final (_, rows) in explorerShortcuts(scope))
+      for (final (_, rows) in layoutShortcuts(scope))
         for (final (keys, _) in rows) keys,
     ];
     expect(lines.toSet(), hasLength(lines.length), reason: 'none twice');
-    for (final c in AppCommands.all.where((c) => c.keys.isNotEmpty)) {
-      expect(lines, contains(c.shortcut), reason: c.id);
+    for (final c in AppCommands.all.where((c) => c.isIn(scope.spec))) {
+      expect(lines, containsAll(explorerKeys.wordsOf(c.id)), reason: c.id);
     }
     expect(
       lines,

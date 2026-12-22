@@ -13,6 +13,7 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'build_flavor.dart';
 import 'device_form.dart';
 import 'skin.dart';
 
@@ -61,6 +62,35 @@ enum AppLayout {
       DeviceForm.tv: LayoutStatus.experimental,
       DeviceForm.web: LayoutStatus.experimental,
     },
+  ),
+
+  /// Modelled on the Finder of macOS. Never offered by a build that does not
+  /// contain it.
+  mac(
+    label: 'macOS Style',
+    skins: [Skin.macos],
+    fixedDefaultSkin: Skin.macos,
+    status: {
+      DeviceForm.desktop: _macStatus,
+      DeviceForm.tablet: _macStatus,
+      DeviceForm.phone: _macStatus,
+      DeviceForm.tv: _macStatus,
+      DeviceForm.web: _macStatus,
+    },
+  ),
+
+  /// Modelled on Nautilus, the file manager of GNOME.
+  linux(
+    label: 'Linux Style',
+    skins: [Skin.gnome],
+    fixedDefaultSkin: Skin.gnome,
+    status: {
+      DeviceForm.desktop: LayoutStatus.experimental,
+      DeviceForm.tablet: LayoutStatus.experimental,
+      DeviceForm.phone: LayoutStatus.experimental,
+      DeviceForm.tv: LayoutStatus.experimental,
+      DeviceForm.web: LayoutStatus.experimental,
+    },
   );
 
   const AppLayout({
@@ -69,6 +99,10 @@ enum AppLayout {
     required this.status,
     this._fixedDefaultSkin,
   });
+
+  static const _macStatus = kMacLayoutInBuild
+      ? LayoutStatus.experimental
+      : LayoutStatus.unsupported;
 
   final String label;
 

@@ -28,6 +28,7 @@ class ExplorerItemArt extends ConsumerWidget {
     required this.size,
     this.largestIcon = double.infinity,
     this.cloudMark = true,
+    this.iconOf,
   });
 
   final BrowserState state;
@@ -40,6 +41,9 @@ class ExplorerItemArt extends ConsumerWidget {
   /// Mark a file whose contents are not on this device.
   final bool cloudMark;
 
+  /// The icon at a size, for a layout with art of its own.
+  final Widget Function(double size)? iconOf;
+
   /// Below this a picture is a smudge.
   static const _smallest = 40;
 
@@ -50,7 +54,9 @@ class ExplorerItemArt extends ConsumerWidget {
     final away = wouldHydrateOnRead(remote, path, entry: file);
     final prefs = ref.watch(thumbnailPrefsProvider);
     final icon = Center(
-      child: ExplorerFileIcon(file: file, size: min(size, largestIcon)),
+      child:
+          iconOf?.call(min(size, largestIcon)) ??
+          ExplorerFileIcon(file: file, size: min(size, largestIcon)),
     );
     Widget art = icon;
     if (size >= _smallest && thumbnailsOn(remote, prefs)) {

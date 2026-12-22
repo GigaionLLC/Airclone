@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../rclone/models/job.dart';
 import '../../state/jobs_controller.dart';
+import '../layout_kit/text_size.dart';
+import '../layout_kit/transfers.dart';
 import '../recent_activity_panel.dart';
 import '../theme/tokens.dart';
 import 'explorer_compact_sheet.dart';
@@ -71,7 +73,7 @@ class _ExplorerCompactTransfersState
   }
 
   Widget _transfers(ExplorerStyle s) {
-    final all = ref.watch(explorerTransfersProvider);
+    final all = ref.watch(transfersProvider);
     final paused = ref.watch(queuePausedProvider);
     if (all.isEmpty) {
       return Center(
@@ -84,7 +86,7 @@ class _ExplorerCompactTransfersState
     final flat = TextButton.styleFrom(
       minimumSize: const Size(48, 48),
       visualDensity: VisualDensity.standard,
-      textStyle: explorerButtonText(context),
+      textStyle: barButtonText(context),
     );
     final buttons = [
       if (paused || all.any((t) => t.waiting > 0))
@@ -102,7 +104,7 @@ class _ExplorerCompactTransfersState
     ];
     // One entry per line, so that a transfer of thousands of items builds only
     // what is on screen.
-    final lines = <(ExplorerTransfer, Job?)>[
+    final lines = <(KitTransfer, Job?)>[
       for (final t in all.reversed) ...[
         (t, null),
         if (_open.contains(t.id) && t.jobs.length > 1)

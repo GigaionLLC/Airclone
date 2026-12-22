@@ -5,9 +5,10 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../state/arranged_layout.dart';
 import '../state/title_bar.dart';
-import 'explorer/explorer_form.dart';
-import 'explorer/explorer_style.dart';
+import 'explorer/explorer_spec.dart';
+import 'layouts/layout_spec.dart';
 
 /// What is open over the home screen, for [WindowButtons], which is above the
 /// Navigator and cannot ask it.
@@ -61,6 +62,13 @@ class OpenRoutes extends NavigatorObserver with ChangeNotifier {
   }
 }
 
+/// How the layout in use draws the bar.
+final titleBarLookProvider = Provider<TitleBarLook>(
+  (ref) =>
+      layoutSpec(ref.watch(arrangedLayoutProvider)).titleBar ??
+      explorerTitleBar,
+);
+
 /// Minimize, maximize and close, while the title bar is ours ([titleBarProvider]).
 ///
 /// They are above the Navigator, [child], so that no dialog or page can cover
@@ -75,9 +83,10 @@ class WindowButtons extends ConsumerStatefulWidget {
   static const double buttonWidth = 46;
   static const double width = 3 * buttonWidth;
 
-  /// As high as the tabs, which this layout only has at mouse size here.
-  static double height(BuildContext context) =>
-      explorerHeight(context, ExplorerSizing.mouse.tabStrip);
+  /// As high as the row that stands in the bar, which the layout in use says.
+  static double height(BuildContext context) => ProviderScope.containerOf(
+    context,
+  ).read(titleBarLookProvider).height(context);
 
   /// Black or white, whichever is easier to read on [behind]: an open dialog can
   /// make the bar of the light theme anything from gray to black.
@@ -235,7 +244,9 @@ class _WindowButtonsState extends ConsumerState<WindowButtons> {
   }
 
   Widget _buttons(BuildContext context, TitleBarState bar) {
-    final behind = widget.routes.over(ExplorerStyle.of(context).strip);
+    final behind = widget.routes.over(
+      ref.watch(titleBarLookProvider).color(context),
+    );
     final ink = WindowButtons.inkOn(behind);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,

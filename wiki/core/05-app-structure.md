@@ -263,6 +263,26 @@ by the pane's `HomeView` quick-access screen. Both states are pinned by
 
 ---
 
+## 🧩 Layouts and what each one registers
+
+Every `AppLayout` has one `LayoutSpec` in
+[layout_spec.dart](../../app/lib/src/ui/layouts/layout_spec.dart), written beside its shell (`explorer_spec.dart`,
+`mac_spec.dart`, `linux_spec.dart`): its shell, the device forms that shell
+has, whether it uses window tabs, its key table, its parts (path bar, preview pane, column view ...), its
+rows in Settings, its theme and title bar. **Ask the spec, never "is this Explorer?"**; a command finds it
+as `CommandScope.spec`.
+
+- A form the shell does not have shows the Airclone layout, with Airclone's keys and tabs.
+- [`arrangeWindow`](../../app/lib/src/ui/layouts/layout_session.dart) switches layouts just after the frame.
+  Between two layouts with window tabs, the tabs are not touched. Until it has run, `arrangedLayoutProvider`
+  still names the layout before.
+- Keys: one table per layout, by command id, beside its shell (`mac_keys.dart` ...). Airclone's, and what
+  others share, are in [layout_keys.dart](../../app/lib/src/ui/commands/layout_keys.dart). Menus, tooltips, F1 and the keyboard read the same table. `primary: true` is Command on Apple
+  keyboards and Ctrl elsewhere.
+- `AppLayout.mac` is left out of a build with `AIRCLONE_MAS` or `AIRCLONE_IOS_STORE`
+  (`kMacLayoutInBuild`). A test checks that every iOS release lane sets the second one.
+- `mac` and `linux` have placeholder shells for now: Airclone's arrangement with their own keys and tabs.
+
 ## 🪟 The Explorer layout (experimental)
 
 A second arrangement over the same state, chosen under Settings → Appearance once **Show experimental
@@ -291,7 +311,7 @@ counts, transfers, bandwidth, engine        ExplorerStatusBar
 ```
 
 - [`ExplorerShell`](../../app/lib/src/ui/explorer/explorer_shell.dart) picks the form and holds what all
-  forms share: keys, the system's Back (`ExplorerBack`), and the one `ExplorerContent`, whose global key
+  forms share: keys, the system's Back (`KitBack`), and the one `ExplorerContent`, whose global key
   keeps the file area alive when the form changes. A form only places that content. Its keys come from the command list (`runCommandKey`), **not** from the shortcuts in
   `HomeScreen`, which belong to the classic shell: Backspace is Back here and Up there.
 - A region never compares the window's width or holds a row height: it reads `ExplorerFormScope` and
@@ -312,6 +332,10 @@ counts, transfers, bandwidth, engine        ExplorerStatusBar
 - An action goes into [`ui/commands/`](../../app/lib/src/ui/commands/) and a menu, never into a region.
   [explorer_shell_test.dart](../../app/test/explorer_shell_test.dart) walks every surface of the classic
   shell and fails when one has no place here.
+- **What another layout can use is in [`ui/layout_kit/`](../../app/lib/src/ui/layout_kit/)**: menus, places and drops on
+  them, addresses, item geometry, the selection box, drags, the rename field, transfers, facts and the "could not
+  open this folder" card. The kit imports no layout (`layout_kit_test.dart` checks it): colors, icons and words like "This PC" are
+  passed in, as `explorer_menu.dart` does. `ExplorerFileArea` is not shared; it is one class in six files.
 
 ---
 

@@ -633,6 +633,10 @@ What works differently from the Airclone layout:
   an empty spot draws a box.
 - `Backspace` goes **back**; `Alt+↑` goes up. The mouse's back and forward buttons work.
 - `Ctrl+Tab` and `Ctrl+1` to `Ctrl+9` switch tabs. `F4` edits the address and `F3` searches.
+- `Ctrl+Shift+1` to `Ctrl+Shift+7` choose the view, `Ctrl+D` and `Shift+Delete` delete (it always asks),
+  `Ctrl+E` searches and `Ctrl+R` refreshes.
+- On a Mac, an iPad and in a browser on a Mac, `Cmd` takes the place of `Ctrl`, and `Ctrl` keeps working.
+  `Cmd+Backspace` deletes and `Cmd+D` does nothing. Tabs stay on `Ctrl+Tab`.
 - `F6` goes to the next part of the window (tabs, address, commands, navigation pane, files, status bar)
   and `Shift+F6` to the one before.
 - What you paste, drop or make is selected when it arrives. After a delete the next item is selected, and

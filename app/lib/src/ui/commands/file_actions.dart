@@ -289,9 +289,9 @@ Future<void> transferSelectionToOther(
     srcRemote: from.remote!,
     groups: groups ?? selectionGroups(from),
     destRemote: to.remote!,
-    destPath: to.path,
+    destPath: to.openFolder,
     type: type,
-    knownNames: to.knownNames,
+    knownNames: to.knownNamesIn(to.openFolder),
   );
   // Only on a real dispatch: a cancelled conflict prompt should leave the
   // selection alone so the user can retry without re-selecting. The panes
@@ -402,20 +402,52 @@ Future<void> downloadGroups(
   );
 }
 
-/// Paste the clipboard into [dstPath] on the remote pane [index] shows.
+/// Copy every entry in [groups] into the folder it is in. The copy gets a name
+/// that nothing there has.
+Future<void> duplicateGroups(
+  BuildContext context,
+  WidgetRef ref,
+  int index,
+  Remote remote,
+  List<EntryGroup> groups,
+) async {
+  final w = windowOf(context, ref);
+  // Taken now: another tab may be in front before the remote has answered.
+  final ctrl = w.ref.read(paneProvider(index).notifier);
+  final tab = ctrl.currentTab;
+  for (final g in groups) {
+    if (!w.context.mounted) return;
+    final ran = await transferNamesIntoFolder(
+      w.context,
+      w.ref,
+      srcRemote: remote,
+      srcParentPath: g.parentPath,
+      names: g.names,
+      destRemote: remote,
+      destPath: g.parentPath,
+      type: JobType.copy,
+    );
+    if (ran) await ctrl.reloadFolders([g.parentPath], tab: tab);
+  }
+}
+
+/// Paste the clipboard into [dstPath] on the remote pane [index] shows. With
+/// [move] the originals go away, as after a cut.
 Future<void> pasteInto(
   BuildContext context,
   WidgetRef ref,
   int index,
   BrowserState state,
   Remote dstRemote,
-  String dstPath,
-) async {
+  String dstPath, {
+  bool move = false,
+}) async {
   // The pasted-into folder is re-listed afterwards — in the tree that is the one
   // folder, not the whole forest.
   final w = windowOf(context, ref);
   final clip = w.ref.read(clipboardControllerProvider);
   if (clip.isEmpty || clip.remote == null) return;
+  final moves = move || clip.isCut;
   final ctrl = w.ref.read(paneProvider(index).notifier);
   final tab = ctrl.currentTab;
   final ran = await transferNamesIntoFolder(
@@ -426,12 +458,12 @@ Future<void> pasteInto(
     names: clip.files.map((f) => f.name).toList(),
     destRemote: dstRemote,
     destPath: dstPath,
-    type: clip.isCut ? JobType.move : JobType.copy,
+    type: moves ? JobType.move : JobType.copy,
     knownNames: state.knownNamesIn(dstPath),
   );
   if (!ran || !w.context.mounted) return;
   final touched = [dstPath];
-  if (clip.isCut) {
+  if (moves) {
     w.ref.read(clipboardControllerProvider.notifier).clear();
     // A cut from this pane's remote emptied its source folder too.
     if (clip.remote == state.remote) touched.add(clip.parentPath);
@@ -672,7 +704,7 @@ Future<void> runAdvancedTransfer(
   String dstPath;
   if (other.remote != null) {
     dstRemote = other.remote!;
-    dstPath = other.path;
+    dstPath = other.openFolder;
   } else {
     final dst = await showDestinationPicker(context, title: 'Transfer to…');
     if (dst == null) return;
@@ -712,8 +744,8 @@ Future<void> runAdvancedTransfer(
   final options = await showTransferOptionsDialog(
     context,
     fromLabel: whole
-        ? '${from.remote!.name}:${from.path}  (whole folder)'
-        : '${from.remote!.name}:${from.path}  (${selected.length} selected)',
+        ? '${from.remote!.name}:${from.openFolder}  (whole folder)'
+        : '${from.remote!.name}:${from.openFolder}  (${selected.length} selected)',
     toLabel: '${dstRemote.name}:$dstPath',
     // Run dispatches immediately here, so the destructive-Sync confirm
     // applies (task definition passes false and confirms nothing).
@@ -730,13 +762,13 @@ Future<void> runAdvancedTransfer(
     if (!context.mounted) return;
     final choice = await showBisyncBaselineConfirm(
       context,
-      path1Label: '${from.remote!.name}:${from.path}',
+      path1Label: '${from.remote!.name}:${from.openFolder}',
       path2Label: '${dstRemote.name}:$dstPath',
     );
     if (choice == null) return;
     await svc.transferAdvanced(
       srcRemote: from.remote!,
-      srcPath: from.path,
+      srcPath: from.openFolder,
       dstRemote: dstRemote,
       dstPath: dstPath,
       options: options.copyWith(dryRun: choice.dryRun || options.dryRun),
@@ -748,7 +780,7 @@ Future<void> runAdvancedTransfer(
   if (whole) {
     await svc.transferAdvanced(
       srcRemote: from.remote!,
-      srcPath: from.path,
+      srcPath: from.openFolder,
       dstRemote: dstRemote,
       dstPath: dstPath,
       options: options,
@@ -788,6 +820,7 @@ double nearestIconSize(double size) {
 void findDuplicates(BuildContext context, WidgetRef ref, int index) {
   final st = ref.read(paneProvider(index));
   final remote = st.remote;
+  final folder = st.openFolder;
   final client = ref.read(engineControllerProvider).client;
   if (remote == null || client == null) return;
   showDedupeDialog(
@@ -795,8 +828,8 @@ void findDuplicates(BuildContext context, WidgetRef ref, int index) {
     client: client,
     remote: remote,
     fs: remote.fs,
-    label: st.path.isEmpty ? remote.name : '${remote.name}/${st.path}',
-    basePath: st.path,
+    label: folder.isEmpty ? remote.name : '${remote.name}/$folder',
+    basePath: folder,
     onChanged: () => ref.read(paneProvider(index).notifier).refresh(),
   );
 }

@@ -14,16 +14,15 @@ import 'package:airclone/src/ui/commands/app_commands.dart';
 import 'package:airclone/src/ui/commands/side_panes.dart';
 import 'package:airclone/src/ui/explorer/explorer_content.dart';
 import 'package:airclone/src/ui/explorer/explorer_file_area.dart';
-import 'package:airclone/src/ui/explorer/explorer_file_area_rename.dart';
 import 'package:airclone/src/ui/explorer/explorer_form.dart';
 import 'package:airclone/src/ui/explorer/explorer_menu_commands.dart';
-import 'package:airclone/src/ui/explorer/explorer_menu_panel.dart';
 import 'package:airclone/src/ui/theme/tokens.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/explorer_names.dart';
 import 'support/explorer_sizes.dart' show loadExplorerTestFont;
 import 'support/shell_harness.dart';
 

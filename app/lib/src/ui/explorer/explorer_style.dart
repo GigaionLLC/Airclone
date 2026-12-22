@@ -1,26 +1,6 @@
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 
 import '../theme/tokens.dart';
-
-/// The height of a bar or row that is [base] high at the normal text size: large
-/// text (a setting of the operating system) makes it taller instead of being cut
-/// off. Smaller text changes nothing.
-double explorerHeight(BuildContext context, double base) {
-  final more = MediaQuery.textScalerOf(context).scale(12) - 12;
-  return base + max(0, more * 1.35);
-}
-
-/// How much larger than normal the text is, for widths that have to follow it.
-/// Never less than 1: smaller text changes no size.
-double explorerTextScale(BuildContext context) =>
-    max(1, MediaQuery.textScalerOf(context).scale(12) / 12);
-
-/// For `ButtonStyle.textStyle`, which replaces the theme's whole text style: one
-/// with only a size in it would lose the font of the skin.
-TextStyle explorerButtonText(BuildContext context) =>
-    DefaultTextStyle.of(context).style.merge(const TextStyle(fontSize: 12));
 
 /// The extra paint the Explorer layout needs on top of [AircloneColors]: the
 /// layered greys of a window with tabs in it, which no other layout has.

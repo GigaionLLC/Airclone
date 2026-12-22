@@ -7,7 +7,7 @@ import '../state/folder_outcome.dart';
 import 'file_op_dialogs.dart';
 import 'op_failure.dart';
 
-/// Asks for a name and creates that folder in pane [index]'s folder, then
+/// Asks for a name and creates that folder in pane [index]'s open folder, then
 /// re-lists the tab it was asked in. The one path behind the toolbar, the
 /// menus and the phone sheet.
 Future<void> createFolderIn(
@@ -21,23 +21,26 @@ Future<void> createFolderIn(
   // Taken now: another tab may be in front by the time the folder exists.
   final ctrl = ref.read(paneProvider(index).notifier);
   final tab = ctrl.currentTab;
+  final folder = state.openFolder;
   final ops = ref.read(fileOpsProvider);
   final name = await showNewFolderDialog(
     context,
-    taken: state.entries.map((e) => e.name).toSet(),
+    taken: {for (final e in state.childrenOf(folder) ?? const []) e.name},
   );
   if (name == null || !context.mounted) return;
   final made = await runOrReport(
     context,
     "Couldn't create $name",
-    () => ops.newFolder(remote, state.path, name),
+    () => ops.newFolder(remote, folder, name),
   );
   if (made && context.mounted) {
     ref.read(folderOutcomeProvider.notifier).state = FolderOutcome(
       remote.fs,
-      state.path,
+      folder,
       {name},
     );
   }
-  await ctrl.refresh(tab: tab);
+  folder == state.path
+      ? await ctrl.refresh(tab: tab)
+      : await ctrl.reloadFolders([folder], tab: tab);
 }

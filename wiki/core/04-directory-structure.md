@@ -48,6 +48,9 @@ Airclone/
 │  │        ├─ commands/                  # file actions, and the one list of commands and menus built on them
 │  │        ├─ shell/                     # the desktop shell, one region per file
 │  │        ├─ explorer/                  # the Explorer layout (experimental), one region per file
+│  │        ├─ layout_kit/                # what every layout with its own file views shares, without a look
+│  │        ├─ layouts/                   # what each layout registers, and going from one to another
+│  │        ├─ mac/, linux/               # macOS Style and Linux Style (experimental): shell, spec and keys
 │  │        └─ theme/                     # design tokens + AppTheme / the OS skins
 │  ├─ test/                 # unit tests (run in the Linux container / CI)
 │  ├─ integration_test/ + test_driver/    # the `flutter drive` store-screenshot

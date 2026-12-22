@@ -8,6 +8,9 @@ import '../bandwidth_control.dart';
 import '../commands/command.dart' show CommandMark;
 import '../commands/window_scope.dart';
 import '../format.dart';
+import '../layout_kit/menu.dart';
+import '../layout_kit/menu_panel.dart';
+import '../layout_kit/text_size.dart';
 import '../theme/tokens.dart';
 import 'explorer_form.dart';
 import 'explorer_menu.dart';
@@ -27,15 +30,15 @@ class ExplorerBandwidthButton extends ConsumerWidget {
     final w = windowOf(context, ref);
     showExplorerMenuBelow(context, box.localToGlobal(Offset.zero) & box.size, [
       for (final to in kBandwidthChoices)
-        ExplorerMenuItem(
+        KitMenuItem(
           label: to == 'off' ? 'Unlimited' : rateLabel(to),
           mark: CommandMark.radio,
           on: rate == to,
           onSelected: () =>
               w.ref.read(bandwidthControllerProvider.notifier).setLimit(to),
         ),
-      const ExplorerMenuSeparator(),
-      ExplorerMenuItem(
+      const KitMenuSeparator(),
+      KitMenuItem(
         label: scheduled ? 'Schedule (on)...' : 'Schedule...',
         icon: FluentIcons.clock_20_regular,
         onSelected: () => showBwScheduleDialog(w.context),
@@ -62,7 +65,7 @@ class ExplorerBandwidthButton extends ConsumerWidget {
               minWidth: sizing.touch ? ExplorerSizing.touching : 0,
             ),
             child: SizedBox(
-              height: explorerHeight(context, sizing.statusButton),
+              height: scaledHeight(context, sizing.statusButton),
               child: TextButton(
                 onPressed: () => _open(context, ref),
                 style: statusButtonStyle(

@@ -240,10 +240,10 @@ class _TasksDialog extends ConsumerWidget {
       context,
       src: srcPane.remote == null
           ? null
-          : (remote: srcPane.remote!, path: srcPane.path),
+          : (remote: srcPane.remote!, path: srcPane.openFolder),
       dst: dstPane.remote == null
           ? null
-          : (remote: dstPane.remote!, path: dstPane.path),
+          : (remote: dstPane.remote!, path: dstPane.openFolder),
     );
     if (picked == null || !context.mounted) return;
 

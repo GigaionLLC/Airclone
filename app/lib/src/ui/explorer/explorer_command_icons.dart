@@ -146,3 +146,15 @@ IconData? explorerCommandIcon(AppCommand c, CommandScope s) {
   }
   return kExplorerCommandIcons[c.id] ?? _places[own] ?? own;
 }
+
+/// An 18 px command icon, or the room for one.
+class ExplorerCommandGlyph extends StatelessWidget {
+  const ExplorerCommandGlyph(this.icon, {super.key, required this.color});
+  final IconData? icon;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => icon == null
+      ? const SizedBox(width: 18)
+      : Icon(icon, size: 18, color: color);
+}

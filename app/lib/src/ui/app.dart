@@ -31,7 +31,7 @@ import '../state/window_backdrop.dart';
 import '../update/update_controller.dart';
 import 'close_to_tray_dialog.dart';
 import 'close_with_mounts_dialog.dart';
-import 'explorer/explorer_theme.dart';
+import 'layouts/layout_spec.dart';
 import 'home_screen.dart';
 import 'look_intro.dart';
 import 'quit_dialog.dart';
@@ -415,17 +415,11 @@ class _AircloneAppState extends ConsumerState<AircloneApp> {
     // it transparently — drop the scaffold/canvas fill so the OS material reads.
     final translucent =
         backdrop == WindowBackdrop.mica || backdrop == WindowBackdrop.acrylic;
-    final layout = tryOn?.layout ?? ref.watch(chosenLayoutProvider);
     final form = ref.watch(deviceFormProvider);
+    final layout = arrangementOf(ref.watch(shownLayoutProvider), form);
     ThemeData themeOf(Brightness brightness) {
       var t = AppTheme.build(skin, brightness);
-      // A television has sizes of its own for all of this.
-      if (layout == AppLayout.explorer && form != DeviceForm.tv) {
-        t = explorerTheme(
-          t,
-          touch: form == DeviceForm.phone || form == DeviceForm.tablet,
-        );
-      }
+      t = layoutSpec(layout).theme?.call(t, form) ?? t;
       return translucent
           ? t.copyWith(
               scaffoldBackgroundColor: Colors.transparent,
