@@ -86,6 +86,17 @@ void main() {
       expect(matchHits(all, 'report beach'), isEmpty);
     });
 
+    test('numbers in names count, as in a folder', () {
+      final (hits, _) = hitsFromListing([
+        for (final n in [10, 2, 11, 3]) _f('B/notes $n.txt'),
+        _f('A/notes 12.txt'),
+      ], '');
+      expect(matchHits(hits, 'notes').map((h) => h.absPath), [
+        'A/notes 12.txt',
+        for (final n in [2, 3, 10, 11]) 'B/notes $n.txt',
+      ]);
+    });
+
     test('the search root itself is not part of what is matched', () {
       final (hits, _) = hitsFromListing([_f('a.txt')], 'Holiday');
       expect(matchHits(hits, 'holiday'), isEmpty);

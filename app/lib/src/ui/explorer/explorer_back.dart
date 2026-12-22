@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -15,6 +16,7 @@ class ExplorerFloats extends ChangeNotifier {
 
   final _close = <VoidCallback>[];
   bool get isEmpty => _close.isEmpty;
+  int get length => _close.length;
 
   /// [close] must lead to [remove].
   void add(VoidCallback close) {
@@ -31,7 +33,9 @@ class ExplorerFloats extends ChangeNotifier {
 
 /// The Back of the system: a button or gesture on Android, a key of a remote
 /// control. It closes what is open over the files, ends the selection, leaves
-/// the search, goes back a folder, and only then leaves the app.
+/// the search and goes back a folder. At the top of a tab it goes to This PC,
+/// from there to the tab that was used before this one, and only then does it
+/// leave the app.
 class ExplorerBack extends ConsumerStatefulWidget {
   const ExplorerBack({super.key, required this.child});
   final Widget child;
@@ -41,24 +45,84 @@ class ExplorerBack extends ConsumerStatefulWidget {
 }
 
 class _ExplorerBackState extends ConsumerState<ExplorerBack> {
+  /// The tabs that were in front, by id, the current one last. A tab that Back
+  /// has left is not in it, or two tabs would lead to each other for ever.
+  final _trail = <int>[];
+
+  int _floats = ExplorerFloats.instance.length;
+
+  /// Something floating was closed by the event that is being handled.
+  bool _closedNow = false;
+
+  /// The finger that closed something floating by pressing beside it.
+  int? _closer;
+
+  /// That finger turned out to be the start of the system's Back gesture. What
+  /// it is for has been done already.
+  Timer? _spent;
+
   @override
   void initState() {
     super.initState();
     ExplorerFloats.instance.addListener(_changed);
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_pointer);
   }
 
   @override
   void dispose() {
     ExplorerFloats.instance.removeListener(_changed);
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_pointer);
+    _spent?.cancel();
     super.dispose();
   }
 
-  // Later, because a menu can go away while widgets are being taken down.
-  void _changed() => scheduleMicrotask(() {
-    if (mounted) setState(() {});
-  });
+  void _changed() {
+    final now = ExplorerFloats.instance.length;
+    if (now < _floats) _closedNow = true;
+    _floats = now;
+    // Later, because a menu can go away while widgets are being taken down.
+    scheduleMicrotask(() {
+      _closedNow = false;
+      if (mounted) setState(() {});
+    });
+  }
+
+  /// Hears of an event after the widgets under it have.
+  void _pointer(PointerEvent e) {
+    if (e is PointerDownEvent) {
+      if (_closedNow && e.kind == PointerDeviceKind.touch) {
+        setState(() => _closer = e.pointer);
+      }
+    } else if (e.pointer != _closer) {
+      return;
+    } else if (e is PointerUpEvent) {
+      setState(() => _closer = null);
+    } else if (e is PointerCancelEvent) {
+      // The system took the finger over.
+      setState(() {
+        _closer = null;
+        _spent = Timer(
+          const Duration(milliseconds: 700),
+          () => setState(() => _spent = null),
+        );
+      });
+    }
+  }
+
+  void _follow(WindowTabsState s) {
+    final front = s.tabs.elementAtOrNull(s.current)?.id;
+    _trail.removeWhere((id) => !s.tabs.any((t) => t.id == id));
+    if (front == null || _trail.lastOrNull == front) return;
+    _trail
+      ..remove(front)
+      ..add(front);
+  }
 
   void _back() {
+    if (_closer != null || _spent != null) {
+      _spent?.cancel();
+      return setState(() => _closer = _spent = null);
+    }
     if (!ExplorerFloats.instance.isEmpty) {
       return ExplorerFloats.instance.closeLast();
     }
@@ -66,24 +130,31 @@ class _ExplorerBackState extends ConsumerState<ExplorerBack> {
     final pane = paneProvider(ref.read(activePaneProvider));
     final ctrl = ref.read(pane.notifier);
     final s = ref.read(pane);
+    final tabs = ref.read(windowTabsProvider.notifier);
     if (s.activeIsConsole) {
-      final tabs = ref.read(windowTabsProvider);
-      return ref
-          .read(windowTabsProvider.notifier)
-          .close(tabs.tabs[tabs.current].id);
+      final all = ref.read(windowTabsProvider);
+      return tabs.close(all.tabs[all.current].id);
     }
     if (s.hasSelection) return ctrl.clearSelection();
-    if (!ctrl.stepOutOfSearch()) unawaited(ctrl.back());
+    if (ctrl.stepOutOfSearch()) return;
+    if (ctrl.canBack) return unawaited(ctrl.back());
+    if (s.remote != null) return ctrl.clear();
+    if (_trail.length > 1) {
+      _trail.removeLast();
+      tabs.select(_trail.last);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    _follow(ref.watch(windowTabsProvider));
     final pane = paneProvider(ref.watch(activePaneProvider));
     final ctrl = ref.read(pane.notifier);
     final inPane = ref.watch(
       pane.select(
         (s) =>
             s.activeIsConsole ||
+            s.remote != null ||
             s.hasSelection ||
             s.filter.isNotEmpty ||
             s.search.open ||
@@ -93,7 +164,13 @@ class _ExplorerBackState extends ConsumerState<ExplorerBack> {
     );
     final over = ref.watch(sidePanesProvider.select((s) => s.open != null));
     return PopScope(
-      canPop: !inPane && !over && ExplorerFloats.instance.isEmpty,
+      canPop:
+          !inPane &&
+          !over &&
+          _trail.length < 2 &&
+          _closer == null &&
+          _spent == null &&
+          ExplorerFloats.instance.isEmpty,
       onPopInvokedWithResult: (popped, _) {
         if (!popped) _back();
       },

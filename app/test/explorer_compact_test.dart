@@ -9,6 +9,7 @@ import 'package:airclone/src/state/jobs_controller.dart';
 import 'package:airclone/src/state/shell_layout.dart';
 import 'package:airclone/src/state/window_tabs.dart';
 import 'package:airclone/src/ui/add_remote_dialog.dart';
+import 'package:airclone/src/ui/explorer/explorer_back.dart';
 import 'package:airclone/src/ui/explorer/explorer_compact_bars.dart';
 import 'package:airclone/src/ui/explorer/explorer_compact_home.dart';
 import 'package:airclone/src/ui/explorer/explorer_compact_row.dart';
@@ -306,6 +307,125 @@ void main() {
       expect(steps, lessThan(5));
     }
     expect(shell.pane(0).canBack, isFalse);
+  });
+
+  _test('Back does not leave with other tabs or a folder open', (t) async {
+    final shell = await _pump(t);
+    WindowTabsState tabs() => shell.container.read(windowTabsProvider);
+    shell.container
+        .read(windowTabsProvider.notifier)
+        .openNew(remote: kBox, path: '');
+    await t.pumpAndSettle();
+    // The arrow on the screen does the same.
+    await _tap(t, find.byTooltip('Back'));
+    expect(find.byType(ExplorerCompactHome), findsOneWidget);
+    expect(await _back(t), isTrue);
+    expect((tabs().current, shell.state(0).remote), (0, kDrive));
+    expect(await _back(t), isTrue);
+    expect(shell.state(0).remote, isNull);
+    // Not back to the tab that Back came from.
+    expect(await _back(t), isFalse);
+    expect(tabs().tabs, hasLength(2));
+  });
+
+  _test('the Back gesture that closed a menu does nothing else', (t) async {
+    final shell = await _pump(t);
+    await t.longPress(_in(_files, 'file 101.txt'));
+    await t.pumpAndSettle();
+    // As a menu does: a press beside it closes it, with the finger still down.
+    late final OverlayEntry menu;
+    void close() {
+      ExplorerFloats.instance.remove(close);
+      menu.remove();
+    }
+
+    menu = OverlayEntry(
+      builder: (_) => Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: (_) => close(),
+      ),
+    );
+    Overlay.of(t.element(_files)).insert(menu);
+    ExplorerFloats.instance.add(close);
+    await t.pumpAndSettle();
+    final edge = await t.startGesture(const Offset(1, 400));
+    // The system takes the finger over, and then asks for Back.
+    await edge.cancel();
+    await t.pump();
+    expect(ExplorerFloats.instance.isEmpty, isTrue);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(shell.state(0).selected, {'file 101.txt'});
+    expect(await _back(t), isTrue);
+    expect(shell.state(0).selected, isEmpty);
+    menu.dispose();
+  });
+
+  _test('the command bar returns with the last of the keyboard', (t) async {
+    await _pump(t);
+    t.view
+      ..padding = const FakeViewPadding(bottom: 24)
+      ..viewPadding = const FakeViewPadding(bottom: 24);
+    await t.pumpAndSettle();
+    expect(_bar, findsOneWidget);
+    // While it goes away the system reports ever lower keyboards.
+    for (final (height, padding) in [(300.0, 0.0), (10.0, 14.0)]) {
+      t.view
+        ..viewInsets = FakeViewPadding(bottom: height)
+        ..padding = FakeViewPadding(bottom: padding);
+      await t.pumpAndSettle();
+      expect(_bar, findsNothing, reason: '$height');
+    }
+    t.view
+      ..viewInsets = FakeViewPadding.zero
+      ..padding = const FakeViewPadding(bottom: 24);
+    await t.pumpAndSettle();
+    expect(_bar, findsOneWidget);
+  });
+
+  _test('a message leaves the command bar free', (t) async {
+    await _pump(t);
+    await t.longPress(_in(_files, 'file 101.txt'));
+    await t.pumpAndSettle();
+    await _tap(t, _in(_bar, 'More'));
+    await _tap(t, _in(_sheet, 'Cut'));
+    final text = find.textContaining('Cut 1 item');
+    final message = find.ancestor(of: text, matching: find.byType(Material));
+    expect(
+      t.getRect(message.first).bottom,
+      lessThanOrEqualTo(t.getRect(_bar).top),
+    );
+    expect(_in(_bar, 'New').hitTestable(), findsOneWidget);
+  });
+
+  _test('a copy that starts says so and ends the selection', (t) async {
+    final shell = await _pump(t);
+    await t.longPress(_in(_files, 'file 101.txt'));
+    await t.pumpAndSettle();
+    await _tap(t, _in(_bar, 'Copy'));
+    await _choose(t, 'box');
+    // Not before there is a transfer: it asks about the name first.
+    expect(shell.state(0).selected, {'file 101.txt'});
+    await _tap(t, find.text('Keep both'));
+    expect(find.text('Copying 1 item to box.'), findsOneWidget);
+    expect(shell.state(0).selected, isEmpty);
+    expect(_button('transfers'), findsOneWidget);
+    expect(shell.client.writes, ['operations/copyfile']);
+  });
+
+  _test('a phone on its side has room for what a search found', (t) async {
+    final shell = await _pump(t, size: const Size(800, 360));
+    await _tap(t, find.byTooltip('Search work'));
+    t.view.viewInsets = const FakeViewPadding(bottom: 200);
+    await t.enterText(find.byType(TextField), 'file');
+    await t.pumpAndSettle();
+    expect(_in(_files, 'file 100.txt').hitTestable(), findsOneWidget);
+    await _tap(t, find.text('Subfolders'));
+    expect(shell.state(0).search.inSubfolders, isTrue);
+    await _tap(t, find.text('This folder'));
+    t.view.viewInsets = FakeViewPadding.zero;
+    await t.pumpAndSettle();
+    expect(_in(_files, 'file 100.txt').hitTestable(), findsOneWidget);
   });
 
   _test('This PC opens with one tap and has a menu for every place', (t) async {
@@ -691,6 +811,7 @@ void main() {
     // Settings, with the photo backup in it, is a page as it was there.
     await _tap(t, _in(_bar, 'More'));
     await _choose(t, 'Settings');
+    expect(find.text('Settings').hitTestable(), findsOneWidget);
     expect(
       t.widget<SettingsContent>(find.byType(SettingsContent)).embedded,
       isTrue,

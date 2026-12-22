@@ -80,6 +80,11 @@ class DueTasksWorker(appContext: Context, params: WorkerParameters) :
         /// Exit codes mirror headless_runner.dart — 0 ok, 1 a task failed,
         /// 2 could not start.
         const val EXIT_CANNOT_START = 2
+
+        /// Whether a run has an engine of its own up right now.
+        @Volatile
+        var running = false
+            private set
     }
 
     override suspend fun doWork(): Result {
@@ -167,10 +172,12 @@ class DueTasksWorker(appContext: Context, params: WorkerParameters) :
             var engine: FlutterEngine? = null
             var native: NativeChannel? = null
             var finished = false
+            running = true
 
             fun finish(code: Int, detail: String) {
                 if (finished) return
                 finished = true
+                running = false
                 // Destroy on the next loop, never from inside the channel
                 // callback that is still executing on this engine.
                 main.post {

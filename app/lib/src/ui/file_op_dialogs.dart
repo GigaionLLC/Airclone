@@ -9,6 +9,17 @@ import 'theme/tokens.dart';
 /// (new folder / rename / delete). Each returns a Future the caller awaits to
 /// learn the user's choice; none of them touch rclone directly.
 
+/// Buttons high enough for a finger where there is no mouse. Elsewhere they are
+/// as the theme has them.
+ButtonStyle? dialogButtonStyle(BuildContext context) =>
+    switch (Theme.of(context).platform) {
+      TargetPlatform.android || TargetPlatform.iOS => const ButtonStyle(
+        minimumSize: WidgetStatePropertyAll(Size(64, 48)),
+        visualDensity: VisualDensity.standard,
+      ),
+      _ => null,
+    };
+
 /// Prompts for a new folder name. Resolves to the trimmed name, or `null` when
 /// the user cancels or submits an empty value.
 Future<String?> showNewFolderDialog(
@@ -28,9 +39,11 @@ Future<String?> showNewFolderDialog(
 /// trimmed new name, or `null` when cancelled or unchanged/empty. [taken] is the
 /// set of sibling names (excluding [currentName]); submitting a name already in
 /// it is blocked inline so a rename can never silently overwrite another entry.
+/// The part before the extension is selected, or all of it for a folder.
 Future<String?> showRenameDialog(
   BuildContext context,
   String currentName, {
+  bool isFolder = false,
   Set<String> taken = const {},
 }) => showDialog<String>(
   context: context,
@@ -39,9 +52,16 @@ Future<String?> showRenameDialog(
     hint: 'New name',
     confirmLabel: 'Rename',
     initial: currentName,
+    select: isFolder ? null : _beforeExtension(currentName),
     taken: taken,
   ),
 );
+
+/// Where the extension of [name] starts, or null when it has none.
+int? _beforeExtension(String name) {
+  final dot = name.lastIndexOf('.');
+  return dot > 0 ? dot : null;
+}
 
 /// The title and warning for deleting [files]. It takes the entries themselves,
 /// not a label and a flag, so no caller can forget to mention a folder: a
@@ -165,6 +185,7 @@ Future<bool> showDeleteConfirm(
         actions: [
           TextButton(
             autofocus: true,
+            style: dialogButtonStyle(ctx),
             onPressed: () => Navigator.of(ctx).pop(false),
             child: Text('Cancel', style: TextStyle(color: c.textMuted)),
           ),
@@ -173,7 +194,7 @@ Future<bool> showDeleteConfirm(
             style: FilledButton.styleFrom(
               backgroundColor: c.error,
               foregroundColor: c.onPrimary,
-            ),
+            ).merge(dialogButtonStyle(ctx)),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: const Text('Delete'),
           ),
@@ -201,6 +222,7 @@ Future<void> showOpFailed(BuildContext context, String message) =>
           actions: [
             TextButton(
               autofocus: true,
+              style: dialogButtonStyle(ctx),
               onPressed: () => Navigator.of(ctx).pop(),
               child: const Text('OK'),
             ),
@@ -216,6 +238,7 @@ class _NameDialog extends StatefulWidget {
     required this.hint,
     required this.confirmLabel,
     this.initial = '',
+    this.select,
     this.taken = const {},
   });
 
@@ -223,6 +246,9 @@ class _NameDialog extends StatefulWidget {
   final String hint;
   final String confirmLabel;
   final String initial;
+
+  /// How much of [initial] is selected; null for all of it.
+  final int? select;
 
   /// Names that already exist at the destination; submitting one is blocked.
   final Set<String> taken;
@@ -236,7 +262,7 @@ class _NameDialogState extends State<_NameDialog> {
       TextEditingController(text: widget.initial)
         ..selection = TextSelection(
           baseOffset: 0,
-          extentOffset: widget.initial.length,
+          extentOffset: widget.select ?? widget.initial.length,
         );
 
   @override
@@ -266,11 +292,72 @@ class _NameDialogState extends State<_NameDialog> {
   @override
   Widget build(BuildContext context) {
     final c = AircloneTheme.of(context);
-    return AlertDialog(
-      backgroundColor: c.surfaceRaised,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(Radii.md),
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(Radii.md),
+    );
+    final window = MediaQuery.sizeOf(context);
+    // A phone on its side: the on-screen keyboard leaves about one row. Asked of
+    // the window, so that nothing moves when the keyboard comes.
+    final low = window.height < 480;
+    final field = TextField(
+      controller: _controller,
+      autofocus: true,
+      style: TextStyle(color: c.text, fontSize: 14),
+      decoration: InputDecoration(
+        isDense: true,
+        hintText: widget.hint,
+        labelText: low ? widget.title : null,
+        errorText: _error,
+        errorMaxLines: 2,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(Radii.md),
+        ),
       ),
+      onChanged: (_) {
+        if (_error != null) setState(() => _error = null);
+      },
+      onSubmitted: (_) => _submit(),
+    );
+    final buttons = [
+      TextButton(
+        style: dialogButtonStyle(context),
+        onPressed: () => Navigator.of(context).pop(),
+        child: Text('Cancel', style: TextStyle(color: c.textMuted)),
+      ),
+      const SizedBox(width: Space.x1),
+      FilledButton(
+        style: dialogButtonStyle(context),
+        onPressed: _submit,
+        child: Text(widget.confirmLabel),
+      ),
+    ];
+    if (low && window.width >= 480) {
+      return AlertDialog(
+        scrollable: true,
+        backgroundColor: c.surfaceRaised,
+        shape: shape,
+        semanticLabel: widget.title,
+        insetPadding: const EdgeInsets.symmetric(
+          horizontal: Space.x6,
+          vertical: Space.x1,
+        ),
+        contentPadding: const EdgeInsets.all(Space.x3),
+        content: SizedBox(
+          width: 640,
+          child: Row(
+            children: [
+              Expanded(child: field),
+              const SizedBox(width: Space.x3),
+              ...buttons,
+            ],
+          ),
+        ),
+      );
+    }
+    return AlertDialog(
+      scrollable: true,
+      backgroundColor: c.surfaceRaised,
+      shape: shape,
       title: Text(
         widget.title,
         style: TextStyle(
@@ -279,40 +366,14 @@ class _NameDialogState extends State<_NameDialog> {
           fontWeight: FontWeight.w600,
         ),
       ),
-      content: DialogBody(
-        width: 360,
-        child: TextField(
-          controller: _controller,
-          autofocus: true,
-          style: TextStyle(color: c.text, fontSize: 14),
-          decoration: InputDecoration(
-            isDense: true,
-            hintText: widget.hint,
-            errorText: _error,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(Radii.md),
-            ),
-          ),
-          onChanged: (_) {
-            if (_error != null) setState(() => _error = null);
-          },
-          onSubmitted: (_) => _submit(),
-        ),
-      ),
+      content: DialogBody(width: 360, child: field),
       actionsPadding: const EdgeInsets.fromLTRB(
         Space.x4,
         0,
         Space.x4,
         Space.x4,
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text('Cancel', style: TextStyle(color: c.textMuted)),
-        ),
-        const SizedBox(width: Space.x1),
-        FilledButton(onPressed: _submit, child: Text(widget.confirmLabel)),
-      ],
+      actions: buttons,
     );
   }
 }

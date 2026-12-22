@@ -47,6 +47,14 @@ class ExplorerCompactTopBar extends ConsumerStatefulWidget {
   static double leastWidth(BuildContext context) =>
       9 * ExplorerSizing.of(context).button + 110;
 
+  /// Whether this row is all there is besides the files: in a low window that
+  /// is wide enough.
+  static bool takesAll(BuildContext context) {
+    final media = MediaQuery.of(context);
+    return ExplorerFormScope.of(context).short &&
+        media.size.width - media.viewPadding.horizontal >= leastWidth(context);
+  }
+
   @override
   ConsumerState<ExplorerCompactTopBar> createState() =>
       _ExplorerCompactTopBarState();
@@ -54,6 +62,7 @@ class ExplorerCompactTopBar extends ConsumerStatefulWidget {
 
 class _ExplorerCompactTopBarState extends ConsumerState<ExplorerCompactTopBar> {
   late final FocusNode _search = ref.read(paneFilterFocusProvider(widget.pane));
+  static const _scopeWidth = 250.0;
   BrowserController get _ctrl => ref.read(paneProvider(widget.pane).notifier);
 
   @override
@@ -174,6 +183,7 @@ class _ExplorerCompactTopBarState extends ConsumerState<ExplorerCompactTopBar> {
             st.search.open ||
             st.filter.isNotEmpty ||
             st.search.inSubfolders);
+    final scope = widget.commands ? _scopeWidth : 0.0;
     final title = st.activeIsConsole
         ? 'Console'
         : st.segments.lastOrNull ?? remote?.name ?? kExplorerHome;
@@ -195,14 +205,12 @@ class _ExplorerCompactTopBarState extends ConsumerState<ExplorerCompactTopBar> {
                     )
                   else ...[
                     const ExplorerNavButton(),
-                    if (st.activeIsConsole || _ctrl.canBack)
+                    if (st.activeIsConsole || remote != null || _ctrl.canBack)
                       ExplorerChromeButton(
                         icon: FluentIcons.arrow_left_20_regular,
                         tooltip: st.activeIsConsole ? 'Close console' : 'Back',
-                        // What the system's Back does with a console.
-                        onPressed: st.activeIsConsole
-                            ? () => Navigator.of(context).maybePop()
-                            : _ctrl.back,
+                        // As the system's: to This PC at the top of a tab.
+                        onPressed: () => Navigator.of(context).maybePop(),
                       ),
                     Expanded(
                       child: _Title(
@@ -216,13 +224,21 @@ class _ExplorerCompactTopBarState extends ConsumerState<ExplorerCompactTopBar> {
                     SizedBox(
                       key: const ValueKey('search'),
                       width: searching
-                          ? max(0, box.maxWidth - sizing.button)
+                          ? max(0, box.maxWidth - sizing.button - scope)
                           : sizing.button,
                       child: ExplorerCompactSearch(
                         pane: widget.pane,
                         title: title,
                         collapsed: !searching,
                         onLeave: _leaveSearch,
+                      ),
+                    ),
+                  if (searching && widget.commands)
+                    SizedBox(
+                      width: scope,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: ExplorerCompactScope(pane: widget.pane),
                       ),
                     ),
                   if (!searching) ...[
@@ -429,7 +445,7 @@ class ExplorerCompactCommandButtons extends ConsumerWidget {
       word,
       onPressed: () => open(
         c.label(scope).replaceFirst(' to…', ' ${_countOf(scope)} to'),
-        (s) => c.children!(s),
+        (s) => ExplorerCompactCommands.send(s, c),
       ),
     );
     final more = _CompactButton(

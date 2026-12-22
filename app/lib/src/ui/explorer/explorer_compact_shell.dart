@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -18,6 +20,7 @@ import 'explorer_compact_home.dart';
 import 'explorer_compact_sheet.dart';
 import 'explorer_details_pane.dart';
 import 'explorer_form.dart';
+import 'explorer_messages.dart';
 import 'explorer_nav_pane.dart';
 import 'explorer_pane_caption.dart';
 import 'explorer_session.dart';
@@ -26,15 +29,68 @@ import 'explorer_style.dart';
 /// Phones and very narrow windows: a row with the folder on top, the commands
 /// at the bottom, and every menu a sheet. A window that is low as well has one
 /// row for both, when it is wide enough.
-class ExplorerCompactShell extends ConsumerWidget {
+class ExplorerCompactShell extends ConsumerStatefulWidget {
   const ExplorerCompactShell({super.key, required this.content});
 
   /// The files, or This PC.
   final Widget content;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ExplorerCompactShell> createState() =>
+      _ExplorerCompactShellState();
+}
+
+class _ExplorerCompactShellState extends ConsumerState<ExplorerCompactShell>
+    with WidgetsBindingObserver {
+  final _bar = GlobalKey(debugLabel: 'Explorer bottom bar');
+  late final _covered = ref.read(explorerBottomBarProvider.notifier);
+
+  /// The on-screen keyboard is up. Asked of the window: what is above this has
+  /// taken it out of [MediaQuery]. And listened for, because the last few
+  /// pixels of a keyboard going away are those of the gesture bar, so they
+  /// change nothing that would build this again.
+  bool _typing = false;
+  bool get _keyboard => View.of(context).viewInsets.bottom > 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _typing = _keyboard;
+  }
+
+  @override
+  void didChangeMetrics() {
+    if (_keyboard != _typing) setState(() => _typing = _keyboard);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    // Not while widgets are being taken down.
+    final covered = _covered;
+    scheduleMicrotask(() {
+      if (covered.mounted) covered.state = 0;
+    });
+    super.dispose();
+  }
+
+  /// Messages keep clear of the bar.
+  void _measure() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!mounted) return;
+    final height = _bar.currentContext?.size?.height ?? 0;
+    if (_covered.state != height) _covered.state = height;
+  });
+
+  @override
+  Widget build(BuildContext context) {
     final fit = ExplorerFormScope.of(context);
+    final oneRow = ExplorerCompactTopBar.takesAll(context);
     final pane = ref.watch(activePaneProvider);
     final running =
         ref.watch(engineControllerProvider.select((e) => e.isReady)) &&
@@ -78,43 +134,37 @@ class ExplorerCompactShell extends ConsumerWidget {
               ),
             ],
           )
-        : content;
+        : widget.content;
     final needsAccess =
         home &&
         HostPlatform.isAndroid &&
         ref.watch(allFilesAccessProvider).valueOrNull == false;
-    return LayoutBuilder(
-      builder: (context, box) {
-        final oneRow =
-            fit.short &&
-            box.maxWidth >= ExplorerCompactTopBar.leastWidth(context);
-        // What it leaves goes to the files.
-        final typing = View.of(context).viewInsets.bottom > 0;
-        return Column(
-          children: [
-            ExplorerCompactTopBar(
-              key: ValueKey(pane),
-              pane: pane,
-              commands: oneRow,
+    _measure();
+    return Column(
+      children: [
+        ExplorerCompactTopBar(
+          key: ValueKey(pane),
+          pane: pane,
+          commands: oneRow,
+        ),
+        Expanded(
+          child: _SidePanes(
+            child: Column(
+              children: [
+                if (needsAccess)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: Space.x3),
+                    child: StorageAccessBanner(),
+                  ),
+                Expanded(child: main),
+              ],
             ),
-            Expanded(
-              child: _SidePanes(
-                child: Column(
-                  children: [
-                    if (needsAccess)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: Space.x3),
-                        child: StorageAccessBanner(),
-                      ),
-                    Expanded(child: main),
-                  ],
-                ),
-              ),
-            ),
-            if (!oneRow && !typing) ExplorerCompactBottomBar(pane: pane),
-          ],
-        );
-      },
+          ),
+        ),
+        // What the keyboard leaves goes to the files.
+        if (!oneRow && !_typing)
+          ExplorerCompactBottomBar(key: _bar, pane: pane),
+      ],
     );
   }
 }

@@ -115,13 +115,19 @@ class NativeChannel private constructor(
             "videoThumbnail" -> videoThumbnail(call, result)
             // ── Transfer foreground service (see TransferService.kt) ──
             "startTransferService" -> {
+                val title = call.argument<String>("title")
+                val text = call.argument<String>("text")
+                TransferService.wanted = true
                 val intent = Intent(context, TransferService::class.java)
-                    .putExtra(TransferService.EXTRA_TITLE, call.argument<String>("title"))
-                    .putExtra(TransferService.EXTRA_TEXT, call.argument<String>("text"))
-                // Same call both starts and updates: onStartCommand re-posts
-                // the notification with the new text.
+                    .putExtra(TransferService.EXTRA_TITLE, title)
+                    .putExtra(TransferService.EXTRA_TEXT, text)
+                // Once it runs only the notification changes. Starting it again
+                // would be refused as soon as the app is in the background, and
+                // the notification would keep its first text.
                 try {
-                    context.startForegroundService(intent)
+                    if (!TransferService.update(context, title, text)) {
+                        context.startForegroundService(intent)
+                    }
                 } catch (e: Exception) {
                     // Android 12+ forbids starting a foreground service from
                     // the background (ForegroundServiceStartNotAllowed-
@@ -132,7 +138,9 @@ class NativeChannel private constructor(
                 result.success(null)
             }
             "stopTransferService" -> {
+                TransferService.wanted = false
                 context.stopService(Intent(context, TransferService::class.java))
+                MainActivity.transfersEnded()
                 result.success(null)
             }
             "requestNotificationPermission" -> {

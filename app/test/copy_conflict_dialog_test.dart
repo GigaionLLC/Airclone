@@ -36,7 +36,7 @@ Future<ConflictChoice?> _openAndTap(
   await tester.tap(find.text('open'));
   await tester.pumpAndSettle();
   // The collision summary is shown.
-  expect(find.text('2 of 3 already exist here'), findsOneWidget);
+  expect(find.text('2 of 3 already exist in the destination'), findsOneWidget);
   expect(
     find.textContaining('everything else stays'),
     says == null ? findsNothing : findsOneWidget,

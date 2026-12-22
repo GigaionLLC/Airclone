@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../state/name_conflict.dart';
 import 'dialog_body.dart';
+import 'file_op_dialogs.dart' show dialogButtonStyle;
 import 'theme/tokens.dart';
 
 /// Asks how to handle [collisions] of [total] pasted items that already exist
@@ -15,13 +16,18 @@ Future<ConflictChoice> showCopyConflictDialog(
   Set<String> folders = const {},
 }) async {
   final c = AircloneTheme.of(context);
+  final button = dialogButtonStyle(context);
   final n = collisions.length;
   final merged = collisions.where(folders.contains).length;
   final choice = await showDialog<ConflictChoice>(
     context: context,
     builder: (_) => AlertDialog(
       backgroundColor: c.surfaceRaised,
-      title: Text('$n of $total already exist here'),
+      title: Text(
+        total == 1
+            ? 'It already exists in the destination'
+            : '$n of $total already exist in the destination',
+      ),
       content: DialogBody(
         width: 420,
         child: Column(
@@ -29,7 +35,11 @@ Future<ConflictChoice> showCopyConflictDialog(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'These items have the same name as something in this folder:',
+              n == 1
+                  ? 'This has the same name as something in the folder it '
+                        'goes to:'
+                  : 'These have the same name as something in the folder they '
+                        'go to:',
               style: TextStyle(color: c.textMuted, fontSize: 13),
             ),
             const SizedBox(height: Space.x2),
@@ -69,16 +79,21 @@ Future<ConflictChoice> showCopyConflictDialog(
           ],
         ),
       ),
+      // One of these replaces files, so a finger must not slip onto it.
+      actionsOverflowButtonSpacing: Space.x2,
       actions: [
         TextButton(
+          style: button,
           onPressed: () => Navigator.of(context).pop(ConflictChoice.cancel),
           child: Text('Cancel', style: TextStyle(color: c.textMuted)),
         ),
         TextButton(
+          style: button,
           onPressed: () => Navigator.of(context).pop(ConflictChoice.skip),
           child: const Text('Skip these'),
         ),
         TextButton(
+          style: button,
           onPressed: () => Navigator.of(context).pop(ConflictChoice.overwrite),
           child: Text(
             merged == 0
@@ -90,6 +105,7 @@ Future<ConflictChoice> showCopyConflictDialog(
           ),
         ),
         FilledButton(
+          style: button,
           onPressed: () => Navigator.of(context).pop(ConflictChoice.keepBoth),
           child: const Text('Keep both'),
         ),

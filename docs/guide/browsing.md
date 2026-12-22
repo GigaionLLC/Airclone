@@ -223,7 +223,10 @@ a folder, use `Folder size`.
 **On touch**, long-press an item and choose `Select` at the top of the menu. The pane drops into
 selection mode: a plain tap now toggles items instead of opening them, and the pane header turns
 into a selection bar with a close button, the live count, select-all, `Copy`, `Cut` and `Delete`.
-The system Back button clears a selection before it does anything else.
+The system Back button clears a selection before it does anything else. In the Explorer layout, Back at
+the top of a tab goes to This PC, from there to the tab you used before, and only then out of the app.
+Leaving with Back while files are on their way puts Airclone in the background: they go on, and are still
+listed when you come back.
 
 `Select all` is deliberately narrower than it sounds in two views:
 

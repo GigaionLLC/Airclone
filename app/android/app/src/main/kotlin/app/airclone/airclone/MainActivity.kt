@@ -1,16 +1,104 @@
 package app.airclone.airclone
 
+import android.content.Context
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.View
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import java.io.File
 
 class MainActivity : FlutterActivity() {
+    companion object {
+        /// The engine of an Activity that Android took down while the app was not
+        /// done, waiting for the next one: the transfers and the open tabs live
+        /// in it. Main thread only, like everything here.
+        private var kept: FlutterEngine? = null
+        private var keptNative: NativeChannel? = null
+        private var alive = 0
+
+        /// The transfers are over. Without an Activity nobody needs the engine.
+        fun transfersEnded() {
+            // Never from inside a call that is still executing on this engine.
+            Handler(Looper.getMainLooper()).post {
+                if (TransferService.wanted) return@post
+                val engine = kept ?: return@post
+                kept = null
+                keptNative?.dispose()
+                keptNative = null
+                engine.destroy()
+                endLeftoverEngines()
+            }
+        }
+
+        /// End rclone processes whose app engine is gone. Nothing can list or
+        /// stop what they still do. A background run has one of its own, which
+        /// is left alone.
+        private fun endLeftoverEngines() {
+            if (alive > 0 || DueTasksWorker.running) return
+            val own = android.os.Process.myPid()
+            for (dir in File("/proc").listFiles() ?: return) {
+                val pid = dir.name.toIntOrNull() ?: continue
+                if (pid == own) continue
+                try {
+                    val args = File(dir, "cmdline").readText().split('\u0000')
+                    if (args[0].endsWith("/librclone.so") && args.getOrNull(1) == "rcd") {
+                        android.os.Process.killProcess(pid)
+                    }
+                } catch (_: Exception) {
+                    // Gone by now, or not ours to read.
+                }
+            }
+        }
+    }
+
     private var native: NativeChannel? = null
+    private var keeping = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        if (kept == null) endLeftoverEngines()
+        alive++
+        super.onCreate(savedInstanceState)
+        // Android draws a frame around whatever has the keyboard, which here
+        // is the whole window. The app shows the focus itself.
+        findViewById<View>(FLUTTER_VIEW_ID)?.defaultFocusHighlightEnabled = false
+    }
+
+    override fun provideFlutterEngine(context: Context): FlutterEngine? {
+        val engine = kept
+        kept = null
+        keptNative?.dispose()
+        keptNative = null
+        return engine
+    }
 
     override fun onDestroy() {
+        alive--
+        val engine = flutterEngine
+        // Swiped away while files are on their way, or only restarted by the
+        // system for a change it does not let an app handle.
+        keeping = engine != null && alive == 0 &&
+            (isChangingConfigurations || TransferService.wanted)
         native?.dispose()
         native = null
         super.onDestroy()
+        if (keeping && engine != null) {
+            kept = engine
+            // The old handler would hold on to this Activity.
+            keptNative = NativeChannel.register(
+                engine.dartExecutor.binaryMessenger,
+                applicationContext,
+            )
+        }
     }
+
+    override fun shouldDestroyEngineWithHost(): Boolean = !keeping
+
+    /// Leaving the app with Back. That would end this Activity, and with it the
+    /// only place that can show and stop the transfers.
+    override fun popSystemNavigator(): Boolean =
+        TransferService.wanted && moveTaskToBack(true)
 
     // The `airclone/native` handler lives in NativeChannel.kt and is built on
     // the APPLICATION context, not this Activity: a WorkManager worker registers

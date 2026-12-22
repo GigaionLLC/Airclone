@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import 'package:airclone_rc/airclone_rc.dart';
 import '../ui/pane_drag.dart' show joinPath;
+import 'name_order.dart';
 
 /// One pane search box, two reaches (dev/plans/search-scope-plan.md).
 ///
@@ -109,7 +110,7 @@ bool matchesName(String name, String query) {
 List<SearchHit> matchHits(List<SearchHit> all, String query) {
   final tokens = queryTokens(query);
   if (tokens.isEmpty) return const [];
-  final ranked = <(int, SearchHit, String)>[];
+  final ranked = <(int, SearchHit, List<NameKey>)>[];
   for (final h in all) {
     final name = h.entry.name.toLowerCase();
     final rel = h.relParent.toLowerCase();
@@ -125,14 +126,24 @@ List<SearchHit> matchHits(List<SearchHit> all, String query) {
     }
     if (!ok) continue;
     final rank = !inName ? 2 : (name.startsWith(tokens.first) ? 0 : 1);
-    ranked.add((rank, h, '$rel/$name'));
+    // Folder by folder, each in the order a folder lists its files.
+    ranked.add((
+      rank,
+      h,
+      [for (final part in h.absPath.split('/')) NameKey(part)],
+    ));
   }
   ranked.sort((a, b) {
     final r = a.$1.compareTo(b.$1);
     if (r != 0) return r;
     final da = a.$2.entry.isDir, db = b.$2.entry.isDir;
     if (da != db) return da ? -1 : 1;
-    return a.$3.compareTo(b.$3);
+    final pa = a.$3, pb = b.$3;
+    for (var i = 0; i < pa.length && i < pb.length; i++) {
+      final byName = pa[i].compareTo(pb[i]);
+      if (byName != 0) return byName;
+    }
+    return pa.length.compareTo(pb.length);
   });
   return [for (final r in ranked) r.$2];
 }

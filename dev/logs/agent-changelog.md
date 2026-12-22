@@ -13,6 +13,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22] - Phones: leaving with Back, the command bar, the bandwidth timetable and small dialogs
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/android/` (`MainActivity.kt`, `TransferService.kt`, `NativeChannel.kt`, `DueTasksWorker.kt`, the app's name in the manifest);
+`app/lib/src/state/`: `android_transfer_service.dart`, `bandwidth_controller.dart`, `bw_schedule_controller.dart`, `pane_search.dart`;
+`app/lib/src/ui/`: `file_op_dialogs.dart`, `copy_conflict_dialog.dart`, `home_screen.dart`, `commands/`, `explorer/explorer_{back,messages,compact_*}.dart`; their tests; `docs/guide/{browsing,transferring}.md`
+**Database/API Changes:** None
+**Summary:** Back goes to This PC, then to the tab used before, then out; while transfers run that is the background, and an Activity that Android
+takes down leaves its engine to the next one. A bandwidth limit reaches every engine that starts. The Kotlin side has not been run on a device yet.
+
 ## [2026-12-22] - Television: previews, transport keys, dialogs and the Explorer form
 
 **Agent:** Claude Code (Claude Opus 5.6)
