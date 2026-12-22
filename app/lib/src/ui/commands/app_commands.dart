@@ -1292,12 +1292,16 @@ abstract final class AppCommands {
 /// The keyboard, from the same list: for a `Focus.onKeyEvent` around a shell, so
 /// it only gets keys nothing inside has used. While something is typed only
 /// [AppCommand.whileTyping] commands listen, and never to a bare key such as
-/// Backspace.
-KeyEventResult runCommandKey(KeyEvent event, CommandScope Function() scope) {
+/// Backspace. The keys of [except] do nothing.
+KeyEventResult runCommandKey(
+  KeyEvent event,
+  CommandScope Function() scope, {
+  Set<AppCommand> except = const {},
+}) {
   if (event is! KeyDownEvent) return KeyEventResult.ignored;
   final typing = textEditingHasFocus();
   for (final c in AppCommands.all) {
-    if (typing && !c.whileTyping) continue;
+    if (typing && !c.whileTyping || except.contains(c)) continue;
     for (final k in c.keys) {
       if (typing && k.trigger == LogicalKeyboardKey.backspace) continue;
       if (!k.accepts(event, HardwareKeyboard.instance)) continue;

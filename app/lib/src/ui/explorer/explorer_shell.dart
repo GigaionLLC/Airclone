@@ -13,9 +13,11 @@ import '../../state/shell_layout.dart';
 import '../../state/window_tabs.dart';
 import '../commands/app_commands.dart';
 import '../commands/entry_target.dart';
+import '../commands/window_scope.dart';
 import '../console_pane.dart';
 import '../engine_gate.dart';
 import '../inspector_panel.dart';
+import '../pane_drag.dart';
 import '../shell/with_jobs_dock.dart';
 import 'explorer_command_bar.dart';
 import 'explorer_file_area.dart';
@@ -30,9 +32,10 @@ import 'explorer_style.dart';
 import 'explorer_tabs.dart';
 import 'explorer_this_pc.dart';
 
-/// What opens the right-click menus.
+/// What opens the right-click menus, and what takes files dropped on a place.
 typedef _Menus = ({
   ExplorerPlaceMenu place,
+  ExplorerPlaceDrop drop,
   void Function(int pane, EntryLoc item, Offset at) item,
   void Function(int pane, Offset at) folder,
 });
@@ -83,7 +86,24 @@ class ExplorerShell extends ConsumerWidget {
         return KeyEventResult.handled;
       }
     }
-    return runCommandKey(e, () => CommandScope(context, ref));
+    // With the keyboard on a folder of the navigation pane, these would take the
+    // files highlighted elsewhere.
+    final onPlace =
+        FocusManager.instance.primaryFocus?.context
+            ?.findAncestorWidgetOfExactType<ExplorerNavPane>() !=
+        null;
+    return runCommandKey(
+      e,
+      () => CommandScope(context, ref),
+      except: {
+        if (onPlace) ...[
+          AppCommands.delete,
+          AppCommands.cut,
+          AppCommands.rename,
+          AppCommands.selectAll,
+        ],
+      },
+    );
   }
 
   /// The extra buttons of a mouse, wherever the pointer is. The pane under it
@@ -117,6 +137,10 @@ class ExplorerShell extends ConsumerWidget {
     final menus = (
       place: (ExplorerPlace place, Offset at) =>
           showExplorerPlaceMenu(context, ref, place: place, at: at),
+      drop: (PaneDragData files, ExplorerPlace to) {
+        final w = windowOf(context, ref);
+        explorerDrop(w.context, w.ref, files, to);
+      },
       item: (int pane, EntryLoc item, Offset at) =>
           showExplorerItemMenu(context, ref, pane: pane, at: at, clicked: item),
       folder: (int pane, Offset at) =>
@@ -154,6 +178,7 @@ class ExplorerShell extends ConsumerWidget {
                     if (ref.watch(sidebarVisibleProvider))
                       ExplorerNavPane(
                         onMenu: menus.place,
+                        onDrop: menus.drop,
                         room:
                             window -
                             (details ? _detailsWidth : 0) -
@@ -340,30 +365,43 @@ class _Pane extends ConsumerWidget {
         ),
       ),
     );
+    // Commands act on the active pane, so it is always the one that was pressed
+    // or has the keyboard.
+    void activate() {
+      final active = ref.read(activePaneProvider.notifier);
+      if (active.state != pane) active.state = pane;
+    }
+
     return Listener(
       behavior: HitTestBehavior.translucent,
-      onPointerDown: (_) {
-        final active = ref.read(activePaneProvider.notifier);
-        if (active.state != pane) active.state = pane;
-      },
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (caption) ExplorerPaneCaption(pane: pane),
-          Expanded(
-            // Keeps the view, and with it the keyboard, when a split starts.
-            key: const ValueKey('content'),
-            child: console != null
-                ? ConsolePane(key: ValueKey(console), consoleId: console)
-                : home
-                ? ExplorerThisPc(pane: pane, onMenu: menus.place)
-                : ExplorerFileArea(
-                    pane: pane,
-                    onItemMenu: (item, at) => menus.item(pane, item, at),
-                    onFolderMenu: (at) => menus.folder(pane, at),
-                  ),
-          ),
-        ],
+      onPointerDown: (_) => activate(),
+      child: Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onFocusChange: (has) => has ? activate() : null,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (caption) ExplorerPaneCaption(pane: pane),
+            Expanded(
+              // Keeps the view, and with it the keyboard, when a split starts.
+              key: const ValueKey('content'),
+              child: console != null
+                  ? ConsolePane(key: ValueKey(console), consoleId: console)
+                  : home
+                  ? ExplorerThisPc(
+                      pane: pane,
+                      onMenu: menus.place,
+                      onDrop: menus.drop,
+                    )
+                  : ExplorerFileArea(
+                      pane: pane,
+                      onItemMenu: (item, at) => menus.item(pane, item, at),
+                      onFolderMenu: (at) => menus.folder(pane, at),
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }

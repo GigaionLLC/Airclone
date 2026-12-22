@@ -27,6 +27,7 @@ import '../browser_transfer_actions.dart';
 import '../column_header.dart';
 import '../commands/entry_target.dart';
 import '../commands/file_actions.dart';
+import '../commands/window_scope.dart';
 import '../file_icon.dart' show kOnlineOnlyIcon;
 import '../folder_thumbnail.dart';
 import '../listing_notices.dart';
@@ -197,6 +198,10 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
   (_Place, String)? _renamed;
 
   int get _pane => widget.pane;
+
+  /// For everything that asks or transfers: this view goes away with its folder,
+  /// tab or split, and the work must not.
+  WindowScope get _window => windowOf(context, ref);
   BrowserState get _state => ref.read(paneProvider(_pane));
   BrowserController get _ctrl => ref.read(paneProvider(_pane).notifier);
   ExplorerViews get _views => ref.read(explorerViewProvider.notifier);
@@ -858,8 +863,10 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
     _files[i].isDir ? _ctrl.enterDir(_files[i]) : _preview(_locOf(i));
   }
 
-  void _preview(EntryLoc loc) =>
-      previewEntry(context, _state, loc, ref: ref, index: _pane);
+  void _preview(EntryLoc loc) {
+    final w = _window;
+    previewEntry(w.context, _state, loc, ref: w.ref, index: _pane);
+  }
 
   void _openMenu(String? id, Offset global) {
     if (_state.remote == null) return;
@@ -1127,10 +1134,11 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
 
   void _startRename() {
     final s = _state;
+    final w = _window;
     if (_hit case final hit?) {
       renameEntry(
-        context,
-        ref,
+        w.context,
+        w.ref,
         _pane,
         s.remote!,
         searchHitLoc(ref, _pane, hit),
@@ -1138,7 +1146,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
       return;
     }
     if (!_flat) {
-      renameSelection(context, ref, _pane);
+      renameSelection(w.context, w.ref, _pane);
       return;
     }
     if (s.selectedEntries.length != 1) return;
@@ -1190,7 +1198,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
     final ops = ref.read(fileOpsProvider);
     setState(() => _renames[file.name] = name);
     final done = await runOrReport(
-      context,
+      _window.context,
       "Couldn't rename ${file.name}",
       () => ops.rename(
         s.remote!,
@@ -1233,11 +1241,12 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
   Future<void> _dropped(PaneDragData files) async {
     final s = _state;
     final to = s.remote!;
+    final w = _window;
     if (!_flat) {
       // The tree, the gallery and search results take drops as they always did.
       return dropOnto(
-        context,
-        ref,
+        w.context,
+        w.ref,
         _pane,
         files,
         to,
@@ -1250,18 +1259,25 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
     if (target == null || target.remote != to) return;
     _activate();
     _node.requestFocus();
-    await transferNamesIntoFolder(
-      context,
-      ref,
+    final ctrl = _ctrl;
+    final tab = _place.$1;
+    final ran = await transferNamesIntoFolder(
+      w.context,
+      w.ref,
       srcRemote: files.remote,
       srcParentPath: files.parentPath,
       names: [for (final f in files.files) f.name],
       destRemote: target.remote,
       destPath: target.path,
       type: target.moves ? JobType.move : JobType.copy,
-      refreshPaneIndex: _pane,
       knownNames: s.knownNamesIn(target.path),
     );
+    if (ran) await ctrl.reloadFolders([target.path], tab: tab);
+  }
+
+  void _dropInto(PaneDragData files, String folder) {
+    final w = _window;
+    dropOnto(w.context, w.ref, _pane, files, _state.remote!, folder);
   }
 
   /// Where files from another app go.
@@ -1611,14 +1627,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
       if (!s.isSelected(f.name)) _ctrl.selectOnly(f.name);
       widget.onItemMenu(_galleryLoc(s, f), at);
     },
-    onDropInto: (f, files) => dropOnto(
-      context,
-      ref,
-      _pane,
-      files,
-      s.remote!,
-      joinPath(s.path, f.name),
-    ),
+    onDropInto: (f, files) => _dropInto(files, joinPath(s.path, f.name)),
     thumbRequestFor: (f) => _thumbsOn(s)
         ? buildThumbRequest(
             s,
@@ -1640,12 +1649,11 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
       if (!s.isTreeSelected(row.path)) _ctrl.selectTreeOnly(row.path);
       widget.onItemMenu(treeLoc(s, row), at);
     },
-    onDropInto: (row, files) =>
-        dropOnto(context, ref, _pane, files, s.remote!, row.path),
-    onDeleteKey: () => deleteSelection(context, ref, _pane),
-    onRenameKey: () => renameSelection(context, ref, _pane),
+    onDropInto: (row, files) => _dropInto(files, row.path),
+    onDeleteKey: () => deleteSelection(_window.context, _window.ref, _pane),
+    onRenameKey: () => renameSelection(_window.context, _window.ref, _pane),
     onClipKey: ({required bool cut}) =>
-        stageSelection(context, ref, _pane, cut: cut),
+        stageSelection(_window.context, _window.ref, _pane, cut: cut),
   );
 
   Widget _searchResults(BrowserState s) => PrimaryScrollController(
@@ -1781,11 +1789,13 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
               onDrop: _dropped,
               onOsFiles: (paths) {
                 final (remote, path) = _uploadTo;
-                uploadLocal(context, ref, paths, remote, path);
+                final w = _window;
+                uploadLocal(w.context, w.ref, paths, remote, path);
               },
               onOsFileData: (file) {
                 final (remote, path) = _uploadTo;
-                return uploadDroppedBytes(context, ref, file, remote, path);
+                final w = _window;
+                return uploadDroppedBytes(w.context, w.ref, file, remote, path);
               },
               // The flat views show the target themselves, in detail.
               highlightColor: flat ? Colors.transparent : c.primary,

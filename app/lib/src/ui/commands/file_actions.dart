@@ -86,13 +86,6 @@ Future<void> showInFolder(
   });
 }
 
-/// Re-list the folders an operation touched, in the pane's current tab.
-Future<void> reloadFolders(
-  WidgetRef ref,
-  int index,
-  Iterable<String> folders,
-) => ref.read(paneProvider(index).notifier).reloadFolders(folders);
-
 /// Move/copy [groups] into [destPath] through the conflict preflight, once
 /// per source folder — the same shape `uploadLocal` uses for an OS drop
 /// from several folders, and the honest one: each group is a different
@@ -345,6 +338,9 @@ Future<void> transferSelectionToOther(
   final from = ref.read(paneProvider(index));
   final to = ref.read(paneProvider(index == 0 ? 1 : 0));
   if (from.remote == null || to.remote == null) return;
+  // Taken now: another tab may be in front once a question is answered.
+  final ctrl = ref.read(paneProvider(index).notifier);
+  final tab = ctrl.currentTab;
   final ran = await transferGroups(
     context,
     ref,
@@ -359,7 +355,7 @@ Future<void> transferSelectionToOther(
   // Only on a real dispatch: a cancelled conflict prompt should leave the
   // selection alone so the user can retry without re-selecting. The panes
   // re-list through the jobs-done auto-refresh, as before.
-  if (ran) ref.read(paneProvider(index).notifier).clearSelection();
+  if (ran && identical(ctrl.currentTab, tab)) ctrl.clearSelection();
 }
 
 /// Copy or move [groups] into [destPath], the way "Copy to…" and "Move to…" do:
@@ -381,6 +377,8 @@ Future<void> sendGroupsTo(
   required String destPath,
   required bool move,
 }) async {
+  final ctrl = ref.read(paneProvider(index).notifier);
+  final tab = ctrl.currentTab;
   final ran = await transferGroups(
     context,
     ref,
@@ -394,7 +392,7 @@ Future<void> sendGroupsTo(
   // only after the transfer is actually dispatched. In the tree that is the
   // row's own folder, not necessarily the root the helper would refresh.
   if (ran && move) {
-    await reloadFolders(ref, index, groups.map((g) => g.parentPath));
+    await ctrl.reloadFolders(groups.map((g) => g.parentPath), tab: tab);
   }
 }
 
@@ -482,6 +480,8 @@ Future<void> pasteInto(
   final known = state.knownNamesIn(dstPath);
   final clip = ref.read(clipboardControllerProvider);
   if (clip.isEmpty || clip.remote == null) return;
+  final ctrl = ref.read(paneProvider(index).notifier);
+  final tab = ctrl.currentTab;
   final ran = await transferNamesIntoFolder(
     context,
     ref,
@@ -500,7 +500,7 @@ Future<void> pasteInto(
     // A cut from this pane's remote emptied its source folder too.
     if (clip.remote == state.remote) touched.add(clip.parentPath);
   }
-  await reloadFolders(ref, index, touched);
+  await ctrl.reloadFolders(touched, tab: tab);
 }
 
 /// Open [path] on [remote] in the pane beside [index] and make it active.
@@ -708,6 +708,11 @@ Future<void> runAdvancedTransfer(
 }) async {
   final from = ref.read(paneProvider(index));
   if (from.remote == null) return;
+  final ctrl = ref.read(paneProvider(index).notifier);
+  final tab = ctrl.currentTab;
+  void done() {
+    if (identical(ctrl.currentTab, tab)) ctrl.clearSelection();
+  }
 
   final other = ref.read(paneProvider(index == 0 ? 1 : 0));
   Remote dstRemote;
@@ -762,7 +767,7 @@ Future<void> runAdvancedTransfer(
       dstPath: dstPath,
       options: options.copyWith(dryRun: choice.dryRun || options.dryRun),
     );
-    ref.read(paneProvider(index).notifier).clearSelection();
+    done();
     return;
   }
 
@@ -784,7 +789,7 @@ Future<void> runAdvancedTransfer(
         options: options,
       );
     }
-    ref.read(paneProvider(index).notifier).clearSelection();
+    done();
   }
 }
 

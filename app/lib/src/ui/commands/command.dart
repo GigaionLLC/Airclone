@@ -24,6 +24,7 @@ import '../../state/window_tabs.dart';
 import '../inspector_panel.dart' show inspectorVisibleProvider;
 import '../pane_drag.dart' show joinPath;
 import 'entry_target.dart';
+import 'window_scope.dart';
 
 enum PlaceKind { favorite, location, disk, cloud }
 
@@ -42,19 +43,38 @@ typedef FolderRef = ({Remote remote, String path});
 /// selected in [pane] or were [clicked], or a [place] or tab that was
 /// right-clicked, or (with [background]) the open folder itself.
 ///
-/// Make a new one for every menu, button press and key. [context] must outlive
-/// the menu, because dialogs open after it is gone. A widget that draws commands
-/// calls [watchCommands] so that it is rebuilt when they change.
+/// Make a new one for every menu, button press and key. A widget that draws
+/// commands calls [watchCommands] so that it is rebuilt when they change.
 class CommandScope {
+  /// From any [context] and [ref] in the window. The command gets those of the
+  /// window itself, because it can outlive the bar or menu that started it.
   CommandScope(
-    this.context,
-    this.ref, {
+    BuildContext context,
+    WidgetRef ref, {
+    int? pane,
+    EntryLoc? clicked,
+    CommandPlace? place,
+    int? clickedTab,
+    bool background = false,
+  }) : this._(
+         windowOf(context, ref),
+         pane,
+         clicked,
+         place,
+         clickedTab,
+         background,
+       );
+
+  CommandScope._(
+    WindowScope window,
     int? pane,
     this.clicked,
     this.place,
     this.clickedTab,
-    this.background = false,
-  }) : pane = pane ?? ref.read(activePaneProvider);
+    this.background,
+  ) : context = window.context,
+      ref = window.ref,
+      pane = pane ?? window.ref.read(activePaneProvider);
 
   final BuildContext context;
   final WidgetRef ref;
