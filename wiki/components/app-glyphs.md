@@ -1,7 +1,7 @@
 ---
 type: "component"
 name: "App glyphs and art"
-status: "built, not used by any screen yet"
+status: "used by the macOS Style layout only"
 description: "Our own icon set: how it is drawn, how to use it, and which glyph replaces which older icon."
 ---
 

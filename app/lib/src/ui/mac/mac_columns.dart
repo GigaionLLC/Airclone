@@ -3,8 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/shell_layout.dart';
 import '../browser_pane.dart';
+import '../commands/command.dart';
 import 'mac_preview.dart';
 import 'mac_style.dart';
+
+/// As `macRenamesInPlace`, for the columns.
+bool macColumnsRenameInPlace(CommandScope s) => false;
 
 /// The folders of [pane] side by side, and the preview as the last column while
 /// that is switched on: `MacShell` leaves it to this view. It answers

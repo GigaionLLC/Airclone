@@ -4,17 +4,14 @@ library;
 
 import 'dart:io' show Directory, File;
 
-import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/app_layout.dart';
 import 'package:airclone/src/state/arranged_layout.dart';
 import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/build_flavor.dart';
-import 'package:airclone/src/state/device_form.dart';
 import 'package:airclone/src/state/window_tabs.dart';
 import 'package:airclone/src/ui/column_header.dart' show SortKey;
 import 'package:airclone/src/ui/commands/app_commands.dart';
 import 'package:airclone/src/ui/commands/thumbnail_commands.dart';
-import 'package:airclone/src/ui/home_screen.dart';
 import 'package:airclone/src/ui/icons/command_glyphs.dart';
 import 'package:airclone/src/ui/mac/mac_file_area.dart';
 import 'package:airclone/src/ui/mac/mac_menus.dart';
@@ -27,65 +24,12 @@ import 'package:airclone/src/ui/mac/mac_status_bar.dart';
 import 'package:airclone/src/ui/mac/mac_style.dart';
 import 'package:airclone/src/ui/mac/mac_tabs.dart';
 import 'package:airclone/src/ui/mac/mac_toolbar.dart';
-import 'package:airclone/src/ui/theme/tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 
+import 'support/mac_rig.dart';
 import 'support/shell_harness.dart';
-
-extension on Shell {
-  Future<void> use(AppLayout layout) async {
-    await container
-        .read(savedLayoutsProvider.notifier)
-        .set(DeviceForm.desktop, layout);
-    await tester.pumpAndSettle();
-  }
-
-  CommandScope scope({
-    CommandPlace? place,
-    int? clickedTab,
-    bool background = false,
-  }) {
-    final home = tester.element(find.byType(HomeScreen));
-    return CommandScope(
-      home,
-      home as WidgetRef,
-      place: place,
-      clickedTab: clickedTab,
-      background: background,
-    );
-  }
-
-  Future<void> press(LogicalKeyboardKey key, {bool ctrl = false}) async {
-    if (ctrl) await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    await tester.sendKeyEvent(key);
-    if (ctrl) await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-    await tester.pumpAndSettle();
-  }
-}
-
-Future<Shell> _mac(
-  WidgetTester t, {
-  Size size = const Size(1280, 800),
-  Brightness brightness = Brightness.light,
-  Remote? open = kDrive,
-  double textScale = 0.5,
-  bool advanced = false,
-}) async {
-  final shell = await pumpShell(
-    t,
-    skin: Skin.macos,
-    size: size,
-    brightness: brightness,
-    open: open,
-    textScale: textScale,
-    prefs: {'show_experimental_layouts': true, 'advanced_mode': advanced},
-  );
-  await shell.use(AppLayout.mac);
-  return shell;
-}
 
 void main() {
   // A store build leaves the layout out by not asking for `macSpec`. That only
@@ -105,7 +49,7 @@ void main() {
   if (!kMacLayoutInBuild) return;
 
   testWidgets('nothing the app can do is out of reach', (t) async {
-    final shell = await _mac(t, advanced: true);
+    final shell = await pumpMac(t, prefs: {'advanced_mode': true});
     shell.client.features = {'PublicLink': true, 'CleanUp': true, 'Move': true};
     shell.pane(0).selectOnly('alpha.txt');
     await t.pumpAndSettle();
@@ -158,7 +102,7 @@ void main() {
   }, variant: shellPlatform);
 
   testWidgets('the frame: every part is there, in its place', (t) async {
-    final shell = await _mac(t);
+    final shell = await pumpMac(t);
     final bar = t.getRect(find.byType(MacToolbar));
     expect(
       bar.height,
@@ -200,7 +144,7 @@ void main() {
       // The letters of the test font are twice as wide as real ones, so half a
       // size is 100% and a whole one 200%.
       for (final text in [.5, 1.0]) {
-        final shell = await _mac(t, brightness: brightness, textScale: text);
+        final shell = await pumpMac(t, brightness: brightness, textScale: text);
         AppCommands.previewPane.call(shell.scope());
         shell.container.read(windowTabsProvider.notifier).openNew(remote: kBox);
         await t.pumpAndSettle();
@@ -218,7 +162,7 @@ void main() {
   }
 
   testWidgets('keys: four views, F6, and Enter that renames', (t) async {
-    final shell = await _mac(t);
+    final shell = await pumpMac(t);
     for (final (key, mode) in [
       (LogicalKeyboardKey.digit1, ViewMode.grid),
       (LogicalKeyboardKey.digit3, ViewMode.columns),
@@ -262,7 +206,7 @@ void main() {
   testWidgets('with the keyboard on a place, Delete is not for the files', (
     t,
   ) async {
-    final shell = await _mac(t);
+    final shell = await pumpMac(t);
     shell.pane(0).selectOnly('alpha.txt');
     await t.pumpAndSettle();
     final row = find.descendant(
@@ -286,7 +230,7 @@ void main() {
   testWidgets('a folder in a folder is deleted there, and nowhere else', (
     t,
   ) async {
-    final shell = await _mac(t);
+    final shell = await pumpMac(t);
     await shell.pane(0).toggleExpand('Photos');
     await t.pumpAndSettle();
     shell.pane(0).selectTreeOnly('Photos/two.txt');
@@ -306,7 +250,7 @@ void main() {
   }, variant: shellPlatform);
 
   testWidgets('the four views do not follow into another layout', (t) async {
-    final shell = await _mac(t);
+    final shell = await pumpMac(t);
     for (final mode in [ViewMode.gallery, ViewMode.columns, ViewMode.list]) {
       shell.pane(0).setViewMode(mode);
       final mine = shell.state(0).viewMode;
@@ -330,7 +274,7 @@ void main() {
   testWidgets('a new sort by date or size starts with the newest or largest', (
     t,
   ) async {
-    final shell = await _mac(t);
+    final shell = await pumpMac(t);
     (SortKey, bool) sorted() =>
         (shell.state(0).sortKey, shell.state(0).ascending);
     AppCommands.sortSize.call(shell.scope());
@@ -348,7 +292,7 @@ void main() {
   testWidgets('title, tab, path bar and status agree on the open folder', (
     t,
   ) async {
-    final shell = await _mac(t);
+    final shell = await pumpMac(t);
     shell.container.read(windowTabsProvider.notifier).openNew(remote: kDrive);
     await t.pumpAndSettle();
     shell.pane(0).setViewMode(ViewMode.columns);
@@ -368,8 +312,25 @@ void main() {
     expect(find.text('1 of 2 selected'), findsOneWidget);
   }, variant: shellPlatform);
 
+  testWidgets('every text has the font of the app', (t) async {
+    await pumpMac(t);
+    final theme = Theme.of(t.element(find.byType(MacWideShell)));
+    final family = theme.textTheme.bodyMedium!.fontFamily;
+    expect(family, isNotNull);
+    for (final part in [MacToolbar, MacSidebar, MacPathBar, MacStatusBar]) {
+      final style = DefaultTextStyle.of(
+        t.element(
+          find
+              .descendant(of: find.byType(part), matching: find.byType(Text))
+              .first,
+        ),
+      ).style;
+      expect(style.fontFamily, family, reason: '$part');
+    }
+  }, variant: shellPlatform);
+
   testWidgets('behind another window it is painted as one', (t) async {
-    await _mac(t);
+    await pumpMac(t);
     bool active() => MacScope.of(t.element(find.byType(MacTabs))).windowActive;
     expect(active(), isTrue);
     t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
@@ -381,7 +342,7 @@ void main() {
   }, variant: shellPlatform);
 
   testWidgets('Quick Look is offered for a folder too', (t) async {
-    final shell = await _mac(t);
+    final shell = await pumpMac(t);
     shell.pane(0).selectOnly('Photos');
     await t.pumpAndSettle();
     expect(AppCommands.preview.applies(shell.scope()), isTrue);

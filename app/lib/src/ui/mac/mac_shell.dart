@@ -148,7 +148,6 @@ class MacWideShell extends ConsumerWidget {
     final window = MediaQuery.sizeOf(context).width;
     return Material(
       color: s.content,
-      textStyle: s.rowText,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

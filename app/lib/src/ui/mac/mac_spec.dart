@@ -8,6 +8,7 @@ import '../layouts/layout_page.dart';
 import '../layouts/layout_session.dart';
 import '../layouts/layout_spec.dart';
 import '../settings_screen.dart' show TitleBarSettingsRow;
+import 'mac_file_area.dart';
 import 'mac_info.dart';
 import 'mac_keys.dart';
 import 'mac_path_bar.dart';
@@ -31,6 +32,7 @@ final macSpec = LayoutSpec(
   titleBar: macTitleBar,
   isSolid: true,
   newestFirst: true,
+  renamesInPlace: macRenamesInPlace,
   showInfo: showMacInfo,
   goToFolder: macGoToFolder,
   quickLook: showMacQuickLook,

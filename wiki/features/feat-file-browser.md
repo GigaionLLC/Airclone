@@ -274,7 +274,8 @@ nothing. bisync re-uses the existing baseline confirm — an ad-hoc pair has no 
   **icons** (grid/thumbnails), **gallery** (`ViewMode.media`) and **tree** (§6.2, desktop only —
   the switcher hides it on a touch-primary shell). A fifth, `columns`, is the tree's state drawn side by
   side; only a layout with `LayoutPart.columnView` offers it. The selection and the open folder
-  (`BrowserState.openFolder`) are two folders there: Delete acts on the first, Paste on the second. Plus one per-pane **search box** (§6.1).
+  (`BrowserState.openFolder`) are two folders there: Delete acts on the first, Paste on the second.
+  A sixth, `gallery`, is one folder with one entry large and all in a strip, for `LayoutPart.galleryView`. Plus one per-pane **search box** (§6.1).
 - **Search (`Ctrl+F` / `Ctrl+Shift+F`) is not a backend search.** One box, one string
   (`BrowserState.filter`), two scopes (`PaneSearch.scope` in
   [`pane_search.dart`](../../app/lib/src/state/pane_search.dart)). *This folder* filters the listing
