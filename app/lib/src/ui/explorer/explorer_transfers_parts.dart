@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../rclone/models/job.dart';
 import '../../state/jobs_controller.dart';
+import '../../state/listing_error.dart' show looksLikeMissingFolder;
 import '../../state/transfer_service.dart';
 import '../format.dart';
 import '../jobs_panel.dart' show looksLikeBisyncNeedsResync;
@@ -149,16 +150,82 @@ String timeLeftLabel(Duration d) {
   return '${d.inHours} h ${d.inMinutes % 60} min left';
 }
 
-/// Why [job] failed, safe to show.
-String _reason(Job job) {
+/// Why [job] failed, in words for people, and in the engine's own words (safe to
+/// show) where those say more.
+({String text, String? engine}) _reason(Job job) {
   final error = job.error;
   if (error == null || error.trim().isEmpty) {
-    return 'The engine gave no reason.';
+    return (text: 'The engine gave no reason.', engine: null);
   }
-  final hint = looksLikeBisyncNeedsResync(error)
-      ? '\nOpen Saved tasks and use "Re-establish baseline…".'
-      : '';
-  return '${failureReason(error)}$hint';
+  final raw = failureReason(error);
+  if (looksLikeBisyncNeedsResync(error)) {
+    return (
+      text: '$raw\nOpen Saved tasks and use "Re-establish baseline…".',
+      engine: null,
+    );
+  }
+  final plain = transferFailureText(error);
+  return (text: plain ?? raw, engine: plain == null ? null : raw);
+}
+
+/// What is behind the engine's [error], or null when this does not know it: a
+/// cause is never guessed.
+String? transferFailureText(String error) {
+  final e = error.toLowerCase();
+  bool says(List<String> phrases) => phrases.any(e.contains);
+  if (says(const [
+    'no space left',
+    'not enough space',
+    'insufficient storage',
+    'disk full',
+    'storage quota',
+    'storagequotaexceeded',
+  ])) {
+    return 'There is not enough space where it was going.';
+  }
+  if (says(const ['being used by another process', 'sharing violation'])) {
+    return 'Another program is using the file.';
+  }
+  if (says(const [
+    'permission denied',
+    'access is denied',
+    'accessdenied',
+    'access denied',
+    'forbidden',
+    'insufficient permission',
+  ])) {
+    return 'There is no permission to read it, or to write where it was going.';
+  }
+  if (looksLikeMissingFolder(error) ||
+      says(const [
+        'object not found',
+        'file not found',
+        'no such file',
+        'cannot find the file',
+        'cannot find the path',
+      ])) {
+    return 'It is not there any more. It may have been moved, renamed or '
+        'deleted.';
+  }
+  if (says(const [
+    'no such host',
+    'connection refused',
+    'connection reset',
+    'network is unreachable',
+    'no route to host',
+    'dial tcp',
+    'i/o timeout',
+    'timed out',
+    'deadline exceeded',
+    'connectex',
+  ])) {
+    return 'The connection failed. Check your internet connection and try '
+        'again.';
+  }
+  if (says(const ['too many requests', 'rate limit', 'ratelimit'])) {
+    return 'There were too many requests. Wait a moment and try again.';
+  }
+  return null;
 }
 
 /// Stops all of [jobs] that are not over yet. The waiting ones go first:
@@ -268,10 +335,10 @@ class TransferRow extends ConsumerWidget {
                 if (failed.isNotEmpty) ...[
                   const SizedBox(height: 2),
                   _Reason(
-                    failed.length == 1
-                        ? _reason(failed.first)
-                        : '${failed.length} failed. The first: '
-                              '${_reason(failed.first)}',
+                    failed.first,
+                    before: failed.length == 1
+                        ? ''
+                        : '${failed.length} failed. The first: ',
                   ),
                 ],
               ],
@@ -365,7 +432,7 @@ class TransferItemRow extends ConsumerWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 12, color: c.text),
                   ),
-                  if (failed) _Reason(_reason(job)),
+                  if (failed) _Reason(job),
                 ],
               ),
             ),
@@ -399,20 +466,25 @@ class TransferItemRow extends ConsumerWidget {
   }
 }
 
-/// A failure reason, cut to a few lines with all of it on hover.
+/// Why a job failed, cut to a few lines. All of it, and what the engine said,
+/// on hover.
 class _Reason extends StatelessWidget {
-  const _Reason(this.text);
-  final String text;
+  const _Reason(this.job, {this.before = ''});
+  final Job job;
+  final String before;
 
   @override
-  Widget build(BuildContext context) => Tooltip(
-    message: text,
-    excludeFromSemantics: true,
-    child: Text(
-      text,
-      maxLines: 3,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyle(fontSize: 12, color: AircloneTheme.of(context).error),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final (:text, :engine) = _reason(job);
+    return Tooltip(
+      message: ['$before$text', ?engine].join('\n\n'),
+      excludeFromSemantics: true,
+      child: Text(
+        '$before$text',
+        maxLines: 3,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(fontSize: 12, color: AircloneTheme.of(context).error),
+      ),
+    );
+  }
 }

@@ -55,6 +55,7 @@ import 'explorer_file_area_touch.dart';
 import 'explorer_file_area_tree.dart';
 import 'explorer_form.dart';
 import 'explorer_icons.dart';
+import 'explorer_search_results.dart';
 import 'explorer_style.dart';
 
 /// Opens the menu of an entry at a global position. The entry is selected
@@ -1235,7 +1236,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
 
   bool _moveInResults(ListMove move) {
     final hits = _state.search.hits;
-    final row = AircloneTheme.tokensOf(context).rowHeight;
+    final row = _rowHeight;
     final now = hits.indexWhere((h) => h.absPath == _state.search.selectedPath);
     final to = _navigator.move(
       move,
@@ -1976,21 +1977,26 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
           onOpen: _openHit,
           onMenu: (h, at) => _itemMenu(searchHitLoc(ref, _pane, h), at),
         )
-      : PrimaryScrollController(
+      : ExplorerSearchResults(
+          state: s,
           controller: _results,
-          automaticallyInheritForPlatforms: TargetPlatform.values.toSet(),
-          child: SearchResultsList(
-            state: s,
-            onOpen: _openHit,
-            onPreview: _openHit,
-            // A click selects, whatever was selected before.
-            onSelect: (h) => _ctrl.selectSearchHit(h.absPath),
-            onRestoreSelected: _ctrl.selectSearchHit,
-            onContextMenu: (h, at) {
-              _ctrl.selectSearchHit(h.absPath);
-              _itemMenu(searchHitLoc(ref, _pane, h), at);
-            },
+          rowHeight: _rowHeight,
+          artOf: (h) => _art(
+            s.copyWith(path: h.parentPath),
+            h.entry,
+            ExplorerFileItem.artSize(ExplorerView.details),
           ),
+          active: ref.watch(activePaneProvider) == _pane,
+          focused: _node.hasFocus,
+          onSelect: (h) => _ctrl.selectSearchHit(h.absPath),
+          onOpen: _openHit,
+          onMenu: (h, at) {
+            _ctrl.selectSearchHit(h.absPath);
+            _itemMenu(searchHitLoc(ref, _pane, h), at);
+          },
+          // One narrow column has these in the strip under its search.
+          onStop: _compact ? null : _ctrl.cancelSearch,
+          onAgain: _compact ? null : _ctrl.retrySearch,
         );
 
   /// The column titles of Details, and of the tree with its [rows].
@@ -2125,10 +2131,11 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (inResults || s.search.open || s.filter.isNotEmpty)
-                      compact
-                          ? ExplorerCompactSearchStrip(pane: _pane, state: s)
-                          : SearchStrip(index: _pane, state: s),
+                    // Elsewhere the search box says how far it reaches, and the
+                    // status bar what was found.
+                    if (compact &&
+                        (inResults || s.search.open || s.filter.isNotEmpty))
+                      ExplorerCompactSearchStrip(pane: _pane, state: s),
                     if (view == ExplorerView.details && !inResults && !compact)
                       _header(s),
                     if (tree) _header(s, treeRows),

@@ -284,6 +284,24 @@ class _LookIntroPageState extends ConsumerState<LookIntroPage> {
           ),
         ),
         Divider(height: 1, thickness: 1, color: c.border),
+        // The cards may all be below the edge here, and the button must not
+        // choose something that was never named.
+        if (offered.length > 1 &&
+            window.height / MediaQuery.textScalerOf(context).scale(1) < 400)
+          Padding(
+            padding: const EdgeInsets.only(
+              left: Space.x4,
+              right: Space.x4,
+              top: Space.x1,
+            ),
+            child: Text(
+              'Selected: ${look.layout.label}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: c.text, fontSize: 13),
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.symmetric(
             horizontal: Space.x4,

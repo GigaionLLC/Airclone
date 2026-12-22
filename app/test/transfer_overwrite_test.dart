@@ -472,6 +472,22 @@ void main() {
       );
     }
 
+    _test(
+      'a folder is said to be merged, a file to be replaced',
+      {
+        'box:': {'Docs/x.txt', 'a.txt'},
+      },
+      (app) async {
+        await app.send(['Docs']);
+        expect(find.text('Replace'), findsNothing);
+        await app.choose('Merge');
+        await app.send(['Docs', 'a.txt']);
+        await app.choose('Replace and merge');
+        await app.send(['a.txt']);
+        await app.choose('Replace');
+      },
+    );
+
     _test('two that arrive together', {}, (app) async {
       await app.send(['a.txt', 'A.txt', 'b.txt']);
       expect(_asks(1, 3), findsOneWidget);

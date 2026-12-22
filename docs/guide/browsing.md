@@ -186,7 +186,9 @@ folder match. When nothing does, the pane says `No matches` rather than `Empty f
 - the row at the bottom of the pane, `Search subfolders for "<what you typed>"`. It shows whenever
   the box has text, including under `No matches`, and on a TV it is where DOWN takes you.
 
-`Ctrl+Shift+F` on the desktop does the same and keeps what you typed.
+`Ctrl+Shift+F` on the desktop does the same and keeps what you typed. In the Explorer layout on a
+desktop or tablet the switch is the drop-down inside the search box, and the results are rows like
+any other files, with a `Folder` column.
 
 Subfolders scans the folder you are in and everything beneath it once, then searches that as you
 type, so refining a search costs nothing. The line under the box shows `Scanning <folder>…` with a
@@ -458,7 +460,8 @@ folder instead.
 Right-clicking or long-pressing **empty space** in a pane gives a shorter menu: `Paste`,
 `New folder`, `Refresh`, `Select all`, plus the sync-source items in Advanced mode.
 
-Deleting always confirms first, and the wording is blunt on purpose:
+Deleting always confirms first. The question names the folder the item is in, `Cancel` has the
+keyboard, so Enter deletes nothing, and the wording is blunt on purpose:
 "This permanently deletes the folder and everything inside it. This cannot be undone." There is no
 undo and no trash of Airclone's own — what the remote itself does with a deleted file is the
 remote's business.

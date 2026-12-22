@@ -1,6 +1,10 @@
+import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/ui/delete_action.dart';
 import 'package:airclone/src/ui/file_op_dialogs.dart';
+import 'package:airclone/src/ui/theme/app_theme.dart';
 import 'package:airclone_rc/airclone_rc.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 RcloneFile _f(String name) => RcloneFile(name: name, path: name, isDir: false);
@@ -34,6 +38,50 @@ void main() {
       'This permanently deletes 2 files, and 1 folder with everything inside '
       'it. This cannot be undone.',
     );
+  });
+
+  test('the place is named the way people know it', () {
+    const box = Remote(name: 'box', type: 'dropbox', fs: 'box:');
+    const disk = Remote(
+      name: 'Disk (C:)',
+      type: 'local',
+      fs: 'C:/',
+      isLocal: true,
+    );
+    expect(deletePlace(box, ['Inbox/new']), 'box:Inbox/new');
+    expect(deletePlace(box, ['']), 'box:');
+    expect(deletePlace(box, ['a', 'a', 'b']), '2 folders of box');
+    expect(deletePlace(disk, ['Users/me']), 'C:/Users/me');
+    expect(deletePlace(disk, ['']), 'Disk (C:)');
+  });
+
+  testWidgets('the question names the folder, and Enter keeps the file', (
+    t,
+  ) async {
+    bool? answer;
+    await t.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async => answer = await showDeleteConfirm(
+              context,
+              [_f('notes.txt')],
+              place: 'box:Inbox',
+              sharedNames: const [],
+            ),
+            child: const Text('ask'),
+          ),
+        ),
+      ),
+    );
+    await t.tap(find.text('ask'));
+    await t.pumpAndSettle();
+    expect(find.text('In box:Inbox'), findsOneWidget);
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await t.pumpAndSettle();
+    expect(find.text('In box:Inbox'), findsNothing);
+    expect(answer, isFalse);
   });
 
   test('a file inside a folder being deleted is not deleted twice', () {

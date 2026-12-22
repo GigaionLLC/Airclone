@@ -24,6 +24,8 @@ class ExplorerFileItem extends StatelessWidget {
     required this.art,
     required this.name,
     this.columns = const {},
+    this.folder,
+    this.folderWidth = 0,
     this.editor,
     this.selected = false,
     this.focused = false,
@@ -53,6 +55,11 @@ class ExplorerFileItem extends StatelessWidget {
 
   /// The column widths, for Details.
   final Map<ExplorerColumn, double> columns;
+
+  /// The folder it is in, in a column [folderWidth] wide after Name. For Details
+  /// with items from more than one folder.
+  final String? folder;
+  final double folderWidth;
 
   /// Edits the name in its place.
   final Widget? editor;
@@ -238,7 +245,8 @@ class ExplorerFileItem extends StatelessWidget {
       s,
       Row(
         children: [
-          for (final MapEntry(key: column, value: width) in columns.entries)
+          for (final MapEntry(key: column, value: width)
+              in columns.entries) ...[
             Container(
               width: width,
               padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -263,6 +271,19 @@ class ExplorerFileItem extends StatelessWidget {
                       style: TextStyle(color: s.c.textMuted),
                     ),
             ),
+            if (folder case final folder? when column == ExplorerColumn.name)
+              Container(
+                width: folderWidth,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Text(
+                  folder,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: s.c.textMuted),
+                ),
+              ),
+          ],
         ],
       ),
     ),

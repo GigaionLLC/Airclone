@@ -811,6 +811,73 @@ void main() {
       expect(a.state.search.inSubfolders, isFalse);
     }, variant: _windows);
 
+    testWidgets(
+      'results of the subfolders look like files, with their folder',
+      (t) async {
+        final a = await _pump(t);
+        a.client.folders['Photos']!.add(_entry('Photos/one', dir: true));
+        a.pane.setFilter('one');
+        a.pane.setSearchScope(SearchScope.subfolders);
+        await t.pumpAndSettle();
+        expect(a.order, unorderedEquals(['one.txt', 'one']));
+        for (final title in ['Name', 'Folder', 'Type', 'Size']) {
+          expect(find.text(title), findsOneWidget);
+        }
+        expect(find.text('Photos'), findsNWidgets(2));
+        expect(find.byType(Checkbox), findsNothing);
+        // The search box has this choice already.
+        expect(find.byType(SegmentedButton<SearchScope>), findsNothing);
+        expect(t.getSize(a.item('one')).height, 32, reason: 'as in Details');
+
+        await a.click('one.txt');
+        expect(a.lit, {'one.txt'});
+        await a.click('one', button: kSecondaryButton);
+        expect(a.menus, ['item Photos/one']);
+        expect(a.lit, {'one'});
+        await a.doubleClick('one');
+        expect(a.state.path, 'Photos/one');
+        expect(a.state.search.inSubfolders, isFalse);
+      },
+      variant: _windows,
+    );
+
+    testWidgets('a search that is going on can be stopped and started again', (
+      t,
+    ) async {
+      final a = await _pump(t);
+      a.client.hold = Completer<void>();
+      a.pane.setFilter('one');
+      a.pane.setSearchScope(SearchScope.subfolders);
+      await t.pump(const Duration(milliseconds: 500));
+      expect(find.textContaining('every folder in it'), findsOneWidget);
+      await t.tap(find.text('Stop'));
+      await t.pump();
+      expect(find.text('The search was stopped.'), findsOneWidget);
+      a.client.hold!.complete();
+      a.client.hold = null;
+      await t.tap(find.text('Search again'));
+      await t.pumpAndSettle();
+      expect(a.order, ['one.txt']);
+    }, variant: _windows);
+
+    testWidgets('a folder the user stopped is not called a failure', (t) async {
+      final a = await _pump(t);
+      a.client.hold = Completer<void>();
+      unawaited(a.pane.navigateTo('Photos'));
+      await t.pump(const Duration(milliseconds: 500));
+      a.pane.stop();
+      await t.pump();
+      expect(find.text('Photos was not loaded'), findsOneWidget);
+      expect(find.text('You stopped it before it had loaded.'), findsOneWidget);
+      expect(find.textContaining('went wrong'), findsNothing);
+      expect(find.text('Details'), findsNothing);
+      a.client.hold!.complete();
+      a.client.hold = null;
+      await t.tap(find.text('Load it'));
+      await t.pumpAndSettle();
+      expect(find.text('one.txt'), findsOneWidget);
+    }, variant: _windows);
+
     testWidgets('a failed refresh keeps the rows; a failed listing says why', (
       t,
     ) async {

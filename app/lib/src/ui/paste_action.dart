@@ -283,6 +283,9 @@ class _Destination {
   final List<String> place;
   final Set<String> taken;
 
+  /// Those of [taken] that are known to be folders.
+  final folders = <String>{};
+
   /// Whether `A.txt` and `a.txt` are one file there. Asked at most once, and
   /// only when it matters.
   final Future<bool> Function() ignoresCase;
@@ -321,7 +324,11 @@ class _Destination {
         if (!w.context.mounted) return null;
         if (entries != null) {
           taken.addAll(entries.map((f) => f.name));
-          return _Destination._(place, taken, ignoresCase);
+          return _Destination._(place, taken, ignoresCase)
+            ..folders.addAll([
+              for (final f in entries)
+                if (f.isDir) f.name,
+            ]);
         }
       } catch (_) {
         // Fall through.
@@ -367,10 +374,17 @@ class _Destination {
     if (keepBoth) {
       choice = ConflictChoice.keepBoth;
     } else if (collisions.isNotEmpty) {
+      final folded = {for (final f in folders) f.toLowerCase()};
       choice = await showCopyConflictDialog(
         context,
         collisions: collisions,
         total: names.length,
+        folders: {
+          for (final n in collisions)
+            if (folders.contains(n) ||
+                byCase && folded.contains(n.toLowerCase()))
+              n,
+        },
       );
       if (!context.mounted) return const [];
     }

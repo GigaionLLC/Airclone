@@ -328,6 +328,20 @@ void main() {
       expect(find.text('1 transfer, 60%'), findsOneWidget);
     });
 
+    testWidgets('says why in plain words, and the rest on hover', (t) async {
+      const raw =
+          'open C:\\a.txt: The process cannot access the file because '
+          'it is being used by another process.';
+      await pump(t, [_job(0, status: JobStatus.failed, error: raw)]);
+      await open(t);
+      expect(find.text('Another program is using the file.'), findsOneWidget);
+      expect(
+        find.byTooltip('Another program is using the file.\n\n$raw'),
+        findsOneWidget,
+      );
+      expect(transferFailureText('something new'), isNull);
+    });
+
     testWidgets('it sits above its button and inside the window', (t) async {
       await pump(t, mixed);
       await open(t);

@@ -35,9 +35,12 @@ Future<({bool ran, int failed})> confirmAndDelete(
   // Taken now: the pane may be gone by the time a long delete ends.
   final ops = ref.read(fileOpsProvider);
   final messenger = ScaffoldMessenger.maybeOf(context);
-  final ok = await showDeleteConfirm(context, [
-    for (final t in targets) t.file,
-  ], sharedNames: sharingNames(targets, listing));
+  final ok = await showDeleteConfirm(
+    context,
+    [for (final t in targets) t.file],
+    place: deletePlace(remote, targets.map((t) => t.parentPath)),
+    sharedNames: sharingNames(targets, listing),
+  );
   if (!ok) return (ran: false, failed: 0);
   final failed = <String>[];
   Object? firstError;

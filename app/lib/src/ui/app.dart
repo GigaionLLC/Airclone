@@ -13,6 +13,7 @@ import '../state/android_native.dart';
 import '../state/app_layout.dart';
 import '../state/close_to_tray.dart';
 import '../state/desktop_window.dart';
+import '../state/device_form.dart';
 import '../state/diagnostics.dart';
 import '../state/engine_controller.dart';
 import '../state/host_platform.dart';
@@ -30,6 +31,7 @@ import '../state/window_backdrop.dart';
 import '../update/update_controller.dart';
 import 'close_to_tray_dialog.dart';
 import 'close_with_mounts_dialog.dart';
+import 'explorer/explorer_theme.dart';
 import 'home_screen.dart';
 import 'look_intro.dart';
 import 'quit_dialog.dart';
@@ -407,20 +409,33 @@ class _AircloneAppState extends ConsumerState<AircloneApp> {
     // it transparently — drop the scaffold/canvas fill so the OS material reads.
     final translucent =
         backdrop == WindowBackdrop.mica || backdrop == WindowBackdrop.acrylic;
-    ThemeData withBackdrop(ThemeData t) => translucent
-        ? t.copyWith(
-            scaffoldBackgroundColor: Colors.transparent,
-            canvasColor: Colors.transparent,
-          )
-        : t;
+    final layout = tryOn?.layout ?? ref.watch(chosenLayoutProvider);
+    final form = ref.watch(deviceFormProvider);
+    ThemeData themeOf(Brightness brightness) {
+      var t = AppTheme.build(skin, brightness);
+      // A television has sizes of its own for all of this.
+      if (layout == AppLayout.explorer && form != DeviceForm.tv) {
+        t = explorerTheme(
+          t,
+          touch: form == DeviceForm.phone || form == DeviceForm.tablet,
+        );
+      }
+      return translucent
+          ? t.copyWith(
+              scaffoldBackgroundColor: Colors.transparent,
+              canvasColor: Colors.transparent,
+            )
+          : t;
+    }
+
     return MaterialApp(
       title: 'Airclone',
       // The exit confirmation is raised from onExitRequested, which runs ABOVE
       // MaterialApp and so has no Navigator of its own to push a dialog onto.
       navigatorKey: _navigatorKey,
       debugShowCheckedModeBanner: false,
-      theme: withBackdrop(AppTheme.build(skin, Brightness.light)),
-      darkTheme: withBackdrop(AppTheme.build(skin, Brightness.dark)),
+      theme: themeOf(Brightness.light),
+      darkTheme: themeOf(Brightness.dark),
       themeMode: mode,
       // The television affordances go HERE, not around the home screen: builder
       // wraps the Navigator, so dialogs and every other pushed route inherit

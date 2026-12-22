@@ -1,6 +1,7 @@
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter/material.dart';
 
+import '../rclone/models/remote.dart';
 import 'dialog_body.dart';
 import 'theme/tokens.dart';
 
@@ -95,11 +96,29 @@ String sharedNameWarning(List<RcloneFile> shared) {
       "They can't be told apart, so those may be deleted instead.";
 }
 
-/// Asks the user to confirm deleting [files]. Resolves to `true` on confirm.
+/// Where the entries of a delete are, for people: "box:Inbox", or how many
+/// folders when they come from several.
+String deletePlace(Remote remote, Iterable<String> folders) {
+  final all = folders.toSet();
+  if (all.length > 1) return '${all.length} folders of ${remote.name}';
+  final path = all.isEmpty ? '' : all.single;
+  if (!remote.isLocal) return '${remote.name}:$path';
+  if (path.isEmpty) return remote.name;
+  final root = remote.fs;
+  return root.endsWith('/') || root.endsWith(r'\')
+      ? '$root$path'
+      : '$root/$path';
+}
+
+/// Asks the user to confirm deleting [files], which are in [place] (see
+/// [deletePlace]): two files in different folders can have the same name.
+/// Resolves to `true` on confirm. "Cancel" has the focus, so Enter is the safe
+/// answer.
 /// [sharedNames] are those of them that [sharedNameWarning] is about.
 Future<bool> showDeleteConfirm(
   BuildContext context,
   List<RcloneFile> files, {
+  required String place,
   required List<RcloneFile> sharedNames,
 }) async {
   final (:title, :warning) = deleteWarning(files);
@@ -125,6 +144,8 @@ Future<bool> showDeleteConfirm(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Text('In $place', style: TextStyle(color: c.text, fontSize: 13)),
+            const SizedBox(height: Space.x2),
             Text(warning, style: TextStyle(color: c.textMuted, fontSize: 13)),
             if (sharedNames.isNotEmpty) ...[
               const SizedBox(height: Space.x3),
@@ -143,6 +164,7 @@ Future<bool> showDeleteConfirm(
         ),
         actions: [
           TextButton(
+            autofocus: true,
             onPressed: () => Navigator.of(ctx).pop(false),
             child: Text('Cancel', style: TextStyle(color: c.textMuted)),
           ),

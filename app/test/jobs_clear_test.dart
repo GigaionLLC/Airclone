@@ -176,6 +176,21 @@ void main() {
       return c;
     }
 
+    testWidgets('large text in a narrow window cuts no button off', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(701, 561);
+      tester.view.devicePixelRatio = 1;
+      // The test font is about twice as wide as a real one.
+      tester.platformDispatcher.textScaleFactorTestValue = 1.2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpPanel(tester, _mixed());
+      final menu = find.byKey(const ValueKey('jobs-clear-menu'));
+      expect(tester.getRect(menu).right, lessThanOrEqualTo(701));
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('lists each clear with its count and clears by status', (
       tester,
     ) async {

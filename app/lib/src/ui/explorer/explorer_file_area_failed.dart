@@ -24,6 +24,7 @@ String explorerFailureReason(
 }) {
   final e = error.toLowerCase();
   bool says(List<String> phrases) => phrases.any(e.contains);
+  if (error == kListingStopped) return 'You stopped it before it had loaded.';
   if (says(const ["didn't find section in config file"])) {
     return '$remote is no longer set up in Airclone.';
   }
@@ -110,6 +111,7 @@ class _ExplorerFolderFailedState extends ConsumerState<ExplorerFolderFailed> {
     if (remote == null || error == null) return const SizedBox();
     final usesSignIn = ref.watch(remoteUsesSignInProvider(remote.type));
     final signIn = usesSignIn && looksLikeExpiredSignIn(error);
+    final stopped = error == kListingStopped;
     final name = st.path.isEmpty ? remote.name : st.path.split('/').last;
     void again() => ref.read(paneProvider(widget.pane).notifier).refresh();
     final shape = RoundedRectangleBorder(
@@ -136,7 +138,9 @@ class _ExplorerFolderFailedState extends ConsumerState<ExplorerFolderFailed> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
-                  remote.isLocal
+                  stopped
+                      ? FluentIcons.dismiss_circle_20_regular
+                      : remote.isLocal
                       ? FluentIcons.folder_prohibited_20_regular
                       : FluentIcons.cloud_dismiss_20_regular,
                   size: 40,
@@ -144,7 +148,7 @@ class _ExplorerFolderFailedState extends ConsumerState<ExplorerFolderFailed> {
                 ),
                 const SizedBox(height: Space.x3),
                 Text(
-                  'Cannot show $name',
+                  stopped ? '$name was not loaded' : 'Cannot show $name',
                   textAlign: TextAlign.center,
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
@@ -194,22 +198,25 @@ class _ExplorerFolderFailedState extends ConsumerState<ExplorerFolderFailed> {
                         textStyle: explorerButtonText(context),
                       ),
                       onPressed: again,
-                      child: const Text('Try again'),
+                      child: Text(stopped ? 'Load it' : 'Try again'),
                     ),
                   ],
                 ),
-                const SizedBox(height: Space.x2),
-                Disclosure(
-                  label: 'Details',
-                  expanded: _open,
-                  onToggle: () => setState(() => _open = !_open),
-                  children: [
-                    SelectableText(
-                      redactSensitive(error),
-                      style: TextStyle(fontSize: 12, color: s.c.textMuted),
-                    ),
-                  ],
-                ),
+                // Nothing went wrong, so there is nothing more to tell.
+                if (!stopped) ...[
+                  const SizedBox(height: Space.x2),
+                  Disclosure(
+                    label: 'Details',
+                    expanded: _open,
+                    onToggle: () => setState(() => _open = !_open),
+                    children: [
+                      SelectableText(
+                        redactSensitive(error),
+                        style: TextStyle(fontSize: 12, color: s.c.textMuted),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),

@@ -166,8 +166,15 @@ class _Header extends ConsumerWidget {
             ),
           ),
           const SizedBox(width: Space.x3),
-          Text(counts, style: TextStyle(color: colors.textMuted, fontSize: 12)),
-          const Spacer(),
+          // Large text in a narrow window: the counts give way, not the buttons.
+          Expanded(
+            child: Text(
+              counts,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: colors.textMuted, fontSize: 12),
+            ),
+          ),
           IconButton(
             tooltip: paused
                 ? 'Resume queue'

@@ -314,6 +314,7 @@ class _QuickLookState extends ConsumerState<_QuickLook> {
     final ok = await showDeleteConfirm(
       context,
       [file],
+      place: deletePlace(widget.remote, [widget.parentPath]),
       // [_files] shrinks with every delete in here; the pane's listing does not.
       sharedNames: sharingNames([
         (parentPath: widget.parentPath, file: file),

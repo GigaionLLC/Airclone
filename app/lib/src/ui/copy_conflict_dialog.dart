@@ -5,15 +5,18 @@ import 'dialog_body.dart';
 import 'theme/tokens.dart';
 
 /// Asks how to handle [collisions] of [total] pasted items that already exist
-/// at the destination. Returns the chosen [ConflictChoice] (or
+/// at the destination. Those of them in [folders] are folders there: they are
+/// not replaced as a whole but merged, and the words say so. Returns the chosen [ConflictChoice] (or
 /// [ConflictChoice.cancel] if dismissed).
 Future<ConflictChoice> showCopyConflictDialog(
   BuildContext context, {
   required List<String> collisions,
   required int total,
+  Set<String> folders = const {},
 }) async {
   final c = AircloneTheme.of(context);
   final n = collisions.length;
+  final merged = collisions.where(folders.contains).length;
   final choice = await showDialog<ConflictChoice>(
     context: context,
     builder: (_) => AlertDialog(
@@ -52,6 +55,17 @@ Future<ConflictChoice> showCopyConflictDialog(
                 ),
               ),
             ),
+            if (merged > 0) ...[
+              const SizedBox(height: Space.x3),
+              Text(
+                merged == n
+                    ? 'Merge puts both together: files with the same name are '
+                          'replaced, and everything else stays.'
+                    : 'Folders are merged: files in them with the same name '
+                          'are replaced, and everything else stays.',
+                style: TextStyle(color: c.text, fontSize: 13),
+              ),
+            ],
           ],
         ),
       ),
@@ -66,7 +80,14 @@ Future<ConflictChoice> showCopyConflictDialog(
         ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(ConflictChoice.overwrite),
-          child: Text('Replace', style: TextStyle(color: c.error)),
+          child: Text(
+            merged == 0
+                ? 'Replace'
+                : merged == n
+                ? 'Merge'
+                : 'Replace and merge',
+            style: TextStyle(color: c.error),
+          ),
         ),
         FilledButton(
           onPressed: () => Navigator.of(context).pop(ConflictChoice.keepBoth),

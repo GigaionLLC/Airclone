@@ -13,6 +13,17 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22] - Explorer layout: dialogs, wording, search results and the transfers list
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/explorer/` (new `explorer_{bandwidth,search_results,theme}.dart`; `explorer_{transfers,transfers_parts,status_bar,file_area,file_area_tile,file_area_failed}.dart`),
+`app/lib/src/ui/{app,bandwidth_control,copy_conflict_dialog,delete_action,file_op_dialogs,format,jobs_panel,look_intro,paste_action,quick_look}.dart`,
+their tests, `docs/guide/{transferring,browsing}.md`
+**Database/API Changes:** None
+**Summary:** The transfers list no longer stops updating under a resting pointer; subfolder results are file rows with a Folder column; every
+dialog has one look in the Explorer layout and messages float above its status bar. In both layouts the conflict question says "Merge" for a
+folder, and the delete question names the folder and focuses Cancel.
+
 ## [2026-12-22] - Keyboard, focus and selection in the Explorer layout, and no keys behind a dialog
 
 **Agent:** Claude Code (Claude Opus 5.6)

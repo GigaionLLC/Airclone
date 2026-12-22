@@ -9,10 +9,12 @@ import 'package:airclone/src/ui/explorer/explorer_form.dart';
 import 'package:airclone/src/ui/explorer/explorer_status_bar.dart';
 import 'package:airclone/src/ui/explorer/explorer_transfers.dart';
 import 'package:airclone/src/ui/explorer/explorer_transfers_parts.dart';
+import 'package:airclone/src/ui/format.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
 import 'package:airclone/src/ui/theme/tokens.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -207,7 +209,7 @@ void main() {
       '2 items selected',
       'at least 2.0 KB',
       '2 transfers, 45%',
-      '10M/s',
+      '10 MB/s',
     ]) {
       expect(find.text(text), findsOneWidget, reason: text);
     }
@@ -275,6 +277,38 @@ void main() {
     expect(find.text('5 items'), findsOneWidget);
     expect(find.text('1 item selected'), findsOneWidget);
     expect(find.byTooltip('Large icons'), findsNothing);
+  });
+
+  test('numbers and rates are written for people', () {
+    expect(groupedNumber(999), '999');
+    expect(groupedNumber(1234567), '1,234,567');
+    expect(rateLabel('1M'), '1 MB/s');
+    expect(rateLabel('512k'), '512 KB/s');
+    expect(rateLabel('1.5Mi'), '1.5 MB/s');
+    expect(rateLabel('10M:1M'), '10M:1M/s');
+    expect(
+      ExplorerStatusTexts.landing(items: 5000, selected: 1200).items,
+      '5,000 items',
+    );
+  });
+
+  testWidgets('the menu of the bandwidth limit leaves the bar in sight', (
+    t,
+  ) async {
+    await pump(t);
+    t.view.physicalSize = const Size(1100, 600);
+    await t.pumpAndSettle();
+    await t.tap(find.text('10 MB/s'));
+    await t.pumpAndSettle();
+    final bar = t.getRect(find.byType(ExplorerStatusBar));
+    final last = t.getRect(find.text('Schedule...'));
+    final first = t.getRect(find.text('Unlimited'));
+    expect(last.bottom, lessThan(bar.top));
+    // Six limits and the schedule, in rows as high as in every other menu.
+    expect(last.top - first.top, lessThan(6 * 36));
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    expect(find.text('Schedule...'), findsNothing);
   });
 
   testWidgets('has names for screen readers', (t) async {

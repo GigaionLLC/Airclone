@@ -13,6 +13,20 @@ String humanSize(int bytes) {
   return '${value.toStringAsFixed(value >= 10 ? 0 : 1)} ${units[i]}';
 }
 
+/// 5000 as "5,000".
+String groupedNumber(int n) =>
+    '$n'.replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => ',');
+
+/// An rclone rate for people: "1M" as "1 MB/s". One that is not a plain number
+/// and a unit stays as it is.
+String rateLabel(String rate) {
+  final m = RegExp(
+    r'^(\d+(?:\.\d+)?)([kmgt])(?:i?b?)?$',
+    caseSensitive: false,
+  ).firstMatch(rate.trim());
+  return m == null ? '$rate/s' : '${m[1]} ${m[2]!.toUpperCase()}B/s';
+}
+
 String relativeTime(DateTime? time) {
   if (time == null) return '';
   final diff = DateTime.now().difference(time);

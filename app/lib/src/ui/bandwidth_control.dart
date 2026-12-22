@@ -5,7 +5,11 @@ import '../state/bandwidth_controller.dart';
 import '../state/bw_schedule.dart';
 import '../state/bw_schedule_controller.dart';
 import 'dialog_body.dart';
+import 'format.dart';
 import 'theme/tokens.dart';
+
+/// The limits in the menus.
+const kBandwidthChoices = ['off', '1M', '5M', '10M', '50M', '100M'];
 
 const _presets = ['off', '256k', '512k', '1M', '5M', '10M', '50M', '100M'];
 
@@ -33,7 +37,7 @@ class BandwidthButton extends ConsumerWidget {
         }
       },
       itemBuilder: (_) => [
-        for (final p in ['off', '1M', '5M', '10M', '50M', '100M'])
+        for (final p in kBandwidthChoices)
           PopupMenuItem(
             value: p,
             child: Row(
@@ -44,7 +48,7 @@ class BandwidthButton extends ConsumerWidget {
                   color: bw.rate == p ? c.primary : c.textFaint,
                 ),
                 const SizedBox(width: Space.x2),
-                Text(p == 'off' ? 'Unlimited' : '$p/s'),
+                Text(p == 'off' ? 'Unlimited' : rateLabel(p)),
               ],
             ),
           ),
@@ -82,7 +86,7 @@ class BandwidthButton extends ConsumerWidget {
             ),
             const SizedBox(width: Space.x1),
             Text(
-              bw.isLimited ? '${bw.rate}/s' : '∞',
+              bw.isLimited ? rateLabel(bw.rate) : '∞',
               style: TextStyle(color: c.textMuted, fontSize: 12),
             ),
           ],
@@ -177,7 +181,9 @@ class _BwScheduleDialog extends ConsumerWidget {
                           for (final p in _presets)
                             DropdownMenuItem(
                               value: p,
-                              child: Text(p == 'off' ? 'Unlimited' : '$p/s'),
+                              child: Text(
+                                p == 'off' ? 'Unlimited' : rateLabel(p),
+                              ),
                             ),
                         ],
                         onChanged: (v) {

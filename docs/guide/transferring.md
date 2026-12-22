@@ -236,6 +236,7 @@ destination folder, Airclone stops and asks. The dialog is headed
 | `Cancel` | Nothing is transferred. Your selection is kept, so you can retry. |
 | `Skip these` | The colliding names are dropped; everything else transfers. |
 | `Replace` | The existing files are overwritten. |
+| `Merge` (in place of `Replace` when what exists is a folder) | Both folders are put together: files with the same name are overwritten, and everything else in the folder stays. With files and folders at once the button says `Replace and merge`. |
 | `Keep both` | The incoming files are renamed — `report.pdf` becomes `report (2).pdf`. |
 
 Files that are still on their way count too: a name that a waiting or running
@@ -335,8 +336,8 @@ stall your copies.
 ## Bandwidth limits
 
 The speed control sits in the **desktop** top bar — the icon showing `∞` or the
-current rate, tooltip `Bandwidth limit`. Its menu offers `Unlimited`, `1M/s`,
-`5M/s`, `10M/s`, `50M/s` and `100M/s`, plus `Schedule…`.
+current rate, tooltip `Bandwidth limit`. Its menu offers `Unlimited`, `1 MB/s`,
+`5 MB/s`, `10 MB/s`, `50 MB/s` and `100 MB/s`, plus `Schedule…`.
 
 The limit is global. It applies to everything the engine is doing, not to one
 transfer, and it takes effect immediately on transfers already running.

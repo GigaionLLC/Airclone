@@ -772,6 +772,41 @@ void main() {
     expect(tester.takeException(), isNull);
   }, variant: shellPlatform);
 
+  testWidgets('a tiny window with large text names what the button chooses', (
+    tester,
+  ) async {
+    const size = Size(360, 300);
+    await _pumpPage(tester, form: DeviceForm.desktop, size: size, textScale: 2);
+    final named = find.text('Selected: Airclone');
+    expect(tester.getRect(named).bottom, lessThan(size.height));
+    expect(tester.takeException(), isNull);
+    // With room for the cards it would only say it twice.
+    await _pumpPage(
+      tester,
+      form: DeviceForm.desktop,
+      size: const Size(1280, 720),
+      textScale: 1,
+    );
+    expect(named, findsNothing);
+  }, variant: shellPlatform);
+
+  testWidgets('closing it over the Explorer layout, with a screen reader', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await _start(
+      tester,
+      confirmed: true,
+      prefs: const {'layout_desktop': 'explorer'},
+    );
+    expect(_page, findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(_page, findsNothing);
+    expect(tester.takeException(), isNull);
+    handle.dispose();
+  }, variant: shellPlatform);
+
   // The test font is about twice as wide as a real one, so 1.0 here takes the
   // width of 200% on a screen, and 2.0 takes its height as well.
   for (final (form, size) in const [

@@ -8,10 +8,11 @@ import '../../state/bandwidth_controller.dart';
 import '../../state/browser_controller.dart';
 import '../../state/engine_controller.dart';
 import '../../state/explorer_view.dart';
-import '../bandwidth_control.dart';
+import '../format.dart';
 import '../op_failure.dart';
 import '../size_total.dart';
 import '../theme/tokens.dart';
+import 'explorer_bandwidth.dart';
 import 'explorer_form.dart';
 import 'explorer_style.dart';
 import 'explorer_transfers.dart';
@@ -39,7 +40,7 @@ class ExplorerStatusTexts {
   final String? sizeHint;
 
   static String _n(int n, String one, [String? many]) =>
-      n == 1 ? '1 $one' : '$n ${many ?? '${one}s'}';
+      n == 1 ? '1 $one' : '${groupedNumber(n)} ${many ?? '${one}s'}';
 
   /// For a page without files, such as This PC.
   factory ExplorerStatusTexts.landing({int? items, int selected = 0}) =>
@@ -100,7 +101,7 @@ class ExplorerStatusTexts {
     final all = _n(st.entries.length, 'item');
     final text = st.filter.trim().isEmpty
         ? all
-        : '${st.visibleEntries.length} of $all';
+        : '${groupedNumber(st.visibleEntries.length)} of $all';
     return (
       text,
       st.isStale
@@ -218,10 +219,12 @@ class ExplorerStatusBar extends ConsumerWidget {
     }
 
     const divider = _gap * 2 + 1;
-    // Icon, its gap and the padding of [BandwidthButton].
+    // Icon, its gap and the padding of [ExplorerBandwidthButton].
     final bandwidth = max(
       sizing.touch ? ExplorerSizing.touching : 0.0,
-      measure(limit.isLimited ? '${limit.rate}/s' : '∞') + 16 + Space.x1 * 5,
+      measure(limit.isLimited ? rateLabel(limit.rate) : '∞') +
+          16 +
+          Space.x1 * 5,
     );
 
     return Container(
@@ -319,11 +322,7 @@ class ExplorerStatusBar extends ConsumerWidget {
                 onShowAll: onShowAllTransfers,
               ),
               const SizedBox(width: Space.x1),
-              BandwidthButton(
-                least: sizing.touch
-                    ? const Size.square(ExplorerSizing.touching)
-                    : Size.zero,
-              ),
+              const ExplorerBandwidthButton(),
               if (view != null && has(ExplorerStatusPart.views)) ...[
                 const SizedBox(width: Space.x1),
                 for (final (to, icon, name) in const [
