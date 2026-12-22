@@ -23,9 +23,9 @@ final macKeys = LayoutKeys({
     const CommandKey(_K.keyY, primary: true, on: _apple),
   ],
   'view.grid': [const CommandKey(_K.digit1, primary: true)],
-  'view.list': [const CommandKey(_K.digit2, primary: true)],
+  'view.folders': [const CommandKey(_K.digit2, primary: true)],
   'view.columnView': [const CommandKey(_K.digit3, primary: true)],
-  'view.media': [const CommandKey(_K.digit4, primary: true)],
+  'view.gallery': [const CommandKey(_K.digit4, primary: true)],
   'up': [
     const CommandKey(_K.arrowUp, primary: true),
     const CommandKey(_K.arrowUp, alt: true, on: _other),
@@ -85,6 +85,8 @@ final macKeys = LayoutKeys({
     const CommandKey(_K.f5),
   ],
   'palette': [const CommandKey(_K.keyK, primary: true)],
+  'nextRegion': [const CommandKey(_K.f6)],
+  'previousRegion': [const CommandKey(_K.f6, shift: true)],
   'keyboardHelp': [const CommandKey(_K.f1)],
   'settings': [const CommandKey(_K.comma, primary: true)],
 }, hidesBrowserKeys: true);

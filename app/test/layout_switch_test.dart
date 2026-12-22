@@ -15,9 +15,11 @@ import 'package:airclone/src/state/pane_layout.dart';
 import 'package:airclone/src/state/shell_layout.dart';
 import 'package:airclone/src/state/window_tabs.dart';
 import 'package:airclone/src/ui/commands/app_commands.dart';
+import 'package:airclone/src/ui/commands/entry_target.dart';
 import 'package:airclone/src/ui/home_screen.dart' show HomeScreen;
 import 'package:airclone/src/ui/inspector_panel.dart';
 import 'package:airclone/src/ui/layouts/layout_spec.dart';
+import 'package:airclone/src/ui/mac/mac_shell.dart';
 import 'package:airclone/src/ui/shell/classic_shell.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
@@ -48,6 +50,11 @@ extension on Shell {
   }
 
   WindowTabsState get tabs => container.read(windowTabsProvider);
+
+  /// The names selected in the left pane, whatever its view.
+  Set<String> get picked => {
+    for (final g in selectionGroups(state(0))) ...g.names,
+  };
 }
 
 void main() {
@@ -59,7 +66,7 @@ void main() {
         await shell.use(from);
         final pane = shell.pane(0);
         await pane.navigateTo('Photos');
-        pane.toggleSelect('two.txt');
+        pane.selectOnly('two.txt');
         await t.pumpAndSettle();
         final entries = shell.state(0).entries;
         final id = shell.tabs.tabs.firstOrNull?.id;
@@ -68,7 +75,7 @@ void main() {
           await shell.use(layout);
           final s = shell.state(0);
           expect((s.remote, s.path), (kDrive, 'Photos'));
-          expect(s.selected, {'two.txt'});
+          expect(shell.picked, {'two.txt'});
           expect(s.entries, same(entries));
           expect(shell.tabs.enabled, layoutSpec(layout).windowTabs);
         }
@@ -100,7 +107,7 @@ void main() {
       for (final w in shell.tabs.tabs)
         (w.id, w.side, w.sides.map((s) => s.location).join(' | ')),
       shell.tabs.current,
-      shell.state(0).selected.join(),
+      shell.picked.join(),
     ];
     final before = seen();
     expect(before, hasLength(5));
@@ -146,7 +153,8 @@ void main() {
     testWidgets('${layout.name}: works, with its own keys', (t) async {
       final shell = await pumpShell(t, prefs: _on);
       await shell.use(layout);
-      expect(find.byType(ClassicShell), findsOneWidget);
+      final own = layout == AppLayout.mac ? MacShell : ClassicShell;
+      expect(find.byType(own), findsOneWidget);
       await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
       await t.sendKeyEvent(LogicalKeyboardKey.keyT);
       await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
@@ -158,7 +166,7 @@ void main() {
       await t.pumpAndSettle();
       expect(shell.state(0).remote, kDrive);
 
-      shell.pane(0).toggleSelect('alpha.txt');
+      shell.pane(0).selectOnly('alpha.txt');
       await t.pumpAndSettle();
       await t.sendKeyEvent(
         layout == AppLayout.mac

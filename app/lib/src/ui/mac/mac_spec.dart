@@ -3,23 +3,45 @@ library;
 
 import '../../state/app_layout.dart';
 import '../../state/device_form.dart';
+import '../layout_kit/text_size.dart';
 import '../layouts/layout_page.dart';
 import '../layouts/layout_session.dart';
 import '../layouts/layout_spec.dart';
+import '../settings_screen.dart' show TitleBarSettingsRow;
+import 'mac_info.dart';
 import 'mac_keys.dart';
+import 'mac_path_bar.dart';
+import 'mac_quick_look.dart';
+import 'mac_region.dart';
 import 'mac_shell.dart';
+import 'mac_style.dart';
 
 final macSpec = LayoutSpec(
   keys: macKeys,
   shell: () => const LayoutPage(child: MacShell()),
   forms: const {DeviceForm.desktop, DeviceForm.web},
   windowTabs: true,
-  parts: const {LayoutPart.iconView, LayoutPart.columnView},
+  parts: LayoutPart.values.toSet(),
+  settings: const [TitleBarSettingsRow()],
   enter: (ref, {required keepTabs}) =>
       ref.read(layoutSessionProvider(AppLayout.mac).notifier).enter(),
   leave: (ref, {required keepTabs}) => ref
       .read(layoutSessionProvider(AppLayout.mac).notifier)
       .leave(keepTabs: keepTabs),
+  titleBar: macTitleBar,
+  isSolid: true,
+  newestFirst: true,
+  showInfo: showMacInfo,
+  goToFolder: macGoToFolder,
+  quickLook: showMacQuickLook,
+  goToRegion: macGoToRegion,
   sidebarName: 'Sidebar',
+  sidebarWidth: MacSizes.sidebarWidth,
   favoritesName: 'Favorites',
+);
+
+/// As high and as colored as the toolbar.
+final macTitleBar = TitleBarLook(
+  height: (context) => scaledHeight(context, 52),
+  color: (context) => MacStyle.of(context).toolbar,
 );
