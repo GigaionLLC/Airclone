@@ -68,10 +68,6 @@ import 'size_total.dart';
 import 'theme/tokens.dart';
 import 'touch.dart';
 
-/// Whether the explorer shows a single wide pane (default, Spacedrive-like) or
-/// the dual-pane commander. Toggled from the top bar.
-final singlePaneProvider = StateProvider<bool>((ref) => true);
-
 /// Whether the left locations sidebar is visible.
 final sidebarVisibleProvider = StateProvider<bool>((ref) => true);
 
