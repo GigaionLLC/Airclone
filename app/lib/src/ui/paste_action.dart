@@ -110,7 +110,7 @@ Future<bool> transferNamesIntoFolder(
         final entries = await RcApi(client).operations.listOrNull(
           destRemote.listFs,
           destPath,
-          opt: Remote.listOpt,
+          opt: Remote.namesOpt,
         );
         if (!context.mounted) return false;
         if (entries != null) read = {for (final f in entries) f.name};

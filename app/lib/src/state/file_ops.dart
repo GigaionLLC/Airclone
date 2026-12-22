@@ -165,7 +165,7 @@ class FileOps {
     }
     final there = await RcApi(
       client,
-    ).operations.listOrNull(r.listFs, parent, opt: Remote.listOpt);
+    ).operations.listOrNull(r.listFs, parent, opt: Remote.namesOpt);
     if (there == null) {
       throw RcloneException(
         method,
@@ -597,15 +597,16 @@ class FileOps {
   /// `remote:path` filesystem spec; `bytes` may be negative when unknown, and
   /// leaves out the `sizeless` files, whose size the backend does not know.
   Future<(int count, int bytes, {int sizeless})> folderSize(String fs) async {
-    final client = _client;
-    if (client == null) return (0, 0, sizeless: 0);
+    final client = _clientFor('operations/size');
     final res = await RcApi(client).operations.size(fs);
     int n(Object? v) => v is num ? v.toInt() : 0;
     return (n(res['count']), n(res['bytes']), sizeless: n(res['sizeless']));
   }
 
   /// Streams [url] straight into [r] at [folderPath] (`operations/copyurl`),
-  /// deriving the filename from the URL — no local round-trip.
+  /// deriving the filename from the URL — no local round-trip. Throws when the
+  /// folder already has a file of that name: only rclone knows the name it
+  /// derives, so there is nothing to ask the user about beforehand.
   Future<void> copyUrl(Remote r, String folderPath, String url) async {
     final client = _clientFor('operations/copyurl');
     await RcApi(client).operations.copyUrl(
@@ -613,6 +614,7 @@ class FileOps {
       remote: folderPath,
       url: url,
       autoFilename: true,
+      noClobber: true,
     );
   }
 

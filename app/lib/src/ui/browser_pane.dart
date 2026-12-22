@@ -14,6 +14,7 @@ import '../state/archive_command.dart';
 import '../state/browser_controller.dart';
 import '../state/clipboard_controller.dart';
 import '../state/cloud_placeholder.dart';
+import '../state/diagnostics.dart' show redactSensitive;
 import '../state/engine_controller.dart';
 import '../state/host_platform.dart';
 import '../state/reconnect.dart';
@@ -407,7 +408,7 @@ class BrowserPane extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                state.error!,
+                redactSensitive(state.error!),
                 textAlign: TextAlign.center,
                 style: TextStyle(color: c.error, fontSize: 13),
               ),
@@ -683,6 +684,7 @@ class BrowserPane extends ConsumerWidget {
   Widget _staleBar(BuildContext context, WidgetRef ref, BrowserState state) {
     final c = AircloneTheme.of(context);
     final signInAgain = _signInAgain(context, ref, state);
+    final why = redactSensitive(state.error!);
     final message = Row(
       children: [
         Icon(Icons.sync_problem, size: 16, color: c.warning),
@@ -696,9 +698,9 @@ class BrowserPane extends ConsumerWidget {
                 style: TextStyle(color: c.text, fontSize: 12),
               ),
               Tooltip(
-                message: state.error!,
+                message: why,
                 child: Text(
-                  state.error!,
+                  why,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(color: c.textMuted, fontSize: 11),

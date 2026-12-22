@@ -22,6 +22,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 class _HeldClient implements RcloneClient {
   final asked = <({String path, Completer<Map<String, dynamic>> reply})>[];
 
+  /// The options of the last listing.
+  Object? lastOpt;
+
   Completer<Map<String, dynamic>> _open(String path) =>
       asked.lastWhere((a) => a.path == path && !a.reply.isCompleted).reply;
 
@@ -48,6 +51,7 @@ class _HeldClient implements RcloneClient {
     Map<String, dynamic>? params,
   ]) {
     if (method != 'operations/list') return Future.value(const {});
+    lastOpt = params?['opt'];
     final reply = Completer<Map<String, dynamic>>();
     asked.add((path: params?['remote'] as String? ?? '', reply: reply));
     return reply.future;
@@ -432,6 +436,8 @@ void main() {
       await tester.tap(find.text('Paste'));
       await tester.pumpAndSettle();
       expect(client.asked.length, before + 1);
+      // Only names are needed, and times cost a request per file on some.
+      expect(client.lastOpt, containsPair('noModTime', true));
       // It turned up while the pane could not see the folder.
       client.answer('', ['a.txt', 'new.txt']);
       await tester.pumpAndSettle();

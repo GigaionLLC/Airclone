@@ -1,6 +1,7 @@
 import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/engine_controller.dart';
+import 'package:airclone/src/ui/browser_pane.dart';
 import 'package:airclone/src/ui/dedupe_dialog.dart';
 import 'package:airclone/src/ui/folder_tools.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
@@ -14,6 +15,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Fails [failing] the way the engine does: quoting the request it made.
 class _Client implements RcloneClient {
   String failing = '';
+  bool folders = false;
 
   @override
   Future<Map<String, dynamic>> rpc(
@@ -32,7 +34,7 @@ class _Client implements RcloneClient {
           {
             'Name': n,
             'Path': n,
-            'IsDir': false,
+            'IsDir': folders,
             'Size': 1,
             'Hashes': {'md5': 'same'},
           },
@@ -112,6 +114,65 @@ void main() {
     expect(find.textContaining('hunter2'), findsNothing);
     expect(find.textContaining('abc123'), findsNothing);
   }
+
+  group('a folder that cannot be listed', () {
+    Future<BrowserController> pane(WidgetTester t, _Client client) async {
+      t.view
+        ..physicalSize = const Size(1400, 900)
+        ..devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final container = ProviderContainer(
+        overrides: [
+          engineControllerProvider.overrideWith(() => _FakeEngine(client)),
+        ],
+      );
+      addTearDown(container.dispose);
+      await t.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            home: const Scaffold(body: BrowserPane(index: 0)),
+          ),
+        ),
+      );
+      final ctrl = container.read(browserAProvider.notifier);
+      await ctrl.open(_remote);
+      await t.pumpAndSettle();
+      return ctrl;
+    }
+
+    testWidgets('at first', (t) async {
+      await pane(t, _Client()..failing = 'operations/list');
+      expectRedacted();
+    });
+
+    testWidgets('on a refresh', (t) async {
+      final client = _Client();
+      final ctrl = await pane(t, client);
+      client.failing = 'operations/list';
+      await ctrl.refresh();
+      await t.pumpAndSettle();
+      expect(find.text('a.txt'), findsOneWidget);
+      expectRedacted();
+      for (final tip in t.widgetList<Tooltip>(find.byType(Tooltip))) {
+        expect(tip.message ?? '', isNot(contains('hunter2')));
+      }
+    });
+
+    testWidgets('in the tree', (t) async {
+      final client = _Client()..folders = true;
+      final ctrl = await pane(t, client);
+      ctrl.setViewMode(ViewMode.tree);
+      client.failing = 'operations/list';
+      await ctrl.expandNode('a.txt');
+      await t.pumpAndSettle();
+      expectRedacted();
+      for (final tip in t.widgetList<Tooltip>(find.byType(Tooltip))) {
+        expect(tip.message ?? '', isNot(contains('hunter2')));
+      }
+    });
+  });
 
   testWidgets('emptying the trash', (t) async {
     await pump(t, _Client()..failing = 'operations/cleanup');

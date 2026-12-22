@@ -137,8 +137,11 @@ Future<bool> transferGroups(
     try {
       // listOrNull, not list: an answer with NO listing in it is not an empty
       // folder, and this set is what decides whether a file gets overwritten.
-      final entries = await RcApi(client).operations
-          .listOrNull(destRemote.listFs, destPath, opt: Remote.listOpt);
+      final entries = await RcApi(client).operations.listOrNull(
+        destRemote.listFs,
+        destPath,
+        opt: Remote.namesOpt,
+      );
       if (entries != null) read = {for (final f in entries) f.name};
     } catch (_) {
       // Fall through to the same fail-closed path as an empty answer.
@@ -508,8 +511,10 @@ Future<void> openInOtherPane(
 ) async {
   final other = index == 0 ? 1 : 0;
   final otherCtrl = ref.read(paneProvider(other).notifier);
-  await otherCtrl.open(remote, path: path);
+  // At once, not when the folder is in: by then the user may be back in this
+  // pane with a file selected, and Delete would act on the other one.
   ref.read(activePaneProvider.notifier).state = other;
+  await otherCtrl.open(remote, path: path);
 }
 
 Future<void> publicLinkFor(

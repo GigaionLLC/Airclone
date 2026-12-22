@@ -16,7 +16,6 @@ import 'package:airclone/src/state/clipboard_controller.dart';
 import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/jobs_controller.dart';
 import 'package:airclone/src/state/scheduler_controller.dart';
-import 'package:airclone/src/state/pane_layout.dart';
 import 'package:airclone/src/ui/browser_pane.dart';
 import 'package:airclone/src/ui/column_header.dart';
 import 'package:airclone/src/ui/engine_gate.dart';

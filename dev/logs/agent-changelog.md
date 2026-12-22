@@ -45,6 +45,17 @@ case goes through a temporary name where the remote treats both as one, and is u
 failure deletes nothing and names the folders that hold the files. Checked against rclone 1.75.1 on a Windows disk and crypt.
 
 ---
+## [2026-12-22] - Review of the merged layout branches
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** the merge of the last commit of `fix/delete-and-tab-loading`; `app/lib/src/state/file_ops.dart`,
+`app/lib/src/rclone/models/remote.dart`, `app/lib/src/ui/{browser_pane,tree_view,paste_action,sync_here_action}.dart`,
+`packages/airclone_rc/lib/src/rc_api.dart`, their tests (two new files), `docs/guide/browsing.md`, this changelog.
+**Database/API Changes:** `RcApi.operations.copyUrl` takes `noClobber`.
+**Summary:** The branch had been merged one commit short: clicking a file now makes its pane the active one, and tests can
+no longer reach the real Task Scheduler. Upload from URL never replaces a file; the name checks before a rename or a paste
+ask for names only (times cost a request per file on some backends); "Open in other pane" no longer takes the active pane
+back later; a folder's listing error is shown without credentials; a folder size or a sync count that failed says so.
 
 ## [2026-12-22] - Layout branches merged; no more ways to overwrite or delete the wrong file
 
