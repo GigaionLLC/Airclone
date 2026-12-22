@@ -43,6 +43,7 @@ import 'folder_tools.dart';
 import 'inspector_panel.dart';
 import 'media_gallery.dart';
 import 'native_drag.dart';
+import 'op_failure.dart';
 import 'open_external_action.dart';
 import 'pane_drag.dart';
 import 'pane_search_box.dart';
@@ -1834,6 +1835,9 @@ Future<void> _renameEntry(
   _EntryLoc loc,
 ) async {
   final f = loc.file;
+  // Taken now: another tab may be in front before the remote has answered.
+  final ctrl = ref.read(paneProvider(index).notifier);
+  final tab = ctrl.currentTab;
   final name = await showRenameDialog(
     context,
     f.name,
@@ -1842,9 +1846,14 @@ Future<void> _renameEntry(
         if (e.name != f.name) e.name,
     },
   );
-  if (name == null || name == f.name) return;
-  await ref.read(fileOpsProvider).rename(remote, loc.path, name);
-  await _reloadFolders(ref, index, [loc.parentPath]);
+  if (name == null || name == f.name || !context.mounted) return;
+  await runOrReport(
+    context,
+    "Couldn't rename ${f.name}",
+    () => ref.read(fileOpsProvider).rename(remote, loc.path, name),
+  );
+  // Also after a failure: what was in the way may not be on screen yet.
+  await ctrl.reloadFolders([loc.parentPath], tab: tab);
 }
 
 // ── selection-driven verbs (toolbar, keyboard) ───────────────────────────────

@@ -11,6 +11,7 @@ import 'package:airclone_rc/airclone_rc.dart';
 import '../rclone/models/remote.dart';
 import '../state/engine_controller.dart';
 import '../state/open_external.dart';
+import 'op_failure.dart';
 import 'open_external_action.dart';
 import 'popout_image_app.dart';
 import 'popout_image_args.dart';
@@ -256,15 +257,21 @@ class _QuickLookState extends ConsumerState<_QuickLook> {
       await ref.read(fileOpsProvider).rename(widget.remote, path, name);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
+      await showOpFailed(
         context,
-      ).showSnackBar(SnackBar(content: Text('Could not rename ${file.name}.')));
+        "Couldn't rename ${file.name}: ${failureReason(e)}",
+      );
       return;
     }
-    if (!mounted) return;
+    // Before the mounted check: the folder changed even if this was closed.
     widget.onChanged?.call();
+    if (!mounted) return;
+    // The user may have moved on while it ran, so the file to relabel is not
+    // necessarily the one on screen now.
+    final at = _files.indexWhere((f) => identical(f, file));
+    if (at < 0) return;
     setState(() {
-      _files[_i] = RcloneFile(
+      _files[at] = RcloneFile(
         name: name,
         path: widget.parentPath.isEmpty ? name : '${widget.parentPath}/$name',
         isDir: file.isDir,
@@ -311,7 +318,7 @@ class _QuickLookState extends ConsumerState<_QuickLook> {
           .deleteEntry(widget.remote, file, widget.parentPath);
     } catch (e) {
       if (!mounted) return;
-      await showDeleteFailed(context, deleteFailureText([file.name], 1, e));
+      await showOpFailed(context, deleteFailureText([file.name], 1, e));
       return;
     } finally {
       _deleting = false;

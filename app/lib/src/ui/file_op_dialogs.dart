@@ -134,7 +134,7 @@ Future<bool> showDeleteConfirm(
 
 /// Says [message] over a full-window overlay such as Quick Look, which would
 /// cover the page's own snack bar.
-Future<void> showDeleteFailed(BuildContext context, String message) =>
+Future<void> showOpFailed(BuildContext context, String message) =>
     showDialog<void>(
       context: context,
       builder: (ctx) {

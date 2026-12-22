@@ -3,10 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../rclone/models/remote.dart';
-import '../state/diagnostics.dart';
 import '../state/file_ops.dart';
 import '../state/tree_state.dart';
 import 'file_op_dialogs.dart';
+import 'op_failure.dart';
 import 'pane_drag.dart';
 
 /// One entry to delete and the folder it lives in.
@@ -81,12 +81,9 @@ List<DeleteItem> withoutNested(List<DeleteItem> items) {
   ];
 }
 
-/// What to say when [failed] of [total] entries could not be deleted. The
-/// engine's reason can quote a request URL, so it is redacted.
+/// What to say when [failed] of [total] entries could not be deleted.
 String deleteFailureText(List<String> failed, int total, Object error) {
-  final reason = redactSensitive(
-    error is RcloneException ? error.message : '$error',
-  );
+  final reason = failureReason(error);
   if (total == 1) return "Couldn't delete ${failed.single}: $reason";
   final names = failed.length <= 3
       ? failed.join(', ')

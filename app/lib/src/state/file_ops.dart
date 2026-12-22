@@ -123,16 +123,72 @@ class FileOps {
 
   /// Renames the entry at [path] within [r] to [newName], keeping it in place.
   ///
-  /// Maps to `operations/movefile` within a single remote (src/dst fs equal).
+  /// Maps to `operations/movefile` within a single remote (src/dst fs equal),
+  /// which overwrites whatever already has the new name without a word. So the
+  /// folder is listed first, and a name that is taken, or a folder that cannot
+  /// be listed, throws and renames nothing. A file that appears between the two
+  /// calls is still lost; rclone has no rename that refuses to overwrite.
   Future<void> rename(Remote r, String path, String newName) async {
-    final client = _client;
-    if (client == null) return;
+    const method = 'operations/movefile';
+    final client = _clientFor(method);
+    final parent = _parentOf(path);
+    final oldName = path.substring(path.lastIndexOf('/') + 1);
+    if (newName == oldName) return;
+    if (const {'', '.', '..'}.contains(newName) || newName.contains('/')) {
+      throw RcloneException(method, '"$newName" cannot be used as a name.');
+    }
+    final there = await RcApi(
+      client,
+    ).operations.listOrNull(r.listFs, parent, opt: Remote.listOpt);
+    if (there == null) {
+      throw RcloneException(
+        method,
+        'Could not check whether the name is free.',
+      );
+    }
+    final taken = await _takenBy(client, r, there, oldName, newName);
+    if (taken != null) {
+      throw RcloneException(
+        method,
+        'A file or folder named "$taken" already exists here.',
+      );
+    }
     await RcApi(client).operations.moveFile(
       srcFs: r.fs,
       srcRemote: path,
       dstFs: r.fs,
-      dstRemote: join(_parentOf(path), newName),
+      dstRemote: join(parent, newName),
     );
+  }
+
+  /// The name in [there] that a rename from [oldName] to [newName] would land
+  /// on, or null when it is free. The entry's own old name does not count, so
+  /// changing only the case of a name works.
+  Future<String?> _takenBy(
+    RcloneClient client,
+    Remote r,
+    List<RcloneFile> there,
+    String oldName,
+    String newName,
+  ) async {
+    String? otherCase;
+    for (final e in there) {
+      if (e.name == newName) return e.name;
+      if (e.name != oldName && e.name.toLowerCase() == newName.toLowerCase()) {
+        otherCase = e.name;
+      }
+    }
+    if (otherCase == null) return null;
+    // Two files on one backend, the same file on another. Without a clear
+    // answer it counts as the same.
+    try {
+      final info = await RcApi(client).operations.fsInfo(r.fs);
+      final features = info['Features'];
+      if (features is Map && features['CaseInsensitive'] == false) return null;
+    } catch (_) {
+      // Not known.
+    }
+    return otherCase;
   }
 
   /// Deletes [f] (located under [parentPath]) within [r].

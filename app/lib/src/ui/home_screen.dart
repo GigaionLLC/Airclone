@@ -52,6 +52,7 @@ import 'inspector_panel.dart';
 import 'jobs_dock.dart';
 import 'mobile_home.dart';
 import 'mount_panel.dart';
+import 'op_failure.dart';
 import 'overflow_name.dart';
 import 'pane_drag.dart';
 import 'pane_split.dart';
@@ -295,6 +296,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final sel = st.selectedEntries;
     if (sel.length != 1) return; // rename targets exactly one entry
     final f = sel.first;
+    final ctrl = ref.read(paneProvider(idx).notifier);
+    final tab = ctrl.currentTab;
     final name = await showRenameDialog(
       context,
       f.name,
@@ -303,9 +306,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           if (e.name != f.name) e.name,
       },
     );
-    if (name == null || name == f.name) return;
-    await ref.read(fileOpsProvider).rename(st.remote!, f.path, name);
-    await ref.read(paneProvider(idx).notifier).refresh();
+    if (name == null || name == f.name || !mounted) return;
+    await runOrReport(
+      context,
+      "Couldn't rename ${f.name}",
+      () => ref.read(fileOpsProvider).rename(st.remote!, f.path, name),
+    );
+    // Also after a failure: what was in the way may not be on screen yet.
+    await ctrl.refresh(tab: tab);
   }
 
   /// Ctrl+C / Ctrl+X: stage the active pane's selection on the shared clipboard.

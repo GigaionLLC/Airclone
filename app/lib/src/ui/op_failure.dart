@@ -1,0 +1,39 @@
+import 'package:airclone_rc/airclone_rc.dart';
+import 'package:flutter/material.dart';
+
+import '../state/diagnostics.dart';
+
+/// [error] as something to show a person. The engine's reason can quote a
+/// request URL with its credentials, so it is redacted.
+String failureReason(Object error) =>
+    redactSensitive(error is RcloneException ? error.message : '$error');
+
+/// Runs [action]. When it fails, says "[couldNot]: reason" on the page and
+/// returns false, so a caller cannot let a failure pass for success.
+Future<bool> runOrReport(
+  BuildContext context,
+  String couldNot,
+  Future<void> Function() action,
+) async {
+  // Taken now: the widget may be gone by the time a slow remote answers.
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  try {
+    await action();
+    return true;
+  } catch (e) {
+    if (messenger?.mounted ?? false) {
+      messenger!
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              '$couldNot: ${failureReason(e)}',
+              maxLines: 5,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        );
+    }
+    return false;
+  }
+}
