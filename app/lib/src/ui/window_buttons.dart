@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../state/title_bar.dart';
 import 'explorer/explorer_form.dart';
 import 'explorer/explorer_style.dart';
+import 'layout_kit/text_size.dart';
 
 /// What is open over the home screen, for [WindowButtons], which is above the
 /// Navigator and cannot ask it.
@@ -77,7 +78,7 @@ class WindowButtons extends ConsumerStatefulWidget {
 
   /// As high as the tabs, which this layout only has at mouse size here.
   static double height(BuildContext context) =>
-      explorerHeight(context, ExplorerSizing.mouse.tabStrip);
+      scaledHeight(context, ExplorerSizing.mouse.tabStrip);
 
   /// Black or white, whichever is easier to read on [behind]: an open dialog can
   /// make the bar of the light theme anything from gray to black.

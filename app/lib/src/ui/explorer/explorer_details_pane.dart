@@ -15,22 +15,24 @@ import '../browser_pane.dart' show buildThumbRequest;
 import '../commands/app_commands.dart';
 import '../commands/entry_target.dart';
 import '../commands/side_panes.dart';
+import '../layout_kit/facts.dart';
+import '../layout_kit/home_pick.dart';
+import '../layout_kit/places.dart';
+import '../layout_kit/storage.dart';
+import '../layout_kit/text_size.dart';
 import '../size_total.dart';
 import '../theme/tokens.dart';
 import '../thumbnail_image.dart';
 import 'explorer_command_icons.dart';
-import '../layout_kit/facts.dart';
 import 'explorer_file_area_details.dart' show explorerDate;
 import 'explorer_form.dart';
 import 'explorer_icons.dart';
 import 'explorer_menu_commands.dart';
 import 'explorer_nav_pane_label.dart';
-import '../layout_kit/places.dart';
 import 'explorer_nav_pane_row.dart' show explorerHoverTime, explorerIconOf;
 import 'explorer_nav_row_button.dart';
+import 'explorer_nav_row_path.dart';
 import 'explorer_style.dart';
-import 'explorer_this_pc.dart';
-import '../layout_kit/storage.dart';
 
 /// The width the user dragged the details pane to.
 final explorerDetailsWidthProvider = StateProvider<double>(
@@ -132,42 +134,45 @@ class _ExplorerDetailsPaneState extends ConsumerState<ExplorerDetailsPane> {
   bool _onlineOnly(Remote remote, EntryLoc e) =>
       !e.file.isDir && wouldHydrateOnRead(remote, e.path, entry: e.file);
 
-  ExplorerDetails? _details(CommandScope s, ExplorerPlace? picked) {
+  KitDetails? _details(CommandScope s, KitPlace? picked) {
     if (s.state.activeIsConsole) return null;
     final remote = s.remote;
     if (remote == null) {
       if (picked == null) {
-        return explorerPcDetails(
-          folders: ref.watch(explorerPinsProvider).length,
-          drives: ref.watch(explorerDrivesProvider).length,
-          remotes: ref.watch(explorerRemotesProvider).valueOrNull?.length,
+        return homeDetails(
+          kExplorerHome,
+          folders: ref.watch(pinnedPlacesProvider).length,
+          drives: ref.watch(drivePlacesProvider).length,
+          remotes: ref.watch(remotePlacesProvider).valueOrNull?.length,
         );
       }
-      return explorerPlaceDetails(
+      return placeDetails(
         picked,
-        about: ref.watch(explorerStorageProvider(picked.remote)),
+        home: kExplorerHome,
+        about: ref.watch(placeStorageProvider(picked.remote)),
       );
     }
     final entries = _picked(s);
     // The place this folder is the top of, for its icon.
-    ExplorerPlace? place;
+    KitPlace? place;
     if (entries.isEmpty && s.state.path.isEmpty) {
       place = [
-        ...ref.watch(explorerDrivesProvider),
-        ...?ref.watch(explorerRemotesProvider).valueOrNull,
-        ...ref.watch(explorerPinsProvider),
+        ...ref.watch(drivePlacesProvider),
+        ...?ref.watch(remotePlacesProvider).valueOrNull,
+        ...ref.watch(pinnedPlacesProvider),
       ].where((p) => p.remote == remote && p.path.isEmpty).firstOrNull;
     }
-    return explorerFolderDetails(
+    return folderDetails(
       s.state,
       entries,
+      home: kExplorerHome,
       place: place,
       date: (at) => explorerDate(context, at),
       onlineOnly: (e) => _onlineOnly(remote, e),
       about:
-          place?.kind == ExplorerPlaceKind.drive ||
-              place?.kind == ExplorerPlaceKind.remote
-          ? ref.watch(explorerStorageProvider(remote))
+          place?.kind == KitPlaceKind.drive ||
+              place?.kind == KitPlaceKind.remote
+          ? ref.watch(placeStorageProvider(remote))
           : null,
     );
   }
@@ -176,7 +181,7 @@ class _ExplorerDetailsPaneState extends ConsumerState<ExplorerDetailsPane> {
   Widget build(BuildContext context) {
     watchCommands(ref);
     final pane = ref.watch(activePaneProvider);
-    final picked = ref.watch(explorerPcPickedProvider(pane));
+    final picked = ref.watch(homePickedProvider(pane));
     final style = ExplorerStyle.of(context);
     final s = explorerScope(context, ref);
     final d = _details(s, picked);
@@ -236,7 +241,7 @@ class _ExplorerDetailsPaneState extends ConsumerState<ExplorerDetailsPane> {
     ),
   );
 
-  Widget _body(ExplorerStyle style, CommandScope s, ExplorerDetails d) {
+  Widget _body(ExplorerStyle style, CommandScope s, KitDetails d) {
     final heading = TextStyle(
       fontSize: 13,
       fontWeight: FontWeight.w600,
@@ -314,7 +319,7 @@ class _ExplorerDetailsPaneState extends ConsumerState<ExplorerDetailsPane> {
 
   // ---- The picture ----
 
-  Widget _art(ExplorerStyle style, CommandScope s, ExplorerDetails d) {
+  Widget _art(ExplorerStyle style, CommandScope s, KitDetails d) {
     if (d.place case final place?) return explorerIconOf(place, 96);
     final remote = s.remote;
     if (remote == null) {
@@ -385,7 +390,7 @@ class _ExplorerDetailsPaneState extends ConsumerState<ExplorerDetailsPane> {
           padding: const EdgeInsets.symmetric(horizontal: 10),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           visualDensity: VisualDensity.standard,
-          textStyle: explorerButtonText(context),
+          textStyle: barButtonText(context),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(Radii.sm),
           ),
@@ -409,7 +414,7 @@ class _ExplorerDetailsPaneState extends ConsumerState<ExplorerDetailsPane> {
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: LayoutBuilder(
         builder: (context, box) {
-          final scale = explorerTextScale(context);
+          final scale = textScaleOf(context);
           final labels = 88 * scale;
           final name = Text(
             label,
@@ -445,7 +450,7 @@ class _ExplorerDetailsPaneState extends ConsumerState<ExplorerDetailsPane> {
   static TextAlign _align(bool below) =>
       below ? TextAlign.start : TextAlign.end;
 
-  Widget _fact(ExplorerStyle s, ExplorerFact f) {
+  Widget _fact(ExplorerStyle s, KitFact f) {
     final text = TextStyle(fontSize: 12, color: s.c.text);
     return _row(
       s,
@@ -481,18 +486,18 @@ class _ExplorerDetailsPaneState extends ConsumerState<ExplorerDetailsPane> {
     if (m?.size case final size?) {
       return _fact(
         style,
-        ExplorerFact(
+        KitFact(
           'Size',
           size.label ?? 'Unknown',
           note: [
-            explorerCount(m!.files, 'file'),
+            countOf(m!.files, 'file'),
             if (size.unknownFiles > 0) ?size.missing,
           ].join('. '),
         ),
       );
     }
     if (m != null && !m.failed) {
-      return _fact(style, const ExplorerFact('Size', 'Adding up...'));
+      return _fact(style, const KitFact('Size', 'Adding up...'));
     }
     return _row(
       style,
@@ -512,7 +517,7 @@ class _ExplorerDetailsPaneState extends ConsumerState<ExplorerDetailsPane> {
               padding: const EdgeInsets.symmetric(horizontal: Space.x1),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               visualDensity: VisualDensity.standard,
-              textStyle: explorerButtonText(context),
+              textStyle: barButtonText(context),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(Radii.sm),
               ),
@@ -525,7 +530,7 @@ class _ExplorerDetailsPaneState extends ConsumerState<ExplorerDetailsPane> {
     );
   }
 
-  Widget _kind(ExplorerStyle s, ExplorerKindCount k) {
+  Widget _kind(ExplorerStyle s, KitKindCount k) {
     final text = TextStyle(fontSize: 12, color: s.c.text);
     return MergeSemantics(
       child: Padding(
@@ -535,7 +540,7 @@ class _ExplorerDetailsPaneState extends ConsumerState<ExplorerDetailsPane> {
             ExplorerFileIcon(file: k.sample, size: 16),
             const SizedBox(width: Space.x2),
             Expanded(child: Text(k.label, style: text)),
-            Text(explorerGrouped(k.count), style: text),
+            Text(groupDigits(k.count), style: text),
           ],
         ),
       ),

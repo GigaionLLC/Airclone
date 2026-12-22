@@ -7,11 +7,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
+import '../layout_kit/address.dart';
+import '../layout_kit/places.dart';
 import '../theme/tokens.dart';
 import 'explorer_form.dart';
 import 'explorer_nav_row_button.dart';
 import 'explorer_nav_row_crumbs.dart';
-import '../layout_kit/address.dart';
+import 'explorer_nav_row_path.dart';
 import 'explorer_style.dart';
 
 /// Where [pane] is, as crumbs to click or, once clicked beside them, as text to
@@ -115,11 +117,7 @@ class _ExplorerAddressBarState extends ConsumerState<ExplorerAddressBar> {
         typed == explorerAddress(widget.remote, widget.path);
     final (:remote, :path, :problem) = same
         ? (remote: widget.remote, path: widget.path, problem: null)
-        : readExplorerAddress(
-            typed,
-            current: widget.remote,
-            places: explorerPlaces(ref),
-          );
+        : readAddress(typed, current: widget.remote, places: allPlaces(ref));
     if (remote == null) {
       setState(() => _problem = problem);
       _focus.requestFocus();

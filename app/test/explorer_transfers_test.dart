@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/explorer_names.dart';
 import 'support/explorer_shot.dart';
 
 const _mb = 1024 * 1024;

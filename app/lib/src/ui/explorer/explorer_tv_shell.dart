@@ -10,13 +10,13 @@ import '../../state/browser_controller.dart';
 import '../../state/engine_controller.dart';
 import '../../state/shell_layout.dart';
 import '../commands/side_panes.dart';
+import '../layout_kit/back.dart';
+import '../layout_kit/places.dart';
 import '../settings_screen.dart';
 import '../theme/tokens.dart';
 import '../touch.dart' show textEditingHasFocus;
 import '../tv.dart' show tvOverscan;
-import '../layout_kit/back.dart';
 import 'explorer_details_pane.dart';
-import '../layout_kit/places.dart';
 import 'explorer_session.dart';
 import 'explorer_style.dart';
 import 'explorer_tv_commands.dart';
@@ -56,7 +56,7 @@ class _ExplorerTvShellState extends ConsumerState<ExplorerTvShell> {
 
   @override
   void dispose() {
-    if (_floats) ExplorerFloats.instance.remove(_toFiles);
+    if (_floats) KitFloats.instance.remove(_toFiles);
     _railScope.dispose();
     _page.dispose();
     _details.dispose();
@@ -67,7 +67,7 @@ class _ExplorerTvShellState extends ConsumerState<ExplorerTvShell> {
   void _float(bool on) {
     if (!mounted || on == _floats) return;
     _floats = on;
-    final floats = ExplorerFloats.instance;
+    final floats = KitFloats.instance;
     on ? floats.add(_toFiles) : floats.remove(_toFiles);
   }
 
@@ -81,9 +81,9 @@ class _ExplorerTvShellState extends ConsumerState<ExplorerTvShell> {
     _page.requestFocus();
   }
 
-  void _open(ExplorerPlace? place) {
+  void _open(KitPlace? place) {
     _show(ExplorerTvPage.files);
-    explorerOpen(ref, place);
+    openPlace(ref, place);
   }
 
   void _menu() => showExplorerTvMenu(

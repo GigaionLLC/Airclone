@@ -7,13 +7,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
 import '../commands/thumbnail_commands.dart' show refreshPane;
+import '../layout_kit/address.dart';
+import '../layout_kit/known_folders.dart';
+import '../layout_kit/text_size.dart';
 import '../theme/tokens.dart';
 import 'explorer_form.dart';
 import 'explorer_nav_row_address.dart';
 import 'explorer_nav_row_button.dart';
-import '../layout_kit/known_folders.dart';
 import 'explorer_nav_row_menu.dart';
-import '../layout_kit/address.dart';
+import 'explorer_nav_row_path.dart';
 import 'explorer_nav_row_search.dart';
 import 'explorer_style.dart';
 
@@ -62,7 +64,7 @@ class ExplorerNavRow extends ConsumerWidget {
     );
     ref.listen(provider, (was, now) {
       if (was == null || identical(was.entries, now.entries)) return;
-      ref.read(explorerFoldersProvider).remember(was);
+      ref.read(knownFoldersProvider).remember(was);
     });
 
     final remote = at.remote;
@@ -118,7 +120,7 @@ class ExplorerNavRow extends ConsumerWidget {
     ];
     final above = names.isEmpty
         ? kExplorerHome
-        : nameOf(remote, explorerPathAt(names, names.length - 2));
+        : nameOf(remote, pathAtCrumb(names, names.length - 2));
     final focus = ref.watch(paneFilterFocusProvider(index));
     return LayoutBuilder(
       builder: (context, box) => ListenableBuilder(
@@ -146,7 +148,7 @@ class ExplorerNavRow extends ConsumerWidget {
               // Grows with the window: about 260 at 1125, 490 at 1920.
               : (259 + (box.maxWidth - 1125) * .29).clamp(160.0, 520.0);
           return Container(
-            height: explorerHeight(context, sizing.navRow),
+            height: scaledHeight(context, sizing.navRow),
             color: ExplorerStyle.of(context).chrome,
             padding: const EdgeInsets.symmetric(horizontal: Space.x2),
             child: Row(

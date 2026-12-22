@@ -8,13 +8,15 @@ import '../../state/browser_controller.dart';
 import '../../state/diagnostics.dart' show redactSensitive;
 import '../../state/explorer_view.dart';
 import '../format.dart';
+import '../layout_kit/drag.dart';
+import '../layout_kit/text_size.dart';
+import '../layout_kit/touch.dart';
 import '../pane_drag.dart';
 import '../theme/tokens.dart';
 import 'explorer_file_area_details.dart';
-import '../layout_kit/drag.dart';
-import '../layout_kit/item_layout.dart';
+import 'explorer_file_area_drag.dart';
+import 'explorer_file_area_layout.dart';
 import 'explorer_file_area_tile.dart';
-import 'explorer_file_area_touch.dart';
 import 'explorer_form.dart';
 import 'explorer_style.dart';
 
@@ -72,7 +74,7 @@ class _ExplorerSearchResultsState extends State<ExplorerSearchResults> {
 
   void _down(SearchHit hit, PointerDownEvent e) {
     _pressed = null;
-    if (explorerTouches(e.kind) || e.buttons != kPrimaryButton) return;
+    if (touchesScreen(e.kind) || e.buttons != kPrimaryButton) return;
     _pressed = hit;
     final before = _click;
     if (before != null &&
@@ -204,7 +206,7 @@ class _ExplorerSearchResultsState extends State<ExplorerSearchResults> {
                     foregroundColor: s.c.text,
                     backgroundColor: s.field,
                     side: BorderSide(color: s.c.borderStrong),
-                    textStyle: explorerButtonText(context),
+                    textStyle: barButtonText(context),
                   ),
                   onPressed: onPressed,
                   child: Text(button),
@@ -266,7 +268,7 @@ class _ExplorerSearchResultsState extends State<ExplorerSearchResults> {
     final s = ExplorerStyle.of(context);
     return LayoutBuilder(
       builder: (context, box) {
-        final w = _fit(box.maxWidth, explorerTextScale(context));
+        final w = _fit(box.maxWidth, textScaleOf(context));
         final columns = {
           ExplorerColumn.name: w.name,
           ExplorerColumn.type: ?w.type,
@@ -289,12 +291,12 @@ class _ExplorerSearchResultsState extends State<ExplorerSearchResults> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Container(
-              height: explorerHeight(
+              height: scaledHeight(
                 context,
                 ExplorerSizing.of(context).columnTitles,
               ),
               padding: const EdgeInsets.symmetric(
-                horizontal: ExplorerItemLayout.detailsInset,
+                horizontal: explorerDetailsInset,
               ),
               decoration: BoxDecoration(
                 border: Border(bottom: BorderSide(color: s.c.border)),
@@ -311,9 +313,10 @@ class _ExplorerSearchResultsState extends State<ExplorerSearchResults> {
               ),
             ),
             Expanded(
-              child: ExplorerFilesDraggable(
+              child: KitFilesDraggable(
                 canStart: () => _pressed != null,
                 start: _drag,
+                picture: ExplorerDragPicture.new,
                 child: Scrollbar(
                   controller: widget.controller,
                   thumbVisibility: true,
@@ -324,9 +327,9 @@ class _ExplorerSearchResultsState extends State<ExplorerSearchResults> {
                     child: ListView.builder(
                       controller: widget.controller,
                       padding: const EdgeInsets.fromLTRB(
-                        ExplorerItemLayout.detailsInset,
+                        explorerDetailsInset,
                         ExplorerSearchResults.top,
-                        ExplorerItemLayout.detailsInset,
+                        explorerDetailsInset,
                         28,
                       ),
                       itemExtent: widget.rowHeight,
@@ -372,7 +375,7 @@ class _ExplorerSearchResultsState extends State<ExplorerSearchResults> {
           onSecondaryTapUp: (d) => widget.onMenu(hit, d.globalPosition),
           child: GestureDetector(
             excludeFromSemantics: true,
-            supportedDevices: explorerTouchDevices,
+            supportedDevices: touchDevices,
             onTap: () => selected ? widget.onOpen(hit) : widget.onSelect(hit),
             onLongPressStart: (d) => widget.onMenu(hit, d.globalPosition),
             child: ExplorerFileItem(

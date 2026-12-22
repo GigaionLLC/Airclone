@@ -9,9 +9,7 @@ import 'package:airclone/src/state/window_tabs.dart';
 import 'package:airclone/src/ui/explorer/explorer_compact_sheet.dart';
 import 'package:airclone/src/ui/explorer/explorer_compact_shell.dart';
 import 'package:airclone/src/ui/explorer/explorer_file_area.dart';
-import 'package:airclone/src/ui/layout_kit/rename_field.dart';
 import 'package:airclone/src/ui/explorer/explorer_medium_shell.dart';
-import 'package:airclone/src/ui/layout_kit/menu_panel.dart';
 import 'package:airclone/src/ui/explorer/explorer_shell.dart';
 import 'package:airclone/src/ui/explorer/explorer_wide_shell.dart';
 import 'package:airclone/src/ui/theme/tokens.dart';
@@ -20,6 +18,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/explorer_names.dart';
 import 'support/shell_harness.dart';
 
 final _files = find.byType(ExplorerFileArea);

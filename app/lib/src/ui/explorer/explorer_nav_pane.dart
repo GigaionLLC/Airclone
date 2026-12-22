@@ -9,9 +9,10 @@ import '../../state/browser_controller.dart';
 import '../../state/engine_controller.dart';
 import '../../state/remotes_provider.dart';
 import '../add_remote_dialog.dart';
+import '../layout_kit/places.dart';
+import '../layout_kit/text_size.dart';
 import '../theme/tokens.dart';
 import 'explorer_form.dart';
-import '../layout_kit/places.dart';
 import 'explorer_nav_pane_row.dart';
 import 'explorer_nav_pane_tree.dart';
 import 'explorer_style.dart';
@@ -34,13 +35,13 @@ class ExplorerNavPane extends ConsumerWidget {
   });
 
   /// Right-click on a place, or the menu key.
-  final ExplorerPlaceMenu? onMenu;
+  final KitPlaceMenu? onMenu;
 
   /// Null shows the app's own dialog.
   final VoidCallback? onAddRemote;
 
   /// Null does what the label under the pointer says.
-  final ExplorerPlaceDrop? onDrop;
+  final KitPlaceDrop? onDrop;
 
   /// Something was opened from here, which closes a drawer.
   final VoidCallback? onOpened;
@@ -62,7 +63,7 @@ class ExplorerNavPane extends ConsumerWidget {
     final chosen = ref.watch(explorerNavWidthProvider);
     // Until it is dragged, large text gets a little more room.
     final more = chosen == defaultWidth
-        ? 60 * (min(explorerTextScale(context), 2) - 1)
+        ? 60 * (min(textScaleOf(context), 2) - 1)
         : 0;
     final width = (chosen + more)
         .clamp(minWidth, max(minWidth, min(maxWidth, room)))
@@ -99,9 +100,9 @@ class ExplorerNavPane extends ConsumerWidget {
 class _NavList extends ConsumerStatefulWidget {
   const _NavList({this.onMenu, this.onAddRemote, this.onDrop, this.onOpened});
   final VoidCallback? onOpened;
-  final ExplorerPlaceMenu? onMenu;
+  final KitPlaceMenu? onMenu;
   final VoidCallback? onAddRemote;
-  final ExplorerPlaceDrop? onDrop;
+  final KitPlaceDrop? onDrop;
 
   @override
   ConsumerState<_NavList> createState() => _NavListState();
@@ -154,7 +155,7 @@ class _NavListState extends ConsumerState<_NavList> {
   /// What a click on [item] does, or null when that is nothing now.
   VoidCallback? _action(ExplorerNavItem item) => switch (item.kind) {
     ExplorerNavKind.thisPc || ExplorerNavKind.place => () {
-      explorerOpen(ref, item.place);
+      openPlace(ref, item.place);
       widget.onOpened?.call();
     },
     // Cloud has no page of its own, so its row only folds.
@@ -172,7 +173,7 @@ class _NavListState extends ConsumerState<_NavList> {
   void _openInTab(ExplorerNavItem item) {
     if (item.kind == ExplorerNavKind.thisPc ||
         item.kind == ExplorerNavKind.place) {
-      explorerOpenInTab(ref, item.place);
+      openPlaceInTab(ref, item.place);
       widget.onOpened?.call();
     }
   }
@@ -335,7 +336,7 @@ class _NavListState extends ConsumerState<_NavList> {
 
   @override
   Widget build(BuildContext context) {
-    _rowHeight = explorerHeight(context, ExplorerSizing.of(context).row);
+    _rowHeight = scaledHeight(context, ExplorerSizing.of(context).row);
     final (remote, path, console) = ref.watch(
       paneProvider(
         ref.watch(activePaneProvider),
@@ -343,9 +344,9 @@ class _NavListState extends ConsumerState<_NavList> {
     );
     _items = explorerNavItems(
       tree: ref.watch(explorerNavTreeProvider),
-      pins: ref.watch(explorerPinsProvider),
-      drives: ref.watch(explorerDrivesProvider),
-      remotes: ref.watch(explorerRemotesProvider),
+      pins: ref.watch(pinnedPlacesProvider),
+      drives: ref.watch(drivePlacesProvider),
+      remotes: ref.watch(remotePlacesProvider),
     );
     _actions = {for (final i in _items) i.id: _action(i)};
     _current = explorerNavCurrent(_items, remote, path);

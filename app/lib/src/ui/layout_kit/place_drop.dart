@@ -16,33 +16,36 @@ import '../theme/tokens.dart';
 import 'drag.dart';
 import 'drag_keys.dart';
 import 'places.dart';
-import '../explorer/explorer_nav_pane_tree.dart';
 
 bool _movesItself(WidgetRef ref, Remote remote) =>
     ref.read(remoteFeaturesProvider(remote.fs)).valueOrNull?['Move'] == true;
 
+/// Told that files are about to come into or leave [path] on [remote].
+typedef KitChangesComing =
+    void Function(WidgetRef ref, Remote remote, String path);
+
 /// Copies or moves dropped files into [to], asking first when a name is taken.
-/// Without [move] it goes by the rule of the file area ([explorerDropMoves]).
-Future<void> explorerDrop(
+/// Without [move] it goes by the rule of the file area ([dropMoves]).
+Future<void> dropOnPlace(
   BuildContext context,
   WidgetRef ref,
   PaneDragData files,
-  ExplorerPlace to, {
+  KitPlace to, {
   bool? move,
+  KitChangesComing? changesComing,
 }) async {
-  if (!explorerCanDrop(files, to)) return;
+  if (!canDropOn(files, to)) return;
   final moves =
       move ??
-      explorerDropMoves(
+      dropMoves(
         files,
         to.remote,
         movesItself: files.remote == to.remote && _movesItself(ref, to.remote),
         keys: dragModifiers(),
       );
   // Said first, because a small file can be there before this returns.
-  final tree = ref.read(explorerNavTreeProvider.notifier)
-    ..changesComing(to.remote, to.path);
-  if (moves) tree.changesComing(files.remote, files.parentPath);
+  changesComing?.call(ref, to.remote, to.path);
+  if (moves) changesComing?.call(ref, files.remote, files.parentPath);
   await transferNamesIntoFolder(
     context,
     ref,
@@ -55,45 +58,54 @@ Future<void> explorerDrop(
   );
 }
 
-/// Takes files dropped on something that stands for a folder: a row of the
-/// navigation pane, a tile on This PC, a tab. It says what a drop would do, by
+/// Takes files dropped on something that stands for a folder: a row of the side
+/// bar, an item on the start page, a tab. It says what a drop would do, by
 /// the same rule and with the same label as the file area.
-class ExplorerPlaceDropArea extends ConsumerStatefulWidget {
-  const ExplorerPlaceDropArea({
+class KitPlaceDropArea extends ConsumerStatefulWidget {
+  const KitPlaceDropArea({
     super.key,
     required this.place,
     this.onDrop,
     this.onHold,
     this.borderRadius,
+    this.highlight,
+    this.changesComing,
+    required this.label,
     required this.child,
   });
 
   /// Null: nothing can be dropped here now.
-  final ExplorerPlace? place;
+  final KitPlace? place;
 
   /// Null does what the label says.
-  final ExplorerPlaceDrop? onDrop;
+  final KitPlaceDrop? onDrop;
 
   /// Files have been held here for [holdTime].
   final VoidCallback? onHold;
   final BorderRadius? borderRadius;
+
+  /// Around this while a drop would do something; null is the accent of the app.
+  final Color? highlight;
+  final KitChangesComing? changesComing;
+
+  /// What floats at the pointer; see [KitDropLabel].
+  final Widget Function(KitDropTarget target) label;
   final Widget child;
 
   static const holdTime = Duration(milliseconds: 600);
 
   @override
-  ConsumerState<ExplorerPlaceDropArea> createState() =>
-      ExplorerPlaceDropAreaState();
+  ConsumerState<KitPlaceDropArea> createState() => KitPlaceDropAreaState();
 }
 
-class ExplorerPlaceDropAreaState extends ConsumerState<ExplorerPlaceDropArea> {
+class KitPlaceDropAreaState extends ConsumerState<KitPlaceDropArea> {
   final _label = OverlayPortalController();
   Timer? _hold;
-  ExplorerDropTarget? _target;
+  KitDropTarget? _target;
   Offset _at = Offset.zero;
 
   /// The last answer before the pointer left, which is what a drop goes by.
-  ({ExplorerDropTarget? target})? _last;
+  ({KitDropTarget? target})? _last;
 
   @override
   void dispose() {
@@ -106,14 +118,14 @@ class ExplorerPlaceDropAreaState extends ConsumerState<ExplorerPlaceDropArea> {
   @visibleForTesting
   void over(PaneDragData? files, Offset at) {
     if (widget.onHold != null) {
-      _hold ??= Timer(ExplorerPlaceDropArea.holdTime, () {
+      _hold ??= Timer(KitPlaceDropArea.holdTime, () {
         if (mounted) widget.onHold?.call();
       });
     }
     final place = widget.place;
     final target = place == null
         ? null
-        : explorerDropTarget(
+        : dropTargetFor(
             files,
             place,
             movesItself: () => _movesItself(ref, place.remote),
@@ -144,18 +156,23 @@ class ExplorerPlaceDropAreaState extends ConsumerState<ExplorerPlaceDropArea> {
     final move = last?.target?.moves;
     if (widget.onDrop case final drop?) return drop(files, place, move: move);
     final w = windowOf(context, ref);
-    explorerDrop(w.context, w.ref, files, place, move: move);
+    dropOnPlace(
+      w.context,
+      w.ref,
+      files,
+      place,
+      move: move,
+      changesComing: widget.changesComing,
+    );
   }
 
   /// Files from another app, which are always copied.
   Future<void> _upload(
-    Future<void> Function(WindowScope w, ExplorerPlace to) send,
+    Future<void> Function(WindowScope w, KitPlace to) send,
   ) async {
     final place = widget.place;
     if (place == null) return;
-    ref
-        .read(explorerNavTreeProvider.notifier)
-        .changesComing(place.remote, place.path);
+    widget.changesComing?.call(ref, place.remote, place.path);
     await send(windowOf(context, ref), place);
   }
 
@@ -183,9 +200,9 @@ class ExplorerPlaceDropAreaState extends ConsumerState<ExplorerPlaceDropArea> {
             ),
       highlightColor: _target == null
           ? Colors.transparent
-          : AircloneTheme.of(context).primary,
+          : widget.highlight ?? AircloneTheme.of(context).primary,
       borderRadius: widget.borderRadius,
-      child: ExplorerDragWatch(
+      child: KitDragWatch(
         onOver: (files, _, at) => over(files, at),
         onLeft: _left,
         child: OverlayPortal(
@@ -198,8 +215,8 @@ class ExplorerPlaceDropAreaState extends ConsumerState<ExplorerPlaceDropArea> {
             return Positioned.fill(
               child: IgnorePointer(
                 child: CustomSingleChildLayout(
-                  delegate: ExplorerNearPointer(window.globalToLocal(_at)),
-                  child: ExplorerDropLabel(target),
+                  delegate: KitNearPointer(window.globalToLocal(_at)),
+                  child: widget.label(target),
                 ),
               ),
             );

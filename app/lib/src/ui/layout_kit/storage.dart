@@ -6,12 +6,12 @@ import '../../rclone/models/remote.dart';
 import '../../state/engine_controller.dart';
 import '../../state/remote_about.dart';
 
-/// How full [Remote] is, for its tile on This PC. Null when it does not say.
+/// How full [Remote] is, for the start page and the side bar. Null when it does not say.
 ///
-/// Asked only while a tile shows it, two remotes at a time, and once: the
-/// answer stays in [remoteAboutProvider] for as long as the app runs. A tile
-/// that scrolls away before its turn gives the turn up.
-final explorerStorageProvider = FutureProvider.autoDispose
+/// Asked only while something shows it, two remotes at a time, and once: the
+/// answer stays in [remoteAboutProvider] for as long as the app runs. What
+/// scrolls away before its turn gives the turn up.
+final placeStorageProvider = FutureProvider.autoDispose
     .family<RemoteAbout?, Remote>((ref, remote) async {
       final ready = ref.watch(
         engineControllerProvider.select((e) => e.isReady),
@@ -27,13 +27,11 @@ final explorerStorageProvider = FutureProvider.autoDispose
     });
 
 /// Disks have turns of their own, so they never wait for a slow remote.
-final _turnsProvider = Provider.family<ExplorerTurns, bool>(
-  (_, _) => ExplorerTurns(2),
-);
+final _turnsProvider = Provider.family<KitTurns, bool>((_, _) => KitTurns(2));
 
 /// Lets [atOnce] questions be out at the same time; the rest wait in line.
-class ExplorerTurns {
-  ExplorerTurns(this.atOnce, {this.patience = const Duration(seconds: 60)});
+class KitTurns {
+  KitTurns(this.atOnce, {this.patience = const Duration(seconds: 60)});
   final int atOnce;
 
   /// After this long an unanswered question no longer holds up the others. Its

@@ -230,7 +230,7 @@ class _ExplorerShellState extends ConsumerState<ExplorerShell> {
     final content = ExplorerContent(key: _content);
     return ExplorerFormScope(
       fit: fit,
-      child: ExplorerBack(
+      child: KitBack(
         child: FocusScope(
           node: _window,
           autofocus: true,

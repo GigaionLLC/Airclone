@@ -2,76 +2,73 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
-import '../../state/explorer_view.dart';
 import '../fixed_pitch_grid.dart';
 
-/// Where every item sits in the scrolled area of one of the flat views. Hit
+/// Where every item sits in the scrolled area of a view of files. Hit
 /// testing, the selection box, the arrow keys and scrolling to an item all use
 /// this, so items need not be built to be found.
 ///
 /// Items come in lines along the scroll direction, [lanes] to a line. A line is
-/// a row, or in List, which scrolls [sideways], a column.
+/// a row, or in a view that scrolls [sideways], a column.
 @immutable
-class ExplorerItemLayout {
-  const ExplorerItemLayout._(this.grid, this.inset, {this.sideways = false});
+class KitItemLayout {
+  const KitItemLayout._(this.grid, this.inset, {this.sideways = false});
 
-  /// One row per item, [width] wide with the blank edges.
-  factory ExplorerItemLayout.details(double width, double rowHeight) =>
-      ExplorerItemLayout._(
-        FixedPitchGridDelegate(
-          columnPitch: math.max(1, width - 2 * detailsInset),
-          rowPitch: rowHeight,
-        ).geometryFor(math.max(1, width - 2 * detailsInset)),
-        const Offset(detailsInset, 4),
-      );
-
-  /// [denseRow] is how high a row of names is. With [fill] the columns share the
-  /// whole width, where the blank space beside them would be much of it. With
-  /// [corners] there is room for a button beside the smaller icons.
-  factory ExplorerItemLayout.of(
-    ExplorerView view,
-    Size pane, {
-    double denseRow = 26,
-    bool fill = false,
-    bool corners = false,
+  /// One row per item, in a view [width] wide with [inset] blank around the rows.
+  factory KitItemLayout.rows(
+    double width,
+    double rowHeight, {
+    Offset inset = Offset.zero,
   }) {
-    // Column pitch, row pitch, and the gaps inside them.
-    final (double w, double h, double gapW, double gapH) = switch (view) {
-      ExplorerView.extraLarge => (291, 291, 24, 2),
-      ExplorerView.large => (109, 131, 8, 2),
-      ExplorerView.medium => (corners ? 125 : 75, 83, 5, 2),
-      ExplorerView.small => (310, denseRow, 4, 0),
-      ExplorerView.tiles => (254, 75, 4, 4),
-      _ => (230, denseRow, 4, 0),
-    };
-    const inset = 10.0;
-    if (view != ExplorerView.list) {
-      final room = math.max(1.0, pane.width - 2 * inset);
-      return ExplorerItemLayout._(
-        FixedPitchGridDelegate(
-          columnPitch: fill ? room / math.max(1, room ~/ w) : w,
-          rowPitch: h,
-          columnGap: gapW,
-          rowGap: gapH,
-        ).geometryFor(room),
-        const Offset(inset, inset),
-      );
-    }
-    // The same grid lying on its side.
-    return ExplorerItemLayout._(
+    final room = math.max(1.0, width - 2 * inset.dx);
+    return KitItemLayout._(
       FixedPitchGridDelegate(
-        columnPitch: h,
-        rowPitch: w,
-        columnGap: gapH,
-        rowGap: gapW,
-      ).geometryFor(math.max(1, pane.height - 2 * inset)),
-      const Offset(inset, inset),
-      sideways: true,
+        columnPitch: room,
+        rowPitch: rowHeight,
+      ).geometryFor(room),
+      inset,
     );
   }
 
-  /// Blank space beside the details rows.
-  static const double detailsInset = 12;
+  /// Cells side by side. [cell] is the distance from one to the next, of which
+  /// [gap] stays blank between them. With [fill] the columns share the whole
+  /// width of the [pane], where the blank space beside them would be much of it.
+  ///
+  /// [sideways]: from top to bottom, and then the next column.
+  factory KitItemLayout.cells(
+    Size pane,
+    Size cell, {
+    Size gap = Size.zero,
+    double inset = 10,
+    bool fill = false,
+    bool sideways = false,
+  }) {
+    final room = math.max(
+      1.0,
+      (sideways ? pane.height : pane.width) - 2 * inset,
+    );
+    final delegate = sideways
+        // The same grid lying on its side.
+        ? FixedPitchGridDelegate(
+            columnPitch: cell.height,
+            rowPitch: cell.width,
+            columnGap: gap.height,
+            rowGap: gap.width,
+          )
+        : FixedPitchGridDelegate(
+            columnPitch: fill
+                ? room / math.max(1, room ~/ cell.width)
+                : cell.width,
+            rowPitch: cell.height,
+            columnGap: gap.width,
+            rowGap: gap.height,
+          );
+    return KitItemLayout._(
+      delegate.geometryFor(room),
+      Offset(inset, inset),
+      sideways: sideways,
+    );
+  }
 
   final FixedPitchGridGeometry grid;
 
@@ -112,6 +109,6 @@ class ExplorerItemLayout {
       math.max(0, ((scroll - lead) / stride + .5).floor()) * lanes;
 
   /// Whether items sit in other lines than in [o].
-  bool sameLinesAs(ExplorerItemLayout o) =>
+  bool sameLinesAs(KitItemLayout o) =>
       sideways == o.sideways && lanes == o.lanes && stride == o.stride;
 }

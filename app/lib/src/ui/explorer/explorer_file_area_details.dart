@@ -7,7 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/file_type_label.dart';
-import '../layout_kit/item_layout.dart';
+import '../layout_kit/text_size.dart';
+import 'explorer_file_area_layout.dart';
 import 'explorer_form.dart';
 import 'explorer_style.dart';
 
@@ -90,7 +91,7 @@ double explorerTextWidth(BuildContext context, String text) {
 
 /// Where the text of a name ends, from the left edge of the rows.
 double explorerNameEnd(BuildContext context, String name, double column) =>
-    ExplorerItemLayout.detailsInset +
+    explorerDetailsInset +
     math.min(
       column,
       _pad + _icon + _iconGap + explorerTextWidth(context, name) + 6,
@@ -156,12 +157,12 @@ class ExplorerColumns {
   }
 
   static double roomIn(double width) =>
-      math.max(0, width - 2 * ExplorerItemLayout.detailsInset);
+      math.max(0, width - 2 * explorerDetailsInset);
 
   /// How wide the rows are, blank edges included, in a pane [width] wide.
   double rowsWidth(double width) => math.max(
     width,
-    _sum(fit(roomIn(width)).values) + 2 * ExplorerItemLayout.detailsInset,
+    _sum(fit(roomIn(width)).values) + 2 * explorerDetailsInset,
   );
 }
 
@@ -324,9 +325,9 @@ class _ExplorerDetailsHeaderState extends State<ExplorerDetailsHeader> {
   Widget build(BuildContext context) {
     final s = ExplorerStyle.of(context);
     final shown = widget.columns.fit(_room);
-    var at = ExplorerItemLayout.detailsInset;
+    var at = explorerDetailsInset;
     return Container(
-      height: explorerHeight(context, ExplorerSizing.of(context).columnTitles),
+      height: scaledHeight(context, ExplorerSizing.of(context).columnTitles),
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: s.c.border)),
       ),
@@ -340,7 +341,7 @@ class _ExplorerDetailsHeaderState extends State<ExplorerDetailsHeader> {
             child: Stack(
               children: [
                 Positioned.fill(
-                  left: ExplorerItemLayout.detailsInset,
+                  left: explorerDetailsInset,
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [

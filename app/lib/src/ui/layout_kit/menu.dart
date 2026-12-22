@@ -1,4 +1,4 @@
-/// The menu of the Explorer layout: submenus, a mouse that may cut corners on
+/// The menu of every layout, in the look it is given: submenus, a mouse that may cut corners on
 /// its way to one, the whole keyboard, and rows that say why they are off.
 library;
 
@@ -10,35 +10,44 @@ import 'package:flutter/services.dart';
 
 import '../touch.dart';
 import 'back.dart';
-import '../explorer/explorer_file_area_touch.dart';
-import '../explorer/explorer_form.dart';
 import 'menu_panel.dart';
+import 'touch.dart';
 
 export 'menu_panel.dart'
-    show ExplorerMenuEntry, ExplorerMenuItem, ExplorerMenuSeparator;
+    show KitMenuEntry, KitMenuItem, KitMenuSeparator, KitMenuStyle;
 
 /// Opens a menu at a point of the screen, such as the pointer. [strip] is the
 /// row of labelled icon buttons on top. Completes when the menu has closed and
 /// what was chosen has been started.
-Future<void> showExplorerMenu(
+///
+/// [style] is asked for on every build of the menu, with a context inside it.
+/// [touch]: fingers are what the window is used with, so a press beside the menu
+/// only closes it.
+Future<void> showKitMenu(
   BuildContext context,
   Offset globalPosition,
-  List<ExplorerMenuEntry> items, {
-  List<ExplorerMenuItem> strip = const [],
+  List<KitMenuEntry> items, {
+  required KitMenuStyle Function(BuildContext context) style,
+  List<KitMenuItem> strip = const [],
+  bool touch = false,
 }) => _show(
   context,
   globalPosition & Size.zero,
-  ExplorerMenuSide.point,
+  KitMenuSide.point,
   items,
   strip,
+  style,
+  touch,
 );
 
 /// Opens a menu under a button: [button] is its place on the screen.
-Future<void> showExplorerMenuBelow(
+Future<void> showKitMenuBelow(
   BuildContext context,
   Rect button,
-  List<ExplorerMenuEntry> items,
-) => _show(context, button, ExplorerMenuSide.below, items, const []);
+  List<KitMenuEntry> items, {
+  required KitMenuStyle Function(BuildContext context) style,
+  bool touch = false,
+}) => _show(context, button, KitMenuSide.below, items, const [], style, touch);
 
 const _hoverDelay = Duration(milliseconds: 400);
 
@@ -47,16 +56,17 @@ void Function()? _closeOpenMenu;
 Future<void> _show(
   BuildContext context,
   Rect anchor,
-  ExplorerMenuSide side,
-  List<ExplorerMenuEntry> items,
-  List<ExplorerMenuItem> strip,
+  KitMenuSide side,
+  List<KitMenuEntry> items,
+  List<KitMenuItem> strip,
+  KitMenuStyle Function(BuildContext context) style,
+  bool touch,
 ) async {
   _closeOpenMenu?.call();
   if (items.isEmpty && strip.isEmpty) return;
   final overlay = Overlay.of(context, rootOverlay: true);
   final box = overlay.context.findRenderObject()! as RenderBox;
   final before = FocusManager.instance.primaryFocus;
-  final fit = ExplorerFormScope.read(context);
   // Opened with a key: start on the first row. With the mouse: on none.
   final byKeyboard = HardwareKeyboard.instance.logicalKeysPressed.any(
     {
@@ -73,7 +83,7 @@ Future<void> _show(
   void close([VoidCallback? action]) {
     if (done.isCompleted) return;
     _closeOpenMenu = null;
-    ExplorerFloats.instance.remove(close);
+    KitFloats.instance.remove(close);
     removed = true;
     entry.remove();
     if (before?.context?.mounted ?? false) before!.requestFocus();
@@ -81,29 +91,28 @@ Future<void> _show(
   }
 
   entry = OverlayEntry(
-    builder: (_) => ExplorerFormScope(
-      fit: fit,
-      child: _MenuHost(
-        anchor: box.globalToLocal(anchor.topLeft) & anchor.size,
-        window: box.size,
-        side: side,
-        items: items,
-        strip: strip,
-        byKeyboard: byKeyboard,
-        close: close,
-        // The whole app went away with the menu open.
-        gone: () {
-          if (done.isCompleted) return;
-          _closeOpenMenu = null;
-          ExplorerFloats.instance.remove(close);
-          done.complete(null);
-        },
-      ),
+    builder: (_) => _MenuHost(
+      anchor: box.globalToLocal(anchor.topLeft) & anchor.size,
+      window: box.size,
+      side: side,
+      items: items,
+      strip: strip,
+      style: style,
+      touch: touch,
+      byKeyboard: byKeyboard,
+      close: close,
+      // The whole app went away with the menu open.
+      gone: () {
+        if (done.isCompleted) return;
+        _closeOpenMenu = null;
+        KitFloats.instance.remove(close);
+        done.complete(null);
+      },
     ),
   );
   overlay.insert(entry);
   _closeOpenMenu = close;
-  ExplorerFloats.instance.add(close);
+  KitFloats.instance.add(close);
   final action = await done.future;
   if (!removed) entry.remove();
   entry.dispose();
@@ -117,6 +126,8 @@ class _MenuHost extends StatefulWidget {
     required this.side,
     required this.items,
     required this.strip,
+    required this.style,
+    required this.touch,
     required this.byKeyboard,
     required this.close,
     required this.gone,
@@ -124,9 +135,11 @@ class _MenuHost extends StatefulWidget {
 
   final Rect anchor;
   final Size window;
-  final ExplorerMenuSide side;
-  final List<ExplorerMenuEntry> items;
-  final List<ExplorerMenuItem> strip;
+  final KitMenuSide side;
+  final List<KitMenuEntry> items;
+  final List<KitMenuItem> strip;
+  final KitMenuStyle Function(BuildContext context) style;
+  final bool touch;
   final bool byKeyboard;
   final void Function([VoidCallback? action]) close;
   final VoidCallback gone;
@@ -137,8 +150,8 @@ class _MenuHost extends StatefulWidget {
 
 class _MenuHostState extends State<_MenuHost> with WidgetsBindingObserver {
   final _focus = FocusNode(debugLabel: 'menu');
-  late final List<ExplorerMenuLevel> _levels = [
-    ExplorerMenuLevel(
+  late final List<KitMenuLevel> _levels = [
+    KitMenuLevel(
       anchor: widget.anchor,
       side: widget.side,
       items: widget.items,
@@ -208,9 +221,9 @@ class _MenuHostState extends State<_MenuHost> with WidgetsBindingObserver {
       final row = _rectOf(parent.rowKeys[i]);
       final panel = _rectOf(parent.panelKey);
       _levels.add(
-        ExplorerMenuLevel(
+        KitMenuLevel(
           anchor: Rect.fromLTRB(panel.left, row.top, panel.right, row.bottom),
-          side: ExplorerMenuSide.beside,
+          side: KitMenuSide.beside,
           items: parent.item(i)!.children!(),
           owner: i,
         ),
@@ -281,8 +294,8 @@ class _MenuHostState extends State<_MenuHost> with WidgetsBindingObserver {
   /// triangle between the old point and the near edge of the submenu.
   static bool _headsFor(Rect target, Offset a, Offset p) {
     final x = target.center.dx > a.dx ? target.left : target.right;
-    final b = Offset(x, target.top - kExplorerMenuEdge);
-    final c = Offset(x, target.bottom + kExplorerMenuEdge);
+    final b = Offset(x, target.top - kKitMenuEdge);
+    final c = Offset(x, target.bottom + kKitMenuEdge);
     double cross(Offset u, Offset v) =>
         (v.dx - u.dx) * (p.dy - u.dy) - (v.dy - u.dy) * (p.dx - u.dx);
     final sides = [cross(a, b), cross(b, c), cross(c, a)];
@@ -397,8 +410,8 @@ class _MenuHostState extends State<_MenuHost> with WidgetsBindingObserver {
   int? _finger;
 
   void _outside(PointerDownEvent e) {
-    final fingers = ExplorerFormScope.read(context).touch || isTouchPrimary;
-    if (!fingers || !explorerTouches(e.kind)) return widget.close();
+    final fingers = widget.touch || isTouchPrimary;
+    if (!fingers || !touchesScreen(e.kind)) return widget.close();
     _finger = e.pointer;
   }
 
@@ -413,7 +426,7 @@ class _MenuHostState extends State<_MenuHost> with WidgetsBindingObserver {
         // fingers, which cannot help touching something.
         Positioned.fill(
           child: Listener(
-            behavior: ExplorerFormScope.of(context).touch
+            behavior: widget.touch
                 ? HitTestBehavior.opaque
                 : HitTestBehavior.translucent,
             onPointerDown: _outside,
@@ -425,8 +438,9 @@ class _MenuHostState extends State<_MenuHost> with WidgetsBindingObserver {
         for (final (n, level) in _levels.indexed)
           Positioned.fill(
             key: ValueKey(level),
-            child: ExplorerMenuPanel(
+            child: KitMenuPanel(
               level: level,
+              style: widget.style(context),
               window: widget.window,
               active: n == _active,
               openRow: n + 1 < _levels.length ? _levels[n + 1].owner : null,

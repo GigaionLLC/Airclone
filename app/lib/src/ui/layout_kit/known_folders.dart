@@ -9,8 +9,8 @@ import '../../state/name_order.dart';
 /// The folders inside a folder, for the menus of the address bar. Remotes are
 /// only asked when such a menu is opened, and not when the answer is known: from
 /// the pane, or from the last [_keep] that this class saw.
-class ExplorerFolders {
-  ExplorerFolders(this._ref, {this.now = DateTime.now});
+class KnownFolders {
+  KnownFolders(this._ref, {this.now = DateTime.now});
   final Ref _ref;
   final DateTime Function() now;
 
@@ -63,7 +63,7 @@ class ExplorerFolders {
 }
 
 /// Forgets everything when the engine changes.
-final explorerFoldersProvider = Provider<ExplorerFolders>((ref) {
+final knownFoldersProvider = Provider<KnownFolders>((ref) {
   ref.watch(engineControllerProvider.select((e) => e.client));
-  return ExplorerFolders(ref);
+  return KnownFolders(ref);
 });

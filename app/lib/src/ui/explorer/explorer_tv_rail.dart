@@ -5,13 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/browser_controller.dart';
+import '../layout_kit/places.dart';
+import '../layout_kit/transfers.dart';
 import '../theme/tokens.dart';
 import 'explorer_nav_pane_label.dart';
-import '../layout_kit/places.dart';
 import 'explorer_nav_pane_row.dart' show explorerIconOf;
-import '../layout_kit/address.dart' show kExplorerHome;
+import 'explorer_nav_row_path.dart';
 import 'explorer_style.dart';
-import '../layout_kit/transfers.dart';
 import 'explorer_tv_commands.dart';
 import 'explorer_tv_parts.dart';
 
@@ -31,7 +31,7 @@ class ExplorerTvRail extends ConsumerStatefulWidget {
   final ExplorerTvPage page;
 
   /// Null is This PC.
-  final ValueChanged<ExplorerPlace?> onPlace;
+  final ValueChanged<KitPlace?> onPlace;
   final ValueChanged<ExplorerTvPage> onPage;
 
   static const width = 208.0;
@@ -88,7 +88,7 @@ class ExplorerTvRailState extends ConsumerState<ExplorerTvRail> {
   }
 
   /// The row for where the active pane is: the deepest one it is in.
-  Object? _whereIn(List<ExplorerPlace> places) {
+  Object? _whereIn(List<KitPlace> places) {
     if (widget.page != ExplorerTvPage.files) return widget.page;
     final (remote, path) = ref.watch(
       paneProvider(
@@ -96,10 +96,10 @@ class ExplorerTvRailState extends ConsumerState<ExplorerTvRail> {
       ).select((s) => (s.remote, s.path)),
     );
     if (remote == null) return null;
-    final here = explorerAddress(remote, path);
-    ExplorerPlace? best;
+    final here = placeKey(remote, path);
+    KitPlace? best;
     for (final p in places) {
-      if (explorerIsWithin(here, p.address) &&
+      if (placeIsWithin(here, p.address) &&
           p.address.length > (best?.address.length ?? -1)) {
         best = p;
       }
@@ -128,16 +128,16 @@ class ExplorerTvRailState extends ConsumerState<ExplorerTvRail> {
   @override
   Widget build(BuildContext context) {
     final s = ExplorerStyle.of(context);
-    final pins = ref.watch(explorerPinsProvider);
-    final clouds = ref.watch(explorerRemotesProvider).valueOrNull ?? const [];
+    final pins = ref.watch(pinnedPlacesProvider);
+    final clouds = ref.watch(remotePlacesProvider).valueOrNull ?? const [];
     final places = [...pins, ...clouds];
     final was = _current;
     _current = _whereIn(places);
     if (was != _current) _showCurrent();
-    final transfers = ref.watch(explorerTransferSummaryProvider);
+    final transfers = ref.watch(transferSummaryProvider);
 
     Widget item(Object? of, String label, Widget icon, {String? note}) {
-      final place = of is ExplorerPlace ? of : null;
+      final place = of is KitPlace ? of : null;
       return Padding(
         key: ValueKey(of ?? 'This PC'),
         padding: const EdgeInsets.symmetric(vertical: 2),

@@ -138,7 +138,7 @@ class ExplorerFit {
 }
 
 /// How big the regions make their rows, buttons and bars. The heights are for
-/// the normal text size; see `explorerHeight`.
+/// the normal text size; see `scaledHeight`.
 ///
 /// Read it with [of]. Without a scope above, as when one region is shown alone,
 /// it is [mouse].

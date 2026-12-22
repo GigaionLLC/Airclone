@@ -11,7 +11,6 @@ import 'package:airclone/src/state/remotes_provider.dart';
 import 'package:airclone/src/state/skin.dart';
 import 'package:airclone/src/state/window_tabs.dart';
 import 'package:airclone/src/ui/explorer/explorer_nav_pane.dart';
-import 'package:airclone/src/ui/layout_kit/places.dart';
 import 'package:airclone/src/ui/explorer/explorer_nav_pane_row.dart';
 import 'package:airclone/src/ui/explorer/explorer_nav_pane_tree.dart';
 import 'package:airclone/src/ui/native_drag.dart';
@@ -25,6 +24,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/explorer_names.dart';
 import 'support/explorer_shot.dart';
 
 const _drive = Remote(name: 'work', type: 'drive', fs: 'work:');

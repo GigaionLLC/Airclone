@@ -31,7 +31,7 @@ class ExplorerNavTree {
   /// disk it is on), which fold separately.
   final Set<String> open;
 
-  /// The names of the folders in a folder, by [explorerAddress].
+  /// The names of the folders in a folder, by [placeKey].
   final Map<String, List<String>> folders;
 
   /// Being listed, or waiting for its turn.
@@ -91,14 +91,14 @@ class ExplorerNavTreeController extends Notifier<ExplorerNavTree> {
   // ── folding ────────────────────────────────────────────────────────────────
 
   /// Unfold row [id]. A row for a folder ([place]) is listed when it has to be.
-  void expand(String id, [ExplorerPlace? place]) {
+  void expand(String id, [KitPlace? place]) {
     state = state.copyWith(open: {...state.open, id});
     if (place != null && !state.folders.containsKey(place.address)) {
       _ask(place.remote, place.path);
     }
   }
 
-  void collapse(String id, [ExplorerPlace? place]) {
+  void collapse(String id, [KitPlace? place]) {
     state = state.copyWith(open: {...state.open}..remove(id));
     if (place == null) return;
     final address = place.address;
@@ -108,7 +108,7 @@ class ExplorerNavTreeController extends Notifier<ExplorerNavTree> {
   }
 
   /// Try a folder again that could not be listed.
-  void retry(ExplorerPlace place) => _ask(place.remote, place.path);
+  void retry(KitPlace place) => _ask(place.remote, place.path);
 
   /// Stop asking for anything that has not been asked for yet, and fold those
   /// rows. For when the pane is hidden.
@@ -132,7 +132,7 @@ class ExplorerNavTreeController extends Notifier<ExplorerNavTree> {
   /// Something was added, renamed or removed in [path]. A folder that is on
   /// screen is listed again; the old names stay until the answer is there.
   void folderChanged(Remote remote, String path) {
-    final address = explorerAddress(remote, path);
+    final address = placeKey(remote, path);
     if (!state.folders.containsKey(address)) return;
     if (state.open.any((o) => o.endsWith('|$address'))) {
       _ask(remote, path);
@@ -163,7 +163,7 @@ class ExplorerNavTreeController extends Notifier<ExplorerNavTree> {
     final error = now.error;
     if (error != null) {
       if (before?.error != error && looksLikeMissingFolder(error)) {
-        _gone(explorerAddress(remote, now.path));
+        _gone(placeKey(remote, now.path));
       }
       return;
     }
@@ -174,7 +174,7 @@ class ExplorerNavTreeController extends Notifier<ExplorerNavTree> {
         !(here && (before!.loading || before.entries.isNotEmpty))) {
       return;
     }
-    _keep(explorerAddress(remote, now.path), now.entries);
+    _keep(placeKey(remote, now.path), now.entries);
   }
 
   void _engineChanged() {
@@ -184,10 +184,9 @@ class ExplorerNavTreeController extends Notifier<ExplorerNavTree> {
   }
 
   void _remotesChanged(List<Remote> remotes) {
-    final roots = {for (final r in remotes) explorerAddress(r, '')};
+    final roots = {for (final r in remotes) placeKey(r, '')};
     bool keep(String address) =>
-        !address.startsWith('@') ||
-        roots.any((r) => explorerIsWithin(address, r));
+        !address.startsWith('@') || roots.any((r) => placeIsWithin(address, r));
     state = state.copyWith(
       folders: {
         for (final MapEntry(:key, :value) in state.folders.entries)
@@ -202,11 +201,11 @@ class ExplorerNavTreeController extends Notifier<ExplorerNavTree> {
   }
 
   void _gone(String address) {
-    if (!state.folders.keys.any((k) => explorerIsWithin(k, address))) return;
+    if (!state.folders.keys.any((k) => placeIsWithin(k, address))) return;
     state = state.copyWith(
       folders: {
         for (final MapEntry(:key, :value) in state.folders.entries)
-          if (!explorerIsWithin(key, address)) key: value,
+          if (!placeIsWithin(key, address)) key: value,
       },
     );
   }
@@ -289,7 +288,7 @@ class ExplorerNavTreeController extends Notifier<ExplorerNavTree> {
 }
 
 class _Ask {
-  _Ask(this.remote, this.path) : address = explorerAddress(remote, path);
+  _Ask(this.remote, this.path) : address = placeKey(remote, path);
   final Remote remote;
   final String path;
   final String address;
@@ -327,7 +326,7 @@ class ExplorerNavItem {
 
   /// The folder a click opens; for a problem, the one that failed. Null for a
   /// heading, and for a problem with the list of remotes itself.
-  final ExplorerPlace? place;
+  final KitPlace? place;
 
   /// The whole error, for a tooltip.
   final String? detail;
@@ -341,13 +340,13 @@ class ExplorerNavItem {
 /// The rows on screen, top to bottom.
 List<ExplorerNavItem> explorerNavItems({
   required ExplorerNavTree tree,
-  required List<ExplorerPlace> pins,
-  required List<ExplorerPlace> drives,
-  required AsyncValue<List<ExplorerPlace>> remotes,
+  required List<KitPlace> pins,
+  required List<KitPlace> drives,
+  required AsyncValue<List<KitPlace>> remotes,
 }) {
   final rows = <ExplorerNavItem>[];
 
-  void add(String under, ExplorerPlace place, int depth) {
+  void add(String under, KitPlace place, int depth) {
     final address = place.address;
     final id = '$under|$address';
     final names = tree.folders[address];
@@ -438,7 +437,7 @@ List<ExplorerNavItem> explorerNavItems({
       ),
     );
   }
-  for (final r in known ?? const <ExplorerPlace>[]) {
+  for (final r in known ?? const <KitPlace>[]) {
     add('cloud', r, 1);
   }
   rows.add(
@@ -462,14 +461,14 @@ int explorerNavCurrent(
 ) {
   int row(String id) => items.indexWhere((e) => e.id == id);
   if (remote == null) return row(ExplorerNavTree.pcHead);
-  final at = explorerAddress(remote, path);
+  final at = placeKey(remote, path);
   var best = -1;
   var length = -1;
   for (var i = 0; i < items.length; i++) {
     final place = items[i].place;
     if (place == null || items[i].kind != ExplorerNavKind.place) continue;
     final address = place.address;
-    if (address.length < length || !explorerIsWithin(at, address)) continue;
+    if (address.length < length || !placeIsWithin(at, address)) continue;
     final better =
         address.length > length ||
         (place.remote == remote && items[best].place!.remote != remote);

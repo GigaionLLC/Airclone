@@ -7,12 +7,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../rclone/models/job.dart';
 import '../../state/jobs_controller.dart';
-import '../theme/tokens.dart';
 import '../layout_kit/back.dart';
+import '../layout_kit/text_size.dart';
+import '../layout_kit/transfers.dart';
+import '../theme/tokens.dart';
 import 'explorer_form.dart';
 import 'explorer_style.dart';
 import 'explorer_transfers_parts.dart';
-import '../layout_kit/transfers.dart';
 
 export '../layout_kit/transfers.dart';
 
@@ -70,7 +71,7 @@ class _ExplorerTransferChipState extends ConsumerState<ExplorerTransferChip> {
 
   @override
   void dispose() {
-    ExplorerFloats.instance.remove(_close);
+    KitFloats.instance.remove(_close);
     _chipFocus.dispose();
     _panelFocus.dispose();
     super.dispose();
@@ -79,7 +80,7 @@ class _ExplorerTransferChipState extends ConsumerState<ExplorerTransferChip> {
   void _toggle() {
     if (_portal.isShowing) return _close();
     setState(_portal.show);
-    ExplorerFloats.instance.add(_close);
+    KitFloats.instance.add(_close);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _portal.isShowing) _panelFocus.requestFocus();
     });
@@ -88,7 +89,7 @@ class _ExplorerTransferChipState extends ConsumerState<ExplorerTransferChip> {
   void _close({bool refocus = false}) {
     if (!_portal.isShowing) return;
     setState(_portal.hide);
-    ExplorerFloats.instance.remove(_close);
+    KitFloats.instance.remove(_close);
     // On closing, not on opening: what finishes while the panel is open was
     // seen as well.
     ref.read(seenTransfersProvider.notifier).markAll();
@@ -126,7 +127,7 @@ class _ExplorerTransferChipState extends ConsumerState<ExplorerTransferChip> {
                   expanded: open,
                   label: 'Transfers',
                   child: SizedBox(
-                    height: explorerHeight(
+                    height: scaledHeight(
                       context,
                       ExplorerSizing.of(context).statusButton,
                     ),
@@ -275,11 +276,11 @@ class _TransferPanelState extends ConsumerState<_TransferPanel> {
   @override
   Widget build(BuildContext context) {
     final s = ExplorerStyle.of(context);
-    final all = ref.watch(explorerTransfersProvider);
+    final all = ref.watch(transfersProvider);
     final paused = ref.watch(queuePausedProvider);
     // One list entry per line, so a transfer of thousands of items builds only
     // the lines on screen.
-    final lines = <(ExplorerTransfer, Job?)>[
+    final lines = <(KitTransfer, Job?)>[
       for (final t in all.reversed) ...[
         (t, null),
         if (_open.contains(t.id) && t.jobs.length > 1)

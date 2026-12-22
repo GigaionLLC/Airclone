@@ -4,16 +4,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../rclone/models/job.dart';
 import '../../state/jobs_controller.dart';
 
-/// What the Explorer layout shows as one transfer: the jobs that one user
+/// What a layout shows as one transfer: the jobs that one user
 /// action started.
 ///
 /// The app starts one job per item and a [Job] does not record which action it
-/// came from, so this is worked out in [ExplorerTransfers]. Two actions of the
-/// same kind between the same two folders within [ExplorerTransfers.gap] of
+/// came from, so this is worked out in [KitTransfers]. Two actions of the
+/// same kind between the same two folders within [KitTransfers.gap] of
 /// each other still read as one.
 @immutable
-class ExplorerTransfer {
-  const ExplorerTransfer(this.jobs);
+class KitTransfer {
+  const KitTransfer(this.jobs);
 
   /// Never empty, oldest first.
   final List<Job> jobs;
@@ -153,16 +153,16 @@ String nameOfPlace(String label) {
 /// same two folders, and arrived right after it. The arrival time is noted
 /// here because a [Job] has none; without it, copying one more file an hour
 /// later would turn a finished row back into "Copying 4 items".
-class ExplorerTransfers extends Notifier<List<ExplorerTransfer>> {
+class KitTransfers extends Notifier<List<KitTransfer>> {
   static const gap = Duration(seconds: 2);
 
   /// Per job id: when it was first seen and the transfer it belongs to.
   final _known = <int, ({DateTime at, int transfer})>{};
 
   @override
-  List<ExplorerTransfer> build() {
+  List<KitTransfer> build() {
     final jobs = ref.watch(jobsControllerProvider);
-    final now = ref.read(explorerNowProvider)();
+    final now = ref.read(transferClockProvider)();
     final ids = {for (final j in jobs) j.id};
     _known.removeWhere((id, _) => !ids.contains(id));
     final out = <int, List<Job>>{};
@@ -180,7 +180,7 @@ class ExplorerTransfers extends Notifier<List<ExplorerTransfer>> {
       (out[seen.transfer] ??= []).add(j);
       before = j;
     }
-    return [for (final group in out.values) ExplorerTransfer(group)];
+    return [for (final group in out.values) KitTransfer(group)];
   }
 
   static bool _together(Job a, Job b) =>
@@ -196,13 +196,14 @@ class ExplorerTransfers extends Notifier<List<ExplorerTransfer>> {
       parentOfPlace(a.dest) == parentOfPlace(b.dest);
 }
 
-final explorerTransfersProvider =
-    NotifierProvider<ExplorerTransfers, List<ExplorerTransfer>>(
-      ExplorerTransfers.new,
-    );
+final transfersProvider = NotifierProvider<KitTransfers, List<KitTransfer>>(
+  KitTransfers.new,
+);
 
 /// The clock, so a test can move it.
-final explorerNowProvider = Provider<DateTime Function()>((_) => DateTime.now);
+final transferClockProvider = Provider<DateTime Function()>(
+  (_) => DateTime.now,
+);
 
 /// The finished jobs the user has looked at, as `id/attempt`. Kept for the
 /// session, like the jobs themselves.
@@ -227,7 +228,7 @@ final seenTransfersProvider = NotifierProvider<SeenTransfers, Set<String>>(
 
 enum TransferMood { quiet, busy, paused, done, canceled, failed }
 
-/// What the status bar's transfer button says.
+/// What a transfer button in one line says.
 @immutable
 class TransferSummary {
   const TransferSummary(this.mood, this.text, {String? short, this.progress})
@@ -247,7 +248,7 @@ class TransferSummary {
   static const quiet = TransferSummary(TransferMood.quiet, '');
 
   factory TransferSummary.of(
-    List<ExplorerTransfer> all, {
+    List<KitTransfer> all, {
     required bool Function(Job) seen,
     required bool paused,
   }) {
@@ -307,10 +308,10 @@ class TransferSummary {
   }
 }
 
-final explorerTransferSummaryProvider = Provider<TransferSummary>((ref) {
+final transferSummaryProvider = Provider<TransferSummary>((ref) {
   ref.watch(seenTransfersProvider);
   return TransferSummary.of(
-    ref.watch(explorerTransfersProvider),
+    ref.watch(transfersProvider),
     seen: ref.read(seenTransfersProvider.notifier).has,
     paused: ref.watch(queuePausedProvider),
   );

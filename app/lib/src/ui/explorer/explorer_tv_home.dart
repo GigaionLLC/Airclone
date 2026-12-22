@@ -12,16 +12,17 @@ import '../../state/remotes_provider.dart';
 import '../add_remote_dialog.dart';
 import '../engine_gate.dart' show StorageAccessBanner;
 import '../format.dart';
+import '../layout_kit/home_pick.dart';
+import '../layout_kit/places.dart';
+import '../layout_kit/service_name.dart';
+import '../layout_kit/storage.dart';
 import '../theme/tokens.dart';
 import '../touch.dart' show textEditingHasFocus;
-import 'explorer_icons.dart' show explorerServiceName;
 import 'explorer_nav_pane_label.dart';
-import '../layout_kit/places.dart';
 import 'explorer_nav_pane_row.dart' show explorerIconOf;
-import '../layout_kit/address.dart' show kExplorerHome;
+import 'explorer_nav_row_path.dart';
 import 'explorer_style.dart';
 import 'explorer_this_pc.dart';
-import '../layout_kit/storage.dart';
 import 'explorer_this_pc_tile.dart' show ExplorerStorageBar;
 import 'explorer_tv_commands.dart';
 import 'explorer_tv_menu.dart';
@@ -68,15 +69,15 @@ class _ExplorerTvHomeState extends ConsumerState<ExplorerTvHome> {
     if (_shown.isEmpty || textEditingHasFocus()) return;
     _landing = false;
     // The place just left, or the first one.
-    final last = ref.read(explorerPcSelectedProvider(widget.pane));
+    final last = ref.read(homeSelectedProvider(widget.pane));
     _node(_shown.contains(last) ? last! : _shown.first).requestFocus();
   }
 
-  void _open(ExplorerPlace p) =>
+  void _open(KitPlace p) =>
       ref.read(paneProvider(widget.pane).notifier).goTo(p.remote, p.path);
 
-  void _focused(ExplorerPlace p, {required bool top}) {
-    ref.read(explorerPcSelectedProvider(widget.pane).notifier).select(p);
+  void _focused(KitPlace p, {required bool top}) {
+    ref.read(homeSelectedProvider(widget.pane).notifier).select(p);
     // The first row brings its heading along.
     if (top) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -96,11 +97,11 @@ class _ExplorerTvHomeState extends ConsumerState<ExplorerTvHome> {
   @override
   Widget build(BuildContext context) {
     final s = ExplorerStyle.of(context);
-    final remotes = ref.watch(explorerRemotesProvider);
+    final remotes = ref.watch(remotePlacesProvider);
     final groups = [
-      (ExplorerPcGroup.folders, ref.watch(explorerPinsProvider)),
-      (ExplorerPcGroup.drives, ref.watch(explorerDrivesProvider)),
-      (ExplorerPcGroup.cloud, remotes.valueOrNull ?? const <ExplorerPlace>[]),
+      (ExplorerPcGroup.folders, ref.watch(pinnedPlacesProvider)),
+      (ExplorerPcGroup.drives, ref.watch(drivePlacesProvider)),
+      (ExplorerPcGroup.cloud, remotes.valueOrNull ?? const <KitPlace>[]),
     ];
     final failed = remotes.hasError && !remotes.isLoading;
     _shown = [
@@ -291,7 +292,7 @@ class _Tile extends ConsumerWidget {
     required this.onMenu,
     required this.onFocus,
   });
-  final ExplorerPlace place;
+  final KitPlace place;
   final FocusNode node;
   final VoidCallback onOpen;
   final VoidCallback onMenu;
@@ -301,9 +302,8 @@ class _Tile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ExplorerStyle.of(context);
     final p = place;
-    final about =
-        p.kind == ExplorerPlaceKind.drive || p.kind == ExplorerPlaceKind.remote
-        ? ref.watch(explorerStorageProvider(p.remote)).valueOrNull
+    final about = p.kind == KitPlaceKind.drive || p.kind == KitPlaceKind.remote
+        ? ref.watch(placeStorageProvider(p.remote)).valueOrNull
         : null;
     final total = about?.total ?? 0;
     final free = about?.free ?? (total > 0 ? total - (about?.used ?? 0) : null);
@@ -311,9 +311,9 @@ class _Tile extends ConsumerWidget {
     final note = measured
         ? '${humanSize(free.clamp(0, total))} free'
         : switch (p.kind) {
-            ExplorerPlaceKind.remote => explorerServiceName(p.remote.type),
+            KitPlaceKind.remote => serviceName(p.remote.type),
             // Says which remote a pinned folder is on.
-            ExplorerPlaceKind.favorite when !p.remote.isLocal => p.remote.name,
+            KitPlaceKind.favorite when !p.remote.isLocal => p.remote.name,
             _ => null,
           };
     return ExplorerTvItem(

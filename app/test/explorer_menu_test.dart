@@ -3,15 +3,15 @@ import 'package:airclone/src/state/clipboard_controller.dart';
 import 'package:airclone/src/state/pane_layout.dart';
 import 'package:airclone/src/state/window_tabs.dart';
 import 'package:airclone/src/ui/commands/entry_target.dart';
-import 'package:airclone/src/ui/layout_kit/menu.dart';
+import 'package:airclone/src/ui/explorer/explorer_menu.dart';
 import 'package:airclone/src/ui/explorer/explorer_menu_commands.dart';
-import 'package:airclone/src/ui/layout_kit/places.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/explorer_command_rig.dart';
+import 'support/explorer_names.dart';
 import 'support/explorer_shot.dart';
 import 'support/shell_harness.dart' show kBox, kDisk, kDrive, shellPlatform;
 

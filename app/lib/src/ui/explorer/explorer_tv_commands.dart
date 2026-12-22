@@ -20,13 +20,14 @@ import '../../state/window_tabs.dart';
 import '../commands/app_commands.dart';
 import '../commands/command_menus.dart';
 import '../commands/entry_target.dart';
-import 'explorer_compact_commands.dart';
-import 'explorer_menu_commands.dart';
+import '../layout_kit/menu.dart';
 import '../layout_kit/menu_panel.dart';
 import '../layout_kit/places.dart';
+import 'explorer_compact_commands.dart';
+import 'explorer_menu_commands.dart';
 import 'explorer_tv_menu.dart';
 
-const _line = ExplorerMenuSeparator();
+const _line = KitMenuSeparator();
 
 /// Whether the files are shown as pictures rather than as rows.
 bool explorerTvPictures(ExplorerView view) => switch (view) {
@@ -38,21 +39,21 @@ bool explorerTvPictures(ExplorerView view) => switch (view) {
   _ => false,
 };
 
-ExplorerMenuItem _more(
+KitMenuItem _more(
   String label,
   IconData icon,
-  List<ExplorerMenuEntry> Function() rows,
-) => ExplorerMenuItem(label: label, icon: icon, children: rows);
+  List<KitMenuEntry> Function() rows,
+) => KitMenuItem(label: label, icon: icon, children: rows);
 
 /// What can be done here, apart from the selection: the folder, how it is shown,
 /// the tabs and the tools.
-List<ExplorerMenuEntry> explorerTvFolderRows(
+List<KitMenuEntry> explorerTvFolderRows(
   BuildContext context,
   WidgetRef ref, {
   VoidCallback? onSearch,
 }) {
   final s = CommandScope(context, ref, background: true);
-  List<ExplorerMenuEntry> rows(List<List<AppCommand>> groups) =>
+  List<KitMenuEntry> rows(List<List<AppCommand>> groups) =>
       explorerMenuRows(s, groups);
   final folder = s.remote != null && !s.state.activeIsConsole;
   return [
@@ -60,7 +61,7 @@ List<ExplorerMenuEntry> explorerTvFolderRows(
       [AppCommands.paste],
     ]),
     if (onSearch != null)
-      ExplorerMenuItem(
+      KitMenuItem(
         label: AppCommands.search.label(s),
         icon: FluentIcons.search_20_regular,
         onSelected: onSearch,
@@ -111,7 +112,7 @@ List<ExplorerMenuEntry> explorerTvFolderRows(
   ];
 }
 
-List<ExplorerMenuEntry> _viewRows(CommandScope s) {
+List<KitMenuEntry> _viewRows(CommandScope s) {
   final views = s.ref.read(explorerViewProvider.notifier);
   final pictures = explorerTvPictures(views.viewOf(s.state));
   return [
@@ -119,7 +120,7 @@ List<ExplorerMenuEntry> _viewRows(CommandScope s) {
       ('Rows', ExplorerView.details, !pictures),
       ('Pictures', ExplorerView.large, pictures),
     ])
-      ExplorerMenuItem(
+      KitMenuItem(
         label: label,
         mark: CommandMark.radio,
         on: on,
@@ -130,9 +131,9 @@ List<ExplorerMenuEntry> _viewRows(CommandScope s) {
   ];
 }
 
-List<ExplorerMenuEntry> _tabRows(CommandScope s) => [
+List<KitMenuEntry> _tabRows(CommandScope s) => [
   for (final (i, tab) in s.tabs.tabs.indexed)
-    ExplorerMenuItem(
+    KitMenuItem(
       label: tab.label,
       mark: CommandMark.radio,
       on: i == s.tabs.current,
@@ -188,13 +189,13 @@ Future<void> showExplorerTvItemMenu(
       ]),
       _line,
       if (onSelect != null && clicked != null)
-        ExplorerMenuItem(
+        KitMenuItem(
           label: selected ? 'Unselect' : 'Select',
           icon: FluentIcons.checkbox_checked_20_regular,
           onSelected: onSelect,
         ),
       if (!many)
-        ExplorerMenuItem(
+        KitMenuItem(
           label: AppCommands.properties.label(s),
           icon: FluentIcons.info_20_regular,
           onSelected: onDetails,
@@ -236,7 +237,7 @@ Future<void> showExplorerTvItemMenu(
 Future<void> showExplorerTvPlaceMenu(
   BuildContext context,
   WidgetRef ref,
-  ExplorerPlace place,
+  KitPlace place,
 ) => showExplorerTvMenu(
   context,
   title: place.label,

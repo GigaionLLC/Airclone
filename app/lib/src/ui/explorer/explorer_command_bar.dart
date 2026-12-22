@@ -6,14 +6,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../commands/app_commands.dart';
 import '../commands/command_menus.dart';
+import '../layout_kit/home_pick.dart';
 import 'explorer_command_bar_button.dart';
 import 'explorer_command_icons.dart';
 import 'explorer_form.dart';
-import '../layout_kit/menu.dart';
+import 'explorer_menu.dart';
 import 'explorer_menu_commands.dart';
-import '../layout_kit/menu_panel.dart' show ExplorerCommandGlyph;
 import 'explorer_style.dart';
-import 'explorer_this_pc.dart' show explorerPcPickedProvider;
 
 /// New, the clipboard, sort, view and transfers of the active pane. What does
 /// not fit moves into "See more", which also has everything the app can do that
@@ -110,7 +109,7 @@ class ExplorerCommandBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     watchCommands(ref);
     for (final pane in const [0, 1]) {
-      ref.watch(explorerPcPickedProvider(pane));
+      ref.watch(homePickedProvider(pane));
     }
     return LayoutBuilder(builder: (_, box) => _bar(context, ref, box.maxWidth));
   }

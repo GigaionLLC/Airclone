@@ -1,4 +1,3 @@
-import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -10,12 +9,12 @@ import '../add_remote_dialog.dart';
 import '../commands/window_scope.dart';
 import '../disclosure.dart';
 import '../theme/tokens.dart';
-import '../explorer/explorer_style.dart';
+import 'text_size.dart';
 
 /// Why a folder could not be listed, in words for people. [error] is what the
 /// engine said, which the card keeps under Details. A failure this does not know
 /// is not given a cause.
-String explorerFailureReason(
+String folderFailureReason(
   String error, {
   required String remote,
   required bool isLocal,
@@ -80,17 +79,63 @@ String explorerFailureReason(
   return 'Something went wrong while opening it.';
 }
 
-/// In place of the files when a folder could not be listed at all.
-class ExplorerFolderFailed extends ConsumerStatefulWidget {
-  const ExplorerFolderFailed({super.key, required this.pane});
-  final int pane;
+/// How the card of [KitFolderFailed] looks.
+@immutable
+class KitFailedLook {
+  const KitFailedLook({
+    required this.card,
+    required this.border,
+    required this.text,
+    required this.quietText,
+    required this.accent,
+    required this.onAccent,
+    required this.button,
+    required this.buttonBorder,
+    required this.stoppedIcon,
+    required this.diskIcon,
+    required this.remoteIcon,
+    this.radius = Radii.md,
+    this.buttonRadius = Radii.sm,
+    this.titleSize = 14,
+    this.textSize = 12,
+    this.buttonSize = const Size(80, 32),
+  });
 
-  @override
-  ConsumerState<ExplorerFolderFailed> createState() =>
-      _ExplorerFolderFailedState();
+  final Color card;
+  final Color border;
+  final Color text;
+  final Color quietText;
+
+  /// The button that is the thing to do.
+  final Color accent;
+  final Color onAccent;
+
+  /// The other button.
+  final Color button;
+  final Color buttonBorder;
+
+  /// The user stopped it; a disk, or a remote, could not show the folder.
+  final IconData stoppedIcon;
+  final IconData diskIcon;
+  final IconData remoteIcon;
+  final double radius;
+  final double buttonRadius;
+  final double titleSize;
+  final double textSize;
+  final Size buttonSize;
 }
 
-class _ExplorerFolderFailedState extends ConsumerState<ExplorerFolderFailed> {
+/// In place of the files when a folder could not be listed at all.
+class KitFolderFailed extends ConsumerStatefulWidget {
+  const KitFolderFailed({super.key, required this.pane, required this.look});
+  final int pane;
+  final KitFailedLook look;
+
+  @override
+  ConsumerState<KitFolderFailed> createState() => _KitFolderFailedState();
+}
+
+class _KitFolderFailedState extends ConsumerState<KitFolderFailed> {
   bool _open = false;
 
   /// Signing in takes a while, and this card can be gone by then.
@@ -105,7 +150,7 @@ class _ExplorerFolderFailedState extends ConsumerState<ExplorerFolderFailed> {
 
   @override
   Widget build(BuildContext context) {
-    final s = ExplorerStyle.of(context);
+    final look = widget.look;
     final st = ref.watch(paneProvider(widget.pane));
     final (remote, error) = (st.remote, st.error);
     if (remote == null || error == null) return const SizedBox();
@@ -115,9 +160,9 @@ class _ExplorerFolderFailedState extends ConsumerState<ExplorerFolderFailed> {
     final name = st.path.isEmpty ? remote.name : st.path.split('/').last;
     void again() => ref.read(paneProvider(widget.pane).notifier).refresh();
     final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(Radii.sm),
+      borderRadius: BorderRadius.circular(look.buttonRadius),
     );
-    const size = Size(80, 32);
+    final size = look.buttonSize;
 
     return Center(
       child: SingleChildScrollView(
@@ -130,21 +175,21 @@ class _ExplorerFolderFailedState extends ConsumerState<ExplorerFolderFailed> {
             constraints: const BoxConstraints(maxWidth: 400),
             padding: const EdgeInsets.all(Space.x5),
             decoration: BoxDecoration(
-              color: s.flyout,
-              border: Border.all(color: s.c.border),
-              borderRadius: BorderRadius.circular(Radii.md),
+              color: look.card,
+              border: Border.all(color: look.border),
+              borderRadius: BorderRadius.circular(look.radius),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
                   stopped
-                      ? FluentIcons.dismiss_circle_20_regular
+                      ? look.stoppedIcon
                       : remote.isLocal
-                      ? FluentIcons.folder_prohibited_20_regular
-                      : FluentIcons.cloud_dismiss_20_regular,
+                      ? look.diskIcon
+                      : look.remoteIcon,
                   size: 40,
-                  color: s.c.textMuted,
+                  color: look.quietText,
                 ),
                 const SizedBox(height: Space.x3),
                 Text(
@@ -153,14 +198,14 @@ class _ExplorerFolderFailedState extends ConsumerState<ExplorerFolderFailed> {
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 14,
+                    fontSize: look.titleSize,
                     fontWeight: FontWeight.w600,
-                    color: s.c.text,
+                    color: look.text,
                   ),
                 ),
                 const SizedBox(height: Space.x1),
                 Text(
-                  explorerFailureReason(
+                  folderFailureReason(
                     error,
                     remote: remote.name,
                     isLocal: remote.isLocal,
@@ -168,7 +213,10 @@ class _ExplorerFolderFailedState extends ConsumerState<ExplorerFolderFailed> {
                     usesSignIn: usesSignIn,
                   ),
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12, color: s.c.textMuted),
+                  style: TextStyle(
+                    fontSize: look.textSize,
+                    color: look.quietText,
+                  ),
                 ),
                 const SizedBox(height: Space.x4),
                 Wrap(
@@ -181,7 +229,10 @@ class _ExplorerFolderFailedState extends ConsumerState<ExplorerFolderFailed> {
                         style: FilledButton.styleFrom(
                           shape: shape,
                           minimumSize: size,
-                          textStyle: explorerButtonText(context),
+                          textStyle: barButtonText(
+                            context,
+                            size: look.textSize,
+                          ),
                         ),
                         onPressed: () => _signIn(st),
                         child: const Text('Sign in again'),
@@ -190,12 +241,12 @@ class _ExplorerFolderFailedState extends ConsumerState<ExplorerFolderFailed> {
                       style: OutlinedButton.styleFrom(
                         shape: shape,
                         minimumSize: size,
-                        foregroundColor: signIn ? s.c.text : s.c.onPrimary,
-                        backgroundColor: signIn ? s.field : s.c.primary,
+                        foregroundColor: signIn ? look.text : look.onAccent,
+                        backgroundColor: signIn ? look.button : look.accent,
                         side: BorderSide(
-                          color: signIn ? s.c.borderStrong : s.c.primary,
+                          color: signIn ? look.buttonBorder : look.accent,
                         ),
-                        textStyle: explorerButtonText(context),
+                        textStyle: barButtonText(context, size: look.textSize),
                       ),
                       onPressed: again,
                       child: Text(stopped ? 'Load it' : 'Try again'),
@@ -212,7 +263,10 @@ class _ExplorerFolderFailedState extends ConsumerState<ExplorerFolderFailed> {
                     children: [
                       SelectableText(
                         redactSensitive(error),
-                        style: TextStyle(fontSize: 12, color: s.c.textMuted),
+                        style: TextStyle(
+                          fontSize: look.textSize,
+                          color: look.quietText,
+                        ),
                       ),
                     ],
                   ),

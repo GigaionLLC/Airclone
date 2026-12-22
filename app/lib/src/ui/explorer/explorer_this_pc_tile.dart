@@ -7,15 +7,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/remote_about.dart';
 import '../format.dart';
+import '../layout_kit/places.dart';
+import '../layout_kit/service_name.dart';
+import '../layout_kit/storage.dart';
 import '../theme/tokens.dart';
 import 'explorer_file_area_touch.dart';
-import 'explorer_icons.dart';
 import 'explorer_nav_pane_label.dart';
-import '../layout_kit/places.dart';
 import 'explorer_nav_pane_row.dart';
-import '../layout_kit/place_drop.dart';
+import 'explorer_place_drop.dart';
 import 'explorer_style.dart';
-import '../layout_kit/storage.dart';
 
 const _iconSize = 48.0;
 
@@ -35,7 +35,7 @@ class ExplorerPlaceTile extends ConsumerStatefulWidget {
     this.menuButton = false,
   });
 
-  final ExplorerPlace place;
+  final KitPlace place;
   final bool selected;
 
   /// The keyboard is on this tile.
@@ -47,7 +47,7 @@ class ExplorerPlaceTile extends ConsumerStatefulWidget {
   final ValueChanged<Offset> onMenu;
 
   /// Null does what the label under the pointer says.
-  final ExplorerPlaceDrop? onDrop;
+  final KitPlaceDrop? onDrop;
 
   /// Shows a button for the menu, for fingers.
   final bool menuButton;
@@ -65,13 +65,13 @@ class _ExplorerPlaceTileState extends ConsumerState<ExplorerPlaceTile> {
     final p = widget.place;
     final remote = p.remote;
     final storage =
-        p.kind == ExplorerPlaceKind.drive || p.kind == ExplorerPlaceKind.remote
-        ? ref.watch(explorerStorageProvider(remote)).valueOrNull
+        p.kind == KitPlaceKind.drive || p.kind == KitPlaceKind.remote
+        ? ref.watch(placeStorageProvider(remote)).valueOrNull
         : null;
     final service = switch (p.kind) {
-      ExplorerPlaceKind.remote => explorerServiceName(remote.type),
+      KitPlaceKind.remote => serviceName(remote.type),
       // Says which remote a pinned folder is on.
-      ExplorerPlaceKind.favorite when !remote.isLocal => remote.name,
+      KitPlaceKind.favorite when !remote.isLocal => remote.name,
       _ => null,
     };
     final faint = TextStyle(fontSize: 12, color: s.c.textMuted);

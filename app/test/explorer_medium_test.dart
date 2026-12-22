@@ -14,7 +14,6 @@ import 'package:airclone/src/ui/commands/side_panes.dart';
 import 'package:airclone/src/ui/explorer/explorer_content.dart';
 import 'package:airclone/src/ui/explorer/explorer_file_area.dart';
 import 'package:airclone/src/ui/explorer/explorer_medium_shell.dart';
-import 'package:airclone/src/ui/layout_kit/menu_panel.dart';
 import 'package:airclone/src/ui/explorer/explorer_nav_pane.dart';
 import 'package:airclone/src/ui/explorer/explorer_pane_caption.dart';
 import 'package:airclone/src/ui/explorer/explorer_tabs.dart';
@@ -25,6 +24,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/explorer_names.dart';
 import 'support/shell_harness.dart';
 
 final _nav = find.byType(ExplorerNavPane);

@@ -30,6 +30,11 @@ import '../commands/entry_target.dart';
 import '../commands/file_actions.dart';
 import '../commands/thumbnail_commands.dart' show refreshPane;
 import '../commands/window_scope.dart';
+import '../layout_kit/drag.dart';
+import '../layout_kit/item_layout.dart';
+import '../layout_kit/rename_field.dart';
+import '../layout_kit/text_size.dart';
+import '../layout_kit/touch.dart';
 import '../listing_notices.dart';
 import '../media_gallery.dart';
 import '../native_drag.dart';
@@ -44,10 +49,9 @@ import 'explorer_compact_row.dart';
 import 'explorer_compact_search.dart';
 import 'explorer_compact_sheet.dart';
 import 'explorer_file_area_details.dart';
-import '../layout_kit/drag.dart';
-import '../layout_kit/folder_failed.dart';
-import '../layout_kit/item_layout.dart';
-import '../layout_kit/rename_field.dart';
+import 'explorer_file_area_drag.dart';
+import 'explorer_file_area_failed.dart';
+import 'explorer_file_area_layout.dart';
 import 'explorer_file_area_tile.dart';
 import 'explorer_file_area_touch.dart';
 import 'explorer_file_area_tree.dart';
@@ -176,7 +180,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
 
   /// Where each folder was scrolled to, and in which view that was.
   final _offsets = <_Place, (ExplorerView, double)>{};
-  ExplorerItemLayout? _layout;
+  KitItemLayout? _layout;
   _Place? _laidOut;
   bool _keepPicked = false;
   double _wheel = 0;
@@ -198,10 +202,10 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
   Timer? _edgeTimer;
   Offset _edgeSpeed = Offset.zero;
 
-  ExplorerDropTarget? _drop;
+  KitDropTarget? _drop;
 
   /// The last one before the pointer left, which is what a drop goes by.
-  ExplorerDropTarget? _lastDrop;
+  KitDropTarget? _lastDrop;
   Offset? _dropAt;
 
   String? _renaming;
@@ -719,7 +723,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
   }
 
   /// Keeps the same items on screen when the view or the width changes.
-  void _setLayout(ExplorerItemLayout next) {
+  void _setLayout(KitItemLayout next) {
     final old = _layout;
     final stayed = _laidOut == _place;
     _layout = next;
@@ -831,7 +835,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
       return; // The window handles these for every region.
     }
     // The button of a pen is a right click.
-    final finger = explorerTouches(e.kind) && e.buttons & kSecondaryButton == 0;
+    final finger = touchesScreen(e.kind) && e.buttons & kSecondaryButton == 0;
     final renaming = _renaming != null;
     if (finger ? _inNameBox(e.position) : !_finishRename(e.position)) return;
     // A finger can scroll the files without ending a rename.
@@ -872,7 +876,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
     // On a Mac, Ctrl and a click is a right click.
     final secondary =
         e.buttons == kSecondaryMouseButton ||
-        explorerTouches(e.kind) ||
+        touchesScreen(e.kind) ||
         _isMac && e.buttons == kPrimaryButton && _keys.isControlPressed;
     if (secondary) {
       _forgetClick();
@@ -945,7 +949,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
     if (press == null || e.pointer != press.pointer) return;
     final far = (e.position - press.global).distance;
     if (press.touch) {
-      if (far > explorerSlop(context)) {
+      if (far > fingerSlop(context)) {
         _press = null;
         _forgetClick();
       }
@@ -1017,7 +1021,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
         last.id != id ||
         e.timeStamp - last.time > const Duration(milliseconds: 500) ||
         (e.position - last.at).distance >
-            (explorerTouches(e.kind) ? kDoubleTapSlop : 6)) {
+            (touchesScreen(e.kind) ? kDoubleTapSlop : 6)) {
       return false;
     }
     _forgetClick();
@@ -1454,7 +1458,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
     ]);
   }
 
-  void _dragOver(ExplorerDropTarget? target, Offset? at) {
+  void _dragOver(KitDropTarget? target, Offset? at) {
     at == null ? _stopEdgeScroll() : _edgeScroll(at);
     if (at != null) _lastDrop = target;
     if (target != _drop || at != _dropAt) {
@@ -1579,7 +1583,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
       onOpen: () => _open(id),
       editor: !renaming
           ? null
-          : ExplorerRenameField(
+          : KitRenameField(
               key: _editor,
               file: f,
               tall:
@@ -1793,7 +1797,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
         child: GestureDetector(
           key: _areaKey,
           behavior: HitTestBehavior.opaque,
-          supportedDevices: explorerTouchDevices,
+          supportedDevices: touchDevices,
           onLongPressStart: _touchMenu,
           child: NotificationListener<ScrollNotification>(
             onNotification: _scrollChanged,
@@ -1813,9 +1817,10 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
       child: _scrollbars(
         rows: rows,
         wide: rows && view == ExplorerView.details && !_compact,
-        child: ExplorerFilesDraggable(
+        child: KitFilesDraggable(
           canStart: () => _press?.drags ?? false,
           start: _startDrag,
+          picture: ExplorerDragPicture.new,
           child: area,
         ),
       ),
@@ -1851,7 +1856,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
         ref.watch(remoteFeaturesProvider(s.remote!.fs)).valueOrNull?['Move'] ==
         true;
     final at = _dropAt;
-    return ExplorerDropMonitor(
+    return KitDropMonitor(
       remote: s.remote!,
       path: s.path,
       movesItself: canMove,
@@ -1871,7 +1876,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
                 ),
               ),
             CustomSingleChildLayout(
-              delegate: ExplorerNearPointer(at),
+              delegate: KitNearPointer(at),
               child: IgnorePointer(child: ExplorerDropLabel(drop)),
             ),
           ],
@@ -1942,9 +1947,10 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
                 scrollDirection: Axis.horizontal,
                 child: SizedBox(
                   width: _rowsWidth,
-                  child: ExplorerFilesDraggable(
+                  child: KitFilesDraggable(
                     canStart: () => _treeKey.currentState?.canDrag ?? false,
                     start: () => _treeKey.currentState?.startDrag(),
+                    picture: ExplorerDragPicture.new,
                     child: ExplorerTreeView(
                       key: _treeKey,
                       pane: _ctrl,
@@ -2068,9 +2074,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
     final compact = ExplorerFormScope.of(context).form == ExplorerForm.compact;
     final s = ref.watch(paneProvider(_pane));
     final style = ExplorerStyle.of(context);
-    ref.read(explorerColumnsProvider(_pane)).textScale = explorerTextScale(
-      context,
-    );
+    ref.read(explorerColumnsProvider(_pane)).textScale = textScaleOf(context);
     if (s.remote == null || s.activeIsConsole) {
       return ColoredBox(color: style.content, child: const SizedBox.expand());
     }
@@ -2093,8 +2097,8 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
             builder: (context, area) {
               _setLayout(
                 view == ExplorerView.details
-                    ? ExplorerItemLayout.details(_rowWidth, _rowHeight)
-                    : ExplorerItemLayout.of(
+                    ? explorerRowsLayout(_rowWidth, _rowHeight)
+                    : explorerCellsLayout(
                         view,
                         area.biggest,
                         fill: _compact,

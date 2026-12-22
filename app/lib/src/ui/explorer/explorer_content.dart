@@ -12,14 +12,15 @@ import '../commands/entry_target.dart';
 import '../commands/window_scope.dart';
 import '../console_pane.dart';
 import '../engine_gate.dart';
+import '../layout_kit/places.dart';
+import '../layout_kit/text_size.dart';
 import '../pane_drag.dart';
 import '../shell/with_jobs_dock.dart';
 import 'explorer_file_area.dart';
 import 'explorer_form.dart';
 import 'explorer_menu_commands.dart';
-import '../layout_kit/places.dart';
 import 'explorer_pane_caption.dart';
-import '../layout_kit/place_drop.dart';
+import 'explorer_place_drop.dart';
 import 'explorer_regions.dart';
 import 'explorer_session.dart';
 import 'explorer_style.dart';
@@ -27,8 +28,8 @@ import 'explorer_this_pc.dart';
 
 /// What opens the menus, and what takes files dropped on a place.
 typedef ExplorerMenus = ({
-  ExplorerPlaceMenu place,
-  ExplorerPlaceDrop drop,
+  KitPlaceMenu place,
+  KitPlaceDrop drop,
   void Function(int pane, EntryLoc item, Offset at) item,
   void Function(int pane, Offset at) folder,
 });
@@ -37,9 +38,9 @@ typedef ExplorerMenus = ({
 /// something that lives as long: a dialog opens after its menu is gone, and by
 /// then the row or pane it was for may be too.
 ExplorerMenus explorerMenus(BuildContext context, WidgetRef ref) => (
-  place: (ExplorerPlace place, Offset at) =>
+  place: (KitPlace place, Offset at) =>
       showExplorerPlaceMenu(context, ref, place: place, at: at),
-  drop: (PaneDragData files, ExplorerPlace to, {bool? move}) {
+  drop: (PaneDragData files, KitPlace to, {bool? move}) {
     final w = windowOf(context, ref);
     explorerDrop(w.context, w.ref, files, to, move: move);
   },
@@ -237,7 +238,7 @@ class _Pane extends ConsumerWidget {
         onFocusChange: (has) => has ? activate() : null,
         child: _AtLeast(
           // The titles and a row, also between a low window and the transfers.
-          height: 3 * explorerHeight(context, 32),
+          height: 3 * scaledHeight(context, 32),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

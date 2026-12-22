@@ -2,14 +2,14 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../layout_kit/places.dart';
 import '../theme/motion.dart';
 import '../theme/tokens.dart';
 import 'explorer_form.dart';
 import 'explorer_icons.dart';
 import 'explorer_nav_pane_label.dart';
-import '../layout_kit/places.dart';
 import 'explorer_nav_pane_tree.dart';
-import '../layout_kit/place_drop.dart';
+import 'explorer_place_drop.dart';
 import 'explorer_style.dart';
 
 /// How long colors take to change under the pointer.
@@ -50,7 +50,7 @@ class ExplorerNavPaneRow extends StatefulWidget {
   final ValueChanged<Offset> onMenu;
 
   /// Null does what the label under the pointer says.
-  final ExplorerPlaceDrop? onDrop;
+  final KitPlaceDrop? onDrop;
 
   @override
   State<ExplorerNavPaneRow> createState() => _ExplorerNavPaneRowState();
@@ -243,7 +243,7 @@ class _ExplorerNavPaneRowState extends State<ExplorerNavPaneRow> {
 }
 
 /// The icon of [place]: a folder's own, or the one for what it is the top of.
-Widget explorerIconOf(ExplorerPlace place, double size) => place.path.isNotEmpty
+Widget explorerIconOf(KitPlace place, double size) => place.path.isNotEmpty
     ? ExplorerFileIcon.folder(size: size)
     : ExplorerPlaceIcon(
         remote: place.remote,

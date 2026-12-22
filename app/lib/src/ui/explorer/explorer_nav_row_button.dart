@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../layout_kit/text_size.dart';
 import '../theme/motion.dart';
 import '../theme/tokens.dart';
 import 'explorer_form.dart';
@@ -141,7 +142,7 @@ class ExplorerFieldBox extends StatelessWidget {
     final s = ExplorerStyle.of(context);
     final radius = BorderRadius.circular(Radii.sm);
     return Container(
-      height: explorerHeight(context, ExplorerSizing.of(context).field),
+      height: scaledHeight(context, ExplorerSizing.of(context).field),
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(borderRadius: radius),
       child: Stack(

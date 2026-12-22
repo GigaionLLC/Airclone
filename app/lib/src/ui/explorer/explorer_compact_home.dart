@@ -7,10 +7,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../state/browser_controller.dart';
 import '../../state/remotes_provider.dart';
 import '../commands/app_commands.dart';
+import '../layout_kit/places.dart';
 import '../theme/tokens.dart';
 import 'explorer_compact_commands.dart';
 import 'explorer_compact_sheet.dart';
-import '../layout_kit/places.dart';
 import 'explorer_nav_row_button.dart';
 import 'explorer_style.dart';
 import 'explorer_this_pc.dart' show ExplorerPcGroup;
@@ -36,11 +36,11 @@ class ExplorerCompactHome extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final remotes = ref.watch(explorerRemotesProvider);
+    final remotes = ref.watch(remotePlacesProvider);
     final scale = max(1.0, MediaQuery.textScalerOf(context).scale(12) / 12);
     final s = ExplorerStyle.of(context);
 
-    Widget tile(ExplorerPlace p) => Row(
+    Widget tile(KitPlace p) => Row(
       children: [
         Expanded(
           child: ExplorerPlaceTile(
@@ -53,7 +53,7 @@ class ExplorerCompactHome extends ConsumerWidget {
                 ref.read(paneProvider(pane).notifier).goTo(p.remote, p.path),
             onOpen: () =>
                 ref.read(paneProvider(pane).notifier).goTo(p.remote, p.path),
-            onNewTab: () => explorerOpenInTab(ref, p),
+            onNewTab: () => openPlaceInTab(ref, p),
             onMenu: (_) => showExplorerCompactPlaceMenu(context, ref, p),
             onDrop: null,
           ),
@@ -73,7 +73,7 @@ class ExplorerCompactHome extends ConsumerWidget {
         final columns = box.maxWidth < _two ? 1 : 2;
         List<Widget> group(
           ExplorerPcGroup group,
-          List<ExplorerPlace> places, [
+          List<KitPlace> places, [
           List<Widget> extra = const [],
         ]) => [
           if (places.isNotEmpty || extra.isNotEmpty) ...[
@@ -128,11 +128,11 @@ class ExplorerCompactHome extends ConsumerWidget {
                   slivers: [
                     ...group(
                       ExplorerPcGroup.folders,
-                      ref.watch(explorerPinsProvider),
+                      ref.watch(pinnedPlacesProvider),
                     ),
                     ...group(
                       ExplorerPcGroup.drives,
-                      ref.watch(explorerDrivesProvider),
+                      ref.watch(drivePlacesProvider),
                     ),
                     ...group(
                       ExplorerPcGroup.cloud,

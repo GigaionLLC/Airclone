@@ -6,12 +6,12 @@ import '../../state/jobs_controller.dart';
 import '../../state/recent_activity_controller.dart';
 import '../../state/transfer_service.dart';
 import '../format.dart';
+import '../layout_kit/menu_panel.dart' show KitMenuItem;
+import '../layout_kit/transfers.dart';
 import '../op_failure.dart' show failureReason;
 import '../theme/tokens.dart';
-import '../layout_kit/menu_panel.dart' show ExplorerMenuItem;
 import 'explorer_style.dart';
 import 'explorer_transfers_parts.dart' show TransferLine, timeLeftLabel;
-import '../layout_kit/transfers.dart';
 import 'explorer_tv_home.dart' show ExplorerTvHint;
 import 'explorer_tv_menu.dart';
 import 'explorer_tv_parts.dart';
@@ -43,7 +43,7 @@ class _ExplorerTvTransfersState extends ConsumerState<ExplorerTvTransfers> {
     if (_first.context?.mounted ?? false) _first.requestFocus();
   }
 
-  void _cancel(ExplorerTransfer t) {
+  void _cancel(KitTransfer t) {
     final jobs = ref.read(jobsControllerProvider.notifier);
     // What waits goes first: stopping a running one would start the next.
     for (final j in [
@@ -54,32 +54,32 @@ class _ExplorerTvTransfersState extends ConsumerState<ExplorerTvTransfers> {
     }
   }
 
-  void _retry(ExplorerTransfer t) {
+  void _retry(KitTransfer t) {
     final service = ref.read(transferServiceProvider);
     for (final j in t.retryable) {
       service.retry(j.id);
     }
   }
 
-  void _menu(ExplorerTransfer t) => showExplorerTvMenu(
+  void _menu(KitTransfer t) => showExplorerTvMenu(
     context,
     title: t.title,
     rows: [
       if (t.isActive)
-        ExplorerMenuItem(
+        KitMenuItem(
           label: t.jobs.length > 1 ? 'Cancel all of it' : 'Cancel',
           icon: FluentIcons.dismiss_20_regular,
           onSelected: () => _cancel(t),
         ),
       if (t.retryable.isNotEmpty)
-        ExplorerMenuItem(
+        KitMenuItem(
           label: t.failed.length > 1
               ? 'Retry the ${t.failed.length} that failed'
               : 'Retry',
           icon: FluentIcons.arrow_clockwise_20_regular,
           onSelected: () => _retry(t),
         ),
-      const ExplorerMenuItem(
+      const KitMenuItem(
         label: 'Close',
         icon: FluentIcons.arrow_left_20_regular,
       ),
@@ -89,10 +89,10 @@ class _ExplorerTvTransfersState extends ConsumerState<ExplorerTvTransfers> {
   @override
   Widget build(BuildContext context) {
     final s = ExplorerStyle.of(context);
-    final all = ref.watch(explorerTransfersProvider).reversed.toList();
+    final all = ref.watch(transfersProvider).reversed.toList();
     final recent = ref.watch(recentTransfersProvider).valueOrNull ?? const [];
     final paused = ref.watch(queuePausedProvider);
-    ref.listen(explorerTransfersProvider, (_, _) => _seen());
+    ref.listen(transfersProvider, (_, _) => _seen());
     _seen();
     return ExplorerTvKeeper(
       onCheck: _check,
@@ -233,7 +233,7 @@ class _ExplorerTvTransfersState extends ConsumerState<ExplorerTvTransfers> {
     color: failed ? s.c.error : s.c.success,
   );
 
-  static String _state(ExplorerTransfer t, {required bool paused}) {
+  static String _state(KitTransfer t, {required bool paused}) {
     if (t.failed.isNotEmpty && !t.isActive) {
       final why = t.failed.first.error;
       return why == null || why.trim().isEmpty
@@ -252,11 +252,7 @@ class _ExplorerTvTransfersState extends ConsumerState<ExplorerTvTransfers> {
     ].join(', ');
   }
 
-  Widget _transfer(
-    ExplorerStyle s,
-    ExplorerTransfer t, {
-    required bool paused,
-  }) {
+  Widget _transfer(ExplorerStyle s, KitTransfer t, {required bool paused}) {
     final progress = t.progress;
     final note = _state(t, paused: paused);
     return Row(

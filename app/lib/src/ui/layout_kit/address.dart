@@ -1,25 +1,19 @@
-/// What the address bar means by a text.
+/// Folders as text: how an address is written, read and cut into crumbs.
 library;
 
 import 'dart:math';
 
 import '../../rclone/models/remote.dart';
-import '../pane_drag.dart' show joinPath;
-
-/// What the Explorer layout calls Home, the page of a tab without a folder.
-const String kExplorerHome = 'This PC';
 
 /// [path] on [remote] the way it is typed: `work:Photos`, `C:/Users`.
-String explorerAddress(Remote? remote, String path) => remote == null
-    ? kExplorerHome
-    : !remote.isLocal
+String addressOf(Remote remote, String path) => !remote.isLocal
     ? '${remote.name}:$path'
     : remote.fs.endsWith('/')
     ? '${remote.fs}$path'
     : '${remote.fs}/$path';
 
 /// A typed address: where it leads, or [problem] saying why it leads nowhere.
-typedef ExplorerTarget = ({Remote? remote, String path, String? problem});
+typedef TypedAddress = ({Remote? remote, String path, String? problem});
 
 /// Reads what was typed into the address bar.
 ///
@@ -30,13 +24,13 @@ typedef ExplorerTarget = ({Remote? remote, String path, String? problem});
 ///
 /// In order: a folder on this computer, `remote:path`, and otherwise a path
 /// inside [current] counted from its top level.
-ExplorerTarget readExplorerAddress(
+TypedAddress readAddress(
   String typed, {
   required Remote? current,
   required Iterable<Remote> places,
 }) {
-  ExplorerTarget bad(String why) => (remote: null, path: '', problem: why);
-  ExplorerTarget at(Remote remote, String path) {
+  TypedAddress bad(String why) => (remote: null, path: '', problem: why);
+  TypedAddress at(Remote remote, String path) {
     final names = [
       for (final n in path.split('/'))
         if (n.isNotEmpty) n,
@@ -97,8 +91,17 @@ String? _under(String fs, String typed) {
 }
 
 /// The path of segment [index]; anything below 0 is the top level of the remote.
-String explorerPathAt(List<String> segments, int index) =>
+String pathAtCrumb(List<String> segments, int index) =>
     segments.take(max(0, index + 1)).join('/');
 
-/// The full path of the folder [name] in [parent].
-String explorerChild(String parent, String name) => joinPath(parent, name);
+/// How many leading crumbs must go for the rest to fit in [room]. The last one
+/// always stays.
+int hiddenCrumbs(List<double> widths, double room, {required double more}) {
+  var total = widths.fold(0.0, (a, b) => a + b);
+  if (total <= room) return 0;
+  var hidden = 0;
+  while (hidden < widths.length - 1 && total + more > room) {
+    total -= widths[hidden++];
+  }
+  return hidden;
+}

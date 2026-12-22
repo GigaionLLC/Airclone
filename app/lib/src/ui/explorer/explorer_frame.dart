@@ -9,10 +9,11 @@ import '../../state/engine_controller.dart';
 import '../../state/explorer_view.dart';
 import '../../state/shell_layout.dart';
 import '../commands/side_panes.dart';
+import '../layout_kit/home_pick.dart';
+import '../layout_kit/places.dart';
 import 'explorer_command_bar.dart';
 import 'explorer_form.dart';
 import 'explorer_menu_commands.dart';
-import '../layout_kit/places.dart';
 import 'explorer_nav_row.dart';
 import 'explorer_nav_row_button.dart';
 import 'explorer_regions.dart';
@@ -20,7 +21,6 @@ import 'explorer_status_bar.dart';
 import 'explorer_style.dart';
 import 'explorer_tabs.dart';
 import 'explorer_tabs_button.dart';
-import 'explorer_this_pc.dart';
 import 'explorer_title_bar.dart';
 
 /// The bars around the main area of the wide and medium forms: tabs, address and
@@ -130,12 +130,10 @@ class ExplorerWindowStatus extends ConsumerWidget {
           ? null
           : ExplorerStatusTexts.landing(
               items:
-                  ref.watch(explorerPinsProvider).length +
-                  ref.watch(explorerDrivesProvider).length +
-                  (ref.watch(explorerRemotesProvider).valueOrNull?.length ?? 0),
-              selected: ref.watch(explorerPcPickedProvider(pane)) == null
-                  ? 0
-                  : 1,
+                  ref.watch(pinnedPlacesProvider).length +
+                  ref.watch(drivePlacesProvider).length +
+                  (ref.watch(remotePlacesProvider).valueOrNull?.length ?? 0),
+              selected: ref.watch(homePickedProvider(pane)) == null ? 0 : 1,
             ),
     );
   }

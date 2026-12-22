@@ -5,11 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
 import '../../state/local_locations.dart';
+import '../layout_kit/text_size.dart';
 import '../theme/tokens.dart';
 import 'explorer_form.dart';
 import 'explorer_icons.dart';
 import 'explorer_nav_pane_label.dart';
-import '../layout_kit/address.dart';
+import 'explorer_nav_row_path.dart';
 import 'explorer_style.dart';
 
 /// The folder a pane shows, above it while there are two. The line under it is
@@ -43,7 +44,7 @@ class ExplorerPaneCaption extends ConsumerWidget {
       button: onTap != null,
       selected: active,
       child: Container(
-        height: explorerHeight(
+        height: scaledHeight(
           context,
           onTap == null ? height : ExplorerSizing.of(context).button,
         ),
