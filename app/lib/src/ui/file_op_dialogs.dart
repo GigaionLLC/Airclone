@@ -132,6 +132,31 @@ Future<bool> showDeleteConfirm(
   return result ?? false;
 }
 
+/// Says [message] over a full-window overlay such as Quick Look, which would
+/// cover the page's own snack bar.
+Future<void> showDeleteFailed(BuildContext context, String message) =>
+    showDialog<void>(
+      context: context,
+      builder: (ctx) {
+        final c = AircloneTheme.of(ctx);
+        return AlertDialog(
+          scrollable: true,
+          backgroundColor: c.surfaceRaised,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(Radii.md),
+          ),
+          content: Text(message, style: TextStyle(color: c.text, fontSize: 13)),
+          actions: [
+            TextButton(
+              autofocus: true,
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('OK'),
+            ),
+          ],
+        );
+      },
+    );
+
 /// Shared single-text-field dialog used by the new-folder and rename flows.
 class _NameDialog extends StatefulWidget {
   const _NameDialog({

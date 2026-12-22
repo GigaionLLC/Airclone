@@ -302,7 +302,18 @@ class _InspectorPanelState extends ConsumerState<InspectorPanel> {
       alignment: WrapAlignment.center,
       children: [
         _pill(c, Icons.visibility, 'Preview', () {
-          showPreviewDialog(context, ref, remote, state.path, f);
+          final ctrl = ref.read(
+            paneProvider(ref.read(activePaneProvider)).notifier,
+          );
+          final tab = ctrl.currentTab;
+          showPreviewDialog(
+            context,
+            ref,
+            remote,
+            state.path,
+            f,
+            onChanged: () => ctrl.refresh(tab: tab),
+          );
         }),
         // Local files: open in the default app + reveal in the OS file manager.
         if (localPath != null) ...[

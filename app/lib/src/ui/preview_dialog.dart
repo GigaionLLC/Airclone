@@ -41,13 +41,21 @@ Future<void> showPreviewDialog(
   WidgetRef ref,
   Remote remote,
   String parentPath,
-  RcloneFile file,
-) {
+  RcloneFile file, {
+
+  /// Called when the file was deleted from in here, so the pane behind can
+  /// re-list: it cannot see an edit made inside a dialog.
+  VoidCallback? onChanged,
+}) {
   return showDialog<void>(
     context: context,
     barrierDismissible: true,
-    builder: (_) =>
-        _PreviewDialog(remote: remote, parentPath: parentPath, file: file),
+    builder: (_) => _PreviewDialog(
+      remote: remote,
+      parentPath: parentPath,
+      file: file,
+      onChanged: onChanged,
+    ),
   );
 }
 
@@ -158,11 +166,15 @@ class _PreviewDialog extends ConsumerWidget {
     required this.remote,
     required this.parentPath,
     required this.file,
+    this.onChanged,
   });
 
   final Remote remote;
   final String parentPath;
   final RcloneFile file;
+
+  /// See showPreviewDialog.
+  final VoidCallback? onChanged;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -196,10 +208,14 @@ class _PreviewDialog extends ConsumerWidget {
                   ]);
                   // Still there: leave it on screen, under the message.
                   if (!result.ran || result.failed > 0) return;
+                  onChanged?.call();
                   // Unlike Quick Look there is no next file to move to, so the
-                  // dialog closes. The pane re-lists on its own when the
-                  // inspector's selection goes stale.
-                  if (context.mounted) Navigator.of(context).pop();
+                  // dialog closes - unless the user closed it already, when a
+                  // pop would take the page behind it instead.
+                  if (context.mounted &&
+                      (ModalRoute.of(context)?.isCurrent ?? false)) {
+                    Navigator.of(context).pop();
+                  }
                 },
               ),
               Divider(height: 1, thickness: 1, color: c.border),

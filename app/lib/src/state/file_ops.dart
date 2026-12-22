@@ -106,6 +106,11 @@ class FileOps {
   /// The live engine client, or `null` when the engine is not ready.
   RcloneClient? get _client => _ref.read(engineControllerProvider).client;
 
+  /// The live engine client, for an operation that must not look done when
+  /// there is no engine to do it.
+  RcloneClient _clientFor(String method) =>
+      _client ?? (throw RcloneException(method, 'Engine not ready'));
+
   /// Creates a new folder named [name] under [parentPath] within [r].
   ///
   /// Maps to `operations/mkdir {fs, remote}` where `remote` is the full
@@ -133,15 +138,37 @@ class FileOps {
   /// Deletes [f] (located under [parentPath]) within [r].
   ///
   /// Directories use `operations/purge` (recursive, removes contents); files use
-  /// `operations/deletefile`.
+  /// `operations/deletefile`. Returning normally means it is gone: anything
+  /// else throws, a missing engine included.
   Future<void> deleteEntry(Remote r, RcloneFile f, String parentPath) async {
-    final client = _client;
-    if (client == null) return;
+    final method = f.isDir ? 'operations/purge' : 'operations/deletefile';
+    final client = _clientFor(method);
+    // Any of these joined to a folder names that folder or the one above it.
+    if (const {'', '.', '..'}.contains(f.name)) {
+      throw RcloneException(method, 'This entry has no usable name.');
+    }
     final remote = join(parentPath, f.name);
-    if (f.isDir) {
-      await RcApi(client).operations.purge(r.fs, remote);
-    } else {
+    if (!f.isDir) {
       await RcApi(client).operations.deleteFile(r.fs, remote);
+      return;
+    }
+    // As a job: a big folder outlives the 30-second rpc timeout, which would
+    // report "couldn't delete" while the engine is still deleting it.
+    final started = await RcApi(
+      client,
+    ).operations.purge(r.fs, remote, options: const RcOptions(async: true));
+    final jobid = (started['jobid'] as num?)?.toInt();
+    if (jobid == null) return; // answered inline
+    var wait = const Duration(milliseconds: 50);
+    while (true) {
+      final st = await RcApi(client).job.status(jobid);
+      if (st['finished'] == true) {
+        if (st['success'] == true) return;
+        final err = (st['error'] ?? '').toString();
+        throw RcloneException(method, err.isEmpty ? 'failed' : err);
+      }
+      await Future<void>.delayed(wait);
+      if (wait < const Duration(seconds: 1)) wait *= 2;
     }
   }
 
@@ -267,8 +294,7 @@ class FileOps {
   /// Empties the backend trash / aborts incomplete uploads (`operations/cleanup`).
   /// Throws [RcloneException] when the backend doesn't support it.
   Future<void> cleanup(Remote r) async {
-    final client = _client;
-    if (client == null) return;
+    final client = _clientFor('operations/cleanup');
     await RcApi(client).operations.cleanup(r.fs);
   }
 }

@@ -191,8 +191,9 @@ class BrowserState {
       for (final f in siblings) {
         if (f.name == name) {
           final depth = p.split('/').length - rootDepth - 1;
+          // No early stop: object stores allow a file and a folder with one
+          // name. Both rows show as selected, so both count.
           out.add(TreeRow.entry(entry: f, parentPath: parent, depth: depth));
-          break;
         }
       }
     }
@@ -259,12 +260,18 @@ class _Session {
   PaneKind kind = PaneKind.browser;
   String consoleId = '';
 
-  /// Superseded guard for the folder listing: each load takes the next number,
-  /// and a reply whose number is no longer current commits nothing.
+  /// Order guard for the folder listing: each load takes the next number.
   int loadGen = 0;
 
-  /// Per-node superseded guard for tree listings (the per-folder form of
-  /// [loadGen]). Every tree listing takes the next
+  /// The newest load already answered or given up on. A reply commits only when
+  /// its number is higher, so an older one never replaces a newer one.
+  int loadShown = 0;
+
+  /// Forget every listing still in flight: this tab went somewhere else, or
+  /// the engine that was asked is gone.
+  void dropLoads() => loadShown = loadGen;
+
+  /// Per-node superseded guard for tree listings. Every one takes the next
   /// [treeSeq] and records it under its folder; a response whose number is no
   /// longer the one on record was overtaken — by a reload, a refresh, or the
   /// remote changing — and commits nothing. One counter for the whole session
@@ -311,7 +318,32 @@ class BrowserController extends Notifier<BrowserState> {
   bool get canForward => _s.idx < _s.history.length - 1;
 
   @override
-  BrowserState build() => _emit();
+  BrowserState build() {
+    // A folder opened or left waiting while the engine was down has nobody
+    // else to load it once the engine is up.
+    ref.listen(
+      engineControllerProvider.select((e) => e.isReady ? e.client : null),
+      (_, client) {
+        if (client != null) _retryUnfinished();
+      },
+    );
+    return _emit();
+  }
+
+  /// List again, once each, the tabs that are showing an error or still
+  /// waiting. Tabs with a good listing are left alone.
+  void _retryUnfinished() {
+    for (final ses in [..._sessions]) {
+      final s = ses.state;
+      final treeUnfinished =
+          s.viewMode == ViewMode.tree &&
+          (s.tree.loading.isNotEmpty || s.tree.errors.isNotEmpty);
+      if (!s.loading && s.error == null && !treeUnfinished) continue;
+      // Whatever the old engine still answers is about the old engine.
+      ses.dropLoads();
+      unawaited(refresh(tab: ses));
+    }
+  }
 
   /// Public snapshot: the active session's state + the tab metadata.
   BrowserState _emit() => _s.state.copyWith(
@@ -334,9 +366,46 @@ class BrowserController extends Notifier<BrowserState> {
   }
 
   /// Commit a new active-session state and re-emit with tab metadata.
-  void _set(BrowserState s) {
-    _s.state = s;
-    state = _emit();
+  void _set(BrowserState s) => _commit(_s, s);
+
+  /// Commit [s] to [ses], which may no longer be the active tab by the time
+  /// slow work lands, so the emit is conditional.
+  void _commit(_Session ses, BrowserState s) {
+    ses.state = s;
+    if (identical(ses, _s)) state = _emit();
+  }
+
+  /// The active tab, for work that outlives it being in front: take it before
+  /// a slow operation and hand it to [refresh] or [reloadFolders] after, so the
+  /// tab that was changed is the one re-listed.
+  Object get currentTab => _s;
+
+  /// [s] with its selection cut down to the rows its view shows. Delete acts on
+  /// the selection, so a row hidden by a filter, by the gallery, or gone from
+  /// the listing must not stay in it.
+  static BrowserState _selectVisible(BrowserState s) {
+    if (s.viewMode == ViewMode.tree) {
+      if (s.tree.selected.isEmpty) return s;
+      final shown = {
+        for (final r in flattenTree(
+          rootPath: s.path,
+          rootEntries: s.entries,
+          tree: s.tree,
+          filter: s.filter,
+        ))
+          if (r.isEntry) r.path,
+      };
+      return s.copyWith(
+        tree: s.tree.copyWith(selected: s.tree.selected.intersection(shown)),
+      );
+    }
+    if (s.selected.isEmpty) return s;
+    return s.copyWith(
+      selected: s.selected.intersection({
+        for (final e in s.visibleEntries)
+          if (s.viewMode != ViewMode.media || isGalleryMedia(e)) e.name,
+      }),
+    );
   }
 
   // ── tabs ───────────────────────────────────────────────────────────────────
@@ -399,18 +468,23 @@ class BrowserController extends Notifier<BrowserState> {
     // map as well strands any listing still in flight for the old remote.
     _s.treeGen.clear();
     _s
-      ..loadGen += 1
+      ..dropLoads()
       ..cancelScan()
       ..dropSearchCache();
     _set(BrowserState(viewMode: state.viewMode, gridSize: state.gridSize));
   }
 
-  Future<void> open(Remote remote) async {
-    _s.history = [''];
-    _s.idx = 0;
+  /// Open [remote] in the active tab, at [path] when given (Back then leads to
+  /// its top level). Use [path] rather than a [navigateTo] after this returns:
+  /// by then another tab may be the active one.
+  Future<void> open(Remote remote, {String path = ''}) async {
+    final at = _cleanPath(path);
+    _s.history = ['', if (at.isNotEmpty) at];
+    _s.idx = _s.history.length - 1;
     // Tree keys are paths on ONE remote — they mean nothing on another.
     _s.treeGen.clear();
     _s
+      ..dropLoads()
       ..cancelScan()
       ..dropSearchCache();
     // Restore how this remote was last viewed; otherwise keep the pane's
@@ -419,6 +493,7 @@ class BrowserController extends Notifier<BrowserState> {
     _set(
       BrowserState(
         remote: remote,
+        path: at,
         loading: true,
         viewMode: _allowedHere(
           saved != null ? _viewModeFrom(saved.viewMode) : state.viewMode,
@@ -489,15 +564,15 @@ class BrowserController extends Notifier<BrowserState> {
 
   /// Navigate to a typed/pasted path within the current remote (Explorer-style).
   Future<void> navigateTo(String path) async {
-    await _navigate(
-      path
-          .trim()
-          .replaceAll('\\', '/')
-          .split('/')
-          .where((s) => s.isNotEmpty)
-          .join('/'),
-    );
+    await _navigate(_cleanPath(path));
   }
+
+  static String _cleanPath(String path) => path
+      .trim()
+      .replaceAll('\\', '/')
+      .split('/')
+      .where((s) => s.isNotEmpty)
+      .join('/');
 
   Future<void> back() async {
     if (!canBack) return;
@@ -513,6 +588,8 @@ class BrowserController extends Notifier<BrowserState> {
 
   /// Core navigation: optionally records history, resets selection + filter, loads.
   Future<void> _navigate(String path, {bool record = true}) async {
+    // A tab on Home has no folders to go to (its remote was closed meanwhile).
+    if (state.remote == null) return;
     if (record && path != state.path) {
       if (_s.history.length > _s.idx + 1) {
         _s.history = _s.history.sublist(0, _s.idx + 1);
@@ -529,7 +606,9 @@ class BrowserController extends Notifier<BrowserState> {
     // to rows under the old root and goes the same way the flat one does.
     // The search goes back to This folder on every navigation (plan 4.A): a
     // scan describes the folder it started from, not the one arrived at.
-    _s.cancelScan();
+    _s
+      ..dropLoads()
+      ..cancelScan();
     _set(
       state.copyWith(
         path: path,
@@ -550,18 +629,23 @@ class BrowserController extends Notifier<BrowserState> {
   /// forest — while listings of folders that are NOT on screen are dropped so
   /// their next expand re-lists them fresh. Each visible folder keeps its old
   /// rows until its new listing lands, as the root does.
-  Future<void> refresh() async {
-    if (state.remote == null) return;
+  ///
+  /// [tab] (a [currentTab] taken earlier) re-lists that tab instead of the
+  /// active one; nothing happens when it has been closed.
+  Future<void> refresh({Object? tab}) async {
+    final ses = tab is _Session ? tab : _s;
+    if (!_sessions.contains(ses) || ses.state.remote == null) return;
     // Whatever made the pane re-list (an operation, a pull, F5) may have
     // changed the tree a scan describes. Showing results: scan again.
-    _s.dropSearchCache();
-    if (state.search.inSubfolders) unawaited(_startScan());
-    _set(state.copyWith(loading: true, clearError: true));
-    if (state.viewMode == ViewMode.tree) {
-      final visible = visibleExpandedFolders(state.path, state.tree);
-      final tree = state.tree;
-      _set(
-        state.copyWith(
+    ses.dropSearchCache();
+    if (ses.state.search.inSubfolders) unawaited(_startScan(ses));
+    _commit(ses, ses.state.copyWith(loading: true, clearError: true));
+    if (ses.state.viewMode == ViewMode.tree) {
+      final tree = ses.state.tree;
+      final visible = visibleExpandedFolders(ses.state.path, tree);
+      _commit(
+        ses,
+        ses.state.copyWith(
           tree: tree.copyWith(
             children: {
               for (final p in visible)
@@ -574,24 +658,37 @@ class BrowserController extends Notifier<BrowserState> {
       for (final p in visible) {
         // Deliberately not awaited: the visible folders list in parallel with
         // the root rather than one after another.
-        unawaited(_loadTreeFolder(p));
+        unawaited(_loadTreeFolder(p, ses));
       }
     }
-    await _load();
+    await _load(ses);
+  }
+
+  /// Re-list the [folders] an operation touched. The flat views hold one
+  /// folder, so that is a refresh; the tree re-lists each folder by itself
+  /// rather than the whole forest. [tab] is as for [refresh].
+  Future<void> reloadFolders(Iterable<String> folders, {Object? tab}) async {
+    final ses = tab is _Session ? tab : _s;
+    if (ses.state.viewMode != ViewMode.tree) return refresh(tab: ses);
+    for (final f in folders.toSet()) {
+      await reloadTreeFolder(f, tab: ses);
+    }
   }
 
   void setFilter(String value) {
     final search = state.search;
     final cache = _s.searchCache;
     _set(
-      state.copyWith(
-        filter: value,
-        search: search.inSubfolders && cache != null
-            ? search.copyWith(
-                hits: matchHits(cache, value),
-                clearSelected: true,
-              )
-            : null,
+      _selectVisible(
+        state.copyWith(
+          filter: value,
+          search: search.inSubfolders && cache != null
+              ? search.copyWith(
+                  hits: matchHits(cache, value),
+                  clearSelected: true,
+                )
+              : null,
+        ),
       ),
     );
   }
@@ -713,8 +810,8 @@ class BrowserController extends Notifier<BrowserState> {
   /// One recursive scan of the pane's folder, committed to the tab that asked
   /// for it, and only if nothing overtook it: a navigation, a scope change, a
   /// newer scan, or the remote changing.
-  Future<void> _startScan() async {
-    final ses = _s;
+  Future<void> _startScan([_Session? of]) async {
+    final ses = of ?? _s;
     final remote = ses.state.remote;
     final base = ses.state.path;
     if (remote == null) return;
@@ -876,7 +973,7 @@ class BrowserController extends Notifier<BrowserState> {
         tree: state.tree.copyWith(selected: const {}, clearCursor: true),
       );
     }
-    _set(next);
+    _set(_selectVisible(next));
     _rememberView();
   }
 
@@ -953,15 +1050,18 @@ class BrowserController extends Notifier<BrowserState> {
 
   /// Re-list ONE folder after an operation touched it — the root through the
   /// ordinary load, anything deeper through its own. A collapsed folder just
-  /// forgets its listing so the next expand fetches it fresh.
-  Future<void> reloadTreeFolder(String folder) async {
-    if (folder == state.path) {
-      await refresh();
+  /// forgets its listing so the next expand fetches it fresh. [tab] is as for
+  /// [refresh].
+  Future<void> reloadTreeFolder(String folder, {Object? tab}) async {
+    final ses = tab is _Session ? tab : _s;
+    if (!_sessions.contains(ses)) return;
+    if (folder == ses.state.path) {
+      await refresh(tab: ses);
       return;
     }
-    if (!state.tree.expanded.contains(folder)) {
+    if (!ses.state.tree.expanded.contains(folder)) {
       _setTree(
-        _s,
+        ses,
         (t) => t.copyWith(
           children: {...t.children}..remove(folder),
           errors: {...t.errors}..remove(folder),
@@ -969,7 +1069,7 @@ class BrowserController extends Notifier<BrowserState> {
       );
       return;
     }
-    await _loadTreeFolder(folder);
+    await _loadTreeFolder(folder, ses);
   }
 
   void toggleTreeSelect(String fullPath) {
@@ -1001,8 +1101,8 @@ class BrowserController extends Notifier<BrowserState> {
 
   /// One `operations/list` for [folder], committed to the tab that asked for
   /// it — and only if nothing overtook it (see `_Session.treeGen`).
-  Future<void> _loadTreeFolder(String folder) async {
-    final ses = _s;
+  Future<void> _loadTreeFolder(String folder, [_Session? of]) async {
+    final ses = of ?? _s;
     final remote = ses.state.remote;
     final client = ref.read(engineControllerProvider).client;
     if (remote == null) return;
@@ -1033,11 +1133,16 @@ class BrowserController extends Notifier<BrowserState> {
       final asc = ses.state.ascending;
       final list = [...entries]
         ..sort((a, b) => compareRcloneFiles(a, b, sortKey, asc));
-      _setTree(
+      final t = ses.state.tree;
+      _commit(
         ses,
-        (t) => t.copyWith(
-          children: {...t.children, folder: list},
-          loading: {...t.loading}..remove(folder),
+        _selectVisible(
+          ses.state.copyWith(
+            tree: t.copyWith(
+              children: {...t.children, folder: list},
+              loading: {...t.loading}..remove(folder),
+            ),
+          ),
         ),
       );
     } catch (e) {
@@ -1052,29 +1157,27 @@ class BrowserController extends Notifier<BrowserState> {
     }
   }
 
-  /// List the active tab's folder, committed to the tab that asked for it —
-  /// which may no longer be the active one when the reply lands — and only if
-  /// nothing overtook it.
-  Future<void> _load() async {
-    final ses = _s;
-    void commit(BrowserState s) {
-      ses.state = s;
-      if (identical(ses, _s)) state = _emit();
-    }
+  /// List the folder of [of] (the active tab when null), committed to that
+  /// tab, which may no longer be the active one when the reply lands.
+  Future<void> _load([_Session? of]) async {
+    final ses = of ?? _s;
+    void commit(BrowserState s) => _commit(ses, s);
 
     // Loads overlap (fast folder clicks, a pull-to-refresh, the jobs-done
     // auto-refresh, or slow cloud lists racing thumbnail traffic on the one
     // engine), and whichever RPC returns last would otherwise win — clobbering
     // the current folder with a stale/empty response and flashing "Empty
-    // folder". Everything that changes a tab's remote or path takes a new
-    // number, so an overtaken reply bails and commits nothing. Comparing
-    // remote+path instead would let an old reply in after leaving and coming
-    // back, or after a second refresh.
+    // folder". Going to another folder drops everything still in flight
+    // ([_Session.dropLoads]). Refreshing the SAME folder does not: its earlier
+    // reply is still a listing of this folder, and insisting on the last one
+    // would leave the pane waiting for as long as finishing transfers keep
+    // refreshing it faster than the remote answers.
     final gen = ++ses.loadGen;
-    bool superseded() => ses.loadGen != gen;
+    bool outdated() => gen <= ses.loadShown;
     final remote = ses.state.remote;
     final client = ref.read(engineControllerProvider).client;
     if (remote == null || client == null) {
+      ses.loadShown = gen;
       commit(ses.state.copyWith(loading: false, error: 'Engine not ready'));
       return;
     }
@@ -1088,32 +1191,40 @@ class BrowserController extends Notifier<BrowserState> {
       final entries = await RcApi(
         client,
       ).operations.list(remote.listFs, path, opt: Remote.listOpt);
-      if (superseded()) return;
+      if (outdated()) return;
+      ses.loadShown = gen;
       final list = [...entries]
         ..sort(
           (a, b) =>
               compareRcloneFiles(a, b, ses.state.sortKey, ses.state.ascending),
         );
       commit(
-        ses.state.copyWith(
-          entries: list,
-          loading: false,
-          clearError: true,
-          hiddenUndecryptable: hiddenForBackend(
-            remote.type,
-            skipsBefore,
-            undecryptableNameCount,
+        _selectVisible(
+          ses.state.copyWith(
+            entries: list,
+            loading: false,
+            clearError: true,
+            hiddenUndecryptable: hiddenForBackend(
+              remote.type,
+              skipsBefore,
+              undecryptableNameCount,
+            ),
           ),
         ),
       );
     } catch (e) {
-      if (superseded()) return;
+      if (outdated()) return;
+      // Keep a listing that is on screen until the newer request has answered.
+      if (gen < ses.loadGen && ses.state.entries.isNotEmpty) return;
+      ses.loadShown = gen;
       commit(
-        ses.state.copyWith(
-          entries: const [],
-          loading: false,
-          error: '$e',
-          hiddenUndecryptable: 0,
+        _selectVisible(
+          ses.state.copyWith(
+            entries: const [],
+            loading: false,
+            error: '$e',
+            hiddenUndecryptable: 0,
+          ),
         ),
       );
     }

@@ -260,6 +260,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (sel.isEmpty) return;
     final entries = st.visibleEntries;
     final start = entries.indexOf(sel.first);
+    final ctrl = ref.read(paneProvider(idx).notifier);
+    final tab = ctrl.currentTab;
     showQuickLook(
       context,
       remote,
@@ -268,6 +270,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       start < 0 ? 0 : start,
       // Unfiltered, for the subtitle files beside a video.
       allSiblings: st.entries,
+      onChanged: () => ctrl.refresh(tab: tab),
     );
   }
 

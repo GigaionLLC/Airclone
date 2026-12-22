@@ -2,6 +2,7 @@ import 'checksum_dialog.dart';
 import 'public_link_dialog.dart';
 import 'file_op_dialogs.dart';
 import '../state/file_ops.dart';
+import 'delete_action.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -295,30 +296,51 @@ class _QuickLookState extends ConsumerState<_QuickLook> {
   /// file instead of preview, close, find, delete, reopen. It closes only when
   /// the last one is gone.
   Future<void> _deleteCurrent() async {
+    if (_deleting) return;
     final file = _files[_i];
     final ok = await showDeleteConfirm(context, [file]);
     if (!ok || !mounted) return;
+    _deleting = true;
     try {
       await ref
           .read(fileOpsProvider)
           .deleteEntry(widget.remote, file, widget.parentPath);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Could not delete ${file.name}.')));
+      await showDeleteFailed(context, deleteFailureText([file.name], 1, e));
+      return;
+    } finally {
+      _deleting = false;
+    }
+    // Before the mounted check: the folder changed even if this was closed.
+    widget.onChanged?.call();
+    if (!mounted) return;
+    // The user may have moved on while it ran, so the file to drop is not
+    // necessarily the one on screen now.
+    final at = _files.indexWhere((f) => identical(f, file));
+    if (at < 0) return;
+    if (_files.length == 1) {
+      // Nothing left to show, so close - this overlay and nothing else: it may
+      // be closing already, or have a dialog on top of it.
+      final route = ModalRoute.of(context);
+      if (route == null || !route.isActive) return;
+      route.isCurrent
+          ? Navigator.of(context).pop()
+          : Navigator.of(context).removeRoute(route);
       return;
     }
-    if (!mounted) return;
-    widget.onChanged?.call();
+    final before = at < _i;
     setState(() {
-      _files.removeAt(_i);
-      // Step back only at the end of the list; otherwise the index already
-      // points at what was the next file.
-      if (_i >= _files.length) _i = _files.length - 1;
+      _files.removeAt(at);
+      // Step back when a file before this one went, or at the end of the list;
+      // otherwise the index already points at what was the next file.
+      if (before || _i >= _files.length) _i--;
     });
-    if (_files.isEmpty && mounted) Navigator.of(context).pop();
+    if (before && _pager.hasClients) _pager.jumpToPage(_i);
   }
+
+  /// A delete is running. A second one would ask about a file already going.
+  bool _deleting = false;
 
   late final PageController _pager = PageController(
     initialPage: widget.initialIndex,

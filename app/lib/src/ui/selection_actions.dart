@@ -40,6 +40,7 @@ Future<bool> selectionDelete(
   // refresh is safe even if the caller unmounts (e.g. a bottom-nav tab switch)
   // during the multi-item delete.
   final ctrl = ref.read(paneProvider(index).notifier);
+  final tab = ctrl.currentTab;
   final state = ref.read(paneProvider(index));
   final remote = state.remote;
   final files = state.selectedEntries;
@@ -48,7 +49,7 @@ Future<bool> selectionDelete(
     for (final f in files) (parentPath: state.path, file: f),
   ]);
   if (!result.ran) return false;
-  await ctrl.refresh();
+  await ctrl.refresh(tab: tab);
   return true;
 }
 

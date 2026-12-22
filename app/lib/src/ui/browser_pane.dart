@@ -271,11 +271,8 @@ class BrowserPane extends ConsumerWidget {
       // drives, and cloud remotes as quick-access tiles.
       return HomeView(
         index: index,
-        onOpen: (remote, path) async {
-          final ctrl = ref.read(paneProvider(index).notifier);
-          await ctrl.open(remote);
-          if (path.isNotEmpty) await ctrl.navigateTo(path);
-        },
+        onOpen: (remote, path) =>
+            ref.read(paneProvider(index).notifier).open(remote, path: path),
       );
     }
     return Center(
@@ -419,7 +416,14 @@ class BrowserPane extends ConsumerWidget {
               if (offerSignIn) ...[
                 const SizedBox(height: Space.x4),
                 FilledButton.icon(
-                  onPressed: () => showReconnectRemoteDialog(context, remote),
+                  onPressed: () async {
+                    await showReconnectRemoteDialog(context, remote);
+                    // Signed in or not, only a new listing can say so.
+                    if (!context.mounted) return;
+                    if (ref.read(paneProvider(index)).error != null) {
+                      await ctrl.refresh();
+                    }
+                  },
                   icon: const Icon(Icons.login, size: 18),
                   label: const Text('Sign in again'),
                 ),
@@ -802,7 +806,9 @@ class BrowserPane extends ConsumerWidget {
         // tree at it (expanding is the arrow, double-click, or Right).
         if (file.isDir) await ctrl.navigateTo(loc.path);
       case FileMenuAction.preview:
-        if (!file.isDir && context.mounted) await _preview(context, state, loc);
+        if (!file.isDir && context.mounted) {
+          await _preview(context, state, loc, ref: ref, index: index);
+        }
       case FileMenuAction.share:
         if (!file.isDir && context.mounted) {
           await openFileInAnotherApp(
@@ -1261,8 +1267,10 @@ class BrowserPane extends ConsumerWidget {
     _EntryLoc loc,
   ) async {
     final otherCtrl = ref.read(paneProvider(_other).notifier);
-    await otherCtrl.open(state.remote!);
-    await otherCtrl.navigateTo(loc.file.isDir ? loc.path : loc.parentPath);
+    await otherCtrl.open(
+      state.remote!,
+      path: loc.file.isDir ? loc.path : loc.parentPath,
+    );
     ref.read(activePaneProvider.notifier).state = _other;
   }
 
@@ -1472,10 +1480,13 @@ _EntryLoc _hitLoc(WidgetRef ref, int index, SearchHit hit) {
   ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
   return _EntryLoc(
     parentPath: hit.parentPath,
-    file: visible.firstWhere(
-      (f) => f.name == hit.entry.name,
-      orElse: () => hit.entry,
-    ),
+    // Files only: a folder may share its name with a file beside it.
+    file: hit.entry.isDir
+        ? hit.entry
+        : visible.firstWhere(
+            (f) => f.name == hit.entry.name,
+            orElse: () => hit.entry,
+          ),
     siblings: files,
     visibleSiblings: visible.isEmpty ? [hit.entry] : visible,
   );
@@ -1534,11 +1545,15 @@ Future<void> _preview(
   BuildContext context,
   BrowserState state,
   _EntryLoc loc, {
-  WidgetRef? ref,
-  int? index,
+  required WidgetRef ref,
+  required int index,
 }) {
   final remote = state.remote;
   if (remote == null) return Future<void>.value();
+  // Taken now: a delete can finish after the pane, its `ref` or the overlay
+  // are gone, or with another tab in front.
+  final ctrl = ref.read(paneProvider(index).notifier);
+  final tab = ctrl.currentTab;
   return showQuickLook(
     context,
     remote,
@@ -1547,29 +1562,16 @@ Future<void> _preview(
     loc.visibleSiblings.indexOf(loc.file),
     // The unfiltered listing, for the subtitle files beside a video.
     allSiblings: loc.siblings,
-    onChanged: (ref != null && index != null)
-        ? () => _reloadFolders(ref, index, [loc.parentPath])
-        : null,
+    onChanged: () => ctrl.reloadFolders([loc.parentPath], tab: tab),
   );
 }
 
-/// Re-list the folders an operation touched. The flat views hold one folder,
-/// so that is a refresh; the tree re-lists each folder by itself rather than
-/// the whole forest.
+/// Re-list the folders an operation touched, in the pane's current tab.
 Future<void> _reloadFolders(
   WidgetRef ref,
   int index,
   Iterable<String> folders,
-) async {
-  final ctrl = ref.read(paneProvider(index).notifier);
-  if (ref.read(paneProvider(index)).viewMode != ViewMode.tree) {
-    await ctrl.refresh();
-    return;
-  }
-  for (final f in folders.toSet()) {
-    await ctrl.reloadTreeFolder(f);
-  }
-}
+) => ref.read(paneProvider(index).notifier).reloadFolders(folders);
 
 /// Move/copy [groups] into [destPath] through the conflict preflight, once
 /// per source folder — the same shape `_uploadLocal` uses for an OS drop
@@ -1708,16 +1710,16 @@ Future<void> _deleteGroups(
   Remote remote,
   List<_Group> groups,
 ) async {
-  // Taken now: the pane may be closed before a long delete ends, and its
-  // `ref` goes with it. The controller stays.
+  // Taken now: before a long delete ends the pane may be closed, and its `ref`
+  // with it, or another tab may be in front.
   final ctrl = ref.read(paneProvider(index).notifier);
+  final tab = ctrl.currentTab;
   final result = await confirmAndDelete(context, ref, remote, [
     for (final g in groups)
       for (final f in g.files) (parentPath: g.parentPath, file: f),
   ]);
   if (!result.ran) return;
-  if (!context.mounted) return ctrl.refresh();
-  await _reloadFolders(ref, index, groups.map((g) => g.parentPath));
+  await ctrl.reloadFolders(groups.map((g) => g.parentPath), tab: tab);
 }
 
 /// Rename [loc] in place, then re-list its folder.
