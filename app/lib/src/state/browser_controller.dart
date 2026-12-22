@@ -783,7 +783,9 @@ class BrowserController extends Notifier<BrowserState> {
     final ses = tab is _Session ? tab : _s;
     if (!_isOpen(ses) || ses.state.remote == null) return;
     if (tab == null && _jobsFinished()) return _refreshForJobs(ses);
-    ref.read(_changesProvider.notifier).state++;
+    // The first listing of a tab, such as the new side of a split, says nothing
+    // about the others.
+    if (ses.listedAt != null) ref.read(_changesProvider.notifier).state++;
     await _relist(ses);
   }
 
