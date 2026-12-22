@@ -251,6 +251,7 @@ over inside a `Notifier` — the test suite reaches these directly:
 [task_kind.dart](../../app/lib/src/state/task_kind.dart) (`backupOptions` / `isBackupShaped` — the three constraints that make a task a backup) ·
 [task_schedule.dart](../../app/lib/src/state/task_schedule.dart) ·
 [tree_state.dart](../../app/lib/src/state/tree_state.dart) (the tree view's forest + row flattening; nothing in it reads `state.path`) ·
+[entry_selection.dart](../../app/lib/src/state/entry_selection.dart) · [list_navigation.dart](../../app/lib/src/state/list_navigation.dart) · [type_to_find.dart](../../app/lib/src/state/type_to_find.dart) (selection, arrow keys and type-to-find for the coming desktop layout; **not wired to the UI yet**, the live selection is still in `BrowserState`) ·
 [undecryptable_names.dart](../../app/lib/src/state/undecryptable_names.dart) (a session counter, not a provider) ·
 [transfer_options.dart](../../app/lib/src/state/transfer_options.dart) ·
 plus the console helpers in [state/console/](../../app/lib/src/state/console/).

@@ -13,6 +13,17 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-21] - Selection, keyboard and grid core for the new layout
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/` `entry_selection.dart`, `list_navigation.dart`, `type_to_find.dart`,
+`name_order.dart`, `text_fold.dart`, `file_type_label.dart`, `app/lib/src/ui/fixed_pitch_grid.dart` (all new), one new
+test file for each, `wiki/core/07-state-context.md`, `wiki/core/12-utility-standards.md`, this changelog.
+**Database/API Changes:** None
+**Summary:** The rules a desktop file list needs, as code without widgets: click, Ctrl, Shift and box selection, arrow and
+page keys, typing to jump to a name, natural name order, type names, and a grid with fixed column spacing. Nothing uses
+them yet, so the app behaves as before.
+
 ## [2026-12-14] - v1.1.0 release notes and store notes
 
 **Agent:** Claude Code (Claude Opus 5.5)
