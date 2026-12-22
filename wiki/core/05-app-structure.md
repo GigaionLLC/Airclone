@@ -276,8 +276,8 @@ as `CommandScope.spec`.
 - [`arrangeWindow`](../../app/lib/src/ui/layouts/layout_session.dart) switches layouts just after the frame.
   Between two layouts with window tabs, the tabs are not touched. Until it has run, `arrangedLayoutProvider`
   still names the layout before.
-- Keys are in [layout_keys.dart](../../app/lib/src/ui/commands/layout_keys.dart), one table per layout by
-  command id. Menus, tooltips, F1 and the keyboard read the same table. `primary: true` is Command on Apple
+- Keys: one table per layout, by command id, beside its shell (`mac_keys.dart` ...). Airclone's, and what
+  others share, are in [layout_keys.dart](../../app/lib/src/ui/commands/layout_keys.dart). Menus, tooltips, F1 and the keyboard read the same table. `primary: true` is Command on Apple
   keyboards and Ctrl elsewhere.
 - `AppLayout.mac` is left out of a build with `AIRCLONE_MAS` or `AIRCLONE_IOS_STORE`
   (`kMacLayoutInBuild`). A test checks that every iOS release lane sets the second one.
