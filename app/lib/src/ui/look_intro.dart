@@ -253,18 +253,23 @@ class _LookIntroPageState extends ConsumerState<LookIntroPage> {
       textAlign: TextAlign.center,
       style: TextStyle(fontSize: tv ? 16 : 14),
     );
+    final keep = _isNew || look == now
+        ? null
+        : OutlinedButton(
+            style: size,
+            onPressed: _close,
+            child: words('Keep what I have now'),
+          );
+    // In a low window two buttons below the cards would leave no room for them,
+    // so this one comes after the last card.
+    final low = window.height / MediaQuery.textScalerOf(context).scale(1) < 400;
     final buttons = [
       FilledButton(
         style: size,
         onPressed: () => _close(look),
         child: words('Use this look'),
       ),
-      if (!_isNew && look != now)
-        OutlinedButton(
-          style: size,
-          onPressed: _close,
-          child: words('Keep what I have now'),
-        ),
+      if (!low) ?keep,
     ];
 
     final page = Column(
@@ -321,6 +326,10 @@ class _LookIntroPageState extends ConsumerState<LookIntroPage> {
                         ),
                     ],
                   ),
+                  if (low && keep != null) ...[
+                    const SizedBox(height: Space.x3),
+                    keep,
+                  ],
                 ],
               ),
             ),
