@@ -21,7 +21,6 @@ import 'package:airclone/src/ui/explorer/explorer_details_pane.dart';
 import 'package:airclone/src/ui/explorer/explorer_file_area.dart';
 import 'package:airclone/src/ui/explorer/explorer_form.dart';
 import 'package:airclone/src/ui/explorer/explorer_menu_commands.dart';
-import 'package:airclone/src/ui/explorer/explorer_menu_panel.dart';
 import 'package:airclone/src/ui/explorer/explorer_nav_pane.dart';
 import 'package:airclone/src/ui/explorer/explorer_nav_pane_row.dart';
 import 'package:airclone/src/ui/explorer/explorer_nav_row_button.dart';
@@ -37,6 +36,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'explorer_compact_walk.dart';
+import 'explorer_names.dart';
 import 'explorer_shot.dart';
 import 'shell_harness.dart';
 

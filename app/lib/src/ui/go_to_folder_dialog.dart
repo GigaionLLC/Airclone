@@ -4,8 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../state/browser_controller.dart';
 import '../state/window_tabs.dart';
 import 'commands/window_scope.dart';
-import 'explorer/explorer_nav_row_crumbs.dart' show explorerPlaces;
-import 'explorer/explorer_nav_row_path.dart';
+import 'layout_kit/address.dart';
+import 'layout_kit/places.dart';
 
 /// Asks for a folder, such as `work:Photos`, and opens it in pane [index]. For
 /// layouts without an address bar.
@@ -15,7 +15,7 @@ Future<void> showGoToFolderDialog(
   int index,
 ) async {
   final w = windowOf(context, ref);
-  final to = await showDialog<ExplorerTarget>(
+  final to = await showDialog<TypedAddress>(
     context: w.context,
     builder: (_) => _GoToFolder(index),
   );
@@ -40,7 +40,7 @@ class _GoToFolderState extends ConsumerState<_GoToFolder> {
   late final _text = TextEditingController(
     text: _pane.remote == null
         ? ''
-        : explorerAddress(_pane.remote, _pane.openFolder),
+        : addressOf(_pane.remote!, _pane.openFolder),
   );
   String? _problem;
 
@@ -60,10 +60,10 @@ class _GoToFolderState extends ConsumerState<_GoToFolder> {
   }
 
   void _go() {
-    final to = readExplorerAddress(
+    final to = readAddress(
       _text.text,
       current: _pane.remote,
-      places: explorerPlaces(ref),
+      places: allPlaces(ref),
     );
     if (to.remote == null) return setState(() => _problem = to.problem);
     Navigator.of(context).pop(to);

@@ -8,11 +8,11 @@ import '../../state/listing_error.dart' show looksLikeMissingFolder;
 import '../../state/transfer_service.dart';
 import '../format.dart';
 import '../jobs_panel.dart' show looksLikeBisyncNeedsResync;
+import '../layout_kit/transfers.dart';
 import '../op_failure.dart';
 import '../theme/tokens.dart';
 import 'explorer_form.dart';
 import 'explorer_style.dart';
-import 'explorer_transfers_state.dart';
 
 /// The flat buttons of the status bar and its transfer panel: no ripple, a
 /// quick hover fade and a clear outline for keyboard focus.
@@ -256,7 +256,7 @@ class TransferRow extends ConsumerWidget {
     required this.onExpand,
   });
 
-  final ExplorerTransfer transfer;
+  final KitTransfer transfer;
   final bool expanded;
   final VoidCallback onExpand;
 
@@ -373,7 +373,7 @@ class TransferRow extends ConsumerWidget {
   }
 
   /// "4.0 MB of 10 MB, 1.2 MB/s, 5 seconds left, 2 waiting".
-  static String _live(ExplorerTransfer t, {required bool paused}) {
+  static String _live(KitTransfer t, {required bool paused}) {
     final active = t.jobs.where((j) => j.isRunning);
     final bytes = active.fold(0, (n, j) => n + j.bytes);
     // Only what runs has a known size, so the sizes speak for that alone.

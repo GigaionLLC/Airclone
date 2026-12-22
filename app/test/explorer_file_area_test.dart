@@ -14,8 +14,6 @@ import 'package:airclone/src/ui/commands/entry_target.dart';
 import 'package:airclone/src/ui/explorer/explorer_file_area.dart';
 import 'package:airclone/src/ui/explorer/explorer_file_area_details.dart';
 import 'package:airclone/src/ui/explorer/explorer_file_area_drag.dart';
-import 'package:airclone/src/ui/explorer/explorer_file_area_failed.dart';
-import 'package:airclone/src/ui/explorer/explorer_file_area_rename.dart';
 import 'package:airclone/src/ui/explorer/explorer_file_area_tile.dart';
 import 'package:airclone/src/ui/explorer/explorer_file_area_tree.dart';
 import 'package:airclone/src/ui/folder_thumbnail.dart';
@@ -33,6 +31,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/explorer_names.dart';
 import 'support/explorer_shot.dart';
 
 const _drive = Remote(name: 'work', type: 'drive', fs: 'work:');

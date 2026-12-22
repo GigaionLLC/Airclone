@@ -11,13 +11,13 @@ import '../../state/window_tabs.dart';
 import '../pane_drag.dart';
 
 /// Where a place comes from, which decides what its menu can do.
-enum ExplorerPlaceKind { favorite, location, drive, remote, folder }
+enum KitPlaceKind { favorite, location, drive, remote, folder }
 
-/// Somewhere the Explorer layout can go: a row of the navigation pane or a tile
-/// on This PC.
+/// Somewhere a layout can go besides the open folder: a row of its side bar or
+/// an item on its start page.
 @immutable
-class ExplorerPlace {
-  const ExplorerPlace({
+class KitPlace {
+  const KitPlace({
     required this.kind,
     required this.remote,
     this.path = '',
@@ -25,7 +25,7 @@ class ExplorerPlace {
     this.localKind,
   });
 
-  final ExplorerPlaceKind kind;
+  final KitPlaceKind kind;
   final Remote remote;
 
   /// The folder within [remote]; empty for its top level.
@@ -35,11 +35,11 @@ class ExplorerPlace {
   /// What a local place is, for its icon.
   final LocalKind? localKind;
 
-  String get address => explorerAddress(remote, path);
+  String get address => placeKey(remote, path);
 
   /// The folder [name] in here.
-  ExplorerPlace child(String name) => ExplorerPlace(
-    kind: ExplorerPlaceKind.folder,
+  KitPlace child(String name) => KitPlace(
+    kind: KitPlaceKind.folder,
     remote: remote,
     path: joinPath(path, name),
     label: name,
@@ -47,7 +47,7 @@ class ExplorerPlace {
 
   @override
   bool operator ==(Object other) =>
-      other is ExplorerPlace &&
+      other is KitPlace &&
       other.kind == kind &&
       other.remote == remote &&
       other.path == path &&
@@ -58,9 +58,9 @@ class ExplorerPlace {
   int get hashCode => Object.hash(kind, remote, path, label, localKind);
 }
 
-/// One spelling for a folder however it was reached: `Documents` opened from
+/// One spelling for a folder, to compare it by: `Documents` opened from
 /// its own pin and through the disk it is on give the same address.
-String explorerAddress(Remote remote, String path) {
+String placeKey(Remote remote, String path) {
   if (!remote.isLocal) {
     // The @ keeps a remote called "c" apart from the disk.
     return path.isEmpty ? '@${remote.fs}' : '@${remote.fs}/$path';
@@ -74,40 +74,39 @@ String explorerAddress(Remote remote, String path) {
 }
 
 /// Whether [address] is [folder] or somewhere below it.
-bool explorerIsWithin(String address, String folder) =>
+bool placeIsWithin(String address, String folder) =>
     address == folder || address.startsWith('$folder/');
 
 /// The user's favorites, then their own local folders. A folder that is both
 /// shows once.
-final explorerPinsProvider = Provider<List<ExplorerPlace>>((ref) {
+final pinnedPlacesProvider = Provider<List<KitPlace>>((ref) {
   final seen = <String>{};
   return [
     for (final b in ref.watch(bookmarksProvider))
-      ExplorerPlace(
-        kind: ExplorerPlaceKind.favorite,
+      KitPlace(
+        kind: KitPlaceKind.favorite,
         remote: b.remote,
         path: b.path,
         label: b.path.isEmpty ? b.name : b.path.split('/').last,
       ),
-    ...ref.watch(explorerLocationsProvider),
+    ...ref.watch(locationPlacesProvider),
   ].where((p) => seen.add(p.address)).toList();
 });
 
-final explorerLocationsProvider = Provider<List<ExplorerPlace>>(
+final locationPlacesProvider = Provider<List<KitPlace>>(
   (ref) => [
     for (final l in ref.watch(userLocationsProvider))
-      _local(l, ExplorerPlaceKind.location),
+      _local(l, KitPlaceKind.location),
   ],
 );
 
-final explorerDrivesProvider = Provider<List<ExplorerPlace>>(
+final drivePlacesProvider = Provider<List<KitPlace>>(
   (ref) => [
-    for (final l in ref.watch(drivesProvider))
-      _local(l, ExplorerPlaceKind.drive),
+    for (final l in ref.watch(drivesProvider)) _local(l, KitPlaceKind.drive),
   ],
 );
 
-ExplorerPlace _local(LocalLocation l, ExplorerPlaceKind kind) => ExplorerPlace(
+KitPlace _local(LocalLocation l, KitPlaceKind kind) => KitPlace(
   kind: kind,
   remote: l.remote,
   label: l.remote.name,
@@ -115,39 +114,35 @@ ExplorerPlace _local(LocalLocation l, ExplorerPlaceKind kind) => ExplorerPlace(
 );
 
 /// The remotes from the config. The app's list also has the home folder of this
-/// machine in it, which is under This PC here.
-final explorerRemotesProvider = Provider<AsyncValue<List<ExplorerPlace>>>(
+/// machine in it, which is among the drives and locations here.
+final remotePlacesProvider = Provider<AsyncValue<List<KitPlace>>>(
   (ref) => ref
       .watch(remotesProvider)
       .whenData(
         (all) => [
           for (final r in all)
             if (!r.isLocal)
-              ExplorerPlace(
-                kind: ExplorerPlaceKind.remote,
-                remote: r,
-                label: r.name,
-              ),
+              KitPlace(kind: KitPlaceKind.remote, remote: r, label: r.name),
         ],
       ),
 );
 
 /// Called with a place and where on the screen its menu goes.
-typedef ExplorerPlaceMenu = void Function(ExplorerPlace place, Offset at);
+typedef KitPlaceMenu = void Function(KitPlace place, Offset at);
 
 /// Called when files are dropped on a place. [move] is what the label under the
 /// pointer said; null when there was none.
-typedef ExplorerPlaceDrop =
-    void Function(PaneDragData files, ExplorerPlace to, {bool? move});
+typedef KitPlaceDrop =
+    void Function(PaneDragData files, KitPlace to, {bool? move});
 
-/// Shows [place] in the active pane, or This PC when it is null.
-void explorerOpen(WidgetRef ref, ExplorerPlace? place) {
+/// Shows [place] in the active pane, or the start page when it is null.
+void openPlace(WidgetRef ref, KitPlace? place) {
   final pane = ref.read(paneProvider(ref.read(activePaneProvider)).notifier);
   place == null ? pane.goHome() : pane.goTo(place.remote, place.path);
 }
 
-/// Opens [place] (This PC when it is null) in a new tab of the window.
-void explorerOpenInTab(WidgetRef ref, ExplorerPlace? place) {
+/// Opens [place] (the start page when it is null) in a new tab of the window.
+void openPlaceInTab(WidgetRef ref, KitPlace? place) {
   ref
       .read(windowTabsProvider.notifier)
       .openNew(remote: place?.remote, path: place?.path ?? '');
@@ -157,16 +152,26 @@ void explorerOpenInTab(WidgetRef ref, ExplorerPlace? place) {
 
 /// Whether dropping [files] on [to] would do anything: not onto the folder they
 /// are in, and not a folder into itself.
-bool explorerCanDrop(PaneDragData files, ExplorerPlace to) {
-  if (explorerAddress(files.remote, files.parentPath) == to.address) {
+bool canDropOn(PaneDragData files, KitPlace to) {
+  if (placeKey(files.remote, files.parentPath) == to.address) {
     return false;
   }
   return !files.files.any(
     (f) =>
         f.isDir &&
-        explorerIsWithin(
+        placeIsWithin(
           to.address,
-          explorerAddress(files.remote, joinPath(files.parentPath, f.name)),
+          placeKey(files.remote, joinPath(files.parentPath, f.name)),
         ),
   );
 }
+
+/// Everything a pane can be opened at: the places on this computer, then the
+/// remotes. This computer's places come from their own lists, so the stand-in
+/// for it among the remotes is left out.
+List<Remote> allPlaces(WidgetRef ref) => [
+  for (final l in ref.read(userLocationsProvider)) l.remote,
+  for (final l in ref.read(drivesProvider)) l.remote,
+  for (final r in ref.read(remotesProvider).valueOrNull ?? const <Remote>[])
+    if (!r.isLocal) r,
+];

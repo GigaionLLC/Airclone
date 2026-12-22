@@ -17,7 +17,6 @@ import 'package:airclone/src/ui/explorer/explorer_file_area.dart';
 import 'package:airclone/src/ui/explorer/explorer_nav_pane.dart';
 import 'package:airclone/src/ui/explorer/explorer_status_bar.dart';
 import 'package:airclone/src/ui/explorer/explorer_tabs.dart';
-import 'package:airclone/src/ui/explorer/explorer_this_pc.dart';
 import 'package:airclone/src/ui/home_screen.dart';
 import 'package:airclone/src/ui/look_intro.dart';
 import 'package:airclone/src/ui/look_intro_choice.dart';
@@ -29,6 +28,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 
+import 'support/explorer_names.dart';
 import 'support/shell_harness.dart';
 
 Map<String, dynamic> _entry(String path, {bool dir = false, int? size}) => {

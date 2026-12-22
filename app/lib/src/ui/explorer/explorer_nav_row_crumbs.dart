@@ -7,12 +7,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
-import '../../state/local_locations.dart';
-import '../../state/remotes_provider.dart';
+import '../layout_kit/address.dart';
+import '../layout_kit/known_folders.dart';
+import '../layout_kit/places.dart';
+import '../layout_kit/text_size.dart';
+import '../pane_drag.dart' show joinPath;
 import '../theme/tokens.dart';
 import 'explorer_form.dart';
 import 'explorer_nav_row_button.dart';
-import 'explorer_nav_row_folders.dart';
 import 'explorer_nav_row_menu.dart';
 import 'explorer_nav_row_path.dart';
 import 'explorer_style.dart';
@@ -21,32 +23,6 @@ import 'explorer_style.dart';
 const double _editRoom = 40;
 const double _more = 28;
 const double _pad = 7;
-
-/// How many leading crumbs must go for the rest to fit in [room]. The last one
-/// always stays.
-int hiddenExplorerCrumbs(
-  List<double> widths,
-  double room, {
-  double more = _more,
-}) {
-  var total = widths.fold(0.0, (a, b) => a + b);
-  if (total <= room) return 0;
-  var hidden = 0;
-  while (hidden < widths.length - 1 && total + more > room) {
-    total -= widths[hidden++];
-  }
-  return hidden;
-}
-
-/// Everything a pane can be opened at: the places on this computer, then the
-/// remotes. This computer's places come from their own lists, so the stand-in
-/// for it among the remotes is left out.
-List<Remote> explorerPlaces(WidgetRef ref) => [
-  for (final l in ref.read(userLocationsProvider)) l.remote,
-  for (final l in ref.read(drivesProvider)) l.remote,
-  for (final r in ref.read(remotesProvider).valueOrNull ?? const <Remote>[])
-    if (!r.isLocal) r,
-];
 
 /// This PC > remote > folder > folder, with a menu of subfolders on each chevron.
 class ExplorerCrumbs extends ConsumerWidget {
@@ -73,13 +49,13 @@ class ExplorerCrumbs extends ConsumerWidget {
       final sizing = ExplorerSizing.of(context);
       final chevron = sizing.chevron;
       final more = max(_more, sizing.touch ? sizing.button : 0.0);
-      final height = sizing.touch ? sizing.field : explorerHeight(context, 26);
+      final height = sizing.touch ? sizing.field : scaledHeight(context, 26);
       final titles = [
         kExplorerHome,
         if (remote != null) ...[remote.name, ...names],
       ];
       // Crumb 0 is This PC, 1 the remote, 2 the first folder.
-      String pathOf(int i) => explorerPathAt(names, i - 2);
+      String pathOf(int i) => pathAtCrumb(names, i - 2);
       void go(int i) {
         if (i == 0) return ctrl.goHome();
         unawaited(ctrl.goToSegment(i - 2));
@@ -118,7 +94,7 @@ class ExplorerCrumbs extends ConsumerWidget {
       }
 
       final widths = [for (final t in titles) measure(t) + chevron];
-      final hidden = hiddenExplorerCrumbs(widths, room, more: more);
+      final hidden = hiddenCrumbs(widths, room, more: more);
       var left = room - (hidden > 0 ? more : 0);
 
       final children = <Widget>[
@@ -226,13 +202,13 @@ class _ChevronState extends ConsumerState<_Chevron> {
     List<ExplorerJump<(Remote, String)>> folders(List<String> names) => [
       for (final n in names)
         ExplorerJump(
-          (at!, explorerChild(path, n)),
+          (at!, joinPath(path, n)),
           n,
           explorerPlaceIcon(s, at, n),
           current: n == widget.next,
         ),
     ];
-    final cache = ref.read(explorerFoldersProvider);
+    final cache = ref.read(knownFoldersProvider);
     final known = at == null ? null : cache.known(from, at, path);
 
     setState(() => _open = true);
@@ -240,7 +216,7 @@ class _ChevronState extends ConsumerState<_Chevron> {
       context,
       jumps: at == null
           ? [
-              for (final r in explorerPlaces(ref))
+              for (final r in allPlaces(ref))
                 ExplorerJump(
                   (r, ''),
                   r.name,

@@ -10,6 +10,7 @@ import '../../state/browser_controller.dart';
 import '../../state/diagnostics.dart' show redactSensitive;
 import '../../state/explorer_view.dart';
 import '../../state/type_to_find.dart';
+import '../layout_kit/touch.dart';
 import '../pane_drag.dart';
 import 'explorer_file_area_details.dart';
 import 'explorer_file_area_layout.dart';
@@ -232,7 +233,7 @@ class ExplorerTreeViewState extends State<ExplorerTreeView> {
         last?.path == path &&
         e.timeStamp - last!.time <= const Duration(milliseconds: 500);
     if (twice) _click = null;
-    if (explorerTouches(e.kind)) {
+    if (touchesScreen(e.kind)) {
       // A finger may be about to scroll, so it does things when lifted.
       _press = (
         row: row,
@@ -272,8 +273,8 @@ class ExplorerTreeViewState extends State<ExplorerTreeView> {
   /// it began.
   void _move(PointerMoveEvent e) {
     final press = _press;
-    if (press == null || !explorerTouches(e.kind)) return;
-    if ((e.position - press.at).distance > explorerSlop(context)) {
+    if (press == null || !touchesScreen(e.kind)) return;
+    if ((e.position - press.at).distance > fingerSlop(context)) {
       _press = _click = null;
     }
   }
@@ -481,7 +482,7 @@ class ExplorerTreeViewState extends State<ExplorerTreeView> {
         if (!row.isDir || e.buttons != kPrimaryButton) return;
         _onArrow = e.pointer;
         widget.onFocus();
-        if (!explorerTouches(e.kind)) {
+        if (!touchesScreen(e.kind)) {
           _pane.toggleExpand(path);
           return;
         }
@@ -523,7 +524,7 @@ class ExplorerTreeViewState extends State<ExplorerTreeView> {
           onSecondaryTapUp: (d) => widget.onMenu(row, d.globalPosition),
           child: GestureDetector(
             excludeFromSemantics: true,
-            supportedDevices: explorerTouchDevices,
+            supportedDevices: touchDevices,
             onLongPressStart: (d) => _held(row, d),
             child: ExplorerFileItem(
               file: row.file,
@@ -601,9 +602,9 @@ class ExplorerTreeViewState extends State<ExplorerTreeView> {
     return ListView.builder(
       controller: widget.scroll,
       padding: EdgeInsets.fromLTRB(
-        ExplorerItemLayout.detailsInset,
+        explorerDetailsInset,
         ExplorerTreeView.top,
-        ExplorerItemLayout.detailsInset + widget.beside,
+        explorerDetailsInset + widget.beside,
         28,
       ),
       itemExtent: widget.rowHeight,

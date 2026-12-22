@@ -7,6 +7,7 @@ import '../../state/window_tabs.dart';
 import '../commands/app_commands.dart';
 import '../commands/command_menus.dart';
 import '../commands/window_scope.dart';
+import '../layout_kit/text_size.dart';
 import '../theme/tokens.dart';
 import 'explorer_command_icons.dart';
 import 'explorer_compact_sheet.dart';
@@ -39,7 +40,7 @@ class ExplorerCompactTabs extends ConsumerWidget {
         foregroundColor: s.c.text,
         minimumSize: const Size(48, 48),
         visualDensity: VisualDensity.standard,
-        textStyle: explorerButtonText(context).copyWith(fontSize: 14),
+        textStyle: barButtonText(context).copyWith(fontSize: 14),
       ),
       onPressed: c.blocked(scope) != null
           ? null

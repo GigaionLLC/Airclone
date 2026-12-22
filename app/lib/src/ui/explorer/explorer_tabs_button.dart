@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../state/window_tabs.dart';
 import '../commands/app_commands.dart';
 import '../commands/command_menus.dart';
+import '../layout_kit/menu.dart';
+import '../layout_kit/menu_panel.dart';
 import 'explorer_form.dart';
 import 'explorer_menu.dart';
 import 'explorer_menu_commands.dart';
@@ -25,7 +27,7 @@ class ExplorerTabsButton extends ConsumerWidget {
     final box = context.findRenderObject()! as RenderBox;
     showExplorerMenuBelow(context, box.localToGlobal(Offset.zero) & box.size, [
       for (final (i, tab) in state.tabs.indexed)
-        ExplorerMenuItem(
+        KitMenuItem(
           label: tab.label,
           tooltip: tab.location,
           mark: CommandMark.radio,
@@ -33,7 +35,7 @@ class ExplorerTabsButton extends ConsumerWidget {
           onSelected: () =>
               ref.read(windowTabsProvider.notifier).select(tab.id),
         ),
-      const ExplorerMenuSeparator(),
+      const KitMenuSeparator(),
       ...explorerMenuRows(CommandScope(context, ref), CommandMenus.tab),
     ]);
   }

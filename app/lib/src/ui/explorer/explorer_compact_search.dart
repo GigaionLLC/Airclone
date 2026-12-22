@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/browser_controller.dart';
+import '../layout_kit/text_size.dart';
 import '../theme/tokens.dart';
 import 'explorer_compact_bars.dart';
 import 'explorer_compact_row.dart';
@@ -85,7 +86,7 @@ class _ExplorerCompactSearchState extends ConsumerState<ExplorerCompactSearch> {
     final c = ExplorerStyle.of(context).c;
     final hint = 'Search ${widget.title}';
     final style = TextStyle(fontSize: 15, color: c.text);
-    final room = explorerHeight(context, ExplorerSizing.of(context).field);
+    final room = scaledHeight(context, ExplorerSizing.of(context).field);
     final line = MediaQuery.textScalerOf(context).scale(15) * 1.4;
     return Row(
       children: [
@@ -159,7 +160,7 @@ class ExplorerCompactScope extends ConsumerWidget {
     maxScaleFactor: 1.3,
     child: SegmentedButton<SearchScope>(
       style: ButtonStyle(
-        textStyle: WidgetStatePropertyAll(explorerButtonText(context)),
+        textStyle: WidgetStatePropertyAll(barButtonText(context)),
         visualDensity: VisualDensity.standard,
         padding: const WidgetStatePropertyAll(
           EdgeInsets.symmetric(horizontal: Space.x3, vertical: 17),
@@ -212,7 +213,7 @@ class ExplorerCompactSearchStrip extends ConsumerWidget {
       SearchScanStatus.error => ('Try again', ctrl.retrySearch),
       _ => ('', null),
     };
-    final text = explorerButtonText(context);
+    final text = barButtonText(context);
     final low = ExplorerCompactTopBar.takesAll(context);
     if (low && status.isEmpty && act == null) return const SizedBox.shrink();
     return Container(

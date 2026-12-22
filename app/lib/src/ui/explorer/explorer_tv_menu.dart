@@ -7,11 +7,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../commands/command.dart' show CommandMark;
+import '../layout_kit/menu_panel.dart'
+    show KitMenuEntry, KitMenuItem, KitMenuSeparator;
 import '../theme/motion.dart';
 import '../theme/tokens.dart';
 import '../tv.dart' show tvOverscan;
-import 'explorer_menu_panel.dart' show ExplorerMenuEntry, ExplorerMenuItem;
-import 'explorer_menu_panel.dart' as menu show ExplorerMenuSeparator;
 import 'explorer_style.dart';
 import 'explorer_tv_parts.dart';
 
@@ -25,34 +25,34 @@ import 'explorer_tv_parts.dart';
 Future<void> showExplorerTvMenu(
   BuildContext context, {
   required String title,
-  required List<ExplorerMenuEntry> rows,
+  required List<KitMenuEntry> rows,
 }) async {
   final action = await _open(context, title, rows, first: true);
   action?.call();
 }
 
 /// [rows] without those that cannot be used, or open a menu with nothing in it.
-List<ExplorerMenuEntry> explorerTvRows(List<ExplorerMenuEntry> rows) {
-  final out = <ExplorerMenuEntry>[];
+List<KitMenuEntry> explorerTvRows(List<KitMenuEntry> rows) {
+  final out = <KitMenuEntry>[];
   for (final row in rows) {
-    if (row is ExplorerMenuItem) {
+    if (row is KitMenuItem) {
       if (!row.enabled) continue;
       if (row.children != null && explorerTvRows(row.children!()).isEmpty) {
         continue;
       }
-    } else if (out.isEmpty || out.last is menu.ExplorerMenuSeparator) {
+    } else if (out.isEmpty || out.last is KitMenuSeparator) {
       continue;
     }
     out.add(row);
   }
-  if (out.lastOrNull is menu.ExplorerMenuSeparator) out.removeLast();
+  if (out.lastOrNull is KitMenuSeparator) out.removeLast();
   return out;
 }
 
 Future<VoidCallback?> _open(
   BuildContext context,
   String title,
-  List<ExplorerMenuEntry> all, {
+  List<KitMenuEntry> all, {
   bool first = false,
 }) async {
   final rows = explorerTvRows(all);
@@ -85,11 +85,11 @@ class ExplorerTvMenuPanel extends StatelessWidget {
     required this.rows,
   });
   final String title;
-  final List<ExplorerMenuEntry> rows;
+  final List<KitMenuEntry> rows;
 
   static const _width = 340.0;
 
-  Future<void> _choose(BuildContext context, ExplorerMenuItem item) async {
+  Future<void> _choose(BuildContext context, KitMenuItem item) async {
     if (item.children == null) {
       return Navigator.pop(context, item.onSelected ?? () {});
     }
@@ -111,7 +111,7 @@ class ExplorerTvMenuPanel extends StatelessWidget {
     final s = ExplorerStyle.of(context);
     // On the one that is chosen now, in a list of choices.
     final on = rows.indexWhere(
-      (r) => r is ExplorerMenuItem && r.mark == CommandMark.radio && r.on,
+      (r) => r is KitMenuItem && r.mark == CommandMark.radio && r.on,
     );
     final first = on < 0 ? 0 : on;
     return Focus(
@@ -159,7 +159,7 @@ class ExplorerTvMenuPanel extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       for (final (i, row) in rows.indexed)
-                        row is ExplorerMenuItem
+                        row is KitMenuItem
                             ? _row(context, s, row, i == first)
                             : Divider(height: 9, color: s.c.borderStrong),
                     ],
@@ -176,7 +176,7 @@ class ExplorerTvMenuPanel extends StatelessWidget {
   Widget _row(
     BuildContext context,
     ExplorerStyle s,
-    ExplorerMenuItem item,
+    KitMenuItem item,
     bool first,
   ) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 2),

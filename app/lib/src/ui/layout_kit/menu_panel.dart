@@ -1,25 +1,22 @@
 import 'dart:math';
 
-import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../commands/command.dart' show CommandMark;
 import '../theme/motion.dart';
 import '../theme/tokens.dart';
-import 'explorer_form.dart';
-import 'explorer_style.dart';
 
 /// One line of a menu.
-sealed class ExplorerMenuEntry {
-  const ExplorerMenuEntry();
+sealed class KitMenuEntry {
+  const KitMenuEntry();
 }
 
-class ExplorerMenuSeparator extends ExplorerMenuEntry {
-  const ExplorerMenuSeparator();
+class KitMenuSeparator extends KitMenuEntry {
+  const KitMenuSeparator();
 }
 
-class ExplorerMenuItem extends ExplorerMenuEntry {
-  const ExplorerMenuItem({
+class KitMenuItem extends KitMenuEntry {
+  const KitMenuItem({
     required this.label,
     this.icon,
     this.shortcut,
@@ -42,7 +39,7 @@ class ExplorerMenuItem extends ExplorerMenuEntry {
   final bool on;
 
   /// The rows of its submenu, asked for when that opens.
-  final List<ExplorerMenuEntry> Function()? children;
+  final List<KitMenuEntry> Function()? children;
 
   /// Runs after the menu has closed and focus is back where it was.
   final VoidCallback? onSelected;
@@ -51,29 +48,118 @@ class ExplorerMenuItem extends ExplorerMenuEntry {
 }
 
 /// Which way a menu opens from its anchor.
-enum ExplorerMenuSide { point, below, beside }
+enum KitMenuSide { point, below, beside }
 
 /// The closest a menu gets to the window's edge.
-const double kExplorerMenuEdge = 8;
-const double _padding = 3; // above and below the rows
+const double kKitMenuEdge = 8;
 const Duration _fast = Duration(milliseconds: 83);
 
+/// How a layout's menus look. Colors come from its own palette, and the heights
+/// are the final ones: whoever makes this lets them grow with the text.
+@immutable
+class KitMenuStyle {
+  const KitMenuStyle({
+    required this.background,
+    required this.border,
+    required this.line,
+    required this.text,
+    required this.quietText,
+    required this.offText,
+    required this.highlight,
+    this.highlightedText,
+    this.shadow = const [],
+    required this.checkIcon,
+    required this.submenuIcon,
+    this.checkSize = 16,
+    this.submenuIconSize = 12,
+    this.radius = Radii.md,
+    this.rowRadius = Radii.sm,
+    required this.rowHeight,
+    this.rowGap = 0,
+    this.rowInset = 4,
+    this.rowPadding = 10,
+    this.padding = 3,
+    this.separatorHeight = 7,
+    this.separatorInset = 0,
+    this.fontSize = 12,
+    this.iconSize = 18,
+    this.iconGap = 11,
+    this.minWidth = 180,
+    this.maxWidth = 380,
+    this.stripHeight = 52,
+    this.stripMinWidth = 276,
+  });
+
+  final Color background;
+
+  /// Around the menu.
+  final Color border;
+
+  /// Between groups of rows.
+  final Color line;
+  final Color text;
+
+  /// Shortcuts, and the mark of a submenu.
+  final Color quietText;
+
+  /// Rows that cannot be used now.
+  final Color offText;
+
+  /// Behind the row under the pointer or the keyboard.
+  final Color highlight;
+
+  /// Text and icons on [highlight]; null leaves them as they are.
+  final Color? highlightedText;
+  final List<BoxShadow> shadow;
+  final IconData checkIcon;
+  final IconData submenuIcon;
+  final double checkSize;
+  final double submenuIconSize;
+
+  final double radius;
+  final double rowRadius;
+  final double rowHeight;
+
+  /// Between two rows; half of it is above each, half below.
+  final double rowGap;
+
+  /// Blank space beside the highlight.
+  final double rowInset;
+
+  /// Between the edge of the highlight and what is in the row.
+  final double rowPadding;
+
+  /// Above and below the rows.
+  final double padding;
+  final double separatorHeight;
+  final double separatorInset;
+  final double fontSize;
+  final double iconSize;
+  final double iconGap;
+  final double minWidth;
+  final double maxWidth;
+
+  /// Of the row of labelled buttons on top.
+  final double stripHeight;
+  final double stripMinWidth;
+}
+
 /// An open menu or submenu, and which of its rows is highlighted.
-class ExplorerMenuLevel {
-  ExplorerMenuLevel({
+class KitMenuLevel {
+  KitMenuLevel({
     required this.anchor,
     required this.side,
-    required List<ExplorerMenuEntry> items,
-    List<ExplorerMenuItem> strip = const [],
+    required List<KitMenuEntry> items,
+    List<KitMenuItem> strip = const [],
     this.owner,
   }) : stripCount = strip.length,
        rows = [...strip, ...items];
 
   final Rect anchor;
-  final ExplorerMenuSide side;
+  final KitMenuSide side;
 
   /// The strip buttons first, then the list.
-  final List<ExplorerMenuEntry> rows;
+  final List<KitMenuEntry> rows;
   final int stripCount;
 
   /// The row of the parent menu this submenu belongs to.
@@ -85,9 +171,9 @@ class ExplorerMenuLevel {
   /// The highlighted row.
   int? cursor;
 
-  ExplorerMenuItem? item(int i) => switch (rows[i]) {
-    final ExplorerMenuItem item => item,
-    ExplorerMenuSeparator() => null,
+  KitMenuItem? item(int i) => switch (rows[i]) {
+    final KitMenuItem item => item,
+    KitMenuSeparator() => null,
   };
   bool canUse(int i) => item(i)?.enabled ?? false;
   List<int> get usable => [
@@ -98,12 +184,13 @@ class ExplorerMenuLevel {
       usable.where((i) => i >= stripCount).firstOrNull ?? usable.firstOrNull;
 }
 
-/// Draws one [ExplorerMenuLevel] and reports the mouse; whoever holds the
+/// Draws one [KitMenuLevel] and reports the mouse; whoever holds the
 /// levels decides what happens.
-class ExplorerMenuPanel extends StatelessWidget {
-  const ExplorerMenuPanel({
+class KitMenuPanel extends StatelessWidget {
+  const KitMenuPanel({
     super.key,
     required this.level,
+    required this.style,
     required this.window,
     required this.active,
     required this.openRow,
@@ -112,7 +199,8 @@ class ExplorerMenuPanel extends StatelessWidget {
     required this.onActivate,
   });
 
-  final ExplorerMenuLevel level;
+  final KitMenuLevel level;
+  final KitMenuStyle style;
 
   /// The room there is, in this overlay's own pixels.
   final Size window;
@@ -128,39 +216,39 @@ class ExplorerMenuPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = ExplorerStyle.of(context);
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final scale = max(1.0, MediaQuery.textScalerOf(context).scale(12) / 12);
+    final s = style;
     final hasStrip = level.stripCount > 0;
     final list = level.rows.skip(level.stripCount);
-    final rowHeight = max(ExplorerSizing.of(context).menuRow, 28 * scale);
     final height =
         2 +
-        2 * _padding +
-        (hasStrip ? 52 * scale + 9 : 0) +
+        2 * s.padding +
+        (hasStrip ? s.stripHeight + 9 : 0) +
         list.fold(
           0.0,
-          (h, e) => h + (e is ExplorerMenuSeparator ? 7 : rowHeight + 4),
+          (h, e) =>
+              h +
+              (e is KitMenuSeparator
+                  ? s.separatorHeight
+                  : s.rowHeight + s.rowGap),
         );
     // The strip stays next to the pointer.
     final room = _room(context, window);
     final up = _opensUp(level.side, level.anchor, height, room);
-    final line = Divider(height: 9, thickness: 1, color: s.c.border);
+    final line = Divider(height: 9, thickness: 1, color: s.line);
     final strip = Padding(
       padding: const EdgeInsets.symmetric(horizontal: Space.x1),
       child: Wrap(
         // A second line with large text in a narrow window.
         children: [
-          for (var i = 0; i < level.stripCount; i++)
-            _stripButton(context, s, i, 52 * scale),
+          for (var i = 0; i < level.stripCount; i++) _stripButton(context, i),
         ],
       ),
     );
-    final items = list.whereType<ExplorerMenuItem>();
+    final items = list.whereType<KitMenuItem>();
     final marks = items.any((e) => e.mark != null);
     final icons = items.any((e) => e.icon != null);
     return CustomSingleChildLayout(
-      delegate: _MenuPlace(level.anchor, level.side, room),
+      delegate: _MenuPlace(level.anchor, level.side, room, s.padding),
       child: _FadeIn(
         child: Semantics(
           container: true,
@@ -168,23 +256,15 @@ class ExplorerMenuPanel extends StatelessWidget {
           child: Container(
             key: level.panelKey,
             constraints: BoxConstraints(
-              minWidth: hasStrip ? 276 : 180,
-              maxWidth: 380,
+              minWidth: hasStrip ? s.stripMinWidth : s.minWidth,
+              maxWidth: s.maxWidth,
             ),
-            padding: const EdgeInsets.symmetric(vertical: _padding),
+            padding: EdgeInsets.symmetric(vertical: s.padding),
             decoration: BoxDecoration(
-              color: s.flyout,
-              borderRadius: BorderRadius.circular(Radii.md),
-              border: Border.all(
-                color: Colors.black.withValues(alpha: dark ? .4 : .09),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: dark ? .3 : .16),
-                  blurRadius: 16,
-                  offset: const Offset(0, 8),
-                ),
-              ],
+              color: s.background,
+              borderRadius: BorderRadius.circular(s.radius),
+              border: Border.all(color: s.border),
+              boxShadow: s.shadow,
             ),
             child: Material(
               type: MaterialType.transparency,
@@ -196,7 +276,7 @@ class ExplorerMenuPanel extends StatelessWidget {
                     if (hasStrip && !up) ...[strip, line],
                     Flexible(
                       child: _Rows(
-                        color: s.c.textMuted,
+                        color: s.quietText,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
@@ -207,15 +287,15 @@ class ExplorerMenuPanel extends StatelessWidget {
                             )
                               level.item(i) == null
                                   ? Divider(
-                                      height: 7,
+                                      height: s.separatorHeight,
                                       thickness: 1,
-                                      color: s.c.border,
+                                      indent: s.separatorInset,
+                                      endIndent: s.separatorInset,
+                                      color: s.line,
                                     )
                                   : _row(
                                       context,
-                                      s,
                                       i,
-                                      rowHeight,
                                       marks: marks,
                                       icons: icons,
                                     ),
@@ -237,7 +317,6 @@ class ExplorerMenuPanel extends StatelessWidget {
   /// What a row and a strip button share: highlight, pointer, semantics, tip.
   Widget _target(
     BuildContext context,
-    ExplorerStyle s,
     int i, {
     required EdgeInsets margin,
     required BoxConstraints constraints,
@@ -245,7 +324,6 @@ class ExplorerMenuPanel extends StatelessWidget {
     required Widget child,
   }) {
     final item = level.item(i)!;
-    final lit = level.cursor == i || openRow == i;
     final tip = item.blocked ?? item.tooltip;
     Widget box = Padding(
       padding: margin,
@@ -254,8 +332,10 @@ class ExplorerMenuPanel extends StatelessWidget {
         constraints: constraints,
         padding: padding,
         decoration: BoxDecoration(
-          color: lit ? s.hover : s.hover.withValues(alpha: 0),
-          borderRadius: BorderRadius.circular(Radii.sm),
+          color: _lit(i)
+              ? style.highlight
+              : style.highlight.withValues(alpha: 0),
+          borderRadius: BorderRadius.circular(style.rowRadius),
         ),
         child: child,
       ),
@@ -293,30 +373,36 @@ class ExplorerMenuPanel extends StatelessWidget {
     );
   }
 
-  Widget _stripButton(
-    BuildContext context,
-    ExplorerStyle s,
-    int i,
-    double height,
-  ) {
+  bool _lit(int i) => level.cursor == i || openRow == i;
+
+  Color _colorOf(int i, Color normal) => !level.item(i)!.enabled
+      ? style.offText
+      : _lit(i)
+      ? style.highlightedText ?? normal
+      : normal;
+
+  Widget _icon(IconData? icon, Color color) => icon == null
+      ? SizedBox(width: style.iconSize)
+      : Icon(icon, size: style.iconSize, color: color);
+
+  Widget _stripButton(BuildContext context, int i) {
     final item = level.item(i)!;
-    final color = item.enabled ? s.c.text : s.c.textFaint;
+    final color = _colorOf(i, style.text);
     return _target(
       context,
-      s,
       i,
       margin: EdgeInsets.zero,
-      constraints: BoxConstraints(minWidth: 52, minHeight: height),
+      constraints: BoxConstraints(minWidth: 52, minHeight: style.stripHeight),
       padding: const EdgeInsets.symmetric(horizontal: 6),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          ExplorerCommandGlyph(item.icon, color: color),
+          _icon(item.icon, color),
           const SizedBox(height: 3),
           Text(
             item.label,
             maxLines: 1,
-            style: TextStyle(fontSize: 11, color: color),
+            style: TextStyle(fontSize: style.fontSize - 1, color: color),
           ),
         ],
       ),
@@ -325,37 +411,34 @@ class ExplorerMenuPanel extends StatelessWidget {
 
   Widget _row(
     BuildContext context,
-    ExplorerStyle s,
-    int i,
-    double height, {
+    int i, {
     required bool marks,
     required bool icons,
   }) {
+    final s = style;
     final item = level.item(i)!;
-    final color = item.enabled ? s.c.text : s.c.textFaint;
-    final quiet = item.enabled ? s.c.textMuted : s.c.textFaint;
+    final color = _colorOf(i, s.text);
+    final quiet = _colorOf(i, s.quietText);
     return _target(
       context,
-      s,
       i,
-      margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-      constraints: BoxConstraints.tightFor(height: height),
-      padding: const EdgeInsets.symmetric(horizontal: 10),
+      margin: EdgeInsets.symmetric(
+        horizontal: s.rowInset,
+        vertical: s.rowGap / 2,
+      ),
+      constraints: BoxConstraints.tightFor(height: s.rowHeight),
+      padding: EdgeInsets.symmetric(horizontal: s.rowPadding),
       child: Row(
         children: [
           if (marks)
             SizedBox(
-              width: 24,
+              width: s.checkSize + 8,
               child: !item.on
                   ? null
                   : item.mark == CommandMark.check
                   ? Align(
                       alignment: Alignment.centerLeft,
-                      child: Icon(
-                        FluentIcons.checkmark_16_regular,
-                        size: 16,
-                        color: color,
-                      ),
+                      child: Icon(s.checkIcon, size: s.checkSize, color: color),
                     )
                   : Align(
                       alignment: const Alignment(-.6, 0),
@@ -369,25 +452,25 @@ class ExplorerMenuPanel extends StatelessWidget {
                       ),
                     ),
             ),
-          if (icons) ...[
-            ExplorerCommandGlyph(item.icon, color: color),
-            const SizedBox(width: 11),
-          ],
+          if (icons) ...[_icon(item.icon, color), SizedBox(width: s.iconGap)],
           Expanded(
             child: Text(
               item.label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12, color: color),
+              style: TextStyle(fontSize: s.fontSize, color: color),
             ),
           ),
           if (item.shortcut case final shortcut?) ...[
             const SizedBox(width: Space.x5),
-            Text(shortcut, style: TextStyle(fontSize: 12, color: quiet)),
+            Text(
+              shortcut,
+              style: TextStyle(fontSize: s.fontSize, color: quiet),
+            ),
           ],
           if (item.children != null) ...[
             const SizedBox(width: Space.x4),
-            Icon(FluentIcons.chevron_right_12_regular, size: 12, color: quiet),
+            Icon(s.submenuIcon, size: s.submenuIconSize, color: quiet),
           ],
         ],
       ),
@@ -434,18 +517,6 @@ class _RowsState extends State<_Rows> {
   );
 }
 
-/// An 18 px command icon, or the room for one.
-class ExplorerCommandGlyph extends StatelessWidget {
-  const ExplorerCommandGlyph(this.icon, {super.key, required this.color});
-  final IconData? icon;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => icon == null
-      ? const SizedBox(width: 18)
-      : Icon(icon, size: 18, color: color);
-}
-
 class _FadeIn extends StatelessWidget {
   const _FadeIn({required this.child});
   final Widget child;
@@ -465,31 +536,34 @@ Rect _room(BuildContext context, Size window) {
   final bars = MediaQuery.viewPaddingOf(context);
   final keys = MediaQuery.viewInsetsOf(context).bottom;
   return Rect.fromLTRB(
-    bars.left + kExplorerMenuEdge,
-    bars.top + kExplorerMenuEdge,
-    window.width - bars.right - kExplorerMenuEdge,
-    window.height - max(bars.bottom, keys) - kExplorerMenuEdge,
+    bars.left + kKitMenuEdge,
+    bars.top + kKitMenuEdge,
+    window.width - bars.right - kKitMenuEdge,
+    window.height - max(bars.bottom, keys) - kKitMenuEdge,
   );
 }
 
-bool _opensUp(ExplorerMenuSide side, Rect anchor, double height, Rect room) {
-  final gap = side == ExplorerMenuSide.below ? 4 : 0;
+bool _opensUp(KitMenuSide side, Rect anchor, double height, Rect room) {
+  final gap = side == KitMenuSide.below ? 4 : 0;
   final below = room.bottom - anchor.bottom - gap;
   final above = anchor.top - room.top - gap;
-  return side != ExplorerMenuSide.beside && height > below && height <= above;
+  return side != KitMenuSide.beside && height > below && height <= above;
 }
 
 /// Puts a menu by its anchor, turned round or nudged to stay in the window.
 class _MenuPlace extends SingleChildLayoutDelegate {
-  const _MenuPlace(this.anchor, this.side, this.room);
+  const _MenuPlace(this.anchor, this.side, this.room, this.padding);
   final Rect anchor;
-  final ExplorerMenuSide side;
+  final KitMenuSide side;
   final Rect room;
+
+  /// Above the first row.
+  final double padding;
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints box) {
     var height = room.height;
-    if (side == ExplorerMenuSide.below) {
+    if (side == KitMenuSide.below) {
       // A long menu scrolls rather than cover the button it belongs to.
       final below = room.bottom - anchor.bottom - 4;
       final above = anchor.top - room.top - 4;
@@ -508,23 +582,23 @@ class _MenuPlace extends SingleChildLayoutDelegate {
     final right = room.right;
     final up = _opensUp(side, anchor, menu.height, room);
     final (x, y) = switch (side) {
-      ExplorerMenuSide.point => (
+      KitMenuSide.point => (
         anchor.left + menu.width > right
             ? anchor.left - menu.width
             : anchor.left,
         up ? anchor.top - menu.height : anchor.top,
       ),
-      ExplorerMenuSide.below => (
+      KitMenuSide.below => (
         anchor.left,
         up ? anchor.top - 4 - menu.height : anchor.bottom + 4,
       ),
       // Overlaps its parent a little; the first row lines up with the owner.
-      ExplorerMenuSide.beside => (
+      KitMenuSide.beside => (
         anchor.right - 4 + menu.width > right &&
                 anchor.left + 4 - menu.width >= room.left
             ? anchor.left + 4 - menu.width
             : anchor.right - 4,
-        anchor.top - _padding - 1,
+        anchor.top - padding - 1,
       ),
     };
     return Offset(
@@ -535,5 +609,8 @@ class _MenuPlace extends SingleChildLayoutDelegate {
 
   @override
   bool shouldRelayout(_MenuPlace old) =>
-      old.anchor != anchor || old.side != side || old.room != room;
+      old.anchor != anchor ||
+      old.side != side ||
+      old.room != room ||
+      old.padding != padding;
 }

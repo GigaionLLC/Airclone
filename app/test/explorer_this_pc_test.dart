@@ -8,9 +8,7 @@ import 'package:airclone/src/state/local_locations.dart';
 import 'package:airclone/src/state/remotes_provider.dart';
 import 'package:airclone/src/state/skin.dart';
 import 'package:airclone/src/ui/explorer/explorer_icons.dart';
-import 'package:airclone/src/ui/explorer/explorer_nav_pane_place.dart';
 import 'package:airclone/src/ui/explorer/explorer_this_pc.dart';
-import 'package:airclone/src/ui/explorer/explorer_this_pc_storage.dart';
 import 'package:airclone/src/ui/explorer/explorer_this_pc_tile.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
 import 'package:airclone_rc/airclone_rc.dart';
@@ -21,6 +19,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/explorer_names.dart';
 import 'support/explorer_shot.dart';
 
 const _gb = 1024 * 1024 * 1024;

@@ -22,13 +22,14 @@ import '../commands/file_actions.dart';
 import '../commands/side_panes.dart';
 import '../commands/window_scope.dart';
 import '../format.dart';
+import '../layout_kit/folder_failed.dart' show folderFailureReason;
+import '../layout_kit/service_name.dart';
 import '../listing_notices.dart';
 import '../pane_search_box.dart';
 import '../theme/tokens.dart';
 import '../touch.dart' show textEditingHasFocus;
 import 'explorer_file_area.dart' show ExplorerFileArea;
 import 'explorer_file_area_details.dart' show explorerDate;
-import 'explorer_file_area_failed.dart' show explorerFailureReason;
 import 'explorer_icons.dart';
 import 'explorer_item_art.dart';
 import 'explorer_style.dart';
@@ -501,9 +502,7 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
     final tabs = ref.watch(windowTabsProvider);
     final split = !ref.watch(singlePaneProvider);
     final path = s.path.isEmpty
-        ? (s.remote!.isLocal
-              ? s.remote!.fs
-              : explorerServiceName(s.remote!.type))
+        ? (s.remote!.isLocal ? s.remote!.fs : serviceName(s.remote!.type))
         : [s.remote!.name, ...s.segments].join('  \u203A  ');
     final count = tabs.tabs.length;
     return ExplorerTvHeader(
@@ -620,7 +619,7 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
             ),
             const SizedBox(height: Space.x2),
             Text(
-              explorerFailureReason(
+              folderFailureReason(
                 error,
                 remote: remote.name,
                 isLocal: remote.isLocal,

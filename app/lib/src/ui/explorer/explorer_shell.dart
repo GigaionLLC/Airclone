@@ -8,10 +8,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../state/browser_controller.dart' show activePaneProvider;
 import '../../state/device_form.dart';
 import '../../state/explorer_view.dart';
+import '../../state/layout_options.dart';
 import '../../state/window_tabs.dart';
 import '../commands/app_commands.dart';
 import '../commands/side_panes.dart';
-import 'explorer_back.dart';
+import '../layout_kit/back.dart';
 import 'explorer_compact_shell.dart';
 import 'explorer_content.dart';
 import 'explorer_form.dart';
@@ -230,7 +231,8 @@ class _ExplorerShellState extends ConsumerState<ExplorerShell> {
     final content = ExplorerContent(key: _content);
     return ExplorerFormScope(
       fit: fit,
-      child: ExplorerBack(
+      compact: ref.watch(layoutOptionsProvider.select((o) => o.compact)),
+      child: KitBack(
         child: FocusScope(
           node: _window,
           autofocus: true,

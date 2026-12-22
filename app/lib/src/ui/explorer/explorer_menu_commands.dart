@@ -12,10 +12,12 @@ import '../../state/browser_controller.dart';
 import '../commands/app_commands.dart';
 import '../commands/command_menus.dart';
 import '../commands/entry_target.dart';
+import '../layout_kit/home_pick.dart';
+import '../layout_kit/menu.dart';
+import '../layout_kit/menu_panel.dart';
+import '../layout_kit/places.dart';
 import 'explorer_command_icons.dart';
 import 'explorer_menu.dart';
-import 'explorer_nav_pane_place.dart';
-import 'explorer_this_pc.dart' show explorerPcPickedProvider;
 
 /// What [c] is called here. The two that send across name the folder they send
 /// to, since there is room for it and "other pane" makes one look for it.
@@ -32,15 +34,14 @@ String explorerCommandLabel(AppCommand c, CommandScope s) {
 }
 
 /// What the commands call [place].
-CommandPlace explorerCommandPlace(ExplorerPlace place) => CommandPlace(
+CommandPlace explorerCommandPlace(KitPlace place) => CommandPlace(
   switch (place.kind) {
-    ExplorerPlaceKind.location => PlaceKind.location,
-    ExplorerPlaceKind.drive => PlaceKind.disk,
-    ExplorerPlaceKind.remote => PlaceKind.cloud,
+    KitPlaceKind.location => PlaceKind.location,
+    KitPlaceKind.drive => PlaceKind.disk,
+    KitPlaceKind.remote => PlaceKind.cloud,
     // A folder of the tree can do what a pin can: be opened, pinned and
     // pasted into. Neither has a connection of its own to manage.
-    ExplorerPlaceKind.favorite ||
-    ExplorerPlaceKind.folder => PlaceKind.favorite,
+    KitPlaceKind.favorite || KitPlaceKind.folder => PlaceKind.favorite,
   },
   place.remote,
   path: place.path,
@@ -49,9 +50,7 @@ CommandPlace explorerCommandPlace(ExplorerPlace place) => CommandPlace(
 /// What the buttons and keys of the window act on: the selection of the active
 /// pane, which on This PC is the selected tile.
 CommandScope explorerScope(BuildContext context, WidgetRef ref) {
-  final picked = ref.read(
-    explorerPcPickedProvider(ref.read(activePaneProvider)),
-  );
+  final picked = ref.read(homePickedProvider(ref.read(activePaneProvider)));
   return CommandScope(
     context,
     ref,
@@ -60,17 +59,17 @@ CommandScope explorerScope(BuildContext context, WidgetRef ref) {
 }
 
 /// [groups] as menu rows, leaving out what does not apply.
-List<ExplorerMenuEntry> explorerMenuRows(
+List<KitMenuEntry> explorerMenuRows(
   CommandScope s,
   List<List<AppCommand>> groups,
 ) => [
   for (final (n, group) in menuGroups(s, groups).indexed) ...[
-    if (n > 0) const ExplorerMenuSeparator(),
+    if (n > 0) const KitMenuSeparator(),
     for (final c in group) _row(s, c),
   ],
 ];
 
-ExplorerMenuItem _row(CommandScope s, AppCommand c) => ExplorerMenuItem(
+KitMenuItem _row(CommandScope s, AppCommand c) => KitMenuItem(
   label: explorerCommandLabel(c, s),
   icon: explorerCommandIcon(c, s),
   shortcut: s.shortcutOf(c),
@@ -137,7 +136,7 @@ Future<void> showExplorerFolderMenu(
 Future<void> showExplorerPlaceMenu(
   BuildContext context,
   WidgetRef ref, {
-  required ExplorerPlace place,
+  required KitPlace place,
   required Offset at,
 }) {
   final s = CommandScope(context, ref, place: explorerCommandPlace(place));

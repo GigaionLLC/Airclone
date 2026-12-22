@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/browser_controller.dart';
 import '../commands/app_commands.dart';
+import '../layout_kit/text_size.dart';
 import '../theme/tokens.dart';
 import 'explorer_command_bar.dart';
 import 'explorer_form.dart';
@@ -35,7 +36,7 @@ class ExplorerSimpleBar extends ConsumerWidget {
       ),
     );
     return Container(
-      height: explorerHeight(context, ExplorerSizing.of(context).navRow),
+      height: scaledHeight(context, ExplorerSizing.of(context).navRow),
       decoration: BoxDecoration(
         color: s.chrome,
         border: Border(bottom: BorderSide(color: s.c.border)),

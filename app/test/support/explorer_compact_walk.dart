@@ -11,12 +11,12 @@ import 'package:airclone/src/ui/explorer/explorer_compact_sheet.dart';
 import 'package:airclone/src/ui/explorer/explorer_compact_tabs.dart';
 import 'package:airclone/src/ui/explorer/explorer_compact_transfers.dart';
 import 'package:airclone/src/ui/explorer/explorer_form.dart';
-import 'package:airclone/src/ui/explorer/explorer_menu.dart';
 import 'package:airclone/src/ui/home_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'explorer_names.dart';
 import 'shell_harness.dart';
 
 /// Not in any sheet of this form, and why.

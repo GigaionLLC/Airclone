@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/browser_controller.dart';
+import '../layout_kit/text_size.dart';
 import '../theme/tokens.dart';
 import 'explorer_form.dart';
 import 'explorer_nav_row_button.dart';
@@ -141,8 +142,8 @@ class _ExplorerSearchBoxState extends ConsumerState<ExplorerSearchBox> {
         tooltip: scope == SearchScope.folder
             ? 'Searches this folder only'
             : 'Searches this folder and everything in it',
-        width: words ? 28 + 60 * explorerTextScale(context) : size,
-        height: words ? explorerHeight(context, size) : size,
+        width: words ? 28 + 60 * textScaleOf(context) : size,
+        height: words ? scaledHeight(context, size) : size,
         onPressed: () => _pickScope(context, scope),
         child: words
             ? Row(
@@ -257,7 +258,7 @@ class _ExplorerSearchBoxState extends ConsumerState<ExplorerSearchBox> {
               _scope(
                 s,
                 scope,
-                words: box.maxWidth >= _wordsFit * explorerTextScale(context),
+                words: box.maxWidth >= _wordsFit * textScaleOf(context),
                 size: small,
               ),
             TextFieldTapRegion(

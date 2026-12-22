@@ -5,26 +5,32 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/tokens.dart';
-import 'explorer_back.dart';
-import 'explorer_file_area_touch.dart';
-
-const _font = 12.0;
-const _line = 14.5;
+import 'back.dart';
+import 'touch.dart';
 
 /// Edits the name of [file] in place. Enter or losing focus commits, Escape
 /// or the Back of the system cancels. After Enter, a name that cannot be used keeps the editor open with
 /// the reason below it. Centered fields wrap to two lines, as under an icon.
-class ExplorerRenameField extends StatefulWidget {
-  const ExplorerRenameField({
+class KitRenameField extends StatefulWidget {
+  const KitRenameField({
     super.key,
     required this.file,
+    this.text,
     required this.problemWith,
     required this.onDone,
     required this.onRefused,
     this.textAlign = TextAlign.start,
     this.tall = false,
+    this.fontSize = 12,
+    this.lineHeight = 14.5,
+    this.radius = 1,
+    this.frame,
   });
   final RcloneFile file;
+
+  /// What to edit, when the end of the name is not shown; see `shownName`. All
+  /// that is said of a name is then said of this part.
+  final String? text;
 
   /// Why a name cannot be used, or null.
   final String? Function(String name) problemWith;
@@ -39,11 +45,19 @@ class ExplorerRenameField extends StatefulWidget {
   /// High enough to put the cursor somewhere with a finger.
   final bool tall;
 
+  /// Those of the name it stands in for.
+  final double fontSize;
+  final double lineHeight;
+  final double radius;
+
+  /// Around the box; null is the accent of the app.
+  final Color? frame;
+
   @override
-  State<ExplorerRenameField> createState() => _ExplorerRenameFieldState();
+  State<KitRenameField> createState() => _RenameFieldState();
 }
 
-class _ExplorerRenameFieldState extends State<ExplorerRenameField> {
+class _RenameFieldState extends State<KitRenameField> {
   late final TextEditingController _text;
   final _focus = FocusNode();
   final _balloon = OverlayPortalController();
@@ -53,8 +67,10 @@ class _ExplorerRenameFieldState extends State<ExplorerRenameField> {
   @override
   void initState() {
     super.initState();
-    final name = widget.file.name;
-    final dot = widget.file.isDir ? -1 : name.lastIndexOf('.');
+    final name = widget.text ?? widget.file.name;
+    final dot = widget.file.isDir || widget.text != null
+        ? -1
+        : name.lastIndexOf('.');
     _text = TextEditingController.fromValue(
       TextEditingValue(
         text: name,
@@ -65,12 +81,12 @@ class _ExplorerRenameFieldState extends State<ExplorerRenameField> {
       ),
     );
     _focus.addListener(_focusChanged);
-    ExplorerFloats.instance.add(_cancel);
+    KitFloats.instance.add(_cancel);
   }
 
   @override
   void dispose() {
-    ExplorerFloats.instance.remove(_cancel);
+    KitFloats.instance.remove(_cancel);
     _focus.removeListener(_focusChanged);
     _focus.dispose();
     _text.dispose();
@@ -150,10 +166,10 @@ class _ExplorerRenameFieldState extends State<ExplorerRenameField> {
               margin: const EdgeInsets.symmetric(horizontal: 1),
               decoration: BoxDecoration(
                 color: c.surfaceRaised,
-                borderRadius: BorderRadius.circular(1),
+                borderRadius: BorderRadius.circular(widget.radius),
                 // Outside, so the text keeps the full height of the name.
                 border: Border.all(
-                  color: _message == null ? c.primary : c.error,
+                  color: _message == null ? widget.frame ?? c.primary : c.error,
                   strokeAlign: BorderSide.strokeAlignOutside,
                 ),
               ),
@@ -171,9 +187,9 @@ class _ExplorerRenameFieldState extends State<ExplorerRenameField> {
                 ],
                 textAlign: widget.textAlign,
                 style: TextStyle(
-                  fontSize: _font,
+                  fontSize: widget.fontSize,
                   letterSpacing: 0,
-                  height: _line / _font,
+                  height: widget.lineHeight / widget.fontSize,
                   color: c.text,
                 ),
                 cursorColor: c.text,
@@ -199,7 +215,7 @@ class _ExplorerRenameFieldState extends State<ExplorerRenameField> {
                 onEditingComplete: () => _commit(),
                 // A finger may only be about to scroll. The files see to it.
                 onTapOutside: (e) =>
-                    explorerTouches(e.kind) ? null : _focus.unfocus(),
+                    touchesScreen(e.kind) ? null : _focus.unfocus(),
               ),
             ),
           ),
@@ -235,7 +251,7 @@ class _MessageBalloon extends StatelessWidget {
               padding: const EdgeInsets.all(Space.x2),
               child: Text(
                 message,
-                style: TextStyle(fontSize: _font, color: c.error),
+                style: TextStyle(fontSize: 12, color: c.error),
               ),
             ),
           ),

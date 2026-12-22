@@ -18,6 +18,7 @@ import '../explorer/explorer_session.dart';
 import '../explorer/explorer_shell.dart';
 import '../explorer/explorer_style.dart';
 import '../explorer/explorer_theme.dart';
+import '../layout_kit/text_size.dart';
 import '../linux/linux_shell.dart';
 import '../mac/mac_shell.dart';
 import '../settings_screen.dart' show TitleBarSettingsRow;
@@ -175,6 +176,6 @@ AppLayout arrangementOf(AppLayout layout, DeviceForm form) =>
 
 /// As high and as colored as the row of tabs there.
 final explorerTitleBar = TitleBarLook(
-  height: (context) => explorerHeight(context, ExplorerSizing.mouse.tabStrip),
+  height: (context) => scaledHeight(context, ExplorerSizing.mouse.tabStrip),
   color: (context) => ExplorerStyle.of(context).strip,
 );

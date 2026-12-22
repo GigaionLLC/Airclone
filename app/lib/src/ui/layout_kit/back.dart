@@ -10,9 +10,9 @@ import '../commands/side_panes.dart';
 
 /// What floats over the window without being a page of its own, such as a menu,
 /// so that the system's Back can close it.
-class ExplorerFloats extends ChangeNotifier {
-  ExplorerFloats._();
-  static final instance = ExplorerFloats._();
+class KitFloats extends ChangeNotifier {
+  KitFloats._();
+  static final instance = KitFloats._();
 
   final _close = <VoidCallback>[];
   bool get isEmpty => _close.isEmpty;
@@ -33,23 +33,23 @@ class ExplorerFloats extends ChangeNotifier {
 
 /// The Back of the system: a button or gesture on Android, a key of a remote
 /// control. It closes what is open over the files, ends the selection, leaves
-/// the search and goes back a folder. At the top of a tab it goes to This PC,
+/// the search and goes back a folder. At the top of a tab it goes to the start page,
 /// from there to the tab that was used before this one, and only then does it
 /// leave the app.
-class ExplorerBack extends ConsumerStatefulWidget {
-  const ExplorerBack({super.key, required this.child});
+class KitBack extends ConsumerStatefulWidget {
+  const KitBack({super.key, required this.child});
   final Widget child;
 
   @override
-  ConsumerState<ExplorerBack> createState() => _ExplorerBackState();
+  ConsumerState<KitBack> createState() => _BackState();
 }
 
-class _ExplorerBackState extends ConsumerState<ExplorerBack> {
+class _BackState extends ConsumerState<KitBack> {
   /// The tabs that were in front, by id, the current one last. A tab that Back
   /// has left is not in it, or two tabs would lead to each other for ever.
   final _trail = <int>[];
 
-  int _floats = ExplorerFloats.instance.length;
+  int _floats = KitFloats.instance.length;
 
   /// Something floating was closed by the event that is being handled.
   bool _closedNow = false;
@@ -64,20 +64,20 @@ class _ExplorerBackState extends ConsumerState<ExplorerBack> {
   @override
   void initState() {
     super.initState();
-    ExplorerFloats.instance.addListener(_changed);
+    KitFloats.instance.addListener(_changed);
     GestureBinding.instance.pointerRouter.addGlobalRoute(_pointer);
   }
 
   @override
   void dispose() {
-    ExplorerFloats.instance.removeListener(_changed);
+    KitFloats.instance.removeListener(_changed);
     GestureBinding.instance.pointerRouter.removeGlobalRoute(_pointer);
     _spent?.cancel();
     super.dispose();
   }
 
   void _changed() {
-    final now = ExplorerFloats.instance.length;
+    final now = KitFloats.instance.length;
     if (now < _floats) _closedNow = true;
     _floats = now;
     // Later, because a menu can go away while widgets are being taken down.
@@ -123,8 +123,8 @@ class _ExplorerBackState extends ConsumerState<ExplorerBack> {
       _spent?.cancel();
       return setState(() => _closer = _spent = null);
     }
-    if (!ExplorerFloats.instance.isEmpty) {
-      return ExplorerFloats.instance.closeLast();
+    if (!KitFloats.instance.isEmpty) {
+      return KitFloats.instance.closeLast();
     }
     if (ref.read(sidePanesProvider.notifier).close()) return;
     final pane = paneProvider(ref.read(activePaneProvider));
@@ -170,7 +170,7 @@ class _ExplorerBackState extends ConsumerState<ExplorerBack> {
           _trail.length < 2 &&
           _closer == null &&
           _spent == null &&
-          ExplorerFloats.instance.isEmpty,
+          KitFloats.instance.isEmpty,
       onPopInvokedWithResult: (popped, _) {
         if (!popped) _back();
       },
