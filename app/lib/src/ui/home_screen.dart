@@ -484,10 +484,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           icon: Icons.star,
           hint: 'Favorite',
           keywords: 'bookmark favourite pinned ${bm.type}',
-          run: () async {
-            await pane().open(bm.remote);
-            if (bm.path.isNotEmpty) await pane().navigateTo(bm.path);
-          },
+          run: () => pane().open(bm.remote, path: bm.path),
         ),
       for (final loc in recents)
         PaletteAction(
@@ -495,10 +492,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           icon: Icons.history,
           hint: 'Recent',
           keywords: 'recent history visited ${loc.remote.type}',
-          run: () async {
-            await pane().open(loc.remote);
-            if (loc.path.isNotEmpty) await pane().navigateTo(loc.path);
-          },
+          run: () => pane().open(loc.remote, path: loc.path),
         ),
       PaletteAction(
         label: 'Add or encrypt a remote',

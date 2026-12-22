@@ -42,9 +42,7 @@ Future<String?> openBackupForRestore(WidgetRef ref, TransferTask task) async {
   // standing would take away the destination.
   final active = ref.read(activePaneProvider);
   final target = active == 0 ? 1 : 0;
-  final pane = ref.read(paneProvider(target).notifier);
-  await pane.open(remote);
-  if (split.path.isNotEmpty) await pane.navigateTo(split.path);
+  await ref.read(paneProvider(target).notifier).open(remote, path: split.path);
   return null;
 }
 
