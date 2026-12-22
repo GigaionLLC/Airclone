@@ -105,7 +105,7 @@ void main() {
   ) async {
     await open(tester, ['a.txt'], 1, (_) {});
     expect(find.text('It already exists in the destination'), findsOneWidget);
-    expect(find.textContaining('It has the same name as'), findsOneWidget);
+    expect(find.textContaining('This has the same name as'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     await open(tester, ['a.txt'], 3, (_) {});
