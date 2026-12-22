@@ -13,6 +13,13 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22] - The layout foundation joined, and columns act on the open folder
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/{explorer/explorer,mac/mac,linux/linux}_{spec,keys}.dart` (new, moved out of `ui/layouts/layout_spec.dart` and `ui/commands/layout_keys.dart`); `app/lib/src/state/`: `browser_controller.dart`, `window_tabs.dart`, `column_view.dart`, `column_lister.dart`, `column_widths.dart` (the last three new); `ui/commands/app_commands.dart`, `ui/commands/file_actions.dart`, `ui/folder_tools.dart`, `ui/tasks_panel.dart`, `ui/layout_kit/facts.dart`, `ui/go_to_folder_dialog.dart`; tests; wiki
+**Database/API Changes:** New preference for column widths
+**Summary:** In columns, Upload, Sync, Compare, Folder size, Find duplicates and copies to the other pane used the first column instead of the open one, and a deleted folder stayed open so that Paste made it again. Both are fixed; no other view changes. Each layout keeps its registration and keys beside its shell. The engine of the column view is in, without a screen yet.
+
 ## [2026-12-22] - Room for more layouts: one registration and one key table each
 
 **Agent:** Claude Code (Claude Opus 5.6)
