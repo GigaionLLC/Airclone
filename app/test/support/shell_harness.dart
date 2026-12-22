@@ -12,6 +12,7 @@ import 'dart:io' show ProcessResult;
 
 import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/app_info.dart';
+import 'package:airclone/src/state/app_layout.dart';
 import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/local_locations.dart';
@@ -19,6 +20,7 @@ import 'package:airclone/src/state/mount_policy.dart';
 import 'package:airclone/src/state/remotes_provider.dart';
 import 'package:airclone/src/state/serve_policy.dart';
 import 'package:airclone/src/state/windows_task_scheduler.dart';
+import 'package:airclone/src/ui/app.dart';
 import 'package:airclone/src/ui/home_screen.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
 import 'package:airclone/src/ui/theme/tokens.dart';
@@ -155,6 +157,58 @@ class Shell {
   }
 }
 
+/// Everything that would leave the test process, replaced.
+List<Override> _overrides(ShellClient client, EnginePhase phase) {
+  final ready = phase == EnginePhase.ready;
+  return [
+    engineControllerProvider.overrideWith(
+      () => _Engine(
+        EngineUi(
+          phase: phase,
+          version: ready ? 'v1.2.3' : null,
+          client: ready ? client : null,
+        ),
+      ),
+    ),
+    remotesProvider.overrideWith((_) => const [kBox, kDrive]),
+    userLocationsProvider.overrideWith(_Locations.new),
+    drivesProvider.overrideWithValue(const [kDisk]),
+    appVersionProvider.overrideWith((_) => '9.9.9'),
+    // Both depend on how the app was packaged, not on the shell.
+    serveEnabledProvider.overrideWithValue(true),
+    mountEnabledProvider.overrideWithValue(true),
+    windowsTaskSchedulerProvider.overrideWithValue(
+      // A failed query is "cannot see what is there", which deletes nothing.
+      WindowsTaskScheduler(runner: (_, _) async => ProcessResult(0, 1, '', '')),
+    ),
+  ];
+}
+
+/// Pumps ONE frame of the whole app over [HomeScreen], started as `main()`
+/// starts it: the layout's preferences are read before that frame.
+Future<void> pumpApp(
+  WidgetTester tester, {
+  Map<String, Object> prefs = const {},
+}) async {
+  SharedPreferences.setMockInitialValues(prefs);
+  tester.view.physicalSize = const Size(1280, 800);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.reset);
+  // As the MediaQuery in [pumpShell], which the app has no room for.
+  tester.platformDispatcher.textScaleFactorTestValue = 0.5;
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  final loaded = await loadLayoutPreferences();
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        ..._overrides(ShellClient(), EnginePhase.ready),
+        layoutPreferencesProvider.overrideWithValue(loaded),
+      ],
+      child: const AircloneApp(),
+    ),
+  );
+}
+
 /// Pumps the shell at [size] with [open] open in the left (or only) pane and,
 /// when [dual], [kBox] in the right one.
 ///
@@ -180,30 +234,7 @@ Future<Shell> pumpShell(
   final ready = phase == EnginePhase.ready;
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [
-        engineControllerProvider.overrideWith(
-          () => _Engine(
-            EngineUi(
-              phase: phase,
-              version: ready ? 'v1.2.3' : null,
-              client: ready ? client : null,
-            ),
-          ),
-        ),
-        remotesProvider.overrideWith((_) => const [kBox, kDrive]),
-        userLocationsProvider.overrideWith(_Locations.new),
-        drivesProvider.overrideWithValue(const [kDisk]),
-        appVersionProvider.overrideWith((_) => '9.9.9'),
-        // Both depend on how the app was packaged, not on the shell.
-        serveEnabledProvider.overrideWithValue(true),
-        mountEnabledProvider.overrideWithValue(true),
-        windowsTaskSchedulerProvider.overrideWithValue(
-          // A failed query is "cannot see what is there", which deletes nothing.
-          WindowsTaskScheduler(
-            runner: (_, _) async => ProcessResult(0, 1, '', ''),
-          ),
-        ),
-      ],
+      overrides: _overrides(client, phase),
       child: MaterialApp(
         theme: AppTheme.build(skin, brightness),
         // The test font draws every glyph a full em wide, about twice a real UI

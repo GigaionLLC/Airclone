@@ -1,85 +1,61 @@
 import 'dart:async';
-import 'dart:io';
 
-import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../rclone/models/job.dart';
-import 'package:airclone_rc/airclone_rc.dart';
-import '../rclone/models/remote.dart';
 import '../state/advanced_mode.dart';
 import '../state/android_native.dart';
 import '../state/android_transfer_service.dart';
 import '../state/android_work_registration.dart';
-import '../state/app_info.dart';
+import '../state/app_layout.dart';
 import '../state/bookmarks_controller.dart';
 import '../state/browser_controller.dart';
 import '../state/build_flavor.dart';
 import '../state/bw_schedule_controller.dart';
 import '../state/clipboard_controller.dart';
+import '../state/device_form.dart';
 import '../state/engine_controller.dart';
 import '../state/external_config_backup.dart';
 import '../state/file_ops.dart';
-import '../state/host_platform.dart';
 import '../state/ios_background.dart';
 import '../state/jobs_controller.dart';
-import '../state/local_locations.dart';
-import '../state/mac_bookmarks.dart';
 import '../state/mount_policy.dart';
 import '../state/pane_layout.dart';
 import '../state/recent_locations.dart';
-import '../state/reconnect.dart';
-import '../state/remote_about.dart';
 import '../state/remotes_provider.dart';
 import '../state/scheduler_controller.dart';
 import '../state/serve_policy.dart';
+import '../state/shell_layout.dart';
 import 'add_remote_dialog.dart';
-import 'bandwidth_control.dart';
-import 'browser_pane.dart';
 import 'command_palette.dart';
-import 'connection_test_dialog.dart';
 import 'dedupe_dialog.dart';
-import 'encrypt_remote_dialog.dart';
-import 'engine_gate.dart';
 import 'external_backup_dialogs.dart';
 import 'file_op_dialogs.dart';
-import 'format.dart';
-import 'home_view.dart';
-import 'native_drag.dart';
 import 'inspector_panel.dart';
-import 'jobs_dock.dart';
 import 'mobile_home.dart';
 import 'mount_panel.dart';
 import 'op_failure.dart';
-import 'overflow_name.dart';
-import 'pane_drag.dart';
-import 'pane_split.dart';
 import 'paste_action.dart';
 import 'quick_look.dart';
-import 'serve_panel.dart';
 import 'reveal_row.dart';
 import 'selection_actions.dart';
+import 'serve_panel.dart';
 import 'settings_screen.dart';
 import 'shortcuts_dialog.dart';
 import 'tasks_panel.dart';
-import 'size_total.dart';
-import 'theme/tokens.dart';
 import 'touch.dart';
+import 'explorer/explorer_shell.dart';
+import 'shell/classic_shell.dart';
+import 'shell/remote_actions.dart';
+import 'theme/tokens.dart';
 
-/// Whether the explorer shows a single wide pane (default, Spacedrive-like) or
-/// the dual-pane commander. Toggled from the top bar.
-final singlePaneProvider = StateProvider<bool>((ref) => true);
+export '../state/pane_layout.dart' show singlePaneProvider;
+export '../state/shell_layout.dart';
 
-/// Whether the left locations sidebar is visible.
-final sidebarVisibleProvider = StateProvider<bool>((ref) => true);
-
-/// Current width of the left sidebar (drag the divider to resize).
-final sidebarWidthProvider = StateProvider<double>((ref) => 240);
-
-/// The desktop shell: top bar · [ locations sidebar | explorer | inspector ] · jobs
-/// dock · status bar. The explorer is single-pane by default with a dual-pane toggle.
+/// The home of the app: starts the engine, listens for what every shell needs,
+/// owns the shortcuts and the command palette, and picks the shell to show.
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
@@ -88,8 +64,6 @@ class HomeScreen extends ConsumerStatefulWidget {
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
-  bool _jobsExpanded = true;
-
   // Type-to-navigate: accumulate typed chars briefly, then jump to the match.
   String _typeBuffer = '';
   Timer? _typeTimer;
@@ -450,7 +424,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           label: "Test this remote's connection",
           icon: Icons.wifi_tethering,
           keywords: 'reachable ping check about connectivity',
-          run: () => _testRemoteConnection(context, ref, activeRemote),
+          run: () => runConnectionTest(context, ref, activeRemote),
         ),
       // Only offer to pin a real subfolder (a remote's root is already one tap
       // away via "Go to <remote>"). Unpin stays available wherever it's pinned.
@@ -580,6 +554,33 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ];
   }
 
+  /// The layout of the last frame that had an area, and the choice it was
+  /// resolved from. See `current` of [resolveLayout].
+  AppLayout? _layout;
+  (String?, DeviceForm, bool)? _layoutChoice;
+
+  /// The layout for a window of this size. Asked for on every size, the
+  /// phone's too, so that a layout that gave way there counts as gone.
+  AppLayout _resolveLayout(Size window) {
+    final form = ref.watch(deviceFormProvider);
+    final savedName = ref.watch(savedLayoutsProvider)[form];
+    final showExperimental = ref.watch(showExperimentalLayoutsProvider);
+    final choice = (savedName, form, showExperimental);
+    if (choice != _layoutChoice) {
+      _layoutChoice = choice;
+      _layout = null;
+    }
+    final layout = resolveLayout(
+      savedName: savedName,
+      form: form,
+      window: window,
+      showExperimental: showExperimental,
+      current: _layout,
+    ).layout;
+    if (!window.isEmpty) _layout = layout;
+    return layout;
+  }
+
   @override
   Widget build(BuildContext context) {
     BrowserController activePane() =>
@@ -609,6 +610,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       final found = next.valueOrNull;
       if (found != null) unawaited(_offerBackupRestore(found));
     });
+    final window = MediaQuery.sizeOf(context);
+    final layout = _resolveLayout(window);
     // Phone-sized windows get the touch-first shell (bottom tabs, one pane).
     // The listeners above stay active for both shells.
     //
@@ -619,7 +622,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     // single-tap-to-open maps exactly onto the remote's centre button, and
     // isTouchPrimary is already true on Android, so no gesture rewiring is
     // needed. TV-specific chrome (side rail, overscan, focus) lives inside it.
-    if (androidIsTelevision || MediaQuery.sizeOf(context).width < 700) {
+    if (androidIsTelevision || window.width < 700) {
       return const MobileHomeScreen();
     }
     return Scaffold(
@@ -683,1062 +686,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           // platforms have a real title bar. SafeArea is inert where the view
           // padding is zero, so no platform gate is needed.
           child: SafeArea(
-            child: Column(
-              children: [
-                _TopBar(
-                  jobsExpanded: _jobsExpanded,
-                  onToggleJobs: () =>
-                      setState(() => _jobsExpanded = !_jobsExpanded),
-                ),
-                Expanded(child: _ExplorerArea(jobsExpanded: _jobsExpanded)),
-                const _StatusBar(),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The sidebar + work area. For the OS skins in single-pane mode the active
-/// pane's toolbar is hoisted to a full-width band across the very top (the way
-/// Explorer/Finder do it), so the sidebar starts *below* the toolbar instead of
-/// running the entire left edge. Airclone keeps the toolbar beside the sidebar.
-class _ExplorerArea extends ConsumerWidget {
-  const _ExplorerArea({required this.jobsExpanded});
-  final bool jobsExpanded;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final chrome = AircloneTheme.chromeOf(context);
-    final singlePane = ref.watch(singlePaneProvider);
-    final engineReady =
-        ref.watch(engineControllerProvider).phase == EnginePhase.ready;
-    final hoist = chrome.toolbarAboveSidebar && singlePane && engineReady;
-
-    final body = Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (ref.watch(sidebarVisibleProvider)) ...[
-          SizedBox(
-            width: ref.watch(sidebarWidthProvider),
-            child: const _Sidebar(),
-          ),
-          const _SidebarResizeHandle(),
-        ],
-        Expanded(
-          child: _WorkArea(jobsExpanded: jobsExpanded, hoistToolbar: hoist),
-        ),
-      ],
-    );
-
-    if (!hoist) return body;
-    // Hoisted: toolbar across the top, then [sidebar | content] below it.
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        PaneToolbar(index: ref.watch(activePaneProvider)),
-        Expanded(child: body),
-      ],
-    );
-  }
-}
-
-class _WorkArea extends ConsumerWidget {
-  const _WorkArea({required this.jobsExpanded, this.hoistToolbar = false});
-  final bool jobsExpanded;
-
-  /// When true the active pane omits its own toolbar — [_ExplorerArea] has
-  /// hoisted it to a full-width band above the sidebar.
-  final bool hoistToolbar;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final c = AircloneTheme.of(context);
-    final engine = ref.watch(engineControllerProvider);
-    if (engine.phase != EnginePhase.ready) {
-      return EngineGate(engine: engine);
-    }
-    final inspectorOpen = ref.watch(inspectorVisibleProvider);
-    final singlePane = ref.watch(singlePaneProvider);
-    final active = ref.watch(activePaneProvider);
-    final panes = Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (singlePane)
-          Expanded(
-            child: BrowserPane(index: active, showToolbar: !hoistToolbar),
-          )
-        else
-          // Resizable dual-pane: a draggable divider (persisted split
-          // ratio, clamped so neither pane collapses) replaces the old
-          // fixed 50/50. Desktop is always side-by-side.
-          const Expanded(
-            child: PaneSplit(
-              axis: Axis.horizontal,
-              first: BrowserPane(index: 0),
-              second: BrowserPane(index: 1),
-            ),
-          ),
-        if (inspectorOpen) ...[
-          VerticalDivider(width: 1, color: c.border),
-          const SizedBox(width: 300, child: InspectorPanel()),
-        ],
-      ],
-    );
-    if (!jobsExpanded) return panes;
-    // The dock is user-resizable (drag its top edge): a long transfer list or
-    // the Recent-activity history is unreadable in a fixed 240px strip. The
-    // height is persisted, and re-clamped against the live work-area height so
-    // a dock sized on a big monitor can't swallow a smaller window.
-    return LayoutBuilder(
-      builder: (context, cons) {
-        final height = clampJobsDockHeight(
-          ref.watch(jobsDockHeightProvider),
-          cons.maxHeight,
-        );
-        // The tallest the shell will allow right now. Double-tapping the handle
-        // (and the dock's own chevron) toggles between this and the default —
-        // dragging works, but a divider is easy to miss, and a transfer list
-        // that needs to be twice as tall is exactly when nobody wants to hunt
-        // for one.
-        final tallest = clampJobsDockHeight(double.infinity, cons.maxHeight);
-        void toggleTall() => ref
-            .read(jobsDockHeightProvider.notifier)
-            .set(height >= tallest - 0.5 ? kDefaultJobsDockHeight : tallest);
-        return Column(
-          children: [
-            Expanded(child: panes),
-            ResizeHandle(
-              axis: Axis.vertical,
-              tooltip: 'Drag to resize · double-click to expand',
-              onDoubleTap: toggleTall,
-              // Dragging UP (negative dy) makes the dock taller.
-              onDelta: (dy) => ref
-                  .read(jobsDockHeightProvider.notifier)
-                  .set(clampJobsDockHeight(height - dy, cons.maxHeight)),
-            ),
-            SizedBox(
-              height: height,
-              child: JobsDock(
-                atMaxHeight: height >= tallest - 0.5,
-                onToggleHeight: toggleTall,
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _TopBar extends ConsumerWidget {
-  const _TopBar({required this.jobsExpanded, required this.onToggleJobs});
-  final bool jobsExpanded;
-  final VoidCallback onToggleJobs;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final c = AircloneTheme.of(context);
-    final chrome = AircloneTheme.chromeOf(context);
-    // OS skins quiet the branding; skip the version watch entirely when compact.
-    final version = chrome.compactBranding
-        ? null
-        : ref.watch(appVersionProvider).valueOrNull;
-    final inspectorOpen = ref.watch(inspectorVisibleProvider);
-    final singlePane = ref.watch(singlePaneProvider);
-    final sidebarVisible = ref.watch(sidebarVisibleProvider);
-    final advanced = ref.watch(advancedModeProvider);
-    return Container(
-      height: 44,
-      padding: const EdgeInsets.only(left: Space.x2, right: Space.x2),
-      decoration: BoxDecoration(
-        // Native file managers don't tint their toolbar as a raised band.
-        color: chrome.compactBranding ? c.surface : c.surfaceRaised,
-        border: Border(bottom: BorderSide(color: c.border)),
-      ),
-      child: Row(
-        children: [
-          IconButton(
-            onPressed: () => ref.read(sidebarVisibleProvider.notifier).state =
-                !sidebarVisible,
-            icon: Icon(sidebarVisible ? Icons.menu_open : Icons.menu, size: 18),
-            tooltip: sidebarVisible ? 'Hide sidebar' : 'Show sidebar',
-            color: c.textMuted,
-            visualDensity: VisualDensity.compact,
-          ),
-          const SizedBox(width: Space.x1),
-          if (!chrome.compactBranding) ...[
-            Icon(Icons.cloud_sync_outlined, size: 20, color: c.primary),
-            const SizedBox(width: Space.x2),
-            Text(
-              'Airclone',
-              style: TextStyle(
-                color: c.text,
-                fontWeight: FontWeight.w600,
-                fontSize: 15,
-              ),
-            ),
-            const SizedBox(width: Space.x2),
-            Text(
-              version != null ? 'v$version' : 'alpha',
-              style: TextStyle(color: c.textFaint, fontSize: 11),
-            ),
-          ],
-          const Spacer(),
-          const BandwidthButton(),
-          IconButton(
-            onPressed: () =>
-                ref.read(singlePaneProvider.notifier).state = !singlePane,
-            icon: Icon(
-              singlePane ? Icons.splitscreen_outlined : Icons.splitscreen,
-              size: 18,
-            ),
-            tooltip: singlePane
-                ? 'Dual-pane view (commander)'
-                : 'Single-pane view',
-            color: singlePane ? c.textMuted : c.primary,
-          ),
-          IconButton(
-            onPressed: () => ref.read(inspectorVisibleProvider.notifier).state =
-                !inspectorOpen,
-            icon: const Icon(Icons.info_outline, size: 18),
-            tooltip: inspectorOpen
-                ? 'Hide details (Ctrl+I)'
-                : 'Show details (Ctrl+I)',
-            color: inspectorOpen ? c.primary : c.textMuted,
-          ),
-          IconButton(
-            onPressed: onToggleJobs,
-            icon: Icon(
-              jobsExpanded ? Icons.expand_more : Icons.list_alt,
-              size: 18,
-            ),
-            tooltip: jobsExpanded ? 'Hide transfers' : 'Show transfers',
-            color: c.textMuted,
-          ),
-          if (advanced)
-            IconButton(
-              onPressed: () => showTasksDialog(context),
-              icon: const Icon(Icons.checklist_rounded, size: 18),
-              tooltip: 'Saved tasks',
-              color: c.textMuted,
-            ),
-          // Serve/share — advanced-gated AND hidden when disabled by policy.
-          if (advanced && ref.watch(serveEnabledProvider))
-            IconButton(
-              onPressed: () => showServeDialog(context),
-              icon: const Icon(Icons.cast_connected, size: 18),
-              tooltip: 'Serve / Share on LAN',
-              color: c.textMuted,
-            ),
-          // Mount manager — advanced-gated AND hidden when disabled by policy,
-          // except in a Flatpak, where it stays and explains why it cannot work
-          // there and which package to use instead.
-          if (advanced &&
-              (ref.watch(mountEnabledProvider) || kRunningInFlatpak))
-            IconButton(
-              onPressed: () => ref.read(mountEnabledProvider)
-                  ? showMountDialog(context)
-                  : showMountUnavailableInFlatpakDialog(context),
-              icon: const Icon(Icons.usb, size: 18),
-              tooltip: 'Mount as a drive',
-              color: c.textMuted,
-            ),
-          IconButton(
-            onPressed: () => showShortcutsDialog(context),
-            icon: const Icon(Icons.keyboard_outlined, size: 18),
-            tooltip: 'Keyboard shortcuts (F1)',
-            color: c.textMuted,
-          ),
-          IconButton(
-            onPressed: () => showSettingsDialog(context),
-            icon: const Icon(Icons.settings_outlined, size: 18),
-            tooltip: 'Settings',
-            color: c.textMuted,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Sidebar extends ConsumerWidget {
-  const _Sidebar();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final c = AircloneTheme.of(context);
-    final remotes = ref.watch(remotesProvider);
-    final userLocations = ref.watch(userLocationsProvider);
-    final drives = ref.watch(drivesProvider);
-    final collapsed = ref.watch(collapsedSectionsProvider);
-    final active = ref.watch(activePaneProvider);
-    final selectedRemote = ref.watch(paneProvider(active)).remote;
-    final engineReady = ref.watch(engineControllerProvider).isReady;
-    // Per-skin chrome drives sidebar presentation (selection style, header
-    // casing, coloured folder icons) — see SkinChrome.
-    final chrome = AircloneTheme.chromeOf(context);
-    final colouredIcons = chrome.colouredFolderIcons;
-
-    Widget tile(
-      Remote r,
-      IconData icon, {
-      VoidCallback? onDelete,
-      VoidCallback? onEdit,
-      VoidCallback? onDuplicate,
-      VoidCallback? onReconnect,
-      VoidCallback? onTest,
-      String deleteLabel = 'Remove',
-      Color? iconColor,
-    }) => NativePaneDropRegion(
-      onDrop: (data) => _copyToRemoteRoot(context, ref, data, r),
-      highlightColor: c.primary,
-      borderRadius: BorderRadius.circular(Radii.sm),
-      child: _RemoteTile(
-        remote: r,
-        selected: r == selectedRemote,
-        leadingIcon: icon,
-        leadingIconColor: iconColor,
-        onTap: () => _openOrToggle(ref, active, r),
-        onDelete: onDelete,
-        onEdit: onEdit,
-        onDuplicate: onDuplicate,
-        onReconnect: onReconnect,
-        onTest: onTest,
-        deleteLabel: deleteLabel,
-      ),
-    );
-
-    final children = <Widget>[
-      // Android: local browsing needs All Files Access — prompt until granted.
-      if (HostPlatform.isAndroid &&
-          ref.watch(allFilesAccessProvider).valueOrNull == false)
-        const StorageAccessBanner(),
-      // ── Locations (editable: + picker · drag-drop folders · remove) ──────────
-      _SectionHeader(
-        label: 'LOCATIONS',
-        sectionKey: 'locations',
-        // No + on iOS: there is no arbitrary filesystem to add a folder from,
-        // and no picker that could grant one. Offering a button that cannot
-        // work is worse than not offering it.
-        trailing: HostPlatform.isIOS
-            ? null
-            : IconButton(
-                onPressed: () => _addFolderViaPicker(ref),
-                icon: const Icon(Icons.add, size: 16),
-                tooltip: 'Add a folder…',
-                color: c.textMuted,
-                visualDensity: VisualDensity.compact,
-              ),
-      ),
-      if (!collapsed.contains('locations'))
-        NativePaneDropRegion(
-          // OS folders dropped here are added to the sidebar (no in-app drop).
-          onOsFiles: (paths) => _addDroppedFolders(ref, paths),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (userLocations.isEmpty)
-                _hint(c, 'Drag a folder here, or click + to add one.'),
-              for (final loc in userLocations)
-                tile(
-                  loc.remote,
-                  localKindIcon(loc.kind),
-                  iconColor: colouredIcons ? localKindAccent(loc.kind) : null,
-                  onDelete: () => ref
-                      .read(userLocationsProvider.notifier)
-                      .remove(loc.remote.fs),
-                  deleteLabel: 'Remove from sidebar',
-                ),
-            ],
-          ),
-        ),
-
-      // ── Disks (auto-detected) ────────────────────────────────────────────────
-      // Only when there ARE any. iOS has no browsable filesystem and a sandboxed
-      // Mac App Store build cannot be granted "/", so both leave this list empty
-      // - and an empty section header is just a heading over nothing.
-      if (drives.isNotEmpty)
-        const _SectionHeader(label: 'DISKS', sectionKey: 'disks'),
-      if (drives.isNotEmpty && !collapsed.contains('disks'))
-        for (final d in drives)
-          tile(
-            d.remote,
-            localKindIcon(d.kind),
-            iconColor: colouredIcons ? localKindAccent(d.kind) : null,
-          ),
-
-      // ── Cloud (rclone remotes) ───────────────────────────────────────────────
-      _SectionHeader(
-        label: 'CLOUD',
-        sectionKey: 'cloud',
-        trailing: engineReady
-            ? PopupMenuButton<String>(
-                icon: Icon(Icons.add, size: 16, color: c.textMuted),
-                tooltip: 'Add or encrypt a remote',
-                onSelected: (v) {
-                  if (v == 'add') {
-                    showAddRemoteDialog(context);
-                  } else if (v == 'encrypt') {
-                    showEncryptRemoteDialog(context);
-                  }
-                },
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'add', child: Text('Add a remote…')),
-                  PopupMenuItem(
-                    value: 'encrypt',
-                    child: Text('Encrypt a remote…'),
-                  ),
-                ],
-              )
-            : IconButton(
-                onPressed: null,
-                icon: const Icon(Icons.add, size: 16),
-                tooltip: 'Start the engine to add a remote',
-                color: c.textMuted,
-                visualDensity: VisualDensity.compact,
-              ),
-      ),
-      if (!collapsed.contains('cloud'))
-        ...remotes.when(
-          data: (list) => list.isEmpty
-              ? [_hint(c, 'No cloud remotes yet — click + to add one.')]
-              : [
-                  for (final r in list)
-                    tile(
-                      r,
-                      Icons.cloud_outlined,
-                      onTest: () => _testRemoteConnection(context, ref, r),
-                      onEdit: () => showEditRemoteDialog(context, r),
-                      onReconnect: ref.watch(remoteUsesSignInProvider(r.type))
-                          ? () => showReconnectRemoteDialog(context, r)
-                          : null,
-                      onDuplicate: () => _duplicateRemote(context, ref, r),
-                      onDelete: () => _confirmDeleteRemote(context, ref, r),
-                      deleteLabel: 'Delete remote',
-                    ),
-                ],
-          loading: () => [
-            const Padding(
-              padding: EdgeInsets.all(Space.x4),
-              child: Center(
-                child: SizedBox(
-                  height: 18,
-                  width: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-              ),
-            ),
-          ],
-          error: (e, _) => [
-            Padding(
-              padding: const EdgeInsets.all(Space.x4),
-              child: Text('$e', style: TextStyle(color: c.error, fontSize: 12)),
-            ),
-          ],
-        ),
-    ];
-
-    return Container(
-      color: c.surface,
-      child: ListView(
-        padding: const EdgeInsets.symmetric(horizontal: Space.x2),
-        children: children,
-      ),
-    );
-  }
-}
-
-/// A collapsible sidebar section header: a chevron + label that toggles the
-/// section's visibility, with an optional trailing action (e.g. an add button).
-class _SectionHeader extends ConsumerWidget {
-  const _SectionHeader({
-    required this.label,
-    required this.sectionKey,
-    this.trailing,
-  });
-  final String label;
-  final String sectionKey;
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final c = AircloneTheme.of(context);
-    final titleCase =
-        AircloneTheme.chromeOf(context).sectionHeaderStyle ==
-        SectionHeaderStyle.titleCase;
-    final collapsed = ref.watch(
-      collapsedSectionsProvider.select((s) => s.contains(sectionKey)),
-    );
-    // Title Case (OS skins: "Locations") vs ALL-CAPS (Airclone: "LOCATIONS").
-    final shown = titleCase
-        ? '${label[0]}${label.substring(1).toLowerCase()}'
-        : label;
-    return Padding(
-      padding: const EdgeInsets.only(top: Space.x3, bottom: Space.x1),
-      child: Row(
-        children: [
-          Expanded(
-            child: InkWell(
-              borderRadius: BorderRadius.circular(Radii.sm),
-              onTap: () => ref
-                  .read(collapsedSectionsProvider.notifier)
-                  .toggle(sectionKey),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 2),
-                child: Row(
-                  children: [
-                    Icon(
-                      collapsed
-                          ? Icons.chevron_right
-                          : Icons.keyboard_arrow_down,
-                      size: 16,
-                      color: c.textFaint,
-                    ),
-                    const SizedBox(width: 2),
-                    Text(
-                      shown,
-                      style: TextStyle(
-                        color: titleCase ? c.textMuted : c.textFaint,
-                        fontSize: titleCase ? 12 : 11,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: titleCase ? 0 : 0.6,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          ?trailing,
-        ],
-      ),
-    );
-  }
-}
-
-/// Opens the native folder picker and adds the chosen folder to Locations.
-Future<void> _addFolderViaPicker(WidgetRef ref) async {
-  // A sandboxed build MUST take the native panel, not file_selector: the plugin
-  // returns a bare path and discards the NSURL carrying the sandbox extension,
-  // so there would be nothing left to make a bookmark from and the Location
-  // would break at the next launch. See state/mac_bookmarks.dart.
-  if (bookmarksRequired) {
-    final grant = await grantFolder();
-    if (grant != null) {
-      ref
-          .read(userLocationsProvider.notifier)
-          .addFolder(grant.path, bookmark: grant.bookmark);
-      await startAccess(grant.bookmark);
-    }
-    return;
-  }
-  // iOS has no folder picker to open: file_selector implements getDirectoryPath
-  // on desktop and Android only, so calling it here throws. There is also
-  // nothing for it to pick - the app's Documents directory IS local storage on
-  // iOS, and it is already seeded. The + affordance is hidden there; this is the
-  // matching guard, not a second line of defence.
-  if (HostPlatform.isIOS) return;
-  final dir = await getDirectoryPath();
-  if (dir != null && dir.isNotEmpty) {
-    ref.read(userLocationsProvider.notifier).addFolder(dir);
-  }
-}
-
-/// Adds any dropped paths that are directories to Locations.
-void _addDroppedFolders(WidgetRef ref, List<String> paths) {
-  // Drag-and-drop carries no grant a sandboxed build can bookmark: the drop
-  // plugin hands Dart a Uri, not an NSURL with a sandbox extension. Rather than
-  // add a Location that silently cannot be read, MAS takes the picker route
-  // only - addFolder refuses a bookmark-less add there anyway, so this is the
-  // honest early return rather than a second line of defence.
-  if (bookmarksRequired) return;
-  final notifier = ref.read(userLocationsProvider.notifier);
-  for (final p in paths) {
-    if (Directory(p).existsSync()) notifier.addFolder(p);
-  }
-}
-
-Widget _hint(AircloneColors c, String text) => Padding(
-  padding: const EdgeInsets.all(Space.x3),
-  child: Text(text, style: TextStyle(color: c.textFaint, fontSize: 12)),
-);
-
-/// A thin draggable divider that resizes the sidebar (with a resize cursor).
-class _SidebarResizeHandle extends ConsumerWidget {
-  const _SidebarResizeHandle();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final c = AircloneTheme.of(context);
-    return MouseRegion(
-      cursor: SystemMouseCursors.resizeLeftRight,
-      child: GestureDetector(
-        behavior: HitTestBehavior.translucent,
-        onHorizontalDragUpdate: (d) {
-          final next = (ref.read(sidebarWidthProvider) + d.delta.dx).clamp(
-            170.0,
-            460.0,
-          );
-          ref.read(sidebarWidthProvider.notifier).state = next;
-        },
-        child: SizedBox(
-          width: 6,
-          child: Center(child: Container(width: 1, color: c.border)),
-        ),
-      ),
-    );
-  }
-}
-
-// (localKindIcon / localKindAccent moved to home_view.dart, shared between the
-// sidebar and the Home quick-access tiles.)
-
-/// Open [r] in the active pane, or clear the pane if it's already showing [r].
-void _openOrToggle(WidgetRef ref, int active, Remote r) {
-  final notifier = ref.read(paneProvider(active).notifier);
-  if (ref.read(paneProvider(active)).remote == r) {
-    notifier.clear();
-  } else {
-    notifier.open(r);
-  }
-}
-
-Future<void> _copyToRemoteRoot(
-  BuildContext context,
-  WidgetRef ref,
-  PaneDragData data,
-  Remote dst,
-) async {
-  // No-op: dropping a remote's own root items back onto that same remote.
-  if (data.remote == dst && data.parentPath.isEmpty) return;
-  // Conflict-aware, like every other drop target: the core lists the remote
-  // root (knownNames: null) to detect same-name collisions and prompt.
-  await transferNamesIntoFolder(
-    context,
-    ref,
-    srcRemote: data.remote,
-    srcParentPath: data.parentPath,
-    names: data.files.map((f) => f.name).toList(),
-    destRemote: dst,
-    destPath: '',
-    type: JobType.copy,
-  );
-}
-
-class _RemoteTile extends StatelessWidget {
-  const _RemoteTile({
-    required this.remote,
-    required this.selected,
-    required this.onTap,
-    this.onDelete,
-    this.onEdit,
-    this.onDuplicate,
-    this.onReconnect,
-    this.onTest,
-    this.leadingIcon,
-    this.leadingIconColor,
-    this.deleteLabel = 'Delete remote',
-  });
-  final Remote remote;
-  final bool selected;
-  final VoidCallback onTap;
-  final VoidCallback? onDelete;
-  final VoidCallback? onEdit;
-  final VoidCallback? onDuplicate;
-
-  /// "Sign in again" — set only for a remote whose backend uses a sign-in.
-  final VoidCallback? onReconnect;
-  final VoidCallback? onTest;
-
-  /// Overrides the default cloud/computer icon (used for local locations).
-  final IconData? leadingIcon;
-
-  /// Tints the icon (Explorer/Finder coloured known-folder icons).
-  final Color? leadingIconColor;
-
-  /// Label for the tile's delete/remove menu item.
-  final String deleteLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AircloneTheme.of(context);
-    final chrome = AircloneTheme.chromeOf(context);
-    // Finder fills the whole pill with the accent and flips text to white.
-    final filled =
-        selected && chrome.sidebarSelection == SidebarSelection.accentFillPill;
-    final leftBar = chrome.sidebarSelection == SidebarSelection.leftAccentBar;
-    final fg = filled ? Colors.white : c.text;
-    final subFg = filled ? Colors.white.withValues(alpha: 0.85) : c.textFaint;
-    final icoColor =
-        leadingIconColor ??
-        (filled ? Colors.white : (selected ? c.primary : c.textMuted));
-
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(Radii.md),
-      child: Container(
-        padding: EdgeInsets.only(
-          left: leftBar ? Space.x2 : Space.x3,
-          top: 2,
-          bottom: 2,
-        ),
-        margin: EdgeInsets.symmetric(
-          horizontal: chrome.sidebarItemInset,
-          vertical: 1,
-        ),
-        decoration: BoxDecoration(
-          color: selected
-              ? (filled ? c.primary : c.primary.withValues(alpha: 0.12))
-              : null,
-          borderRadius: BorderRadius.circular(Radii.md),
-          border: leftBar
-              ? Border(
-                  left: BorderSide(
-                    color: selected ? c.primary : Colors.transparent,
-                    width: 2,
-                  ),
-                )
-              : null,
-        ),
-        child: Row(
-          children: [
-            Icon(
-              leadingIcon ??
-                  (remote.isLocal
-                      ? Icons.computer_outlined
-                      : Icons.cloud_outlined),
-              size: 18,
-              color: icoColor,
-            ),
-            const SizedBox(width: Space.x2),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  OverflowName(
-                    remote.name,
-                    style: TextStyle(
-                      color: fg,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                    overflowStyle: TextStyle(
-                      color: fg,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  if (chrome.tileShowsSubtitle)
-                    Text(
-                      remote.type,
-                      style: TextStyle(color: subFg, fontSize: 11),
-                    ),
-                ],
-              ),
-            ),
-            if (onDelete != null ||
-                onEdit != null ||
-                onDuplicate != null ||
-                onTest != null)
-              PopupMenuButton<String>(
-                icon: Icon(Icons.more_vert, size: 16, color: c.textFaint),
-                tooltip: 'Actions',
-                padding: EdgeInsets.zero,
-                itemBuilder: (_) => [
-                  if (onTest != null)
-                    const PopupMenuItem(
-                      value: 'test',
-                      child: Text('Test connection'),
-                    ),
-                  if (onEdit != null)
-                    const PopupMenuItem(
-                      value: 'edit',
-                      child: Text('Edit remote…'),
-                    ),
-                  if (onReconnect != null)
-                    const PopupMenuItem(
-                      value: 'reconnect',
-                      child: Text('Sign in again…'),
-                    ),
-                  if (onDuplicate != null)
-                    const PopupMenuItem(
-                      value: 'duplicate',
-                      child: Text('Duplicate remote…'),
-                    ),
-                  if ((onEdit != null ||
-                          onDuplicate != null ||
-                          onTest != null) &&
-                      onDelete != null)
-                    const PopupMenuDivider(),
-                  if (onDelete != null)
-                    PopupMenuItem(value: 'delete', child: Text(deleteLabel)),
-                ],
-                onSelected: (v) {
-                  if (v == 'test') onTest?.call();
-                  if (v == 'edit') onEdit?.call();
-                  if (v == 'reconnect') onReconnect?.call();
-                  if (v == 'duplicate') onDuplicate?.call();
-                  if (v == 'delete') onDelete?.call();
-                },
-              )
-            else
-              const SizedBox(width: Space.x2),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Confirms then removes a remote from `rclone.conf` (cloud files are untouched).
-Future<void> _confirmDeleteRemote(
-  BuildContext context,
-  WidgetRef ref,
-  Remote remote,
-) async {
-  final c = AircloneTheme.of(context);
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (dctx) => AlertDialog(
-      title: Text('Delete "${remote.name}"?'),
-      content: const Text(
-        'This removes the remote from your rclone config. Files stored in the '
-        'cloud are not affected.',
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(dctx, false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: c.error),
-          onPressed: () => Navigator.pop(dctx, true),
-          child: const Text('Delete'),
-        ),
-      ],
-    ),
-  );
-  if (ok != true) return;
-  final client = ref.read(engineControllerProvider).client;
-  if (client == null) return;
-  try {
-    await RcApi(client).config.delete(remote.name);
-  } catch (_) {
-    /* surfaced via the (unchanged) list if it fails */
-  }
-  for (final p in [browserAProvider, browserBProvider]) {
-    if (ref.read(p).remote == remote) ref.read(p.notifier).clear();
-  }
-  ref.invalidate(remotesProvider);
-}
-
-/// Copies a remote's stored config under a new name. config/get returns its
-/// passwords ALREADY OBSCURED, so config/create is sent with `noObscure: true` —
-/// re-obscuring them (obscure: true) would double-obscure and corrupt them.
-Future<void> duplicateRemoteRpc(
-  RcloneClient client, {
-  required String source,
-  required String newName,
-}) async {
-  final cfg = await RcApi(client).config.get(source);
-  final type = (cfg['type'] as String?) ?? '';
-  final params = <String, dynamic>{
-    for (final e in cfg.entries)
-      if (e.key != 'type') e.key: e.value,
-  };
-  await RcApi(client).config.create(
-    name: newName,
-    type: type,
-    parameters: params,
-    // noObscure: the values came out of config/get already obscured, so
-    // obscuring them again would produce a remote that cannot authenticate.
-    extra: const {
-      'opt': {'nonInteractive': true, 'all': true, 'noObscure': true},
-    },
-  );
-}
-
-/// Prompts for a new name, then duplicates [source] (cloud config copy).
-/// Actively checks that [r] is reachable and shows the result (or the error).
-void _testRemoteConnection(BuildContext context, WidgetRef ref, Remote r) {
-  final client = ref.read(engineControllerProvider).client;
-  if (client == null) return;
-  showConnectionTest(context, client, r);
-}
-
-Future<void> _duplicateRemote(
-  BuildContext context,
-  WidgetRef ref,
-  Remote source,
-) async {
-  final controller = TextEditingController(text: '${source.name}-copy');
-  final existing =
-      ref.read(remotesProvider).valueOrNull?.map((r) => r.name).toSet() ??
-      const {};
-  final newName = await showDialog<String>(
-    context: context,
-    builder: (dctx) {
-      final c = AircloneTheme.of(dctx);
-      return AlertDialog(
-        backgroundColor: c.surfaceRaised,
-        title: const Text('Duplicate remote'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: InputDecoration(
-            hintText: 'New remote name',
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(Radii.md),
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dctx),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final n = controller.text.trim();
-              if (n.isNotEmpty) Navigator.pop(dctx, n);
+            child: switch (layout) {
+              AppLayout.airclone => const ClassicShell(),
+              AppLayout.explorer => const ExplorerShell(),
             },
-            child: const Text('Duplicate'),
           ),
-        ],
-      );
-    },
-  );
-  if (newName == null || !context.mounted) return;
-  final messenger = ScaffoldMessenger.of(context);
-  if (existing.contains(newName)) {
-    messenger.showSnackBar(
-      SnackBar(content: Text('A remote named "$newName" already exists.')),
-    );
-    return;
-  }
-  final client = ref.read(engineControllerProvider).client;
-  if (client == null) return;
-  try {
-    await duplicateRemoteRpc(client, source: source.name, newName: newName);
-    ref.invalidate(remotesProvider);
-    messenger.showSnackBar(
-      SnackBar(content: Text('Duplicated to "$newName".')),
-    );
-  } catch (e) {
-    messenger.showSnackBar(SnackBar(content: Text('Duplicate failed: $e')));
-  }
-}
-
-class _StatusBar extends ConsumerWidget {
-  const _StatusBar();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final c = AircloneTheme.of(context);
-    final engine = ref.watch(engineControllerProvider);
-    final (color, label) = switch (engine.phase) {
-      EnginePhase.ready => (
-        c.success,
-        'engine ok · rclone ${engine.version ?? ''}',
-      ),
-      EnginePhase.error => (c.error, 'engine error'),
-      EnginePhase.notInstalled => (c.warning, 'engine not installed'),
-      _ => (c.textFaint, 'engine ${engine.phase.name}…'),
-    };
-
-    // Active-pane summary: item count · selection · free/total space.
-    final active = ref.watch(activePaneProvider);
-    final st = ref.watch(paneProvider(active));
-    final remote = st.remote;
-    final sel = st.selectedEntries;
-    final selSize = SizeTotal.ofFiles(sel).label;
-    final about = remote == null
-        ? null
-        : ref.watch(remoteAboutProvider(remote.fs)).valueOrNull;
-
-    final parts = <String>[
-      if (remote != null)
-        st.search.inSubfolders
-            ? '${st.search.hits.length} matches'
-            : '${st.visibleEntries.length} items',
-      if (sel.isNotEmpty)
-        selSize == null
-            ? '${sel.length} selected'
-            : '${sel.length} selected · $selSize',
-      if (about?.free != null && about?.total != null)
-        '${humanSize(about!.free!)} free of ${humanSize(about.total!)}',
-    ];
-
-    final chrome = AircloneTheme.chromeOf(context);
-    return Container(
-      height: 24,
-      color: c.surfaceRaised,
-      padding: const EdgeInsets.symmetric(horizontal: Space.x4),
-      child: Row(
-        children: [
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: Space.x2),
-          Text(label, style: TextStyle(color: c.textMuted, fontSize: 11)),
-          const Spacer(),
-          if (parts.isNotEmpty)
-            Text(
-              parts.join('   ·   '),
-              style: TextStyle(color: c.textMuted, fontSize: 11),
-            ),
-          // Explorer's bottom-right list/thumbnails switcher for the active pane.
-          if (chrome.statusBarViewToggles && remote != null) ...[
-            const SizedBox(width: Space.x3),
-            _statusViewToggle(
-              c,
-              Icons.view_headline,
-              'Details view',
-              st.viewMode == ViewMode.list,
-              () => ref
-                  .read(paneProvider(active).notifier)
-                  .setViewMode(ViewMode.list),
-            ),
-            const SizedBox(width: Space.x1),
-            _statusViewToggle(
-              c,
-              Icons.grid_view,
-              'Large thumbnails',
-              st.viewMode == ViewMode.grid,
-              () => ref
-                  .read(paneProvider(active).notifier)
-                  .setViewMode(ViewMode.grid),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _statusViewToggle(
-    AircloneColors c,
-    IconData icon,
-    String tooltip,
-    bool active,
-    VoidCallback onTap,
-  ) => Tooltip(
-    message: tooltip,
-    child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(Radii.sm),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-        decoration: BoxDecoration(
-          color: active ? c.primary.withValues(alpha: 0.15) : null,
-          borderRadius: BorderRadius.circular(Radii.sm),
         ),
-        child: Icon(icon, size: 13, color: active ? c.primary : c.textFaint),
       ),
-    ),
-  );
+    );
+  }
 }

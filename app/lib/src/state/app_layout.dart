@@ -221,6 +221,66 @@ bool _fits(AppLayout layout, Size window, AppLayout? current) {
       window.height >= min.height + margin;
 }
 
+/// The stored preferences, when they were read before the first frame.
+///
+/// `main()` does that and overrides this, so the settings below have their
+/// stored values from the first build and the window never shows one layout and
+/// then another. Null (a test, a failed read) means they load just after.
+final layoutPreferencesProvider = Provider<SharedPreferences?>((_) => null);
+
+/// The preferences for [layoutPreferencesProvider], or null when they cannot be
+/// read: the app then starts as it would without them.
+Future<SharedPreferences?> loadLayoutPreferences() async {
+  try {
+    return await SharedPreferences.getInstance();
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Whether layouts that are not confirmed on this device are offered and used.
+/// Off by default.
+class ShowExperimentalLayouts extends Notifier<bool> {
+  static const _key = 'show_experimental_layouts';
+
+  /// As [SavedLayouts._chosen]: a choice made during the load wins.
+  bool _chosen = false;
+
+  @override
+  bool build() {
+    _chosen = false;
+    final loaded = ref.watch(layoutPreferencesProvider);
+    if (loaded != null) return loaded.get(_key) == true;
+    _load();
+    return false;
+  }
+
+  Future<void> _load() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      if (!_chosen) state = p.get(_key) == true;
+    } catch (_) {
+      // keep the default
+    }
+  }
+
+  Future<void> set(bool value) async {
+    _chosen = true;
+    state = value;
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setBool(_key, value);
+    } catch (_) {
+      // best-effort
+    }
+  }
+}
+
+final showExperimentalLayoutsProvider =
+    NotifierProvider<ShowExperimentalLayouts, bool>(
+      ShowExperimentalLayouts.new,
+    );
+
 /// The saved layout per [DeviceForm], as the stored NAMES. Names and not
 /// [AppLayout]s, so a layout only a newer version knows is carried along rather
 /// than mistaken for "nothing saved". Feed them to [resolveLayout].
@@ -236,21 +296,23 @@ class SavedLayouts extends Notifier<Map<DeviceForm, String>> {
   @override
   Map<DeviceForm, String> build() {
     _chosen.clear();
+    final loaded = ref.watch(layoutPreferencesProvider);
+    if (loaded != null) return _stored(loaded);
     _load();
     return const {};
   }
 
+  Map<DeviceForm, String> _stored(SharedPreferences p) => {
+    for (final form in DeviceForm.values)
+      // get + type test, not getString: that throws on a value of another
+      // type, and one bad key must not lose the other forms.
+      if (p.get(_key(form)) case final String name when !_chosen.contains(form))
+        form: name,
+  };
+
   Future<void> _load() async {
     try {
-      final p = await SharedPreferences.getInstance();
-      final stored = {
-        for (final form in DeviceForm.values)
-          // get + type test, not getString: that throws on a value of another
-          // type, and one bad key must not lose the other forms.
-          if (p.get(_key(form)) case final String name
-              when !_chosen.contains(form))
-            form: name,
-      };
+      final stored = _stored(await SharedPreferences.getInstance());
       if (stored.isNotEmpty) state = {...state, ...stored};
     } catch (_) {
       // keep the default
@@ -288,23 +350,29 @@ class LayoutSkins extends Notifier<Map<AppLayout, Skin>> {
   @override
   Map<AppLayout, Skin> build() {
     _chosen.clear();
+    final loaded = ref.watch(layoutPreferencesProvider);
+    if (loaded != null) return _stored(loaded);
     _load();
     return const {};
   }
 
+  Map<AppLayout, Skin> _stored(SharedPreferences p) {
+    final stored = <AppLayout, Skin>{};
+    for (final layout in AppLayout.values) {
+      if (layout == AppLayout.airclone || _chosen.contains(layout)) continue;
+      final name = p.get(_key(layout));
+      // Only a skin the layout still offers; anything else is left stored
+      // and the layout wears its default.
+      for (final skin in layout.skins) {
+        if (skin.name == name) stored[layout] = skin;
+      }
+    }
+    return stored;
+  }
+
   Future<void> _load() async {
     try {
-      final p = await SharedPreferences.getInstance();
-      final stored = <AppLayout, Skin>{};
-      for (final layout in AppLayout.values) {
-        if (layout == AppLayout.airclone || _chosen.contains(layout)) continue;
-        final name = p.get(_key(layout));
-        // Only a skin the layout still offers; anything else is left stored
-        // and the layout wears its default.
-        for (final skin in layout.skins) {
-          if (skin.name == name) stored[layout] = skin;
-        }
-      }
+      final stored = _stored(await SharedPreferences.getInstance());
       if (stored.isNotEmpty) state = {...state, ...stored};
     } catch (_) {
       // keep the defaults
@@ -340,3 +408,17 @@ final layoutSkinProvider = Provider.family<Skin, AppLayout>(
       ? ref.watch(skinProvider)
       : ref.watch(layoutSkinsProvider)[layout] ?? layout.defaultSkin,
 );
+
+/// The skin the app wears now: the one of the layout chosen on this device.
+/// The window's size has no say in it (see [ResolvedLayout]), so the theme can
+/// be built above the point where that is known.
+final shownSkinProvider = Provider<Skin>((ref) {
+  final form = ref.watch(deviceFormProvider);
+  final resolved = resolveLayout(
+    savedName: ref.watch(savedLayoutsProvider)[form],
+    form: form,
+    window: Size.infinite,
+    showExperimental: ref.watch(showExperimentalLayoutsProvider),
+  );
+  return ref.watch(layoutSkinProvider(resolved.skinLayout));
+});

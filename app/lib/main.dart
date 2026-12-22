@@ -5,6 +5,7 @@ import 'package:media_kit/media_kit.dart';
 import 'src/headless/cli_info.dart';
 import 'src/headless/headless_runner.dart';
 import 'src/state/android_native.dart';
+import 'src/state/app_layout.dart';
 import 'src/state/host_platform.dart';
 import 'src/state/interface_scale.dart';
 import 'src/state/local_locations.dart';
@@ -111,5 +112,15 @@ Future<void> main(List<String> args) async {
   // --log-input: report every key event and where focus is, for working out
   // why a machine cannot type. Watches only; never consumes an event.
   if (inputLoggingRequested(args)) startInputLogging();
-  runApp(const ProviderScope(child: AircloneApp()));
+  // The chosen layout has to be known before the first frame, or the window
+  // would open in one layout and change to another.
+  final layoutPreferences = await loadLayoutPreferences();
+  runApp(
+    ProviderScope(
+      overrides: [
+        layoutPreferencesProvider.overrideWithValue(layoutPreferences),
+      ],
+      child: const AircloneApp(),
+    ),
+  );
 }
