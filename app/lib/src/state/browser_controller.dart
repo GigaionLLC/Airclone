@@ -13,6 +13,7 @@ import 'arranged_layout.dart';
 import 'console/console_controller.dart';
 import 'engine_controller.dart';
 import 'folder_preview.dart';
+import 'hidden_files.dart';
 import 'jobs_controller.dart';
 import 'listing_error.dart';
 import 'pane_search.dart';
@@ -20,6 +21,7 @@ import 'tree_state.dart';
 import 'undecryptable_names.dart';
 import 'view_memory.dart';
 
+export 'hidden_files.dart' show HiddenItems, HiddenMode;
 export 'pane_search.dart';
 export 'tree_state.dart';
 
@@ -98,6 +100,7 @@ class BrowserState {
     this.hiddenUndecryptable = 0,
     this.tree = TreeState.empty,
     this.search = const PaneSearch(),
+    this.hidden = const HiddenItems(),
   });
 
   final Remote? remote;
@@ -159,6 +162,9 @@ class BrowserState {
   /// folder" over both.
   final int hiddenUndecryptable;
 
+  /// Which items are hidden here, and whether they are listed; see [shownIn].
+  final HiddenItems hidden;
+
   List<String> get segments => path.isEmpty
       ? const []
       : path.split('/').where((s) => s.isNotEmpty).toList();
@@ -213,7 +219,7 @@ class BrowserState {
   /// lives in its own folder, not in [path].
   List<RcloneFile> get selectedEntries => viewMode.byPath || search.inSubfolders
       ? const []
-      : entries.where((e) => selected.contains(e.name)).toList();
+      : shownIn(path, entries).where((e) => selected.contains(e.name)).toList();
 
   /// Whether anything is selected in whichever view is showing.
   bool get hasSelection =>
@@ -227,6 +233,37 @@ class BrowserState {
   /// folder's is its cached tree listing. Null when it has not been listed.
   List<RcloneFile>? childrenOf(String folder) =>
       folder == path ? entries : tree.children[folder];
+
+  /// [files] of [folder] without the hidden ones that are not to be listed.
+  /// Everything that draws, counts or selects files goes by this. Only a check
+  /// for taken names looks at all of them: [knownNamesIn].
+  List<RcloneFile> shownIn(String folder, List<RcloneFile> files) =>
+      hidden.shown(remote, folder, files);
+
+  /// How many items of [folder] are not listed because they are hidden.
+  int leftOutIn(String folder) {
+    final all = childrenOf(folder) ?? const <RcloneFile>[];
+    return all.length - shownIn(folder, all).length;
+  }
+
+  /// Whether [file] in [folder] is a hidden item, listed or not.
+  bool isHidden(String folder, RcloneFile file) =>
+      hidden.holds(remote, folder, file.name);
+
+  /// The rows of the tree view, in the order of the listings.
+  List<TreeRow> get treeRows => flattenTree(
+    rootPath: path,
+    rootEntries: shownIn(path, entries),
+    tree: hidden.mode != HiddenMode.leaveOut
+        ? tree
+        : tree.copyWith(
+            children: {
+              for (final MapEntry(:key, :value) in tree.children.entries)
+                key: shownIn(key, value),
+            },
+          ),
+    filter: filter,
+  );
 
   /// The folders of the open columns, left to right; the first is [path]. Only
   /// that one in any other view.
@@ -273,7 +310,7 @@ class BrowserState {
       final name = leafOf(p);
       final siblings = childrenOf(parent);
       if (siblings == null) continue;
-      for (final f in siblings) {
+      for (final f in shownIn(parent, siblings)) {
         if (f.name == name) {
           final depth = p.split('/').length - rootDepth - 1;
           // No early stop: object stores allow a file and a folder with one
@@ -287,10 +324,12 @@ class BrowserState {
 
   /// Entries after applying [filter] (what the list actually shows): every
   /// word of it must appear in the name - the same rule a Subfolders search
-  /// applies to names, so the two scopes never disagree about one file.
+  /// applies to names, so the two scopes never disagree about one file. Hidden
+  /// items that are not to be listed are not among them.
   List<RcloneFile> get visibleEntries {
-    if (filter.trim().isEmpty) return entries;
-    return entries.where((e) => matchesName(e.name, filter)).toList();
+    final shown = shownIn(path, entries);
+    if (filter.trim().isEmpty) return shown;
+    return shown.where((e) => matchesName(e.name, filter)).toList();
   }
 
   /// Keeps [error] unless a new one is given or [clearError] is set. Losing it
@@ -314,6 +353,7 @@ class BrowserState {
     int? hiddenUndecryptable,
     TreeState? tree,
     PaneSearch? search,
+    HiddenItems? hidden,
   }) => BrowserState(
     remote: remote ?? this.remote,
     path: path ?? this.path,
@@ -331,6 +371,7 @@ class BrowserState {
     hiddenUndecryptable: hiddenUndecryptable ?? this.hiddenUndecryptable,
     tree: tree ?? this.tree,
     search: search ?? this.search,
+    hidden: hidden ?? this.hidden,
   );
 }
 
@@ -462,6 +503,13 @@ class BrowserController extends Notifier<BrowserState> {
         if (client != null) _retryUnfinished();
       },
     );
+    ref.listen(hiddenModeProvider, (_, _) {
+      for (final ses in _sessions) {
+        _fitHidden(ses);
+        unawaited(_askHidden(ses));
+      }
+      _publish();
+    });
     ref.onDispose(() {
       for (final ses in _sessions) {
         ses.jobTimer?.cancel();
@@ -486,11 +534,88 @@ class BrowserController extends Notifier<BrowserState> {
     }
   }
 
-  /// Public snapshot: the active session's state + the tab metadata.
-  BrowserState _emit() => _s.state.copyWith(
-    tabs: [for (final ses in _sessions) _tabInfo(ses)],
-    activeTab: _active,
-  );
+  /// Public snapshot: the active session's state + the tab metadata. Whatever
+  /// made the tab, it goes by the layout's choice for hidden items from here on.
+  BrowserState _emit() {
+    _fitHidden(_s);
+    return _s.state.copyWith(
+      tabs: [for (final ses in _sessions) _tabInfo(ses)],
+      activeTab: _active,
+    );
+  }
+
+  // ── hidden items ───────────────────────────────────────────────────────────
+
+  /// Lists hidden items in [ses], or not, as the layout in use does. What goes
+  /// from the screen goes from the selection.
+  void _fitHidden(_Session ses) {
+    final mode = ref.read(hiddenModeProvider);
+    final s = ses.state;
+    if (s.hidden.mode == mode) return;
+    final next = _selectVisible(s.copyWith(hidden: s.hidden.withMode(mode)));
+    ses.state = next.copyWith(search: _matches(ses, next));
+  }
+
+  /// The search of [s] with the matches of its text in what [ses] has scanned.
+  PaneSearch _matches(_Session ses, BrowserState s) {
+    final cache = ses.searchCache;
+    final search = s.search;
+    if (!search.inSubfolders ||
+        cache == null ||
+        ses.searchCacheKey != _scanKey(s.remote!, s.path)) {
+      return search;
+    }
+    final all = matchHits(cache, s.filter);
+    final hits = [
+      for (final h in all)
+        if (!s.hidden.leavesOutHit(s.remote, s.path, h)) h,
+    ];
+    final selected = search.selectedPath;
+    return search.copyWith(
+      hits: hits,
+      leftOut: all.length - hits.length,
+      clearSelected:
+          selected != null && !hits.any((h) => h.absPath == selected),
+    );
+  }
+
+  /// What Windows hides in [folders], or null when there is nothing to ask. Ask
+  /// along with the listing, and wait for both: rows that vanish again would be
+  /// on screen, and could be selected, in between.
+  Future<Map<String, Set<String>>>? _hiddenFlags(
+    Remote remote,
+    Iterable<String> folders,
+  ) => ref.read(hiddenModeProvider) == HiddenMode.ignore
+      ? null
+      : readHiddenFlags(ref.read(hiddenFlagsProvider), remote, folders);
+
+  /// Catches up on what is on screen in [ses] and was listed by a layout that
+  /// did not ask.
+  Future<void> _askHidden(_Session ses) async {
+    final remote = ses.state.remote;
+    if (remote == null) return;
+    final known = ses.state.hidden.flagged;
+    final flags = _hiddenFlags(remote, [
+      for (final f in {ses.state.path, ...ses.state.tree.children.keys})
+        if (!known.containsKey(f)) f,
+    ]);
+    if (flags != null) {
+      final found = await flags;
+      if (!_isOpen(ses) || ses.state.remote != remote) return;
+      final s = ses.state;
+      _commit(
+        ses,
+        _selectVisible(s.copyWith(hidden: s.hidden.withFlags(found))),
+      );
+    }
+    // A scan asks only while hidden items are left out.
+    if (ses.state.search.inSubfolders &&
+        ses.state.hidden.mode == HiddenMode.leaveOut &&
+        isWindowsDisk(remote)) {
+      ses.dropSearchCache();
+      unawaited(_startScan(ses));
+    }
+  }
 
   static TabInfo _tabInfo(_Session ses) => ses.kind == PaneKind.console
       ? TabInfo(
@@ -545,12 +670,7 @@ class BrowserController extends Notifier<BrowserState> {
     if (s.viewMode.byPath) {
       if (s.tree.selected.isEmpty) return s;
       final shown = {
-        for (final r in flattenTree(
-          rootPath: s.path,
-          rootEntries: s.entries,
-          tree: s.tree,
-          filter: s.filter,
-        ))
+        for (final r in s.treeRows)
           if (r.isEntry) r.path,
       };
       return s.copyWith(
@@ -928,19 +1048,11 @@ class BrowserController extends Notifier<BrowserState> {
   }
 
   void setFilter(String value) {
-    final search = state.search;
-    final cache = _s.searchCache;
+    final next = _selectVisible(state.copyWith(filter: value));
+    final found = next.search.inSubfolders && _s.searchCache != null;
     _set(
-      _selectVisible(
-        state.copyWith(
-          filter: value,
-          search: search.inSubfolders && cache != null
-              ? search.copyWith(
-                  hits: matchHits(cache, value),
-                  clearSelected: true,
-                )
-              : null,
-        ),
+      next.copyWith(
+        search: found ? _matches(_s, next).copyWith(clearSelected: true) : null,
       ),
     );
   }
@@ -1004,11 +1116,10 @@ class BrowserController extends Notifier<BrowserState> {
         DateTime.now().difference(at) < kSearchCacheTtl) {
       _set(
         state.copyWith(
-          search: state.search.copyWith(
-            status: SearchScanStatus.done,
-            hits: matchHits(cache, state.filter),
-            scanned: cache.length,
-          ),
+          search: _matches(
+            _s,
+            state,
+          ).copyWith(status: SearchScanStatus.done, scanned: cache.length),
         ),
       );
       return;
@@ -1105,6 +1216,22 @@ class BrowserController extends Notifier<BrowserState> {
       final files = await scanRecursive(client, remote.fs, base, job: job);
       if (files == null || superseded()) return;
       final (hits, truncated) = hitsFromListing(files, base);
+      if (ses.state.hidden.mode == HiddenMode.leaveOut) {
+        final flags = _hiddenFlags(remote, {
+          for (final h in hits) h.parentPath,
+        });
+        if (flags != null) {
+          final found = await flags;
+          if (superseded()) return;
+          final s = ses.state;
+          ses.state = s.copyWith(
+            hidden: s.hidden.withFlags({
+              for (final MapEntry(:key, :value) in found.entries)
+                if (value.isNotEmpty) key: value,
+            }),
+          );
+        }
+      }
       ses
         ..searchCache = hits
         ..searchCacheKey = _scanKey(remote, base)
@@ -1112,9 +1239,8 @@ class BrowserController extends Notifier<BrowserState> {
         ..searchJob = null;
       _setSearch(
         ses,
-        (s) => s.copyWith(
+        (_) => _matches(ses, ses.state).copyWith(
           status: SearchScanStatus.done,
-          hits: matchHits(hits, ses.state.filter),
           scanned: hits.length,
           truncated: truncated,
           hiddenNames: hiddenForBackend(
@@ -1187,7 +1313,10 @@ class BrowserController extends Notifier<BrowserState> {
       // One column, and none after it: Delete never takes a second one.
       final folder = state.selectionFolder;
       final all = {
-        for (final f in state.childrenOf(folder) ?? const <RcloneFile>[])
+        for (final f in state.shownIn(
+          folder,
+          state.childrenOf(folder) ?? const [],
+        ))
           if (matchesName(f.name, state.filter)) joinPath(folder, f.name),
       };
       _setTree(
@@ -1200,17 +1329,11 @@ class BrowserController extends Notifier<BrowserState> {
       return;
     }
     if (state.viewMode.byPath) {
-      final rows = flattenTree(
-        rootPath: state.path,
-        rootEntries: state.entries,
-        tree: state.tree,
-        filter: state.filter,
-      );
       _set(
         state.copyWith(
           tree: state.tree.copyWith(
             selected: {
-              for (final r in rows)
+              for (final r in state.treeRows)
                 if (r.isEntry) r.path,
             },
           ),
@@ -1539,10 +1662,12 @@ class BrowserController extends Notifier<BrowserState> {
     );
     bool superseded() =>
         ses.state.remote != remote || ses.treeGen[folder] != gen;
+    final flags = _hiddenFlags(remote, [folder]);
     try {
       final entries = await RcApi(
         client,
       ).operations.list(remote.listFs, folder, opt: Remote.listOpt);
+      final flagged = flags == null ? null : await flags;
       if (superseded()) return;
       final sortKey = ses.state.sortKey;
       final asc = ses.state.ascending;
@@ -1553,6 +1678,9 @@ class BrowserController extends Notifier<BrowserState> {
         ses,
         _selectVisible(
           ses.state.copyWith(
+            hidden: flagged == null
+                ? null
+                : ses.state.hidden.withFlags(flagged),
             tree: _without(ses.state, folder, {for (final f in list) f.name})
                 .copyWith(
                   children: {...t.children, folder: list},
@@ -1636,10 +1764,12 @@ class BrowserController extends Notifier<BrowserState> {
     // so the count of notices the engine emitted WHILE this listing ran is the
     // only way to know the list came back short.
     final skipsBefore = undecryptableNameCount;
+    final flags = _hiddenFlags(remote, [path]);
     try {
       final entries = await RcApi(
         client,
       ).operations.list(remote.listFs, path, opt: Remote.listOpt);
+      final flagged = flags == null ? null : await flags;
       if (outdated()) return;
       ses.loadShown = gen;
       ses.listedAt = changes;
@@ -1656,6 +1786,9 @@ class BrowserController extends Notifier<BrowserState> {
         _selectVisible(
           ses.state.copyWith(
             entries: list,
+            hidden: flagged == null
+                ? null
+                : ses.state.hidden.withFlags(flagged),
             // For the cursor, which [_selectVisible] leaves alone.
             tree: _without(ses.state, path, names),
             loading: false,

@@ -1504,9 +1504,12 @@ String? _nothingToSelect(CommandScope s) {
   if (s.state.search.inSubfolders) return 'Not available in search results';
   final st = s.state;
   final none = st.viewMode == ViewMode.columns
-      ? !(st.childrenOf(st.selectionFolder) ?? const []).any(
-          (f) => matchesName(f.name, st.filter),
-        )
+      ? !st
+            .shownIn(
+              st.selectionFolder,
+              st.childrenOf(st.selectionFolder) ?? const [],
+            )
+            .any((f) => matchesName(f.name, st.filter))
       : st.visibleEntries.isEmpty;
   return none ? 'There is nothing here to select' : null;
 }

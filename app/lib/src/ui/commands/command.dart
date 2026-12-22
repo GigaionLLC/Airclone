@@ -149,7 +149,9 @@ class CommandScope {
       parentPath: folder,
       file: files.single,
       siblings: siblings,
-      visibleSiblings: state.viewMode.byPath ? siblings : state.visibleEntries,
+      visibleSiblings: state.viewMode.byPath
+          ? state.shownIn(folder, siblings)
+          : state.visibleEntries,
     );
   }();
 
