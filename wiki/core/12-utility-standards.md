@@ -44,6 +44,9 @@ to a shared file only when a second consumer appears. The current inventory:
 | [state/photo_backup.dart](../../app/lib/src/state/photo_backup.dart) | `videoExcludeRules`, `photoFolderRule`, `photoFolderOfRule`, `buildPhotoFilterRules`, `relativePhotoFolder`, `photoBackupDestination`, `describePhotoSources`, `buildPhotoBackupTask` |
 | [state/registration_policy.dart](../../app/lib/src/state/registration_policy.dart) | `registrationShapeFor`, `clampPollMinutes`, `desiredRegistrations`, `registrationExplanation`, `planReconcile`, `parseRegisteredNames` |
 | [state/scheduling_policy.dart](../../app/lib/src/state/scheduling_policy.dart) | `schedulingSupportFor`, `schedulingSummaryFor` |
+| [state/text_fold.dart](../../app/lib/src/state/text_fold.dart) | `foldName`, `foldedStartsWith` — case and accent folding for comparing names, never for paths |
+| [state/name_order.dart](../../app/lib/src/state/name_order.dart) | `NameKey`, `sortedByName`, `compareNames` — natural order (not used by the UI yet) |
+| [state/file_type_label.dart](../../app/lib/src/state/file_type_label.dart) | `fileTypeLabel` (not used by the UI yet) |
 | [state/tree_state.dart](../../app/lib/src/state/tree_state.dart) | `flattenTree`, `visibleExpandedFolders`, `groupByParent`, `parentOf`, `leafOf`, `isUnder` |
 
 One known collision: `parentOf(path)` is declared **identically** in `tree_state.dart` and
