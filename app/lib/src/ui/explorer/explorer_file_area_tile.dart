@@ -1,0 +1,294 @@
+import 'package:airclone_rc/airclone_rc.dart';
+import 'package:flutter/material.dart';
+
+import '../../state/explorer_view.dart';
+import '../../state/file_type_label.dart';
+import '../format.dart';
+import '../theme/motion.dart';
+import '../theme/tokens.dart';
+import 'explorer_file_area_details.dart';
+import 'explorer_style.dart';
+
+const _font = 12.0;
+const _line = 14.5; // under an icon
+const _wideLine = 17.0; // tiles
+
+/// One file or folder, in any of the flat views. Fills the box it is given.
+class ExplorerFileItem extends StatelessWidget {
+  const ExplorerFileItem({
+    super.key,
+    required this.file,
+    required this.view,
+    required this.art,
+    required this.name,
+    this.columns = const {},
+    this.editor,
+    this.selected = false,
+    this.focused = false,
+    this.hovered = false,
+    this.dropTarget = false,
+    this.faded = false,
+    this.active = true,
+  });
+
+  final RcloneFile file;
+  final ExplorerView view;
+
+  /// The icon or picture, [artSize] wide.
+  final Widget art;
+
+  /// The name to show, which is the new one while a rename is under way.
+  final String name;
+
+  /// The column widths, for Details.
+  final Map<ExplorerColumn, double> columns;
+
+  /// Edits the name in its place.
+  final Widget? editor;
+  final bool selected;
+
+  /// Draws the keyboard ring.
+  final bool focused;
+  final bool hovered;
+
+  /// A drop now would go into this folder.
+  final bool dropTarget;
+
+  /// It was cut and not pasted yet.
+  final bool faded;
+
+  /// Whether the pane is the one Delete and Cut act on. The other one's
+  /// selection is plain grey.
+  final bool active;
+
+  static double artSize(ExplorerView view) => switch (view) {
+    ExplorerView.extraLarge => 256,
+    ExplorerView.large => 96,
+    ExplorerView.medium || ExplorerView.tiles => 48,
+    _ => 16,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final s = ExplorerStyle.of(context);
+    final picture = faded ? Opacity(opacity: .5, child: art) : art;
+    final body = switch (view) {
+      ExplorerView.extraLarge ||
+      ExplorerView.large ||
+      ExplorerView.medium => _iconAbove(context, s, picture),
+      ExplorerView.tiles => _tile(context, s, picture),
+      ExplorerView.small ||
+      ExplorerView.list => _iconBeside(context, s, picture),
+      _ => _row(context, s, picture),
+    };
+    return Semantics(
+      container: true,
+      selected: selected,
+      child: DefaultTextStyle.merge(
+        style: TextStyle(fontSize: _font, letterSpacing: 0, color: s.c.text),
+        // Cells have fixed heights, so names there stay at their designed size.
+        // The rows of Details grow with the text.
+        child: columns.isEmpty
+            ? MediaQuery.withNoTextScaling(child: body)
+            : body,
+      ),
+    );
+  }
+
+  Text _name(
+    ExplorerStyle s, {
+    int lines = 1,
+    TextAlign? align,
+    double? height,
+  }) => Text(
+    name,
+    maxLines: lines,
+    overflow: TextOverflow.ellipsis,
+    textAlign: align,
+    style: TextStyle(
+      height: height == null ? null : height / _font,
+      color: faded ? s.c.text.withValues(alpha: .55) : null,
+    ),
+  );
+
+  Widget _box(
+    BuildContext context,
+    ExplorerStyle s,
+    Widget child, {
+    EdgeInsets padding = EdgeInsets.zero,
+  }) {
+    final dark = s.content.computeLuminance() < .5;
+    final picked = active
+        ? s.itemSelected
+        : dark
+        ? const Color(0xFF2B2B2B)
+        : const Color(0xFFE2E2E2);
+    return CustomPaint(
+      foregroundPainter: focused || dropTarget
+          ? _RingPainter(dropTarget ? s.c.primary : s.c.text, s.content)
+          : null,
+      child: AnimatedContainer(
+        duration: motionDuration(context, const Duration(milliseconds: 83)),
+        decoration: BoxDecoration(
+          color: selected
+              ? hovered
+                    ? Color.alphaBlend(s.c.text.withValues(alpha: .04), picked)
+                    : picked
+              : hovered
+              ? s.itemHover
+              : s.itemHover.withValues(alpha: 0),
+          borderRadius: BorderRadius.circular(Radii.sm),
+        ),
+        child: Padding(padding: padding, child: child),
+      ),
+    );
+  }
+
+  Widget _row(BuildContext context, ExplorerStyle s, Widget art) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 1),
+    child: _box(
+      context,
+      s,
+      Row(
+        children: [
+          for (final MapEntry(key: column, value: width) in columns.entries)
+            Container(
+              width: width,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: column == ExplorerColumn.name
+                  ? Row(
+                      children: [
+                        art,
+                        const SizedBox(width: 8),
+                        Expanded(child: editor ?? _name(s)),
+                      ],
+                    )
+                  : Text(
+                      column.textOf(context, file),
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: column == ExplorerColumn.size
+                          ? TextAlign.right
+                          : TextAlign.left,
+                      style: TextStyle(color: s.c.textMuted),
+                    ),
+            ),
+        ],
+      ),
+    ),
+  );
+
+  /// The highlight is as wide as the box but only as tall as the name needs.
+  Widget _iconAbove(BuildContext context, ExplorerStyle s, Widget art) => Align(
+    alignment: Alignment.topCenter,
+    child: _box(
+      context,
+      s,
+      Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            heightFactor: 1,
+            child: FittedBox(fit: BoxFit.scaleDown, child: art),
+          ),
+          Flexible(
+            child:
+                editor ??
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: _name(
+                    s,
+                    lines: 2,
+                    align: TextAlign.center,
+                    height: _line,
+                  ),
+                ),
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.symmetric(vertical: 2),
+    ),
+  );
+
+  Widget _iconBeside(BuildContext context, ExplorerStyle s, Widget art) => _box(
+    context,
+    s,
+    Row(
+      children: [
+        art,
+        const SizedBox(width: 6),
+        Expanded(child: editor ?? _name(s)),
+      ],
+    ),
+    padding: const EdgeInsets.symmetric(horizontal: 6),
+  );
+
+  Widget _tile(BuildContext context, ExplorerStyle s, Widget art) => _box(
+    context,
+    s,
+    Row(
+      children: [
+        art,
+        const SizedBox(width: 6),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, box) {
+              // Never more than three lines: a name on two hides the size.
+              final wraps =
+                  editor == null &&
+                  explorerTextWidth(context, name) > box.maxWidth;
+              return Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  editor ?? _name(s, lines: 2, height: _wideLine),
+                  _detail(s, fileTypeLabel(file)),
+                  if (!wraps && editor == null && !file.isDir && file.size >= 0)
+                    _detail(s, humanSize(file.size)),
+                ],
+              );
+            },
+          ),
+        ),
+      ],
+    ),
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+  );
+
+  Widget _detail(ExplorerStyle s, String text) => Text(
+    text,
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
+    style: TextStyle(color: s.c.textMuted, height: _wideLine / _font),
+  );
+}
+
+/// Two-tone, so it shows on any background, selected or not.
+class _RingPainter extends CustomPainter {
+  const _RingPainter(this.outer, this.inner);
+  final Color outer;
+  final Color inner;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    void ring(double inset, double width, double radius, Color color) =>
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            (Offset.zero & size).deflate(inset),
+            Radius.circular(radius),
+          ),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = width
+            ..color = color,
+        );
+    ring(2.5, 1, 2, inner);
+    ring(1, 2, Radii.sm - 1, outer);
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) =>
+      old.outer != outer || old.inner != inner;
+}

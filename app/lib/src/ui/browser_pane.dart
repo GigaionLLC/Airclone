@@ -14,10 +14,8 @@ import '../state/archive_command.dart';
 import '../state/browser_controller.dart';
 import '../state/clipboard_controller.dart';
 import '../state/cloud_placeholder.dart';
-import '../state/diagnostics.dart' show redactSensitive;
 import '../state/engine_controller.dart';
 import '../state/host_platform.dart';
-import '../state/reconnect.dart';
 import '../state/remote_features.dart';
 import '../state/remotes_provider.dart';
 import '../state/sync_source.dart';
@@ -36,6 +34,7 @@ import 'file_icon.dart';
 import 'file_row.dart';
 import 'folder_tools.dart';
 import 'inspector_panel.dart';
+import 'listing_notices.dart';
 import 'media_gallery.dart';
 import 'native_drag.dart';
 import 'new_folder_action.dart';
@@ -352,7 +351,7 @@ class BrowserPane extends ConsumerWidget {
     // own inline spinner stays mounted instead of the content blanking out.
     final initialLoad = state.loading && nothingToShow;
     // Nothing was listed, so the error is all there is to show. A refresh that
-    // failed over a listing keeps the rows, under [_staleBar].
+    // failed over a listing keeps the rows, under [staleListingBar].
     final failed = state.error != null && !state.isStale;
     Widget content;
     if (inResults) {
@@ -399,41 +398,9 @@ class BrowserPane extends ConsumerWidget {
         ),
       );
     } else if (failed) {
-      final signInAgain = _signInAgain(context, ref, state);
       content = _pullableMessage(
         physics,
-        Padding(
-          padding: const EdgeInsets.all(Space.x6),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                redactSensitive(state.error!),
-                textAlign: TextAlign.center,
-                style: TextStyle(color: c.error, fontSize: 13),
-              ),
-              const SizedBox(height: Space.x4),
-              Wrap(
-                alignment: WrapAlignment.center,
-                spacing: Space.x2,
-                runSpacing: Space.x2,
-                children: [
-                  if (signInAgain != null)
-                    FilledButton.icon(
-                      onPressed: signInAgain,
-                      icon: const Icon(Icons.login, size: 18),
-                      label: const Text('Sign in again'),
-                    ),
-                  OutlinedButton.icon(
-                    onPressed: ctrl.refresh,
-                    icon: const Icon(Icons.refresh, size: 18),
-                    label: const Text('Try again'),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
+        listingFailedMessage(context, ref, index, state),
       );
     } else if (nothingToShow) {
       content = _pullableMessage(
@@ -443,7 +410,7 @@ class BrowserPane extends ConsumerWidget {
         // not decrypt a single name, not because there is nothing there. Say
         // which of the two happened.
         state.hiddenUndecryptable > 0 && state.filter.isEmpty
-            ? _hiddenNamesMessage(c, state.hiddenUndecryptable)
+            ? hiddenNamesMessage(c, state.hiddenUndecryptable)
             : Text(
                 state.filter.isEmpty ? 'Empty folder' : 'No matches',
                 style: TextStyle(color: c.textFaint, fontSize: 13),
@@ -641,8 +608,9 @@ class BrowserPane extends ConsumerWidget {
           if (!inResults &&
               state.hiddenUndecryptable > 0 &&
               state.visibleEntries.isNotEmpty)
-            _hiddenNamesBanner(c, state.hiddenUndecryptable),
-          if (!inResults && state.isStale) _staleBar(context, ref, state),
+            hiddenNamesBanner(c, state.hiddenUndecryptable),
+          if (!inResults && state.isStale)
+            staleListingBar(context, ref, index, state),
           Expanded(child: body),
           if (offerSubfolders)
             SearchSubfoldersRow(
@@ -653,162 +621,6 @@ class BrowserPane extends ConsumerWidget {
       ),
     );
   }
-
-  /// Opens "Sign in again" for a listing that failed because the sign-in
-  /// stopped working, the one listing error with a one-press fix. Null for
-  /// every other failure.
-  VoidCallback? _signInAgain(
-    BuildContext context,
-    WidgetRef ref,
-    BrowserState state,
-  ) {
-    final remote = state.remote;
-    final offer =
-        remote != null &&
-        looksLikeExpiredSignIn(state.error) &&
-        ref.watch(remoteUsesSignInProvider(remote.type));
-    if (!offer) return null;
-    return () async {
-      await showReconnectRemoteDialog(context, remote);
-      // Signed in or not, only a new listing can say so.
-      if (!context.mounted) return;
-      if (ref.read(paneProvider(index)).error != null) {
-        await ref.read(paneProvider(index).notifier).refresh();
-      }
-    };
-  }
-
-  /// Above rows that a failed refresh could not replace: they may be out of
-  /// date, why, and what to do about it. Stays up while trying again, so the
-  /// rows are never unmarked and the list does not jump.
-  Widget _staleBar(BuildContext context, WidgetRef ref, BrowserState state) {
-    final c = AircloneTheme.of(context);
-    final signInAgain = _signInAgain(context, ref, state);
-    final why = redactSensitive(state.error!);
-    final message = Row(
-      children: [
-        Icon(Icons.sync_problem, size: 16, color: c.warning),
-        const SizedBox(width: Space.x2),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                "Couldn't refresh this folder. What you see may be out of date.",
-                style: TextStyle(color: c.text, fontSize: 12),
-              ),
-              Tooltip(
-                message: why,
-                child: Text(
-                  why,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: c.textMuted, fontSize: 11),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-    final actions = Wrap(
-      alignment: WrapAlignment.end,
-      children: [
-        if (signInAgain != null)
-          TextButton(
-            onPressed: signInAgain,
-            child: const Text('Sign in again'),
-          ),
-        TextButton(
-          // Never disabled: that would take a TV remote's focus off it.
-          onPressed: ref.read(paneProvider(index).notifier).refresh,
-          child: Text(state.loading ? 'Trying again…' : 'Try again'),
-        ),
-      ],
-    );
-    return Container(
-      color: c.warningBg,
-      padding: const EdgeInsets.symmetric(
-        horizontal: Space.x3,
-        vertical: Space.x1,
-      ),
-      child: LayoutBuilder(
-        // A phone or a narrow pane has no room for the buttons beside the text.
-        builder: (_, box) => box.maxWidth < 480
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  message,
-                  Align(alignment: Alignment.centerRight, child: actions),
-                ],
-              )
-            : Row(
-                children: [
-                  Expanded(child: message),
-                  const SizedBox(width: Space.x2),
-                  actions,
-                ],
-              ),
-      ),
-    );
-  }
-
-  /// `1 item` / `N items` — used in both hidden-name surfaces below.
-  static String _items(int n) => n == 1 ? '1 item' : '$n items';
-
-  /// The empty-pane message for a listing rclone returned NOTHING from because
-  /// it could not decrypt the names. Replaces "Empty folder", which is the wrong
-  /// answer here and the expensive one: it sends the user looking for missing
-  /// data instead of a mismatched key.
-  Widget _hiddenNamesMessage(AircloneColors c, int n) => Padding(
-    padding: const EdgeInsets.all(Space.x6),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(Icons.lock_outline, size: 28, color: c.warning),
-        const SizedBox(height: Space.x3),
-        Text(
-          '${_items(n)} hidden',
-          style: TextStyle(
-            color: c.text,
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        const SizedBox(height: Space.x2),
-        Text(
-          'rclone could not decrypt their names, so it returned none of them. '
-          "This folder is not empty — the crypt remote's password or salt "
-          'probably does not match the data it wraps.',
-          textAlign: TextAlign.center,
-          style: TextStyle(color: c.textMuted, fontSize: 12, height: 1.4),
-        ),
-      ],
-    ),
-  );
-
-  /// The same fact as a strip above a listing that DID return entries — some of
-  /// them were still withheld.
-  Widget _hiddenNamesBanner(AircloneColors c, int n) => Container(
-    padding: const EdgeInsets.symmetric(
-      horizontal: Space.x3,
-      vertical: Space.x2,
-    ),
-    color: c.warningBg,
-    child: Row(
-      children: [
-        Icon(Icons.lock_outline, size: 16, color: c.warning),
-        const SizedBox(width: Space.x2),
-        Expanded(
-          child: Text(
-            '${_items(n)} hidden here: rclone could not decrypt the names. '
-            "The crypt remote's password or salt may not match this data.",
-            style: TextStyle(color: c.textMuted, fontSize: 11),
-          ),
-        ),
-      ],
-    ),
-  );
 
   /// A centered [child] that is ALSO scrollable on touch (via [physics]), so
   /// pull-to-refresh works over an empty folder or an error message — desktop
