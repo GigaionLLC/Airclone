@@ -242,6 +242,48 @@ void main() {
       expect(r.pane(0).entries, hasLength(1));
     });
 
+    test('a tab keeps its id, so a closed one comes back in its place', () {
+      final r = _Rig();
+      r.win
+        ..enter()
+        ..openNew(remote: _one)
+        ..openNew(remote: _two)
+        ..openNew(remote: _three);
+      r.win.close(r.id('two'));
+      final ids = [for (final t in r.ui.tabs) t.id];
+      r.win
+        ..leave()
+        ..enter();
+      r.check();
+      expect([for (final t in r.ui.tabs) t.id], ids);
+      r.win.reopenClosed();
+      r.check();
+      expect(r.labels, ['Home', 'one', 'two', 'three']);
+    });
+
+    test('again and again changes nothing', () {
+      final r = _Rig();
+      unawaited(r.ctrl(0).open(_one));
+      unawaited(r.ctrl(1).open(_two));
+      r.ctrl(1).newConsoleTab();
+      r.single = false;
+      r.active = 1;
+      r.win
+        ..enter()
+        ..leave();
+      final a = r.ctrl(0).openTabs;
+      final b = r.ctrl(1).openTabs.length;
+      final asked = r.client.asked.length;
+      for (var i = 0; i < 50; i++) {
+        r.win.enter();
+        r.check();
+        r.win.leave();
+      }
+      expect(r.ctrl(0).openTabs, a);
+      expect(r.ctrl(1).openTabs, hasLength(b));
+      expect(r.client.asked, hasLength(asked));
+    });
+
     test('while it is off nothing it offers does anything', () {
       final r = _Rig();
       unawaited(r.ctrl(0).open(_one));
@@ -290,6 +332,40 @@ void main() {
       expect(r.pane(0).entries, hasLength(1));
       expect(r.ctrl(0).canBack, isTrue);
     });
+
+    test(
+      'late replies reach the right side after moving and closing',
+      () async {
+        final r = _Rig();
+        r.win
+          ..enter()
+          ..openNew(remote: _one, path: 'x') // reply 0
+          ..setSplit(true) // reply 1, on side B
+          ..setSide(1);
+        r.win.duplicate(r.tab.id); // replies 2 and 3
+        final copy = r.tab.id;
+        r.win
+          ..move(copy, 0)
+          ..setSplit(
+            false,
+          ); // B's tab goes to pane A, the one of reply 2 closes
+        r.client.answer(3, ['copy B']);
+        r.client.answer(2, ['copy A']);
+        await _settle();
+        r.check();
+        expect(r.pane(0).entries.single.name, 'copy B');
+
+        r.win.close(copy);
+        r.client.answer(1, ['B']);
+        r.client.answer(0, ['A']);
+        await _settle();
+        r.win.select(r.id('x'));
+        r.check();
+        expect(r.pane(0).entries.single.name, 'A');
+        expect(r.pane(1).entries.single.name, 'B');
+        expect(r.client.asked, hasLength(4));
+      },
+    );
 
     test('a failure in a background tab shows on that tab', () async {
       final r = _Rig();
@@ -622,6 +698,83 @@ void main() {
         expect(r.labels, ['Home', 'one', 'Home']);
       },
     );
+  });
+
+  group('asked for by something that listens to a pane', () {
+    /// Do [react] once, when [pane] next changes: both panes are then only
+    /// half written.
+    void once(_Rig r, int pane, void Function() react) {
+      var done = false;
+      r.c.listen(paneProvider(pane), (_, _) {
+        if (done) return;
+        done = true;
+        react();
+      });
+    }
+
+    test('a window action is done, not lost', () {
+      final r = _Rig()..win.enter();
+      once(r, 1, () => r.win.openNew(remote: _two));
+      r.win.openNew(remote: _one);
+      r.check();
+      expect(r.labels, ['Home', 'one', 'two']);
+    });
+
+    test('the dual-pane switch splits', () {
+      final r = _Rig()..win.enter();
+      once(r, 1, () => r.single = false);
+      r.win.openNew(remote: _one);
+      r.check();
+      expect(r.tab.split, isTrue);
+    });
+
+    for (final pane in [0, 1]) {
+      test('leaving waits until both panes are written (pane $pane)', () {
+        final r = _Rig()..win.enter();
+        once(r, pane, r.win.leave);
+        r.win.openNew(remote: _one);
+        expect(r.ui, const WindowTabsState());
+        expect([for (final t in r.pane(0).tabs) t.label], ['New tab', 'one']);
+        expect(r.pane(1).tabs, hasLength(1));
+        expect(r.pane(1).remote, isNull);
+      });
+    }
+
+    test('coming back waits until leaving is done', () {
+      final r = _Rig();
+      r.win
+        ..enter()
+        ..openNew(remote: _one)
+        ..setSplit(true)
+        ..openNew(remote: _two);
+      final tabs = r.open.where((t) => !t.isHome).toSet();
+      once(r, 1, r.win.enter);
+      r.win.leave();
+      expect(r.ui.enabled, isTrue);
+      r.check();
+      expect(r.open.toSet().containsAll(tabs), isTrue);
+    });
+
+    test('closing the last tabs crosswise leaves one on Home', () {
+      final r = _Rig()..win.enter();
+      once(r, 1, () {
+        r.ctrl(0).closeTab(0);
+        r.ctrl(1).closeTab(1);
+      });
+      r.win.openNew(remote: _one);
+      r.check();
+      expect(r.labels, ['Home']);
+    });
+
+    test('one that never gives in does not freeze the app', () {
+      final r = _Rig()..win.enter();
+      r.ctrl(0).newConsoleTab();
+      r.c.listen(singlePaneProvider, (_, single) {
+        if (single) r.single = false;
+      });
+      r.single = false;
+      expect(r.ui.tabs, hasLength(2));
+    });
   });
 
   test('clicks in a folder do not redraw the tab row', () async {

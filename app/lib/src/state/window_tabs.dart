@@ -47,6 +47,17 @@ class WindowTabs extends Notifier<WindowTabsState> {
   /// True while the panes are being written, when what they emit is our own.
   bool _busy = false;
 
+  /// What was asked for while [_busy], by something that listens to a pane. It
+  /// has to wait until both panes are written.
+  final List<void Function()> _asked = [];
+
+  /// Whether [enter] or [leave] was called last while [_busy]; null for neither.
+  bool? _wantOn;
+
+  /// The [_Win.id] a tab of pane A had when window tabs were last left, so that
+  /// closed tabs still find their neighbours after coming back.
+  final Expando<int> _idOf = Expando();
+
   BrowserController get _a => ref.read(browserAProvider.notifier);
   BrowserController get _b => ref.read(browserBProvider.notifier);
 
@@ -67,13 +78,19 @@ class WindowTabs extends Notifier<WindowTabsState> {
   /// split of the current one if both panes were showing; pane B's other tabs
   /// become window tabs of their own, except those on Home, which hold nothing.
   void enter() {
+    if (_busy) {
+      _wantOn = true;
+      return;
+    }
     if (_on) return;
     final dual = !ref.read(singlePaneProvider);
     final side = ref.read(activePaneProvider);
     final shownB = _b.shownTab;
     _wins
       ..clear()
-      ..addAll([for (final t in _a.openTabs) _Win(t, _home())]);
+      ..addAll([
+        for (final t in _a.openTabs) _Win(t, _home(), id: _idOf[t as Object]),
+      ]);
     _current = _winOf(_a.shownTab)!;
     var front = _current;
     for (final t in _b.openTabs) {
@@ -112,6 +129,10 @@ class WindowTabs extends Notifier<WindowTabsState> {
   /// Give the panes their own tabs back: every window tab is a tab of pane A,
   /// every split a tab of pane B. Nothing is closed or listed again.
   void leave() {
+    if (_busy) {
+      _wantOn = false;
+      return;
+    }
     if (!_on) return;
     _on = false;
     for (final s in _subs) {
@@ -128,10 +149,30 @@ class WindowTabs extends Notifier<WindowTabsState> {
     ];
     // The current split, or else the nearest one before the current tab.
     final before = _wins.take(at + 1).where((w) => w.split).length - 1;
-    _a.setTabs([for (final w in _wins) w.a], at);
-    _b.setTabs(splits.isEmpty ? [_current.b] : splits, before < 0 ? 0 : before);
+    for (final w in _wins) {
+      _idOf[w.a as Object] = w.id;
+    }
+    _busy = true;
+    try {
+      _a.setTabs([for (final w in _wins) w.a], at);
+      _b.setTabs(
+        splits.isEmpty ? [_current.b] : splits,
+        before < 0 ? 0 : before,
+      );
+    } finally {
+      _busy = false;
+    }
     _wins.clear();
     state = const WindowTabsState();
+    _onOrOff();
+  }
+
+  /// Do what [enter] or [leave] could not while the panes were being written.
+  void _onOrOff() {
+    final want = _wantOn;
+    _wantOn = null;
+    if (want == null) return;
+    want ? enter() : leave();
   }
 
   // ── what the user does ─────────────────────────────────────────────────────
@@ -217,7 +258,9 @@ class WindowTabs extends Notifier<WindowTabsState> {
   /// remembered, so it is listed again. A place on a remote that is no longer
   /// set up cannot come back: a split then returns with the other side only,
   /// and a tab with nothing left is passed over for the one closed before it.
-  /// [ReopenResult.missing] names those remotes, to tell the user.
+  /// [ReopenResult.missing] names those remotes, to tell the user. Asked for
+  /// by something that listens to a pane it happens a moment later, and the
+  /// result is then empty.
   ReopenResult reopenClosed() {
     final missing = <String>{};
     var reopened = false;
@@ -267,7 +310,11 @@ class WindowTabs extends Notifier<WindowTabsState> {
 
   /// Change the window tabs, then make the panes match.
   void _edit(void Function() change) {
-    if (!_on || _busy) return;
+    if (!_on) return;
+    if (_busy) {
+      _asked.add(change);
+      return;
+    }
     change();
     _settle();
   }
@@ -328,18 +375,32 @@ class WindowTabs extends Notifier<WindowTabsState> {
   }
 
   /// Write until the panes agree. That is once, unless something that listens
-  /// to a pane reacted to the write by changing a pane itself.
+  /// to a pane reacted to the write by changing a pane itself or by asking for
+  /// something here. A listener that never gives in is not followed for ever:
+  /// that would freeze the app.
   void _settle() {
     _busy = true;
     try {
-      do {
+      _write();
+      for (var round = 0; round < _maxRounds; round++) {
+        final changed = _adopt();
+        if (!changed && _asked.isEmpty) break;
+        final asked = [..._asked];
+        _asked.clear();
+        for (final change in asked) {
+          change();
+        }
         _write();
-      } while (_adopt());
+      }
     } finally {
+      _asked.clear();
       _busy = false;
     }
     _publish();
+    _onOrOff();
   }
+
+  static const _maxRounds = 20;
 
   void _write() {
     final at = _wins.indexOf(_current);
@@ -390,6 +451,9 @@ class WindowTabs extends Notifier<WindowTabsState> {
         changed = true;
       }
     }
+
+    // Each pane lost a different one of the last tabs.
+    if (_wins.isEmpty) _wins.add(_Win(_home(), _home()));
 
     // In front is what a pane was switched to.
     final front = _winOf(_a.shownTab);
