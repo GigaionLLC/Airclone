@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 
+import 'drag_keys_held.dart';
+
 typedef _KeyStateC = Int16 Function(Int32 key);
 typedef _KeyState = int Function(int key);
 
@@ -23,10 +25,7 @@ final _KeyState? _windowsKeyState = () {
 /// there Flutter only knows what was down when the drag began.
 ({bool ctrl, bool shift}) dragModifiers() {
   final state = _windowsKeyState;
-  final keys = HardwareKeyboard.instance;
-  if (state == null) {
-    return (ctrl: keys.isControlPressed, shift: keys.isShiftPressed);
-  }
+  if (state == null) return heldForDrag(HardwareKeyboard.instance);
   const vkShift = 0x10;
   const vkControl = 0x11;
   return (ctrl: state(vkControl) < 0, shift: state(vkShift) < 0);
