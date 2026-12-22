@@ -51,7 +51,7 @@ Supporting types in the same file: `ObjectRef`, `enum EngineState {stopped, star
 [`preview_dialog.dart`](../../app/lib/src/ui/preview_dialog.dart),
 [`quick_look.dart`](../../app/lib/src/ui/quick_look.dart),
 [`inspector_panel.dart`](../../app/lib/src/ui/inspector_panel.dart),
-[`folder_thumbnail.dart`](../../app/lib/src/ui/folder_thumbnail.dart),
+[`folder_preview.dart`](../../app/lib/src/state/folder_preview.dart),
 [`browser_pane.dart`](../../app/lib/src/ui/browser_pane.dart) and
 [`open_external_action.dart`](../../app/lib/src/ui/open_external_action.dart), none of which knows which
 engine is live.

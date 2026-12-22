@@ -273,6 +273,7 @@ class _InspectorPanelState extends ConsumerState<InspectorPanel> {
           cacheSecret: remote.name,
           size: 512,
           isVideo: isVideoThumbnailable(f),
+          switchFs: remote.isLocal ? null : remote.fs,
         ),
         placeholder: placeholder,
       );

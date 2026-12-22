@@ -38,6 +38,21 @@ focus on a TV.
 together with the mounts question; the app's own animations honour reduced motion. Also fixed: the first close after a launch
 ignored a saved close-to-tray choice, because nothing had loaded it yet. The macOS runner change has not been compiled.
 
+## [2026-12-21] - Thumbnails: cheap on cloud remotes
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/{thumbnail_queue (new),thumbnail_service,folder_preview,thumbnail_prefs,browser_controller}.dart`,
+`app/lib/src/ui/{folder_thumbnail,thumbnail_image,browser_pane,inspector_panel,settings_screen}.dart`, 4 new test files and
+`app/test/support/thumb_harness.dart`, `wiki/core/{07,10,12,14,20}`, `docs/guide/{browsing,troubleshooting}.md`, this changelog.
+**Database/API Changes:** Folder covers get a new cache key and a small header inside the sealed file; old ones are taken over.
+**Summary:** One queue for file thumbnails and folder covers: newest screen first, and a request whose tile is gone never
+starts. Folder covers are looked up before the folder is listed, "no images" is remembered, at most 3 remote covers are
+made at once, and covers are checked again after 15 minutes, or sooner when a pane listed the folder and saw other
+images. Measured in a test, 200 folders on a slow remote, scroll to
+the end: 200 -> about 80 listings, 768 -> about 300 downloads; coming back: 72 -> 0 listings. Also fixed: a reused tile
+kept the old picture; a remote with thumbnails off was still read just after startup; nothing was saved to disk after
+Clear cache until a restart.
+
 ## [2026-12-14] - v1.1.0 release notes and store notes
 
 **Agent:** Claude Code (Claude Opus 5.5)

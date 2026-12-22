@@ -192,14 +192,18 @@ names — longest-extension-wins matching so `.tar.gz` beats `.gz`
 
 ## 8. 🔑 Cache keys
 
-`thumbCacheKey(fs, path, modTime, size, px)` and `folderThumbCacheKey(fs, path, modTime, childCount)`
-are both **SHA-1 hex over pipe-joined components**, with a missing `modTime` rendered as an empty
-string ([thumbnail_service.dart#L82](../../app/lib/src/state/thumbnail_service.dart#L82),
-[folder_preview.dart#L212](../../app/lib/src/state/folder_preview.dart#L212)).
+`thumbCacheKey(fs, path, modTime, size, px)` is **SHA-1 hex over pipe-joined components**, with a missing
+`modTime` rendered as an empty string
+([thumbnail_service.dart#L104](../../app/lib/src/state/thumbnail_service.dart#L104)).
 
 **Rule:** a cache key must include *every* input that changes the output. A thumbnail's key includes
-the pixel size because a 64px and a 256px render of the same object are different blobs; a folder
-preview's includes the child count because adding a file changes the collage.
+the pixel size because a 64px and a 256px render of the same object are different blobs.
+
+**The exception is a folder cover.** What changes it can only be learned by listing the folder, which is
+the cost the cache is there to avoid. So `FolderCoverRequest.key` names only the place (`fs` and path),
+and what the cover was made from is stored inside the entry and compared: see
+[performance standards §2.8](14-performance-standards.md). `folderThumbCacheKey` is the key used up to
+1.1.0, kept to take those files over.
 
 ---
 

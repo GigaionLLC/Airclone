@@ -10,6 +10,7 @@ import '../ui/file_icon.dart' show isGalleryMedia;
 import '../ui/pane_drag.dart' show joinPath;
 import 'console/console_controller.dart';
 import 'engine_controller.dart';
+import 'folder_preview.dart';
 import 'listing_error.dart';
 import 'pane_search.dart';
 import 'tree_state.dart';
@@ -1253,6 +1254,9 @@ class BrowserController extends Notifier<BrowserState> {
       ).operations.list(remote.listFs, path, opt: Remote.listOpt);
       if (outdated()) return;
       ses.loadShown = gen;
+      ref
+          .read(folderPreviewServiceProvider)
+          .folderListed(remote, path, entries);
       final list = [...entries]
         ..sort(
           (a, b) =>

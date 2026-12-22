@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../state/thumbnail_queue.dart';
 import '../state/thumbnail_reload.dart';
 import '../state/thumbnail_service.dart';
 import 'theme/motion.dart';
@@ -50,11 +51,21 @@ class _ThumbnailImageState extends ConsumerState<ThumbnailImage> {
   /// of writing the wrong bytes.
   int _gen = 0;
 
+  /// This tile's place in the line for its current picture. Released when the
+  /// tile scrolls away, so a picture nobody is looking at is not downloaded.
+  ThumbWant? _want;
+
   @override
   void initState() {
     super.initState();
     _reloadTick = ref.read(thumbnailReloadProvider).tick;
     _start();
+  }
+
+  @override
+  void dispose() {
+    _want?.release();
+    super.dispose();
   }
 
   @override
@@ -74,12 +85,15 @@ class _ThumbnailImageState extends ConsumerState<ThumbnailImage> {
   Future<void> _start({bool force = false}) async {
     final gen = ++_gen;
     final req = widget.request;
+    _want?.release();
+    // One want for all attempts: a retry keeps the tile's place in the line.
+    final want = _want = ref.read(thumbQueueProvider).want();
     for (var attempt = 0; attempt < _maxAttempts; attempt++) {
       Uint8List? bytes;
       try {
         bytes = await ref
             .read(thumbnailServiceProvider)
-            .load(req, force: force);
+            .load(req, force: force, want: want);
       } catch (_) {
         bytes = null;
       }
@@ -138,6 +152,9 @@ class _ThumbnailImageState extends ConsumerState<ThumbnailImage> {
     return Container(
       color: c.surfaceSunken,
       child: AnimatedSwitcher(
+        // A new file gets a new switcher, or the old file's picture would stay
+        // up, fading out, under the new file's name.
+        key: ValueKey(widget.request.cacheKey),
         duration: motionDuration(context, const Duration(milliseconds: 180)),
         transitionBuilder: (w, anim) => FadeTransition(opacity: anim, child: w),
         child: child,

@@ -43,6 +43,7 @@ import '../state/mount_policy.dart';
 import '../state/remotes_provider.dart';
 import '../state/settings_controller.dart';
 import '../state/skin.dart';
+import '../state/folder_preview.dart';
 import '../state/thumbnail_service.dart';
 import '../state/tray_controller.dart';
 import '../state/window_backdrop.dart';
@@ -490,6 +491,7 @@ class _CacheSectionState extends ConsumerState<_CacheSection> {
     await clearDiskCaches();
     // The in-RAM half too, or the thumbnails just deleted keep showing.
     ref.read(thumbnailServiceProvider).clearMemoryCache();
+    ref.read(folderPreviewServiceProvider).clearMemoryCache();
     if (!mounted) return;
     setState(() => _clearing = false);
     _refreshSize();

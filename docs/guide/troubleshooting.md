@@ -229,8 +229,8 @@ time.
 | `Rebuild (clear cache)` — on the phone, `Rebuild thumbnails (clear cache)` | pane `View` menu | `⋯` → `ADVANCED` | Re-fetches every tile, ignoring and overwriting the cache. |
 
 Use **Reload** when some tiles are stuck as placeholders. Use **Rebuild** when a
-thumbnail is *wrong* — showing the previous contents of a replaced file, for
-instance. Rebuild is the expensive one; it re-downloads.
+thumbnail is *wrong* — showing the previous contents of a replaced file, or a
+folder picture that does not include images you just added. Rebuild is the expensive one; it re-downloads.
 
 Other reasons a thumbnail may never appear:
 
