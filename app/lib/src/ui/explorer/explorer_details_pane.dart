@@ -222,7 +222,7 @@ class _ExplorerDetailsPaneState extends ConsumerState<ExplorerDetailsPane> {
                 left: 0,
                 top: 0,
                 bottom: 0,
-                child: _Edge(width: widget.width),
+                child: ExplorerDetailsEdge(width: widget.width),
               ),
           ],
         ),
@@ -548,17 +548,23 @@ class _ExplorerDetailsPaneState extends ConsumerState<ExplorerDetailsPane> {
   }
 }
 
-/// The left edge: drag it, or give it the keyboard and use Left and Right.
+/// The left edge of the details pane, and of the preview pane in its place:
+/// drag it, or give it the keyboard and use Left and Right.
 /// Double-click and Home go back to the normal width.
-class _Edge extends ConsumerStatefulWidget {
-  const _Edge({required this.width});
+class ExplorerDetailsEdge extends ConsumerStatefulWidget {
+  const ExplorerDetailsEdge({
+    super.key,
+    required this.width,
+    this.label = 'Resize details pane',
+  });
   final double width;
+  final String label;
 
   @override
-  ConsumerState<_Edge> createState() => _EdgeState();
+  ConsumerState<ExplorerDetailsEdge> createState() => _EdgeState();
 }
 
-class _EdgeState extends ConsumerState<_Edge> {
+class _EdgeState extends ConsumerState<ExplorerDetailsEdge> {
   bool _hover = false;
   bool _focused = false;
   bool _dragging = false;
@@ -597,7 +603,7 @@ class _EdgeState extends ConsumerState<_Edge> {
     final color = AircloneTheme.of(context).primary;
     return Semantics(
       slider: true,
-      label: 'Resize details pane',
+      label: widget.label,
       value: '${widget.width.round()}',
       increasedValue: '${widget.width.round() + 10}',
       decreasedValue: '${widget.width.round() - 10}',

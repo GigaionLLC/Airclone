@@ -18,6 +18,7 @@ class SidePanesState {
     this.floating = const {},
     this.open,
     this.splits = true,
+    this.previews = true,
   });
 
   /// The panes there is no room for beside the files. They come over them when
@@ -30,16 +31,21 @@ class SidePanesState {
   /// Whether two panes of files fit next to each other.
   final bool splits;
 
+  /// Whether there is room for the preview pane. Without it the pane is away
+  /// and cannot be switched, but the choice stays.
+  final bool previews;
+
   @override
   bool operator ==(Object other) =>
       other is SidePanesState &&
       setEquals(other.floating, floating) &&
       other.open == open &&
-      other.splits == splits;
+      other.splits == splits &&
+      other.previews == previews;
 
   @override
   int get hashCode =>
-      Object.hash(Object.hashAllUnordered(floating), open, splits);
+      Object.hash(Object.hashAllUnordered(floating), open, splits, previews);
 }
 
 /// The one switch for each side pane, whatever the size of the window.
@@ -62,11 +68,16 @@ class SidePanes extends Notifier<SidePanesState> {
   };
 
   /// Not during a build.
-  void arrange({Set<SidePane> floating = const {}, bool splits = true}) {
+  void arrange({
+    Set<SidePane> floating = const {},
+    bool splits = true,
+    bool previews = true,
+  }) {
     state = SidePanesState(
       floating: floating,
       open: floating.contains(state.open) ? state.open : null,
       splits: splits,
+      previews: previews,
     );
   }
 
@@ -90,6 +101,7 @@ class SidePanes extends Notifier<SidePanesState> {
         floating: state.floating,
         open: shown ? pane : null,
         splits: state.splits,
+        previews: state.previews,
       );
     }
   }
