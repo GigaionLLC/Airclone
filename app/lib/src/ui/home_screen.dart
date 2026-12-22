@@ -310,7 +310,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     await runOrReport(
       context,
       "Couldn't rename ${f.name}",
-      () => ref.read(fileOpsProvider).rename(st.remote!, f.path, name),
+      () => ref
+          .read(fileOpsProvider)
+          .rename(st.remote!, f.path, name, isDir: f.isDir),
     );
     // Also after a failure: what was in the way may not be on screen yet.
     await ctrl.refresh(tab: tab);

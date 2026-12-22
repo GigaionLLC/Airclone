@@ -254,7 +254,9 @@ class _QuickLookState extends ConsumerState<_QuickLook> {
         ? file.name
         : '${widget.parentPath}/${file.name}';
     try {
-      await ref.read(fileOpsProvider).rename(widget.remote, path, name);
+      await ref
+          .read(fileOpsProvider)
+          .rename(widget.remote, path, name, isDir: file.isDir);
     } catch (e) {
       if (!mounted) return;
       await showOpFailed(

@@ -1844,7 +1844,9 @@ Future<void> _renameEntry(
   await runOrReport(
     context,
     "Couldn't rename ${f.name}",
-    () => ref.read(fileOpsProvider).rename(remote, loc.path, name),
+    () => ref
+        .read(fileOpsProvider)
+        .rename(remote, loc.path, name, isDir: f.isDir),
   );
   // Also after a failure: what was in the way may not be on screen yet.
   await ctrl.reloadFolders([loc.parentPath], tab: tab);
