@@ -90,14 +90,20 @@ Future<void> showQuickLook(
       context,
       const Duration(milliseconds: 180),
     ),
-    pageBuilder: (ctx, anim, _) => _QuickLook(
-      remote: remote,
-      parentPath: parentPath,
-      files: files,
-      initialIndex: initial,
-      fullscreen: fullscreen,
-      onChanged: onChanged,
-      allSiblings: allSiblings ?? entries,
+    pageBuilder: (ctx, anim, _) => Padding(
+      // Below a title bar that Airclone draws itself.
+      padding: EdgeInsets.only(
+        top: fullscreen ? 0 : MediaQuery.paddingOf(ctx).top,
+      ),
+      child: _QuickLook(
+        remote: remote,
+        parentPath: parentPath,
+        files: files,
+        initialIndex: initial,
+        fullscreen: fullscreen,
+        onChanged: onChanged,
+        allSiblings: allSiblings ?? entries,
+      ),
     ),
     transitionBuilder: (ctx, anim, _, child) => FadeTransition(
       opacity: anim,

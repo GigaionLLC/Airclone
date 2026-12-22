@@ -13,6 +13,19 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22] - Explorer layout: the tabs stand in the Windows title bar
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/windows/runner/title_bar.{h,cpp}` (new), `app/windows/runner/{flutter_window.{h,cpp},CMakeLists.txt}`,
+`app/lib/src/state/title_bar.dart`, `app/lib/src/ui/window_buttons.dart`, `app/lib/src/ui/explorer/explorer_title_bar.dart` (new),
+`app/lib/src/state/{desktop_window,window_backdrop}.dart`, `app/lib/src/ui/{app,home_screen,quick_look,settings_screen}.dart`,
+`app/lib/src/ui/explorer/explorer_frame.dart`, `app/test/explorer_title_bar_test.dart` (new), docs
+**Database/API Changes:** `airclone/window` on Windows also answers `setTitleBar`, `setTitleBarRegions`, `setTitleBarGlass`, `minimize`,
+`toggleMaximize` and `close`, and sends `titleBarState`. New preference `windows_title_bar`.
+**Summary:** Only while the Explorer layout shows its row of tabs, and switched while running. Our minimize, maximize and close are above
+every dialog. Setting: Use the Windows title bar. Checked by script on a real window (styles, rectangles, hit tests, maximize, tray, full
+screen); how it looks, Snap Layouts, Narrator and a second monitor at another scale still need a person.
+
 ## [2026-12-22] - Explorer layout: no rows of files that are gone
 
 **Agent:** Claude Code (Claude Opus 5.6)

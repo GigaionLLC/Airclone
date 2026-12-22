@@ -298,6 +298,13 @@ counts, transfers, bandwidth, engine        ExplorerStatusBar
   `ExplorerSizing`. Commands show and hide side panes through
   [`sidePanesProvider`](../../app/lib/src/ui/commands/side_panes.dart), which knows whether a pane docks
   or floats now. `explorer_sizes*_test.dart` walk every size, theme and text size.
+- **On Windows the row of tabs is the title bar.** `ExplorerTitleBar` holds `titleBarProvider` while it is
+  on screen, and [`title_bar.cpp`](../../app/windows/runner/title_bar.cpp) takes the caption away for that
+  long; every form or layout without the row has the ordinary one, and so does a runner that does not
+  answer. [`WindowButtons`](../../app/lib/src/ui/window_buttons.dart) is above the Navigator, so a dialog
+  never covers it, and gives everything below the height of the bar as `MediaQuery` padding: **a dialog or
+  page that fills the window has to respect that padding.** Windows answers for the pointer over the maximize
+  button (Snap Layouts) and over the empty part, in rectangles sent after each frame.
 - [`ExplorerSession`](../../app/lib/src/ui/explorer/explorer_session.dart) is the switch between the two.
   Window tabs are on exactly while this layout is shown, so `windowTabsProvider.enabled` is how a shared
   command knows to use this layout's views, orders and history (`goTo`, `goHome`, `upOrHome`).

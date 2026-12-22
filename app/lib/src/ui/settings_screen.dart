@@ -47,6 +47,7 @@ import '../state/device_form.dart';
 import '../state/folder_preview.dart';
 import '../state/thumbnail_service.dart';
 import '../state/tray_controller.dart';
+import '../state/title_bar.dart';
 import '../state/window_backdrop.dart';
 import 'config_encryption_dialog.dart';
 import 'config_export_dialog.dart';
@@ -130,6 +131,7 @@ class SettingsContent extends ConsumerWidget {
         _ThemeSection(),
         const SizedBox(height: Space.x4),
         const LayoutSettingsSection(),
+        const TitleBarSettingsRow(),
         _SkinSection(),
         if (desktop) ...[
           const SizedBox(height: Space.x4),
@@ -1521,6 +1523,50 @@ class LayoutSettingsSection extends ConsumerWidget {
           ),
         const SizedBox(height: Space.x4),
       ],
+    );
+  }
+}
+
+/// Whether the Explorer layout leaves the title bar to Windows. Not there where
+/// that is not a choice.
+class TitleBarSettingsRow extends ConsumerWidget {
+  const TitleBarSettingsRow({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(titleBarSupportedProvider) ||
+        ref.watch(chosenLayoutProvider) != AppLayout.explorer) {
+      return const SizedBox.shrink();
+    }
+    final c = AircloneTheme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Space.x4),
+      child: MergeSemantics(
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Use the Windows title bar',
+                    style: TextStyle(color: c.text, fontSize: 13),
+                  ),
+                  Text(
+                    'The tabs then go below the title bar instead of in it.',
+                    style: TextStyle(color: c.textFaint, fontSize: 11),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: Space.x2),
+            Switch(
+              value: ref.watch(useWindowsTitleBarProvider),
+              onChanged: ref.read(useWindowsTitleBarProvider.notifier).set,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

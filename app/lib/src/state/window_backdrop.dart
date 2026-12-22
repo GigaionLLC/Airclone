@@ -2,6 +2,7 @@ import 'package:flutter_acrylic/flutter_acrylic.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'desktop_window.dart';
 import 'host_platform.dart';
 
 /// Window backdrops only exist on desktop. On mobile the acrylic plugin has no
@@ -158,5 +159,12 @@ Future<void> applyWindowBackdrop(
     await Window.setEffect(effect: effect, dark: dark);
   } catch (_) {
     // effect unsupported; keep current window background
+  }
+  // The plugin has just drawn the frame anew, and does not know about a title
+  // bar of our own.
+  if (HostPlatform.isWindows) {
+    await DesktopWindow.setTitleBarGlass(
+      effect == WindowEffect.mica || effect == WindowEffect.acrylic,
+    );
   }
 }
