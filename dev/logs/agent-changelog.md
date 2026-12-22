@@ -13,6 +13,19 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-21] - File list: refresh, type-to-jump and click fixes
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/{browser_controller,tree_state}.dart`, `app/lib/src/state/listing_error.dart` (new),
+`app/lib/src/ui/{browser_pane,file_grid,file_row,home_screen,media_gallery,pane_search_box,paste_action,tree_view}.dart`,
+`app/lib/src/ui/{file_tap,reveal_row}.dart` (new), three new test files, `docs/guide/browsing.md`,
+`wiki/core/07-state-context.md`, this changelog.
+**Database/API Changes:** None
+**Summary:** A failed refresh keeps the rows under a "may be out of date" bar with Try again (rows go only when the
+folder is gone), the column header stays during a refresh, names that are gone leave the selection, type-to-jump uses
+the skin's row height and scrolls only when needed, and a mouse click acts at once instead of waiting for a double-click.
+A paste or drop into a pane whose listing is not fresh now lists the folder before checking for name collisions.
+
 ## [2026-12-14] - v1.1.0 release notes and store notes
 
 **Agent:** Claude Code (Claude Opus 5.5)

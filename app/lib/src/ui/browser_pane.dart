@@ -210,7 +210,7 @@ class BrowserPane extends ConsumerWidget {
                           data,
                           state.remote!,
                           state.path,
-                          knownNames: state.entries.map((e) => e.name),
+                          knownNames: state.knownNames,
                         ),
                         // OS files dragged in from Explorer/Finder → upload.
                         onOsFiles: (paths) => _uploadLocal(
@@ -333,11 +333,6 @@ class BrowserPane extends ConsumerWidget {
     final physics = isTouchPrimary
         ? const AlwaysScrollableScrollPhysics()
         : null;
-    // Full-screen spinner only when there is nothing to show yet. A
-    // pull-to-refresh over an existing listing keeps the list on screen (state
-    // retains the old entries until the reload lands), so the RefreshIndicator's
-    // own inline spinner stays mounted instead of the content blanking out.
-    final initialLoad = state.loading && state.visibleEntries.isEmpty;
     // The tree's rows, flattened once per build. Under a filter an expanded
     // folder with a matching descendant stays even when its own name does not
     // match, so "nothing to show" is judged on the rows, not on the root.
@@ -353,6 +348,14 @@ class BrowserPane extends ConsumerWidget {
     final nothingToShow = isTree
         ? treeRows.isEmpty
         : state.visibleEntries.isEmpty;
+    // Full-screen spinner only when there is nothing to show yet. A
+    // pull-to-refresh over an existing listing keeps the list on screen (state
+    // retains the old entries until the reload lands), so the RefreshIndicator's
+    // own inline spinner stays mounted instead of the content blanking out.
+    final initialLoad = state.loading && nothingToShow;
+    // Nothing was listed, so the error is all there is to show. A refresh that
+    // failed over a listing keeps the rows, under [_staleBar].
+    final failed = state.error != null && !state.isStale;
     Widget content;
     if (inResults) {
       content = SearchResultsList(
@@ -379,6 +382,7 @@ class BrowserPane extends ConsumerWidget {
         onSelect: (h) => ctrl.selectSearchHit(
           search.selectedPath == h.absPath ? null : h.absPath,
         ),
+        onRestoreSelected: ctrl.selectSearchHit,
         onContextMenu: (h, pos) => _showFileMenu(
           context,
           ref,
@@ -396,14 +400,8 @@ class BrowserPane extends ConsumerWidget {
           child: CircularProgressIndicator(strokeWidth: 2),
         ),
       );
-    } else if (state.error != null) {
-      final remote = state.remote;
-      // A sign-in that stopped working is the one listing error with a
-      // one-press fix, so offer it where the failure is seen.
-      final offerSignIn =
-          remote != null &&
-          looksLikeExpiredSignIn(state.error) &&
-          ref.watch(remoteUsesSignInProvider(remote.type));
+    } else if (failed) {
+      final signInAgain = _signInAgain(context, ref, state);
       content = _pullableMessage(
         physics,
         Padding(
@@ -416,14 +414,25 @@ class BrowserPane extends ConsumerWidget {
                 textAlign: TextAlign.center,
                 style: TextStyle(color: c.error, fontSize: 13),
               ),
-              if (offerSignIn) ...[
-                const SizedBox(height: Space.x4),
-                FilledButton.icon(
-                  onPressed: () => showReconnectRemoteDialog(context, remote),
-                  icon: const Icon(Icons.login, size: 18),
-                  label: const Text('Sign in again'),
-                ),
-              ],
+              const SizedBox(height: Space.x4),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: Space.x2,
+                runSpacing: Space.x2,
+                children: [
+                  if (signInAgain != null)
+                    FilledButton.icon(
+                      onPressed: signInAgain,
+                      icon: const Icon(Icons.login, size: 18),
+                      label: const Text('Sign in again'),
+                    ),
+                  OutlinedButton.icon(
+                    onPressed: ctrl.refresh,
+                    icon: const Icon(Icons.refresh, size: 18),
+                    label: const Text('Try again'),
+                  ),
+                ],
+              ),
             ],
           ),
         ),
@@ -617,8 +626,8 @@ class BrowserPane extends ConsumerWidget {
         children: [
           if (showStrip) SearchStrip(index: index, state: state),
           if (!inResults &&
-              !state.loading &&
-              state.error == null &&
+              !initialLoad &&
+              !failed &&
               (state.viewMode == ViewMode.list ||
                   state.viewMode == ViewMode.tree))
             ColumnHeader(
@@ -632,6 +641,7 @@ class BrowserPane extends ConsumerWidget {
               state.hiddenUndecryptable > 0 &&
               state.visibleEntries.isNotEmpty)
             _hiddenNamesBanner(c, state.hiddenUndecryptable),
+          if (!inResults && state.isStale) _staleBar(context, ref, state),
           Expanded(child: body),
           if (offerSubfolders)
             SearchSubfoldersRow(
@@ -639,6 +649,97 @@ class BrowserPane extends ConsumerWidget {
               onTap: () => ctrl.setSearchScope(SearchScope.subfolders),
             ),
         ],
+      ),
+    );
+  }
+
+  /// Opens "Sign in again" for a listing that failed because the sign-in
+  /// stopped working, the one listing error with a one-press fix. Null for
+  /// every other failure.
+  VoidCallback? _signInAgain(
+    BuildContext context,
+    WidgetRef ref,
+    BrowserState state,
+  ) {
+    final remote = state.remote;
+    final offer =
+        remote != null &&
+        looksLikeExpiredSignIn(state.error) &&
+        ref.watch(remoteUsesSignInProvider(remote.type));
+    return offer ? () => showReconnectRemoteDialog(context, remote) : null;
+  }
+
+  /// Above rows that a failed refresh could not replace: they may be out of
+  /// date, why, and what to do about it. Stays up while trying again, so the
+  /// rows are never unmarked and the list does not jump.
+  Widget _staleBar(BuildContext context, WidgetRef ref, BrowserState state) {
+    final c = AircloneTheme.of(context);
+    final signInAgain = _signInAgain(context, ref, state);
+    final message = Row(
+      children: [
+        Icon(Icons.sync_problem, size: 16, color: c.warning),
+        const SizedBox(width: Space.x2),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                "Couldn't refresh this folder. What you see may be out of date.",
+                style: TextStyle(color: c.text, fontSize: 12),
+              ),
+              Tooltip(
+                message: state.error!,
+                child: Text(
+                  state.error!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: c.textMuted, fontSize: 11),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+    final actions = Wrap(
+      alignment: WrapAlignment.end,
+      children: [
+        if (signInAgain != null)
+          TextButton(
+            onPressed: signInAgain,
+            child: const Text('Sign in again'),
+          ),
+        TextButton(
+          onPressed: state.loading
+              ? null
+              : ref.read(paneProvider(index).notifier).refresh,
+          child: Text(state.loading ? 'Trying again…' : 'Try again'),
+        ),
+      ],
+    );
+    return Container(
+      color: c.warningBg,
+      padding: const EdgeInsets.symmetric(
+        horizontal: Space.x3,
+        vertical: Space.x1,
+      ),
+      child: LayoutBuilder(
+        // A phone or a narrow pane has no room for the buttons beside the text.
+        builder: (_, box) => box.maxWidth < 480
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  message,
+                  Align(alignment: Alignment.centerRight, child: actions),
+                ],
+              )
+            : Row(
+                children: [
+                  Expanded(child: message),
+                  const SizedBox(width: Space.x2),
+                  actions,
+                ],
+              ),
       ),
     );
   }
@@ -1820,7 +1921,7 @@ Future<void> _transferSelectionToOther(
     destPath: to.path,
     type: type,
     // The other pane's listing is already loaded - collision-check for free.
-    knownNames: to.entries.map((e) => e.name),
+    knownNames: to.knownNames,
   );
   // Only on a real dispatch: a cancelled conflict prompt should leave the
   // selection alone so the user can retry without re-selecting. The panes

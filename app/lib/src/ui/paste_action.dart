@@ -39,7 +39,7 @@ Future<void> pasteClipboardInto(
     destPath: dest.path,
     refreshPaneIndex: paneIndex,
     // The pane's listing is already loaded — collision-check for free.
-    knownNames: dest.entries.map((e) => e.name),
+    knownNames: dest.knownNames,
   );
 }
 

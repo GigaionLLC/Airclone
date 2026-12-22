@@ -6,6 +6,7 @@ import '../rclone/models/remote.dart';
 import '../state/browser_controller.dart';
 import '../state/thumbnail_service.dart';
 import 'file_icon.dart';
+import 'file_tap.dart';
 import 'native_drag.dart';
 import 'thumbnail_image.dart';
 import 'touch.dart';
@@ -320,14 +321,15 @@ class _MediaTile extends StatelessWidget {
       onSecondaryTapUp: (d) => onContextMenu(file, d.globalPosition),
       // Touch: long-press = context menu; single tap previews.
       onLongPressStart: (d) => onContextMenu(file, d.globalPosition),
-      child: InkWell(
+      child: FileTapTarget(
+        id: (remote.fs, state.path, file.name),
         borderRadius: BorderRadius.circular(Radii.sm),
         // Touch selection mode: a tap toggles the tile instead of previewing.
         onTap: (isTouchPrimary && state.selected.isNotEmpty)
             ? () => onToggle(file)
             : (isTouchPrimary ? () => onPreview(file) : () => onToggle(file)),
-        // Touch: no double-tap — it would delay every single tap ~300 ms.
-        onDoubleTap: isTouchPrimary ? null : () => onPreview(file),
+        undoTap: () => onToggle(file),
+        onDoubleTap: () => onPreview(file),
         child: framed,
       ),
     );
