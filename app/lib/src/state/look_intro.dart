@@ -264,7 +264,7 @@ String lookName(Look look, {List<LookRow> rows = kLookRows}) {
   final skin = rows.where((row) => row.skin == look.skin).firstOrNull;
   return skin == null
       ? look.layout.label
-      : '${look.layout.label} with ${skin.name} colors';
+      : '${look.layout.label} with ${skin.name.replaceFirst(' Style', '')} colors';
 }
 
 /// Whether there is anything here that someone who answered revision [seen] has

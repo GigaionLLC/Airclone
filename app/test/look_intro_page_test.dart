@@ -1003,7 +1003,10 @@ void main() {
             )
             .first,
       );
-      expect(card.label, startsWith('Windows\nWindows Explorer\nArranged '));
+      expect(
+        card.label,
+        startsWith('Windows Style\nLike Windows Explorer\nArranged '),
+      );
       expect(card.label, contains('Suggested for Windows'));
       expect(
         card,
@@ -1055,7 +1058,7 @@ void main() {
   ) async {
     const size = Size(360, 300);
     await _pumpPage(tester, form: DeviceForm.desktop, size: size, textScale: 2);
-    final named = find.text('Selected: Windows');
+    final named = find.text('Selected: Windows Style');
     expect(tester.getRect(named).bottom, lessThan(size.height));
     expect(tester.takeException(), isNull);
     // With room for the cards it would only say it twice.
@@ -1071,7 +1074,7 @@ void main() {
   testWidgets('a phone on its side: both answers are in sight', (tester) async {
     const size = Size(800, 360);
     await _pumpPage(tester, form: DeviceForm.phone, size: size, textScale: 0.5);
-    for (final what in [_keep, _use, find.text('Selected: Windows')]) {
+    for (final what in [_keep, _use, find.text('Selected: Windows Style')]) {
       expect(
         (Offset.zero & size).contains(tester.getBottomRight(what)),
         isTrue,
@@ -1236,7 +1239,14 @@ void main() {
           'Linux Style',
           'Airclone',
         ]) {
-          await _tap(tester, _card(name));
+          // Its top, because with the largest text a card can be higher than
+          // the room for it.
+          await tester.ensureVisible(_card(name));
+          await tester.pumpAndSettle();
+          await tester.tapAt(
+            tester.getRect(_card(name)).topCenter + const Offset(0, 24),
+          );
+          await tester.pumpAndSettle();
           expect(_selected(tester), name);
           expect(_use, findsOneWidget);
           expect(

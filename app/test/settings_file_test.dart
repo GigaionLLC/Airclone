@@ -434,7 +434,7 @@ void main() {
       await pumpApp(
         tester,
         overrides: [
-          lookSystemProvider.overrideWithValue(LookSystem.windows),
+          lookSystemProvider.overrideWithValue(LookSystem.linux),
           deviceFormProvider.overrideWith(_Desktop.new),
           lookStartProvider.overrideWithValue(
             const LookStart(isNew: false, seen: 0),
