@@ -87,6 +87,73 @@ void main() {
     });
   });
 
+  group('what the page opens on for someone who already had Airclone', () {
+    AppLayout? opensOn(
+      LookSystem system,
+      DeviceForm form, {
+      String? picked,
+      LookStatus statusOn = confirmedOnDesktop,
+      List<LookRow> rows = kLookRows,
+    }) => preselectedForExisting(
+      system,
+      form,
+      picked: picked,
+      rows: rows,
+      statusOn: statusOn,
+    );
+
+    test('Explorer on a Windows computer, what they have elsewhere', () {
+      for (final form in DeviceForm.values) {
+        for (final system in LookSystem.values) {
+          expect(
+            opensOn(system, form),
+            system == LookSystem.windows && form == DeviceForm.desktop
+                ? AppLayout.explorer
+                : isNull,
+            reason: '$system $form',
+          );
+        }
+      }
+    });
+
+    test('never instead of a layout they picked, known or not', () {
+      for (final picked in ['airclone', 'explorer', 'later', '']) {
+        expect(
+          opensOn(LookSystem.windows, DeviceForm.desktop, picked: picked),
+          isNull,
+        );
+      }
+    });
+
+    test('not before the layout is confirmed there', () {
+      for (final status in [
+        LayoutStatus.experimental,
+        LayoutStatus.unsupported,
+      ]) {
+        expect(
+          opensOn(
+            LookSystem.windows,
+            DeviceForm.desktop,
+            statusOn: (l, f) =>
+                l == AppLayout.explorer ? status : l.statusOn(f),
+          ),
+          isNull,
+        );
+      }
+    });
+
+    test('a future layout decides that for itself', () {
+      expect(
+        opensOn(
+          LookSystem.macos,
+          DeviceForm.desktop,
+          rows: [kLookRows.first, futureRow],
+        ),
+        isNull,
+      );
+    });
+  });
+
   group('the table', () {
     test('has every layout once', () {
       expect(kLookRows.map((r) => r.layout).toSet(), AppLayout.values.toSet());

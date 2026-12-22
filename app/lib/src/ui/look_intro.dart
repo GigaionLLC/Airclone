@@ -30,7 +30,8 @@ enum LookIntroReason {
   /// A first install: the suggested look is preselected.
   newInstall,
 
-  /// Once for someone who already had Airclone: what they have is preselected.
+  /// Once for someone who already had Airclone: what they have is preselected,
+  /// or the layout meant for their system ([LookRow.preselectedForAll]).
   update,
 
   /// They asked for it.
@@ -200,9 +201,30 @@ class _LookIntroPageState extends ConsumerState<LookIntroPage> {
           ? suggested.skin
           : ref.watch(layoutSkinProvider(layout)));
 
+  /// The layout the page opens on.
+  AppLayout _first(DeviceForm form, LookSuggestion suggested, Look now) =>
+      switch (widget.reason) {
+        LookIntroReason.newInstall => suggested.layout,
+        LookIntroReason.settings => now.layout,
+        LookIntroReason.update =>
+          preselectedForExisting(
+                ref.watch(lookSystemProvider),
+                form,
+                picked: ref.watch(savedLayoutsProvider)[form],
+                rows: ref.watch(lookRowsProvider),
+                statusOn: ref.watch(lookStatusProvider),
+              ) ??
+              now.layout,
+      };
+
   /// What is selected now.
-  Look _look(List<LookRow> offered, LookSuggestion suggested, Look now) {
-    final wanted = _layout ?? (_isNew ? suggested.layout : now.layout);
+  Look _look(
+    DeviceForm form,
+    List<LookRow> offered,
+    LookSuggestion suggested,
+    Look now,
+  ) {
+    final wanted = _layout ?? _first(form, suggested, now);
     // Unfolding a phone can change what is on offer.
     final layout = offered.any((r) => r.layout == wanted) ? wanted : now.layout;
     return (
@@ -244,7 +266,7 @@ class _LookIntroPageState extends ConsumerState<LookIntroPage> {
     final now = ref.watch(currentLookProvider);
     final offered = _offered(form);
     final suggested = _suggested(form);
-    final look = _look(offered, suggested, now);
+    final look = _look(form, offered, suggested, now);
     _wear(look, now);
 
     final tv = form == DeviceForm.tv;

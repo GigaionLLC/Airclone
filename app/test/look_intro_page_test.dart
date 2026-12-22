@@ -197,26 +197,87 @@ void main() {
       });
     }, variant: shellPlatform);
 
-    testWidgets('an existing user: what they have is on, and stays', (
-      tester,
-    ) async {
+    testWidgets('an existing user on Windows: Explorer is on, and what they '
+        'have is one press away', (tester) async {
       final prefs = {'skin': 'gnome', 'themeMode': 'dark'};
       await _start(tester, confirmed: true, prefs: prefs);
       expect(find.text('New: choose how Airclone looks'), findsOneWidget);
       expect(find.text('What you use now'), findsOneWidget);
       expect(find.text('Suggested for Windows'), findsOneWidget);
-      expect(_selected(tester, AppLayout.airclone), isTrue);
+      expect(_selected(tester, AppLayout.explorer), isTrue);
+      expect(find.byType(ExplorerShell), findsOneWidget);
+      expect(_app(tester).read(lookPreviewProvider)?.skin, Skin.windows);
       expect(tester.widget<LookTile>(_tile('Dark')).selected, isTrue);
-      expect(_app(tester).read(lookPreviewProvider), isNull);
+      expect(find.text('Use this look'), findsOneWidget);
+      // Nothing is stored by showing it.
+      expect(await _stored(), {..._experimental, ...prefs});
 
+      await _tap(tester, _card(AppLayout.airclone));
+      expect(tester.widget<LookTile>(_tile('Linux (GNOME)')).selected, isTrue);
       await _tap(tester, find.text('Keep my look'));
       expect(await _stored(), {..._experimental, ...prefs, kLookSeenKey: 1});
       expect(find.byType(ClassicShell), findsOneWidget);
     }, variant: shellPlatform);
 
+    testWidgets('an existing user on Windows who agrees gets Explorer, and '
+        'keeps their skin for the Airclone layout', (tester) async {
+      final prefs = {'skin': 'gnome', 'themeMode': 'dark'};
+      await _start(tester, confirmed: true, prefs: prefs);
+      await _tap(tester, find.text('Use this look'));
+      expect(find.byType(ExplorerShell), findsOneWidget);
+      expect(await _stored(), {
+        ..._experimental,
+        ...prefs,
+        'layout_desktop': 'explorer',
+        kLookSeenKey: 1,
+      });
+    }, variant: shellPlatform);
+
+    testWidgets('a layout someone picked before is on, not the suggestion', (
+      tester,
+    ) async {
+      for (final picked in ['airclone', 'later']) {
+        final prefs = {'layout_desktop': picked};
+        await _start(tester, confirmed: true, prefs: prefs);
+        expect(_selected(tester, AppLayout.airclone), isTrue, reason: picked);
+        expect(_app(tester).read(lookPreviewProvider), isNull);
+        await _tap(tester, find.text('Keep my look'));
+        expect(await _stored(), {..._experimental, ...prefs, kLookSeenKey: 1});
+        await tester.pumpWidget(const SizedBox());
+      }
+    }, variant: shellPlatform);
+
+    testWidgets('opened from Settings, what they have is on', (tester) async {
+      await _start(tester, start: null, confirmed: true);
+      final home = tester.element(find.byType(HomeScreen));
+      showLookIntro(home, LookIntroReason.settings).ignore();
+      await tester.pumpAndSettle();
+      expect(_selected(tester, AppLayout.airclone), isTrue);
+      expect(_selected(tester, AppLayout.explorer), isFalse);
+      expect(find.text('Keep my look'), findsOneWidget);
+    }, variant: shellPlatform);
+
+    for (final system in [LookSystem.macos, LookSystem.linux]) {
+      testWidgets('an existing user on ${system.label}: what they have is on, '
+          'and stays', (tester) async {
+        final prefs = {'skin': 'gnome', 'themeMode': 'dark'};
+        await _start(
+          tester,
+          confirmed: true,
+          prefs: prefs,
+          overrides: [lookSystemProvider.overrideWithValue(system)],
+        );
+        expect(_selected(tester, AppLayout.airclone), isTrue);
+        expect(_app(tester).read(lookPreviewProvider), isNull);
+        await _tap(tester, find.text('Keep my look'));
+        expect(await _stored(), {..._experimental, ...prefs, kLookSeenKey: 1});
+        expect(find.byType(ClassicShell), findsOneWidget);
+      }, variant: shellPlatform);
+    }
+
     for (final skin in Skin.values) {
-      testWidgets('an existing user in ${skin.label} looks the same with the '
-          'page open and after either way out', (tester) async {
+      testWidgets('an existing user in ${skin.label} looks the same after '
+          'keeping it or closing the page', (tester) async {
         for (final out in ['button', 'escape']) {
           final prefs = {'skin': skin.name, 'themeMode': 'light'};
           await _start(tester, confirmed: true, prefs: prefs);
@@ -228,10 +289,13 @@ void main() {
             expect(_app(tester).read(lookPreviewProvider), isNull);
           }
 
-          same();
-          out == 'button'
-              ? await _tap(tester, find.text('Keep my look'))
-              : await _press(tester, LogicalKeyboardKey.escape);
+          expect(find.byType(ExplorerShell), findsOneWidget);
+          if (out == 'button') {
+            await _tap(tester, _card(AppLayout.airclone));
+            await _tap(tester, find.text('Keep my look'));
+          } else {
+            await _press(tester, LogicalKeyboardKey.escape);
+          }
           expect(_page, findsNothing);
           same();
           expect(await _stored(), {
@@ -297,6 +361,7 @@ void main() {
       final before = await _stored();
       BuildContext home() => tester.element(find.byType(HomeScreen));
 
+      await _tap(tester, _card(AppLayout.airclone));
       await _tap(tester, _tile('Dark'));
       await _tap(tester, _tile('macOS Finder'));
       expect(Theme.of(home()).brightness, Brightness.dark);
@@ -725,7 +790,7 @@ void main() {
         card,
         isSemantics(
           hasCheckedState: true,
-          isChecked: false,
+          isChecked: true,
           isInMutuallyExclusiveGroup: true,
           hasTapAction: true,
           isFocusable: true,
@@ -777,7 +842,7 @@ void main() {
   ) async {
     const size = Size(360, 300);
     await _pumpPage(tester, form: DeviceForm.desktop, size: size, textScale: 2);
-    final named = find.text('Selected: Airclone');
+    final named = find.text('Selected: Explorer');
     expect(tester.getRect(named).bottom, lessThan(size.height));
     expect(tester.takeException(), isNull);
     // With room for the cards it would only say it twice.

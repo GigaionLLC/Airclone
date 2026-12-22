@@ -73,6 +73,7 @@ class LookRow {
     required this.drawing,
     this.suggestedOn = const {},
     this.suggestedForms = const {DeviceForm.desktop},
+    this.preselectedForAll = false,
     this.news = const [],
   });
 
@@ -86,6 +87,12 @@ class LookRow {
   /// is confirmed. Airclone is suggested everywhere else.
   final Set<LookSystem> suggestedOn;
   final Set<DeviceForm> suggestedForms;
+
+  /// Where it is suggested it is also what the page opens on for people who
+  /// already had Airclone, unless they have picked a layout before. Without it
+  /// the page opens on what they have. Closing the page changes nothing either
+  /// way.
+  final bool preselectedForAll;
 
   /// When to ask people about it who have answered before. It counts only where
   /// the layout is confirmed.
@@ -110,6 +117,7 @@ const List<LookRow> kLookRows = [
     sentence: 'Arranged like Windows Explorer.',
     drawing: drawExplorerLayout,
     suggestedOn: {LookSystem.windows},
+    preselectedForAll: true,
   ),
 ];
 
@@ -146,6 +154,29 @@ LookSuggestion suggestLook(
     // The phone and TV shells and the Web UI have a grammar of their own.
     skin: form == DeviceForm.desktop ? system.skin : Skin.airclone,
   );
+}
+
+/// The layout the page opens on for someone who already had Airclone, or null
+/// for what they have. [picked] is the layout stored for this device: a choice
+/// they made is never replaced, not even one this version does not know. Pure -
+/// unit-tested.
+AppLayout? preselectedForExisting(
+  LookSystem system,
+  DeviceForm form, {
+  required String? picked,
+  List<LookRow> rows = kLookRows,
+  LookStatus statusOn = _statusOn,
+}) {
+  if (picked != null) return null;
+  final layout = suggestLook(
+    system,
+    form,
+    rows: rows,
+    statusOn: statusOn,
+  ).layout;
+  return rows.any((r) => r.layout == layout && r.preselectedForAll)
+      ? layout
+      : null;
 }
 
 /// Whether there is anything here that someone who answered revision [seen] has
