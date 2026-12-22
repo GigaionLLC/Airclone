@@ -50,7 +50,7 @@ enum ExplorerView {
 
   /// The view that matches what the pane itself is set to.
   static ExplorerView of(BrowserState s) => switch (s.viewMode) {
-    ViewMode.tree => tree,
+    ViewMode.tree || ViewMode.columns => tree,
     ViewMode.media => gallery,
     ViewMode.list => details,
     ViewMode.grid => [extraLarge, large, medium, small].reduce(

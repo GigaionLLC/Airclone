@@ -320,7 +320,7 @@ class BrowserPane extends ConsumerWidget {
     // The tree's rows, flattened once per build. Under a filter an expanded
     // folder with a matching descendant stays even when its own name does not
     // match, so "nothing to show" is judged on the rows, not on the root.
-    final isTree = state.viewMode == ViewMode.tree;
+    final isTree = state.viewMode.byPath;
     final treeRows = isTree
         ? flattenTree(
             rootPath: state.path,
@@ -538,7 +538,8 @@ class BrowserPane extends ConsumerWidget {
               );
             },
           );
-        case ViewMode.tree:
+        // No layout that draws its files here offers the columns.
+        case ViewMode.tree || ViewMode.columns:
           // Every callback resolves the row's folder from the ROW — the tree
           // holds many folders' listings at once and `state.path` is only the
           // root, so building from it would recreate the v0.5.0 stale-path
@@ -594,8 +595,7 @@ class BrowserPane extends ConsumerWidget {
           if (!inResults &&
               !initialLoad &&
               !failed &&
-              (state.viewMode == ViewMode.list ||
-                  state.viewMode == ViewMode.tree))
+              (state.viewMode == ViewMode.list || state.viewMode.byPath))
             ColumnHeader(
               sortKey: state.sortKey,
               ascending: state.ascending,
@@ -687,7 +687,7 @@ class BrowserPane extends ConsumerWidget {
       case FileMenuAction.select:
         // Enter multi-select on touch: pick this item; the phone selection bar
         // takes over and tapping other rows toggles them.
-        if (state.viewMode == ViewMode.tree) {
+        if (state.viewMode.byPath) {
           ctrl.toggleTreeSelect(loc.path);
         } else {
           ctrl.toggleSelect(file.name);
