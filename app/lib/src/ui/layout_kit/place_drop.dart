@@ -107,6 +107,21 @@ class KitPlaceDropAreaState extends ConsumerState<KitPlaceDropArea> {
   /// The last answer before the pointer left, which is what a drop goes by.
   ({KitDropTarget? target})? _last;
 
+  /// What is held over this now, and where.
+  (PaneDragData?, Offset)? _over;
+
+  /// Holding files here may have opened the place they can go to. They can be
+  /// let go without having moved since.
+  @override
+  void didUpdateWidget(KitPlaceDropArea old) {
+    super.didUpdateWidget(old);
+    if (old.place == widget.place || _over == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_over case (final files, final at)) over(files, at);
+    });
+  }
+
   @override
   void dispose() {
     _hold?.cancel();
@@ -117,6 +132,7 @@ class KitPlaceDropAreaState extends ConsumerState<KitPlaceDropArea> {
   /// the screen.
   @visibleForTesting
   void over(PaneDragData? files, Offset at) {
+    _over = (files, at);
     if (widget.onHold != null) {
       _hold ??= Timer(KitPlaceDropArea.holdTime, () {
         if (mounted) widget.onHold?.call();
@@ -140,6 +156,7 @@ class KitPlaceDropAreaState extends ConsumerState<KitPlaceDropArea> {
   }
 
   void _left() {
+    _over = null;
     _hold?.cancel();
     _hold = null;
     if (_target == null) return;
@@ -178,7 +195,8 @@ class KitPlaceDropAreaState extends ConsumerState<KitPlaceDropArea> {
 
   @override
   Widget build(BuildContext context) {
-    final takes = widget.place != null;
+    // Asked only when files come over this, which may be before there is a place.
+    final takes = widget.place != null || widget.onHold != null;
     return NativePaneDropRegion(
       onDrop: takes ? _dropped : null,
       onOsFiles: !takes

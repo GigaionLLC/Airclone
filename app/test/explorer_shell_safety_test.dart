@@ -450,8 +450,7 @@ void main() {
       await t.pump(const Duration(milliseconds: 400));
       await shell.settle();
       expect(shell.state(0).remote, kDrive);
-      over();
-      await t.pump();
+      // Held still: nothing tells of the files again.
       expect(find.text('Copy to work'), findsOneWidget);
       t
           .widget<NativePaneDropRegion>(
