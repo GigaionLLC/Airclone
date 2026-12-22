@@ -1,5 +1,6 @@
-/// The Explorer layout on small screens and on a television. The larger ones
-/// are in `explorer_sizes_large_test.dart`.
+/// The Explorer layout on small screens. The larger ones are in
+/// `explorer_sizes_large_test.dart`, and a television, which has pages of its
+/// own, is in `explorer_tv_sizes_test.dart`.
 library;
 
 import 'package:airclone/src/state/device_form.dart';
@@ -17,5 +18,4 @@ void main() => testExplorerSizes(const [
   (DeviceForm.desktop, 700, 470),
   (DeviceForm.tablet, 600, 470),
   (DeviceForm.desktop, 1280, 400),
-  (DeviceForm.tv, 960, 540),
 ]);
