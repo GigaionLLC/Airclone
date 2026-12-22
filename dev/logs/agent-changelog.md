@@ -13,6 +13,14 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22] - Explorer layout: what a second pass on Android emulators found
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/android/` (`MainActivity.kt`); `app/lib/src/ui/`: `native_drag.dart`, `explorer/explorer_file_area.dart`, `explorer/explorer_tv_files.dart`, `explorer/explorer_tv_rail.dart`; tests `explorer_compact_test.dart`, `explorer_tablet_test.dart`, `explorer_tv_walk_test.dart`
+**Database/API Changes:** None
+**Summary:** A window that takes over a kept engine also takes over the color of the status bar icons. No keyboard ring after a delete with fingers.
+No grey veil over the files while something is dragged over them. On a television the first Down after an unused search moves, and the rail no longer fades the row it marks.
+
 ## [2026-12-22] - Phones: leaving with Back, the command bar, the bandwidth timetable and small dialogs
 
 **Agent:** Claude Code (Claude Opus 5.6)

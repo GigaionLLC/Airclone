@@ -287,6 +287,13 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
       }
       // Until it has the focus, which is after this frame, it stays wanted.
       _want = _rows[i].id;
+      // The arrows remember the way they came, and the next one would first go
+      // back to where that began: often this very row.
+      if (node.context case final at? when node.enclosingScope != null) {
+        FocusTraversalGroup.maybeOf(
+          at,
+        )?.invalidateScopeData(node.enclosingScope!);
+      }
       return node.requestFocus();
     }
     _going = tries > 0 && _scroll.hasClients;

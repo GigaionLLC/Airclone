@@ -20,6 +20,7 @@ import 'package:airclone/src/ui/explorer/explorer_compact_tabs.dart';
 import 'package:airclone/src/ui/explorer/explorer_compact_transfers.dart';
 import 'package:airclone/src/ui/explorer/explorer_details_pane.dart';
 import 'package:airclone/src/ui/explorer/explorer_file_area.dart';
+import 'package:airclone/src/ui/explorer/explorer_file_area_tile.dart';
 import 'package:airclone/src/ui/explorer/explorer_medium_shell.dart';
 import 'package:airclone/src/ui/explorer/explorer_menu_panel.dart';
 import 'package:airclone/src/ui/explorer/explorer_nav_pane.dart';
@@ -208,6 +209,34 @@ void main() {
     expect(find.text('Select one item to share'), findsOneWidget);
     await _tap(t, find.byTooltip('Select none'));
     expect(shell.state(0).selected, isEmpty);
+  });
+
+  _test('no keyboard ring after a delete with fingers', (t) async {
+    final shell = await _pump(t);
+    await t.longPress(_in(_files, 'file 101.txt'));
+    await t.pumpAndSettle();
+    await _tap(t, _in(_bar, 'Delete'));
+    final folders = shell.client.folders!;
+    shell.client.folders = {
+      ...folders,
+      '': [
+        for (final e in folders['']!)
+          if (e['Name'] != 'file 101.txt') e,
+      ],
+    };
+    await _tap(
+      t,
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Delete'),
+      ),
+    );
+    expect(_in(_files, 'file 101.txt'), findsNothing);
+    expect(_in(_files, 'file 102.txt'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate((w) => w is ExplorerFileItem && w.focused),
+      findsNothing,
+    );
   });
 
   _test('cut here, paste there', (t) async {

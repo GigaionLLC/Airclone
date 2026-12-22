@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.View
+import androidx.core.view.WindowInsetsControllerCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import java.io.File
@@ -16,6 +17,11 @@ class MainActivity : FlutterActivity() {
         /// in it. Main thread only, like everything here.
         private var kept: FlutterEngine? = null
         private var keptNative: NativeChannel? = null
+
+        /// Whether the clock and icons in the status bar, and the navigation
+        /// bar, were dark. A kept engine told the old window and will not say
+        /// it again, so the next window would have white icons on a light bar.
+        private var keptDarkIcons: Pair<Boolean, Boolean>? = null
         private var alive = 0
 
         /// The transfers are over. Without an Activity nobody needs the engine.
@@ -63,6 +69,12 @@ class MainActivity : FlutterActivity() {
         // Android draws a frame around whatever has the keyboard, which here
         // is the whole window. The app shows the focus itself.
         findViewById<View>(FLUTTER_VIEW_ID)?.defaultFocusHighlightEnabled = false
+        keptDarkIcons?.let { (status, navigation) ->
+            val bars = WindowInsetsControllerCompat(window, window.decorView)
+            bars.isAppearanceLightStatusBars = status
+            bars.isAppearanceLightNavigationBars = navigation
+        }
+        keptDarkIcons = null
     }
 
     override fun provideFlutterEngine(context: Context): FlutterEngine? {
@@ -82,6 +94,11 @@ class MainActivity : FlutterActivity() {
             (isChangingConfigurations || TransferService.wanted)
         native?.dispose()
         native = null
+        if (keeping) {
+            val bars = WindowInsetsControllerCompat(window, window.decorView)
+            keptDarkIcons =
+                bars.isAppearanceLightStatusBars to bars.isAppearanceLightNavigationBars
+        }
         super.onDestroy()
         if (keeping && engine != null) {
             kept = engine

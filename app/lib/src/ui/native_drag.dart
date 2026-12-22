@@ -447,7 +447,8 @@ class _NativePaneDropRegionState extends State<NativePaneDropRegion> {
   Widget _highlighted() => Stack(
     children: [
       widget.child,
-      if (_over)
+      // Transparent is no highlight. With an opacity it would be a black veil.
+      if (_over && widget.highlightColor?.a != 0)
         Positioned.fill(
           child: IgnorePointer(
             child: DecoratedBox(

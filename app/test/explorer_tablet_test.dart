@@ -300,6 +300,17 @@ void main() {
       await mouse.moveTo(t.getCenter(_in(_files, 'Photos')));
       await t.pump();
       expect(_in(find.byType(ExplorerDropLabel), 'Copy to Photos'), findsOne);
+      // The folder says it is the target. No veil lies over all the files.
+      final veil = Colors.black.withValues(alpha: 0.12);
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is DecoratedBox &&
+              w.decoration is BoxDecoration &&
+              (w.decoration as BoxDecoration).color == veil,
+        ),
+        findsNothing,
+      );
       await drop(t, mouse);
       expect(
         shell.client.sent('operations/copyfile').single['dstRemote'],

@@ -43,6 +43,18 @@ void main() {
     r.expectFocus('with the box gone');
   });
 
+  _tv('the first Down after a search that was not used moves', (r) async {
+    await _work(r);
+    final first = r.at;
+    await r.up();
+    await r.goTo('Search');
+    await r.ok();
+    await r.back();
+    expect(r.at, first);
+    await r.down();
+    expect(r.at, isNot(first));
+  });
+
   _tv('Up from the files is not Paste, and not where they were copied', (
     r,
   ) async {

@@ -401,8 +401,9 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
       focus: _focus,
     ).retain(_ids, previous: before);
     // After a delete the keyboard is on a row that is not selected; show it.
+    // Fingers have no use for that.
     if (moved.focus != _focus && moved.focus != null) {
-      _ring = true;
+      _ring = _ring || !_touch;
       _afterFrame(_revealFocused);
       if (_deleted) _selectSoon({moved.focus!});
     }

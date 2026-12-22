@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -105,7 +107,8 @@ class ExplorerTvRailState extends ConsumerState<ExplorerTvRail> {
     return best;
   }
 
-  /// The list fades out at an end where it goes on.
+  /// The list fades out at an end where it goes on. Only over a third of a row:
+  /// the row at that end can be the one that shows where the window is.
   Widget _faded(Widget list) => ShaderMask(
     blendMode: BlendMode.dstIn,
     shaderCallback: (box) => LinearGradient(
@@ -117,7 +120,7 @@ class ExplorerTvRailState extends ConsumerState<ExplorerTvRail> {
         Colors.black,
         _more.$2 ? Colors.transparent : Colors.black,
       ],
-      stops: const [0, .12, .88, 1],
+      stops: [0, 16 / max(box.height, 64), 1 - 16 / max(box.height, 64), 1],
     ).createShader(box),
     child: list,
   );
