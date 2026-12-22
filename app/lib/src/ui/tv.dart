@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../state/android_native.dart' show androidIsTelevision;
 import 'theme/motion.dart';
 import 'theme/tokens.dart';
+import 'touch.dart' show textEditingHasFocus;
 
 /// Everything specific to running on a television.
 ///
@@ -368,7 +372,9 @@ class TvShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TvFocusTheme(
     child: TvFocusOverlay(
-      child: TvDpadEscape(child: TvFocusSeed(child: child)),
+      child: TvDpadEscape(
+        child: TvFocusSeed(child: TvKeyboardRoom(child: child)),
+      ),
     ),
   );
 }
@@ -455,8 +461,11 @@ class _TvFocusSeedState extends State<TvFocusSeed> {
 
   // Post-frame: on the frame a route is pushed, the widgets to focus into have
   // not been laid out yet, and traversal over a zero-size subtree finds nothing.
-  void _schedule() =>
-      WidgetsBinding.instance.addPostFrameCallback((_) => _seed());
+  // And a microtask later: what asked for the focus itself, with autofocus,
+  // only gets it after the frame.
+  void _schedule() => WidgetsBinding.instance.addPostFrameCallback(
+    (_) => scheduleMicrotask(_seed),
+  );
 
   void _seed() {
     if (!mounted) return;
@@ -464,9 +473,162 @@ class _TvFocusSeedState extends State<TvFocusSeed> {
     // A real widget already holds focus — leave it alone. Only a bare scope
     // (or nothing at all) is the dead end this exists to break.
     if (focused is! FocusScopeNode) return;
+    // The root of everything, for a moment while a route comes up.
+    if (focused.context == null) return _schedule();
+    if (_firstIn(focused) case final first?) return first.requestFocus();
     focused.nextFocus();
+    final went = focused.focusedChild;
+    if (went == null || !_isText(went)) return;
+    // Not into a text field: the keyboard would open over the page before
+    // anything on it has been read, and take the arrows for itself.
+    final other = focused.traversalDescendants
+        .where((n) => !_isText(n))
+        .firstOrNull;
+    if (other != null) return other.requestFocus();
+    // Only the field is there yet, such as over a list that still loads.
+    went.unfocus();
+    _schedule();
+  }
+
+  static bool _isText(FocusNode n) {
+    final context = n.context;
+    return context != null &&
+        (context.widget is EditableText ||
+            context.findAncestorStateOfType<EditableTextState>() != null);
   }
 
   @override
   Widget build(BuildContext context) => widget.child;
+}
+
+/// The uppermost thing inside a [TvFirst] that can have the focus. By place,
+/// because a button on a row comes before the row in the tree.
+FocusNode? _firstIn(FocusScopeNode scope) {
+  FocusNode? first;
+  for (final n in scope.traversalDescendants) {
+    final mark = n.context?.getInheritedWidgetOfExactType<TvFirst>();
+    if (mark == null || !mark.when) continue;
+    if (first == null ||
+        n.rect.top < first.rect.top ||
+        n.rect.top == first.rect.top && n.rect.left < first.rect.left) {
+      first = n;
+    }
+  }
+  return first;
+}
+
+/// Marks where a remote control starts on a page: the focus goes to the first
+/// thing in here rather than to the first thing on the page, which is mostly a
+/// back arrow. Means nothing on other devices.
+class TvFirst extends InheritedWidget {
+  const TvFirst({super.key, this.when = true, required super.child});
+  final bool when;
+
+  @override
+  bool updateShouldNotify(TvFirst old) => false;
+}
+
+/// Puts the focus on the [TvFirst] of a dialog each time its [step] changes.
+///
+/// [TvFocusSeed] only helps when the focus is nowhere. When a step goes away
+/// Flutter gives the focus back to what had it before, and in a dialog of
+/// several steps that is again the back arrow.
+class TvStep extends StatefulWidget {
+  const TvStep({super.key, required this.step, required this.child});
+  final Object? step;
+  final Widget child;
+
+  @override
+  State<TvStep> createState() => _TvStepState();
+}
+
+class _TvStepState extends State<TvStep> {
+  @override
+  void didUpdateWidget(TvStep old) {
+    super.didUpdateWidget(old);
+    if (!androidIsTelevision || old.step == widget.step) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
+      _firstIn(FocusScope.of(context, createDependency: false))?.requestFocus();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
+/// Moves the whole picture up while the field being typed in would be behind
+/// the on-screen keyboard.
+///
+/// The keyboard of a television floats over the app and does not say that it is
+/// there: the insets that make a dialog move up on a phone stay zero. So its
+/// height is taken as known ([share]), and only a field that is lower than that
+/// moves anything.
+class TvKeyboardRoom extends StatefulWidget {
+  const TvKeyboardRoom({super.key, required this.child});
+  final Widget child;
+
+  /// How much of the height the keyboard takes, with a little to spare. It was
+  /// 45% on the TV emulator (2026-12-22).
+  static const share = .48;
+
+  @override
+  State<TvKeyboardRoom> createState() => _TvKeyboardRoomState();
+}
+
+class _TvKeyboardRoomState extends State<TvKeyboardRoom> {
+  double _up = 0;
+  bool _waiting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    FocusManager.instance.addListener(_later);
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeListener(_later);
+    super.dispose();
+  }
+
+  void _later() {
+    if (_waiting) return;
+    _waiting = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _waiting = false;
+      if (mounted) _measure();
+    });
+  }
+
+  void _measure() {
+    var up = 0.0;
+    final self = context.findRenderObject();
+    if (textEditingHasFocus() && self is RenderBox && self.hasSize) {
+      final field = FocusManager.instance.primaryFocus?.context
+          ?.findRenderObject();
+      if (field is RenderBox && field.attached && field.hasSize) {
+        final at =
+            field.localToGlobal(Offset(0, _up), ancestor: self) & field.size;
+        final insets = MediaQuery.viewInsetsOf(context).bottom;
+        final keyboard = insets > 0
+            ? insets
+            : self.size.height * TvKeyboardRoom.share;
+        // The frame of the field, and a word of help under it.
+        up = (at.bottom + Space.x5 - (self.size.height - keyboard)).clamp(
+          0,
+          at.top < Space.x5 ? 0 : at.top - Space.x5,
+        );
+      }
+      // It can be laid out anew without the focus moving.
+      _later();
+    }
+    if ((up - _up).abs() > .5) setState(() => _up = up);
+  }
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: Theme.of(context).scaffoldBackgroundColor,
+    child: Transform.translate(offset: Offset(0, -_up), child: widget.child),
+  );
 }

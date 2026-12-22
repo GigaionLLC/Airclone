@@ -319,6 +319,29 @@ Three decisions in there are not defaults:
   playback and focus snapped back to Play. Every other held key (OK, ⏯) is ONE
   press — its repeats are swallowed, or a held OK flickers play/pause.
 
+Photos and texts (`app/lib/src/ui/quick_look.dart`, the fullscreen shape) have no player, and keys of their own:
+
+| Key | A photo | A text |
+| :--- | :--- | :--- |
+| **LEFT / RIGHT**, **Track previous / next** | the previous / next file | same |
+| **DOWN** | — | scrolls on; at the end, or on a page with a button, goes to the button |
+| **UP** | the title bar | scrolls back, and from the start goes to the title bar |
+| **Page and channel keys** | — | scroll by a screen |
+| **OK** | hides or shows the title bar | — |
+| **DOWN in the title bar** | back to the photo | back to the text |
+
+Over a film the title bar comes and goes with the controls.
+
+- **A transport key is handled once, by the global half.** Flutter gives every key to the
+  `HardwareKeyboard` handlers *and* to the focus tree, whatever the first of them answers, so ⏯,
+  Pause and Stop used to pause and resume in one press. `TvPlaybackKeys` now only swallows them in
+  the focus tree (2026-12-22).
+- **The on-screen keyboard of a television reports no insets.** It floats, so nothing moves out of its
+  way by itself. `TvKeyboardRoom` (`tv.dart`) moves the picture up while the field with the focus is
+  lower than where the keyboard begins.
+- **The focus is never put into a text field for the user**, and `TvFirst` marks where a page of a
+  dialog begins instead of its back arrow.
+
 ### Transport keys do reach the app — measured, not assumed
 
 Spiked on the `airclone_tv` AVD (`sdk_google_atv64_x86_64`) before any of this

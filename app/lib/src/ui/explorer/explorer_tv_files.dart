@@ -158,6 +158,11 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
       _quiet = null;
       if (_scroll.hasClients) _scroll.jumpTo(0);
       _fit();
+    } else if (was?.search.open != now.search.open &&
+        (_nodes[_focused]?.hasPrimaryFocus ?? false)) {
+      // The box takes room from the rows, or gives it back.
+      _want = _focused;
+      _landing = true;
     }
     _watchLoading(now);
   }
@@ -180,11 +185,13 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
       if (s.search.inSubfolders)
         for (final h in s.search.hits) (id: h.absPath, file: h.entry, hit: h)
       else
-        for (final f in explorerOrder(
-          s.visibleEntries,
-          key: s.sortKey,
-          ascending: s.ascending,
-          byType: _views.byTypeIn(s),
+        for (final f in _dotLast(
+          explorerOrder(
+            s.visibleEntries,
+            key: s.sortKey,
+            ascending: s.ascending,
+            byType: _views.byTypeIn(s),
+          ),
         ))
           (id: f.name, file: f, hit: null),
     ];
@@ -240,6 +247,14 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
     });
   }
 
+  /// What the system keeps for itself, such as ".thumbnails", after the rest:
+  /// OK opens the first row, and that should be a film.
+  static List<RcloneFile> _dotLast(List<RcloneFile> files) => [
+    for (final last in [false, true])
+      for (final f in files)
+        if (f.name.startsWith('.') == last) f,
+  ];
+
   // ---- Focus ----
 
   void _check(bool lost) {
@@ -265,7 +280,11 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
     // A row that is gone still has its old context.
     if (node.context?.mounted ?? false) {
       _landing = _going = false;
-      if (node.hasPrimaryFocus) return _want = null;
+      if (node.hasPrimaryFocus) {
+        _want = null;
+        // The rows around it changed, and it did not have to move for that.
+        return explorerTvReveal(node.context!);
+      }
       // Until it has the focus, which is after this frame, it stays wanted.
       _want = _rows[i].id;
       return node.requestFocus();
@@ -481,7 +500,9 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
     final tabs = ref.watch(windowTabsProvider);
     final split = !ref.watch(singlePaneProvider);
     final path = s.path.isEmpty
-        ? explorerServiceName(s.remote!.type)
+        ? (s.remote!.isLocal
+              ? s.remote!.fs
+              : explorerServiceName(s.remote!.type))
         : [s.remote!.name, ...s.segments].join('  \u203A  ');
     final count = tabs.tabs.length;
     return ExplorerTvHeader(
@@ -497,17 +518,21 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
             onPressed: () =>
                 ref.read(activePaneProvider.notifier).state = 1 - _pane,
           ),
-        if (clip.isNotEmpty)
-          ExplorerTvButton(
-            icon: FluentIcons.clipboard_paste_24_regular,
-            label: 'Paste',
-            onPressed: () => AppCommands.paste.call(CommandScope(context, ref)),
-          ),
         ExplorerTvButton(
           icon: FluentIcons.search_24_regular,
           label: 'Search',
           onPressed: _search,
         ),
+        // Not first, which is where Up from the files leads, and not in the
+        // folder they are from: there it would only make second copies. The
+        // menu has it everywhere.
+        if (clip.isNotEmpty &&
+            (clip.remote?.fs != s.remote!.fs || clip.parentPath != s.path))
+          ExplorerTvButton(
+            icon: FluentIcons.clipboard_paste_24_regular,
+            label: 'Paste',
+            onPressed: () => AppCommands.paste.call(CommandScope(context, ref)),
+          ),
         ExplorerTvButton(
           icon: FluentIcons.more_horizontal_24_regular,
           label: 'More',

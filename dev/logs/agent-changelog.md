@@ -13,6 +13,15 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22] - Television: previews, transport keys, dialogs and the Explorer form
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/`: `quick_look.dart`, `preview_dialog.dart`, `media_preview.dart`, `tv.dart`, `tv_player_keys.dart`, `add_remote_dialog.dart`, `add_remote/`, `destination_picker.dart`, `look_intro_choice.dart`, `photo_backup_section.dart`, `explorer/explorer_tv_*.dart`; tests `tv_preview_test.dart`, `tv_dialogs_test.dart`, `explorer_tv_walk_test.dart`; `dev/android-tv.md`
+**Database/API Changes:** None
+**Summary:** One press of Play/Pause, Pause or Stop is one press. Texts begin below the title bar on every touch device and scroll with a remote;
+Left and Right go through photos. Back is one step in the folder picker and in Add a remote (Android only), no text field takes the focus by
+itself on a television, and the picture moves up when its keyboard would cover the field.
+
 ## [2026-12-22] - Explorer layout: no rows of files that are gone
 
 **Agent:** Claude Code (Claude Opus 5.6)

@@ -5,6 +5,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../state/android_native.dart' show androidIsTelevision;
 import '../state/device_form.dart';
 import '../state/look_intro.dart';
 import 'look_intro_preview.dart';
@@ -80,7 +81,13 @@ class _LookChoiceState extends State<LookChoice> {
           decoration: BoxDecoration(
             borderRadius: radius,
             border: Border.all(
-              color: widget.selected ? c.primary : c.border,
+              // On a television that color is the ring's, and two boxes would
+              // look as if they had it. The check mark tells them apart.
+              color: !widget.selected
+                  ? c.border
+                  : androidIsTelevision
+                  ? c.borderStrong
+                  : c.primary,
               width: widget.selected ? 2 : 1,
             ),
           ),

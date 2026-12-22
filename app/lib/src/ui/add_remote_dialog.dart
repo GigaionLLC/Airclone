@@ -22,6 +22,7 @@ import 'add_remote/provider_picker.dart';
 import 'add_remote/sign_in_step.dart';
 import 'dialog_body.dart';
 import 'theme/tokens.dart';
+import 'tv.dart' show TvStep;
 
 Future<void> showAddRemoteDialog(BuildContext context) =>
     showDialog(context: context, builder: (_) => const AddRemoteDialog());
@@ -119,26 +120,56 @@ class _AddRemoteDialogState extends ConsumerState<AddRemoteDialog> {
     });
 
     final (width, height) = _sizeFor(state);
-    return Dialog(
-      backgroundColor: c.surfaceRaised,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(Radii.lg),
-      ),
-      child: DialogBody(
-        width: width,
-        height: height,
-        child: Padding(
-          padding: const EdgeInsets.all(Space.x5),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (state.phase != AddPhase.pickProvider) _header(c, state),
-              Expanded(child: _body(state)),
-            ],
+    final system = Theme.of(context).platform == TargetPlatform.android;
+    return PopScope(
+      // Only where there is a Back of the system: Escape and a click beside the
+      // dialog come this way too, and on a computer they close it.
+      canPop: !system || !_hasStepBack(state),
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) _stepBack(ref.read(addRemoteControllerProvider));
+      },
+      child: TvStep(
+        step: (state.phase, state.mode, state.questionState),
+        child: Dialog(
+          backgroundColor: c.surfaceRaised,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(Radii.lg),
+          ),
+          child: DialogBody(
+            width: width,
+            height: height,
+            child: Padding(
+              padding: const EdgeInsets.all(Space.x5),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (state.phase != AddPhase.pickProvider) _header(c, state),
+                  Expanded(child: _body(state)),
+                ],
+              ),
+            ),
           ),
         ),
       ),
     );
+  }
+
+  /// Whether the system's Back has a step to go back to. An edit is one step,
+  /// and after the last one there is nothing to undo.
+  bool _hasStepBack(AddRemoteState state) => switch (state.phase) {
+    AddPhase.pickProvider || AddPhase.done => false,
+    AddPhase.busy ||
+    AddPhase.signingIn ||
+    AddPhase.question ||
+    AddPhase.verifying => !state.isEdit || state.reconnect,
+    AddPhase.setup || AddPhase.error => !state.isEdit,
+  };
+
+  void _stepBack(AddRemoteState state) {
+    // What rclone has begun is ended and cleaned up, as when closing.
+    _needsCleanup || state.phase == AddPhase.busy
+        ? _ctrl.cancelSignIn()
+        : _ctrl.backToProviders();
   }
 
   /// The dialog is sized for the step it is showing. A 78-option form and a

@@ -42,6 +42,31 @@ class ExplorerTvRailState extends ConsumerState<ExplorerTvRail> {
   /// By place, null for This PC, or by page.
   final _nodes = <Object?, FocusNode>{};
   Object? _current;
+  final _scroll = ScrollController();
+
+  /// Whether there is more of the list above and below what is in sight.
+  (bool, bool) _more = (false, false);
+
+  bool _measured(ScrollMetrics m) {
+    final more = (m.extentBefore > 1, m.extentAfter > 1);
+    if (more != _more) {
+      WidgetsBinding.instance
+        ..addPostFrameCallback((_) {
+          if (mounted) setState(() => _more = more);
+        })
+        ..scheduleFrame();
+    }
+    return false;
+  }
+
+  /// Where the window is stays in sight, whoever took it there.
+  void _showCurrent() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    final context = _nodes[_current]?.context;
+    if (context == null || !context.mounted) return;
+    // The first row brings the start of the list along.
+    if (_current == null && _scroll.hasClients) return _scroll.jumpTo(0);
+    explorerTvReveal(context);
+  });
 
   FocusNode _node(Object? of) => _nodes.putIfAbsent(
     of,
@@ -56,6 +81,7 @@ class ExplorerTvRailState extends ConsumerState<ExplorerTvRail> {
     for (final n in _nodes.values) {
       n.dispose();
     }
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -79,13 +105,32 @@ class ExplorerTvRailState extends ConsumerState<ExplorerTvRail> {
     return best;
   }
 
+  /// The list fades out at an end where it goes on.
+  Widget _faded(Widget list) => ShaderMask(
+    blendMode: BlendMode.dstIn,
+    shaderCallback: (box) => LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [
+        _more.$1 ? Colors.transparent : Colors.black,
+        Colors.black,
+        Colors.black,
+        _more.$2 ? Colors.transparent : Colors.black,
+      ],
+      stops: const [0, .12, .88, 1],
+    ).createShader(box),
+    child: list,
+  );
+
   @override
   Widget build(BuildContext context) {
     final s = ExplorerStyle.of(context);
     final pins = ref.watch(explorerPinsProvider);
     final clouds = ref.watch(explorerRemotesProvider).valueOrNull ?? const [];
     final places = [...pins, ...clouds];
+    final was = _current;
     _current = _whereIn(places);
+    if (was != _current) _showCurrent();
     final transfers = ref.watch(explorerTransferSummaryProvider);
 
     Widget item(Object? of, String label, Widget icon, {String? note}) {
@@ -157,21 +202,31 @@ class ExplorerTvRailState extends ConsumerState<ExplorerTvRail> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  item(
-                    null,
-                    kExplorerHome,
-                    glyph(FluentIcons.desktop_24_regular),
+            child: NotificationListener<ScrollMetricsNotification>(
+              onNotification: (n) => _measured(n.metrics),
+              child: NotificationListener<ScrollUpdateNotification>(
+                onNotification: (n) => _measured(n.metrics),
+                child: _faded(
+                  SingleChildScrollView(
+                    controller: _scroll,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        item(
+                          null,
+                          kExplorerHome,
+                          glyph(FluentIcons.desktop_24_regular),
+                        ),
+                        if (pins.isNotEmpty) heading('Folders'),
+                        for (final p in pins)
+                          item(p, p.label, explorerIconOf(p, 24)),
+                        if (clouds.isNotEmpty) heading('Cloud'),
+                        for (final p in clouds)
+                          item(p, p.label, explorerIconOf(p, 24)),
+                      ],
+                    ),
                   ),
-                  if (pins.isNotEmpty) heading('Folders'),
-                  for (final p in pins) item(p, p.label, explorerIconOf(p, 24)),
-                  if (clouds.isNotEmpty) heading('Cloud'),
-                  for (final p in clouds)
-                    item(p, p.label, explorerIconOf(p, 24)),
-                ],
+                ),
               ),
             ),
           ),

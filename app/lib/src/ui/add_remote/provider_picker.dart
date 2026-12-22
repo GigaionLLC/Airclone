@@ -14,6 +14,7 @@ import '../../state/add_remote_controller.dart';
 import '../../state/providers_provider.dart';
 import '../../state/remote_setup_recipes.dart';
 import '../theme/tokens.dart';
+import '../tv.dart' show TvFirst;
 import 'fields.dart';
 
 class ProviderPicker extends ConsumerStatefulWidget {
@@ -61,31 +62,34 @@ class _ProviderPickerState extends ConsumerState<ProviderPicker> {
         const SizedBox(height: Space.x3),
         Expanded(
           child: providers.when(
-            data: (list) => ListView(
-              children: [
-                if (matches.isEmpty && _query.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: Space.x2),
-                    child: Text(
-                      'Nothing popular matches "$_query" — it may still be in '
-                      'the full list below.',
-                      style: TextStyle(color: c.textFaint, fontSize: 12),
+            data: (list) => TvFirst(
+              child: ListView(
+                children: [
+                  if (matches.isEmpty && _query.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: Space.x2),
+                      child: Text(
+                        'Nothing popular matches "$_query" — it may still be in '
+                        'the full list below.',
+                        style: TextStyle(color: c.textFaint, fontSize: 12),
+                      ),
                     ),
+                  for (final choice in matches)
+                    _CloudTile(
+                      choice: choice,
+                      onTap: () => ctrl.pickCloud(choice),
+                      onAdvanced: () => _advanced(list, choice.type, ctrl),
+                    ),
+                  const SizedBox(height: Space.x2),
+                  _AllTypesHeader(
+                    expanded: _showAll || _query.isNotEmpty,
+                    count: list.length,
+                    onToggle: () => setState(() => _showAll = !_showAll),
                   ),
-                for (final choice in matches)
-                  _CloudTile(
-                    choice: choice,
-                    onTap: () => ctrl.pickCloud(choice),
-                    onAdvanced: () => _advanced(list, choice.type, ctrl),
-                  ),
-                const SizedBox(height: Space.x2),
-                _AllTypesHeader(
-                  expanded: _showAll || _query.isNotEmpty,
-                  count: list.length,
-                  onToggle: () => setState(() => _showAll = !_showAll),
-                ),
-                if (_showAll || _query.isNotEmpty) ..._allTypes(list, ctrl, c),
-              ],
+                  if (_showAll || _query.isNotEmpty)
+                    ..._allTypes(list, ctrl, c),
+                ],
+              ),
             ),
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (e, _) => Center(
