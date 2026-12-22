@@ -1,18 +1,13 @@
-/// What the address bar means by a text, and how the pane gets to a folder
-/// without its name being changed on the way.
+/// What the address bar means by a text.
 library;
 
-import 'dart:async';
 import 'dart:math';
 
-import 'package:airclone_rc/airclone_rc.dart';
-
 import '../../rclone/models/remote.dart';
-import '../../state/browser_controller.dart';
 import '../pane_drag.dart' show joinPath;
 
-/// What the tab without a folder is called, here and by `WindowTabs`.
-const String kExplorerHome = 'Home';
+/// What the Explorer layout calls Home, the page of a tab without a folder.
+const String kExplorerHome = 'This PC';
 
 /// [path] on [remote] the way it is typed: `work:Photos`, `C:/Users`.
 String explorerAddress(Remote? remote, String path) => remote == null
@@ -99,42 +94,6 @@ String? _under(String fs, String typed) {
       : whole.startsWith(root);
   if (!inside) return null;
   return text.length <= root.length ? '' : text.substring(root.length);
-}
-
-/// Going somewhere exactly. [BrowserController.navigateTo] and `open` clean a
-/// path up (spaces at the ends, backslashes), which on a remote that allows
-/// such names leads to a different folder. So they are only used for paths that
-/// they leave alone.
-extension ExplorerNavigation on BrowserController {
-  static bool _survivesCleaning(String path) =>
-      path == path.trim() && !path.contains(r'\');
-
-  Future<void> goExactly(BrowserState from, Remote remote, String path) {
-    final clean = _survivesCleaning(path);
-    if (from.remote != remote) {
-      if (clean) return open(remote, path: path);
-      unawaited(open(remote));
-      return _enter(path);
-    }
-    if (clean) return navigateTo(path);
-
-    // The names from the shared folder down are entered as one step. Going up
-    // to that folder first is a step of its own when there is a way to go.
-    final here = from.segments;
-    final there = path.split('/');
-    var shared = 0;
-    while (shared < here.length &&
-        shared < there.length &&
-        here[shared] == there[shared]) {
-      shared++;
-    }
-    if (shared == there.length) return goToSegment(shared - 1);
-    if (shared < here.length) unawaited(goToSegment(shared - 1));
-    return _enter(there.sublist(shared).join('/'));
-  }
-
-  Future<void> _enter(String below) =>
-      enterDir(RcloneFile(name: below, path: below, isDir: true));
 }
 
 /// The path of segment [index]; anything below 0 is the top level of the remote.

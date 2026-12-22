@@ -4,6 +4,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
 import '../theme/tokens.dart';
 import 'explorer_nav_row_address.dart';
@@ -14,34 +15,13 @@ import 'explorer_nav_row_path.dart';
 import 'explorer_nav_row_search.dart';
 import 'explorer_style.dart';
 
-/// The folders a tab was in before and after the one it shows, nearest first,
-/// as paths on its remote.
-@immutable
-class ExplorerHistory {
-  const ExplorerHistory({
-    required this.back,
-    required this.forward,
-    required this.go,
-  });
-  final List<String> back;
-  final List<String> forward;
-
-  /// Moves that many steps: negative is back.
-  final void Function(int steps) go;
-}
-
 /// Back, forward, up, refresh, address and search of the active pane.
 ///
 /// Shortcuts reach it through what the app has already: Ctrl+L bumps
 /// [pathEditRequestProvider] and Ctrl+F focuses [paneFilterFocusProvider], both
 /// for the active pane.
 class ExplorerNavRow extends ConsumerWidget {
-  const ExplorerNavRow({super.key, this.historyOf, this.onFocusFiles});
-
-  /// Reads the history of the tab in front, for the menus on back and forward.
-  /// `BrowserController` keeps it to itself for now; without this the buttons
-  /// work and have no menu.
-  final ExplorerHistory Function(BrowserController pane)? historyOf;
+  const ExplorerNavRow({super.key, this.onFocusFiles});
 
   /// The keyboard should go to the files of the active pane; with `first` to
   /// the first of them, which is how a search is left with Enter.
@@ -62,11 +42,11 @@ class ExplorerNavRow extends ConsumerWidget {
         (s) => (
           // Two tabs in one folder differ only in these.
           tab: ctrl.currentTab,
-          canBack: ctrl.canBack,
-          canForward: ctrl.canForward,
+          step: ctrl.placeIndex,
+          steps: ctrl.places.length,
           remote: s.remote,
           path: s.path,
-          loading: s.loading,
+          loading: s.isListing,
           scanning: s.search.status == SearchScanStatus.scanning,
           isConsole: s.activeIsConsole,
         ),
@@ -79,39 +59,47 @@ class ExplorerNavRow extends ConsumerWidget {
 
     final remote = at.remote;
     final open = remote != null && !at.isConsole;
-    String nameOf(String path) =>
+    String nameOf(Remote? remote, String path) =>
         path.isEmpty ? remote?.name ?? kExplorerHome : path.split('/').last;
-    final title = at.isConsole ? 'Console' : nameOf(at.path);
+    final title = at.isConsole ? 'Console' : nameOf(remote, at.path);
 
     Widget step({required bool back}) {
       final word = back ? 'Back' : 'Forward';
-      final can = open && (back ? at.canBack : at.canForward);
-      final history = can ? historyOf?.call(ctrl) : null;
-      final steps = (back ? history?.back : history?.forward) ?? const [];
+      final places = ctrl.places;
+      final steps = back
+          ? [for (var i = at.step - 1; i >= 0; i--) i]
+          : [for (var i = at.step + 1; i < places.length; i++) i];
+      String name(int i) => nameOf(places[i].remote, places[i].path);
+      final can = steps.isNotEmpty && !at.isConsole;
       return ExplorerChromeButton(
         icon: back
             ? FluentIcons.arrow_left_20_regular
             : FluentIcons.arrow_right_20_regular,
-        tooltip: steps.isEmpty ? word : '$word to ${nameOf(steps.first)}',
+        tooltip: can ? '$word to ${name(steps.first)}' : word,
         onPressed: can ? (back ? ctrl.back : ctrl.forward) : null,
-        onMenu: steps.isEmpty
+        onMenu: !can
             ? null
             : (context) async {
                 final s = ExplorerStyle.of(context);
                 final to = await showExplorerJumpMenu(
                   context,
                   jumps: [
-                    for (final (i, path) in steps.take(12).indexed)
+                    for (final i in steps.take(12))
                       ExplorerJump(
-                        i + 1,
-                        nameOf(path),
-                        explorerPlaceIcon(s, remote, path),
+                        places[i],
+                        name(i),
+                        explorerPlaceIcon(s, places[i].remote, places[i].path),
                       ),
                   ],
                 );
-                if (to != null && identical(ctrl.currentTab, at.tab)) {
-                  history!.go(back ? -to : to);
-                }
+                if (to == null || !identical(ctrl.currentTab, at.tab)) return;
+                // Shortcuts work while a menu is open, so the step may have
+                // moved or be gone.
+                unawaited(
+                  ctrl.goToPlace(
+                    ctrl.places.indexWhere((p) => p.visit == to.visit),
+                  ),
+                );
               },
       );
     }
@@ -120,7 +108,9 @@ class ExplorerNavRow extends ConsumerWidget {
       for (final n in at.path.split('/'))
         if (n.isNotEmpty) n,
     ];
-    final canUp = open && names.isNotEmpty;
+    final above = names.isEmpty
+        ? kExplorerHome
+        : nameOf(remote, explorerPathAt(names, names.length - 2));
     final focus = ref.watch(paneFilterFocusProvider(index));
     return LayoutBuilder(
       builder: (context, box) => ListenableBuilder(
@@ -148,20 +138,19 @@ class ExplorerNavRow extends ConsumerWidget {
                 gap,
                 ExplorerChromeButton(
                   icon: FluentIcons.arrow_up_20_regular,
-                  tooltip: canUp
-                      ? 'Up to '
-                            '${nameOf(explorerPathAt(names, names.length - 2))}'
-                      : 'Up',
-                  onPressed: canUp ? ctrl.up : null,
+                  tooltip: open ? 'Up to $above' : 'Up',
+                  onPressed: open ? ctrl.upOrHome : null,
                 ),
                 gap,
-                // Only a search through subfolders can be stopped. A listing
-                // cannot, so while one is running this asks once more.
-                at.scanning
+                at.scanning || at.loading
                     ? ExplorerChromeButton(
                         icon: FluentIcons.dismiss_20_regular,
-                        tooltip: 'Stop searching $title',
-                        onPressed: ctrl.cancelSearch,
+                        tooltip: at.scanning
+                            ? 'Stop searching $title'
+                            : 'Stop loading $title',
+                        onPressed: () => ctrl
+                          ..cancelSearch()
+                          ..stop(),
                       )
                     : ExplorerChromeButton(
                         icon: FluentIcons.arrow_clockwise_20_regular,

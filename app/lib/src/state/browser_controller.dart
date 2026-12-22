@@ -1,9 +1,10 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show Timer, unawaited;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:airclone_rc/airclone_rc.dart';
+import '../rclone/models/job.dart';
 import '../rclone/models/remote.dart';
 import '../ui/column_header.dart' show SortKey, compareRcloneFiles;
 import '../ui/file_icon.dart' show isGalleryMedia;
@@ -11,6 +12,7 @@ import '../ui/pane_drag.dart' show joinPath;
 import 'console/console_controller.dart';
 import 'engine_controller.dart';
 import 'folder_preview.dart';
+import 'jobs_controller.dart';
 import 'listing_error.dart';
 import 'pane_search.dart';
 import 'tree_state.dart';
@@ -20,7 +22,11 @@ import 'view_memory.dart';
 export 'pane_search.dart';
 export 'tree_state.dart';
 
+part 'pane_history.dart';
 part 'pane_tabs.dart';
+
+/// Finishing transfers re-list a folder at most this often.
+const Duration kJobRefreshGap = Duration(seconds: 1);
 
 /// How a pane renders its directory: classic detail list, icon/thumbnail grid,
 /// a date-grouped media gallery (images + video only), or an expandable tree
@@ -150,6 +156,9 @@ class BrowserState {
   /// True when [entries] are from an earlier listing because the last refresh
   /// failed. They still work, but they may be out of date.
   bool get isStale => error != null && entries.isNotEmpty;
+
+  /// Whether any listing on screen is still on its way; see [PaneHistory.stop].
+  bool get isListing => loading || tree.loading.isNotEmpty;
 
   /// The names in [path]; see [knownNamesIn].
   Iterable<String>? get knownNames => knownNamesIn(path);
@@ -283,8 +292,15 @@ class BrowserState {
 class _Session {
   _Session([BrowserState? initial]) : state = initial ?? const BrowserState();
   BrowserState state;
-  List<String> history = [''];
+  List<PanePlace> history = [PanePlace.home()];
   int idx = 0;
+
+  /// Go to [to] as the next step, forgetting the steps that were ahead.
+  void addStep(PanePlace to) {
+    history = [...history.sublist(0, idx + 1), to];
+    idx = history.length - 1;
+  }
+
   PaneKind kind = PaneKind.browser;
   String consoleId = '';
 
@@ -307,7 +323,24 @@ class _Session {
   void dropLoads() {
     loadShown = loadGen;
     moves++;
+    jobAgain = false;
   }
+
+  /// Forget everything that describes the remote being left. Tree keys are
+  /// paths on ONE remote, and forgetting their generations strands any listing
+  /// still in flight for it.
+  void leaveRemote() {
+    treeGen.clear();
+    dropLoads();
+    cancelScan();
+    dropSearchCache();
+  }
+
+  /// Runs for [kJobRefreshGap] after a listing made because a job finished.
+  Timer? jobTimer;
+
+  /// More jobs finished meanwhile: list once more when [jobTimer] is done.
+  bool jobAgain = false;
 
   /// How often [dropLoads] ran, so slow work can tell whether the tab is still
   /// where it was when the work began.
@@ -369,6 +402,12 @@ class BrowserController extends Notifier<BrowserState> {
         if (client != null) _retryUnfinished();
       },
     );
+    ref.onDispose(() {
+      for (final ses in _sessions) {
+        ses.jobTimer?.cancel();
+        ses.jobTimer = null;
+      }
+    });
     return _emit();
   }
 
@@ -519,6 +558,8 @@ class BrowserController extends Notifier<BrowserState> {
   /// running command.
   void _release(_Session closing) {
     closing.cancelScan();
+    closing.jobTimer?.cancel();
+    closing.jobTimer = null;
     if (closing.kind == PaneKind.console && closing.consoleId.isNotEmpty) {
       final p = consoleControllerProvider(closing.consoleId);
       ref.read(p.notifier).stop();
@@ -538,15 +579,10 @@ class BrowserController extends Notifier<BrowserState> {
 
   // ── navigation ─────────────────────────────────────────────────────────────
   void clear() {
-    _s.history = [''];
-    _s.idx = 0;
-    // A fresh BrowserState carries an empty tree; forgetting the generation
-    // map as well strands any listing still in flight for the old remote.
-    _s.treeGen.clear();
     _s
-      ..dropLoads()
-      ..cancelScan()
-      ..dropSearchCache();
+      ..history = [PanePlace.home()]
+      ..idx = 0
+      ..leaveRemote();
     _set(BrowserState(viewMode: state.viewMode, gridSize: state.gridSize));
   }
 
@@ -555,14 +591,18 @@ class BrowserController extends Notifier<BrowserState> {
   /// by then another tab may be the active one.
   Future<void> open(Remote remote, {String path = ''}) async {
     final at = _cleanPath(path);
-    _s.history = ['', if (at.isNotEmpty) at];
+    _s.history = [
+      PanePlace(remote, ''),
+      if (at.isNotEmpty) PanePlace(remote, at),
+    ];
     _s.idx = _s.history.length - 1;
-    // Tree keys are paths on ONE remote — they mean nothing on another.
-    _s.treeGen.clear();
-    _s
-      ..dropLoads()
-      ..cancelScan()
-      ..dropSearchCache();
+    await _openAt(remote, at);
+  }
+
+  /// Show [at] on [remote], which is another remote than the one shown now or
+  /// starts afresh. The history is the caller's.
+  Future<void> _openAt(Remote remote, String at) async {
+    _s.leaveRemote();
     // Restore how this remote was last viewed; otherwise keep the pane's
     // current view preference (list/grid + density + sort) across remotes.
     final saved = ref.read(viewMemoryProvider)[remote.name];
@@ -650,17 +690,9 @@ class BrowserController extends Notifier<BrowserState> {
       .where((s) => s.isNotEmpty)
       .join('/');
 
-  Future<void> back() async {
-    if (!canBack) return;
-    _s.idx--;
-    await _navigate(_s.history[_s.idx], record: false);
-  }
+  Future<void> back() => goToPlace(_s.idx - 1);
 
-  Future<void> forward() async {
-    if (!canForward) return;
-    _s.idx++;
-    await _navigate(_s.history[_s.idx], record: false);
-  }
+  Future<void> forward() => goToPlace(_s.idx + 1);
 
   /// Go to [folder] and select [name] there. Returns its row among the visible
   /// entries, or -1 when it was not selected: it is not there, or the user has
@@ -688,11 +720,17 @@ class BrowserController extends Notifier<BrowserState> {
     // A tab on Home has no folders to go to (its remote was closed meanwhile).
     if (state.remote == null) return;
     if (record && path != state.path) {
-      if (_s.history.length > _s.idx + 1) {
-        _s.history = _s.history.sublist(0, _s.idx + 1);
-      }
-      _s.history = [..._s.history, path];
-      _s.idx = _s.history.length - 1;
+      // Going up lands on the folder that was left.
+      final below = path.isEmpty ? '' : '$path/';
+      _s.addStep(
+        PanePlace(
+          state.remote,
+          path,
+          focused: state.path.startsWith(below)
+              ? state.path.substring(below.length).split('/').first
+              : null,
+        ),
+      );
     }
     // Clear the OLD folder's entries as we start loading the new path, so the
     // pane shows a loading spinner (initialLoad = loading && no entries) instead
@@ -729,9 +767,14 @@ class BrowserController extends Notifier<BrowserState> {
   ///
   /// [tab] (a [currentTab] taken earlier) re-lists that tab instead of the
   /// active one; nothing happens when it has been closed.
+  ///
+  /// The window calls this without [tab] each time a transfer finishes. Those
+  /// calls are held to one listing per [kJobRefreshGap], or many small files
+  /// would list the folder many times a second.
   Future<void> refresh({Object? tab}) async {
     final ses = tab is _Session ? tab : _s;
     if (!_isOpen(ses) || ses.state.remote == null) return;
+    if (tab == null && _jobsFinished()) return _refreshForJobs(ses);
     // Whatever made the pane re-list (an operation, a pull, F5) may have
     // changed the tree a scan describes. Showing results: scan again.
     ses.dropSearchCache();
@@ -768,6 +811,37 @@ class BrowserController extends Notifier<BrowserState> {
       }
     }
     await _load(ses);
+  }
+
+  /// The successful jobs the last [_jobsFinished] saw. A job succeeds once.
+  Set<int> _doneJobs = const {};
+
+  /// Whether a job has succeeded since this was last asked.
+  bool _jobsFinished() {
+    // Reading it would start its polling.
+    if (!ref.exists(jobsControllerProvider)) return false;
+    final before = _doneJobs;
+    _doneJobs = {
+      for (final j in ref.read(jobsControllerProvider))
+        if (j.status == JobStatus.success) j.id,
+    };
+    return !before.containsAll(_doneJobs);
+  }
+
+  /// List [ses] now and, if more jobs finish within [kJobRefreshGap], once more
+  /// after it. So the last job of a burst is always followed by a listing.
+  Future<void> _refreshForJobs(_Session ses) async {
+    if (ses.jobTimer != null) {
+      ses.jobAgain = true;
+      return;
+    }
+    ses.jobTimer = Timer(kJobRefreshGap, () {
+      ses.jobTimer = null;
+      if (!ses.jobAgain) return;
+      ses.jobAgain = false;
+      if (_isOpen(ses)) unawaited(_refreshForJobs(ses));
+    });
+    await refresh(tab: ses);
   }
 
   /// Re-list the [folders] an operation touched. The flat views hold one

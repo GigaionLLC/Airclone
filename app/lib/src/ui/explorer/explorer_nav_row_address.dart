@@ -126,9 +126,7 @@ class _ExplorerAddressBarState extends ConsumerState<ExplorerAddressBar> {
     }
     _leave();
     final ctrl = ref.read(provider.notifier);
-    unawaited(
-      same ? ctrl.refresh() : ctrl.goExactly(ref.read(provider), remote, path),
-    );
+    unawaited(same ? ctrl.refresh() : ctrl.goTo(remote, path));
   }
 
   KeyEventResult _key(FocusNode _, KeyEvent e) {

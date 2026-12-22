@@ -126,7 +126,6 @@ Future<_Rig> _pump(
   Brightness brightness = Brightness.light,
   Remote? open = _work,
   String path = '',
-  ExplorerHistory Function(BrowserController)? historyOf,
 }) async {
   SharedPreferences.setMockInitialValues({});
   t.view
@@ -159,7 +158,6 @@ Future<_Rig> _pump(
             body: Align(
               alignment: Alignment.topLeft,
               child: ExplorerNavRow(
-                historyOf: historyOf,
                 onFocusFiles: ({required first}) => rig.focused.add(first),
               ),
             ),
@@ -223,11 +221,11 @@ void main() {
   testWidgets('going to a folder keeps its name as it is', (t) async {
     final r = await _pump(t, path: 'A/deep');
     for (final path in ['A/B ', 'B ', r'x\y/B ', 'A/deep/ C', 'plain/one']) {
-      await r.pane.goExactly(r.state, _work, path);
+      await r.pane.goTo(_work, path);
       expect(r.state.path, path);
       expect(r.client.asked.last, 'work:|$path');
     }
-    await r.pane.goExactly(r.state, _box, 'B ');
+    await r.pane.goTo(_box, 'B ');
     expect((r.state.remote, r.state.path), (_box, 'B '));
     expect(r.client.asked.last, 'box:|B ');
   });
@@ -239,54 +237,79 @@ void main() {
       await t.pumpAndSettle();
     }
 
-    await tap('Up');
     await tap('Back');
+    await tap('Forward');
     expect(r.client.asked, isEmpty, reason: 'nowhere to go yet');
     await r.pane.navigateTo('Photos/2024');
     await t.pumpAndSettle();
     await tap('Up to Photos');
     expect(r.state.path, 'Photos');
-    await tap('Back');
+    await tap('Back to 2024');
     expect(r.state.path, 'Photos/2024');
-    await tap('Forward');
+    await tap('Forward to Photos');
     expect(r.state.path, 'Photos');
     r.client.asked.clear();
     await tap('Refresh Photos');
     expect(r.client.asked, ['work:|Photos']);
+
+    // Above the top of a remote is This PC, from where Back returns.
+    await tap('Up to work');
+    await tap('Up to This PC');
+    expect(r.state.remote, isNull);
+    await tap('Up');
+    await tap('Back to work');
+    expect((r.state.remote, r.state.path), (_work, ''));
   });
 
-  testWidgets('right-click on back lists the history it is given', (t) async {
-    final went = <int>[];
-    final r = await _pump(
-      t,
-      path: 'Photos',
-      historyOf: (_) => ExplorerHistory(
-        back: const ['Older', ''],
-        forward: const [],
-        go: went.add,
-      ),
-    );
-    await t.tap(
-      find.byTooltip('Back to Older'),
-      buttons: kSecondaryMouseButton,
-    );
+  testWidgets('a slow folder can be stopped and asked again', (t) async {
+    final r = await _pump(t);
+    r.client.hold['Slow'] = Completer();
+    unawaited(r.pane.navigateTo('Slow'));
+    await t.pump();
+    await t.tap(find.byTooltip('Stop loading Slow'));
+    await t.pump();
+    expect(r.state.error, kListingStopped);
+    r.client.hold.remove('Slow')!.complete();
     await t.pumpAndSettle();
-    await t.tap(find.widgetWithText(PopupMenuItem<int>, 'work'));
+    expect(r.state.entries, isEmpty);
+    await t.tap(find.byTooltip('Refresh Slow'));
     await t.pumpAndSettle();
-    expect(went, [-2]);
-    expect(r.state.path, 'Photos');
+    expect((r.state.error, r.state.entries.length), (null, 4));
   });
 
-  testWidgets('crumbs go to their folder, and Home closes the remote', (
-    t,
-  ) async {
+  testWidgets('right-click on back and forward lists the history', (t) async {
+    final r = await _pump(t, path: 'Photos');
+    r.pane.goHome();
+    await r.pane.goTo(_box, 'A');
+    await t.pumpAndSettle();
+    r.client.asked.clear();
+    Future<void> pick(String tooltip, String label) async {
+      await t.tap(find.byTooltip(tooltip), buttons: kSecondaryMouseButton);
+      await t.pumpAndSettle();
+      await t.tap(find.widgetWithText(PopupMenuItem<PanePlace>, label));
+      await t.pumpAndSettle();
+    }
+
+    await pick('Back to This PC', 'work');
+    expect((r.state.remote, r.state.path), (_work, ''));
+    expect(r.client.asked, ['work:|'], reason: 'one listing for the jump');
+    await pick('Forward to Photos', 'This PC');
+    expect(r.state.remote, isNull);
+    await pick('Forward to A', 'A');
+    expect((r.state.remote, r.state.path), (_box, 'A'));
+  });
+
+  testWidgets('crumbs go to their folder, and This PC is a step', (t) async {
     final r = await _pump(t, path: 'Photos/2024/May');
     await t.tap(find.byTooltip('work:Photos'));
     await t.pumpAndSettle();
     expect(r.state.path, 'Photos');
-    await t.tap(find.byTooltip('Home'));
+    await t.tap(find.byTooltip('This PC'));
     await t.pumpAndSettle();
     expect(r.state.remote, isNull);
+    await r.pane.back();
+    expect(r.state.path, 'Photos');
+    await t.pumpAndSettle();
   });
 
   testWidgets('a folder menu asks only when opened, and only when needed', (
@@ -332,7 +355,7 @@ void main() {
     expect(find.textContaining('secret'), findsNothing);
   });
 
-  testWidgets('the menu on Home lists the places', (t) async {
+  testWidgets('the menu on This PC lists the places', (t) async {
     final r = await _pump(t);
     await r.openMenu('All places');
     for (final name in ['Pictures', 'Disk (C:)', 'work']) {
@@ -407,7 +430,7 @@ void main() {
     await t.enterText(_search, 'pho');
     r.c.read(activePaneProvider.notifier).state = 1;
     await t.pumpAndSettle();
-    expect(find.byTooltip('Refresh Home'), findsOneWidget);
+    expect(find.byTooltip('Refresh This PC'), findsOneWidget);
     expect(t.widget<TextField>(_search).controller!.text, '');
     r.c.read(activePaneProvider.notifier).state = 0;
     await t.pumpAndSettle();

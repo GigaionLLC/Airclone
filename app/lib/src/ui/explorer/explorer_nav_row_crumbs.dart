@@ -48,7 +48,7 @@ List<Remote> explorerPlaces(WidgetRef ref) => [
     if (!r.isLocal) r,
 ];
 
-/// Home > remote > folder > folder, with a menu of subfolders on each chevron.
+/// This PC > remote > folder > folder, with a menu of subfolders on each chevron.
 class ExplorerCrumbs extends ConsumerWidget {
   const ExplorerCrumbs({
     super.key,
@@ -74,10 +74,10 @@ class ExplorerCrumbs extends ConsumerWidget {
         kExplorerHome,
         if (remote != null) ...[remote.name, ...names],
       ];
-      // Crumb 0 is Home, 1 the remote, 2 the first folder.
+      // Crumb 0 is This PC, 1 the remote, 2 the first folder.
       String pathOf(int i) => explorerPathAt(names, i - 2);
       void go(int i) {
-        if (i == 0) return ctrl.clear();
+        if (i == 0) return ctrl.goHome();
         unawaited(ctrl.goToSegment(i - 2));
       }
 
@@ -176,7 +176,7 @@ class _Chevron extends ConsumerStatefulWidget {
   final int pane;
   final String title;
 
-  /// Null for Home, whose menu lists the places.
+  /// Null for This PC, whose menu lists the places.
   final Remote? remote;
   final String path;
 
@@ -236,7 +236,7 @@ class _ChevronState extends ConsumerState<_Chevron> {
     setState(() => _open = false);
     // Shortcuts work while a menu is open, so the tab may be another by now.
     if (to == null || !identical(ctrl.currentTab, tab)) return;
-    await ctrl.goExactly(ref.read(provider), to.$1, to.$2);
+    await ctrl.goTo(to.$1, to.$2);
   }
 
   @override

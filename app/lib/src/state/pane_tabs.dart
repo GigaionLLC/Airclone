@@ -33,7 +33,10 @@ extension type PaneTab._(_Session _ses) {
             ascending: saved?.ascending ?? like.ascending,
           ),
         )
-        ..history = ['', if (at.isNotEmpty) at]
+        ..history = [
+          PanePlace(remote, ''),
+          if (at.isNotEmpty) PanePlace(remote, at),
+        ]
         ..idx = at.isEmpty ? 0 : 1
         ..waiting = true,
     );
