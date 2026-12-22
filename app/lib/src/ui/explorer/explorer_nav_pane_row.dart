@@ -17,8 +17,8 @@ Duration explorerHoverTime(BuildContext context) =>
     motionDuration(context, const Duration(milliseconds: 83));
 
 /// Whether focus is arriving by Tab, so a focus ring should show at once.
-bool explorerTabbing() => HardwareKeyboard.instance.logicalKeysPressed.contains(
-  LogicalKeyboardKey.tab,
+bool explorerTabbing() => HardwareKeyboard.instance.logicalKeysPressed.any(
+  {LogicalKeyboardKey.tab, LogicalKeyboardKey.f6}.contains,
 );
 
 /// One row of the navigation pane, whatever it stands for.

@@ -353,7 +353,8 @@ class ExplorerViews extends Notifier<Map<String, ExplorerPref>> {
 
 /// [files] in the order this layout shows them: folders first, then by [key] or
 /// by type, and names the way people count. Entries without a date go last
-/// whichever way it runs.
+/// whichever way it runs. By size, folders go by name: what a disk says of the
+/// size of a folder is not of what is in it, and is not shown.
 List<RcloneFile> explorerOrder(
   List<RcloneFile> files, {
   required SortKey key,
@@ -379,7 +380,7 @@ List<RcloneFile> explorerOrder(
       if (byType != null) {
         by = order(a.type!.compareTo(b.type!));
       } else if (key == SortKey.size) {
-        by = order(a.file.size.compareTo(b.file.size));
+        if (!a.file.isDir) by = order(a.file.size.compareTo(b.file.size));
       } else if (key == SortKey.modified) {
         final (x, y) = (a.file.modTime, b.file.modTime);
         if ((x == null) != (y == null)) return x == null ? 1 : -1;

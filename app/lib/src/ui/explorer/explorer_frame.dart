@@ -15,6 +15,7 @@ import 'explorer_menu_commands.dart';
 import 'explorer_nav_pane_place.dart';
 import 'explorer_nav_row.dart';
 import 'explorer_nav_row_button.dart';
+import 'explorer_regions.dart';
 import 'explorer_status_bar.dart';
 import 'explorer_style.dart';
 import 'explorer_tabs.dart';
@@ -52,7 +53,7 @@ class ExplorerFrame extends ConsumerWidget {
               color: s.chrome,
               child: Row(
                 children: [
-                  Expanded(child: address),
+                  Expanded(child: ExplorerRegion(child: address)),
                   const ExplorerTabsButton(),
                   SizedBox(
                     width: max(
@@ -60,23 +61,27 @@ class ExplorerFrame extends ConsumerWidget {
                       // The address goes first until it has room for a folder.
                       min(box.maxWidth * .36, box.maxWidth - 440),
                     ),
-                    child: const ExplorerCommandBar(dense: true),
+                    child: const ExplorerRegion(
+                      child: ExplorerCommandBar(dense: true),
+                    ),
                   ),
                 ],
               ),
             ),
           )
         else ...[
-          ExplorerTabStrip(
-            onMenu: (id, at) =>
-                showExplorerTabMenu(context, ref, tabId: id, at: at),
+          ExplorerRegion(
+            child: ExplorerTabStrip(
+              onMenu: (id, at) =>
+                  showExplorerTabMenu(context, ref, tabId: id, at: at),
+            ),
           ),
-          address,
-          const ExplorerCommandBar(),
+          ExplorerRegion(child: address),
+          const ExplorerRegion(child: ExplorerCommandBar()),
         ],
         Divider(height: 1, thickness: 1, color: s.c.border),
         Expanded(child: child),
-        if (!short) const ExplorerWindowStatus(),
+        if (!short) const ExplorerRegion(child: ExplorerWindowStatus()),
       ],
     );
   }

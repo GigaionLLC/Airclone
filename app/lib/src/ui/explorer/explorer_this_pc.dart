@@ -8,9 +8,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/browser_controller.dart';
 import '../../state/engine_controller.dart';
+import '../../state/explorer_view.dart';
 import '../../state/remotes_provider.dart';
 import '../add_remote_dialog.dart';
 import '../theme/tokens.dart';
+import '../touch.dart' show textEditingHasFocus;
 import 'explorer_form.dart';
 import 'explorer_nav_pane_place.dart';
 import 'explorer_nav_pane_row.dart';
@@ -33,9 +35,28 @@ final explorerPcFoldedProvider = StateProvider<Set<ExplorerPcGroup>>(
 
 /// The tile selected on This PC in a pane, for the details pane, the status bar
 /// and the commands.
-final explorerPcSelectedProvider = StateProvider.family<ExplorerPlace?, int>(
-  (_, _) => null,
-);
+///
+/// Each tab has its own: a new one starts without, and Back finds the place that
+/// was opened from it.
+final explorerPcSelectedProvider =
+    NotifierProvider.family<ExplorerPcSelected, ExplorerPlace?, int>(
+      ExplorerPcSelected.new,
+    );
+
+class ExplorerPcSelected extends FamilyNotifier<ExplorerPlace?, int> {
+  final _byTab = Expando<ExplorerPlace>();
+  late Object _tab;
+
+  @override
+  ExplorerPlace? build(int arg) {
+    final pane = paneProvider(arg);
+    final ctrl = ref.watch(pane.notifier);
+    _tab = ref.watch(pane.select((_) => ctrl.currentTab));
+    return _byTab[_tab];
+  }
+
+  void select(ExplorerPlace? place) => state = _byTab[_tab] = place;
+}
 
 /// The same while it means something: the pane is on This PC, and the place is
 /// still there.
@@ -120,7 +141,23 @@ class _ExplorerThisPcState extends ConsumerState<ExplorerThisPc> {
   ExplorerPlace? get _selected =>
       ref.read(explorerPcSelectedProvider(widget.pane));
   set _selected(ExplorerPlace? place) =>
-      ref.read(explorerPcSelectedProvider(widget.pane).notifier).state = place;
+      ref.read(explorerPcSelectedProvider(widget.pane).notifier).select(place);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _takeFocus();
+    });
+  }
+
+  /// For the active pane, unless a text box or a dialog is in use.
+  void _takeFocus() {
+    if (ref.read(activePaneProvider) != widget.pane || textEditingHasFocus()) {
+      return;
+    }
+    if (ModalRoute.of(context)?.isCurrent ?? true) _focus.requestFocus();
+  }
 
   @override
   void dispose() {
@@ -265,6 +302,11 @@ class _ExplorerThisPcState extends ConsumerState<ExplorerThisPc> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(explorerFileAskProvider(widget.pane), (_, ask) {
+      if (ask != null && ask.$1 != ExplorerFileAsk.rename) {
+        _focus.requestFocus();
+      }
+    });
     final pins = ref.watch(explorerPinsProvider);
     final drives = ref.watch(explorerDrivesProvider);
     final remotes = ref.watch(explorerRemotesProvider);

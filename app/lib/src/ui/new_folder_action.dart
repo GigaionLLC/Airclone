@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/browser_controller.dart';
 import '../state/file_ops.dart';
+import '../state/folder_outcome.dart';
 import 'file_op_dialogs.dart';
 import 'op_failure.dart';
 
@@ -26,10 +27,17 @@ Future<void> createFolderIn(
     taken: state.entries.map((e) => e.name).toSet(),
   );
   if (name == null || !context.mounted) return;
-  await runOrReport(
+  final made = await runOrReport(
     context,
     "Couldn't create $name",
     () => ops.newFolder(remote, state.path, name),
   );
+  if (made && context.mounted) {
+    ref.read(folderOutcomeProvider.notifier).state = FolderOutcome(
+      remote.fs,
+      state.path,
+      {name},
+    );
+  }
   await ctrl.refresh(tab: tab);
 }

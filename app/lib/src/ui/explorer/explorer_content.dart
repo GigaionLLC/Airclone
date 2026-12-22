@@ -20,6 +20,7 @@ import 'explorer_menu_commands.dart';
 import 'explorer_nav_pane_place.dart';
 import 'explorer_pane_caption.dart';
 import 'explorer_place_drop.dart';
+import 'explorer_regions.dart';
 import 'explorer_session.dart';
 import 'explorer_style.dart';
 import 'explorer_this_pc.dart';
@@ -232,9 +233,7 @@ class _Pane extends ConsumerWidget {
     return Listener(
       behavior: HitTestBehavior.translucent,
       onPointerDown: (_) => activate(),
-      child: Focus(
-        canRequestFocus: false,
-        skipTraversal: true,
+      child: ExplorerRegion(
         onFocusChange: (has) => has ? activate() : null,
         child: _AtLeast(
           // The titles and a row, also between a low window and the transfers.

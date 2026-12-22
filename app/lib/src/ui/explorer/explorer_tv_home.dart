@@ -75,7 +75,7 @@ class _ExplorerTvHomeState extends ConsumerState<ExplorerTvHome> {
       ref.read(paneProvider(widget.pane).notifier).goTo(p.remote, p.path);
 
   void _focused(ExplorerPlace p, {required bool top}) {
-    ref.read(explorerPcSelectedProvider(widget.pane).notifier).state = p;
+    ref.read(explorerPcSelectedProvider(widget.pane).notifier).select(p);
     // The first row brings its heading along.
     if (top) {
       WidgetsBinding.instance.addPostFrameCallback((_) {

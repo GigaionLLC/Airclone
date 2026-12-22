@@ -11,6 +11,7 @@ import 'explorer_content.dart';
 import 'explorer_details_pane.dart';
 import 'explorer_frame.dart';
 import 'explorer_nav_pane.dart';
+import 'explorer_regions.dart';
 import 'explorer_session.dart';
 
 /// The full window: tabs, address and commands over the whole width; below them
@@ -49,13 +50,16 @@ class ExplorerWideShell extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (nav)
-            ExplorerNavPane(
-              onMenu: menus.place,
-              onDrop: menus.drop,
-              room: window - detailsWidth - files,
+            ExplorerRegion(
+              child: ExplorerNavPane(
+                onMenu: menus.place,
+                onDrop: menus.drop,
+                room: window - detailsWidth - files,
+              ),
             ),
           Expanded(child: content),
-          if (details) ExplorerDetailsPane(width: detailsWidth),
+          if (details)
+            ExplorerRegion(child: ExplorerDetailsPane(width: detailsWidth)),
         ],
       ),
     );

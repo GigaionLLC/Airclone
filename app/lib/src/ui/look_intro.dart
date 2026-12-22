@@ -234,39 +234,6 @@ class _LookIntroPageState extends ConsumerState<LookIntroPage> {
     }
   }
 
-  // -- Focus --------------------------------------------------------------
-
-  FocusScopeNode? _scope;
-
-  @override
-  void initState() {
-    super.initState();
-    FocusManager.instance.addListener(_keepFocus);
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _scope = FocusScope.of(context);
-  }
-
-  @override
-  void dispose() {
-    FocusManager.instance.removeListener(_keepFocus);
-    super.dispose();
-  }
-
-  /// The app goes on starting behind the page, and what appears there may ask
-  /// for the focus: the field for the config's password, or the window of a
-  /// layout being tried on. It gets it when this page is closed.
-  void _keepFocus() {
-    final scope = _scope;
-    final focus = FocusManager.instance.primaryFocus;
-    if (!mounted || scope == null || scope.hasFocus) return;
-    if (focus == null || focus == FocusManager.instance.rootScope) return;
-    if (ModalRoute.of(context)?.isCurrent ?? false) scope.requestFocus();
-  }
-
   // -- Building -----------------------------------------------------------
 
   @override

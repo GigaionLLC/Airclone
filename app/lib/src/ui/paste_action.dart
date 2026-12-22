@@ -12,6 +12,7 @@ import '../state/browser_controller.dart';
 import '../state/clipboard_controller.dart';
 import '../state/engine_controller.dart';
 import '../state/file_ops.dart';
+import '../state/folder_outcome.dart';
 import '../state/name_conflict.dart';
 import '../state/transfer_service.dart';
 import 'commands/window_scope.dart';
@@ -152,6 +153,7 @@ Future<bool> transferSourcesInto(
     final svc = w.ref.read(transferServiceProvider);
     final move = type == JobType.move;
     var ran = false;
+    final sent = <String>{};
     var alreadyThere = false;
     var insideItself = false;
     for (final s in sources) {
@@ -189,10 +191,18 @@ Future<bool> transferSourcesInto(
         );
         // The next source may have a file of the same name.
         dest.taken.add(step.dst);
+        sent.add(step.dst);
         ran = true;
       }
     }
     if (!w.context.mounted) return ran;
+    if (ran) {
+      w.ref.read(folderOutcomeProvider.notifier).state = FolderOutcome(
+        destRemote.fs,
+        destPath,
+        sent,
+      );
+    }
     if (insideItself) {
       _say(w.context, 'A folder cannot be put inside itself.');
     } else if (alreadyThere && !ran) {

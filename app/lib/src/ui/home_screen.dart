@@ -38,6 +38,7 @@ import 'commands/side_panes.dart';
 import 'external_backup_dialogs.dart';
 import 'file_op_dialogs.dart';
 import 'inspector_panel.dart';
+import 'keys_on_top.dart';
 import 'mobile_home.dart';
 import 'mount_panel.dart';
 import 'op_failure.dart';
@@ -556,8 +557,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    BrowserController activePane() =>
-        ref.read(paneProvider(ref.read(activePaneProvider)).notifier);
     // When a transfer job finishes, re-list both panes so a just-copied/uploaded
     // file shows up without a manual refresh. (Transfers are async rclone jobs
     // that complete a moment after the drop.)
@@ -592,6 +591,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ref.watch(lookPreviewProvider)?.layout ??
         ref.watch(chosenLayoutProvider);
     _follow(layout);
+    return KeysOnTop(child: _shell(context, layout));
+  }
+
+  Widget _shell(BuildContext context, AppLayout layout) {
+    BrowserController activePane() =>
+        ref.read(paneProvider(ref.read(activePaneProvider)).notifier);
     if (layout == AppLayout.explorer) {
       // It arranges itself for every size and device, and has keys of its own:
       // Backspace, for one, goes back there.

@@ -85,6 +85,7 @@ final _explorerGroups = <(String, List<_Line>)>[
       _key('Ctrl+Shift+Tab', 'Previous tab'),
       _key('Ctrl+1 to 8', 'Go to a tab'),
       _key('Ctrl+9', 'Go to the last tab'),
+      _key('F6', 'Next part of the window'),
       _of(AppCommands.details),
       _of(AppCommands.properties),
     ],

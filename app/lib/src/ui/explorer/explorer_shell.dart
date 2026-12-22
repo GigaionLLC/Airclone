@@ -5,7 +5,9 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/browser_controller.dart' show activePaneProvider;
 import '../../state/device_form.dart';
+import '../../state/explorer_view.dart';
 import '../../state/window_tabs.dart';
 import '../commands/app_commands.dart';
 import '../commands/side_panes.dart';
@@ -16,6 +18,7 @@ import 'explorer_form.dart';
 import 'explorer_medium_shell.dart';
 import 'explorer_menu_commands.dart';
 import 'explorer_nav_pane.dart';
+import 'explorer_regions.dart';
 import 'explorer_style.dart';
 import 'explorer_tv_shell.dart';
 import 'explorer_wide_shell.dart';
@@ -36,6 +39,9 @@ class ExplorerShell extends ConsumerStatefulWidget {
 
 class _ExplorerShellState extends ConsumerState<ExplorerShell> {
   final _content = GlobalKey(debugLabel: 'Explorer content');
+
+  /// A scope, so that keys still arrive after whatever had the focus is gone.
+  final _window = FocusScopeNode(debugLabel: 'Explorer window');
   final _tracker = RendererBinding.instance.mouseTracker;
 
   /// The mice there are, by device. The tracker does not tell them from a pen
@@ -62,15 +68,33 @@ class _ExplorerShellState extends ConsumerState<ExplorerShell> {
   @override
   void initState() {
     super.initState();
+    _window.addListener(_focusMoved);
     _tracker.addListener(_trackerChanged);
     GestureBinding.instance.pointerRouter.addGlobalRoute(_pointer);
   }
 
   @override
   void dispose() {
+    _window.dispose();
     _tracker.removeListener(_trackerChanged);
     GestureBinding.instance.pointerRouter.removeGlobalRoute(_pointer);
     super.dispose();
+  }
+
+  /// Nothing in the window has the focus: it was closed, or was behind a dialog
+  /// that is gone. The files take it. A television looks after its own.
+  void _focusMoved() {
+    if (!_window.hasPrimaryFocus) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_window.hasPrimaryFocus) return;
+      if (_fit?.form == ExplorerForm.tv) return;
+      askExplorerFiles(
+        ref,
+        ref.read(activePaneProvider),
+        ExplorerFileAsk.focus,
+      );
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   bool get _mouse => _early || _mice.isNotEmpty;
@@ -139,6 +163,13 @@ class _ExplorerShellState extends ConsumerState<ExplorerShell> {
   KeyEventResult _key(KeyEvent e) {
     if (e is! KeyDownEvent) return KeyEventResult.ignored;
     final keys = HardwareKeyboard.instance;
+    if (e.logicalKey == LogicalKeyboardKey.f6 &&
+        !keys.isControlPressed &&
+        !keys.isAltPressed &&
+        !keys.isMetaPressed) {
+      ExplorerRegion.go(_window, back: keys.isShiftPressed);
+      return KeyEventResult.handled;
+    }
     if (keys.isControlPressed && !keys.isAltPressed && !keys.isMetaPressed) {
       final win = ref.read(windowTabsProvider.notifier);
       if (e.logicalKey == LogicalKeyboardKey.tab) {
@@ -195,10 +226,8 @@ class _ExplorerShellState extends ConsumerState<ExplorerShell> {
     return ExplorerFormScope(
       fit: fit,
       child: ExplorerBack(
-        // A scope, so that keys still arrive after whatever had the focus is
-        // gone.
         child: FocusScope(
-          debugLabel: 'Explorer window',
+          node: _window,
           autofocus: true,
           onKeyEvent: (_, e) => _key(e),
           child: Listener(

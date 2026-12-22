@@ -626,8 +626,6 @@ void main() {
       await t.pumpAndSettle();
       expect(a.state.path, '');
       expect(a.focused, 'Photos', reason: 'where the user came from');
-      expect(a.picked, isEmpty);
-      await a.key(LogicalKeyboardKey.space);
       expect(a.picked, {'Photos'});
       await a.key(LogicalKeyboardKey.enter);
       await t.pumpAndSettle();

@@ -124,9 +124,20 @@ class _PasswordGate extends ConsumerStatefulWidget {
 
 class _PasswordGateState extends ConsumerState<_PasswordGate> {
   final _c = TextEditingController();
+  final _focus = FocusNode(debugLabel: 'config password');
+
+  @override
+  void initState() {
+    super.initState();
+    // Autofocus gives way to a window that has the focus already.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focus.requestFocus();
+    });
+  }
 
   @override
   void dispose() {
+    _focus.dispose();
     _c.dispose();
     super.dispose();
   }
@@ -174,8 +185,8 @@ class _PasswordGateState extends ConsumerState<_PasswordGate> {
               const SizedBox(height: Space.x5),
               TextField(
                 controller: _c,
+                focusNode: _focus,
                 obscureText: true,
-                autofocus: true,
                 decoration: InputDecoration(
                   isDense: true,
                   hintText: 'Config password',

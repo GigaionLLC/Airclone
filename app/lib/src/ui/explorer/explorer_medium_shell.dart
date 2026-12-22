@@ -6,6 +6,7 @@ import 'explorer_content.dart';
 import 'explorer_form.dart';
 import 'explorer_frame.dart';
 import 'explorer_nav_pane.dart';
+import 'explorer_regions.dart';
 import 'explorer_side_overlay.dart';
 import 'explorer_wide_shell.dart';
 
@@ -29,12 +30,14 @@ class ExplorerMediumShell extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (docked)
-              ExplorerNavPane(
-                onMenu: menus.place,
-                onDrop: menus.drop,
-                room:
-                    MediaQuery.sizeOf(context).width -
-                    ExplorerWideShell.leastSplit,
+              ExplorerRegion(
+                child: ExplorerNavPane(
+                  onMenu: menus.place,
+                  onDrop: menus.drop,
+                  room:
+                      MediaQuery.sizeOf(context).width -
+                      ExplorerWideShell.leastSplit,
+                ),
               ),
             Expanded(child: content),
           ],

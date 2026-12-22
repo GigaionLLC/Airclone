@@ -1186,9 +1186,12 @@ abstract final class AppCommands {
     icon: (_) => Icons.add,
     keys: const [SingleActivator(LogicalKeyboardKey.keyT, control: true)],
     whileTyping: true,
-    run: (s) => s.tabs.enabled
-        ? s.ref.read(windowTabsProvider.notifier).openNew()
-        : s.controller.newTab(),
+    run: (s) {
+      if (!s.tabs.enabled) return s.controller.newTab();
+      s.ref.read(windowTabsProvider.notifier).openNew();
+      // It has no split, and the keyboard is on what is in it.
+      askExplorerFiles(s.ref, 0, ExplorerFileAsk.focus);
+    },
   );
 
   static final duplicateTab = AppCommand(
@@ -1305,11 +1308,22 @@ KeyEventResult runCommandKey(
       if (!k.accepts(event, HardwareKeyboard.instance)) continue;
       final s = scope();
       if (!c.applies(s)) continue;
+      if (c == AppCommands.paste) _sayWhyNotPasted(s);
       c.call(s);
       return KeyEventResult.handled;
     }
   }
   return KeyEventResult.ignored;
+}
+
+/// A menu shows why it cannot paste. The keys have to say it, unless there is
+/// nothing to paste at all.
+void _sayWhyNotPasted(CommandScope s) {
+  final why = AppCommands.paste.blocked(s);
+  if (why == null || s.ref.read(clipboardControllerProvider).isEmpty) return;
+  ScaffoldMessenger.maybeOf(s.context)
+    ?..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text('$why.')));
 }
 
 // -- What the rules above are made of -----------------------------------------

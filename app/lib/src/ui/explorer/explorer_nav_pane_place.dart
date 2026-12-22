@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../rclone/models/remote.dart';
 import '../../state/bookmarks_controller.dart';
 import '../../state/browser_controller.dart';
+import '../../state/explorer_view.dart';
 import '../../state/local_locations.dart';
 import '../../state/remotes_provider.dart';
 import '../../state/window_tabs.dart';
@@ -146,9 +147,13 @@ void explorerOpen(WidgetRef ref, ExplorerPlace? place) {
 }
 
 /// Opens [place] (This PC when it is null) in a new tab of the window.
-void explorerOpenInTab(WidgetRef ref, ExplorerPlace? place) => ref
-    .read(windowTabsProvider.notifier)
-    .openNew(remote: place?.remote, path: place?.path ?? '');
+void explorerOpenInTab(WidgetRef ref, ExplorerPlace? place) {
+  ref
+      .read(windowTabsProvider.notifier)
+      .openNew(remote: place?.remote, path: place?.path ?? '');
+  // A new tab has no split, and the keyboard is on what is in it.
+  askExplorerFiles(ref, 0, ExplorerFileAsk.focus);
+}
 
 /// Whether dropping [files] on [to] would do anything: not onto the folder they
 /// are in, and not a folder into itself.

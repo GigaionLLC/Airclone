@@ -13,6 +13,7 @@ import '../../state/clipboard_controller.dart';
 import '../../state/download_settings.dart';
 import '../../state/engine_controller.dart';
 import '../../state/file_ops.dart';
+import '../../state/folder_outcome.dart';
 import '../../state/host_platform.dart';
 import '../../state/name_conflict.dart';
 import '../../state/os_integration.dart';
@@ -166,11 +167,15 @@ Future<void> deleteGroups(
   // with it, or another tab may be in front.
   final ctrl = ref.read(paneProvider(index).notifier);
   final tab = ctrl.currentTab;
+  final outcome = ref.read(folderOutcomeProvider.notifier);
   final result = await confirmAndDelete(context, ref, remote, [
     for (final g in groups)
       for (final f in g.files) (parentPath: g.parentPath, file: f),
   ], listing: listing);
   if (!result.ran) return;
+  for (final g in groups) {
+    outcome.state = FolderOutcome.deleted(remote.fs, g.parentPath);
+  }
   await ctrl.reloadFolders(groups.map((g) => g.parentPath), tab: tab);
 }
 

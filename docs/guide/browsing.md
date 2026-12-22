@@ -597,6 +597,10 @@ What works differently from the Airclone layout:
   an empty spot draws a box.
 - `Backspace` goes **back**; `Alt+↑` goes up. The mouse's back and forward buttons work.
 - `Ctrl+Tab` and `Ctrl+1` to `Ctrl+9` switch tabs. `F4` edits the address and `F3` searches.
+- `F6` goes to the next part of the window (tabs, address, commands, navigation pane, files, status bar)
+  and `Shift+F6` to the one before.
+- What you paste, drop or make is selected when it arrives. After a delete the next item is selected, and
+  after going back or up the folder you came from.
 - `F2` edits the name in place.
 - There are three more ways to look at files: `List`, `Tiles` and sorting by `Type`. The view is
   remembered per remote, separately from the Airclone layout's.

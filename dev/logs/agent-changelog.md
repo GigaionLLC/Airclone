@@ -13,6 +13,18 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22] - Keyboard, focus and selection in the Explorer layout, and no keys behind a dialog
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/keys_on_top.dart`, `app/lib/src/ui/explorer/explorer_regions.dart`, `app/lib/src/state/folder_outcome.dart` (new);
+`app/lib/src/ui/{home_screen,look_intro,engine_gate,paste_action,new_folder_action,shortcuts_dialog}.dart`, `app/lib/src/ui/commands/`,
+`app/lib/src/ui/explorer/`, `app/lib/src/state/explorer_view.dart`, `app/test/explorer_keyboard_test.dart` (new)
+**Database/API Changes:** None
+**Summary:** In every layout, nothing on the home screen can have the keyboard while a dialog or page is on top of it, also after the layout was
+switched from inside that dialog. In the Explorer layout a new tab has the keyboard and a selection of its own on This PC, F6 goes round the
+window, what was pasted, dropped or made is selected instead of the originals, and so is the next item after a delete and the folder left after
+Back or Up. Sorted by size, folders go by name.
+
 ## [2026-12-22] - The Explorer layout with large text, and while it is resized
 
 **Agent:** Claude Code (Claude Opus 5.6)

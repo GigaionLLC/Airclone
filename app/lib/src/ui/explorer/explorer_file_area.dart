@@ -18,6 +18,7 @@ import '../../state/engine_controller.dart';
 import '../../state/entry_selection.dart';
 import '../../state/explorer_view.dart';
 import '../../state/file_ops.dart';
+import '../../state/folder_outcome.dart';
 import '../../state/list_navigation.dart';
 import '../../state/remote_features.dart';
 import '../../state/thumbnail_prefs.dart';
@@ -214,6 +215,12 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
   final _renames = <String, String>{};
   (_Place, String)? _renamed;
 
+  /// Names that were put here and are to be selected as they come in.
+  Set<String> _added = const {};
+
+  /// Files were deleted, so the next one is to be selected.
+  bool _deleted = false;
+
   int get _pane => widget.pane;
 
   /// For everything that asks or transfers: this view goes away with its folder,
@@ -321,6 +328,8 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
     _wasOn = _ctrl.place.focused;
     if (_offsets.length > 200) _offsets.clear();
     _anchor = _focus = null;
+    _added = const {};
+    _deleted = false;
     _press = null;
     _hover = null;
     _renaming = null;
@@ -359,7 +368,9 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
     if (moved.focus != _focus && moved.focus != null) {
       _ring = true;
       _afterFrame(_revealFocused);
+      if (_deleted) _selectSoon({moved.focus!});
     }
+    _deleted = false;
     _anchor = moved.anchor;
     _focus = moved.focus;
     if (_box != null) _boxFrom = _boxFrom.retain(_ids);
@@ -373,6 +384,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
     if (_cameFrom case final folder? when _at.containsKey(folder)) {
       _focus ??= folder;
       _afterFrame(_revealFocused);
+      _selectSoon({folder});
     }
     _cameFrom = null;
     if (_at.containsKey(_wasOn)) _focus ??= _wasOn;
@@ -382,21 +394,90 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
       final name,
     ) when place == _place && _at.containsKey(name)) {
       _renamed = null;
-      // A finger would find itself picking files.
-      if (_fingers) return _afterFrame(() => _reveal(_at[name] ?? -1));
-      scheduleMicrotask(() {
-        // Not over something picked meanwhile.
-        if (!mounted || place != _place || _state.hasSelection) return;
-        if (!_flat || !_at.containsKey(name)) return;
-        _select(EntrySelection.only(name));
-        _revealFocused();
-      });
+      _selectSoon({name});
     }
+    _selectAdded();
+  }
+
+  /// Selects [ids] once the pane is done telling what changed, unless something
+  /// was picked meanwhile.
+  void _selectSoon(Set<String> ids) {
+    // A finger would find itself picking files.
+    if (_fingers) {
+      return _afterFrame(() => _reveal(_at[ids.firstOrNull] ?? -1));
+    }
+    final place = _place;
+    scheduleMicrotask(() {
+      if (!mounted || place != _place || _state.hasSelection) return;
+      final there = [
+        for (final id in _ids)
+          if (ids.contains(id)) id,
+      ];
+      if (!_flat || there.isEmpty) return;
+      _select(
+        EntrySelection(
+          selected: there,
+          anchor: there.first,
+          focus: there.first,
+        ),
+      );
+      _afterFrame(_revealFocused);
+    });
+  }
+
+  /// Something the user did is done, or on its way, in some folder.
+  void _outcome(FolderOutcome? o) {
+    if (o == null || _renaming != null) return;
+    if (_place != (_ctrl.currentTab, o.fs, o.path)) return;
+    if (o.added.isEmpty) {
+      _deleted = true;
+      return;
+    }
+    // Delete must not take the originals of a copy.
+    if (_state.hasSelection) _ctrl.clearSelection();
+    if (_state.viewMode == ViewMode.tree && o.added.length > 1) return;
+    _added = o.added;
+    _selectAdded();
+  }
+
+  /// Selects what has come in of [_added], next to what already had.
+  void _selectAdded() {
+    if (_added.isEmpty) return;
+    final place = _place;
+    scheduleMicrotask(() {
+      if (!mounted || place != _place || _renaming != null) return;
+      final there = [
+        for (var i = 0; i < _ids.length; i++)
+          if (_added.contains(_files[i].name)) _ids[i],
+      ];
+      if (there.isEmpty) return;
+      final added = _added;
+      if (_inTree) {
+        _added = const {};
+        return _ctrl.selectOnly(there.first);
+      }
+      if (_fingers || !_flat) {
+        _added = const {};
+        return _reveal(_at[there.first]!);
+      }
+      final first = !_state.hasSelection;
+      _select(
+        EntrySelection(
+          selected: there,
+          anchor: there.first,
+          focus: there.first,
+        ),
+      );
+      if (first) _afterFrame(_revealFocused);
+      _added = there.length < added.length ? added : const {};
+    });
   }
 
   /// Something else changed the selection: a menu, "Show in folder", a filter.
   void _selectionChanged(BrowserState? was, BrowserState now) {
     if (identical(was?.selected, now.selected) || now.selected.isEmpty) return;
+    // A listing only takes away. The user picked something else.
+    if (!(was?.selected.containsAll(now.selected) ?? false)) _added = const {};
     final focus = _at[_focus];
     if (focus != null && now.isSelected(_files[focus].name)) return;
     final first = _files.indexWhere((f) => now.isSelected(f.name));
@@ -517,6 +598,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
       for (final id in next.selected)
         if (_at[id] case final i?) _files[i].name,
     };
+    _added = const {};
     if (_at[toggled] case final i? when !next.contains(toggled!)) {
       names.remove(_files[i].name);
     }
@@ -1029,6 +1111,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
     if (key == LogicalKeyboardKey.escape) {
       _typing.reset();
       _press = null;
+      _added = const {};
       final search = _state.search;
       if (_box != null) {
         _endBox();
@@ -1945,6 +2028,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
   Widget build(BuildContext context) {
     ref.listen(paneProvider(_pane), _paneChanged);
     ref.listen(explorerFileAskProvider(_pane), (_, ask) => _asked(ask));
+    ref.listen(folderOutcomeProvider, (_, o) => _outcome(o));
     ref.listen(activePaneProvider, (_, active) {
       if (active == _pane && !_wasActive) _afterFrame(_takeFocus);
       _wasActive = active == _pane;
