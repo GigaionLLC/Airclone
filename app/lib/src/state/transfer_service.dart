@@ -332,6 +332,8 @@ class TransferService {
     Future<bool> Function() ignoresCase,
   ) async {
     final names = <String>{};
+    // No job yet: asking would only start the poller.
+    if (!_ref.exists(jobsControllerProvider)) return names;
     for (final job in _ref.read(jobsControllerProvider)) {
       final p = job.rcParams;
       if (!job.isActive || p == null) continue;
