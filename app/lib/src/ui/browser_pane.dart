@@ -1,10 +1,13 @@
 import 'browser_transfer_actions.dart';
 import 'network_stream_dialog.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../rclone/models/job.dart';
+
 import 'package:airclone_rc/airclone_rc.dart';
+
 import '../state/open_external.dart' show ExternalOpenMode;
 import '../state/advanced_mode.dart';
 import '../state/archive_command.dart';

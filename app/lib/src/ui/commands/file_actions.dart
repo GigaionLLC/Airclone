@@ -137,9 +137,8 @@ Future<bool> transferGroups(
     try {
       // listOrNull, not list: an answer with NO listing in it is not an empty
       // folder, and this set is what decides whether a file gets overwritten.
-      final entries = await RcApi(
-        client,
-      ).operations.listOrNull(destRemote.listFs, destPath, opt: Remote.listOpt);
+      final entries = await RcApi(client).operations
+          .listOrNull(destRemote.listFs, destPath, opt: Remote.listOpt);
       if (entries != null) read = {for (final f in entries) f.name};
     } catch (_) {
       // Fall through to the same fail-closed path as an empty answer.
@@ -266,7 +265,9 @@ Future<void> renameEntry(
   await runOrReport(
     context,
     "Couldn't rename ${f.name}",
-    () => ref.read(fileOpsProvider).rename(remote, loc.path, name),
+    () => ref
+        .read(fileOpsProvider)
+        .rename(remote, loc.path, name, isDir: f.isDir),
   );
   // Also after a failure: what was in the way may not be on screen yet.
   await ctrl.reloadFolders([loc.parentPath], tab: tab);

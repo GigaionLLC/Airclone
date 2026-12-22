@@ -34,6 +34,17 @@ order. No shell shows it yet, and the current toolbar and menus are as before.
 **Summary:** The desktop shell's regions moved out of `home_screen.dart` unchanged, one file each; `HomeScreen` now picks the shell
 from the saved layout, which is read before the first frame. The Explorer shell is a stand-in that shows the current one.
 Nobody who has not chosen a layout sees a difference.
+## [2026-12-22] - Renaming a folder works
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/file_ops.dart`, `app/lib/src/ui/{browser_pane,home_screen,quick_look}.dart`,
+`app/test/folder_rename_test.dart` (new), `docs/guide/browsing.md`, `wiki/core/{10,11}`, this changelog.
+**Database/API Changes:** None
+**Summary:** `FileOps.rename` moves folders with `sync/move` as a job, since `operations/movefile` takes files only. A change of
+case goes through a temporary name where the remote treats both as one, and is undone if the second step fails. A partial
+failure deletes nothing and names the folders that hold the files. Checked against rclone 1.75.1 on a Windows disk and crypt.
+
+---
 
 ## [2026-12-22] - Layout branches merged; no more ways to overwrite or delete the wrong file
 

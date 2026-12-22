@@ -465,6 +465,10 @@ remote's business.
 **Renaming** asks the remote first whether the new name is free, so it never replaces another file. If
 the name is taken, or the remote cannot be asked, nothing is renamed and a message says why.
 
+Renaming a **folder** is instant on most remotes. On those without folder renames, such as S3, every
+file in it is moved, which takes a while for a big one. If that stops half way, nothing is lost: the
+message names the folders the files are in now.
+
 Google Drive allows **two items with the same name** in one folder. Airclone cannot tell those apart:
 deleting one says that the other may be deleted instead, renaming one is refused, and
 `Find duplicates` leaves them out and says how many. Selecting one selects all of that name, and
