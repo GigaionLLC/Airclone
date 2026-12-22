@@ -560,8 +560,12 @@ void main() {
       for (final i in t.widget<DropdownButton<Look>>(picker).items!)
         (i.child as Text).data!,
     ];
-    const finished = ['macOS (Finder)', 'Linux (Nautilus)', 'Airclone'];
-    const experimental = 'Windows (Windows Explorer) - experimental';
+    const finished = [
+      'macOS Style (like Finder)',
+      'Linux Style (like Nautilus)',
+      'Airclone',
+    ];
+    const experimental = 'Windows Style (like Windows Explorer) - experimental';
 
     _test('one choice: the looks in their order, Windows with the switch', (
       t,
@@ -592,7 +596,7 @@ void main() {
         'show_experimental_layouts': true,
       });
       await shell.click(picker);
-      await shell.choose('Linux (Nautilus)');
+      await shell.choose('Linux Style (like Nautilus)');
       expect(shell.container.read(currentLookProvider), (
         layout: AppLayout.airclone,
         skin: Skin.gnome,
