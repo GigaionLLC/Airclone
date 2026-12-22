@@ -16,6 +16,7 @@ import 'package:airclone/src/ui/commands/command_menus.dart';
 import 'package:airclone/src/ui/commands/side_panes.dart';
 import 'package:airclone/src/ui/explorer/explorer_command_bar.dart';
 import 'package:airclone/src/ui/explorer/explorer_command_bar_button.dart';
+import 'package:airclone/src/ui/explorer/explorer_compact_home.dart';
 import 'package:airclone/src/ui/explorer/explorer_details_pane.dart';
 import 'package:airclone/src/ui/explorer/explorer_file_area.dart';
 import 'package:airclone/src/ui/explorer/explorer_form.dart';
@@ -35,6 +36,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'explorer_compact_walk.dart';
 import 'explorer_shot.dart';
 import 'shell_harness.dart';
 
@@ -129,6 +131,7 @@ Future<void> _walk(
         t,
         'sizes/${device.name}_${size.width.round()}x${size.height.round()}_'
         '${brightness.name}_${text.round()}00_$what',
+        whole: true,
       );
     }
   }
@@ -150,7 +153,13 @@ Future<void> _walk(
 
   shell.pane(0).selectOnly('Budget 2026.xlsx');
   await settle('selected');
-  await _expectCommands(t, size);
+  if (fit.form == ExplorerForm.compact) {
+    await walkExplorerCompact(t, shell, settle);
+    shell.pane(0).selectOnly('Budget 2026.xlsx');
+    await settle('selected again');
+  } else {
+    await _expectCommands(t, size);
+  }
 
   panes.show(SidePane.details, true);
   await settle('details');
@@ -195,7 +204,12 @@ Future<void> _walk(
 
   shell.pane(0).goHome();
   await settle('this pc');
-  expect(find.byType(ExplorerThisPc), findsOneWidget);
+  expect(
+    fit.form == ExplorerForm.compact && fit.touch
+        ? find.byType(ExplorerCompactHome)
+        : find.byType(ExplorerThisPc),
+    findsOneWidget,
+  );
   if (fit.touch && done) _expectTargets(t);
 }
 

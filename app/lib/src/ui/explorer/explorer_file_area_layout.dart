@@ -25,11 +25,13 @@ class ExplorerItemLayout {
         const Offset(detailsInset, 4),
       );
 
-  /// [denseRow] is how high a row of names is.
+  /// [denseRow] is how high a row of names is. With [fill] the columns share the
+  /// whole width, where the blank space beside them would be much of it.
   factory ExplorerItemLayout.of(
     ExplorerView view,
     Size pane, {
     double denseRow = 26,
+    bool fill = false,
   }) {
     // Column pitch, row pitch, and the gaps inside them.
     final (double w, double h, double gapW, double gapH) = switch (view) {
@@ -42,13 +44,14 @@ class ExplorerItemLayout {
     };
     const inset = 10.0;
     if (view != ExplorerView.list) {
+      final room = math.max(1.0, pane.width - 2 * inset);
       return ExplorerItemLayout._(
         FixedPitchGridDelegate(
-          columnPitch: w,
+          columnPitch: fill ? room / math.max(1, room ~/ w) : w,
           rowPitch: h,
           columnGap: gapW,
           rowGap: gapH,
-        ).geometryFor(math.max(1, pane.width - 2 * inset)),
+        ).geometryFor(room),
         const Offset(inset, inset),
       );
     }

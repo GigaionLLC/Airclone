@@ -43,13 +43,23 @@ Future<void> loadExplorerFonts() async {
 }
 
 /// Writes the first [RepaintBoundary] on screen (so wrap the whole app in one)
-/// to `build/explorer_shots/[name].png`.
-Future<void> explorerShot(WidgetTester t, String name) async {
+/// to `build/explorer_shots/[name].png`. With [whole] it is the window with
+/// everything over it, such as sheets and dialogs.
+Future<void> explorerShot(
+  WidgetTester t,
+  String name, {
+  bool whole = false,
+}) async {
+  final view = t.binding.renderViews.first;
   final boundary = t.renderObject<RenderRepaintBoundary>(
     find.byType(RepaintBoundary).first,
   );
   await t.runAsync(() async {
-    final image = await boundary.toImage();
+    final image = whole
+        ? await (view.debugLayer! as OffsetLayer).toImage(
+            Offset.zero & view.size,
+          )
+        : await boundary.toImage();
     final png = await image.toByteData(format: ui.ImageByteFormat.png);
     image.dispose();
     File('build/explorer_shots/$name.png')

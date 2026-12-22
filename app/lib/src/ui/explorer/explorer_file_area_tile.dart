@@ -7,6 +7,7 @@ import '../../state/file_type_label.dart';
 import '../format.dart';
 import '../theme/motion.dart';
 import '../theme/tokens.dart';
+import 'explorer_compact_row.dart';
 import 'explorer_file_area_details.dart';
 import 'explorer_style.dart';
 
@@ -34,6 +35,9 @@ class ExplorerFileItem extends StatelessWidget {
     this.leadingWidth = 0,
     this.expanded,
     this.onKeyboard = false,
+    this.compact = false,
+    this.ticked,
+    this.tapOpens = false,
     this.onSelect,
     this.onOpen,
   });
@@ -78,6 +82,15 @@ class ExplorerFileItem extends StatelessWidget {
   /// The keyboard is on it, whether or not the ring shows.
   final bool onKeyboard;
 
+  /// Details with everything under the name, for one narrow column.
+  final bool compact;
+
+  /// While fingers pick items: whether this one is. Null otherwise.
+  final bool? ticked;
+
+  /// One tap opens it, and a long one selects it.
+  final bool tapOpens;
+
   /// What a screen reader does with it. The mouse is the file area's.
   final VoidCallback? onSelect;
   final VoidCallback? onOpen;
@@ -93,7 +106,20 @@ class ExplorerFileItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = ExplorerStyle.of(context);
     final picture = faded ? Opacity(opacity: .5, child: art) : art;
-    final body = switch (view) {
+    final listed = compact && view == ExplorerView.details;
+    final item = switch (view) {
+      _ when listed => _box(
+        context,
+        s,
+        ExplorerCompactRow(
+          file: file,
+          name: name,
+          art: picture,
+          editor: editor,
+          faded: faded,
+        ),
+        padding: EdgeInsets.only(right: ticked == null ? 0 : 32),
+      ),
       ExplorerView.extraLarge ||
       ExplorerView.large ||
       ExplorerView.medium => _iconAbove(context, s, picture),
@@ -101,6 +127,22 @@ class ExplorerFileItem extends StatelessWidget {
       ExplorerView.small ||
       ExplorerView.list => _iconBeside(context, s, picture),
       _ => _row(context, s, picture),
+    };
+    final body = switch (ticked) {
+      final on? => Stack(
+        fit: StackFit.expand,
+        children: [
+          item,
+          Align(
+            alignment: listed ? Alignment.centerRight : Alignment.topRight,
+            child: Padding(
+              padding: const EdgeInsets.all(Space.x1),
+              child: ExplorerCompactTick(on: on),
+            ),
+          ),
+        ],
+      ),
+      null => item,
     };
     final type = fileTypeLabel(file);
     return Semantics(
@@ -112,12 +154,20 @@ class ExplorerFileItem extends StatelessWidget {
       // Only two of the views have the type in words.
       value: columns.isEmpty && view != ExplorerView.tiles ? type : null,
       // As with the mouse: the first press selects and the next one opens.
-      onTapHint: selected ? 'open' : 'select',
+      onTapHint: tapOpens
+          ? 'open'
+          : ticked != null
+          ? 'select or not'
+          : selected
+          ? 'open'
+          : 'select',
       onTap: editor != null
           ? null
-          : selected
+          : tapOpens || selected && ticked == null
           ? onOpen
           : onSelect,
+      onLongPressHint: tapOpens ? 'select' : null,
+      onLongPress: tapOpens ? onSelect : null,
       customSemanticsActions: editor != null || onOpen == null
           ? null
           : {const CustomSemanticsAction(label: 'Open'): onOpen!},
@@ -125,7 +175,7 @@ class ExplorerFileItem extends StatelessWidget {
         style: TextStyle(fontSize: _font, letterSpacing: 0, color: s.c.text),
         // Cells have fixed heights, so names there stay at their designed size.
         // The rows of Details grow with the text.
-        child: columns.isEmpty
+        child: columns.isEmpty && !listed
             ? MediaQuery.withNoTextScaling(child: body)
             : body,
       ),

@@ -41,6 +41,9 @@ import '../reveal_row.dart';
 import '../theme/tokens.dart';
 import '../thumbnail_image.dart';
 import '../touch.dart';
+import 'explorer_compact_row.dart';
+import 'explorer_compact_search.dart';
+import 'explorer_compact_sheet.dart';
 import 'explorer_file_area_details.dart';
 import 'explorer_file_area_drag.dart';
 import 'explorer_file_area_failed.dart';
@@ -135,6 +138,7 @@ class _Press {
 class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
   final _node = FocusNode(debugLabel: 'explorer files');
   final _areaKey = GlobalKey();
+  final _body = GlobalKey();
   final _scroll = _Scroll();
 
   /// Details scrolls sideways when its columns do not fit: the rows and the
@@ -209,6 +213,13 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
   ExplorerViews get _views => ref.read(explorerViewProvider.notifier);
   ExplorerView get _view => _views.viewOf(_state);
   bool get _details => _view == ExplorerView.details;
+
+  /// One narrow column: Details has two lines instead of columns.
+  bool get _compact =>
+      ExplorerFormScope.read(context).form == ExplorerForm.compact;
+
+  /// And used with fingers: a tap opens, a long one selects.
+  bool get _fingers => _compact && ExplorerFormScope.read(context).touch;
 
   /// The view with items this class lays out itself is on screen.
   bool get _flat => _view.isFlat && !_state.search.inSubfolders;
@@ -360,6 +371,8 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
       final name,
     ) when place == _place && _at.containsKey(name)) {
       _renamed = null;
+      // A finger would find itself picking files.
+      if (_fingers) return _afterFrame(() => _reveal(_at[name] ?? -1));
       scheduleMicrotask(() {
         // Not over something picked meanwhile.
         if (!mounted || place != _place || _state.hasSelection) return;
@@ -516,7 +529,10 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
   /// From a point in the view to the same point in the scrolled area.
   Offset get _shifted => _layout?.sideways ?? false
       ? Offset(_offset, 0)
-      : Offset(_details && _across.hasClients ? _across.offset : 0, _offset);
+      : Offset(
+          _details && !_compact && _across.hasClients ? _across.offset : 0,
+          _offset,
+        );
 
   void _revealFocused() => _reveal(_at[_focus] ?? -1);
 
@@ -696,6 +712,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
         id: id,
         touch: true,
         onUp: () {
+          if (_compact) return _tapped(id);
           if (id == null) return _select(_selection.clear());
           if (_isDoubleClick(id, e)) return _open(id);
           _select(EntrySelection.only(id));
@@ -747,6 +764,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
     final onItem =
         wasSelected ||
         !_details ||
+        _compact ||
         content.dx <
             explorerNameEnd(
               context,
@@ -874,15 +892,37 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
     previewEntry(w.context, _state, loc, ref: w.ref, index: _pane);
   }
 
+  /// The menu of an entry that is not selected.
+  void _itemMenu(EntryLoc item, Offset at) => _fingers
+      ? showExplorerCompactItemMenu(context, ref, pane: _pane, item: item)
+      : widget.onItemMenu(item, at);
+
   void _openMenu(String? id, Offset global) {
     if (_state.remote == null) return;
     if (id == null) return widget.onFolderMenu(global);
     if (_at[id] case final i?) widget.onItemMenu(_locOf(i), global);
   }
 
+  /// A finger in one narrow column: opens the item, or while some are picked
+  /// picks it as well. Beside the items it does nothing, for that is where one
+  /// misses.
+  void _tapped(String? id) {
+    if (id == null) return;
+    _state.hasSelection ? _pickToo(id) : _open(id);
+  }
+
+  void _pickToo(String id) =>
+      _select(_selection.click(_ids, id, toggle: true), toggled: id);
+
   void _touchMenu(LongPressStartDetails d) {
     _press = null;
     final i = _itemAt(d.localPosition);
+    if (_compact) {
+      if (i == null) return;
+      HapticFeedback.selectionClick();
+      if (!_state.isSelected(_files[i].name)) _pickToo(_ids[i]);
+      return;
+    }
     if (i != null) _select(_selection.forMenu(_ids[i]));
     _openMenu(i == null ? null : _ids[i], d.globalPosition);
   }
@@ -1158,7 +1198,8 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
       );
       return;
     }
-    if (!_flat) {
+    // In a dialog the on-screen keyboard cannot cover the name.
+    if (!_flat || _fingers) {
       renameSelection(w.context, w.ref, _pane);
       return;
     }
@@ -1318,7 +1359,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
     final away = wouldHydrateOnRead(remote, joinPath(s.path, f.name), entry: f);
     Widget art = icon;
     // Below this a picture is a smudge.
-    if (size >= 48 && _thumbsOn(s)) {
+    if (size >= 40 && _thumbsOn(s)) {
       final request = buildThumbRequest(
         s,
         ref.read(engineControllerProvider).client,
@@ -1380,10 +1421,21 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
     final f = _files[i];
     final id = _ids[i];
     final renaming = _renaming == id;
+    final compact = _compact;
+    final picking = _fingers && s.hasSelection;
     final Widget item = ExplorerFileItem(
       file: f,
       view: view,
-      art: _art(s, f, ExplorerFileItem.artSize(view)),
+      compact: compact,
+      ticked: picking ? s.isSelected(f.name) : null,
+      tapOpens: _fingers && !picking,
+      art: _art(
+        s,
+        f,
+        compact && view == ExplorerView.details
+            ? ExplorerCompactRow.artSize
+            : ExplorerFileItem.artSize(view),
+      ),
       name: _renames[f.name] ?? f.name,
       columns: columns,
       selected: s.isSelected(f.name),
@@ -1395,7 +1447,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
       onKeyboard: _node.hasFocus && _focus == id,
       onSelect: () {
         _node.requestFocus();
-        _select(EntrySelection.only(id));
+        _fingers ? _pickToo(id) : _select(EntrySelection.only(id));
       },
       onOpen: () => _open(id),
       editor: !renaming
@@ -1424,7 +1476,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
 
   Widget _items(BrowserState s, ExplorerView view) {
     final layout = _layout!;
-    final columns = view == ExplorerView.details
+    final columns = view == ExplorerView.details && !_compact
         ? _columns
         : const <ExplorerColumn, double>{};
     final clip = ref.watch(clipboardControllerProvider);
@@ -1439,6 +1491,10 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
       key: ValueKey((_place, layout.axis)),
       controller: _scroll,
       scrollDirection: layout.axis,
+      // Few files can be pulled down too.
+      physics: _fingers && !layout.sideways
+          ? const AlwaysScrollableScrollPhysics()
+          : null,
       slivers: [
         SliverPadding(
           // Blank space at the end leaves room for a click on "nothing".
@@ -1463,7 +1519,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
         ),
       ],
     );
-    if (view == ExplorerView.details) {
+    if (columns.isNotEmpty) {
       list = SingleChildScrollView(
         controller: _across,
         scrollDirection: Axis.horizontal,
@@ -1510,13 +1566,16 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
       .read(explorerColumnsProvider(_pane))
       .fit(ExplorerColumns.roomIn(_width));
 
-  double get _rowHeight => math.max(
-    ExplorerSizing.of(context).row,
-    32 * math.max(1, MediaQuery.textScalerOf(context).scale(12) / 12),
-  );
+  double get _rowHeight => _compact
+      ? ExplorerCompactRow.heightOf(context)
+      : math.max(
+          ExplorerSizing.of(context).row,
+          32 * math.max(1, MediaQuery.textScalerOf(context).scale(12) / 12),
+        );
 
-  double get _rowsWidth =>
-      ref.read(explorerColumnsProvider(_pane)).rowsWidth(_width);
+  double get _rowsWidth => _compact && !_inTree
+      ? _width
+      : ref.read(explorerColumnsProvider(_pane)).rowsWidth(_width);
 
   /// One row, blank edges included. On a very wide screen it ends well before
   /// the pane does; what is left is blank space, to click or to draw a box from.
@@ -1573,8 +1632,15 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
 
   /// The flat views, with everything a mouse does in them.
   Widget _flatArea(BrowserState s, ExplorerView view) {
-    final message = _message(s, empty: _files.isEmpty);
+    var message = _message(s, empty: _files.isEmpty);
     final rows = message == null;
+    if (message != null && _fingers && !s.loading) {
+      // An empty folder can be pulled down too.
+      message = CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [SliverFillRemaining(child: message)],
+      );
+    }
     final area = Listener(
       behavior: HitTestBehavior.opaque,
       onPointerDown: _down,
@@ -1609,7 +1675,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
       },
       child: _scrollbars(
         rows: rows,
-        wide: rows && view == ExplorerView.details,
+        wide: rows && view == ExplorerView.details && !_compact,
         child: ExplorerFilesDraggable(
           canStart: () => _press?.drags ?? false,
           start: _startDrag,
@@ -1630,7 +1696,8 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
     notificationPredicate: (n) => wide && n.depth == 0,
     child: Scrollbar(
       controller: _scroll,
-      thumbVisibility: rows,
+      // Under a finger it shows itself while it moves.
+      thumbVisibility: rows && !_fingers,
       notificationPredicate: (n) => rows && n.depth == (wide ? 1 : 0),
       child: child,
     ),
@@ -1676,17 +1743,27 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
     );
   }
 
+  /// Under a finger, [files] are listed again when they are pulled down.
+  Widget _pulling(Widget files) => _fingers
+      ? RefreshIndicator(onRefresh: _ctrl.refresh, child: files)
+      : files;
+
   Widget _gallery(BrowserState s) => MediaGallery(
     entries: s.visibleEntries,
     state: s,
     remote: s.remote!,
     gridSize: s.gridSize,
     onOpen: _ctrl.enterDir,
-    onToggle: (f) =>
-        _toggle ? _ctrl.toggleSelect(f.name) : _ctrl.selectOnly(f.name),
+    onToggle: (f) => _toggle || _fingers && s.hasSelection
+        ? _ctrl.toggleSelect(f.name)
+        : _ctrl.selectOnly(f.name),
     onSwitchToList: () => _views.choose(_pane, ExplorerView.details),
     onPreview: (f) => _preview(_galleryLoc(s, f)),
     onContextMenu: (f, at) {
+      if (_fingers) {
+        if (!s.isSelected(f.name)) _ctrl.toggleSelect(f.name);
+        return;
+      }
       if (!s.isSelected(f.name)) _ctrl.selectOnly(f.name);
       widget.onItemMenu(_galleryLoc(s, f), at);
     },
@@ -1762,22 +1839,35 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
     );
   }
 
-  Widget _searchResults(BrowserState s) => PrimaryScrollController(
-    controller: _results,
-    automaticallyInheritForPlatforms: TargetPlatform.values.toSet(),
-    child: SearchResultsList(
-      state: s,
-      onOpen: _openHit,
-      onPreview: _openHit,
-      // A click selects, whatever was selected before.
-      onSelect: (h) => _ctrl.selectSearchHit(h.absPath),
-      onRestoreSelected: _ctrl.selectSearchHit,
-      onContextMenu: (h, at) {
-        _ctrl.selectSearchHit(h.absPath);
-        widget.onItemMenu(searchHitLoc(ref, _pane, h), at);
-      },
-    ),
-  );
+  Widget _searchResults(BrowserState s) =>
+      ExplorerFormScope.of(context).touch && s.search.hits.isNotEmpty
+      ? ExplorerCompactResults(
+          state: s,
+          controller: _results,
+          artOf: (h) => _art(
+            s.copyWith(path: h.parentPath),
+            h.entry,
+            ExplorerCompactRow.artSize,
+          ),
+          onOpen: _openHit,
+          onMenu: (h, at) => _itemMenu(searchHitLoc(ref, _pane, h), at),
+        )
+      : PrimaryScrollController(
+          controller: _results,
+          automaticallyInheritForPlatforms: TargetPlatform.values.toSet(),
+          child: SearchResultsList(
+            state: s,
+            onOpen: _openHit,
+            onPreview: _openHit,
+            // A click selects, whatever was selected before.
+            onSelect: (h) => _ctrl.selectSearchHit(h.absPath),
+            onRestoreSelected: _ctrl.selectSearchHit,
+            onContextMenu: (h, at) {
+              _ctrl.selectSearchHit(h.absPath);
+              _itemMenu(searchHitLoc(ref, _pane, h), at);
+            },
+          ),
+        );
 
   /// The column titles of Details, and of the tree with its [rows].
   Widget _header(BrowserState s, [List<TreeRow>? rows]) {
@@ -1827,6 +1917,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
       });
     });
     ref.watch(explorerViewProvider);
+    final compact = ExplorerFormScope.of(context).form == ExplorerForm.compact;
     final s = ref.watch(paneProvider(_pane));
     final style = ExplorerStyle.of(context);
     if (s.remote == null || s.activeIsConsole) {
@@ -1855,6 +1946,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
                     : ExplorerItemLayout.of(
                         view,
                         area.biggest,
+                        fill: _compact,
                         denseRow: ExplorerSizing.of(context).denseRow,
                       ),
               );
@@ -1906,8 +1998,11 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (inResults || s.search.open || s.filter.isNotEmpty)
-                      SearchStrip(index: _pane, state: s),
-                    if (view == ExplorerView.details && !inResults) _header(s),
+                      compact
+                          ? ExplorerCompactSearchStrip(pane: _pane, state: s)
+                          : SearchStrip(index: _pane, state: s),
+                    if (view == ExplorerView.details && !inResults && !compact)
+                      _header(s),
                     if (tree) _header(s, treeRows),
                     if (!inResults &&
                         s.hiddenUndecryptable > 0 &&
@@ -1925,7 +2020,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
                             '${s.path.isEmpty ? s.remote!.name : s.path.split('/').last}',
                         focusable: true,
                         focused: _node.hasPrimaryFocus && !_onItem(s),
-                        child: body,
+                        child: _pulling(KeyedSubtree(key: _body, child: body)),
                       ),
                     ),
                     if (!inResults && searching)
