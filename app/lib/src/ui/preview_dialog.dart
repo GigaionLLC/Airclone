@@ -3,12 +3,13 @@ import '../state/cloud_placeholder.dart';
 import '../state/host_platform.dart';
 import '../state/media_formats.dart';
 import 'dialog_body.dart';
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:http/http.dart' as http;
+
 import 'package:pdfrx/pdfrx.dart';
 
 import 'package:airclone_rc/airclone_rc.dart';
@@ -144,6 +145,12 @@ bool isImagePreview(RcloneFile file) => _kindFor(file) == _PreviewKind.image;
 /// image viewer; these are the same idea for the two media kinds.
 bool isAudioPreview(RcloneFile file) => _kindFor(file) == _PreviewKind.audio;
 bool isVideoPreview(RcloneFile file) => _kindFor(file) == _PreviewKind.video;
+
+/// Whether the preview of this file is a player that would start by itself. Not
+/// so for what the browser cannot play: the preview then says so instead.
+bool playsInPreview(RcloneFile file) =>
+    (isAudioPreview(file) || isVideoPreview(file)) &&
+    !(HostPlatform.isWeb && isUnplayableInBrowser(_extOf(file.name)));
 
 /// Whether there is anything to show of this file besides its name.
 bool canPreview(RcloneFile file) => _kindFor(file) != _PreviewKind.unsupported;
@@ -589,7 +596,7 @@ class _TextBody extends StatefulWidget {
 }
 
 class _TextBodyState extends State<_TextBody> {
-  final _client = http.Client();
+  final _gone = Completer<void>();
   late final Future<_TextResult> _future = _fetch();
 
   /// Shared by the code view's Scrollbar and its scroll view. A Scrollbar with
@@ -600,16 +607,16 @@ class _TextBodyState extends State<_TextBody> {
 
   @override
   void dispose() {
-    _client.close();
+    _gone.complete();
     if (widget.scroll == null) _ownScroll.dispose();
     super.dispose();
   }
 
   Future<_TextResult> _fetch() async {
     final (:bytes, cut: truncated) = await readObject(
-      _client,
       widget.ref0,
       limit: _maxTextBytes,
+      stop: _gone.future,
     );
     // Lenient decode so a stray non-UTF8 byte never throws.
     final text = const Utf8Decoder(allowMalformed: true).convert(bytes);

@@ -160,6 +160,7 @@ class _ExplorerShellState extends ConsumerState<ExplorerShell> {
               if (fit.form != ExplorerForm.wide) SidePane.details,
             },
             splits: fit.splits,
+            previews: fit.form == ExplorerForm.wide,
           );
     });
     return _fit = fit;
