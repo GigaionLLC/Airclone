@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../state/browser_controller.dart';
 import '../state/file_ops.dart';
 import 'dialog_body.dart';
-import 'format.dart';
+import 'size_total.dart';
 import 'theme/tokens.dart';
 
 // ── Compare / verify two locations ──────────────────────────────────────────
@@ -318,7 +318,7 @@ class _SizeDialog extends ConsumerStatefulWidget {
 }
 
 class _SizeDialogState extends ConsumerState<_SizeDialog> {
-  (int, int)? _size;
+  (int, int, {int sizeless})? _size;
   String? _error;
 
   @override
@@ -369,7 +369,8 @@ class _SizeDialogState extends ConsumerState<_SizeDialog> {
               )
             else ...[
               Text(
-                s.$2 < 0 ? 'Size unknown' : humanSize(s.$2),
+                SizeTotal.measured(s.$2, sizeless: s.sizeless).label ??
+                    'Size unknown',
                 style: TextStyle(
                   color: c.text,
                   fontSize: 22,

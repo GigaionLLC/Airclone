@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/thumbnail_reload.dart';
 import '../state/thumbnail_service.dart';
+import 'theme/motion.dart';
 import 'theme/tokens.dart';
 
 /// Lazy thumbnail tile: shows [placeholder] until bytes resolve, then fades
@@ -137,7 +138,7 @@ class _ThumbnailImageState extends ConsumerState<ThumbnailImage> {
     return Container(
       color: c.surfaceSunken,
       child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 180),
+        duration: motionDuration(context, const Duration(milliseconds: 180)),
         transitionBuilder: (w, anim) => FadeTransition(opacity: anim, child: w),
         child: child,
       ),

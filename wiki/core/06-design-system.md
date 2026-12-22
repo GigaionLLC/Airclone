@@ -187,7 +187,9 @@ See the [Components Index](../components/components-index.md) for the full catal
   confirm, never a bare swipe; honor OS dynamic-type. The file row misses this today at 36px — it is
   the first thing a touch-density pass has to satisfy.
 - **Motion & themes:** respect `prefers-reduced-motion` and `prefers-color-scheme` (with manual
-  override). All meaning survives in monochrome/high-contrast.
+  override). Every animation of the app's own takes its duration from `motionDuration`, and scrolls
+  with `glideTo` / `glideToPage`, in [motion.dart](../../app/lib/src/ui/theme/motion.dart); a test
+  fails on one that does not. Spinners keep turning. All meaning survives in monochrome/high-contrast.
 
 **There is exactly one shell breakpoint: 700px.** `MediaQuery.sizeOf(context).width < 700` — or
 `androidIsTelevision`, regardless of width — selects `MobileHomeScreen`; everything else gets the

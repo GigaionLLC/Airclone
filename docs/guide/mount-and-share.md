@@ -235,6 +235,9 @@ dismiss it, and counts as neither answer — the app stays open. If you confirm,
 first and stops the engine afterwards, so you are never left with a drive that looks alive but is
 backed by nothing.
 
+If transfers are running too, one question covers both. See
+[Closing the window](tray.md#closing-the-window).
+
 ## Why the in-app explorer is usually faster
 
 Airclone's own file list talks to the cloud service directly and asks only for what it is showing.

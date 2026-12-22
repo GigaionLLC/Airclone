@@ -144,6 +144,8 @@ bool FlutterWindow::OnCreate() {
         } else if (method == "trayHostAvailable") {
           // The notification area is always there on Windows.
           result->Success(flutter::EncodableValue(true));
+        } else if (method == "sessionEnding") {
+          result->Success(flutter::EncodableValue(session_ending_));
         } else if (method == "setInterceptClose") {
           // Nothing to do: WM_CLOSE already reaches Dart as an exit request.
           result->Success();
@@ -210,6 +212,14 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       message == WM_SIZE && wparam == SIZE_MINIMIZED && minimize_to_tray_;
   if (hide_on_minimize) {
     ::ShowWindow(hwnd, SW_HIDE);
+  }
+
+  // Remembered for Dart, whose question about running transfers must not hold
+  // this up. WM_ENDSESSION with FALSE means another app called it off.
+  if (message == WM_QUERYENDSESSION) {
+    session_ending_ = true;
+  } else if (message == WM_ENDSESSION && wparam == FALSE) {
+    session_ending_ = false;
   }
 
   // Give Flutter, including plugins, an opportunity to handle window messages.

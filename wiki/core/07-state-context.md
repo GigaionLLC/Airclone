@@ -418,7 +418,8 @@ tasks and the Wi-Fi/charging settings; a no-op elsewhere) and
    *start-time decision* on a persisted value must `await ensureLoaded()` first — this is exactly why
    `EngineController._platformSetup` awaits `settingsControllerProvider.notifier.ensureLoaded()`
    before reading `configPathOverride` (otherwise a cold boot spawns against the *default* config).
-   The same applies to `rememberConfigPasswordProvider` and `biometricUnlockOptInProvider`.
+   The same applies to `rememberConfigPasswordProvider`, `biometricUnlockOptInProvider` and
+   `closeToTrayProvider` (the first close after a launch).
 3. **`consoleControllerProvider` is a non-autoDispose family keyed by a monotonic id.** Dropping a
    console tab without `ref.read(p.notifier).stop()` + `ref.invalidate(p)` leaks the subscription and
    its scrollback for the app's lifetime and orphans a running command. `BrowserController.closeTab`

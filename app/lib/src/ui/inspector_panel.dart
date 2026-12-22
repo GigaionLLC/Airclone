@@ -17,6 +17,7 @@ import 'format.dart';
 import 'pane_drag.dart';
 import 'preview_dialog.dart';
 import 'public_link_dialog.dart';
+import 'size_total.dart';
 import 'theme/tokens.dart';
 import 'thumbnail_image.dart';
 import 'paste_action.dart';
@@ -439,10 +440,9 @@ class _InspectorPanelState extends ConsumerState<InspectorPanel> {
   // ── Multi-select ──────────────────────────────────────────────────────────
 
   Widget _multi(AircloneColors c, BrowserState state, List<RcloneFile> sel) {
-    var total = 0;
-    for (final f in sel) {
-      if (f.size >= 0) total += f.size;
-    }
+    final total = SizeTotal.ofFiles(sel);
+    final size = total.label;
+    final missing = size == null ? null : total.missing;
 
     if (_tab == 1) {
       return ListView(
@@ -450,7 +450,8 @@ class _InspectorPanelState extends ConsumerState<InspectorPanel> {
         children: [
           _card(c, [
             _row(c, 'Selected', '${sel.length} items'),
-            _row(c, 'Total', humanSize(total)),
+            _row(c, 'Total', size ?? 'Size unknown'),
+            if (missing != null) _row(c, 'Left out', missing),
           ]),
         ],
       );
@@ -470,9 +471,11 @@ class _InspectorPanelState extends ConsumerState<InspectorPanel> {
           ),
           const SizedBox(height: Space.x1),
           Text(
-            'Total ${humanSize(total)}',
+            size == null ? 'Total size unknown' : 'Total $size',
             style: TextStyle(color: c.textMuted, fontSize: 12),
           ),
+          if (missing != null)
+            Text(missing, style: TextStyle(color: c.textFaint, fontSize: 11)),
           const SizedBox(height: Space.x3),
           Align(
             alignment: Alignment.centerLeft,

@@ -213,7 +213,9 @@ and says so. Start from a smaller folder to search the rest.
 **On the desktop**, click a file to select it and click it again to deselect. Click more files to add
 them. `Ctrl+A` selects everything currently displayed and `Esc` clears the selection. The status bar
 shows the count and the total size, and the command row shows `N selected` with the actions that
-apply to it.
+apply to it. Folders have no size in a listing, and some online documents have none either, so a
+selection with any of those reads `at least 12 MB`, or shows no size when none is known. To measure
+a folder, use `Folder size`.
 
 **On touch**, long-press an item and choose `Select` at the top of the menu. The pane drops into
 selection mode: a plain tap now toggles items instead of opening them, and the pane header turns

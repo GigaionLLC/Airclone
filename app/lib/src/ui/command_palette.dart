@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'theme/motion.dart';
 import 'theme/tokens.dart';
 
 /// One entry in the command palette. [run] is invoked AFTER the palette closes,
@@ -89,7 +90,8 @@ class _CommandPaletteState extends State<_CommandPalette> {
         target = bottom - pos.viewportDimension;
       }
       if (target != null) {
-        _scroll.animateTo(
+        _scroll.glideTo(
+          context,
           target.clamp(0.0, pos.maxScrollExtent),
           duration: const Duration(milliseconds: 120),
           curve: Curves.easeOut,

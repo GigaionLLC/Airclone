@@ -63,6 +63,7 @@ import 'selection_actions.dart';
 import 'settings_screen.dart';
 import 'shortcuts_dialog.dart';
 import 'tasks_panel.dart';
+import 'size_total.dart';
 import 'theme/tokens.dart';
 import 'touch.dart';
 
@@ -239,6 +240,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ref.read(paneProvider(idx).notifier).selectOnly(entries[i].name);
     if (st.viewMode == ViewMode.list) {
       revealRow(
+        context,
         ref.read(paneScrollProvider(idx)),
         index: i,
         rowHeight: AircloneTheme.tokensOf(context).rowHeight,
@@ -1650,7 +1652,7 @@ class _StatusBar extends ConsumerWidget {
     final st = ref.watch(paneProvider(active));
     final remote = st.remote;
     final sel = st.selectedEntries;
-    final selBytes = sel.fold<int>(0, (s, e) => s + (e.size > 0 ? e.size : 0));
+    final selSize = SizeTotal.ofFiles(sel).label;
     final about = remote == null
         ? null
         : ref.watch(remoteAboutProvider(remote.fs)).valueOrNull;
@@ -1660,7 +1662,10 @@ class _StatusBar extends ConsumerWidget {
         st.search.inSubfolders
             ? '${st.search.hits.length} matches'
             : '${st.visibleEntries.length} items',
-      if (sel.isNotEmpty) '${sel.length} selected · ${humanSize(selBytes)}',
+      if (sel.isNotEmpty)
+        selSize == null
+            ? '${sel.length} selected'
+            : '${sel.length} selected · $selSize',
       if (about?.free != null && about?.total != null)
         '${humanSize(about!.free!)} free of ${humanSize(about.total!)}',
     ];

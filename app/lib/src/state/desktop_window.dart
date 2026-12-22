@@ -42,6 +42,12 @@ class DesktopWindow {
   static Future<bool> trayHostAvailable() async =>
       await _call<bool>('trayHostAvailable') ?? false;
 
+  /// True while the system is logging off, restarting or shutting down, or (on
+  /// Windows) an installer is closing apps. A quit that arrives then must not
+  /// wait on a question that can be skipped. Linux cannot tell, and reads false.
+  static Future<bool> sessionEnding() async =>
+      await _call<bool>('sessionEnding') ?? false;
+
   /// macOS: route the window's close button to [onCloseRequested] instead of
   /// closing (which there quits the app). Ignored elsewhere, where the close
   /// already arrives as an exit request Dart can answer.

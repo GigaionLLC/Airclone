@@ -1,9 +1,13 @@
 import 'package:flutter/widgets.dart';
 
+import 'theme/motion.dart';
+
 /// Scroll [controller]'s list just far enough to show row [index] of a list
 /// whose rows are all [rowHeight] tall. Does nothing when the row is already
 /// fully on screen, so a jump between visible rows never moves the list.
+/// [context] tells whether the device asks for reduced motion.
 void revealRow(
+  BuildContext context,
   ScrollController controller, {
   required int index,
   required double rowHeight,
@@ -22,7 +26,8 @@ void revealRow(
     if (pos.isScrollingNotifier.value) controller.jumpTo(pos.pixels);
     return;
   }
-  controller.animateTo(
+  controller.glideTo(
+    context,
     target.clamp(pos.minScrollExtent, pos.maxScrollExtent),
     duration: const Duration(milliseconds: 150),
     curve: Curves.easeOut,

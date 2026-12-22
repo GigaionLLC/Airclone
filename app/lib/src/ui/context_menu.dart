@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../state/android_native.dart';
 import '../state/host_platform.dart';
 import '../state/open_external.dart';
+import 'theme/motion.dart';
 import 'theme/tokens.dart';
 import '../state/build_flavor.dart';
 
@@ -297,6 +298,10 @@ Future<T?> _show<T>(
       position: globalPosition,
       colors: AircloneTheme.of(context),
       entries: entries,
+      transitionDuration: motionDuration(
+        context,
+        const Duration(milliseconds: 60),
+      ),
     ),
   );
 }
@@ -309,6 +314,7 @@ class _ContextMenuRoute<T> extends PopupRoute<T> {
     required this.position,
     required this.colors,
     required this.entries,
+    required this.transitionDuration,
   });
 
   final Offset position;
@@ -325,7 +331,7 @@ class _ContextMenuRoute<T> extends PopupRoute<T> {
   String get barrierLabel => 'Dismiss menu';
 
   @override
-  Duration get transitionDuration => const Duration(milliseconds: 60);
+  final Duration transitionDuration;
 
   @override
   Duration get reverseTransitionDuration => Duration.zero;

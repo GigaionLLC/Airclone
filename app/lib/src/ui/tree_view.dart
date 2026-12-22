@@ -114,6 +114,7 @@ class _TreeViewState extends ConsumerState<TreeView> {
 
   void _revealCursor() {
     revealRow(
+      context,
       widget.scrollController,
       index: _cursorIndex,
       rowHeight: AircloneTheme.tokensOf(context).rowHeight,

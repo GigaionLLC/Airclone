@@ -269,13 +269,14 @@ class FileOps {
   }
 
   /// File count + total byte size of [fs] (`operations/size`). [fs] is a full
-  /// `remote:path` filesystem spec; `bytes` may be negative when unknown.
-  Future<(int count, int bytes)> folderSize(String fs) async {
+  /// `remote:path` filesystem spec; `bytes` may be negative when unknown, and
+  /// leaves out the `sizeless` files, whose size the backend does not know.
+  Future<(int count, int bytes, {int sizeless})> folderSize(String fs) async {
     final client = _client;
-    if (client == null) return (0, 0);
+    if (client == null) return (0, 0, sizeless: 0);
     final res = await RcApi(client).operations.size(fs);
     int n(Object? v) => v is num ? v.toInt() : 0;
-    return (n(res['count']), n(res['bytes']));
+    return (n(res['count']), n(res['bytes']), sizeless: n(res['sizeless']));
   }
 
   /// Streams [url] straight into [r] at [folderPath] (`operations/copyurl`),

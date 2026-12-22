@@ -6,6 +6,7 @@ import '../state/cloud_placeholder.dart';
 import '../state/dedupe.dart';
 import 'dialog_body.dart';
 import 'format.dart';
+import 'size_total.dart';
 import 'theme/tokens.dart';
 
 /// Finds content-identical files (same size + hash) under [basePath] and lets
@@ -107,17 +108,19 @@ class _DedupeDialogState extends State<_DedupeDialog> {
         );
         if (g != _gen || !mounted) return;
         var count = 0;
-        var bytes = 0;
+        final sizes = <int>[];
         for (final f in probe) {
           if (f.isDir) continue;
           count++;
-          // f.size is an int on the model, so the old "is num" guard went
-          // with the Map it was guarding.
-          if (f.size > 0) bytes += f.size;
+          sizes.add(f.size);
         }
         if (g != _gen || !mounted) return;
         if (count > 0) {
-          final ok = await _confirmHydrate(count, bytes, wrapper: true);
+          final ok = await _confirmHydrate(
+            count,
+            SizeTotal.ofSizes(sizes),
+            wrapper: true,
+          );
           if (!ok || g != _gen || !mounted) {
             if (mounted && g == _gen) {
               setState(() {
@@ -137,7 +140,7 @@ class _DedupeDialogState extends State<_DedupeDialog> {
         });
         if (g != _gen || !mounted) return;
         var onlineCount = 0;
-        var onlineBytes = 0;
+        final onlineSizes = <int>[];
         // How many entries we could actually resolve to a filesystem path, and
         // the totals if we could not. A named local remote configured without a
         // root (`localdisk:`) has no root to join onto, so a RELATIVE browse
@@ -147,33 +150,33 @@ class _DedupeDialogState extends State<_DedupeDialog> {
         // typical Windows setup, so it is the case that matters most.
         var resolved = 0;
         var allCount = 0;
-        var allBytes = 0;
+        final allSizes = <int>[];
         for (final item in (probe['list'] as List? ?? const [])) {
           final m = (item as Map).cast<String, dynamic>();
           if ((m['IsDir'] ?? false) as bool) continue;
           final p = (m['Path'] ?? '') as String;
           final within = widget.basePath.isEmpty ? p : '${widget.basePath}/$p';
-          final s = m['Size'];
+          final entry = RcloneFile.fromJson(m);
           allCount++;
-          if (s is num && s > 0) allBytes += s.toInt();
+          allSizes.add(entry.size);
           if (localAbsolutePath(widget.remote, within) != null) resolved++;
           // The map came straight from operations/list, so on web it
           // already carries the host's answer; rebuilding the entry is how
           // that reaches the guard instead of being discarded here.
-          if (wouldHydrateOnRead(
-            widget.remote,
-            within,
-            entry: RcloneFile.fromJson(m),
-          )) {
+          if (wouldHydrateOnRead(widget.remote, within, entry: entry)) {
             onlineCount++;
-            if (s is num && s > 0) onlineBytes += s.toInt();
+            onlineSizes.add(entry.size);
           }
         }
         if (g != _gen || !mounted) return;
         if (resolved == 0 && allCount > 0) {
           // We proved nothing. Ask about the whole scan rather than report a
           // confident zero we never established.
-          final ok = await _confirmHydrate(allCount, allBytes, wrapper: true);
+          final ok = await _confirmHydrate(
+            allCount,
+            SizeTotal.ofSizes(allSizes),
+            wrapper: true,
+          );
           if (!ok || g != _gen || !mounted) {
             if (mounted && g == _gen) {
               setState(() {
@@ -184,7 +187,10 @@ class _DedupeDialogState extends State<_DedupeDialog> {
             return;
           }
         } else if (onlineCount > 0) {
-          final ok = await _confirmHydrate(onlineCount, onlineBytes);
+          final ok = await _confirmHydrate(
+            onlineCount,
+            SizeTotal.ofSizes(onlineSizes),
+          );
           if (!ok || g != _gen || !mounted) {
             if (mounted && g == _gen) {
               setState(() {
@@ -224,11 +230,14 @@ class _DedupeDialogState extends State<_DedupeDialog> {
   /// Consent gate shown when a scan would hydrate online-only cloud files.
   Future<bool> _confirmHydrate(
     int count,
-    int bytes, {
+    SizeTotal total, {
     bool wrapper = false,
   }) async {
     final c = AircloneTheme.of(context);
-    final n = count == 1 ? '1 file' : '$count files';
+    final size = total.label;
+    final n =
+        '${count == 1 ? '1 file' : '$count files'} in this folder'
+        '${size == null ? '' : ' ($size)'}';
     return await showDialog<bool>(
           context: context,
           builder: (_) => AlertDialog(
@@ -236,13 +245,13 @@ class _DedupeDialogState extends State<_DedupeDialog> {
             title: const Text('Download online-only files?'),
             content: Text(
               wrapper
-                  ? '$n in this folder (${humanSize(bytes)}) sit on local '
+                  ? '$n sit on local '
                         'storage through this remote. If that storage is a '
                         'sync folder (Proton Drive, OneDrive, iCloud), files '
                         'kept online-only will be DOWNLOADED in full. Which '
                         'ones cannot be told apart from here, so this counts '
                         'all of them. Continue?'
-                  : '$n in this folder (${humanSize(bytes)}) live only in the '
+                  : '$n live only in the '
                         'cloud. Comparing file contents to find duplicates '
                         'will DOWNLOAD them in full to this device. Continue?',
             ),
@@ -452,8 +461,10 @@ class _DedupeDialogState extends State<_DedupeDialog> {
               children: [
                 Expanded(
                   child: Text(
-                    '${g.files.length} copies · ${humanSize(g.size)} each · '
-                    '${humanSize(g.reclaimable)} reclaimable',
+                    g.size < 0
+                        ? '${g.files.length} copies · size unknown'
+                        : '${g.files.length} copies · ${humanSize(g.size)} each · '
+                              '${humanSize(g.reclaimable)} reclaimable',
                     style: TextStyle(color: c.textMuted, fontSize: 11),
                   ),
                 ),
@@ -536,7 +547,7 @@ class _DedupeDialogState extends State<_DedupeDialog> {
   Widget _footer(AircloneColors c) {
     final groups = _groups;
     final targets = groups == null ? const <DupFile>[] : _targets();
-    final reclaim = targets.fold<int>(0, (s, f) => s + f.size);
+    final reclaim = SizeTotal.ofSizes(targets.map((f) => f.size)).label;
     return Row(
       children: [
         if (_status != null)
@@ -549,7 +560,9 @@ class _DedupeDialogState extends State<_DedupeDialog> {
         else if (groups != null && groups.isNotEmpty)
           Expanded(
             child: Text(
-              '${targets.length} marked · ${humanSize(reclaim)} to free',
+              reclaim == null
+                  ? '${targets.length} marked'
+                  : '${targets.length} marked · $reclaim to free',
               style: TextStyle(color: c.textMuted, fontSize: 12),
             ),
           )
