@@ -222,3 +222,7 @@ final paneSplitOrientationProvider =
 /// state (default single-pane) — the desktop shell has its own dual-pane
 /// toggle ([singlePaneProvider]).
 final mobileSplitProvider = StateProvider<bool>((_) => false);
+
+/// Whether the explorer shows a single wide pane (default) or
+/// the dual-pane commander. Toggled from the top bar.
+final singlePaneProvider = StateProvider<bool>((ref) => true);

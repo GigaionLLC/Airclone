@@ -76,6 +76,20 @@ test file for each, `wiki/core/07-state-context.md`, `wiki/core/12-utility-stand
 page keys, typing to jump to a name, natural name order, type names, and a grid with fixed column spacing. Nothing uses
 them yet, so the app behaves as before.
 
+## [2026-12-22] - Window tabs: one tab row over both panes (state only)
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/{window_tabs,pane_tabs}.dart` (new), `app/lib/src/state/{browser_controller,pane_layout}.dart`,
+`app/lib/src/ui/home_screen.dart`, `app/test/window_tabs_test.dart` (new), `wiki/core/07-state-context.md`,
+`wiki/core/20-explorer-design.md`, this changelog.
+**Database/API Changes:** None
+**Summary:** `WindowTabs` keeps the tab lists of both panes in step, for a layout whose tabs belong to the window. No shell
+turns it on yet, so nothing changes for users. A tab can now move between panes with its listing, and one opened in the
+background is listed when first shown. `singlePaneProvider` moved from `home_screen.dart` to `pane_layout.dart`.
+**Review fixes:** what a pane listener asks for while the panes are being written (a tab action, the split switch, leaving,
+coming back) is now done right after instead of being lost or breaking the panes; tabs keep their ids across leaving and
+entering, so reopening finds the old place.
+
 ## [2026-12-14] - v1.1.0 release notes and store notes
 
 **Agent:** Claude Code (Claude Opus 5.5)

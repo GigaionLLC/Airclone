@@ -20,6 +20,8 @@ import 'view_memory.dart';
 export 'pane_search.dart';
 export 'tree_state.dart';
 
+part 'pane_tabs.dart';
+
 /// How a pane renders its directory: classic detail list, icon/thumbnail grid,
 /// a date-grouped media gallery (images + video only), or an expandable tree
 /// rooted at the pane's folder ([BrowserState.tree]; desktop only — the touch
@@ -286,6 +288,13 @@ class _Session {
   PaneKind kind = PaneKind.browser;
   String consoleId = '';
 
+  /// The pane that holds this tab, once it was handed to one ([PaneTabs]).
+  /// Null while it is still in the pane that made it.
+  BrowserController? pane;
+
+  /// Opened in the background and not listed yet; see [PaneTabs].
+  bool waiting = false;
+
   /// Order guard for the folder listing: each load takes the next number.
   int loadGen = 0;
 
@@ -405,8 +414,25 @@ class BrowserController extends Notifier<BrowserState> {
   /// slow work lands, so the emit is conditional.
   void _commit(_Session ses, BrowserState s) {
     ses.state = s;
-    if (identical(ses, _s)) state = _emit();
+    _changed(ses);
   }
+
+  void _publish() => state = _emit();
+
+  /// [ses] has new content: emit it from the pane that holds it now, which is
+  /// another one than this when the tab moved while its folder was loading.
+  void _changed(_Session ses) {
+    final pane = ses.pane ?? this;
+    if (identical(ses, pane._s)) {
+      pane._publish();
+    } else {
+      pane.onBackgroundTab?.call();
+    }
+  }
+
+  /// Called when a tab that is not in front changed, which emits nothing.
+  /// Null unless window tabs are in use.
+  void Function()? onBackgroundTab;
 
   /// The active tab, for work that outlives it being in front: take it before
   /// a slow operation and hand it to [refresh] or [reloadFolders] after, so the
@@ -469,29 +495,46 @@ class BrowserController extends Notifier<BrowserState> {
   void switchTab(int i) {
     if (i < 0 || i >= _sessions.length || i == _active) return;
     _active = i;
+    _listWaiting();
     state = _emit();
   }
 
   void closeTab(int i) {
     if (_sessions.length <= 1 || i < 0 || i >= _sessions.length) return;
-    // Closing a console tab: cancel any running command and FREE its controller.
-    // consoleControllerProvider is a non-autoDispose family keyed by a monotonic
-    // id, so without this the subscription (and its ~2000-line scrollback) would
-    // leak for the app's lifetime and orphan a running command.
-    final closing = _sessions[i]..cancelScan();
-    if (closing.kind == PaneKind.console && closing.consoleId.isNotEmpty) {
-      final p = consoleControllerProvider(closing.consoleId);
-      ref.read(p.notifier).stop();
-      ref.invalidate(p);
-    }
+    _release(_sessions[i]);
     _sessions.removeAt(i);
     if (_active >= _sessions.length) {
       _active = _sessions.length - 1;
     } else if (_active > i) {
       _active--;
     }
+    _listWaiting();
     state = _emit();
   }
+
+  /// Stop what [closing] still has running. Closing a console tab also FREES
+  /// its controller: consoleControllerProvider is a non-autoDispose family
+  /// keyed by a monotonic id, so without this the subscription (and its
+  /// ~2000-line scrollback) would leak for the app's lifetime and orphan a
+  /// running command.
+  void _release(_Session closing) {
+    closing.cancelScan();
+    if (closing.kind == PaneKind.console && closing.consoleId.isNotEmpty) {
+      final p = consoleControllerProvider(closing.consoleId);
+      ref.read(p.notifier).stop();
+      ref.invalidate(p);
+    }
+  }
+
+  /// List the tab in front if it was opened in the background.
+  void _listWaiting() {
+    if (!_s.waiting) return;
+    _s.waiting = false;
+    unawaited(refresh());
+  }
+
+  /// Whether [ses] is still open, here or in the pane it was moved to.
+  bool _isOpen(_Session ses) => (ses.pane ?? this)._sessions.contains(ses);
 
   // ── navigation ─────────────────────────────────────────────────────────────
   void clear() {
@@ -688,7 +731,7 @@ class BrowserController extends Notifier<BrowserState> {
   /// active one; nothing happens when it has been closed.
   Future<void> refresh({Object? tab}) async {
     final ses = tab is _Session ? tab : _s;
-    if (!_sessions.contains(ses) || ses.state.remote == null) return;
+    if (!_isOpen(ses) || ses.state.remote == null) return;
     // Whatever made the pane re-list (an operation, a pull, F5) may have
     // changed the tree a scan describes. Showing results: scan again.
     ses.dropSearchCache();
@@ -867,7 +910,7 @@ class BrowserController extends Notifier<BrowserState> {
   void _setSearch(_Session ses, PaneSearch Function(PaneSearch) fn) {
     final s = ses.state;
     ses.state = s.copyWith(search: fn(s.search));
-    if (identical(ses, _s)) state = _emit();
+    _changed(ses);
   }
 
   /// One recursive scan of the pane's folder, committed to the tab that asked
@@ -1117,7 +1160,7 @@ class BrowserController extends Notifier<BrowserState> {
   /// [refresh].
   Future<void> reloadTreeFolder(String folder, {Object? tab}) async {
     final ses = tab is _Session ? tab : _s;
-    if (!_sessions.contains(ses)) return;
+    if (!_isOpen(ses)) return;
     if (folder == ses.state.path) {
       await refresh(tab: ses);
       return;
@@ -1159,7 +1202,7 @@ class BrowserController extends Notifier<BrowserState> {
   void _setTree(_Session ses, TreeState Function(TreeState) fn) {
     final s = ses.state;
     ses.state = s.copyWith(tree: fn(s.tree));
-    if (identical(ses, _s)) state = _emit();
+    _changed(ses);
   }
 
   /// One `operations/list` for [folder], committed to the tab that asked for
