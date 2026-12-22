@@ -1470,6 +1470,8 @@ class LayoutSettingsSection extends ConsumerWidget {
             'Layout',
             child: DropdownButton<Look>(
               value: now,
+              // The names are long for a phone.
+              isExpanded: true,
               dropdownColor: c.surfaceRaised,
               underline: const SizedBox.shrink(),
               borderRadius: BorderRadius.circular(Radii.md),
@@ -1481,6 +1483,7 @@ class LayoutSettingsSection extends ConsumerWidget {
                       statusOn(row.layout, form) == LayoutStatus.experimental
                           ? '${row.fullName} - experimental'
                           : row.fullName,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 // What some people have from before is no row. It stays theirs
@@ -1488,7 +1491,10 @@ class LayoutSettingsSection extends ConsumerWidget {
                 if (!offered.any((row) => row.look == now))
                   DropdownMenuItem(
                     value: now,
-                    child: Text(lookName(now, rows: rows)),
+                    child: Text(
+                      lookName(now, rows: rows),
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
               ],
               onChanged: (look) {
