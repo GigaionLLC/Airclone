@@ -2,14 +2,13 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../native_drag.dart';
-import '../pane_drag.dart';
 import '../theme/motion.dart';
 import '../theme/tokens.dart';
 import 'explorer_icons.dart';
 import 'explorer_nav_pane_label.dart';
 import 'explorer_nav_pane_place.dart';
 import 'explorer_nav_pane_tree.dart';
+import 'explorer_place_drop.dart';
 import 'explorer_style.dart';
 
 /// How long colors take to change under the pointer.
@@ -48,7 +47,9 @@ class ExplorerNavPaneRow extends StatefulWidget {
   final VoidCallback onNewTab;
   final VoidCallback onToggle;
   final ValueChanged<Offset> onMenu;
-  final ValueChanged<PaneDragData> onDrop;
+
+  /// Null does what the label under the pointer says.
+  final ExplorerPlaceDrop? onDrop;
 
   @override
   State<ExplorerNavPaneRow> createState() => _ExplorerNavPaneRowState();
@@ -163,9 +164,9 @@ class _ExplorerNavPaneRowState extends State<ExplorerNavPaneRow> {
       ),
     );
     if (item.kind == ExplorerNavKind.place) {
-      return NativePaneDropRegion(
+      return ExplorerPlaceDropArea(
+        place: item.place,
         onDrop: widget.onDrop,
-        highlightColor: s.c.primary,
         borderRadius: BorderRadius.circular(Radii.sm),
         child: row,
       );

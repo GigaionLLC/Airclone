@@ -12,6 +12,11 @@ double explorerHeight(BuildContext context, double base) {
   return base + max(0, more * 1.35);
 }
 
+/// For `ButtonStyle.textStyle`, which replaces the theme's whole text style: one
+/// with only a size in it would lose the font of the skin.
+TextStyle explorerButtonText(BuildContext context) =>
+    DefaultTextStyle.of(context).style.merge(const TextStyle(fontSize: 12));
+
 /// The extra paint the Explorer layout needs on top of [AircloneColors]: the
 /// layered greys of a window with tabs in it, which no other layout has.
 ///

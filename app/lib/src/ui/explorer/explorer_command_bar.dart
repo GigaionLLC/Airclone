@@ -12,6 +12,7 @@ import 'explorer_menu.dart';
 import 'explorer_menu_commands.dart';
 import 'explorer_menu_panel.dart' show ExplorerCommandGlyph;
 import 'explorer_style.dart';
+import 'explorer_this_pc.dart' show explorerPcPickedProvider;
 
 /// New, the clipboard, sort, view and transfers of the active pane. What does
 /// not fit moves into "See more", which also has everything the app can do that
@@ -32,6 +33,7 @@ class ExplorerCommandBar extends ConsumerWidget {
     AppCommands.sort,
     AppCommands.transfer,
     AppCommands.paste,
+    AppCommands.pasteInto,
     AppCommands.cut,
     AppCommands.copy,
     AppCommands.delete,
@@ -64,15 +66,27 @@ class ExplorerCommandBar extends ConsumerWidget {
     children: (_) => _selectedOnly,
   );
 
+  /// The same for a place selected on This PC.
+  static final _selectedPlace = AppCommand(
+    id: 'selected',
+    label: (_) => 'Selected item',
+    icon: (_) => FluentIcons.checkbox_checked_20_regular,
+    applies: (s) => s.place != null,
+    children: (_) => CommandMenus.place,
+  );
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     watchCommands(ref);
+    for (final pane in const [0, 1]) {
+      ref.watch(explorerPcPickedProvider(pane));
+    }
     return LayoutBuilder(builder: (_, box) => _bar(context, ref, box.maxWidth));
   }
 
   Widget _bar(BuildContext context, WidgetRef ref, double room) {
     final style = ExplorerStyle.of(context);
-    final s = CommandScope(context, ref);
+    final s = explorerScope(context, ref);
     final text = DefaultTextStyle.of(
       context,
     ).style.copyWith(fontSize: 12, color: style.c.text);
@@ -108,7 +122,15 @@ class ExplorerCommandBar extends ConsumerWidget {
         gap +
         38 + // See more
         widthOf(AppCommands.details, detailsLabel);
-    final groups = menuGroups(s, CommandMenus.bar);
+    // With a place selected on This PC, Paste goes into it.
+    final into = s.place != null && AppCommands.pasteInto.applies(s);
+    final groups = menuGroups(s, [
+      for (final g in CommandMenus.bar)
+        [
+          for (final c in g)
+            c == AppCommands.paste && into ? AppCommands.pasteInto : c,
+        ],
+    ]);
     final commands = [for (final g in groups) ...g];
 
     String? labelOf(AppCommand c, _Words words) {
@@ -153,7 +175,7 @@ class ExplorerCommandBar extends ConsumerWidget {
     final hidden = commands.where(out.contains).toList();
 
     // A press reads everything again: this build may be a while old.
-    CommandScope now() => CommandScope(context, ref);
+    CommandScope now() => explorerScope(context, ref);
 
     Widget button(AppCommand c, {String? label, Color? accent}) {
       final blocked = c.blocked(s);
@@ -222,7 +244,7 @@ class ExplorerCommandBar extends ConsumerWidget {
               rect,
               explorerMenuRows(now(), [
                 hidden,
-                [_selected],
+                [_selected, _selectedPlace],
                 ...CommandMenus.overflow,
               ]),
             ),

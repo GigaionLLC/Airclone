@@ -12,9 +12,12 @@ import 'package:airclone/src/state/view_memory.dart';
 import 'package:airclone/src/ui/column_header.dart' show SortKey;
 import 'package:airclone/src/ui/commands/entry_target.dart';
 import 'package:airclone/src/ui/explorer/explorer_file_area.dart';
+import 'package:airclone/src/ui/explorer/explorer_file_area_details.dart';
 import 'package:airclone/src/ui/explorer/explorer_file_area_drag.dart';
+import 'package:airclone/src/ui/explorer/explorer_file_area_failed.dart';
 import 'package:airclone/src/ui/explorer/explorer_file_area_rename.dart';
 import 'package:airclone/src/ui/explorer/explorer_file_area_tile.dart';
+import 'package:airclone/src/ui/explorer/explorer_file_area_tree.dart';
 import 'package:airclone/src/ui/folder_thumbnail.dart';
 import 'package:airclone/src/ui/media_gallery.dart';
 import 'package:airclone/src/ui/native_drag.dart';
@@ -22,7 +25,6 @@ import 'package:airclone/src/ui/pane_drag.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
 import 'package:airclone/src/ui/theme/tokens.dart';
 import 'package:airclone/src/ui/thumbnail_image.dart';
-import 'package:airclone/src/ui/tree_view.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -348,10 +350,10 @@ void main() {
         if (v.isFlat) expect(a.order, hasLength(6), reason: v.name);
         expect(
           find.text('Date modified').evaluate().isNotEmpty,
-          v == ExplorerView.details,
+          v == ExplorerView.details || v == ExplorerView.tree,
         );
       }
-      expect(find.byType(TreeView), findsOneWidget);
+      expect(find.byType(ExplorerTreeView), findsOneWidget);
       await a.show(ExplorerView.gallery);
       expect(find.byType(MediaGallery), findsOneWidget);
       await a.show(ExplorerView.tiles);
@@ -822,6 +824,10 @@ void main() {
       expect(find.text('beta.txt'), findsOneWidget);
       await a.pane.navigateTo('Photos');
       await t.pumpAndSettle();
+      expect(find.text('Cannot show Photos'), findsOneWidget);
+      expect(find.textContaining('remote went away'), findsNothing);
+      await t.tap(find.text('Details'));
+      await t.pumpAndSettle();
       expect(find.textContaining('remote went away'), findsOneWidget);
       expect(find.text('Date modified'), findsOneWidget);
       a.client.failure = null;
@@ -846,6 +852,215 @@ void main() {
     expect(find.text('2 items hidden'), findsOneWidget);
     expect(find.text('This folder is empty.'), findsNothing);
   }, variant: _windows);
+
+  group('the tree', () {
+    Finder row(String name) => find.byWidgetPredicate(
+      (w) => w is ExplorerFileItem && w.file.name == name,
+    );
+    Future<_Area> tree(WidgetTester t) async {
+      final a = await _pump(t);
+      await a.show(ExplorerView.tree);
+      await a.pane.expandNode('Photos');
+      await t.pumpAndSettle();
+      return a;
+    }
+
+    testWidgets('has the titles and order of Details', (t) async {
+      final a = await tree(t);
+      expect(a.order, [
+        'Archive',
+        'Photos',
+        'one.txt',
+        'two.txt',
+        'alpha.pdf',
+        'beta.txt',
+        'Photo 2.txt',
+        'Photo 10.txt',
+      ]);
+      await t.tap(find.text('Type'));
+      await t.pumpAndSettle();
+      expect(a.order.skip(4).first, 'alpha.pdf');
+      await t.tap(find.text('Name'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Name'));
+      await t.pumpAndSettle();
+      expect(a.order.take(4), ['Photos', 'two.txt', 'one.txt', 'Archive']);
+      final left = t.getTopLeft(find.text('one.txt')).dx;
+      expect(left, greaterThan(t.getTopLeft(find.text('Photos')).dx));
+    }, variant: _windows);
+
+    testWidgets('works from the keyboard', (t) async {
+      final a = await tree(t);
+      await a.click('Photos');
+      expect(a.state.tree.selected, {'Photos'});
+      await a.key(LogicalKeyboardKey.arrowDown);
+      expect(a.state.tree.selected, {'Photos/one.txt'});
+      await a.key(LogicalKeyboardKey.arrowDown, hold: shift);
+      expect(a.state.tree.selected, {'Photos/one.txt', 'Photos/two.txt'});
+      await a.key(LogicalKeyboardKey.arrowLeft);
+      expect(a.state.tree.selected, {'Photos'});
+      await a.key(LogicalKeyboardKey.arrowLeft);
+      expect(a.state.tree.expanded, isEmpty);
+      await a.key(LogicalKeyboardKey.enter);
+      expect(a.state.tree.expanded, {'Photos'});
+      await a.key(LogicalKeyboardKey.keyB, character: 'b');
+      expect(a.state.tree.selected, {'beta.txt'});
+      await a.key(LogicalKeyboardKey.contextMenu);
+      expect(a.menus, ['item beta.txt']);
+      await a.key(LogicalKeyboardKey.escape);
+      expect(a.state.tree.selected, isEmpty);
+    }, variant: _windows);
+
+    testWidgets('a click selects only, Ctrl adds, the arrow only unfolds', (
+      t,
+    ) async {
+      final a = await tree(t);
+      await a.click('beta.txt');
+      await a.click('one.txt');
+      expect(a.state.tree.selected, {'Photos/one.txt'});
+      await t.sendKeyDownEvent(ctrl);
+      await a.click('beta.txt');
+      await t.sendKeyUpEvent(ctrl);
+      expect(a.state.tree.selected, {'Photos/one.txt', 'beta.txt'});
+      final arrow = t.getTopLeft(row('Archive')) + const Offset(16, 16);
+      final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: arrow);
+      await mouse.down(arrow);
+      await mouse.up();
+      await mouse.removePointer();
+      await t.pumpAndSettle();
+      expect(a.state.tree.expanded, {'Photos', 'Archive'});
+      expect(a.state.tree.selected, {'Photos/one.txt', 'beta.txt'});
+      expect(find.text('This folder is empty.'), findsOneWidget);
+      await a.doubleClick('Photos');
+      expect(a.state.tree.expanded, {'Archive'});
+    }, variant: _windows);
+
+    testWidgets('a finger selects when lifted, and holding it opens the menu', (
+      t,
+    ) async {
+      final a = await tree(t);
+      final finger = await t.startGesture(a.at('beta.txt'));
+      await t.pump();
+      expect(a.state.tree.selected, isEmpty);
+      await finger.moveBy(const Offset(0, -60));
+      await finger.up();
+      await t.pumpAndSettle();
+      expect(a.state.tree.selected, isEmpty, reason: 'it scrolled');
+      await t.tapAt(a.at('beta.txt'));
+      await t.pumpAndSettle();
+      expect(a.state.tree.selected, {'beta.txt'});
+      await t.longPressAt(a.at('one.txt'));
+      await t.pumpAndSettle();
+      expect(a.menus, ['item Photos/one.txt']);
+      expect(a.state.tree.selected, {'Photos/one.txt'});
+      await t.tapAt(t.getTopLeft(row('Archive')) + const Offset(16, 16));
+      await t.pumpAndSettle();
+      expect(a.state.tree.expanded, {'Photos', 'Archive'});
+    }, variant: _windows);
+
+    testWidgets('a drop moves or copies as in the other views', (t) async {
+      final a = await tree(t);
+      final monitor = t.state<ExplorerDropMonitorState>(
+        find.byType(ExplorerDropMonitor),
+      );
+      final files = PaneDragData(_drive, '', [
+        RcloneFile.fromJson(_entry('beta.txt')),
+      ]);
+      monitor.over(
+        files,
+        a.at('Photos') - t.getTopLeft(find.byType(ExplorerDropMonitor)),
+      );
+      await t.pump();
+      expect(find.text('Move to Photos'), findsOneWidget);
+      t
+          .widget<NativePaneDropRegion>(find.byType(NativePaneDropRegion).first)
+          .onDrop!(files);
+      await t.pumpAndSettle();
+      expect(
+        a.client.sent('operations/movefile').single['dstRemote'],
+        'Photos/beta.txt',
+      );
+      expect(a.client.sent('operations/copyfile'), isEmpty);
+    }, variant: _windows);
+  });
+
+  testWidgets('a screen reader can select, open and hear what is selected', (
+    t,
+  ) async {
+    final semantics = t.ensureSemantics();
+    final a = await _pump(t);
+    for (final view in [
+      ExplorerView.details,
+      ExplorerView.medium,
+      ExplorerView.tree,
+    ]) {
+      await a.show(view);
+      a.pane.clearSelection();
+      await t.pumpAndSettle();
+      expect(find.semantics.byLabel('Files in work'), findsOne);
+      final item = find.semantics.byLabel(RegExp('^alpha.pdf'));
+      expect(item, findsOne, reason: view.name);
+      expect(
+        item.evaluate().single,
+        isSemantics(isSelected: false, hasTapAction: true),
+      );
+      final said = item.evaluate().single;
+      expect('${said.label} ${said.value}', contains('PDF document'));
+      t.semantics.tap(item);
+      await t.pumpAndSettle();
+      expect(a.lit, {'alpha.pdf'}, reason: view.name);
+      expect(
+        find.semantics.byLabel(RegExp('^alpha.pdf')).evaluate().single,
+        isSemantics(isSelected: true, isFocused: true),
+      );
+    }
+    final folder = find.semantics.byLabel(RegExp('^Photos'));
+    expect(folder.evaluate().single, isSemantics(isExpanded: false));
+    await a.show(ExplorerView.details);
+    t.semantics.tap(find.semantics.byLabel(RegExp('^Photos')));
+    await t.pumpAndSettle();
+    t.semantics.tap(find.semantics.byLabel(RegExp('^Photos')));
+    await t.pumpAndSettle();
+    expect(a.state.path, 'Photos');
+    expect(find.semantics.byLabel('Files in Photos'), findsOne);
+    semantics.dispose();
+  }, variant: _windows);
+
+  test('dates have no zeros in front, unless the year is', () {
+    expect(explorerShortDate('01/05/2026'), '1/5/2026');
+    expect(explorerShortDate('12/10/2026'), '12/10/2026');
+    expect(explorerShortDate('05.01.2026'), '5.1.2026');
+    expect(explorerShortDate('2026-01-05'), '2026-01-05');
+  });
+
+  testWidgets('hours follow the setting of the system', (t) async {
+    t.platformDispatcher.alwaysUse24HourFormatTestValue = true;
+    addTearDown(t.platformDispatcher.clearAlwaysUse24HourTestValue);
+    await _pump(t);
+    expect(
+      find.textContaining(RegExp(r'^\d+/\d+/2026 \d\d:\d\d$')),
+      findsWidgets,
+    );
+    expect(find.textContaining('AM'), findsNothing);
+  }, variant: _windows);
+
+  test('a failed folder gets a reason only when it is known', () {
+    String why(String e, {bool local = false, bool signIn = true}) =>
+        explorerFailureReason(
+          e,
+          remote: 'work',
+          isLocal: local,
+          atTop: false,
+          usesSignIn: signIn,
+        );
+    expect(why('oauth2: invalid_grant'), contains('sign-in'));
+    expect(why('directory not found'), contains('not there any more'));
+    expect(why('403 Forbidden'), contains('permission'));
+    expect(why('dial tcp: no such host'), contains('did not answer'));
+    expect(why('429 too many requests'), contains('too many requests'));
+    expect(why('what?'), 'Something went wrong while opening it.');
+  });
 
   group('dropping', () {
     final here = RcloneFile.fromJson(_entry('beta.txt'));

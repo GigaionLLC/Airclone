@@ -15,6 +15,7 @@ import '../commands/entry_target.dart';
 import 'explorer_command_icons.dart';
 import 'explorer_menu.dart';
 import 'explorer_nav_pane_place.dart';
+import 'explorer_this_pc.dart' show explorerPcPickedProvider;
 
 /// What [c] is called here. The two that send across name the folder they send
 /// to, since there is room for it and "other pane" makes one look for it.
@@ -28,6 +29,34 @@ String explorerCommandLabel(AppCommand c, CommandScope s) {
       ? '$all'
       : '${all.take(12)}\u2026${all.takeLast(11)}';
   return '${c.short} to $name';
+}
+
+/// What the commands call [place].
+CommandPlace explorerCommandPlace(ExplorerPlace place) => CommandPlace(
+  switch (place.kind) {
+    ExplorerPlaceKind.location => PlaceKind.location,
+    ExplorerPlaceKind.drive => PlaceKind.disk,
+    ExplorerPlaceKind.remote => PlaceKind.cloud,
+    // A folder of the tree can do what a pin can: be opened, pinned and
+    // pasted into. Neither has a connection of its own to manage.
+    ExplorerPlaceKind.favorite ||
+    ExplorerPlaceKind.folder => PlaceKind.favorite,
+  },
+  place.remote,
+  path: place.path,
+);
+
+/// What the buttons and keys of the window act on: the selection of the active
+/// pane, which on This PC is the selected tile.
+CommandScope explorerScope(BuildContext context, WidgetRef ref) {
+  final picked = ref.read(
+    explorerPcPickedProvider(ref.read(activePaneProvider)),
+  );
+  return CommandScope(
+    context,
+    ref,
+    place: picked == null ? null : explorerCommandPlace(picked),
+  );
 }
 
 /// [groups] as menu rows, leaving out what does not apply.
@@ -111,23 +140,7 @@ Future<void> showExplorerPlaceMenu(
   required ExplorerPlace place,
   required Offset at,
 }) {
-  final s = CommandScope(
-    context,
-    ref,
-    place: CommandPlace(
-      switch (place.kind) {
-        ExplorerPlaceKind.location => PlaceKind.location,
-        ExplorerPlaceKind.drive => PlaceKind.disk,
-        ExplorerPlaceKind.remote => PlaceKind.cloud,
-        // A folder of the tree can do what a pin can: be opened, pinned and
-        // pasted into. Neither has a connection of its own to manage.
-        ExplorerPlaceKind.favorite ||
-        ExplorerPlaceKind.folder => PlaceKind.favorite,
-      },
-      place.remote,
-      path: place.path,
-    ),
-  );
+  final s = CommandScope(context, ref, place: explorerCommandPlace(place));
   return showExplorerMenu(context, at, explorerMenuRows(s, CommandMenus.place));
 }
 

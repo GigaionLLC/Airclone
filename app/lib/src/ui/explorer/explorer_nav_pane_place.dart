@@ -1,17 +1,13 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../rclone/models/job.dart';
 import '../../rclone/models/remote.dart';
 import '../../state/bookmarks_controller.dart';
 import '../../state/browser_controller.dart';
-
 import '../../state/local_locations.dart';
 import '../../state/remotes_provider.dart';
 import '../../state/window_tabs.dart';
 import '../pane_drag.dart';
-import '../paste_action.dart';
-import 'explorer_nav_pane_tree.dart';
 
 /// Where a place comes from, which decides what its menu can do.
 enum ExplorerPlaceKind { favorite, location, drive, remote, folder }
@@ -138,8 +134,10 @@ final explorerRemotesProvider = Provider<AsyncValue<List<ExplorerPlace>>>(
 /// Called with a place and where on the screen its menu goes.
 typedef ExplorerPlaceMenu = void Function(ExplorerPlace place, Offset at);
 
-/// Called when files are dropped on a place.
-typedef ExplorerPlaceDrop = void Function(PaneDragData files, ExplorerPlace to);
+/// Called when files are dropped on a place. [move] is what the label under the
+/// pointer said; null when there was none.
+typedef ExplorerPlaceDrop =
+    void Function(PaneDragData files, ExplorerPlace to, {bool? move});
 
 /// Shows [place] in the active pane, or This PC when it is null.
 void explorerOpen(WidgetRef ref, ExplorerPlace? place) {
@@ -165,27 +163,5 @@ bool explorerCanDrop(PaneDragData files, ExplorerPlace to) {
           to.address,
           explorerAddress(files.remote, joinPath(files.parentPath, f.name)),
         ),
-  );
-}
-
-/// Copies dropped files into [to], asking first when a name is taken.
-Future<void> explorerDrop(
-  BuildContext context,
-  WidgetRef ref,
-  PaneDragData files,
-  ExplorerPlace to,
-) async {
-  if (!explorerCanDrop(files, to)) return;
-  // Said first, because a small file can be there before this returns.
-  ref.read(explorerNavTreeProvider.notifier).changesComing(to.remote, to.path);
-  await transferNamesIntoFolder(
-    context,
-    ref,
-    srcRemote: files.remote,
-    srcParentPath: files.parentPath,
-    names: [for (final f in files.files) f.name],
-    destRemote: to.remote,
-    destPath: to.path,
-    type: JobType.copy,
   );
 }

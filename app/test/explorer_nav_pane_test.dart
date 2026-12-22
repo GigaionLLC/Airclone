@@ -362,7 +362,8 @@ void main() {
       t,
       onMenu: (p, _) => got.add('menu ${p.kind.name} ${p.address}'),
       onAddRemote: () => got.add('add'),
-      onDrop: (d, to) => got.add('drop ${d.files.single.name} ${to.address}'),
+      onDrop: (d, to, {move}) =>
+          got.add('drop ${d.files.single.name} ${to.address}'),
     );
     await t.tap(find.text('work'), buttons: kSecondaryMouseButton);
     await t.tap(find.text('Add a remote'));

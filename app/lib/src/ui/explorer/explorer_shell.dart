@@ -16,16 +16,18 @@ import '../commands/entry_target.dart';
 import '../commands/window_scope.dart';
 import '../console_pane.dart';
 import '../engine_gate.dart';
-import '../inspector_panel.dart';
+import '../inspector_panel.dart' show inspectorVisibleProvider;
 import '../pane_drag.dart';
 import '../shell/with_jobs_dock.dart';
 import 'explorer_command_bar.dart';
+import 'explorer_details_pane.dart';
 import 'explorer_file_area.dart';
 import 'explorer_menu_commands.dart';
 import 'explorer_nav_pane.dart';
 import 'explorer_nav_pane_place.dart';
 import 'explorer_nav_row.dart';
 import 'explorer_pane_caption.dart';
+import 'explorer_place_drop.dart';
 import 'explorer_session.dart';
 import 'explorer_status_bar.dart';
 import 'explorer_style.dart';
@@ -48,8 +50,6 @@ typedef _Menus = ({
 /// frame.
 class ExplorerShell extends ConsumerWidget {
   const ExplorerShell({super.key});
-
-  static const double _detailsWidth = 280;
 
   /// What dragging the navigation pane wide leaves for the files.
   static const double _leastFiles = 320;
@@ -94,7 +94,7 @@ class ExplorerShell extends ConsumerWidget {
         null;
     return runCommandKey(
       e,
-      () => CommandScope(context, ref),
+      () => explorerScope(context, ref),
       except: {
         if (onPlace) ...[
           AppCommands.delete,
@@ -132,14 +132,26 @@ class ExplorerShell extends ConsumerWidget {
         ready &&
         ref.watch(inspectorVisibleProvider) &&
         explorerDetailsFit(window);
+    final nav = ref.watch(sidebarVisibleProvider);
+    final files = split ? _leastSplit : _leastFiles;
+    // A small window squeezes it without forgetting the chosen width.
+    final detailsWidth = !details
+        ? 0.0
+        : min(
+            ref.watch(explorerDetailsWidthProvider),
+            max(
+              ExplorerDetailsPane.minWidth,
+              window - files - (nav ? ExplorerNavPane.minWidth : 0),
+            ),
+          );
     // With the context of the window: a dialog opens after its menu is gone, and
     // by then the pane it was for may be too.
     final menus = (
       place: (ExplorerPlace place, Offset at) =>
           showExplorerPlaceMenu(context, ref, place: place, at: at),
-      drop: (PaneDragData files, ExplorerPlace to) {
+      drop: (PaneDragData files, ExplorerPlace to, {bool? move}) {
         final w = windowOf(context, ref);
-        explorerDrop(w.context, w.ref, files, to);
+        explorerDrop(w.context, w.ref, files, to, move: move);
       },
       item: (int pane, EntryLoc item, Offset at) =>
           showExplorerItemMenu(context, ref, pane: pane, at: at, clicked: item),
@@ -175,14 +187,11 @@ class ExplorerShell extends ConsumerWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (ref.watch(sidebarVisibleProvider))
+                    if (nav)
                       ExplorerNavPane(
                         onMenu: menus.place,
                         onDrop: menus.drop,
-                        room:
-                            window -
-                            (details ? _detailsWidth : 0) -
-                            (split ? _leastSplit : _leastFiles),
+                        room: window - detailsWidth - files,
                       ),
                     Expanded(
                       child: !ready
@@ -200,11 +209,7 @@ class ExplorerShell extends ConsumerWidget {
                             )
                           : const SizedBox.expand(),
                     ),
-                    if (details)
-                      SizedBox(
-                        width: _detailsWidth,
-                        child: InspectorPanel(background: s.content),
-                      ),
+                    if (details) ExplorerDetailsPane(width: detailsWidth),
                   ],
                 ),
               ),
@@ -243,7 +248,7 @@ class _StatusBar extends ConsumerWidget {
                   ref.watch(explorerPinsProvider).length +
                   ref.watch(explorerDrivesProvider).length +
                   (ref.watch(explorerRemotesProvider).valueOrNull?.length ?? 0),
-              selected: ref.watch(explorerPcSelectedProvider(pane)) == null
+              selected: ref.watch(explorerPcPickedProvider(pane)) == null
                   ? 0
                   : 1,
             ),

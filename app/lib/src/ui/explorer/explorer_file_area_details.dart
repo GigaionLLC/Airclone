@@ -50,6 +50,9 @@ String explorerKb(int bytes) {
   return '${kb.replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => ',')} KB';
 }
 
+/// A date and time the way the system writes them, as far as Flutter knows: the
+/// order of the date comes from the app's [MaterialLocalizations], and whether
+/// hours go to 12 or 24 from the system's own setting.
 String explorerDate(BuildContext context, DateTime? time) {
   if (time == null) return '';
   final at = time.toLocal();
@@ -58,8 +61,14 @@ String explorerDate(BuildContext context, DateTime? time) {
     TimeOfDay.fromDateTime(at),
     alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
   );
-  return '${words.formatCompactDate(at)} $clock';
+  return '${explorerShortDate(words.formatCompactDate(at))} $clock';
 }
+
+/// [date] without the zeros in front of its day and month: 1/5/2026. A date that
+/// starts with the year keeps them, as in 2026-01-05.
+String explorerShortDate(String date) => RegExp(r'^\d{4}').hasMatch(date)
+    ? date
+    : date.replaceAllMapped(RegExp(r'\b0(\d)\b'), (m) => m[1]!);
 
 double explorerTextWidth(BuildContext context, String text) {
   final p = TextPainter(
@@ -152,9 +161,13 @@ class ExplorerDetailsHeader extends StatefulWidget {
     required this.ascending,
     required this.onSort,
     required this.onResized,
+    this.indentOf,
   });
 
   final List<RcloneFile> files;
+
+  /// What comes before the icon of file [i] in Name: in a tree, its level.
+  final double Function(int i)? indentOf;
   final ExplorerColumns columns;
 
   /// Of the pane, not of the columns.
@@ -186,10 +199,13 @@ class _ExplorerDetailsHeaderState extends State<ExplorerDetailsHeader> {
   void _fit(ExplorerColumn c) {
     var widest = explorerTextWidth(context, c.title);
     // Enough rows to be right in practice, few enough to stay instant.
-    for (final f in widget.files.take(2000)) {
+    for (final (i, f) in widget.files.take(2000).indexed) {
+      final before = c == ExplorerColumn.name
+          ? widget.indentOf?.call(i) ?? 0.0
+          : 0.0;
       widest = math.max(
         widest,
-        explorerTextWidth(context, c.textOf(context, f)),
+        before + explorerTextWidth(context, c.textOf(context, f)),
       );
     }
     final extra = c == ExplorerColumn.name ? _icon + _iconGap : 0;

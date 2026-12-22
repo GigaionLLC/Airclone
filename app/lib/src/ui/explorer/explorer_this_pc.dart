@@ -36,6 +36,26 @@ final explorerPcSelectedProvider = StateProvider.family<ExplorerPlace?, int>(
   (_, _) => null,
 );
 
+/// The same while it means something: the pane is on This PC, and the place is
+/// still there.
+final explorerPcPickedProvider = Provider.family<ExplorerPlace?, int>((
+  ref,
+  pane,
+) {
+  final picked = ref.watch(explorerPcSelectedProvider(pane));
+  if (picked == null) return null;
+  final home = ref.watch(
+    paneProvider(pane).select((s) => s.remote == null && !s.activeIsConsole),
+  );
+  if (!home) return null;
+  final there =
+      ref.watch(explorerPinsProvider).contains(picked) ||
+      ref.watch(explorerDrivesProvider).contains(picked) ||
+      (ref.watch(explorerRemotesProvider).valueOrNull?.contains(picked) ??
+          false);
+  return there ? picked : null;
+});
+
 /// What a pane shows on Home: folders, disks and remotes as tiles.
 class ExplorerThisPc extends ConsumerStatefulWidget {
   const ExplorerThisPc({
@@ -56,7 +76,7 @@ class ExplorerThisPc extends ConsumerStatefulWidget {
   /// Null shows the app's own dialog.
   final VoidCallback? onAddRemote;
 
-  /// Null copies, asking first when a name is taken.
+  /// Null does what the label under the pointer says.
   final ExplorerPlaceDrop? onDrop;
 
   /// Blank space after the last tile, so it can scroll clear of what floats
@@ -387,10 +407,7 @@ class _ExplorerThisPcState extends ConsumerState<ExplorerThisPc> {
       onOpen: () => _open(p),
       onNewTab: () => explorerOpenInTab(ref, p),
       onMenu: (at) => _menu(p, at),
-      onDrop: (files) {
-        final drop = widget.onDrop;
-        drop == null ? explorerDrop(context, ref, files, p) : drop(files, p);
-      },
+      onDrop: widget.onDrop,
     );
   }
 }

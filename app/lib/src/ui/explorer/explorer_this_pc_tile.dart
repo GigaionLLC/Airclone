@@ -6,13 +6,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/remote_about.dart';
 import '../format.dart';
-import '../native_drag.dart';
-import '../pane_drag.dart';
 import '../theme/tokens.dart';
 import 'explorer_icons.dart';
 import 'explorer_nav_pane_label.dart';
 import 'explorer_nav_pane_place.dart';
 import 'explorer_nav_pane_row.dart';
+import 'explorer_place_drop.dart';
 import 'explorer_style.dart';
 import 'explorer_this_pc_storage.dart';
 
@@ -43,7 +42,9 @@ class ExplorerPlaceTile extends ConsumerStatefulWidget {
   final VoidCallback onOpen;
   final VoidCallback onNewTab;
   final ValueChanged<Offset> onMenu;
-  final ValueChanged<PaneDragData> onDrop;
+
+  /// Null does what the label under the pointer says.
+  final ExplorerPlaceDrop? onDrop;
 
   @override
   ConsumerState<ExplorerPlaceTile> createState() => _ExplorerPlaceTileState();
@@ -68,9 +69,9 @@ class _ExplorerPlaceTileState extends ConsumerState<ExplorerPlaceTile> {
       _ => null,
     };
     final faint = TextStyle(fontSize: 12, color: s.c.textMuted);
-    return NativePaneDropRegion(
+    return ExplorerPlaceDropArea(
+      place: p,
       onDrop: widget.onDrop,
-      highlightColor: s.c.primary,
       borderRadius: BorderRadius.circular(Radii.sm),
       child: Semantics(
         button: true,

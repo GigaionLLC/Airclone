@@ -6,10 +6,13 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/browser_controller.dart';
 import '../../state/window_tabs.dart';
 import '../theme/motion.dart';
 import '../theme/tokens.dart';
+import 'explorer_nav_pane_place.dart';
 import 'explorer_nav_row_button.dart';
+import 'explorer_place_drop.dart';
 import 'explorer_style.dart';
 import 'explorer_tabs_tab.dart';
 
@@ -160,6 +163,19 @@ class _ExplorerTabStripState extends ConsumerState<ExplorerTabStrip> {
     });
   }
 
+  /// The folder of the tab in front, or null for This PC and a console.
+  ExplorerPlace? get _here {
+    final at = ref.read(paneProvider(ref.read(activePaneProvider)));
+    final remote = at.remote;
+    if (remote == null || at.activeIsConsole) return null;
+    return ExplorerPlace(
+      kind: ExplorerPlaceKind.folder,
+      remote: remote,
+      path: at.path,
+      label: '',
+    );
+  }
+
   Widget _tab(WindowTabsState state, int i) {
     final tabs = state.tabs;
     final tab = tabs[i];
@@ -181,30 +197,39 @@ class _ExplorerTabStripState extends ConsumerState<ExplorerTabStrip> {
       top: 0,
       width: _tabWidth,
       height: explorerHeight(context, ExplorerTabStrip.height),
-      child: ExplorerTabChip(
-        tab: tab,
-        width: _tabWidth,
-        current: i == state.current,
-        // Closing the last tab leaves one on Home, so there it does nothing.
-        closable: tabs.length > 1 || !tab.sides.every((s) => s.isHome),
-        hovered: tab.id == _hover,
-        lifted: dragged,
-        separator: !stands(i) && !stands(i + 1),
-        onSelect: () => _win.select(tab.id),
-        onClose: () => _win.close(tab.id),
-        onMenu: widget.onMenu == null
-            ? null
-            : (position) => widget.onMenu!(tab.id, position),
-        onHover: (on) => setState(() {
-          if (on) {
-            _hover = tab.id;
-          } else if (_hover == tab.id) {
-            _hover = null;
-          }
-        }),
-        onDragStart: (d) => _dragStart(tab.id, d),
-        onDragUpdate: (d) => _follow(d.globalPosition),
-        onDragEnd: _dragEnd,
+      child: ExplorerPlaceDropArea(
+        // Files go into the folder of a tab once it is in front, which holding
+        // them over it does.
+        place: i == state.current ? _here : null,
+        onHold: () => _win.select(tab.id),
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(Radii.md),
+        ),
+        child: ExplorerTabChip(
+          tab: tab,
+          width: _tabWidth,
+          current: i == state.current,
+          // Closing the last tab leaves one on Home, so there it does nothing.
+          closable: tabs.length > 1 || !tab.sides.every((s) => s.isHome),
+          hovered: tab.id == _hover,
+          lifted: dragged,
+          separator: !stands(i) && !stands(i + 1),
+          onSelect: () => _win.select(tab.id),
+          onClose: () => _win.close(tab.id),
+          onMenu: widget.onMenu == null
+              ? null
+              : (position) => widget.onMenu!(tab.id, position),
+          onHover: (on) => setState(() {
+            if (on) {
+              _hover = tab.id;
+            } else if (_hover == tab.id) {
+              _hover = null;
+            }
+          }),
+          onDragStart: (d) => _dragStart(tab.id, d),
+          onDragUpdate: (d) => _follow(d.globalPosition),
+          onDragEnd: _dragEnd,
+        ),
       ),
     );
   }
@@ -236,6 +261,12 @@ class _ExplorerTabStripState extends ConsumerState<ExplorerTabStrip> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(windowTabsProvider);
+    // For [_here].
+    ref.watch(
+      paneProvider(
+        ref.watch(activePaneProvider),
+      ).select((s) => (s.remote, s.path, s.activeIsConsole)),
+    );
     final count = state.tabs.length;
     return Container(
       height: explorerHeight(context, ExplorerTabStrip.height),

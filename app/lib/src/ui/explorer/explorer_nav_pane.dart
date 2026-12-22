@@ -36,7 +36,7 @@ class ExplorerNavPane extends ConsumerWidget {
   /// Null shows the app's own dialog.
   final VoidCallback? onAddRemote;
 
-  /// Null copies, asking first when a name is taken.
+  /// Null does what the label under the pointer says.
   final ExplorerPlaceDrop? onDrop;
 
   /// The most the window can spare. A small window squeezes the pane without
@@ -306,11 +306,7 @@ class _NavListState extends ConsumerState<_NavList> {
       onNewTab: () => _openInTab(item),
       onToggle: () => _toggle(item),
       onMenu: (at) => _menu(item, at),
-      onDrop: (files) {
-        final to = item.place!;
-        final drop = widget.onDrop;
-        drop == null ? explorerDrop(context, ref, files, to) : drop(files, to);
-      },
+      onDrop: widget.onDrop,
     );
   }
 

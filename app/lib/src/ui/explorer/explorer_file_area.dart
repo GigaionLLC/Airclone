@@ -24,7 +24,7 @@ import '../../state/thumbnail_prefs.dart';
 import '../../state/type_to_find.dart';
 import '../browser_pane.dart' show buildThumbRequest;
 import '../browser_transfer_actions.dart';
-import '../column_header.dart';
+import '../column_header.dart' show SortKey;
 import '../commands/entry_target.dart';
 import '../commands/file_actions.dart';
 import '../commands/window_scope.dart';
@@ -41,12 +41,13 @@ import '../reveal_row.dart';
 import '../theme/tokens.dart';
 import '../thumbnail_image.dart';
 import '../touch.dart';
-import '../tree_view.dart';
 import 'explorer_file_area_details.dart';
 import 'explorer_file_area_drag.dart';
+import 'explorer_file_area_failed.dart';
 import 'explorer_file_area_layout.dart';
 import 'explorer_file_area_rename.dart';
 import 'explorer_file_area_tile.dart';
+import 'explorer_file_area_tree.dart';
 import 'explorer_icons.dart';
 import 'explorer_style.dart';
 
@@ -210,6 +211,10 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
 
   /// The view with items this class lays out itself is on screen.
   bool get _flat => _view.isFlat && !_state.search.inSubfolders;
+  bool get _inTree => _view == ExplorerView.tree && !_state.search.inSubfolders;
+
+  final _treeRows = ExplorerTreeRows();
+  final _treeKey = GlobalKey<ExplorerTreeViewState>();
 
   _Place _placeOf(BrowserState s) => (_ctrl.currentTab, s.remote?.fs, s.path);
 
@@ -563,7 +568,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
     }
 
     move(_scroll, _layout?.sideways ?? false ? by.dx : by.dy);
-    if (_details) move(_across, by.dx);
+    if (_details || _inTree) move(_across, by.dx);
   }
 
   /// Keeps the same items on screen when the view or the width changes.
@@ -885,13 +890,10 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
 
   KeyEventResult _key(FocusNode node, KeyEvent e) {
     if (e is KeyUpEvent || textEditingHasFocus()) return KeyEventResult.ignored;
-    // A button in here handles its own keys, and so do the rows of the tree,
-    // which leaves the keys that go somewhere else.
-    if (!node.hasPrimaryFocus && _view != ExplorerView.tree) {
-      return KeyEventResult.ignored;
-    }
+    // A button in here handles its own keys.
+    if (!node.hasPrimaryFocus) return KeyEventResult.ignored;
     if (_state.remote == null) return KeyEventResult.ignored;
-    return _goByKey(e.logicalKey) || node.hasPrimaryFocus && _handleKey(e)
+    return _goByKey(e.logicalKey) || _handleKey(e)
         ? KeyEventResult.handled
         : KeyEventResult.ignored;
   }
@@ -914,6 +916,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
     }
     if (key != LogicalKeyboardKey.backspace) return false;
     if (_keys.isControlPressed || _keys.isMetaPressed) return false;
+    if (_inTree && (_treeKey.currentState?.untype() ?? false)) return true;
     if (_flat && _typing.isActive) {
       _found(
         _typing.backspace(
@@ -941,7 +944,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
     final enter =
         key == LogicalKeyboardKey.enter ||
         key == LogicalKeyboardKey.numpadEnter;
-    if (enter && !_toggle) {
+    if (enter && !_toggle && !_inTree) {
       if (e is KeyDownEvent) _openSelected();
       return true;
     }
@@ -979,6 +982,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
       }
       return true;
     }
+    if (_inTree) return _treeKey.currentState?.key(e) ?? false;
     if (!_flat) return false;
     if (move != null) return _moveBy(move);
     if (key == LogicalKeyboardKey.space && !_typing.isActive) {
@@ -1114,6 +1118,14 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
         _corner(area ?? context.findRenderObject()! as RenderBox),
       );
     }
+    if (_inTree) {
+      return switch (_treeKey.currentState?.cursorRow) {
+        (final row, final at) => widget.onItemMenu(treeLoc(_state, row), at),
+        null => widget.onFolderMenu(
+          _corner(context.findRenderObject()! as RenderBox),
+        ),
+      };
+    }
     if (area == null || !_flat) return;
     final i = _at[_focus];
     if (i == null || !_state.isSelected(_files[i].name)) {
@@ -1242,8 +1254,8 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
     final s = _state;
     final to = s.remote!;
     final w = _window;
-    if (!_flat) {
-      // The tree, the gallery and search results take drops as they always did.
+    if (!_flat && !_inTree) {
+      // The gallery and search results take drops as they always did.
       return dropOnto(
         w.context,
         w.ref,
@@ -1281,10 +1293,11 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
   }
 
   /// Where files from another app go.
-  (Remote, String) get _uploadTo => switch (_flat ? _lastDrop : null) {
-    final t? => (t.remote, t.path),
-    null => (_state.remote!, _state.path),
-  };
+  (Remote, String) get _uploadTo =>
+      switch (_flat || _inTree ? _lastDrop : null) {
+        final t? => (t.remote, t.path),
+        null => (_state.remote!, _state.path),
+      };
 
   // ---- Building ----
 
@@ -1378,6 +1391,12 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
       dropTarget: _drop?.item == id,
       faded: cut.contains(f.name),
       active: ref.watch(activePaneProvider) == _pane,
+      onKeyboard: _node.hasFocus && _focus == id,
+      onSelect: () {
+        _node.requestFocus();
+        _select(EntrySelection.only(id));
+      },
+      onOpen: () => _open(id),
       editor: !renaming
           ? null
           : ExplorerRenameField(
@@ -1405,9 +1424,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
   Widget _items(BrowserState s, ExplorerView view) {
     final layout = _layout!;
     final columns = view == ExplorerView.details
-        ? ref
-              .read(explorerColumnsProvider(_pane))
-              .fit(ExplorerColumns.roomIn(_width))
+        ? _columns
         : const <ExplorerColumn, double>{};
     final clip = ref.watch(clipboardControllerProvider);
     final cut = {
@@ -1485,8 +1502,19 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
     );
   }
 
+  Map<ExplorerColumn, double> get _columns => ref
+      .read(explorerColumnsProvider(_pane))
+      .fit(ExplorerColumns.roomIn(_width));
+
+  double get _rowHeight =>
+      32 * math.max(1, MediaQuery.textScalerOf(context).scale(12) / 12);
+
   double get _rowsWidth =>
       ref.read(explorerColumnsProvider(_pane)).rowsWidth(_width);
+
+  /// Whether a row says that it has the keyboard.
+  bool _onItem(BrowserState s) =>
+      _flat && _at.containsKey(_focus) || _inTree && s.tree.cursor != null;
 
   /// Instead of rows, or null when there are some.
   Widget? _message(BrowserState s, {required bool empty}) {
@@ -1502,10 +1530,9 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
           : const SizedBox.expand();
     }
     if (s.error != null && !s.isStale) {
-      return Center(
-        child: SingleChildScrollView(
-          child: listingFailedMessage(context, ref, _pane, s),
-        ),
+      return ExplorerFolderFailed(
+        key: ValueKey(('failed', _place)),
+        pane: _pane,
       );
     }
     final c = AircloneTheme.of(context);
@@ -1534,10 +1561,6 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
   Widget _flatArea(BrowserState s, ExplorerView view) {
     final message = _message(s, empty: _files.isEmpty);
     final rows = message == null;
-    final c = AircloneTheme.of(context);
-    final canMove =
-        ref.watch(remoteFeaturesProvider(s.remote!.fs)).valueOrNull?['Move'] ==
-        true;
     final area = Listener(
       behavior: HitTestBehavior.opaque,
       onPointerDown: _down,
@@ -1562,38 +1585,64 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
         ),
       ),
     );
-    final wide = rows && view == ExplorerView.details;
+    return _dropArea(
+      s,
+      folderAt: (at) {
+        final i = _itemAt(at);
+        return i == null || !_files[i].isDir
+            ? null
+            : (id: _ids[i], path: joinPath(s.path, _files[i].name));
+      },
+      child: _scrollbars(
+        rows: rows,
+        wide: rows && view == ExplorerView.details,
+        child: ExplorerFilesDraggable(
+          canStart: () => _press?.drags ?? false,
+          start: _startDrag,
+          child: area,
+        ),
+      ),
+    );
+  }
+
+  /// [wide]: the rows sit in a second scroll view, one level down.
+  Widget _scrollbars({
+    required bool rows,
+    required bool wide,
+    required Widget child,
+  }) => Scrollbar(
+    controller: _across,
+    thumbVisibility: wide && _rowsWidth > _width,
+    notificationPredicate: (n) => wide && n.depth == 0,
+    child: Scrollbar(
+      controller: _scroll,
+      thumbVisibility: rows,
+      notificationPredicate: (n) => rows && n.depth == (wide ? 1 : 0),
+      child: child,
+    ),
+  );
+
+  /// Says over [child] where a drop would go and what it would do.
+  Widget _dropArea(
+    BrowserState s, {
+    required ({String id, String path})? Function(Offset at) folderAt,
+    required Widget child,
+  }) {
+    final c = AircloneTheme.of(context);
+    final canMove =
+        ref.watch(remoteFeaturesProvider(s.remote!.fs)).valueOrNull?['Move'] ==
+        true;
     final at = _dropAt;
     return ExplorerDropMonitor(
       remote: s.remote!,
       path: s.path,
       movesItself: canMove,
-      folderAt: (at) {
-        final i = _itemAt(at);
-        return i == null || !_files[i].isDir
-            ? null
-            : (id: _ids[i], name: _files[i].name);
-      },
+      folderAt: folderAt,
       onOver: _dragOver,
       child: Stack(
         fit: StackFit.expand,
         children: [
-          // In Details the rows sit in a second scroll view, one level down.
-          Scrollbar(
-            controller: _across,
-            thumbVisibility: wide && _rowsWidth > _width,
-            notificationPredicate: (n) => wide && n.depth == 0,
-            child: Scrollbar(
-              controller: _scroll,
-              thumbVisibility: rows,
-              notificationPredicate: (n) => rows && n.depth == (wide ? 1 : 0),
-              child: ExplorerFilesDraggable(
-                canStart: () => _press?.drags ?? false,
-                start: _startDrag,
-                child: area,
-              ),
-            ),
-          ),
+          child,
           if (_drop case final drop? when at != null) ...[
             if (drop.item == null)
               IgnorePointer(
@@ -1604,7 +1653,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
                 ),
               ),
             CustomSingleChildLayout(
-              delegate: _NearPointer(at),
+              delegate: ExplorerNearPointer(at),
               child: IgnorePointer(child: ExplorerDropLabel(drop)),
             ),
           ],
@@ -1638,23 +1687,65 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
         : null,
   );
 
-  Widget _tree(BrowserState s, List<TreeRow> rows) => TreeView(
-    index: _pane,
-    state: s,
-    rows: rows,
-    paneRemote: s.remote!,
-    scrollController: ref.watch(paneScrollProvider(_pane)),
-    onPreview: (row) => _preview(treeLoc(s, row)),
-    onContextMenu: (row, at) {
-      if (!s.isTreeSelected(row.path)) _ctrl.selectTreeOnly(row.path);
-      widget.onItemMenu(treeLoc(s, row), at);
-    },
-    onDropInto: (row, files) => _dropInto(files, row.path),
-    onDeleteKey: () => deleteSelection(_window.context, _window.ref, _pane),
-    onRenameKey: () => renameSelection(_window.context, _window.ref, _pane),
-    onClipKey: ({required bool cut}) =>
-        stageSelection(_window.context, _window.ref, _pane, cut: cut),
-  );
+  Widget _tree(BrowserState s, List<TreeRow> rows) {
+    final message = _message(s, empty: rows.isEmpty);
+    final clip = ref.watch(clipboardControllerProvider);
+    return _dropArea(
+      s,
+      folderAt: (at) => switch (_treeKey.currentState?.folderAt(at.dy)) {
+        final row? => (id: row.path, path: row.path),
+        null => null,
+      },
+      child: _scrollbars(
+        rows: message == null,
+        wide: message == null,
+        child:
+            message ??
+            ScrollConfiguration(
+              behavior: ScrollConfiguration.of(
+                context,
+              ).copyWith(scrollbars: false),
+              child: SingleChildScrollView(
+                controller: _across,
+                scrollDirection: Axis.horizontal,
+                child: SizedBox(
+                  width: _rowsWidth,
+                  child: ExplorerFilesDraggable(
+                    canStart: () => _treeKey.currentState?.canDrag ?? false,
+                    start: () => _treeKey.currentState?.startDrag(),
+                    child: ExplorerTreeView(
+                      key: _treeKey,
+                      pane: _ctrl,
+                      state: s,
+                      rows: rows,
+                      columns: _columns,
+                      rowHeight: _rowHeight,
+                      scroll: _scroll,
+                      active: ref.watch(activePaneProvider) == _pane,
+                      focused: _node.hasFocus,
+                      cut: {
+                        if (clip.isCut && clip.remote == s.remote)
+                          for (final f in clip.files)
+                            joinPath(clip.parentPath, f.name),
+                      },
+                      dropTarget: _drop?.item,
+                      artOf: (row) => _art(
+                        s.copyWith(path: row.parentPath),
+                        row.file,
+                        ExplorerFileItem.artSize(ExplorerView.details),
+                      ),
+                      onFocus: _node.requestFocus,
+                      onPreview: (row) => _preview(treeLoc(s, row)),
+                      onMenu: (row, at) =>
+                          widget.onItemMenu(treeLoc(s, row), at),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+      ),
+    );
+  }
 
   Widget _searchResults(BrowserState s) => PrimaryScrollController(
     controller: _results,
@@ -1673,10 +1764,16 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
     ),
   );
 
-  Widget _header(BrowserState s) {
+  /// The column titles of Details, and of the tree with its [rows].
+  Widget _header(BrowserState s, [List<TreeRow>? rows]) {
     final byType = _views.byTypeIn(s);
+    final entries = rows?.where((r) => r.isEntry).toList();
+    final name = _columns[ExplorerColumn.name]!;
     return ExplorerDetailsHeader(
-      files: _files,
+      files: entries == null ? _files : [for (final r in entries) r.file],
+      indentOf: entries == null
+          ? null
+          : (i) => explorerTreeIndent(entries[i], name),
       columns: ref.read(explorerColumnsProvider(_pane)),
       width: _width,
       scroll: _titles,
@@ -1724,17 +1821,14 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
     final view = _views.viewOf(s);
     final inResults = s.search.inSubfolders;
     final flat = view.isFlat && !inResults;
+    final tree = view == ExplorerView.tree && !inResults;
+    if (!flat) _layout = null;
 
     return LayoutBuilder(
       builder: (context, box) {
         _width = box.maxWidth;
-        final List<TreeRow> treeRows = view == ExplorerView.tree
-            ? flattenTree(
-                rootPath: s.path,
-                rootEntries: s.entries,
-                tree: s.tree,
-                filter: s.filter,
-              )
+        final List<TreeRow> treeRows = tree
+            ? _treeRows.of(s, byType: _views.byTypeIn(s))
             : const [];
         final Widget body;
         if (flat) {
@@ -1742,14 +1836,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
             builder: (context, area) {
               _setLayout(
                 view == ExplorerView.details
-                    ? ExplorerItemLayout.details(
-                        _rowsWidth,
-                        32 *
-                            math.max(
-                              1,
-                              MediaQuery.textScalerOf(context).scale(12) / 12,
-                            ),
-                      )
+                    ? ExplorerItemLayout.details(_rowsWidth, _rowHeight)
                     : ExplorerItemLayout.of(view, area.biggest),
               );
               return _flatArea(s, view);
@@ -1758,23 +1845,15 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
         } else {
           body = Listener(
             behavior: HitTestBehavior.translucent,
-            onPointerDown: (_) {
-              if (view != ExplorerView.tree || inResults) _node.requestFocus();
-            },
+            onPointerDown: (_) => _node.requestFocus(),
             child: GestureDetector(
               behavior: HitTestBehavior.translucent,
               onSecondaryTapUp: (d) => widget.onFolderMenu(d.globalPosition),
               child: inResults
                   ? _searchResults(s)
-                  : _message(
-                          s,
-                          empty: view == ExplorerView.tree
-                              ? treeRows.isEmpty
-                              : s.visibleEntries.isEmpty,
-                        ) ??
-                        (view == ExplorerView.tree
-                            ? _tree(s, treeRows)
-                            : _gallery(s)),
+                  : tree
+                  ? _tree(s, treeRows)
+                  : _message(s, empty: s.visibleEntries.isEmpty) ?? _gallery(s),
             ),
           );
         }
@@ -1798,31 +1877,38 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
                 return uploadDroppedBytes(w.context, w.ref, file, remote, path);
               },
               // The flat views show the target themselves, in detail.
-              highlightColor: flat ? Colors.transparent : c.primary,
+              highlightColor: flat || tree ? Colors.transparent : c.primary,
               child: Focus(
                 focusNode: _node,
                 onKeyEvent: _key,
+                // The item the keyboard is on says that it is; see below.
+                includeSemantics: false,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (inResults || s.search.open || s.filter.isNotEmpty)
                       SearchStrip(index: _pane, state: s),
                     if (view == ExplorerView.details && !inResults) _header(s),
-                    if (view == ExplorerView.tree &&
-                        !inResults &&
-                        treeRows.isNotEmpty)
-                      ColumnHeader(
-                        sortKey: s.sortKey,
-                        ascending: s.ascending,
-                        onSort: (key) => _views.sortBy(_pane, key),
-                      ),
+                    if (tree) _header(s, treeRows),
                     if (!inResults &&
                         s.hiddenUndecryptable > 0 &&
                         s.visibleEntries.isNotEmpty)
                       hiddenNamesBanner(c, s.hiddenUndecryptable),
                     if (!inResults && s.isStale)
                       staleListingBar(context, ref, _pane, s),
-                    Expanded(key: const ValueKey('files'), child: body),
+                    Expanded(
+                      key: const ValueKey('files'),
+                      child: Semantics(
+                        container: true,
+                        explicitChildNodes: true,
+                        label:
+                            '${inResults ? 'Search results' : 'Files'} in '
+                            '${s.path.isEmpty ? s.remote!.name : s.path.split('/').last}',
+                        focusable: true,
+                        focused: _node.hasPrimaryFocus && !_onItem(s),
+                        child: body,
+                      ),
+                    ),
                     if (!inResults && searching)
                       SearchSubfoldersRow(
                         query: s.filter,
@@ -1845,25 +1931,6 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
 void selectExactly(BrowserController pane, Set<String> from, Set<String> to) {
   if (setEquals(from, to)) return;
   to.isEmpty ? pane.clearSelection() : pane.setSelection(to);
-}
-
-/// Below and beside the pointer, and always inside the pane.
-class _NearPointer extends SingleChildLayoutDelegate {
-  const _NearPointer(this.at);
-  final Offset at;
-
-  @override
-  BoxConstraints getConstraintsForChild(BoxConstraints box) =>
-      BoxConstraints(maxWidth: math.min(320, box.maxWidth));
-
-  @override
-  Offset getPositionForChild(Size size, Size child) => Offset(
-    (at.dx + 14).clamp(0, math.max(0, size.width - child.width)),
-    (at.dy + 58).clamp(0, math.max(0, size.height - child.height)),
-  );
-
-  @override
-  bool shouldRelayout(_NearPointer old) => old.at != at;
 }
 
 class _KeepAlive extends StatefulWidget {

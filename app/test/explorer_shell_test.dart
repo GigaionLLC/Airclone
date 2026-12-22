@@ -16,6 +16,7 @@ import 'package:airclone/src/ui/column_header.dart' show SortKey;
 import 'package:airclone/src/ui/console_pane.dart';
 import 'package:airclone/src/ui/engine_gate.dart';
 import 'package:airclone/src/ui/explorer/explorer_command_bar.dart';
+import 'package:airclone/src/ui/explorer/explorer_details_pane.dart';
 import 'package:airclone/src/ui/explorer/explorer_file_area.dart';
 import 'package:airclone/src/ui/explorer/explorer_nav_pane.dart';
 import 'package:airclone/src/ui/explorer/explorer_nav_row.dart';
@@ -25,7 +26,8 @@ import 'package:airclone/src/ui/explorer/explorer_status_bar.dart';
 import 'package:airclone/src/ui/explorer/explorer_tabs.dart';
 import 'package:airclone/src/ui/explorer/explorer_this_pc.dart';
 import 'package:airclone/src/ui/home_screen.dart';
-import 'package:airclone/src/ui/inspector_panel.dart';
+import 'package:airclone/src/ui/inspector_panel.dart'
+    show inspectorVisibleProvider;
 import 'package:airclone/src/ui/jobs_dock.dart';
 import 'package:airclone/src/ui/mobile_home.dart';
 import 'package:airclone/src/ui/settings_screen.dart';
@@ -525,9 +527,9 @@ void main() {
     );
     await shell.settle();
     expect(t.getSize(_nav).width, 300);
-    expect(find.byType(InspectorPanel), findsOneWidget);
+    expect(find.byType(ExplorerDetailsPane), findsOneWidget);
     await shell.click(_button('details'));
-    expect(find.byType(InspectorPanel), findsNothing);
+    expect(find.byType(ExplorerDetailsPane), findsNothing);
     shell.set(explorerNavWidthProvider, 200.0);
     await shell.settle();
     final p = await SharedPreferences.getInstance();
@@ -536,9 +538,9 @@ void main() {
     // No room for it here; the switch says so and stays as it was.
     await shell.click(_button('details'));
     await shell.resize(const Size(960, 800));
-    expect(find.byType(InspectorPanel), findsNothing);
+    expect(find.byType(ExplorerDetailsPane), findsNothing);
     await shell.resize(const Size(961, 800));
-    expect(find.byType(InspectorPanel), findsOneWidget);
+    expect(find.byType(ExplorerDetailsPane), findsOneWidget);
   });
 
   group('settings', () {

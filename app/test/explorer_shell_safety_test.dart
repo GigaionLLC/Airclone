@@ -14,12 +14,15 @@ import 'package:airclone/src/state/device_form.dart';
 import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/explorer_view.dart';
 import 'package:airclone/src/state/jobs_controller.dart';
+import 'package:airclone/src/state/remote_features.dart';
 import 'package:airclone/src/state/window_tabs.dart';
 import 'package:airclone/src/ui/explorer/explorer_command_bar.dart';
 import 'package:airclone/src/ui/explorer/explorer_file_area.dart';
 import 'package:airclone/src/ui/explorer/explorer_file_area_drag.dart';
 import 'package:airclone/src/ui/explorer/explorer_nav_pane.dart';
 import 'package:airclone/src/ui/explorer/explorer_nav_pane_place.dart';
+import 'package:airclone/src/ui/explorer/explorer_place_drop.dart';
+import 'package:airclone/src/ui/explorer/explorer_tabs.dart';
 import 'package:airclone/src/ui/explorer/explorer_this_pc.dart';
 import 'package:airclone/src/ui/native_drag.dart';
 import 'package:airclone/src/ui/pane_drag.dart';
@@ -375,6 +378,91 @@ void main() {
       gate.complete();
       await shell.settle();
       expect(shell.engine.copied, ['work:Photos/one.txt > box:one.txt']);
+    });
+
+    _test('a place says move or copy like the files do, and does it', (
+      t,
+    ) async {
+      final shell = await _pump(t);
+      shell.engine.features = {'Move': true};
+      shell.container.invalidate(remoteFeaturesProvider);
+      await shell.container.read(remoteFeaturesProvider(kDrive.fs).future);
+      await shell.settle();
+      Finder area(String label) => find.ancestor(
+        of: _in(_nav, label),
+        matching: find.byType(ExplorerPlaceDropArea),
+      );
+      Future<void> drop(PaneDragData files, String on, String says) async {
+        t
+            .state<ExplorerPlaceDropAreaState>(area(on))
+            .over(files, t.getCenter(area(on)));
+        await t.pump();
+        expect(find.text(says), findsOneWidget);
+        t
+            .widget<NativePaneDropRegion>(
+              find.descendant(
+                of: area(on),
+                matching: find.byType(NativePaneDropRegion),
+              ),
+            )
+            .onDrop!(files);
+        await shell.settle();
+      }
+
+      final one = PaneDragData(kDrive, 'Photos', [_file('one.txt')]);
+      await drop(one, 'box', 'Copy to box');
+      expect(shell.engine.copied, ['work:Photos/one.txt > box:one.txt']);
+      await drop(one, 'work', 'Move to work');
+      expect(shell.engine.moved, ['work:Photos/one.txt > work:one.txt']);
+      await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      t
+          .state<ExplorerPlaceDropAreaState>(area('work'))
+          .over(one, t.getCenter(area('work')));
+      await t.pump();
+      expect(find.text('Copy to work'), findsOneWidget);
+      await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    });
+
+    _test('files held over a tab bring it in front, and it takes them', (
+      t,
+    ) async {
+      final shell = await _pump(t);
+      shell.tabs.openNew(remote: kBox);
+      await shell.settle();
+      expect(shell.state(0).remote, kBox);
+      final tab = find.descendant(
+        of: find.byType(ExplorerTabStrip),
+        matching: find.byType(ExplorerPlaceDropArea),
+      );
+      // The tab in front is drawn last.
+      Finder of(String label) => find.ancestor(
+        of: _in(find.byType(ExplorerTabStrip), label),
+        matching: tab,
+      );
+      final files = PaneDragData(kBox, 'Photos', [_file('one.txt')]);
+      void over() => t
+          .state<ExplorerPlaceDropAreaState>(of('work'))
+          .over(files, t.getCenter(of('work')));
+      over();
+      await t.pump(const Duration(milliseconds: 300));
+      expect(shell.state(0).remote, kBox, reason: 'only passing over it');
+      expect(find.byType(ExplorerDropLabel), findsNothing);
+      await t.pump(const Duration(milliseconds: 400));
+      await shell.settle();
+      expect(shell.state(0).remote, kDrive);
+      over();
+      await t.pump();
+      expect(find.text('Copy to work'), findsOneWidget);
+      t
+          .widget<NativePaneDropRegion>(
+            find.descendant(
+              of: of('work'),
+              matching: find.byType(NativePaneDropRegion),
+            ),
+          )
+          .onDrop!(files);
+      await shell.settle();
+      expect(shell.engine.copied, ['box:Photos/one.txt > work:one.txt']);
     });
 
     for (final (how, start) in <(String, Future<void> Function(Shell))>[

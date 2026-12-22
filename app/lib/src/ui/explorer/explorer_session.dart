@@ -9,6 +9,7 @@ import '../../state/explorer_view.dart';
 import '../../state/shell_layout.dart';
 import '../../state/window_tabs.dart';
 import '../inspector_panel.dart' show inspectorVisibleProvider;
+import 'explorer_details_pane.dart';
 import 'explorer_nav_pane.dart';
 
 /// Whether the window is arranged for the Explorer layout, and the switch
@@ -20,6 +21,7 @@ import 'explorer_nav_pane.dart';
 class ExplorerSession extends Notifier<bool> {
   static const _widthKey = 'explorer_nav_width';
   static const _detailsKey = 'explorer_details';
+  static const _detailsWidthKey = 'explorer_details_width';
 
   final _subs = <ProviderSubscription<Object?>>[];
   bool _loaded = false;
@@ -58,6 +60,11 @@ class ExplorerSession extends Notifier<bool> {
         explorerNavWidthProvider,
         (_, width) => unawaited(_save((p) => p.setDouble(_widthKey, width))),
       ),
+      ref.listen<double>(
+        explorerDetailsWidthProvider,
+        (_, width) =>
+            unawaited(_save((p) => p.setDouble(_detailsWidthKey, width))),
+      ),
     ]);
     state = true;
   }
@@ -91,6 +98,12 @@ class ExplorerSession extends Notifier<bool> {
       ref.read(explorerNavWidthProvider.notifier).state = width.clamp(
         ExplorerNavPane.minWidth,
         ExplorerNavPane.maxWidth,
+      );
+    }
+    if (p.get(_detailsWidthKey) case final double width when width.isFinite) {
+      ref.read(explorerDetailsWidthProvider.notifier).state = width.clamp(
+        ExplorerDetailsPane.minWidth,
+        ExplorerDetailsPane.maxWidth,
       );
     }
   }

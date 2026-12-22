@@ -1,5 +1,6 @@
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 
 import '../../state/explorer_view.dart';
 import '../../state/file_type_label.dart';
@@ -29,6 +30,12 @@ class ExplorerFileItem extends StatelessWidget {
     this.dropTarget = false,
     this.faded = false,
     this.active = true,
+    this.leading,
+    this.leadingWidth = 0,
+    this.expanded,
+    this.onKeyboard = false,
+    this.onSelect,
+    this.onOpen,
   });
 
   final RcloneFile file;
@@ -61,6 +68,20 @@ class ExplorerFileItem extends StatelessWidget {
   /// selection is plain grey.
   final bool active;
 
+  /// Before the icon in Details, [leadingWidth] wide: the arrow of a tree.
+  final Widget? leading;
+  final double leadingWidth;
+
+  /// Whether a folder in a tree is unfolded.
+  final bool? expanded;
+
+  /// The keyboard is on it, whether or not the ring shows.
+  final bool onKeyboard;
+
+  /// What a screen reader does with it. The mouse is the file area's.
+  final VoidCallback? onSelect;
+  final VoidCallback? onOpen;
+
   static double artSize(ExplorerView view) => switch (view) {
     ExplorerView.extraLarge => 256,
     ExplorerView.large => 96,
@@ -81,9 +102,25 @@ class ExplorerFileItem extends StatelessWidget {
       ExplorerView.list => _iconBeside(context, s, picture),
       _ => _row(context, s, picture),
     };
+    final type = fileTypeLabel(file);
     return Semantics(
       container: true,
       selected: selected,
+      expanded: expanded,
+      focusable: onSelect != null,
+      focused: onSelect != null && onKeyboard,
+      // Only two of the views have the type in words.
+      value: columns.isEmpty && view != ExplorerView.tiles ? type : null,
+      // As with the mouse: the first press selects and the next one opens.
+      onTapHint: selected ? 'open' : 'select',
+      onTap: editor != null
+          ? null
+          : selected
+          ? onOpen
+          : onSelect,
+      customSemanticsActions: editor != null || onOpen == null
+          ? null
+          : {const CustomSemanticsAction(label: 'Open'): onOpen!},
       child: DefaultTextStyle.merge(
         style: TextStyle(fontSize: _font, letterSpacing: 0, color: s.c.text),
         // Cells have fixed heights, so names there stay at their designed size.
@@ -158,6 +195,8 @@ class ExplorerFileItem extends StatelessWidget {
               child: column == ExplorerColumn.name
                   ? Row(
                       children: [
+                        if (leading != null)
+                          SizedBox(width: leadingWidth, child: leading),
                         art,
                         const SizedBox(width: 8),
                         Expanded(child: editor ?? _name(s)),

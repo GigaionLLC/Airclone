@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/window_tabs.dart';
+import 'commands/app_commands.dart';
 import 'dialog_body.dart';
 import 'theme/tokens.dart';
 
@@ -47,57 +48,97 @@ const _groups = <(String, List<(String, String)>)>[
   ),
 ];
 
-/// The same for the Explorer layout, which has keys of its own.
-const _explorerGroups = <(String, List<(String, String)>)>[
+/// A line of the list for the Explorer layout: a command with all of its keys,
+/// or a key that no command has.
+typedef _Line = ({AppCommand? command, String? keys, String? label});
+
+_Line _of(AppCommand c, [String? label]) =>
+    (command: c, keys: null, label: label);
+_Line _key(String keys, String label) =>
+    (command: null, keys: keys, label: label);
+
+/// The Explorer layout takes its keys from the commands, and so does this list:
+/// it cannot say anything else than the menus do. The rest are keys of the file
+/// area and the tabs.
+final _explorerGroups = <(String, List<_Line>)>[
   (
     'Navigate',
     [
-      ('Backspace', 'Back'),
-      ('Alt + ←', 'Back'),
-      ('Alt + →', 'Forward'),
-      ('Alt + ↑', 'Up a folder'),
-      ('F5', 'Refresh'),
-      ('Ctrl + L', 'Type an address'),
-      ('Ctrl + F', 'Search this folder'),
-      ('Ctrl + Shift + F', 'Search here and in subfolders'),
-      ('Ctrl + K', 'Command palette'),
-      ('type…', 'Jump to a name'),
+      _of(AppCommands.back),
+      _of(AppCommands.forward),
+      _of(AppCommands.up),
+      _of(AppCommands.refresh),
+      _of(AppCommands.editAddress),
+      _of(AppCommands.search),
+      _of(AppCommands.searchSubfolders),
+      _of(AppCommands.palette),
+      _key('Type a name', 'Go to it'),
     ],
   ),
   (
-    'Tabs & panes',
+    'Tabs and panes',
     [
-      ('Ctrl + T', 'New tab'),
-      ('Ctrl + W', 'Close tab'),
-      ('Ctrl + Shift + T', 'Reopen closed tab'),
-      ('Ctrl + Tab', 'Next tab'),
-      ('Ctrl + 1 … 8', 'Go to a tab'),
-      ('Ctrl + 9', 'Go to the last tab'),
-      ('Ctrl + I', 'Toggle details'),
+      _of(AppCommands.newTab),
+      _of(AppCommands.closeTab),
+      _of(AppCommands.reopenTab),
+      _key('Ctrl+Tab', 'Next tab'),
+      _key('Ctrl+Shift+Tab', 'Previous tab'),
+      _key('Ctrl+1 to 8', 'Go to a tab'),
+      _key('Ctrl+9', 'Go to the last tab'),
+      _of(AppCommands.details),
+      _of(AppCommands.properties),
     ],
   ),
   (
-    'Select',
+    'Select and open',
     [
-      ('Shift + ↑ ↓', 'Select more'),
-      ('Ctrl + Space', 'Select or deselect'),
-      ('Ctrl + A', 'Select all'),
-      ('Esc', 'Clear selection'),
-      ('Enter', 'Open folder / preview file'),
+      _key('Enter', 'Open folder / preview file'),
+      _key('Shift+Arrows', 'Select more'),
+      _key('Ctrl+Space', 'Select or deselect'),
+      _of(AppCommands.selectAll),
+      _key('Esc', 'Select none'),
+      _key('Shift+F10', 'Open the menu'),
+      _key('Ctrl+Wheel', 'Larger or smaller icons'),
     ],
   ),
   (
     'Edit',
     [
-      ('F2', 'Rename'),
-      ('Del', 'Delete'),
-      ('Ctrl + C', 'Copy'),
-      ('Ctrl + X', 'Cut'),
-      ('Ctrl + V', 'Paste'),
-      ('Ctrl + Shift + C', 'Copy as path'),
-      ('Ctrl + Shift + N', 'New folder'),
+      _of(AppCommands.rename),
+      _of(AppCommands.delete),
+      _of(AppCommands.cut),
+      _of(AppCommands.copy),
+      _of(AppCommands.paste),
+      _of(AppCommands.copyPath),
+      _of(AppCommands.newFolder, 'New folder'),
+      _of(AppCommands.keyboardHelp),
     ],
   ),
+];
+
+/// [_explorerGroups] as text: every key of every command, in the menus' words.
+List<(String, List<(String, String)>)> explorerShortcuts(CommandScope s) => [
+  for (final (title, lines) in _explorerGroups)
+    (
+      title,
+      [
+        for (final line in lines)
+          if (line.command case final c?)
+            for (final key in c.keys)
+              (
+                // Spelled by the same code as in a menu.
+                AppCommand(
+                  id: c.id,
+                  label: c.label,
+                  keys: [key],
+                  run: (_) {},
+                ).shortcut!,
+                line.label ?? c.label(s),
+              )
+          else
+            (line.keys!, line.label!),
+      ],
+    ),
 ];
 
 /// A read-only cheat-sheet of the Explorer keyboard shortcuts (opened with F1).
@@ -153,7 +194,9 @@ class _ShortcutsDialog extends ConsumerWidget {
                 runSpacing: Space.x4,
                 children: [
                   for (final (title, rows)
-                      in explorer ? _explorerGroups : _groups)
+                      in explorer
+                          ? explorerShortcuts(CommandScope(context, ref))
+                          : _groups)
                     SizedBox(width: 220, child: _group(c, title, rows)),
                 ],
               ),

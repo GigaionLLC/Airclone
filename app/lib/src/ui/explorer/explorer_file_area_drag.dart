@@ -58,6 +58,50 @@ class ExplorerDropTarget {
   int get hashCode => Object.hash(remote, path, moves, item);
 }
 
+/// What letting go of [files] over [to] would do, or null for nothing. Files
+/// from another app are null here, and are always copied.
+ExplorerDropTarget? explorerDropTarget(
+  PaneDragData? files,
+  ExplorerPlace to, {
+  required bool Function() movesItself,
+  String? item,
+}) {
+  if (files != null && !explorerCanDrop(files, to)) return null;
+  return ExplorerDropTarget(
+    remote: to.remote,
+    path: to.path,
+    item: item,
+    moves:
+        files != null &&
+        explorerDropMoves(
+          files,
+          to.remote,
+          movesItself: files.remote == to.remote && movesItself(),
+          keys: dragModifiers(),
+        ),
+  );
+}
+
+/// What a drag carries, read once per drag: it can be thousands of files.
+class ExplorerDragReader {
+  Object? _session;
+  PaneDragData? _files;
+
+  /// Null for files from another app.
+  PaneDragData? read(DropSession session) {
+    if (!identical(_session, session)) {
+      _session = session;
+      final own = session.items.firstOrNull?.localData;
+      _files = own is Map
+          ? PaneDragData.fromJson(Map<String, dynamic>.from(own))
+          : null;
+    }
+    return _files;
+  }
+
+  void forget() => _session = _files = null;
+}
+
 /// Reports a drag over [child] with its position. It takes no drops itself: that
 /// is the pane's `NativePaneDropRegion`, which asks for the target the last
 /// report gave.
@@ -80,8 +124,8 @@ class ExplorerDropMonitor extends StatefulWidget {
   /// Whether [remote] can move files on its own side.
   final bool movesItself;
 
-  /// The folder at a position: its id on screen, and its name.
-  final ({String id, String name})? Function(Offset at) folderAt;
+  /// The folder at a position: its id on screen, and its path in [remote].
+  final ({String id, String path})? Function(Offset at) folderAt;
 
   /// The target now, or null when a drop would do nothing, and where the
   /// pointer is, or null when it is not over this pane.
@@ -93,21 +137,7 @@ class ExplorerDropMonitor extends StatefulWidget {
 }
 
 class ExplorerDropMonitorState extends State<ExplorerDropMonitor> {
-  /// Read once per drag: it can carry thousands of files.
-  Object? _session;
-  PaneDragData? _files;
-
-  void _over(MonitorDropOverEvent e) {
-    if (!e.isInside) return _left();
-    if (!identical(_session, e.session)) {
-      _session = e.session;
-      final own = e.session.items.firstOrNull?.localData;
-      _files = own is Map
-          ? PaneDragData.fromJson(Map<String, dynamic>.from(own))
-          : null;
-    }
-    over(_files, e.position.local);
-  }
+  final _drag = ExplorerDragReader();
 
   /// A drag of [files], or of files from another app when null, is at [at].
   @visibleForTesting
@@ -116,33 +146,16 @@ class ExplorerDropMonitorState extends State<ExplorerDropMonitor> {
 
   ExplorerDropTarget? _targetAt(PaneDragData? files, Offset at) {
     final folder = widget.folderAt(at);
-    final path = folder == null
-        ? widget.path
-        : joinPath(widget.path, folder.name);
-    if (files != null &&
-        !explorerCanDrop(
-          files,
-          ExplorerPlace(
-            kind: ExplorerPlaceKind.folder,
-            remote: widget.remote,
-            path: path,
-            label: '',
-          ),
-        )) {
-      return null;
-    }
-    return ExplorerDropTarget(
-      remote: widget.remote,
-      path: path,
+    return explorerDropTarget(
+      files,
+      ExplorerPlace(
+        kind: ExplorerPlaceKind.folder,
+        remote: widget.remote,
+        path: folder?.path ?? widget.path,
+        label: '',
+      ),
       item: folder?.id,
-      moves:
-          files != null &&
-          explorerDropMoves(
-            files,
-            widget.remote,
-            movesItself: widget.movesItself,
-            keys: dragModifiers(),
-          ),
+      movesItself: () => widget.movesItself,
     );
   }
 
@@ -154,14 +167,35 @@ class ExplorerDropMonitorState extends State<ExplorerDropMonitor> {
       : DropMonitor(
           formats: const [Formats.plainText, Formats.fileUri],
           hitTestBehavior: HitTestBehavior.opaque,
-          onDropOver: _over,
+          onDropOver: (e) => e.isInside
+              ? over(_drag.read(e.session), e.position.local)
+              : _left(),
           onDropLeave: (_) => _left(),
           onDropEnded: (_) {
-            _session = _files = null;
+            _drag.forget();
             _left();
           },
           child: widget.child,
         );
+}
+
+/// Puts a drop label below and beside the pointer, always inside its area.
+class ExplorerNearPointer extends SingleChildLayoutDelegate {
+  const ExplorerNearPointer(this.at);
+  final Offset at;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      BoxConstraints(maxWidth: math.min(320, constraints.maxWidth));
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) => Offset(
+    (at.dx + 14).clamp(0, math.max(0, size.width - childSize.width)),
+    (at.dy + 58).clamp(0, math.max(0, size.height - childSize.height)),
+  );
+
+  @override
+  bool shouldRelayout(ExplorerNearPointer old) => old.at != at;
 }
 
 /// One drag source around the whole view, so thousands of items need none of
