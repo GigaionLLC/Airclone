@@ -265,6 +265,52 @@ void main() {
     expect(AppCommands.copyToOther.applies(shell.scope()), isFalse);
   }, variant: shellPlatform);
 
+  testWidgets('"Open in other pane" shows that pane, with and without window '
+      'tabs', (tester) async {
+    for (final windowTabs in [false, true]) {
+      final shell = await pumpShell(tester, size: const Size(1800, 900));
+      if (windowTabs) {
+        shell.container.read(windowTabsProvider.notifier).enter();
+      }
+      shell.pane(0).toggleSelect('Photos');
+      AppCommands.openOtherPane.call(shell.scope());
+      await tester.pumpAndSettle();
+      expect(shell.container.read(singlePaneProvider), isFalse);
+      expect(shell.container.read(activePaneProvider), 1);
+      expect(shell.state(1).path, 'Photos');
+      expect(shell.state(0).path, '', reason: 'this pane stays where it was');
+      await tester.pumpWidget(const SizedBox());
+    }
+  }, variant: shellPlatform);
+
+  testWidgets('a console tab has no other pane to open a place in', (
+    tester,
+  ) async {
+    final shell = await pumpShell(tester);
+    shell.container.read(windowTabsProvider.notifier).enter();
+    shell.pane(0).newConsoleTab();
+    await tester.pump();
+    final s = shell.scope(place: const CommandPlace(PlaceKind.cloud, kBox));
+    expect(AppCommands.openOtherPane.blocked(s), contains('console'));
+    await tester.pumpWidget(const SizedBox());
+  }, variant: shellPlatform);
+
+  testWidgets('every menu can be built when no folder is open', (tester) async {
+    final shell = await pumpShell(tester, open: null);
+    final s = shell.scope();
+    void build(AppCommand c) {
+      if (!c.applies(s)) return;
+      c
+        ..blocked(s)
+        ..label(s)
+        ..icon?.call(s)
+        ..detail?.call(s);
+      c.children?.call(s).expand((g) => g).forEach(build);
+    }
+
+    AppCommands.all.forEach(build);
+  }, variant: shellPlatform);
+
   testWidgets('a folder is never pasted into itself', (tester) async {
     final shell = await pumpShell(tester);
     shell.pane(0).toggleSelect('Photos');
