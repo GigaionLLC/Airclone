@@ -182,8 +182,12 @@ Future<Map<String, Set<String>>>? readHiddenFlags(
   );
 }
 
-/// "(3 hidden)", or an empty text for none.
-String hiddenCountText(int n) => n == 0 ? '' : '($n hidden)';
+/// Why [name] cannot be given: something has it, and when that is not on screen,
+/// what: [hidden].
+String takenNameText(String name, RcloneFile? hidden) => hidden == null
+    ? 'A file or folder named "$name" already exists here.'
+    : 'A hidden ${hidden.isDir ? 'folder' : 'file'} named "$name" already '
+          'exists here.';
 
 /// Said in a folder of which nothing is shown.
 String emptyFolderText(int hidden) => switch (hidden) {

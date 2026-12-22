@@ -2,6 +2,7 @@
 /// pane's toolbar and menus and the command list (`app_commands.dart`).
 library;
 
+import 'package:airclone_rc/airclone_rc.dart' show RcloneFile;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -179,15 +180,34 @@ Future<void> deleteGroups(
   await ctrl.reloadFolders(groups.map((g) => g.parentPath), tab: tab);
 }
 
-/// Rename [loc] in place, then re-list its folder.
+/// Those of [files] in [folder] that are not on screen because they are hidden.
+List<RcloneFile> hiddenAmong(
+  BrowserState state,
+  String folder,
+  List<RcloneFile> files,
+) {
+  final shown = state.shownIn(folder, files);
+  if (identical(shown, files)) return const [];
+  final there = Set.of(shown);
+  return [
+    for (final f in files)
+      if (!there.contains(f)) f,
+  ];
+}
+
+/// Rename [loc] in place, then re-list its folder. [endOf] is the part of a name
+/// that the layout does not show, which is not up for a change; see
+/// `hiddenEnd`.
 Future<void> renameEntry(
   BuildContext context,
   WidgetRef ref,
   int index,
   Remote remote,
-  EntryLoc loc,
-) async {
+  EntryLoc loc, {
+  String Function(RcloneFile file)? endOf,
+}) async {
   final f = loc.file;
+  final state = ref.read(paneProvider(index));
   // Taken now: another tab may be in front before the remote has answered.
   final ctrl = ref.read(paneProvider(index).notifier);
   final tab = ctrl.currentTab;
@@ -199,6 +219,8 @@ Future<void> renameEntry(
       for (final e in loc.siblings)
         if (e.name != f.name) e.name,
     },
+    hidden: hiddenAmong(state, loc.parentPath, loc.siblings),
+    end: endOf?.call(f) ?? '',
   );
   if (name == null || name == f.name || !context.mounted) return;
   await runOrReport(
@@ -233,8 +255,9 @@ Future<void> deleteSelection(
 Future<void> renameSelection(
   BuildContext context,
   WidgetRef ref,
-  int index,
-) async {
+  int index, {
+  String Function(RcloneFile file)? endOf,
+}) async {
   final state = ref.read(paneProvider(index));
   if (state.remote == null) return;
   final groups = selectionGroups(state);
@@ -247,7 +270,7 @@ Future<void> renameSelection(
     siblings: state.childrenOf(g.parentPath) ?? const [],
     visibleSiblings: const [],
   );
-  await renameEntry(context, ref, index, state.remote!, loc);
+  await renameEntry(context, ref, index, state.remote!, loc, endOf: endOf);
 }
 
 void stageSelection(
