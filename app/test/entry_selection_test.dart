@@ -110,6 +110,14 @@ void main() {
       final s = EntrySelection.only('a');
       expect(s.click(_order, 'gone', extend: true), same(s));
     });
+
+    test('no click or move can select a row that is not in the list', () {
+      final s = EntrySelection.only('a');
+      expect(s.click(_order, 'gone'), same(s));
+      expect(s.click(_order, 'gone', toggle: true), same(s));
+      expect(s.moveTo(_order, 'gone'), same(s));
+      expect(s.moveTo(_order, 'gone', keep: true), same(s));
+    });
   });
 
   group('keyboard', () {

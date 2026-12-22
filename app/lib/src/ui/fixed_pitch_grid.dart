@@ -149,8 +149,10 @@ class FixedPitchGridGeometry {
 
     final hits = <int>[];
     final firstRow = math.max(0, top) ~/ delegate.rowPitch;
+    // One row more than the division says, because it can round down to the row
+    // before for a point on a row's top edge. The loop checks each row anyway.
     final lastRow = math.min(
-      math.min(bottom, height) ~/ delegate.rowPitch,
+      math.min(bottom, height) ~/ delegate.rowPitch + 1,
       rowCount(itemCount) - 1,
     );
     for (var row = firstRow; row <= lastRow; row++) {

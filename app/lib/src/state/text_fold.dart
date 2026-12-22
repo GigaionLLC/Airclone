@@ -47,23 +47,41 @@ String foldName(String name) {
 
 /// Whether [name] starts with [foldedPrefix], which is already folded.
 ///
-/// The same answer as `foldName(name).startsWith(foldedPrefix)`, without
-/// folding a whole ASCII name to look at its first letters: type-to-find asks
-/// this about every row of a folder on every key.
+/// The same answer as `foldName(name).startsWith(foldedPrefix)`, but it stops at
+/// the first letter that differs: type-to-find asks this about every row of a
+/// folder on every key.
 bool foldedStartsWith(String name, String foldedPrefix) {
-  for (var i = 0; i < foldedPrefix.length; i++) {
+  var matched = 0;
+  var i = 0;
+  while (matched < foldedPrefix.length) {
     if (i >= name.length) return false;
     var unit = name.codeUnitAt(i);
-    if (unit >= 0x80) return foldName(name).startsWith(foldedPrefix);
-    if (unit >= 0x41 && unit <= 0x5A) unit += 0x20;
-    if (unit != foldedPrefix.codeUnitAt(i)) {
-      // An accent mark later in the name cannot change this: marks only ever
-      // disappear, and this letter stays.
-      return false;
+    if (unit < 0x80) {
+      if (unit >= 0x41 && unit <= 0x5A) unit += 0x20;
+      if (unit != foldedPrefix.codeUnitAt(matched)) return false;
+      matched++;
+      i++;
+      continue;
     }
+    // One character can fold to several letters, or to none for an accent mark.
+    final next = i + (_isPairAt(name, i) ? 2 : 1);
+    final folded = foldName(name.substring(i, next));
+    for (var j = 0; j < folded.length && matched < foldedPrefix.length; j++) {
+      if (folded.codeUnitAt(j) != foldedPrefix.codeUnitAt(matched)) {
+        return false;
+      }
+      matched++;
+    }
+    i = next;
   }
   return true;
 }
+
+/// Whether the character at [i] takes two code units.
+bool _isPairAt(String text, int i) =>
+    text.codeUnitAt(i) & 0xFC00 == 0xD800 &&
+    i + 1 < text.length &&
+    text.codeUnitAt(i + 1) & 0xFC00 == 0xDC00;
 
 /// Combining marks that fold away.
 bool _isAccent(int unit) => unit >= 0x0300 && unit <= 0x036F;

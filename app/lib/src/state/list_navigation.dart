@@ -9,11 +9,12 @@ enum ListMove { up, down, left, right, home, end, pageUp, pageDown }
 ///
 /// It keeps one thing between keys: the column Up and Down are travelling in.
 /// Passing through a last row that is too short for that column must not lose
-/// it. The memory drops itself as soon as the current row or the number of
-/// columns is not what the last move left, so a click, a refresh or a resized
-/// window needs no call here.
+/// it. The memory drops itself as soon as the current row, the number of rows or
+/// the number of columns is not what the last move left, so a click on another
+/// row, a refresh or a resized window needs no call here.
 class ListNavigator {
   int? _landedOn;
+  int _count = 0;
   int _columns = 1;
   int _column = 0;
 
@@ -41,7 +42,10 @@ class ListNavigator {
       return _land(move == ListMove.end ? count - 1 : 0, cols);
     }
     final from = math.min(current, count - 1);
-    if (from != _landedOn || cols != _columns) _land(from, cols);
+    if (from != _landedOn || count != _count || cols != _columns) {
+      _land(from, cols);
+    }
+    _count = count;
 
     final page = math.max(1, pageRows);
     final forward = rightToLeft ? ListMove.left : ListMove.right;

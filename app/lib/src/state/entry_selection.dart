@@ -70,6 +70,9 @@ class EntrySelection {
   /// - [extend] (Shift): everything from the anchor to [id], instead of what
   ///   was selected. The anchor stays, so the next one can shrink the range.
   /// - Both: that range on top of what was selected.
+  ///
+  /// If the list changed under the click and [id] is no longer in [order],
+  /// nothing changes.
   EntrySelection click(
     List<String> order,
     String id, {
@@ -77,12 +80,14 @@ class EntrySelection {
     bool extend = false,
   }) {
     if (extend) return _extendTo(order, id, add: toggle);
-    if (toggle) {
-      final next = selected.toSet();
-      if (!next.remove(id)) next.add(id);
-      return EntrySelection._(next, anchor: id, focus: id);
-    }
-    return EntrySelection.only(id);
+    if (!order.contains(id)) return this;
+    return toggle ? _toggle(id) : EntrySelection.only(id);
+  }
+
+  EntrySelection _toggle(String id) {
+    final next = selected.toSet();
+    if (!next.remove(id)) next.add(id);
+    return EntrySelection._(next, anchor: id, focus: id);
   }
 
   /// A keyboard move onto [id]. The same as [click], except that [keep] (Ctrl)
@@ -94,6 +99,7 @@ class EntrySelection {
     bool extend = false,
   }) {
     if (extend) return _extendTo(order, id, add: keep);
+    if (!order.contains(id)) return this;
     if (keep) {
       return EntrySelection._(selected, anchor: anchor, focus: id);
     }
@@ -102,8 +108,6 @@ class EntrySelection {
 
   EntrySelection _extendTo(List<String> order, String id, {required bool add}) {
     final to = order.indexOf(id);
-    // The list changed under the click. Selecting something else would be worse
-    // than doing nothing.
     if (to < 0) return this;
     var from = _indexIn(order, anchor);
     if (from < 0) from = _indexIn(order, focus);
@@ -137,7 +141,7 @@ class EntrySelection {
   /// Ctrl+Space: the focused row changes sides.
   EntrySelection toggleFocused() {
     final id = focus;
-    return id == null ? this : click(const [], id, toggle: true);
+    return id == null ? this : _toggle(id);
   }
 
   /// Selects everything in [order]. The keyboard stays where it was.
@@ -159,8 +163,10 @@ class EntrySelection {
   /// order.
   ///
   /// Call it on that first selection for every pointer move, not on the last
-  /// result: that is what lets rows go again when the box shrinks. The keyboard
-  /// moves to the first touched row if its own row is no longer selected.
+  /// result: that is what lets rows go again when the box shrinks. If the rows
+  /// change during the drag, [retain] that first selection too, or rows that
+  /// are gone come back. The keyboard moves to the first touched row if its own
+  /// row is no longer selected.
   EntrySelection box(
     Iterable<String> touched, {
     BoxMode mode = BoxMode.replace,

@@ -60,6 +60,10 @@ void main() {
       '\u00DF',
       's',
       '\u304C',
+      '\uAC01',
+      '\u{1F600}',
+      '\u{10400}', // a capital outside the basic plane
+      '\uD83D', // half a pair
     ];
     final random = Random(7);
     String word(int most) => [
@@ -75,5 +79,17 @@ void main() {
         reason: '"$name" / "$prefix"',
       );
     }
+  });
+
+  test('foldedStartsWith does not read past the letters it needs', () {
+    // Asked about every row on every key, so a folder of Japanese or accented
+    // names must not have each name folded to its end.
+    final name = '\u00E9' * 1000000;
+    final watch = Stopwatch()..start();
+    for (var i = 0; i < 200; i++) {
+      expect(foldedStartsWith(name, 'q'), isFalse);
+      expect(foldedStartsWith(name, 'ee'), isTrue);
+    }
+    expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
   });
 }

@@ -208,8 +208,8 @@ const Map<String, String> _byExtension = {
   'aab': 'Android app bundle',
   'ipa': 'iOS app',
   'jar': 'Java application',
-  // Source code and settings. `.ts` is TypeScript here as everywhere else in
-  // the app, not a video stream.
+  // Source code and settings. `.ts` is TypeScript here as it is for the icon and
+  // the preview, not a video stream.
   'dart': 'Dart source file',
   'js': 'JavaScript file',
   'mjs': 'JavaScript file',

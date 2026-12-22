@@ -78,6 +78,26 @@ void main() {
     expect(tight.geometryFor(300).indexAt(const Offset(100, 50), 9), 4);
   });
 
+  test('the corner of every cell hits it, also with uneven pitches', () {
+    // Scaled text gives pitches that do not multiply and divide back exactly.
+    final random = Random(1);
+    for (var i = 0; i < 200; i++) {
+      final g = FixedPitchGridDelegate(
+        columnPitch: 75 + 75 * random.nextDouble(),
+        rowPitch: 81 + 81 * random.nextDouble(),
+        columnGap: 5,
+        rowGap: 4,
+      ).geometryFor(300 + 900 * random.nextDouble(), rightToLeft: i.isOdd);
+      for (var item = 0; item < 1000; item += 7) {
+        expect(
+          g.indexAt(g.rectOf(item).topLeft, 1000),
+          item,
+          reason: '${g.delegate.columnPitch} x ${g.delegate.rowPitch}',
+        );
+      }
+    }
+  });
+
   test('a box that ends exactly at the grid edge touches nothing', () {
     final g = _grid.geometryFor(300);
     expect(g.indexesIn(const Rect.fromLTRB(0, -20, 50, 0), 6), isEmpty);

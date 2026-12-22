@@ -96,6 +96,13 @@ void main() {
       expect(go(nav, ListMove.up, 9, columns: 3), 6);
     });
 
+    test('a refresh that fills the last row forgets the column', () {
+      final nav = ListNavigator();
+      expect(go(nav, ListMove.down, 7), 9);
+      // Row 9 now has a full line around it: straight down is 13, not 15.
+      expect(nav.move(ListMove.down, current: 9, count: 20, columns: 4), 13);
+    });
+
     test('Left and Right still work in one column', () {
       expect(go(ListNavigator(), ListMove.right, 3, columns: 1), 4);
     });

@@ -21,7 +21,7 @@ void main() {
 
   test('unknown extensions keep their letters', () {
     expect(fileTypeLabel(_f('a.xyz')), 'XYZ file');
-    // The name decides, as it does for the icon.
+    // The name decides, even when the remote reports a type.
     expect(fileTypeLabel(_f('a.xyz', mime: 'image/png')), 'XYZ file');
   });
 
