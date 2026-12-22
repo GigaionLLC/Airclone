@@ -95,6 +95,8 @@ const _ownHome = {
   'moveHere',
   'nextTab',
   'previousTab',
+  'nextRegion',
+  'previousRegion',
 };
 
 extension on Shell {

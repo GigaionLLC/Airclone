@@ -91,6 +91,8 @@ final _commandGroups = <(String, List<_Line>)>[
       _key('Ctrl+1 to 8', 'Go to a tab'),
       _key('Ctrl+9', 'Go to the last tab'),
       _key('F6', 'Next part of the window'),
+      _of(AppCommands.nextRegion),
+      _of(AppCommands.previousRegion),
       _of(AppCommands.details),
       _of(AppCommands.navPane),
       _of(AppCommands.previewPane),
