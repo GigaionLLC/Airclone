@@ -70,14 +70,15 @@ class ExplorerSession extends Notifier<bool> {
     state = true;
   }
 
-  /// As [enter]. Tabs, folders and selections stay as they are.
-  void leave() {
+  /// As [enter]. Tabs, folders and selections stay as they are. [keepTabs] when
+  /// the next layout has window tabs too.
+  void leave({bool keepTabs = false}) {
     if (!state) return;
     for (final s in _subs) {
       s.close();
     }
     _subs.clear();
-    ref.read(windowTabsProvider.notifier).leave();
+    if (!keepTabs) ref.read(windowTabsProvider.notifier).leave();
     ref.read(sidePanesProvider.notifier).arrange();
     final views = ref.read(explorerViewProvider.notifier);
     for (final pane in const [0, 1]) {

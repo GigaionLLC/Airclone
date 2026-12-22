@@ -29,6 +29,17 @@ import 'host_platform.dart';
 /// True only in a Mac App Store build (`--dart-define=AIRCLONE_MAS=true`).
 const bool kMacAppStoreBuild = bool.fromEnvironment('AIRCLONE_MAS');
 
+/// The same for iPhone and iPad (`--dart-define=AIRCLONE_IOS_STORE=true`).
+///
+/// Only for what an Apple review decides. What iOS itself allows is a runtime
+/// question, see [subprocessAllowedFor].
+const bool kIosAppStoreBuild = bool.fromEnvironment('AIRCLONE_IOS_STORE');
+
+/// Whether the macOS Style layout is in this binary at all. Apple does not take
+/// apps that could be confused with its own, so its stores get a build without
+/// the code, not one that hides it.
+const bool kMacLayoutInBuild = !kMacAppStoreBuild && !kIosAppStoreBuild;
+
 /// True when this process is running inside a Flatpak sandbox.
 ///
 /// Flatpak exports `FLATPAK_ID` into every sandboxed process; nothing outside

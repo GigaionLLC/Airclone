@@ -34,6 +34,8 @@ import '../browser_transfer_actions.dart';
 import '../column_header.dart' show SortKey;
 import '../encrypt_remote_dialog.dart';
 import '../folder_tools.dart';
+import '../go_to_folder_dialog.dart';
+import '../layouts/layout_spec.dart';
 import '../mount_panel.dart';
 import '../network_stream_dialog.dart';
 import '../new_folder_action.dart';
@@ -55,6 +57,7 @@ import 'archive_actions.dart';
 import 'command.dart';
 import 'entry_target.dart';
 import 'file_actions.dart';
+import 'primary_key.dart';
 import 'file_actions.dart'
     as actions
     show findDuplicates, pasteInto, showInFolder;
@@ -70,9 +73,6 @@ abstract final class AppCommands {
     id: 'newFolder',
     label: (_) => 'Folder',
     icon: (_) => Icons.create_new_folder_outlined,
-    keys: const [
-      SingleActivator(LogicalKeyboardKey.keyN, control: true, shift: true),
-    ],
     blocked: _noFolder,
     run: (s) => createFolderIn(s.context, s.ref, s.pane),
   );
@@ -111,7 +111,7 @@ abstract final class AppCommands {
 
   static final addLocation = AppCommand(
     id: 'addLocation',
-    label: (_) => 'Add a folder to the navigation pane…',
+    label: (s) => 'Add a folder to the ${s.spec.sidebarName.toLowerCase()}…',
     icon: (_) => Icons.playlist_add,
     // Neither has a picker that can grant a folder of the device.
     applies: (_) => !HostPlatform.isIOS && !HostPlatform.isWeb,
@@ -135,7 +135,6 @@ abstract final class AppCommands {
     id: 'cut',
     label: (_) => 'Cut',
     icon: (_) => Icons.content_cut,
-    keys: const [SingleActivator(LogicalKeyboardKey.keyX, control: true)],
     blocked: (s) => _nothing(s, 'cut'),
     run: (s) => stageGroups(
       s.context,
@@ -151,7 +150,6 @@ abstract final class AppCommands {
     id: 'copy',
     label: (_) => 'Copy',
     icon: (_) => Icons.copy_outlined,
-    keys: const [SingleActivator(LogicalKeyboardKey.keyC, control: true)],
     blocked: (s) => _nothing(s, 'copy'),
     run: (s) => stageGroups(
       s.context,
@@ -167,18 +165,49 @@ abstract final class AppCommands {
     id: 'paste',
     label: (_) => 'Paste',
     icon: (_) => Icons.content_paste,
-    keys: const [SingleActivator(LogicalKeyboardKey.keyV, control: true)],
     blocked: (s) =>
         _noFolder(s) ??
-        _pasteBlocked(s, (remote: s.remote!, path: s.state.path)),
+        _pasteBlocked(s, (remote: s.remote!, path: s.state.openFolder)),
     run: (s) => actions.pasteInto(
       s.context,
       s.ref,
       s.pane,
       s.state,
       s.remote!,
-      s.state.path,
+      s.state.openFolder,
     ),
+  );
+
+  /// Paste, but the originals go away, however they came on the clipboard.
+  static final moveHere = AppCommand(
+    id: 'moveHere',
+    label: (_) => 'Move here',
+    icon: (_) => Icons.drive_file_move_outline,
+    applies: (s) => s.ref.read(clipboardControllerProvider).isNotEmpty,
+    blocked: (s) =>
+        _noFolder(s) ??
+        _pasteBlocked(s, (
+          remote: s.remote!,
+          path: s.state.openFolder,
+        ), move: true),
+    run: (s) => actions.pasteInto(
+      s.context,
+      s.ref,
+      s.pane,
+      s.state,
+      s.remote!,
+      s.state.openFolder,
+      move: true,
+    ),
+  );
+
+  /// A copy of each beside it, under a name of its own.
+  static final duplicate = AppCommand(
+    id: 'duplicate',
+    label: (_) => 'Duplicate',
+    icon: (_) => Icons.control_point_duplicate,
+    blocked: (s) => _nothing(s, 'duplicate'),
+    run: (s) => duplicateGroups(s.context, s.ref, s.pane, s.remote!, s.groups),
   );
 
   /// Paste from the menu of a folder or place: into it, not beside it.
@@ -216,9 +245,8 @@ abstract final class AppCommands {
     id: 'rename',
     label: (_) => 'Rename',
     icon: (_) => Icons.drive_file_rename_outline,
-    keys: const [SingleActivator(LogicalKeyboardKey.f2)],
     blocked: (s) => s.one == null ? 'Select one item to rename' : null,
-    run: (s) => _renamesInPlace(s)
+    run: (s) => s.spec.renamesInPlace?.call(s) ?? false
         ? askExplorerFiles(s.ref, s.pane, ExplorerFileAsk.rename)
         : renameEntry(s.context, s.ref, s.pane, s.remote!, s.one!),
   );
@@ -259,7 +287,6 @@ abstract final class AppCommands {
     id: 'delete',
     label: (_) => 'Delete',
     icon: (_) => Icons.delete_outline,
-    keys: const [SingleActivator(LogicalKeyboardKey.delete)],
     danger: true,
     blocked: (s) => _nothing(s, 'delete'),
     run: (s) => deleteGroups(
@@ -278,7 +305,6 @@ abstract final class AppCommands {
     id: 'selectAll',
     label: (_) => 'Select all',
     icon: (_) => Icons.select_all,
-    keys: const [SingleActivator(LogicalKeyboardKey.keyA, control: true)],
     blocked: _nothingToSelect,
     run: (s) => s.controller.selectAll(),
   );
@@ -312,6 +338,17 @@ abstract final class AppCommands {
         : s.place == null
         ? s.controller.navigateTo(s.folder!.path)
         : s.controller.open(s.folder!.remote, path: s.folder!.path),
+  );
+
+  /// What Enter does in most file managers: opens a folder, previews a file.
+  /// For the key tables; menus have [open] and [preview].
+  static final openItem = AppCommand(
+    id: 'openItem',
+    label: (_) => 'Open',
+    icon: open.icon,
+    applies: (s) => open.applies(s) || preview.applies(s),
+    blocked: (s) => open.applies(s) ? open.blocked(s) : null,
+    run: (s) => open.applies(s) ? open.call(s) : preview.call(s),
   );
 
   static final preview = AppCommand(
@@ -415,9 +452,6 @@ abstract final class AppCommands {
     id: 'copyPath',
     label: (_) => 'Copy as path',
     icon: (_) => Icons.content_copy_outlined,
-    keys: const [
-      SingleActivator(LogicalKeyboardKey.keyC, control: true, shift: true),
-    ],
     blocked: (s) => s.groups.isEmpty && s.place == null ? _noFolder(s) : null,
     run: (s) {
       final at = s.place?.remote ?? s.remote!;
@@ -453,16 +487,26 @@ abstract final class AppCommands {
     id: 'properties',
     label: (_) => 'Properties',
     icon: (_) => Icons.info_outline,
-    keys: const [SingleActivator(LogicalKeyboardKey.enter, alt: true)],
     whileTyping: true,
     blocked: (s) => s.groups.isEmpty ? _noFolder(s) : null,
     run: (s) => _sidePanes(s).show(SidePane.details, true),
   );
 
+  static final getInfo = AppCommand(
+    id: 'getInfo',
+    label: (_) => 'Get info',
+    icon: (_) => Icons.info_outline,
+    whileTyping: true,
+    blocked: properties.blocked,
+    run: (s) =>
+        s.spec.showInfo == null ? properties.call(s) : s.spec.showInfo!(s),
+  );
+
   static final pin = AppCommand(
     id: 'pin',
-    label: (s) =>
-        _pinned(s) ? 'Unpin from Quick access' : 'Pin to Quick access',
+    label: (s) => _pinned(s)
+        ? 'Unpin from ${s.spec.favoritesName}'
+        : 'Pin to ${s.spec.favoritesName}',
     icon: (s) => _pinned(s) ? Icons.push_pin : Icons.push_pin_outlined,
     applies: (s) => s.folder != null,
     run: (s) => toggleFavorite(s.ref, s.folder!.remote, s.folder!.path),
@@ -474,10 +518,6 @@ abstract final class AppCommands {
     id: 'back',
     label: (_) => 'Back',
     icon: (_) => Icons.arrow_back,
-    keys: const [
-      SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true),
-      SingleActivator(LogicalKeyboardKey.backspace),
-    ],
     whileTyping: true,
     blocked: (s) =>
         s.controller.canBack ? null : 'There is nothing to go back to',
@@ -488,7 +528,6 @@ abstract final class AppCommands {
     id: 'forward',
     label: (_) => 'Forward',
     icon: (_) => Icons.arrow_forward,
-    keys: const [SingleActivator(LogicalKeyboardKey.arrowRight, alt: true)],
     whileTyping: true,
     blocked: (s) =>
         s.controller.canForward ? null : 'There is nothing to go forward to',
@@ -499,7 +538,6 @@ abstract final class AppCommands {
     id: 'up',
     label: (_) => 'Up',
     icon: (_) => Icons.arrow_upward,
-    keys: const [SingleActivator(LogicalKeyboardKey.arrowUp, alt: true)],
     whileTyping: true,
     blocked: (s) =>
         (s.tabs.enabled ? s.remote == null : s.state.segments.isEmpty)
@@ -512,7 +550,6 @@ abstract final class AppCommands {
     id: 'refresh',
     label: (_) => 'Refresh',
     icon: (_) => Icons.refresh,
-    keys: const [SingleActivator(LogicalKeyboardKey.f5)],
     whileTyping: true,
     blocked: _noFolder,
     run: (s) => refreshPane(s.ref, s.pane),
@@ -522,25 +559,26 @@ abstract final class AppCommands {
     id: 'editAddress',
     label: (_) => 'Edit address',
     icon: (_) => Icons.edit_outlined,
-    keys: const [
-      SingleActivator(LogicalKeyboardKey.keyL, control: true),
-      SingleActivator(LogicalKeyboardKey.keyD, alt: true),
-      SingleActivator(LogicalKeyboardKey.f4),
-    ],
     whileTyping: true,
     // This PC has an address too, where a path can be typed.
     blocked: (s) => s.tabs.enabled ? null : _noFolder(s),
     run: (s) => s.ref.read(pathEditRequestProvider(s.pane).notifier).state++,
   );
 
+  static final goToFolder = AppCommand(
+    id: 'goToFolder',
+    label: (_) => 'Go to folder…',
+    icon: (_) => Icons.drive_file_move_rtl_outlined,
+    whileTyping: true,
+    run: (s) => s.spec.goToFolder == null
+        ? showGoToFolderDialog(s.context, s.ref, s.pane)
+        : s.spec.goToFolder!(s),
+  );
+
   static final search = AppCommand(
     id: 'search',
     label: (_) => 'Search this folder',
     icon: (_) => Icons.search,
-    keys: const [
-      SingleActivator(LogicalKeyboardKey.keyF, control: true),
-      SingleActivator(LogicalKeyboardKey.f3),
-    ],
     whileTyping: true,
     run: (s) => s.ref.read(paneFilterFocusProvider(s.pane)).requestFocus(),
   );
@@ -549,9 +587,6 @@ abstract final class AppCommands {
     id: 'searchSubfolders',
     label: (_) => 'Search here and in subfolders',
     icon: (_) => Icons.manage_search,
-    keys: const [
-      SingleActivator(LogicalKeyboardKey.keyF, control: true, shift: true),
-    ],
     whileTyping: true,
     blocked: _noFolder,
     run: (s) {
@@ -607,7 +642,7 @@ abstract final class AppCommands {
 
   static final removeLocation = AppCommand(
     id: 'removeLocation',
-    label: (_) => 'Remove from navigation pane',
+    label: (s) => 'Remove from ${s.spec.sidebarName.toLowerCase()}',
     icon: (_) => Icons.playlist_remove,
     applies: (s) => s.place?.kind == PlaceKind.location,
     run: (s) =>
@@ -625,11 +660,11 @@ abstract final class AppCommands {
     id: id,
     label: (_) => label,
     mark: CommandMark.radio,
-    applies: (s) => key != null || s.tabs.enabled,
+    applies: (s) => key != null || s.spec.explorerViews,
     isOn: (s) => _sortedBy(s) == key,
     run: (s) {
       if (_sortedBy(s) == key) return;
-      if (s.tabs.enabled) {
+      if (s.spec.explorerViews) {
         final up = _sortsUp(s);
         final views = s.ref.read(explorerViewProvider.notifier);
         views.sortBy(s.pane, key);
@@ -650,7 +685,7 @@ abstract final class AppCommands {
     isOn: (s) => _sortsUp(s) == up,
     run: (s) {
       if (_sortsUp(s) == up) return;
-      s.tabs.enabled
+      s.spec.explorerViews
           ? s.ref
                 .read(explorerViewProvider.notifier)
                 .sortBy(s.pane, _sortedBy(s))
@@ -698,7 +733,7 @@ abstract final class AppCommands {
         label: (_) => own.label,
         icon: (_) => icon,
         mark: CommandMark.radio,
-        applies: (s) => s.tabs.enabled,
+        applies: (s) => s.spec.explorerViews,
         isOn: (s) => _shows(s, own) ?? false,
         blocked: _noFolderToView,
         run: (s) => _show(s, own, () {}),
@@ -757,6 +792,40 @@ abstract final class AppCommands {
     Icons.view_module_outlined,
   );
 
+  /// Views of the layouts that have them, on the pane's own view modes.
+  static AppCommand _partView(
+    ViewMode mode,
+    String id,
+    String label,
+    IconData icon,
+    LayoutPart part,
+  ) => AppCommand(
+    id: 'view.$id',
+    label: (_) => label,
+    icon: (_) => icon,
+    mark: CommandMark.radio,
+    part: part,
+    applies: (s) => s.spec.parts.contains(part),
+    isOn: (s) => s.state.viewMode == mode,
+    blocked: _noFolderToView,
+    run: (s) => s.controller.setViewMode(mode),
+  );
+
+  static final viewIcons = _partView(
+    ViewMode.grid,
+    'grid',
+    'Icons',
+    Icons.grid_view,
+    LayoutPart.iconView,
+  );
+  static final viewColumns = _partView(
+    ViewMode.columns,
+    'columnView',
+    'Columns',
+    Icons.view_column_outlined,
+    LayoutPart.columnView,
+  );
+
   static List<AppCommand> get views => [
     ..._iconViews,
     viewList,
@@ -764,13 +833,18 @@ abstract final class AppCommands {
     viewTiles,
     viewGallery,
     viewTree,
+    viewIcons,
+    viewColumns,
   ];
 
   static final view = AppCommand(
     id: 'view',
     label: (_) => 'View',
     icon: (s) =>
-        views.where((v) => v.isOn!(s)).firstOrNull?.icon!(s) ?? Icons.grid_view,
+        views.where((v) => v.isIn(s.spec) && v.isOn!(s)).firstOrNull?.icon!(
+          s,
+        ) ??
+        Icons.grid_view,
     children: (_) => [
       views,
       [thumbnails, show, splitView],
@@ -784,14 +858,15 @@ abstract final class AppCommands {
     label: (_) => 'Show',
     icon: (_) => Icons.visibility_outlined,
     children: (_) => [
-      [navPane, details, transfersPanel],
+      [navPane, details, previewPane, transfersPanel],
+      [pathBar, statusBar],
       [ThumbnailCommands.never],
     ],
   );
 
   static final navPane = AppCommand(
     id: 'navPane',
-    label: (_) => 'Navigation pane',
+    label: (s) => s.spec.sidebarName,
     icon: (_) => Icons.vertical_split_outlined,
     mark: CommandMark.check,
     isOn: (s) => _sidePanes(s).isShown(SidePane.navigation),
@@ -802,14 +877,52 @@ abstract final class AppCommands {
     id: 'details',
     label: (_) => 'Details pane',
     icon: (_) => Icons.view_sidebar_outlined,
-    keys: const [
-      SingleActivator(LogicalKeyboardKey.keyP, alt: true, shift: true),
-      SingleActivator(LogicalKeyboardKey.keyI, control: true),
-    ],
     whileTyping: true,
     mark: CommandMark.check,
     isOn: (s) => _sidePanes(s).isShown(SidePane.details),
     run: (s) => _sidePanes(s).toggle(SidePane.details),
+  );
+
+  static final previewPane = AppCommand(
+    id: 'previewPane',
+    label: (_) => 'Preview pane',
+    icon: (_) => Icons.preview_outlined,
+    whileTyping: true,
+    mark: CommandMark.check,
+    part: LayoutPart.previewPane,
+    applies: (s) => s.spec.parts.contains(LayoutPart.previewPane),
+    isOn: (s) => _sidePanes(s).isShown(SidePane.preview),
+    run: (s) => _sidePanes(s).toggle(SidePane.preview),
+  );
+
+  static AppCommand _bar(
+    String id,
+    String label,
+    LayoutPart part,
+    StateProvider<bool> shown,
+  ) => AppCommand(
+    id: id,
+    label: (_) => label,
+    icon: (_) => Icons.call_to_action_outlined,
+    whileTyping: true,
+    mark: CommandMark.check,
+    part: part,
+    applies: (s) => s.spec.parts.contains(part),
+    isOn: (s) => s.ref.read(shown),
+    run: (s) => s.ref.read(shown.notifier).update((v) => !v),
+  );
+
+  static final pathBar = _bar(
+    'pathBar',
+    'Path bar',
+    LayoutPart.pathBar,
+    pathBarVisibleProvider,
+  );
+  static final statusBar = _bar(
+    'statusBar',
+    'Status bar',
+    LayoutPart.statusBar,
+    statusBarVisibleProvider,
   );
 
   static final splitView = AppCommand(
@@ -1100,7 +1213,6 @@ abstract final class AppCommands {
     id: 'palette',
     label: (_) => 'Command palette',
     icon: (_) => Icons.keyboard_command_key,
-    keys: const [SingleActivator(LogicalKeyboardKey.keyK, control: true)],
     whileTyping: true,
     run: (s) => s.ref.read(paletteRequestProvider.notifier).state++,
   );
@@ -1109,7 +1221,6 @@ abstract final class AppCommands {
     id: 'keyboardHelp',
     label: (_) => 'Keyboard shortcuts',
     icon: (_) => Icons.keyboard_outlined,
-    keys: const [SingleActivator(LogicalKeyboardKey.f1)],
     whileTyping: true,
     run: (s) => showShortcutsDialog(s.context),
   );
@@ -1127,7 +1238,6 @@ abstract final class AppCommands {
     id: 'newTab',
     label: (_) => 'New tab',
     icon: (_) => Icons.add,
-    keys: const [SingleActivator(LogicalKeyboardKey.keyT, control: true)],
     whileTyping: true,
     run: (s) {
       if (!s.tabs.enabled) return s.controller.newTab();
@@ -1136,6 +1246,22 @@ abstract final class AppCommands {
       askExplorerFiles(s.ref, 0, ExplorerFileAsk.focus);
     },
   );
+
+  static AppCommand _step(String id, String label, {required bool next}) =>
+      AppCommand(
+        id: id,
+        label: (_) => label,
+        whileTyping: true,
+        applies: _windowTabs,
+        blocked: _onlyTab,
+        run: (s) {
+          final tabs = s.ref.read(windowTabsProvider.notifier);
+          next ? tabs.next() : tabs.previous();
+        },
+      );
+
+  static final nextTab = _step('nextTab', 'Next tab', next: true);
+  static final previousTab = _step('previousTab', 'Previous tab', next: false);
 
   static final duplicateTab = AppCommand(
     id: 'duplicateTab',
@@ -1152,7 +1278,6 @@ abstract final class AppCommands {
     id: 'closeTab',
     label: (_) => 'Close tab',
     icon: (_) => Icons.close,
-    keys: const [SingleActivator(LogicalKeyboardKey.keyW, control: true)],
     whileTyping: true,
     // With window tabs, closing the last one leaves an empty one.
     blocked: (s) =>
@@ -1186,9 +1311,6 @@ abstract final class AppCommands {
     id: 'reopenTab',
     label: (_) => 'Reopen closed tab',
     icon: (_) => Icons.history,
-    keys: const [
-      SingleActivator(LogicalKeyboardKey.keyT, control: true, shift: true),
-    ],
     whileTyping: true,
     applies: _windowTabs,
     blocked: (s) => s.tabs.canReopen ? null : 'No tab was closed yet',
@@ -1209,18 +1331,28 @@ abstract final class AppCommands {
   static final all = <AppCommand>[
     ...[newMenu, newFolder, uploadFile, uploadUrl],
     ...[addRemote, encryptRemote, addLocation],
-    ...[cut, copy, paste, pasteInto, rename, share, delete],
+    ...[cut, copy, paste, moveHere, pasteInto],
+    ...[duplicate, rename, share, delete],
     ...[selectAll, selectNone, invertSelection],
-    ...[open, preview, openWith, openExternal, openNewTab, openOtherPane],
+    ...[
+      open,
+      openItem,
+      preview,
+      openWith,
+      openExternal,
+      openNewTab,
+      openOtherPane,
+    ],
     ...[showInFolder, reveal, copyPath, publicLink, checksums],
-    ...[properties, pin],
-    ...[back, forward, up, refresh, editAddress, search, searchSubfolders],
+    ...[properties, getInfo, pin],
+    ...[back, forward, up, refresh, editAddress, goToFolder],
+    ...[search, searchSubfolders],
     ...[testRemote, editRemote, signInAgain, duplicateRemote, deleteRemote],
     removeLocation,
     ...[sort, sortName, sortModified, sortType, sortSize],
     ...[sortAscending, sortDescending],
     ...[view, ...views, ...ThumbnailCommands.all],
-    ...[show, navPane, details, splitView],
+    ...[show, navPane, details, previewPane, pathBar, statusBar, splitView],
     ...[transfer, copyTo, moveTo, copyToOther, moveToOther],
     ...[sync, setSyncSource, syncToHere, compare, download],
     ...[compress, extractHere, extractTo, listArchive],
@@ -1228,14 +1360,14 @@ abstract final class AppCommands {
     ...[networkStream, console, mount, serve, savedTasks, backupWizard],
     ...[bandwidth, transfersPanel, palette, keyboardHelp, settings],
     ...[newTab, duplicateTab, closeTab, closeOtherTabs, closeTabsRight],
-    reopenTab,
+    ...[reopenTab, nextTab, previousTab],
   ];
 }
 
 /// The keyboard, from the same list: for a `Focus.onKeyEvent` around a shell, so
 /// it only gets keys nothing inside has used. While something is typed only
-/// [AppCommand.whileTyping] commands listen, and never to a bare key such as
-/// Backspace. The keys of [except] do nothing.
+/// [AppCommand.whileTyping] commands listen, and never to a key that edits the
+/// text, such as Backspace. The keys of [except] do nothing.
 KeyEventResult runCommandKey(
   KeyEvent event,
   CommandScope Function() scope, {
@@ -1243,12 +1375,17 @@ KeyEventResult runCommandKey(
 }) {
   if (event is! KeyDownEvent) return KeyEventResult.ignored;
   final typing = textEditingHasFocus();
+  CommandScope? made;
   for (final c in AppCommands.all) {
     if (typing && !c.whileTyping || except.contains(c)) continue;
-    for (final k in c.keys) {
-      if (typing && k.trigger == LogicalKeyboardKey.backspace) continue;
-      if (!k.accepts(event, HardwareKeyboard.instance)) continue;
-      final s = scope();
+    final keys = (made ??= scope()).spec.keys;
+    for (final k in keys.of(c.id)) {
+      if (typing && _edits(k)) continue;
+      if (!k.accepts(event, HardwareKeyboard.instance, ctrlToo: keys.ctrlToo)) {
+        continue;
+      }
+      if (k.isBare && _isForControl(k.trigger)) continue;
+      final s = made;
       if (!c.applies(s)) continue;
       if (c == AppCommands.paste) _sayWhyNotPasted(s);
       c.call(s);
@@ -1256,6 +1393,22 @@ KeyEventResult runCommandKey(
     }
   }
   return KeyEventResult.ignored;
+}
+
+/// Whether a text field does something of its own with [k]. Option and Command
+/// with an arrow move through the text on an Apple keyboard.
+bool _edits(CommandKey k) =>
+    k.trigger == LogicalKeyboardKey.backspace ||
+    k.isArrow && (isAppleKeys || k.primary);
+
+/// Enter and Space press the button or open the place that has the keyboard.
+/// Only on the files are they keys of the layout.
+bool _isForControl(LogicalKeyboardKey key) {
+  if (key != LogicalKeyboardKey.enter && key != LogicalKeyboardKey.space) {
+    return false;
+  }
+  final focused = FocusManager.instance.primaryFocus?.context;
+  return focused != null && Actions.maybeFind<ActivateIntent>(focused) != null;
 }
 
 /// A menu shows why it cannot paste. The keys have to say it, unless there is
@@ -1270,33 +1423,31 @@ void _sayWhyNotPasted(CommandScope s) {
 
 // -- What the rules above are made of -----------------------------------------
 
-// Window tabs are on exactly while the Explorer layout is shown, which has more
-// views and orders than a pane knows.
+// Explorer has more views and orders than a pane knows.
 
 /// The column sorted by; null is Type.
 SortKey? _sortedBy(CommandScope s) =>
-    s.tabs.enabled && _byType(s) != null ? null : s.state.sortKey;
+    s.spec.explorerViews && _byType(s) != null ? null : s.state.sortKey;
 
 bool _sortsUp(CommandScope s) =>
-    (s.tabs.enabled ? _byType(s) : null) ?? s.state.ascending;
+    (s.spec.explorerViews ? _byType(s) : null) ?? s.state.ascending;
 
 bool? _byType(CommandScope s) =>
     s.ref.read(explorerViewProvider.notifier).byTypeIn(s.state);
 
 /// Whether [view] is the one on screen, or null where there are no such views.
-bool? _shows(CommandScope s, ExplorerView view) => s.tabs.enabled
+bool? _shows(CommandScope s, ExplorerView view) => s.spec.explorerViews
     ? s.ref.read(explorerViewProvider.notifier).viewOf(s.state) == view
     : null;
 
 void _show(CommandScope s, ExplorerView view, VoidCallback elsewhere) =>
-    s.tabs.enabled
+    s.spec.explorerViews
     ? s.ref.read(explorerViewProvider.notifier).choose(s.pane, view)
     : elsewhere();
 
-/// Whether the file area can edit the name where it is. It edits the selected
-/// entry, so not for one that was only clicked.
-bool _renamesInPlace(CommandScope s) =>
-    s.tabs.enabled &&
+/// Whether Explorer's file area can edit the name where it is. It edits the
+/// selected entry, so not for one that was only clicked.
+bool explorerRenamesInPlace(CommandScope s) =>
     !s.state.search.inSubfolders &&
     s.ref.read(explorerViewProvider.notifier).viewOf(s.state).isFlat &&
     s.state.selected.length == 1 &&
@@ -1380,14 +1531,14 @@ String? _sendBlocked(
   return null;
 }
 
-String? _pasteBlocked(CommandScope s, FolderRef to) {
+String? _pasteBlocked(CommandScope s, FolderRef to, {bool move = false}) {
   final clip = s.ref.read(clipboardControllerProvider);
   if (clip.isEmpty || clip.remote == null) return 'Cut or copy something first';
   return _sendBlocked(
     clip.remote!,
     [EntryGroup(clip.parentPath, clip.files)],
     to,
-    move: clip.isCut,
+    move: move || clip.isCut,
   );
 }
 

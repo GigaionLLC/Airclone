@@ -119,6 +119,14 @@ final lookPreviewProvider = NotifierProvider<LookPreview, Look?>(
   LookPreview.new,
 );
 
+/// The layout that is chosen for this device now: one being tried on goes
+/// before the stored one.
+final shownLayoutProvider = Provider<AppLayout>(
+  (ref) =>
+      ref.watch(lookPreviewProvider.select((l) => l?.layout)) ??
+      ref.watch(chosenLayoutProvider),
+);
+
 /// Which tabs each pane has, by identity: with what they list, their selection
 /// and their history in them.
 class _Tabs {

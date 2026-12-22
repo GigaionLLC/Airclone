@@ -1,4 +1,5 @@
 import 'package:airclone/src/state/app_layout.dart';
+import 'package:airclone/src/state/build_flavor.dart';
 import 'package:airclone/src/state/device_form.dart';
 import 'package:airclone/src/state/skin.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -78,8 +79,29 @@ void main() {
       });
     });
 
+    test('the later layouts are experimental everywhere, in one skin', () {
+      for (final (layout, skin) in [
+        (AppLayout.mac, Skin.macos),
+        (AppLayout.linux, Skin.gnome),
+      ]) {
+        expect(layout.skins, [skin]);
+        expect(layout.defaultSkin, skin);
+        expect(layout.status, {
+          for (final form in DeviceForm.values)
+            form: layout == AppLayout.linux || kMacLayoutInBuild
+                ? LayoutStatus.experimental
+                : LayoutStatus.unsupported,
+        });
+      }
+    });
+
     test('stored names are fixed', () {
-      expect(AppLayout.values.map((l) => l.name), ['airclone', 'explorer']);
+      expect(AppLayout.values.map((l) => l.name), [
+        'airclone',
+        'explorer',
+        'mac',
+        'linux',
+      ]);
       expect(DeviceForm.values.map((f) => f.name), [
         'desktop',
         'tablet',
@@ -91,12 +113,17 @@ void main() {
   });
 
   group('pickers', () {
-    const both = [AppLayout.airclone, AppLayout.explorer];
+    const all = [
+      AppLayout.airclone,
+      AppLayout.explorer,
+      if (kMacLayoutInBuild) AppLayout.mac,
+      AppLayout.linux,
+    ];
     const only = [AppLayout.airclone];
     for (final form in DeviceForm.values) {
       test('availableLayouts on ${form.name}', () {
         expect(availableLayouts(form, showExperimental: false), only);
-        expect(availableLayouts(form, showExperimental: true), both);
+        expect(availableLayouts(form, showExperimental: true), all);
       });
     }
 

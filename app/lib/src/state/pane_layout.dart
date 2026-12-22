@@ -2,6 +2,8 @@ import 'package:flutter/widgets.dart' show Axis;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'arranged_layout.dart';
+
 /// Dual-pane layout state: the persisted split *ratio* (how the two panes share
 /// the work area), the persisted *orientation* choice, and the phone-only
 /// opt-in split toggle. The pure helpers below (clamp/resolve/cycle) are kept
@@ -92,18 +94,23 @@ PaneSplitOrientation nextOrientation(PaneSplitOrientation o) => switch (o) {
 /// old fixed 50/50). Always stored/served clamped so a corrupt/legacy value
 /// can never collapse a pane.
 class PaneSplitRatio extends Notifier<double> {
-  static const _key = 'pane_split_ratio';
+  late String _key;
 
   @override
   double build() {
-    _load();
+    _key = ref.watch(
+      arrangedLayoutProvider.select((l) => sizeKey(l, 'pane_split_ratio')),
+    );
+    _load(_key);
     return 0.5;
   }
 
-  Future<void> _load() async {
+  Future<void> _load(String key) async {
     try {
       final p = await SharedPreferences.getInstance();
-      final v = p.getDouble(_key);
+      final v = p.getDouble(key);
+      // Another layout meanwhile.
+      if (key != _key) return;
       if (v != null) state = clampSplitRatio(v);
     } catch (_) {
       // keep default
@@ -115,9 +122,10 @@ class PaneSplitRatio extends Notifier<double> {
     final next = clampSplitRatio(v);
     if (next == state) return; // no change — skip the write/notify
     state = next;
+    final key = _key;
     try {
       final p = await SharedPreferences.getInstance();
-      await p.setDouble(_key, next);
+      await p.setDouble(key, next);
     } catch (_) {
       // best-effort
     }
@@ -134,18 +142,23 @@ final paneSplitRatioProvider = NotifierProvider<PaneSplitRatio, double>(
 /// clamps against the live layout via [clampJobsDockHeight] on every build, so
 /// a dock dragged tall on a big monitor doesn't swallow a small one.
 class JobsDockHeight extends Notifier<double> {
-  static const _key = 'jobs_dock_height';
+  late String _key;
 
   @override
   double build() {
-    _load();
+    _key = ref.watch(
+      arrangedLayoutProvider.select((l) => sizeKey(l, 'jobs_dock_height')),
+    );
+    _load(_key);
     return kDefaultJobsDockHeight;
   }
 
-  Future<void> _load() async {
+  Future<void> _load(String key) async {
     try {
       final p = await SharedPreferences.getInstance();
-      final v = p.getDouble(_key);
+      final v = p.getDouble(key);
+      // Another layout meanwhile.
+      if (key != _key) return;
       if (v != null && v.isFinite) {
         state = v < kMinJobsDockHeight ? kMinJobsDockHeight : v;
       }
@@ -159,9 +172,10 @@ class JobsDockHeight extends Notifier<double> {
     final next = v.isFinite && v > kMinJobsDockHeight ? v : kMinJobsDockHeight;
     if (next == state) return; // no change — skip the write/notify
     state = next;
+    final key = _key;
     try {
       final p = await SharedPreferences.getInstance();
-      await p.setDouble(_key, next);
+      await p.setDouble(key, next);
     } catch (_) {
       // best-effort
     }

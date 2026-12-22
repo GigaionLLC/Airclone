@@ -73,7 +73,7 @@ List<ExplorerMenuEntry> explorerMenuRows(
 ExplorerMenuItem _row(CommandScope s, AppCommand c) => ExplorerMenuItem(
   label: explorerCommandLabel(c, s),
   icon: explorerCommandIcon(c, s),
-  shortcut: c.shortcut,
+  shortcut: s.shortcutOf(c),
   blocked: c.blocked(s),
   tooltip: c.detail?.call(s),
   mark: c.mark,

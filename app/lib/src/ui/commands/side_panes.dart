@@ -5,7 +5,7 @@ import '../../state/shell_layout.dart';
 import '../inspector_panel.dart' show inspectorVisibleProvider;
 
 /// The panes beside the files that can be shown and hidden.
-enum SidePane { navigation, details }
+enum SidePane { navigation, details, preview }
 
 /// Where the side panes are when they are shown, and which one is open over the
 /// files.
@@ -55,6 +55,7 @@ class SidePanes extends Notifier<SidePanesState> {
   static StateProvider<bool> _docked(SidePane pane) => switch (pane) {
     SidePane.navigation => sidebarVisibleProvider,
     SidePane.details => inspectorVisibleProvider,
+    SidePane.preview => previewPaneVisibleProvider,
   };
 
   /// Not during a build.

@@ -54,6 +54,7 @@ import 'photo_backup_section.dart';
 import 'tray_settings_section.dart';
 import 'config_import_dialog.dart';
 import 'dialog_body.dart';
+import 'layouts/layout_spec.dart';
 import 'external_backup_dialogs.dart';
 import 'media_capabilities_dialog.dart';
 import 'mount_options_editor.dart';
@@ -131,7 +132,8 @@ class SettingsContent extends ConsumerWidget {
         _ThemeSection(),
         const SizedBox(height: Space.x4),
         const LayoutSettingsSection(),
-        const TitleBarSettingsRow(),
+        // The rows of the layout in use.
+        ...layoutSpec(ref.watch(chosenLayoutProvider)).settings,
         _SkinSection(),
         if (desktop) ...[
           const SizedBox(height: Space.x4),
@@ -1494,15 +1496,15 @@ class LayoutSettingsSection extends ConsumerWidget {
   }
 }
 
-/// Whether the Explorer layout leaves the title bar to Windows. Not there where
-/// that is not a choice.
+/// Whether a layout with a row in the title bar leaves that to Windows. Not
+/// there where that is not a choice.
 class TitleBarSettingsRow extends ConsumerWidget {
   const TitleBarSettingsRow({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (!ref.watch(titleBarSupportedProvider) ||
-        ref.watch(chosenLayoutProvider) != AppLayout.explorer) {
+        layoutSpec(ref.watch(chosenLayoutProvider)).titleBar == null) {
       return const SizedBox.shrink();
     }
     final c = AircloneTheme.of(context);
@@ -1684,8 +1686,9 @@ class _BackdropSection extends ConsumerWidget {
             backdrop == WindowBackdrop.acrylic) ...[
           const SizedBox(height: 2),
           Text(
-            ref.watch(chosenLayoutProvider) == AppLayout.explorer
-                ? 'The Explorer layout is solid, so this does not show there yet.'
+            layoutSpec(ref.watch(chosenLayoutProvider)).isSolid
+                ? 'The ${ref.watch(chosenLayoutProvider).label} layout is '
+                      'solid, so this does not show there yet.'
                 : 'Tip: the effect shows behind the app. Some surfaces stay '
                       'solid for readability.',
             style: TextStyle(color: c.textFaint, fontSize: 11),

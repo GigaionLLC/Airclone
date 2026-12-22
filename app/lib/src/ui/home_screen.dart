@@ -16,6 +16,7 @@ import '../state/browser_controller.dart';
 import '../state/build_flavor.dart';
 import '../state/bw_schedule_controller.dart';
 import '../state/clipboard_controller.dart';
+import '../state/device_form.dart';
 import '../state/engine_controller.dart';
 import '../state/external_config_backup.dart';
 import '../state/file_ops.dart';
@@ -29,7 +30,6 @@ import '../state/recent_locations.dart';
 import '../state/remotes_provider.dart';
 import '../state/scheduler_controller.dart';
 import '../state/serve_policy.dart';
-import '../state/title_bar.dart';
 import '../state/window_tabs.dart';
 import 'add_remote_dialog.dart';
 import 'command_palette.dart';
@@ -41,6 +41,8 @@ import 'external_backup_dialogs.dart';
 import 'file_op_dialogs.dart';
 import 'inspector_panel.dart';
 import 'keys_on_top.dart';
+import 'layouts/layout_session.dart';
+import 'layouts/layout_spec.dart';
 import 'mobile_home.dart';
 import 'mount_panel.dart';
 import 'op_failure.dart';
@@ -53,9 +55,6 @@ import 'settings_screen.dart';
 import 'shortcuts_dialog.dart';
 import 'tasks_panel.dart';
 import 'touch.dart';
-import 'explorer/explorer_session.dart';
-import 'explorer/explorer_messages.dart';
-import 'explorer/explorer_shell.dart';
 import 'shell/classic_shell.dart';
 import 'shell/remote_actions.dart';
 import 'theme/tokens.dart';
@@ -546,16 +545,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   AppLayout? _followed;
 
-  /// The panes work as window tabs while the Explorer layout is shown, and as
-  /// two panes with tabs of their own in every other. Providers cannot change
-  /// during a build, so it happens right after the frame.
+  /// Tabs, keys, remembered views and sizes follow the layout. Providers cannot
+  /// change during a build, so it happens right after the frame.
   void _follow(AppLayout shown) {
     if (shown == _followed) return;
     _followed = shown;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final session = ref.read(explorerSessionProvider.notifier);
-      _followed == AppLayout.explorer ? session.enter() : session.leave();
+      if (mounted) arrangeWindow(ref, _followed!);
     });
   }
 
@@ -590,10 +586,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       final found = next.valueOrNull;
       if (found != null) unawaited(_offerBackupRestore(found));
     });
-    final AppLayout layout =
-        // A look being tried on goes before the stored one.
-        ref.watch(lookPreviewProvider)?.layout ??
-        ref.watch(chosenLayoutProvider);
+    final layout = arrangementOf(
+      ref.watch(shownLayoutProvider),
+      ref.watch(deviceFormProvider),
+    );
     _follow(layout);
     return KeysOnTop(child: _shell(context, layout));
   }
@@ -601,21 +597,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget _shell(BuildContext context, AppLayout layout) {
     BrowserController activePane() =>
         ref.read(paneProvider(ref.read(activePaneProvider)).notifier);
-    if (layout == AppLayout.explorer) {
-      // It arranges itself for every size and device, and has keys of its own:
-      // Backspace, for one, goes back there.
-      // Its tabs stand in the title bar where that is ours to draw.
-      final bar = ref.watch(titleBarProvider.select((b) => b.shown));
-      return ExplorerMessages(
-        child: Scaffold(
-          body: MediaQuery.removePadding(
-            context: context,
-            removeTop: bar,
-            child: const SafeArea(child: ExplorerShell()),
-          ),
-        ),
-      );
-    }
+    // It arranges itself for every size and device, and has keys of its own:
+    // Backspace, for one, goes back in Explorer.
+    if (layoutSpec(layout).shell case final shell?) return shell();
     // Phone-sized windows get the touch-first shell (bottom tabs, one pane).
     // The listeners above stay active for both shells.
     //

@@ -402,20 +402,52 @@ Future<void> downloadGroups(
   );
 }
 
-/// Paste the clipboard into [dstPath] on the remote pane [index] shows.
+/// Copy every entry in [groups] into the folder it is in. The copy gets a name
+/// that nothing there has.
+Future<void> duplicateGroups(
+  BuildContext context,
+  WidgetRef ref,
+  int index,
+  Remote remote,
+  List<EntryGroup> groups,
+) async {
+  final w = windowOf(context, ref);
+  // Taken now: another tab may be in front before the remote has answered.
+  final ctrl = w.ref.read(paneProvider(index).notifier);
+  final tab = ctrl.currentTab;
+  for (final g in groups) {
+    if (!w.context.mounted) return;
+    final ran = await transferNamesIntoFolder(
+      w.context,
+      w.ref,
+      srcRemote: remote,
+      srcParentPath: g.parentPath,
+      names: g.names,
+      destRemote: remote,
+      destPath: g.parentPath,
+      type: JobType.copy,
+    );
+    if (ran) await ctrl.reloadFolders([g.parentPath], tab: tab);
+  }
+}
+
+/// Paste the clipboard into [dstPath] on the remote pane [index] shows. With
+/// [move] the originals go away, as after a cut.
 Future<void> pasteInto(
   BuildContext context,
   WidgetRef ref,
   int index,
   BrowserState state,
   Remote dstRemote,
-  String dstPath,
-) async {
+  String dstPath, {
+  bool move = false,
+}) async {
   // The pasted-into folder is re-listed afterwards — in the tree that is the one
   // folder, not the whole forest.
   final w = windowOf(context, ref);
   final clip = w.ref.read(clipboardControllerProvider);
   if (clip.isEmpty || clip.remote == null) return;
+  final moves = move || clip.isCut;
   final ctrl = w.ref.read(paneProvider(index).notifier);
   final tab = ctrl.currentTab;
   final ran = await transferNamesIntoFolder(
@@ -426,12 +458,12 @@ Future<void> pasteInto(
     names: clip.files.map((f) => f.name).toList(),
     destRemote: dstRemote,
     destPath: dstPath,
-    type: clip.isCut ? JobType.move : JobType.copy,
+    type: moves ? JobType.move : JobType.copy,
     knownNames: state.knownNamesIn(dstPath),
   );
   if (!ran || !w.context.mounted) return;
   final touched = [dstPath];
-  if (clip.isCut) {
+  if (moves) {
     w.ref.read(clipboardControllerProvider.notifier).clear();
     // A cut from this pane's remote emptied its source folder too.
     if (clip.remote == state.remote) touched.add(clip.parentPath);

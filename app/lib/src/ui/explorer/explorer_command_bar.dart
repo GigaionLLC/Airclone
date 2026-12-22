@@ -229,7 +229,7 @@ class ExplorerCommandBar extends ConsumerWidget {
         name: explorerCommandLabel(c, s),
         detail: c.detail?.call(s),
         label: label,
-        shortcut: c.shortcut,
+        shortcut: s.shortcutOf(c),
         blocked: blocked,
         on: c.isOn?.call(s),
         press: c.children != null ? null : () => c.call(now()),
