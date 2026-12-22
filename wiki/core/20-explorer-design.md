@@ -65,7 +65,7 @@ reflect the **active pane**. Path history, view mode, sort, scroll and selection
 ([`browser_controller.dart`](../../app/lib/src/state/browser_controller.dart)). A thin active-pane
 accent indicator makes focus unambiguous; the inactive pane is a first-class drop target.
 **Single-pane is the default** on desktop (`singlePaneProvider` in
-[`home_screen.dart`](../../app/lib/src/ui/home_screen.dart)); dual-pane is the toggle beside it, and
+[`pane_layout.dart`](../../app/lib/src/state/pane_layout.dart)); dual-pane is the toggle beside it, and
 mobile stacks a single pane.
 
 ```
