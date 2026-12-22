@@ -304,7 +304,8 @@ One page for layout, skin and theme: [`look_intro.dart`](../../app/lib/src/ui/lo
   one becomes confirmed somewhere after this page has shipped, add a `LookNews` with the next revision for those devices, or
   the people who have answered never hear of it.
 - **Existing users never lose their look.** `startLookIntro()` decides new or existing in `main()`, before anything is stored:
-  existing if there is any preference or a remote in rclone's config, and whenever in doubt. For them the current look is
+  existing if there is any preference or a remote in rclone's config, and whenever in doubt. Someone who has
+  chosen a layout, skin or theme is never new. For them the current look is
   selected. Only what differs is written, and only by the button. Preferences that cannot be read mean nobody is asked.
 - **Trying a look on stores nothing.** `lookPreviewProvider` goes before the stored look in `HomeScreen` and `app.dart`.
   Window tabs merge the tabs of both panes, so `LookPreview` keeps each pane's list and puts it back afterwards.

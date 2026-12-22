@@ -144,6 +144,38 @@ void main() {
       );
     });
 
+    test('an answer does not cover what was not on the page', () async {
+      // The row is there already, its layout is not confirmed yet.
+      final prefs = await _prefs({'skin': 'macos'});
+      ProviderContainer app(LookStatus status) {
+        final c = ProviderContainer(
+          overrides: [
+            layoutPreferencesProvider.overrideWithValue(prefs),
+            lookStartProvider.overrideWithValue(
+              readLookStart(prefs, remoteExists: () => false),
+            ),
+            lookSystemProvider.overrideWithValue(LookSystem.macos),
+            lookRowsProvider.overrideWithValue(rows),
+            lookStatusProvider.overrideWithValue(status),
+          ],
+        );
+        addTearDown(c.dispose);
+        return c;
+      }
+
+      final before = app((layout, form) => layout.statusOn(form));
+      expect(before.read(lookIntroProvider), isTrue);
+      await before.read(lookIntroProvider.notifier).answered();
+      expect(prefs.get(kLookSeenKey), 1);
+
+      final after = app(confirmedOnDesktop);
+      expect(after.read(lookIntroProvider), isTrue);
+      expect(await after.read(lookIntroProvider.notifier).stillDue(), isTrue);
+      await after.read(lookIntroProvider.notifier).answered();
+      expect(prefs.get(kLookSeenKey), 2);
+      expect(app(confirmedOnDesktop).read(lookIntroProvider), isFalse);
+    });
+
     test('the answer is stored as the newest revision', () async {
       final prefs = await _prefs({kLookSeenKey: 1});
       final c = ProviderContainer(
@@ -186,8 +218,41 @@ void main() {
     });
 
     test('a first run that ended early is still new', () async {
-      final s = await start({kLookNewKey: true, 'skin': 'gnome'}, remote: true);
+      final s = await start({
+        kLookNewKey: true,
+        'jobs_dock_height': 300.0,
+      }, remote: true);
       expect(s!.isNew, isTrue);
+    });
+
+    test('but not once a look has been chosen', () async {
+      for (final chosen in const [
+        'skin',
+        'skin_explorer',
+        'themeMode',
+        'layout_desktop',
+      ]) {
+        final s = await start({kLookNewKey: true, chosen: 'anything'});
+        expect(s!.isNew, isFalse, reason: chosen);
+        expect(s.seen, 0);
+      }
+    });
+
+    test('whatever an older version stored, it was here before', () async {
+      for (final old in const <Map<String, Object>>[
+        {'themeMode': 'dark'},
+        {'skin': 'macos', 'themeMode': 'light', 'advanced_mode': true},
+        {'transfer_tasks': '[]'},
+        {'bookmarks': <String>[]},
+        {'jobs_dock_height': 240.0, 'pane_split_ratio': 0.5},
+        {'close_to_tray': false},
+        // Of a type it no longer has.
+        {'skin': 3, 'themeMode': false},
+      ]) {
+        final s = await start(old);
+        expect(s!.isNew, isFalse, reason: '$old');
+        expect(s.seen, 0);
+      }
     });
 
     test('someone who has answered is not new', () async {

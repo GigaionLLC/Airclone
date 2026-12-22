@@ -227,7 +227,12 @@ class _LookIntroPageState extends ConsumerState<LookIntroPage> {
     });
   }
 
-  void _close([Look? look]) => Navigator.of(context).pop(look);
+  /// Once: a second press while it fades out would close what is behind it.
+  void _close([Look? look]) {
+    if (ModalRoute.of(context)?.isCurrent ?? false) {
+      Navigator.of(context).pop(look);
+    }
+  }
 
   // -- Focus --------------------------------------------------------------
 
@@ -401,7 +406,7 @@ class _LookIntroPageState extends ConsumerState<LookIntroPage> {
             const SizedBox(height: Space.x1),
             Text(
               widget.reason == LookIntroReason.settings
-                  ? 'Try them out. Nothing is kept until you press the button.'
+                  ? 'Try any of these. Nothing is saved until you press the button.'
                   : 'You can change this any time in Settings > Appearance.',
               style: TextStyle(color: c.textMuted, fontSize: tv ? 16 : 13),
             ),
@@ -447,6 +452,14 @@ class _LookIntroPageState extends ConsumerState<LookIntroPage> {
     final statusOn = ref.watch(lookStatusProvider);
     final system = ref.watch(lookSystemProvider);
     final window = MediaQuery.sizeOf(context);
+    // While the layout meant for this system is on the page but not finished,
+    // calling another one the suggestion for it would only confuse.
+    final settled = !offered.any(
+      (row) =>
+          row.suggestedOn.contains(system) &&
+          row.suggestedForms.contains(form) &&
+          statusOn(row.layout, form) != LayoutStatus.confirmed,
+    );
     final cards = [
       for (final row in offered)
         LookLayoutCard(
@@ -459,7 +472,7 @@ class _LookIntroPageState extends ConsumerState<LookIntroPage> {
           labels: [
             if (!_isNew && row.layout == now.layout)
               (Icons.check, 'What you use now'),
-            if (row.layout == suggested.layout)
+            if (settled && row.layout == suggested.layout)
               (Icons.thumb_up_outlined, _suggestedFor(system, form)),
             if (statusOn(row.layout, form) == LayoutStatus.experimental)
               (Icons.science_outlined, 'Experimental'),

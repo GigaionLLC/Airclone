@@ -15,6 +15,8 @@ import 'package:airclone/src/state/settings_controller.dart';
 import 'package:airclone/src/state/window_tabs.dart';
 import 'package:airclone/src/ui/explorer/explorer_shell.dart';
 import 'package:airclone/src/ui/home_screen.dart';
+import 'package:airclone/src/ui/inspector_panel.dart'
+    show inspectorVisibleProvider;
 import 'package:airclone/src/ui/look_intro.dart';
 import 'package:airclone/src/ui/look_intro_choice.dart';
 import 'package:airclone/src/ui/look_intro_preview.dart';
@@ -212,6 +214,36 @@ void main() {
       expect(find.byType(ClassicShell), findsOneWidget);
     }, variant: shellPlatform);
 
+    for (final skin in Skin.values) {
+      testWidgets('an existing user in ${skin.label} looks the same with the '
+          'page open and after either way out', (tester) async {
+        for (final out in ['button', 'escape']) {
+          final prefs = {'skin': skin.name, 'themeMode': 'light'};
+          await _start(tester, confirmed: true, prefs: prefs);
+          void same() {
+            final home = tester.element(find.byType(HomeScreen));
+            expect(find.byType(ClassicShell), findsOneWidget);
+            expect(_app(tester).read(shownSkinProvider), skin);
+            expect(Theme.of(home).brightness, Brightness.light);
+            expect(_app(tester).read(lookPreviewProvider), isNull);
+          }
+
+          same();
+          out == 'button'
+              ? await _tap(tester, find.text('Keep my look'))
+              : await _press(tester, LogicalKeyboardKey.escape);
+          expect(_page, findsNothing);
+          same();
+          expect(await _stored(), {
+            ..._experimental,
+            ...prefs,
+            kLookSeenKey: 1,
+          });
+          await tester.pumpWidget(const SizedBox());
+        }
+      }, variant: shellPlatform);
+    }
+
     testWidgets('unfinished layouts only for those who asked to see them', (
       tester,
     ) async {
@@ -223,6 +255,8 @@ void main() {
 
       await _start(tester, start: _new, prefs: _experimental);
       expect(find.text('Experimental'), findsOneWidget);
+      // Not beside a card that says it is arranged like Windows Explorer.
+      expect(find.textContaining('Suggested for'), findsNothing);
       expect(_selected(tester, AppLayout.airclone), isTrue);
     }, variant: shellPlatform);
 
@@ -334,6 +368,86 @@ void main() {
         expect(tester.takeException(), isNull);
       }, variant: shellPlatform);
     }
+
+    for (final frames in const [0, 1, 2, 3, 6]) {
+      testWidgets('closed $frames frames after trying Explorer, it is as '
+          'before', (tester) async {
+        await _start(
+          tester,
+          start: const LookStart(isNew: false, seen: 1),
+          confirmed: true,
+          prefs: {'skin': 'gnome', 'themeMode': 'dark'},
+        );
+        final c = await _openTabs(tester);
+        final pane = c.read(browserAProvider.notifier);
+        c.read(activePaneProvider.notifier).state = 0;
+        pane.setViewMode(ViewMode.tree);
+        c.read(browserBProvider.notifier).selectAll();
+        c.read(inspectorVisibleProvider.notifier).state = true;
+        c.read(jobsDockExpandedProvider.notifier).state = false;
+        await tester.pumpAndSettle();
+        List<Object?> all() => [
+          _panes(c),
+          c.read(browserAProvider).selected,
+          c.read(browserBProvider).selected,
+          c.read(inspectorVisibleProvider),
+          c.read(jobsDockExpandedProvider),
+          c.read(windowTabsProvider).enabled,
+        ];
+        final before = all();
+        expect(c.read(browserBProvider).selected, isNotEmpty);
+        final stored = await _stored();
+        showLookIntro(
+          tester.element(find.byType(HomeScreen)),
+          LookIntroReason.settings,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(_card(AppLayout.explorer));
+        for (var i = 0; i < frames; i++) {
+          await tester.pump();
+        }
+        await _press(tester, LogicalKeyboardKey.escape);
+        expect(_page, findsNothing);
+        expect(find.byType(ClassicShell), findsOneWidget);
+        expect(all(), before);
+        expect(await _stored(), {...stored, kLookSeenKey: 1});
+        // And the next time as well.
+        showLookIntro(
+          tester.element(find.byType(HomeScreen)),
+          LookIntroReason.settings,
+        );
+        await tester.pumpAndSettle();
+        await _tap(tester, _card(AppLayout.explorer));
+        await _press(tester, LogicalKeyboardKey.escape);
+        expect(all(), before);
+        expect(tester.takeException(), isNull);
+      }, variant: shellPlatform);
+    }
+
+    testWidgets('a window made too small meanwhile does not lose tabs', (
+      tester,
+    ) async {
+      await _start(
+        tester,
+        start: const LookStart(isNew: false, seen: 1),
+        confirmed: true,
+      );
+      final c = await _openTabs(tester);
+      final before = _panes(c);
+      showLookIntro(
+        tester.element(find.byType(HomeScreen)),
+        LookIntroReason.settings,
+      );
+      await tester.pumpAndSettle();
+      await _tap(tester, _card(AppLayout.explorer));
+      tester.view.physicalSize = const Size(500, 500);
+      await tester.pumpAndSettle();
+      await _press(tester, LogicalKeyboardKey.escape);
+      tester.view.physicalSize = const Size(1280, 800);
+      await tester.pumpAndSettle();
+      expect(find.byType(ClassicShell), findsOneWidget);
+      expect(_panes(c), before);
+    }, variant: shellPlatform);
 
     testWidgets('Explorer users keep their window tabs when trying Airclone', (
       tester,
@@ -467,6 +581,21 @@ void main() {
       expect(_page, findsNothing);
       expect(find.byType(SettingsDialog), findsOneWidget);
     }, variant: shellPlatform);
+
+    testWidgets('a second press closes nothing behind it', (tester) async {
+      await _start(tester, start: null);
+      showSettingsDialog(tester.element(find.byType(HomeScreen)));
+      await tester.pumpAndSettle();
+      await _tap(tester, find.text('Choose your look…'));
+      final button = tester.widget<FilledButton>(
+        find.descendant(of: _page, matching: find.byType(FilledButton)),
+      );
+      button.onPressed!();
+      button.onPressed!();
+      await tester.pumpAndSettle();
+      expect(_page, findsNothing);
+      expect(find.byType(SettingsDialog), findsOneWidget);
+    }, variant: shellPlatform);
   });
 
   group('without a mouse', () {
@@ -529,6 +658,51 @@ void main() {
       expect(_page, findsNothing);
       expect(find.byType(HomeScreen), findsOneWidget);
       expect(await _stored(), {kLookSeenKey: 1});
+    }, variant: shellPlatform);
+
+    testWidgets('a television as it is today, with one layout', (tester) async {
+      androidIsTelevision = true;
+      await _start(
+        tester,
+        start: _new,
+        form: DeviceForm.tv,
+        size: const Size(960, 540),
+        overrides: [lookSystemProvider.overrideWithValue(LookSystem.other)],
+      );
+      bool on(Finder what) {
+        final at = FocusManager.instance.primaryFocus?.context;
+        final target = tester.element(what);
+        var found = false;
+        at?.visitAncestorElements((e) => !(found = e == target));
+        return found;
+      }
+
+      expect(on(_tile('Airclone')), isTrue);
+      await _press(tester, LogicalKeyboardKey.arrowRight);
+      expect(on(_tile('Windows Explorer')), isTrue);
+      await _press(tester, LogicalKeyboardKey.arrowRight);
+      expect(on(_tile('macOS Finder')), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.select, platform: 'android');
+      await tester.pumpAndSettle();
+      expect(_app(tester).read(lookPreviewProvider)!.skin, Skin.macos);
+      // Whatever has the focus is on the screen, and down ends at the button.
+      final button = find.descendant(
+        of: _page,
+        matching: find.byType(FilledButton),
+      );
+      for (var i = 0; i < 6 && !on(button); i++) {
+        await _press(tester, LogicalKeyboardKey.arrowDown);
+        final focus = FocusManager.instance.primaryFocus!.rect;
+        expect(
+          (Offset.zero & const Size(960, 540)).expandToInclude(focus),
+          Offset.zero & const Size(960, 540),
+        );
+      }
+      expect(on(button), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.select, platform: 'android');
+      await tester.pumpAndSettle();
+      expect(_page, findsNothing);
+      expect(await _stored(), {'skin': 'macos', kLookSeenKey: 1});
     }, variant: shellPlatform);
 
     testWidgets('a screen reader hears one named choice at a time', (

@@ -117,7 +117,7 @@ Future<void> main(List<String> args) async {
   // would open in one layout and change to another.
   final layoutPreferences = await loadLayoutPreferences();
   // Whether this is a new install has to be known before anything is stored.
-  final lookStart = startLookIntro(layoutPreferences);
+  final lookStart = await startLookIntro(layoutPreferences);
   runApp(
     ProviderScope(
       overrides: [

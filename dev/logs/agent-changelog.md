@@ -25,7 +25,10 @@ answered yet)
 **Summary:** A page with pictures to choose layout, skin and theme, shown once to new and existing users and from Settings >
 Appearance. The app wears a choice while it is tried on and stores it only when the button is pressed. Explorer is on the page
 where it is confirmed, or with experimental layouts on. A new layout needs one row in `kLookRows`. The screenshot workflows
-close the page first; those two changes have not been run.
+close the page first; those two changes have not been run. Reviewed the same day: an answer now covers only the news that
+counted on that device, a stored look always means an existing user, the app's own config is checked for remotes on phones and
+the App Store build, a second press closes nothing behind the page, and Airclone is not called the suggestion for a system
+whose own layout is still experimental.
 
 ## [2026-12-22] - The Explorer layout can be tried
 

@@ -14,6 +14,7 @@ import 'dart:math' show max;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../ui/look_intro_preview.dart';
@@ -161,8 +162,18 @@ bool lookHasNews(
       row.news.any((n) => n.revision > seen && n.isFor(system, form)),
 );
 
-int _newest(List<LookRow> rows) => rows
+/// The newest revision someone here has been asked about by an answer now. News
+/// of a layout that is not confirmed here yet, or for other devices, was not on
+/// the page and must still be able to come. Pure - unit-tested.
+int lookNewest(
+  LookSystem system,
+  DeviceForm form, {
+  List<LookRow> rows = kLookRows,
+  LookStatus statusOn = _statusOn,
+}) => rows
+    .where((row) => statusOn(row.layout, form) == LayoutStatus.confirmed)
     .expand((row) => row.news)
+    .where((n) => n.isFor(system, form))
     .fold(0, (newest, n) => max(newest, n.revision));
 
 // -- Who this is, and what they answered --------------------------------------
@@ -173,7 +184,8 @@ const kLookSeenKey = 'look_intro_seen';
 
 /// Set on the very first start and removed with the answer. Without it, a new
 /// user whose first run ended early would come back as an existing one, because
-/// by then other settings have been stored.
+/// by then other settings have been stored. A look that was chosen since counts
+/// for more: see [readLookStart].
 const kLookNewKey = 'look_intro_new';
 
 /// What was known when the app started.
@@ -187,7 +199,19 @@ class LookStart {
   final int seen;
 }
 
+/// Whether [key] holds a layout, a skin or the theme. Those are only ever stored
+/// because someone chose one.
+bool _isLookKey(String key) =>
+    key == 'skin' ||
+    key == 'themeMode' ||
+    key.startsWith('skin_') ||
+    key.startsWith('layout_');
+
 /// Reads [LookStart]. Call it before anything stores a preference.
+///
+/// Anyone who has chosen a look is not new, even with [kLookNewKey] still there:
+/// they may have used an older version since, or the app may have ended while it
+/// stored the answer.
 ///
 /// Null when the preferences cannot be read. Then nobody is asked: it is not
 /// known whether they were before, and the answer could not be kept, so it
@@ -202,6 +226,7 @@ LookStart? readLookStart(
     final others = prefs.getKeys().difference({kLookSeenKey, kLookNewKey});
     final isNew =
         seen == null &&
+        !others.any(_isLookKey) &&
         (prefs.get(kLookNewKey) == true || (others.isEmpty && !remoteExists()));
     return LookStart(isNew: isNew, seen: seen is int ? seen : 0);
   } catch (_) {
@@ -210,20 +235,33 @@ LookStart? readLookStart(
 }
 
 /// [readLookStart] for `main()`, which also marks a new install.
-LookStart? startLookIntro(SharedPreferences? prefs) {
-  final start = readLookStart(prefs);
+Future<LookStart?> startLookIntro(SharedPreferences? prefs) async {
+  final remoteExists = configMustBeAppPrivateHere
+      ? await _ownConfigHasRemotes()
+      : rcloneConfigExists();
+  final start = readLookStart(prefs, remoteExists: () => remoteExists);
   if (start != null && start.isNew) {
     prefs!.setBool(kLookNewKey, true).ignore();
   }
   return start;
 }
 
+/// As [rcloneConfigExists] where Airclone keeps the config among its own files
+/// (phones, the App Store). Older versions could have remotes there and not one
+/// preference.
+Future<bool> _ownConfigHasRemotes() async {
+  try {
+    final dir = await getApplicationSupportDirectory();
+    return rcloneConfigHasRemotes(['${dir.path}/rclone.conf']);
+  } catch (_) {
+    return true;
+  }
+}
+
 /// Whether rclone already has remotes set up on this computer, from its config
-/// file, because the engine is not running yet. Where Airclone keeps the config
-/// among its own files (phones, the App Store), it goes with the preferences,
-/// so those have answered already.
+/// file, because the engine is not running yet.
 bool rcloneConfigExists() {
-  if (!HostPlatform.isDesktop || kMacAppStoreBuild) return false;
+  if (!HostPlatform.isDesktop) return false;
   final env = HostPlatform.environment;
   final home = env[HostPlatform.isWindows ? 'USERPROFILE' : 'HOME'];
   return rcloneConfigHasRemotes([
@@ -291,12 +329,19 @@ class LookIntro extends Notifier<bool> {
       if (p == null) return true;
       await p.reload();
       final seen = p.get(kLookSeenKey);
-      if (seen is int && seen >= _newest(ref.read(lookRowsProvider))) _close();
+      if (seen is int && seen >= _newestHere()) _close();
     } catch (_) {
       // Then what was read at the start stands.
     }
     return state;
   }
+
+  int _newestHere() => lookNewest(
+    ref.read(lookSystemProvider),
+    ref.read(deviceFormProvider),
+    rows: ref.read(lookRowsProvider),
+    statusOn: ref.read(lookStatusProvider),
+  );
 
   void _close() {
     state = false;
@@ -309,7 +354,7 @@ class LookIntro extends Notifier<bool> {
     try {
       final p = await SharedPreferences.getInstance();
       final before = p.get(kLookSeenKey);
-      final newest = _newest(ref.read(lookRowsProvider));
+      final newest = _newestHere();
       // A newer version may have asked about more already.
       if (before is! int || before < newest) {
         await p.setInt(kLookSeenKey, newest);
