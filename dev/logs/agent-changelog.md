@@ -13,6 +13,15 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22] - Big paste, after review: empty folders, forgotten jobs
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/{jobs_controller,transfer_service}.dart`, `app/lib/src/ui/{app,close_to_tray_dialog}.dart`, tests, `docs/guide/tray.md`
+**Database/API Changes:** None
+**Summary:** The engine makes nothing for a folder with nothing in it and calls that done, and a move to another remote then removed the old one: the
+folder is now made, or the job fails and the old one stays. A job the engine has dropped fails instead of running for ever and holding one of the 100
+slots. Without any numbers from the engine, the files say whether one was left alone. The keep-in-tray question has the unfinished-file warning too.
+
 ## [2026-12-22] - Pasting thousands of files does not freeze the window
 
 **Agent:** Claude Code (Claude Opus 5.6)

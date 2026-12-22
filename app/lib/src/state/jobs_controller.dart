@@ -509,6 +509,16 @@ class JobsController extends Notifier<List<Job>> {
           // A number from before the end says nothing about the end.
           _sent[job.id] = (files: null, seen: wasSending(job.id));
         }
+      } on RcloneException catch (e) {
+        // It drops an ended job after a minute, which goes by unasked when the
+        // computer sleeps. It won't know it later either, and the job would
+        // hold its slot for good. Anything else is asked again next tick.
+        if (e.message.contains('job not found')) {
+          success = false;
+          error =
+              'The engine no longer knows how this ended. Look at the '
+              'destination to see whether it is complete.';
+        }
       } catch (_) {
         // Leave the job running; we'll try again next tick.
       }

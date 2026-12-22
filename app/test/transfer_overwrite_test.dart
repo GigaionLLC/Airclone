@@ -61,6 +61,10 @@ class _Client implements RcloneClient, ObjectUploader {
   Object? rmdirError;
   Object? statError;
 
+  /// Folders that are not there until they are made, as `fs` and path.
+  final missing = <String>{};
+  bool makesFolders = true;
+
   /// Calls that wait before they are answered, by method.
   final hold = <String, Completer<void>>{};
 
@@ -116,6 +120,7 @@ class _Client implements RcloneClient, ObjectUploader {
       case 'operations/stat':
         await hold[method]?.future;
         if (statError != null) throw statError!;
+        if (missing.contains(at())) return {'item': null};
         final dir = files.entries.any(
           (e) => e.value.any((f) => '${e.key}$f'.startsWith('${at()}/')),
         );
@@ -132,6 +137,8 @@ class _Client implements RcloneClient, ObjectUploader {
               'CanHaveEmptyDirectories': ?empty,
             },
         };
+      case 'operations/mkdir':
+        if (makesFolders) missing.remove(at());
       case 'operations/rmdir':
         await holdRmdir?.future;
         if (rmdirError != null) throw rmdirError!;
@@ -810,6 +817,59 @@ void main() {
         },
       );
     }
+
+    // The engine says it is done, and has made nothing.
+    for (final type in [JobType.copy, JobType.move]) {
+      _test(
+        '${type.name}: a folder with nothing in it is not lost',
+        {
+          'work:': {'src/F/'},
+        },
+        (app) async {
+          app.client
+            ..finished = true
+            ..sentFiles = 0
+            ..emptyFolders['box:'] = true
+            ..missing.add('box:F');
+          await app.send(['F'], type: type);
+          await app.poll();
+          final made = app.client.sent('operations/mkdir').single;
+          expect((made['fs'], made['remote']), ('box:', 'F'));
+          expect(app.job.status, JobStatus.success);
+          final gone = type == JobType.move ? 1 : 0;
+          expect(app.client.sent('operations/rmdir'), hasLength(gone));
+
+          // Not there after all: that is said, and the old one stays.
+          app.client
+            ..makesFolders = false
+            ..missing.add('box:in/F')
+            ..calls.clear();
+          await app.send(['F'], type: type, toPath: 'in');
+          await app.poll();
+          expect(app.job.status, JobStatus.failed);
+          expect(app.job.error, contains('could not be made'));
+          expect(app.client.sent('operations/rmdir'), isEmpty);
+        },
+      );
+    }
+
+    _test(
+      'a copy leaves out an empty folder where there can be none',
+      {
+        'work:': {'src/F/'},
+      },
+      (app) async {
+        app.client
+          ..finished = true
+          ..sentFiles = 0
+          ..emptyFolders['box:'] = false
+          ..missing.add('box:F');
+        await app.send(['F']);
+        await app.poll();
+        expect(app.job.status, JobStatus.success);
+        expect(app.client.sent('operations/mkdir'), isEmpty);
+      },
+    );
 
     _test(
       'a copy leaves the source alone',

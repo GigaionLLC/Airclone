@@ -11,6 +11,7 @@ import 'package:airclone/src/state/transfer_options.dart';
 import 'package:airclone/src/state/transfer_service.dart';
 import 'package:airclone/src/ui/home_screen.dart';
 import 'package:airclone/src/ui/paste_action.dart';
+import 'package:airclone_rc/airclone_rc.dart' show RcloneException;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
@@ -36,6 +37,9 @@ class _Client extends ShellClient {
   String? Function(String file) error = (_) => null;
   int Function(String file) sends = (_) => 1;
   bool statsFail = false;
+
+  /// Engine jobs it has dropped: it keeps an ended one for a minute only.
+  final dropped = <int>{};
   int Function(String fs, String file) size = (_, _) => 1;
 
   @override
@@ -67,6 +71,9 @@ class _Client extends ShellClient {
         return {};
       case 'job/status':
         final id = p['jobid'] as int;
+        if (dropped.contains(id)) {
+          throw RcloneException(method, 'job not found', statusCode: 500);
+        }
         statusCalls++;
         final now = asked[id] = (asked[id] ?? 0) + 1;
         mostAsked = math.max(mostAsked, now);
@@ -277,6 +284,20 @@ void main() {
     expect(app.client.stopped, containsAll(app.client.files.keys.skip(4)));
   });
 
+  _test('what the engine has dropped is a failure, and holds nobody up', (
+    app,
+  ) async {
+    app.client.finished = (_) => app.client.dropped.isNotEmpty;
+    await app.paste(150);
+    await app.t.pump(const Duration(seconds: 2));
+    expect(app.client.files, hasLength(100));
+    app.client.dropped.addAll(app.client.files.keys);
+    await app.until(() => app.list.every((j) => j.isFinished));
+    expect(app.count(JobStatus.failed), 100);
+    expect(app.count(JobStatus.success), 50);
+    expect(app.named('f0.txt').error, contains('no longer knows'));
+  });
+
   // The engine keeps the numbers of its last 1000 jobs and says 0 for others.
   for (final type in [JobType.copy, JobType.move]) {
     _test('${type.name}: a file that was left alone is found out without '
@@ -305,6 +326,16 @@ void main() {
     rest = true;
     await app.until(() => app.list.every((j) => j.isFinished));
     expect(app.named('f0.txt').status, JobStatus.success);
+  });
+
+  _test('without any numbers the files say what was left alone', (app) async {
+    app.client
+      ..statsFail = true
+      ..size = ((fs, f) => fs == 'box:' && f == 'f1.txt' ? 2 : 1);
+    await app.paste(2);
+    await app.until(() => app.list.every((j) => j.isFinished));
+    expect(app.named('f0.txt').status, JobStatus.success);
+    expect(app.named('f1.txt').error, contains('It was not replaced'));
   });
 
   _test('nor when they cannot be read at the end', (app) async {

@@ -221,6 +221,11 @@ void main() {
     expect(find.textContaining('1 transfer is running.'), findsOneWidget);
     // Quitting from here disconnects the drive, so it is named here.
     expect(find.textContaining('X: is mounted'), findsOneWidget);
+    // It can cut off a file as well.
+    expect(
+      find.textContaining('left at the destination unfinished'),
+      findsOneWidget,
+    );
     await answer(tester, 'Quit Airclone');
     expect(find.byType(AlertDialog), findsNothing);
     expect(got, [AppExitResponse.exit]);

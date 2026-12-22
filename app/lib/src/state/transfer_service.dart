@@ -112,6 +112,10 @@ class TransferService {
             error,
             isMove: isMove,
             replaces: replaces,
+            // One with files in it is there.
+            mayBeMissing: keepsEmpty && (jobs.filesSent(job.id) ?? 0) == 0
+                ? (dstRemote, dstPath)
+                : null,
           ),
         );
       } else {
@@ -131,11 +135,12 @@ class TransferService {
             // says 0 then.
             final forgotten = crowded || _sent - sent > _crowd;
             final files = jobs.filesSent(job.id);
-            if (jobs.wasSending(job.id) ||
-                (forgotten ? files ?? 0 : files) != 0) {
+            if (jobs.wasSending(job.id) || (files ?? 0) != 0) {
               return null;
             }
-            return !forgotten || await _notThere(client, where, isMove: isMove)
+            // Without a number the files have to say it.
+            return !forgotten && files != null ||
+                    await _notThere(client, where, isMove: isMove)
                 ? 'There is a file with this name there by now. It was not '
                       'replaced. ${isMove ? 'Move' : 'Copy'} it again to choose '
                       'what to do.'
@@ -189,8 +194,30 @@ class TransferService {
     }
   }
 
+  /// Makes the folder [path] on [remote] unless it is there, and returns whether
+  /// it is there now.
+  Future<bool> _folderIsThere(
+    RcloneClient client,
+    Remote remote,
+    String path,
+  ) async {
+    final ops = RcApi(client).operations;
+    try {
+      if (await ops.stat(remote.fs, path) != null) return true;
+      await ops.mkdir(remote.fs, path);
+      // Object storage makes nothing, and calls that a success.
+      return await ops.stat(remote.fs, path) != null;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// The end of the transfer of a folder: removes the source of a move, and puts
   /// [error] in words. Returns what the job ends with.
+  ///
+  /// The engine does not make the folder itself when there is nothing in it, and
+  /// calls that a success. [mayBeMissing] is where to look for it, or null when
+  /// it is there for sure or cannot be. The source of a move stays without it.
   Future<String?> _folderEnded(
     RcloneClient client,
     Remote srcRemote,
@@ -198,12 +225,21 @@ class TransferService {
     String? error, {
     required bool isMove,
     required bool replaces,
+    (Remote, String)? mayBeMissing,
   }) async {
     if (error != null) {
       return error.contains('immutable file modified')
           ? 'There are other files with the same names there by now. They were '
                 'not replaced. Copy the folder again to choose what to do.'
           : error;
+    }
+    if (mayBeMissing case (
+      final remote,
+      final path,
+    ) when !await _folderIsThere(client, remote, path)) {
+      return isMove
+          ? 'The new folder could not be made. The old one was left where it is.'
+          : 'The new folder could not be made.';
     }
     if (!isMove) return null;
     // Where rclone moves file by file, or into a folder that exists, it empties
