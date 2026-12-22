@@ -147,7 +147,7 @@ void main() {
     expect(shell.pane(0).canBack, isFalse);
   });
 
-  _test('a long press opens the menu of whatever it is on', (t) async {
+  _test('a long press opens the menu of a tab and a place', (t) async {
     final shell = await _pump(t);
     Future<void> menuOf(Finder what, String has) async {
       await t.longPress(what);
@@ -158,7 +158,10 @@ void main() {
       expect(_menu, findsNothing);
     }
 
-    await menuOf(_in(_files, 'file 101.txt'), 'Download');
+    // Files are picked that way, as on a phone.
+    await t.longPress(_in(_files, 'file 101.txt'));
+    await t.pumpAndSettle();
+    expect(_menu, findsNothing);
     expect(shell.state(0).selected, {'file 101.txt'});
     await menuOf(_in(find.byType(ExplorerTabStrip), 'work'), 'Duplicate tab');
     shell.pane(0).goHome();
@@ -257,10 +260,11 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byType(ExplorerMediumShell), findsOneWidget);
     expect(first(), top);
-    // The split listed its own copy of the folder at most once.
+    // The split listed its own copy of the folder once, and this side was looked
+    // at again when it came back.
     expect(
       shell.client.sent('operations/list').length,
-      lessThanOrEqualTo(listed + 1),
+      lessThanOrEqualTo(listed + 2),
     );
   });
 

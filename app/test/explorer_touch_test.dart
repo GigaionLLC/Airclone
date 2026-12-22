@@ -300,8 +300,7 @@ void main() {
     expect(await _back(t), isTrue);
     expect(_sheet, findsNothing);
 
-    await t.longPress(_in(_files, 'Folder 101'));
-    await t.pumpAndSettle();
+    await _tap(t, find.bySemanticsLabel('Menu of Folder 101'));
     expect(_menu, findsOneWidget);
     await shell.resize(_phone);
     if (_menu.evaluate().isNotEmpty) await _back(t);

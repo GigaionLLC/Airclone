@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../state/remote_about.dart';
 import '../format.dart';
 import '../theme/tokens.dart';
+import 'explorer_file_area_touch.dart';
 import 'explorer_icons.dart';
 import 'explorer_nav_pane_label.dart';
 import 'explorer_nav_pane_place.dart';
@@ -31,6 +32,7 @@ class ExplorerPlaceTile extends ConsumerStatefulWidget {
     required this.onNewTab,
     required this.onMenu,
     required this.onDrop,
+    this.menuButton = false,
   });
 
   final ExplorerPlace place;
@@ -46,6 +48,9 @@ class ExplorerPlaceTile extends ConsumerStatefulWidget {
 
   /// Null does what the label under the pointer says.
   final ExplorerPlaceDrop? onDrop;
+
+  /// Shows a button for the menu, for fingers.
+  final bool menuButton;
 
   @override
   ConsumerState<ExplorerPlaceTile> createState() => _ExplorerPlaceTileState();
@@ -133,6 +138,13 @@ class _ExplorerPlaceTileState extends ConsumerState<ExplorerPlaceTile> {
                       ],
                     ),
                   ),
+                  if (widget.menuButton)
+                    ExplorerItemCorner(
+                      name: p.label,
+                      ticked: null,
+                      onDown: (_) {},
+                      onMenu: widget.onMenu,
+                    ),
                 ],
               ),
             ),

@@ -251,7 +251,8 @@ fonts. Until then those tracks are listed in the subtitle menu as *can't be show
 whose default subtitle is a picture plays with subtitles off rather than showing nothing.
 
 **Drag and drop, and the tree view, are desktop features.** On a touch screen, long-pressing an item
-opens its menu, which is the same gesture a drag would need. A tree with indentation and three
+opens its menu, which is the same gesture a drag would need. In the Explorer layout a mouse attached to
+a tablet can drag files inside Airclone, but not to or from other apps. A tree with indentation and three
 columns does not fit on a phone.
 
 **Background scheduling on macOS and Linux is not built yet.** Windows uses Task Scheduler and

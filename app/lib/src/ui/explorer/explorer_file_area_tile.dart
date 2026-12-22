@@ -40,6 +40,7 @@ class ExplorerFileItem extends StatelessWidget {
     this.compact = false,
     this.ticked,
     this.tapOpens = false,
+    this.corner,
     this.onSelect,
     this.onOpen,
   });
@@ -98,6 +99,10 @@ class ExplorerFileItem extends StatelessWidget {
   /// One tap opens it, and a long one selects it.
   final bool tapOpens;
 
+  /// Takes the end of the item: see `ExplorerItemCorner`. [ticked] is drawn by
+  /// it then.
+  final Widget? corner;
+
   /// What a screen reader does with it. The mouse is the file area's.
   final VoidCallback? onSelect;
   final VoidCallback? onOpen;
@@ -135,7 +140,21 @@ class ExplorerFileItem extends StatelessWidget {
       ExplorerView.list => _iconBeside(context, s, picture),
       _ => _row(context, s, picture),
     };
+    final above =
+        view == ExplorerView.extraLarge ||
+        view == ExplorerView.large ||
+        view == ExplorerView.medium;
     final body = switch (ticked) {
+      _ when corner != null =>
+        above
+            ? Stack(
+                fit: StackFit.expand,
+                children: [
+                  item,
+                  Align(alignment: Alignment.topRight, child: corner),
+                ],
+              )
+            : item,
       final on? => Stack(
         fit: StackFit.expand,
         children: [
@@ -258,6 +277,7 @@ class ExplorerFileItem extends StatelessWidget {
                         art,
                         const SizedBox(width: 8),
                         Expanded(child: editor ?? _name(s)),
+                        ?corner,
                       ],
                     )
                   : Text(
@@ -330,9 +350,10 @@ class ExplorerFileItem extends StatelessWidget {
         art,
         const SizedBox(width: 6),
         Expanded(child: editor ?? _name(s)),
+        ?corner,
       ],
     ),
-    padding: const EdgeInsets.symmetric(horizontal: 6),
+    padding: EdgeInsets.only(left: 6, right: corner == null ? 6 : 0),
   );
 
   Widget _tile(BuildContext context, ExplorerStyle s, Widget art) => _box(
@@ -362,9 +383,10 @@ class ExplorerFileItem extends StatelessWidget {
             },
           ),
         ),
+        ?corner,
       ],
     ),
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+    padding: EdgeInsets.fromLTRB(8, 4, corner == null ? 8 : 0, 4),
   );
 
   Widget _detail(ExplorerStyle s, String text) => Text(

@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:super_drag_and_drop/super_drag_and_drop.dart';
 
 import '../../rclone/models/job.dart';
 import '../../rclone/models/remote.dart';
@@ -14,7 +13,6 @@ import '../native_drag.dart';
 import '../pane_drag.dart';
 import '../paste_action.dart';
 import '../theme/tokens.dart';
-import '../touch.dart';
 import 'explorer_file_area_drag.dart';
 import 'explorer_file_area_keys.dart';
 import 'explorer_nav_pane_place.dart';
@@ -90,7 +88,6 @@ class ExplorerPlaceDropArea extends ConsumerStatefulWidget {
 
 class ExplorerPlaceDropAreaState extends ConsumerState<ExplorerPlaceDropArea> {
   final _label = OverlayPortalController();
-  final _drag = ExplorerDragReader();
   Timer? _hold;
   ExplorerDropTarget? _target;
   Offset _at = Offset.zero;
@@ -164,7 +161,6 @@ class ExplorerPlaceDropAreaState extends ConsumerState<ExplorerPlaceDropArea> {
 
   @override
   Widget build(BuildContext context) {
-    if (isTouchPrimary) return widget.child;
     final takes = widget.place != null;
     return NativePaneDropRegion(
       onDrop: takes ? _dropped : null,
@@ -189,17 +185,9 @@ class ExplorerPlaceDropAreaState extends ConsumerState<ExplorerPlaceDropArea> {
           ? Colors.transparent
           : AircloneTheme.of(context).primary,
       borderRadius: widget.borderRadius,
-      child: DropMonitor(
-        formats: const [Formats.plainText, Formats.fileUri],
-        hitTestBehavior: HitTestBehavior.opaque,
-        onDropOver: (e) => e.isInside
-            ? over(_drag.read(e.session), e.position.global)
-            : _left(),
-        onDropLeave: (_) => _left(),
-        onDropEnded: (_) {
-          _drag.forget();
-          _left();
-        },
+      child: ExplorerDragWatch(
+        onOver: (files, _, at) => over(files, at),
+        onLeft: _left,
         child: OverlayPortal(
           controller: _label,
           // Over the whole window: a row is not as wide as its label.

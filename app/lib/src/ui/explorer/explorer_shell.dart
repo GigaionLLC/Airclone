@@ -104,7 +104,12 @@ class _ExplorerShellState extends ConsumerState<ExplorerShell> {
   }
 
   void _pointer(PointerEvent e) {
-    if (e.kind == PointerDeviceKind.stylus) {
+    final lifted = e is PointerUpEvent || e is PointerCancelEvent;
+    if (e.kind == PointerDeviceKind.touch && lifted) {
+      // Android does not always tell that a mouse was taken away. One that is
+      // still there says so as soon as it moves.
+      _miceAre(() => _mice.clear());
+    } else if (e.kind == PointerDeviceKind.stylus) {
       if (_early) _miceAre(() {});
     } else if (e.kind != PointerDeviceKind.mouse) {
       return;
