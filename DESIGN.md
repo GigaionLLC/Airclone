@@ -85,4 +85,5 @@ and `SkinChrome.of(skin)` — and `AppTheme.build` installs all three. So:
 `--max-delete` field does - never as the label itself.
 5. **Responsive + accessible** — meet WCAG AA against the *active* skin's palette; full keyboard
    operability on desktop; 44px touch targets on mobile; honor the platform light/dark setting, and
-   consult `MediaQuery.disableAnimationsOf(context)` before adding motion that matters.
+   honor `MediaQuery.disableAnimationsOf(context)` by taking every animation's duration from
+   `motionDuration` in [`motion.dart`](app/lib/src/ui/theme/motion.dart).

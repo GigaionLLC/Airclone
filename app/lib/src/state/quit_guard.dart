@@ -1,0 +1,35 @@
+import 'package:flutter/foundation.dart';
+
+import '../rclone/models/job.dart';
+
+/// What quitting right now would cut off. Kept pure so every rule is tested;
+/// `ui/app.dart` gathers the inputs and asks the question.
+@immutable
+class QuitCost {
+  const QuitCost({this.running = 0, this.waiting = 0, this.mounts = const []});
+
+  /// Counts [jobs] that are still going or still queued. A queued one counts
+  /// because the queue lives in memory: quitting drops it for good.
+  ///
+  /// [transfersMayStop] leaves the transfers out: the user's system is logging
+  /// off or shutting down, or an installer is waiting for Airclone to close,
+  /// and a question about transfers must not hold either of those up.
+  factory QuitCost.of({
+    required Iterable<Job> jobs,
+    required List<String> mounts,
+    bool transfersMayStop = false,
+  }) => QuitCost(
+    running: transfersMayStop ? 0 : jobs.where((j) => j.isRunning).length,
+    waiting: transfersMayStop ? 0 : jobs.where((j) => j.isQueued).length,
+    mounts: mounts,
+  );
+
+  final int running;
+  final int waiting;
+
+  /// Mount points that quitting disconnects.
+  final List<String> mounts;
+
+  bool get stopsTransfers => running + waiting > 0;
+  bool get isFree => !stopsTransfers && mounts.isEmpty;
+}

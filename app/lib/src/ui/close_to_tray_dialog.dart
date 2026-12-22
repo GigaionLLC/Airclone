@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'close_with_mounts_dialog.dart';
+
 /// The answer to "keep running in the tray?" (#54).
 enum CloseToTrayAnswer {
   /// Hide the window and keep going; remember it.
@@ -16,11 +18,15 @@ enum CloseToTrayAnswer {
 /// running and the user has never chosen what closing should do. The answer
 /// is saved (Settings > Tray changes it later), so this never shows again.
 ///
+/// [mounts] are the drives a quit would disconnect. They are named here because
+/// "Quit Airclone" is then the whole answer: nothing asks again after it.
+///
 /// Lives apart from `app.dart` so it can be widget-tested without the whole
 /// application.
 Future<CloseToTrayAnswer> askCloseToTray(
   BuildContext context, {
   required String activity,
+  List<String> mounts = const [],
 }) async {
   final answer = await showDialog<CloseToTrayAnswer>(
     context: context,
@@ -31,6 +37,7 @@ Future<CloseToTrayAnswer> askCloseToTray(
         '$activity. Airclone can keep working in the tray when you close the '
         'window: transfers, mounted drives and scheduled tasks carry on, and '
         'you quit from the tray icon. Or it can quit now, which stops them.\n\n'
+        '${mounts.isEmpty ? '' : '${mountsWarning(mounts)}\n\n'}'
         'You can change this later in Settings > Tray.',
       ),
       actions: [

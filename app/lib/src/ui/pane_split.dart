@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/pane_layout.dart';
+import 'theme/motion.dart';
 import 'theme/tokens.dart';
 
 /// A resizable two-pane split with a draggable divider between [first] and
@@ -136,7 +137,10 @@ class _ResizeHandleState extends State<ResizeHandle> {
             width: 8,
             child: Center(
               child: AnimatedContainer(
-                duration: const Duration(milliseconds: 90),
+                duration: motionDuration(
+                  context,
+                  const Duration(milliseconds: 90),
+                ),
                 width: thickness,
                 color: color,
               ),
@@ -146,7 +150,10 @@ class _ResizeHandleState extends State<ResizeHandle> {
             height: 8,
             child: Center(
               child: AnimatedContainer(
-                duration: const Duration(milliseconds: 90),
+                duration: motionDuration(
+                  context,
+                  const Duration(milliseconds: 90),
+                ),
                 height: thickness,
                 color: color,
               ),

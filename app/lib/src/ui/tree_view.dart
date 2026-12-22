@@ -10,6 +10,7 @@ import '../state/browser_controller.dart';
 import 'column_header.dart';
 import 'file_row.dart';
 import 'pane_drag.dart';
+import 'theme/motion.dart';
 import 'theme/tokens.dart';
 import 'touch.dart';
 
@@ -127,7 +128,8 @@ class _TreeViewState extends ConsumerState<TreeView> {
       target = bottom - pos.viewportDimension;
     }
     if (target == null) return;
-    sc.animateTo(
+    sc.glideTo(
+      context,
       target.clamp(0.0, pos.maxScrollExtent),
       duration: const Duration(milliseconds: 150),
       curve: Curves.easeOut,

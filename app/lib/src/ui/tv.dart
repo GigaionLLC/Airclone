@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'theme/motion.dart';
 import 'theme/tokens.dart';
 
 /// Everything specific to running on a television.
@@ -100,7 +101,7 @@ class _TvRailItemState extends State<_TvRailItem> {
         onFocusChange: (f) => setState(() => _focused = f),
         borderRadius: BorderRadius.circular(14),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 120),
+          duration: motionDuration(context, const Duration(milliseconds: 120)),
           padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
           decoration: BoxDecoration(
             color: widget.selected

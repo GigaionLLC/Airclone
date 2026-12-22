@@ -139,11 +139,6 @@ List<RcloneFile> prunableVersionsRecursive({
   ];
 }
 
-/// Total bytes held by versions in [entries], so the cost is not invisible.
-int versionBytes(List<RcloneFile> entries) => entries
-    .where((e) => !e.isDir && isReplacedVersion(e.name))
-    .fold(0, (sum, e) => sum + (e.size < 0 ? 0 : e.size));
-
 /// Persisted retention window.
 class BackupRetention extends Notifier<int> {
   static const _key = 'backup_retention_days';

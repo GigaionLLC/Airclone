@@ -154,7 +154,7 @@ surfaced as `notes`, never silently dropped.
 | First **bisync** (`--resync` baseline) | `showBisyncBaselineConfirm` — Cancel / Dry run first / Establish | [bisync_confirm.dart](../../app/lib/src/ui/bisync_confirm.dart) |
 | Changing a **`crypt`** remote's password | `_confirmCryptPasswordChange` — everything already uploaded becomes permanently undecryptable; **Cancel is autofocused** so a stray Enter cannot re-key | [add_remote_dialog.dart#L82](../../app/lib/src/ui/add_remote_dialog.dart#L82) |
 | Destructive console verb | `_confirmDestructive`, showing `redactedPreview(cmd)` | [console_pane.dart#L215](../../app/lib/src/ui/console_pane.dart#L215) |
-| Dedupe / folder cleanup / closing with mounts | dedicated confirms | [dedupe_dialog.dart](../../app/lib/src/ui/dedupe_dialog.dart), [folder_tools.dart](../../app/lib/src/ui/folder_tools.dart), [close_with_mounts_dialog.dart](../../app/lib/src/ui/close_with_mounts_dialog.dart) |
+| Dedupe / folder cleanup / closing with mounts or running transfers | dedicated confirms | [dedupe_dialog.dart](../../app/lib/src/ui/dedupe_dialog.dart), [folder_tools.dart](../../app/lib/src/ui/folder_tools.dart), [close_with_mounts_dialog.dart](../../app/lib/src/ui/close_with_mounts_dialog.dart), [quit_dialog.dart](../../app/lib/src/ui/quit_dialog.dart) |
 
 Nobody is watching a repeating or scheduled run, so its gate cannot be a dialog. It is a **cap or an
 outright refusal instead, applied where the work is dispatched** — and for a scheduled task that

@@ -13,6 +13,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-21] - Honest totals, one quit question, reduced motion
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/size_total.dart`, `app/lib/src/ui/quit_dialog.dart`, `app/lib/src/state/quit_guard.dart`,
+`app/lib/src/ui/theme/motion.dart` (all new), `app/lib/src/ui/app.dart`, their callers, the Windows and macOS runners, tests, docs.
+**Database/API Changes:** None. `airclone/window` answers a new `sessionEnding` call on Windows and macOS.
+**Summary:** Size totals say "at least" when an item has no known size; quitting with transfers running or waiting asks once,
+together with the mounts question; the app's own animations honour reduced motion. Also fixed: the first close after a launch
+ignored a saved close-to-tray choice, because nothing had loaded it yet. The macOS runner change has not been compiled.
+
 ## [2026-12-14] - v1.1.0 release notes and store notes
 
 **Agent:** Claude Code (Claude Opus 5.5)

@@ -14,6 +14,7 @@ import 'open_external_action.dart';
 import 'popout_image_app.dart';
 import 'popout_image_args.dart';
 import 'preview_dialog.dart';
+import 'theme/motion.dart';
 import 'theme/tokens.dart';
 
 /// Opens an immersive Quick Look overlay over [entries] (a listing within
@@ -83,7 +84,10 @@ Future<void> showQuickLook(
     barrierColor: fullscreen
         ? Colors.black
         : Colors.black.withValues(alpha: 0.94),
-    transitionDuration: const Duration(milliseconds: 180),
+    transitionDuration: motionDuration(
+      context,
+      const Duration(milliseconds: 180),
+    ),
     pageBuilder: (ctx, anim, _) => _QuickLook(
       remote: remote,
       parentPath: parentPath,
@@ -353,7 +357,8 @@ class _QuickLookState extends ConsumerState<_QuickLook> {
   void _go(int delta) {
     final next = (_i + delta).clamp(0, _files.length - 1);
     if (next != _i) {
-      _pager.animateToPage(
+      _pager.glideToPage(
+        context,
         next,
         duration: const Duration(milliseconds: 220),
         curve: Curves.easeOutCubic,
@@ -559,7 +564,8 @@ class _QuickLookState extends ConsumerState<_QuickLook> {
   /// Jump straight to [index] (as opposed to [_go], which steps by pages).
   void _goTo(int index) {
     if (index == _i) return;
-    _pager.animateToPage(
+    _pager.glideToPage(
+      context,
       index,
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
@@ -626,7 +632,10 @@ class _QuickLookState extends ConsumerState<_QuickLook> {
               ignoring: !_chrome,
               child: AnimatedOpacity(
                 opacity: _chrome ? 1 : 0,
-                duration: const Duration(milliseconds: 160),
+                duration: motionDuration(
+                  context,
+                  const Duration(milliseconds: 160),
+                ),
                 child: _TopBar(
                   name: file.name,
                   counter: many ? '${_i + 1} / ${_files.length}' : null,

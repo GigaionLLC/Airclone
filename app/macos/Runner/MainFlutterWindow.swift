@@ -49,6 +49,10 @@ class MainFlutterWindow: NSWindow {
   /// (hide to the tray, or quit) instead of closing, which here quits the app.
   private(set) var interceptClose = false
 
+  /// When the user last asked to log out, restart or shut down. Kept as a time
+  /// because macOS never says that the request was called off.
+  private var powerOffAsked: Date?
+
   /// This launch should start in the tray.
   private(set) var startedHidden = false
 
@@ -113,6 +117,8 @@ class MainFlutterWindow: NSWindow {
       result(startedHidden)
     case "trayHostAvailable":
       result(true)  // the menu bar is always there
+    case "sessionEnding":
+      result(powerOffAsked.map { Date().timeIntervalSince($0) < 60 } ?? false)
     case "setInterceptClose":
       interceptClose = (call.arguments as? Bool) ?? false
       result(nil)
@@ -189,6 +195,11 @@ class MainFlutterWindow: NSWindow {
       self.handleWindowCall(call, result: result)
     }
     windowChannel = channel
+    // Logging out arrives as an ordinary quit. This is what tells it apart, so
+    // the question about running transfers does not hold the log-out up.
+    NSWorkspace.shared.notificationCenter.addObserver(
+      forName: NSWorkspace.willPowerOffNotification, object: nil, queue: nil
+    ) { [weak self] _ in self?.powerOffAsked = Date() }
     if wantsTrayLaunch(CommandLine.arguments) { beginHidden() }
 
     // Hand-written, so it is NOT in GeneratedPluginRegistrant and has to be

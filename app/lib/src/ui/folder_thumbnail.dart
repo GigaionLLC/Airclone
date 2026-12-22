@@ -9,6 +9,7 @@ import '../state/cloud_placeholder.dart';
 import '../state/engine_controller.dart';
 import '../state/folder_preview.dart';
 import 'file_icon.dart';
+import 'theme/motion.dart';
 
 /// A tile that shows a Windows-style folder preview — a composite of the
 /// folder's first few images — falling back to [placeholder] (a folder icon)
@@ -98,7 +99,7 @@ class _FolderThumbnailState extends ConsumerState<FolderThumbnail> {
   Widget build(BuildContext context) {
     final bytes = _bytes;
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 180),
+      duration: motionDuration(context, const Duration(milliseconds: 180)),
       transitionBuilder: (child, animation) =>
           FadeTransition(opacity: animation, child: child),
       child: bytes == null

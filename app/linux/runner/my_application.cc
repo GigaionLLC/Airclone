@@ -191,7 +191,8 @@ static void window_method_cb(FlMethodChannel* channel, FlMethodCall* call,
     // The close button already reaches Dart as an exit request here.
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
   } else {
-    // Sign-in launch on Linux is an XDG autostart file Dart writes itself.
+    // Sign-in launch on Linux is an XDG autostart file Dart writes itself, and
+    // GTK does not say whether a close comes from the session ending.
     response = FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
   }
   fl_method_call_respond(call, response, nullptr);

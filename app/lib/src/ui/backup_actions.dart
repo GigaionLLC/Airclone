@@ -8,6 +8,7 @@ import '../state/browser_controller.dart';
 import '../state/remotes_provider.dart';
 import '../state/tasks_controller.dart';
 import 'dialog_body.dart';
+import 'size_total.dart';
 import 'theme/tokens.dart';
 
 /// Opens a backup's destination in the other pane, ready to copy out of.
@@ -69,9 +70,7 @@ Future<void> showVersionCleanup(
     builder: (dctx) {
       final c = AircloneTheme.of(dctx);
       final n = preview.candidates.length;
-      // versionBytes, not a fold written again here: the figure the user is
-      // shown must come from the same place every other version total does.
-      final bytes = versionBytes(preview.candidates);
+      final size = SizeTotal.ofFiles(preview.candidates).label;
       return AlertDialog(
         backgroundColor: c.surfaceRaised,
         title: const Text('Clean up old versions'),
@@ -106,7 +105,7 @@ Future<void> showVersionCleanup(
                 else ...[
                   Text(
                     'Delete $n old version${n == 1 ? '' : 's'} '
-                    '(${_mb(bytes)}), kept from more than $days days ago?',
+                    '${size == null ? '' : '($size) '}kept from more than $days days ago?',
                     style: TextStyle(color: c.text, fontSize: 13),
                   ),
                   const SizedBox(height: Space.x2),
@@ -170,24 +169,16 @@ Future<void> showVersionCleanup(
     dryRun: false,
   );
   if (!context.mounted) return;
+  final freed = SizeTotal.ofFiles(done.candidates).label;
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(
       content: Text(
         done.error != null
             ? 'Deleted ${done.deleted} before stopping: ${done.error}'
             : 'Deleted ${done.deleted} old version'
-                  '${done.deleted == 1 ? '' : 's'}, '
-                  'freeing ${_mb(done.bytesFreed)}.',
+                  '${done.deleted == 1 ? '' : 's'}'
+                  '${freed == null ? '' : ', freeing $freed'}.',
       ),
     ),
   );
-}
-
-String _mb(int bytes) {
-  if (bytes <= 0) return '0 MB';
-  if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(0)} KB';
-  if (bytes < 1024 * 1024 * 1024) {
-    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
-  }
-  return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
 }
