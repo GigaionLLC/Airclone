@@ -125,8 +125,8 @@ It is a **service, not an endpoint.** The design above began as a loopback `GET 
 server; what shipped is
 [`ThumbnailService`](../../app/lib/src/state/thumbnail_service.dart), which generates in-process:
 
-1. **Two gates, video first** — a general concurrency gate for everything and a stricter one for video
-   keyframes, always acquired in that order, because a keyframe capture spins a whole libmpv `Player`
+1. **Stricter gate first** — a general concurrency gate for everything and a stricter one for video
+   keyframes, the stricter one always acquired first, because a keyframe capture spins a whole libmpv `Player`
    that competes with the one the user is watching. Android is the exception and captures natively
    through `MediaMetadataRetriever` instead. There is no `ffmpeg` anywhere in the app.
 2. **Cache on identity, sealed on disk** — the key is `sha1('fs|path|modTime|size|px')`

@@ -11,9 +11,11 @@ const String _prefsKey = 'thumb_disabled';
 /// Thumbnails are ON by default everywhere; a remote is in this set only if the
 /// user has disabled previews for it (e.g. a metered cloud backend).
 class ThumbnailPrefs extends Notifier<Set<String>> {
+  late Future<void> _loaded;
+
   @override
   Set<String> build() {
-    _load();
+    _loaded = _load();
     return <String>{};
   }
 
@@ -53,6 +55,14 @@ class ThumbnailPrefs extends Notifier<Set<String>> {
   }
 
   bool isDisabled(String fs) => state.contains(fs);
+
+  /// Whether remote [fs] may be read for thumbnails, once the saved choices are
+  /// known. Until they load [state] is empty, which reads as "on everywhere", so
+  /// anything about to use the network has to ask here and not look at [state].
+  Future<bool> isEnabled(String fs) async {
+    await _loaded;
+    return !state.contains(fs);
+  }
 }
 
 /// The set of remote `fs` strings with thumbnails **disabled** (default: none).

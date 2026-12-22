@@ -100,6 +100,7 @@ ThumbRequest? buildThumbRequest(
     cacheKey: thumbCacheKey(remote.fs, f.path, f.modTime, f.size, size),
     cacheSecret: remote.name,
     isVideo: isVideoThumbnailable(f),
+    switchFs: remote.isLocal ? null : remote.fs,
   );
 }
 

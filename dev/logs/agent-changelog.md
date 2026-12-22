@@ -13,6 +13,20 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-21] - Thumbnails: cheap on cloud remotes
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/{thumbnail_queue (new),thumbnail_service,folder_preview,thumbnail_prefs}.dart`,
+`app/lib/src/ui/{folder_thumbnail,thumbnail_image,browser_pane,inspector_panel,settings_screen}.dart`, 4 new test files and
+`app/test/support/thumb_harness.dart`, `wiki/core/{07,10,12,14,20}`, `docs/guide/{browsing,troubleshooting}.md`, this changelog.
+**Database/API Changes:** Folder covers get a new cache key and a small header inside the sealed file; old ones are taken over.
+**Summary:** One queue for file thumbnails and folder covers: newest screen first, and a request whose tile is gone never
+starts. Folder covers are looked up before the folder is listed, "no images" is remembered, at most 3 remote covers are
+made at once, and covers are checked again after 15 minutes. Measured in a test, 200 folders on a slow remote, scroll to
+the end: 200 -> about 80 listings, 768 -> about 300 downloads; coming back: 72 -> 0 listings. Also fixed: a reused tile
+kept the old picture; a remote with thumbnails off was still read just after startup; nothing was saved to disk after
+Clear cache until a restart.
+
 ## [2026-12-14] - v1.1.0 release notes and store notes
 
 **Agent:** Claude Code (Claude Opus 5.5)
