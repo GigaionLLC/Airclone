@@ -227,7 +227,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         context,
         ref.read(paneScrollProvider(idx)),
         index: i,
-        rowHeight: AircloneTheme.tokensOf(context).rowHeight,
+        rowHeight: AircloneTheme.rowHeightOf(context),
       );
     }
   }

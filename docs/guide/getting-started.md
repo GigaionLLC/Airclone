@@ -58,22 +58,24 @@ Once the engine is up, the desktop status bar along the bottom reads `engine ok 
 ## Choosing how Airclone looks
 
 The first time you open Airclone it asks how it should look. If you already had Airclone, it asks once
-after the update. There is one choice to make, with a picture of each, and the window behind the page
-changes as you try them:
+after the update. On Windows and Android (not Android TV) it does not ask yet, because the look meant for
+them is still being tested; you can choose in Settings there. There is one choice to make, with a picture
+of each, and the window behind the page changes as you try them:
 
 | Look | What it is | Suggested on |
 |---|---|---|
 | **Windows** (Windows Explorer) | The [Explorer layout](#the-explorer-layout-experimental). It is experimental, so it is only on the page once you have turned those on. | Windows, Android |
 | **macOS** (Finder) | Airclone's own arrangement in the colors and shapes of macOS | macOS, iPhone, iPad |
 | **Linux** (Nautilus) | Airclone's own arrangement in the colors and shapes of GNOME | Linux |
-| **Airclone** | The Airclone design | Android TV, and wherever the look for your system is not ready yet |
+| **Airclone** | Airclone's own arrangement, colors and shapes | Android TV |
 
-The suggested look is already selected, or the one you picked yourself before. Nothing changes until
+The suggested look is already selected, or the one you picked yourself before; where the suggested one is
+not finished yet, it is Airclone. Nothing changes until
 you press **Use this look**. If you had Airclone before, **Keep what I have now** leaves everything as
 it is, and so does closing the page with **✕**, `Esc` or Back, including your tabs.
 
 You can choose again at any time under **Settings → Appearance → Layout**, or with pictures through
-**Choose your look…** there. If you still have a combination from before that is not in the list, such as
+**Choose with pictures…** below it. If you still have a combination from before that is not in the list, such as
 `Airclone with Windows colors`, the setting shows it until you choose another. Light, dark or the same
 as your system is a separate setting, **Theme**, and works with every look.
 
@@ -105,6 +107,7 @@ selections stay open either way, and nothing is listed again.
 
 It can be tried on every kind of device and arranges itself for the size of the window. Phones and
 televisions have only a first, simple version so far.
+On a foldable phone it is chosen separately for the folded and the open screen, unlike the other looks.
 [Browsing your files](browsing.md#the-explorer-layout) describes what is different in it.
 
 ### Making everything bigger or smaller

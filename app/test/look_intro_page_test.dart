@@ -9,7 +9,6 @@ import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/host_platform.dart';
 import 'package:airclone/src/state/look_intro.dart';
 import 'package:airclone/src/state/look_preview.dart';
-
 import 'package:airclone/src/state/window_tabs.dart';
 import 'package:airclone/src/ui/explorer/explorer_shell.dart';
 import 'package:airclone/src/ui/home_screen.dart';
@@ -17,11 +16,13 @@ import 'package:airclone/src/ui/inspector_panel.dart'
     show inspectorVisibleProvider;
 import 'package:airclone/src/ui/look_intro.dart';
 import 'package:airclone/src/ui/look_intro_choice.dart';
+import 'package:airclone/src/ui/look_intro_preview.dart';
 import 'package:airclone/src/ui/settings_screen.dart';
 import 'package:airclone/src/ui/shell/classic_shell.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
 import 'package:airclone/src/ui/theme/tokens.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
@@ -98,6 +99,19 @@ List<String> _offered(WidgetTester tester) => [
   ))
     card.row.name,
 ];
+
+LayoutStatus _unfinished(AppLayout layout, DeviceForm _) =>
+    layout == AppLayout.airclone
+    ? LayoutStatus.confirmed
+    : LayoutStatus.experimental;
+
+Future<void> _openFromSettings(WidgetTester tester) async {
+  showLookIntro(
+    tester.element(find.byType(HomeScreen)),
+    LookIntroReason.settings,
+  ).ignore();
+  await tester.pumpAndSettle();
+}
 
 final _use = find.text('Use this look');
 final _keep = find.text('Keep what I have now');
@@ -225,6 +239,10 @@ void main() {
         );
         expect(find.text('New: choose how Airclone looks'), findsOneWidget);
         expect(find.text('Suggested for ${system.label}'), findsOneWidget);
+        expect(
+          find.textContaining('Nothing changes until you press Use this look.'),
+          findsOneWidget,
+        );
         expect(_selected(tester), suggestion);
         // Nothing is stored by showing it.
         expect(await _stored(), {..._experimental, ...prefs});
@@ -259,7 +277,10 @@ void main() {
           system: system,
         );
         expect(_selected(tester), suggestion, reason: '$system $form');
-        expect(find.text('Suggested for ${system.label}'), findsOneWidget);
+        expect(
+          find.text('Suggested for ${system.labelOn(form)}'),
+          findsOneWidget,
+        );
         await tester.pumpWidget(const SizedBox());
       }
     }, variant: shellPlatform);
@@ -370,17 +391,30 @@ void main() {
     testWidgets('unfinished layouts only for those who asked to see them', (
       tester,
     ) async {
-      await _start(tester, start: _new);
+      // Nobody is asked before the look for their system is finished.
+      await _start(
+        tester,
+        start: _new,
+        overrides: [lookStatusProvider.overrideWithValue(_unfinished)],
+      );
+      expect(_page, findsNothing);
+      await _openFromSettings(tester);
       expect(_offered(tester), ['macOS', 'Linux', 'Airclone']);
       expect(_selected(tester), 'Airclone');
-      expect(find.text('Suggested for Windows'), findsOneWidget);
+      // It only stands in for the one that is meant for Windows.
+      expect(find.textContaining('Suggested for'), findsNothing);
       await tester.pumpWidget(const SizedBox());
 
       // Also for someone whose skin means the unfinished one.
-      await _start(tester, prefs: {..._experimental, 'skin': 'windows'});
+      await _start(
+        tester,
+        prefs: {..._experimental, 'skin': 'windows'},
+        overrides: [lookStatusProvider.overrideWithValue(_unfinished)],
+      );
+      expect(_page, findsNothing);
+      await _openFromSettings(tester);
       expect(_offered(tester), ['Windows', 'macOS', 'Linux', 'Airclone']);
       expect(find.text('Experimental'), findsOneWidget);
-      // Not beside a card that says it is arranged like Windows Explorer.
       expect(find.textContaining('Suggested for'), findsNothing);
       expect(_selected(tester), 'Airclone');
     }, variant: shellPlatform);
@@ -391,7 +425,9 @@ void main() {
       await _start(
         tester,
         prefs: {..._experimental, 'layout_desktop': 'explorer'},
+        overrides: [lookStatusProvider.overrideWithValue(_unfinished)],
       );
+      await _openFromSettings(tester);
       expect(_selected(tester), 'Windows');
       expect(find.text('What you use now'), findsOneWidget);
     }, variant: shellPlatform);
@@ -455,14 +491,23 @@ void main() {
     }, variant: shellPlatform);
 
     testWidgets('only what was changed is stored', (tester) async {
-      await _start(tester, prefs: {'skin': 'gnome', 'layout_desktop': 'later'});
-      await _tap(tester, _card('macOS'));
-      await _tap(tester, _use);
-      expect(await _stored(), {
-        'skin': 'macos',
-        'layout_desktop': 'later',
-        kLookSeenKey: 1,
-      });
+      // A layout of a newer version is changed too: it would come back later.
+      for (final layout in [null, 'later']) {
+        await _start(
+          tester,
+          confirmed: true,
+          prefs: {'skin': 'gnome', 'layout_desktop': ?layout},
+        );
+        await _tap(tester, _card('macOS'));
+        await _tap(tester, _use);
+        expect(await _stored(), {
+          ..._experimental,
+          'skin': 'macos',
+          if (layout != null) 'layout_desktop': 'airclone',
+          kLookSeenKey: 1,
+        });
+        await tester.pumpWidget(const SizedBox());
+      }
     }, variant: shellPlatform);
 
     for (final (how, end) in <(String, Future<void> Function(WidgetTester))>[
@@ -634,9 +679,9 @@ void main() {
       'started in the tray: when the window is first opened',
       (tester) async {
         _window(hidden: true);
-        await _start(tester);
+        await _start(tester, confirmed: true);
         expect(_page, findsNothing);
-        expect(await _stored(), isEmpty);
+        expect(await _stored(), _experimental);
         tester.binding
           ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
           ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -651,7 +696,7 @@ void main() {
       'never over another dialog: after it',
       (tester) async {
         _window(hidden: true);
-        await _start(tester);
+        await _start(tester, confirmed: true);
         showDialog<void>(
           context: tester.element(find.byType(HomeScreen)),
           builder: (_) => const AlertDialog(title: Text('A question')),
@@ -672,7 +717,13 @@ void main() {
 
     testWidgets('the password of the config waits behind it, then has the '
         'focus', (tester) async {
-      await _start(tester, phase: EnginePhase.needsPassword);
+      await _start(
+        tester,
+        confirmed: true,
+        // What they have is on, so the shell behind it stays.
+        prefs: {'skin': 'airclone'},
+        phase: EnginePhase.needsPassword,
+      );
       expect(_page, findsOneWidget);
       final field = find.byType(EditableText, skipOffstage: false);
       expect(field, findsOneWidget);
@@ -694,7 +745,12 @@ void main() {
     }, variant: shellPlatform);
 
     testWidgets('the download of the engine waits behind it', (tester) async {
-      await _start(tester, start: _new, phase: EnginePhase.notInstalled);
+      await _start(
+        tester,
+        start: _new,
+        confirmed: true,
+        phase: EnginePhase.notInstalled,
+      );
       expect(_page, findsOneWidget);
       await _tap(tester, _use);
       expect(find.text('Set up the rclone engine'), findsOneWidget);
@@ -704,7 +760,7 @@ void main() {
       await _start(tester, start: null);
       showSettingsDialog(tester.element(find.byType(HomeScreen)));
       await tester.pumpAndSettle();
-      await _tap(tester, find.text('Choose your look…'));
+      await _tap(tester, find.text('Choose with pictures…'));
       expect(find.text('Choose how Airclone looks'), findsOneWidget);
       expect(_use, findsOneWidget);
       await _press(tester, LogicalKeyboardKey.escape);
@@ -716,7 +772,7 @@ void main() {
       await _start(tester, start: null);
       showSettingsDialog(tester.element(find.byType(HomeScreen)));
       await tester.pumpAndSettle();
-      await _tap(tester, find.text('Choose your look…'));
+      await _tap(tester, find.text('Choose with pictures…'));
       for (final type in [FilledButton, OutlinedButton]) {
         final button = find.descendant(of: _page, matching: find.byType(type));
         if (button.evaluate().isEmpty) continue;
@@ -858,8 +914,7 @@ void main() {
             )
             .first,
       );
-      expect(card.label, contains('Windows (Windows Explorer)'));
-      expect(card.label, contains('Arranged like Windows Explorer.'));
+      expect(card.label, startsWith('Windows\nWindows Explorer\nArranged '));
       expect(card.label, contains('Suggested for Windows'));
       expect(
         card,
@@ -882,7 +937,7 @@ void main() {
       addTearDown(
         tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
       );
-      await _start(tester);
+      await _start(tester, confirmed: true);
       final route = ModalRoute.of(tester.element(_page))! as TransitionRoute;
       expect(route.transitionDuration, Duration.zero);
     }, variant: shellPlatform);
@@ -891,7 +946,7 @@ void main() {
   testWidgets('a device that changes form changes what is on offer', (
     tester,
   ) async {
-    await _start(tester, prefs: _experimental, size: const Size(800, 800));
+    await _start(tester, confirmed: true, size: const Size(800, 800));
     await _tap(tester, _card('Windows'));
     expect(find.byType(ExplorerShell), findsOneWidget);
     final form = _app(tester).read(deviceFormProvider.notifier) as _Form;
@@ -922,6 +977,121 @@ void main() {
       textScale: 1,
     );
     expect(named, findsNothing);
+  }, variant: shellPlatform);
+
+  testWidgets('a phone on its side: both answers are in sight', (tester) async {
+    const size = Size(800, 360);
+    await _pumpPage(tester, form: DeviceForm.phone, size: size, textScale: 0.5);
+    for (final what in [_keep, _use, find.text('Selected: Windows')]) {
+      expect(
+        (Offset.zero & size).contains(tester.getBottomRight(what)),
+        isTrue,
+        reason: '$what',
+      );
+    }
+    // The cards keep most of it.
+    final cards = tester.getSize(find.byType(SingleChildScrollView));
+    expect(cards.height, greaterThan(size.height * 0.7));
+  }, variant: shellPlatform);
+
+  testWidgets('the selected card is in sight when the page opens', (
+    tester,
+  ) async {
+    for (final (form, size, scale) in const [
+      (DeviceForm.tv, Size(960, 540), 1.0),
+      (DeviceForm.phone, Size(360, 640), 1.0),
+      // Part of it is, so the page stays where its title is.
+      (DeviceForm.phone, Size(360, 800), 0.5),
+    ]) {
+      await _pumpPage(
+        tester,
+        form: form,
+        size: size,
+        textScale: scale,
+        // Airclone is the last card.
+        prefs: const {'skin': 'airclone'},
+      );
+      expect(_selected(tester), 'Airclone');
+      final card = tester.getRect(_card('Airclone'));
+      final view = tester.getRect(find.byType(SingleChildScrollView));
+      expect(
+        card.top + card.height / 4,
+        lessThanOrEqualTo(view.bottom),
+        reason: '$form',
+      );
+      if (scale < 1) {
+        final title = find.text('New: choose how Airclone looks');
+        expect(tester.getRect(title).top, greaterThan(view.top));
+      }
+      await tester.pumpWidget(const SizedBox());
+    }
+  }, variant: shellPlatform);
+
+  testWidgets('a browser on a phone shows pictures of a phone', (tester) async {
+    for (final (width, form) in const [
+      (390.0, DeviceForm.phone),
+      (699.0, DeviceForm.phone),
+      (700.0, DeviceForm.web),
+    ]) {
+      await _pumpPage(
+        tester,
+        form: DeviceForm.web,
+        size: Size(width, 700),
+        textScale: 0.5,
+      );
+      final pictures = tester.widgetList<LookPreviewPicture>(
+        find.byType(LookPreviewPicture),
+      );
+      expect(pictures.map((p) => p.form).toSet(), {form});
+      await tester.pumpWidget(const SizedBox());
+    }
+  }, variant: shellPlatform);
+
+  testWidgets('in Settings, large text on a phone still says the whole name', (
+    tester,
+  ) async {
+    await pumpShell(
+      tester,
+      prefs: {'skin': 'windows'},
+      skin: Skin.windows,
+      size: const Size(360, 800),
+      open: null,
+      textScale: 1,
+    );
+    showSettingsDialog(tester.element(find.byType(HomeScreen)));
+    await tester.pumpAndSettle();
+    // Other sections do not fit text this wide.
+    tester.takeException();
+    final name = tester.renderObject<RenderParagraph>(
+      find.descendant(
+        of: find.text('Airclone with Windows colors'),
+        matching: find.byType(RichText),
+      ),
+    );
+    expect(name.didExceedMaxLines, isFalse);
+    expect(name.overflow, TextOverflow.clip);
+    expect(
+      name.size.height,
+      greaterThanOrEqualTo(name.getMinIntrinsicHeight(name.size.width)),
+    );
+    // Above the theme, and with the pictures right below it.
+    double top(String text) => tester.getTopLeft(find.text(text)).dy;
+    expect(top('Layout'), lessThan(top('Choose with pictures…')));
+    expect(top('Choose with pictures…'), lessThan(top('Theme')));
+  }, variant: shellPlatform);
+
+  testWidgets('cards beside each other have their sentences level', (
+    tester,
+  ) async {
+    await _pumpPage(
+      tester,
+      form: DeviceForm.desktop,
+      size: const Size(1280, 800),
+      textScale: 0.5,
+    );
+    expect({
+      for (final row in kLookRows) tester.getRect(find.text(row.sentence)).top,
+    }, hasLength(1));
   }, variant: shellPlatform);
 
   testWidgets('closing it over the Explorer layout, with a screen reader', (
@@ -993,8 +1163,9 @@ Future<void> _pumpPage(
   required Size size,
   required double textScale,
   LookSystem system = LookSystem.windows,
+  Map<String, Object> prefs = const {},
 }) async {
-  SharedPreferences.setMockInitialValues({});
+  SharedPreferences.setMockInitialValues(prefs);
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);

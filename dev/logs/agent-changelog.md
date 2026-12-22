@@ -13,6 +13,19 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22] - The choice of look: after two reviews
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/{app_layout,look_intro,look_preview,skin}.dart`, `app/lib/src/ui/look_intro{,_choice,_preview}.dart`,
+`app/lib/src/ui/settings_screen.dart`, `app/lib/src/ui/theme/tokens.dart` and the readers of the row height (`browser_pane`, `file_row`, `tree_view`,
+`home_screen`, `commands/app_commands`), `app/test/file_row_height_test.dart` (new), `app/test/{look_intro,look_intro_page,typeahead_jump,explorer_keyboard}_test.dart`,
+`README.md`, `docs/guide/{getting-started,platforms}.md`, `wiki/core/{05,06,07}`, `dev/backlog/feature-backlog.md`, this changelog
+**Database/API Changes:** None
+**Summary:** Nobody is asked before the look meant for their device is confirmed there, so Windows and Android (not TV) wait for the Explorer layout.
+Choosing a look also replaces a stored layout that is hidden, which used to come back later. File rows are at least 36 px on Android and iOS and grow with
+the text, in every skin. On the page the second name has its own line, the sentences are plainer, the drawings show what differs between the skins on phones and TV,
+a phone on its side shows both buttons, and the selected card is scrolled into view. In Settings, Layout comes first with "Choose with pictures…" below it.
+
 ## [2026-12-22] - One choice of look: Windows, macOS, Linux or Airclone
 
 **Agent:** Claude Code (Claude Opus 5.6)

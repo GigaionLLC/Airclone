@@ -40,16 +40,20 @@ class LookPreview extends Notifier<Look?> {
     _putTabsBack();
   }
 
-  /// Keep [look], tried on or not. Only what differs from before is replaced, so
-  /// that a choice waiting for its turn (a layout that is hidden now) does not
-  /// give way to the one that stands in for it.
+  /// Keep [look], tried on or not.
+  ///
+  /// The stored layout can be another than the one in use: hidden for now, or
+  /// from a newer version. It stays when [look] is only what stands in for it,
+  /// and is replaced by any other, or that one would come back by itself later.
   Future<void> use(Look look) async {
     final now = ref.read(currentLookProvider);
+    final form = ref.read(deviceFormProvider);
+    final layouts = ref.read(savedLayoutsProvider.notifier);
+    final saved = ref.read(savedLayoutsProvider)[form];
     final writes = [
-      if (look.layout != now.layout)
-        ref
-            .read(savedLayoutsProvider.notifier)
-            .set(ref.read(deviceFormProvider), look.layout),
+      if (look.layout != now.layout ||
+          (look != now && saved != null && saved != look.layout.name))
+        layouts.set(form, look.layout),
       if (look.skin != ref.read(layoutSkinProvider(look.layout)))
         ref.read(layoutSkinsProvider.notifier).set(look.layout, look.skin)
       else if (look.layout == AppLayout.airclone)
@@ -64,6 +68,11 @@ class LookPreview extends Notifier<Look?> {
     }
     try {
       await Future.wait(writes);
+      await layouts.replaceOther(
+        form,
+        look.layout,
+        keep: look == now ? saved : null,
+      );
     } catch (_) {
       // It could not be stored, and holds until the app is closed.
     }

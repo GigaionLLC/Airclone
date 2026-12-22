@@ -1,3 +1,5 @@
+import 'dart:math' show max;
+
 import 'package:flutter/material.dart';
 
 import '../../state/host_platform.dart';
@@ -328,7 +330,8 @@ class SkinTokens {
   /// List/Details body text size.
   final double bodySize;
 
-  /// Details-row height.
+  /// Details-row height with a mouse and text of the usual size. What a row
+  /// really gets is [AircloneTheme.rowHeightOf].
   final double rowHeight;
 
   final VisualDensity density;
@@ -396,6 +399,9 @@ class SkinTokens {
     rowDividers: false,
   );
 }
+
+/// The least height of a file row on a touch device, whatever the skin.
+const double kTouchRowHeight = 36;
 
 /// How a skin draws the sidebar selection.
 enum SidebarSelection {
@@ -595,6 +601,19 @@ class AircloneTheme extends ThemeExtension<AircloneTheme> {
   /// The active skin's layout/typography tokens.
   static SkinTokens tokensOf(BuildContext context) =>
       Theme.of(context).extension<AircloneTheme>()!.tokens;
+
+  /// How high a file row is, for the rows and for everything that scrolls to
+  /// one: the skin's [SkinTokens.rowHeight], more for a finger, and never less
+  /// than its text needs.
+  static double rowHeightOf(BuildContext context) {
+    final t = tokensOf(context);
+    final touch = switch (Theme.of(context).platform) {
+      TargetPlatform.android || TargetPlatform.iOS => kTouchRowHeight,
+      _ => 0.0,
+    };
+    final text = MediaQuery.textScalerOf(context).scale(t.bodySize) * 1.5;
+    return max(max(t.rowHeight, touch), text);
+  }
 
   /// The active skin's chrome presentation delegate.
   static SkinChrome chromeOf(BuildContext context) =>

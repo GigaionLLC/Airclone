@@ -36,12 +36,19 @@ class SavedSkin extends Notifier<Skin?> {
     }
   }
 
-  /// [value], which is in use already, was chosen as well. Stored only if
-  /// nothing is: a skin from a newer version comes back with that version.
+  /// [value], which is in use already, was chosen as well. A skin from a newer
+  /// version stays stored and comes back with that version.
   Future<void> keep(Skin value) async {
     try {
       final p = await SharedPreferences.getInstance();
-      if (!p.containsKey(_key)) await set(value);
+      // Another tab of the browser may have stored a different one.
+      await p.reload();
+      final stored = p.get(_key);
+      if (stored == null ||
+          (stored != value.name &&
+              Skin.values.any((skin) => skin.name == stored))) {
+        await set(value);
+      }
     } catch (_) {
       // best-effort
     }

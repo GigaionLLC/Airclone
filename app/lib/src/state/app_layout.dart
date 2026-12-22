@@ -262,6 +262,27 @@ class SavedLayouts extends Notifier<Map<DeviceForm, String>> {
       // best-effort
     }
   }
+
+  /// [layout] has just been chosen for [form]. Another tab of the browser may
+  /// have stored a different one since this one read it: the last choice counts.
+  /// [keep] is a stored name that stays all the same. Nothing is written where
+  /// nothing is stored.
+  Future<void> replaceOther(
+    DeviceForm form,
+    AppLayout layout, {
+    String? keep,
+  }) async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.reload();
+      final stored = p.get(_key(form));
+      if (stored != null && stored != layout.name && stored != keep) {
+        await set(form, layout);
+      }
+    } catch (_) {
+      // best-effort
+    }
+  }
 }
 
 final savedLayoutsProvider =

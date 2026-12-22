@@ -127,11 +127,9 @@ class SettingsContent extends ConsumerWidget {
         _ModeSection(),
         const SizedBox(height: Space.x5),
         const _GroupHeader('Appearance'),
-        const _ChooseLookButton(),
+        const LayoutSettingsSection(),
         const SizedBox(height: Space.x4),
         _ThemeSection(),
-        const SizedBox(height: Space.x4),
-        const LayoutSettingsSection(),
         if (desktop) ...[
           const SizedBox(height: Space.x4),
           _InterfaceSizeSection(),
@@ -1386,7 +1384,7 @@ class _EngineModeSectionState extends ConsumerState<_EngineModeSection> {
   }
 }
 
-/// The layouts with pictures: the page everybody sees once.
+/// The rows of the list above it with pictures: the page everybody sees once.
 class _ChooseLookButton extends StatelessWidget {
   const _ChooseLookButton();
 
@@ -1396,7 +1394,7 @@ class _ChooseLookButton extends StatelessWidget {
     child: OutlinedButton.icon(
       onPressed: () => showLookIntro(context, LookIntroReason.settings),
       icon: const Icon(Icons.palette_outlined, size: 16),
-      label: const Text('Choose your look…'),
+      label: const Text('Choose with pictures…'),
     ),
   );
 }
@@ -1470,8 +1468,9 @@ class LayoutSettingsSection extends ConsumerWidget {
             'Layout',
             child: DropdownButton<Look>(
               value: now,
-              // The names are long for a phone.
+              // The names are long for a phone: up to two lines there.
               isExpanded: true,
+              itemHeight: null,
               dropdownColor: c.surfaceRaised,
               underline: const SizedBox.shrink(),
               borderRadius: BorderRadius.circular(Radii.md),
@@ -1483,7 +1482,6 @@ class LayoutSettingsSection extends ConsumerWidget {
                       statusOn(row.layout, form) == LayoutStatus.experimental
                           ? '${row.fullName} - experimental'
                           : row.fullName,
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 // What some people have from before is no row. It stays theirs
@@ -1491,10 +1489,7 @@ class LayoutSettingsSection extends ConsumerWidget {
                 if (!offered.any((row) => row.look == now))
                   DropdownMenuItem(
                     value: now,
-                    child: Text(
-                      lookName(now, rows: rows),
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                    child: Text(lookName(now, rows: rows)),
                   ),
               ],
               onChanged: (look) {
@@ -1505,7 +1500,9 @@ class LayoutSettingsSection extends ConsumerWidget {
             ),
           ),
         ),
-        if (hasExperimental)
+        const _ChooseLookButton(),
+        if (hasExperimental) ...[
+          const SizedBox(height: Space.x2),
           MergeSemantics(
             child: Row(
               children: [
@@ -1535,6 +1532,7 @@ class LayoutSettingsSection extends ConsumerWidget {
               ],
             ),
           ),
+        ],
         const SizedBox(height: Space.x4),
       ],
     );

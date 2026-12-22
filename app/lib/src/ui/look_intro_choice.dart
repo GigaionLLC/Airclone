@@ -120,6 +120,7 @@ class LookLayoutCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AircloneTheme.of(context);
+    final (:stacked, :width) = _CardRoom.of(context);
     final words = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -127,33 +128,27 @@ class LookLayoutCard extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: Text.rich(
-                TextSpan(
-                  text: row.name,
-                  style: TextStyle(
-                    color: c.text,
-                    fontSize: large ? 18 : 15,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  children: [
-                    if (row.modelledOn case final name?)
-                      TextSpan(
-                        text: ' ($name)',
-                        style: TextStyle(
-                          fontSize: large ? 14 : 12,
-                          fontWeight: FontWeight.w400,
-                        ),
-                      ),
-                  ],
+              child: Text(
+                row.name,
+                style: TextStyle(
+                  color: c.text,
+                  fontSize: large ? 18 : 15,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),
             _check(context, selected),
           ],
         ),
+        // Beside other cards an empty line keeps the sentences level.
+        if (row.modelledOn != null || !stacked)
+          Text(
+            row.modelledOn ?? '',
+            style: TextStyle(color: c.text, fontSize: large ? 14 : 12),
+          ),
         const SizedBox(height: Space.x1),
         Text(
-          row.sentence,
+          row.sentenceOn(form),
           style: TextStyle(color: c.textMuted, fontSize: large ? 14 : 12),
         ),
         if (labels.isNotEmpty) ...[
@@ -170,7 +165,6 @@ class LookLayoutCard extends StatelessWidget {
       ],
     );
     final picture = lookSketchSize(form);
-    final (:stacked, :width) = _CardRoom.of(context);
     final room = width - Space.x3 * 2;
     // Beside the words a third of the card, above them all of it.
     final height = stacked
@@ -298,6 +292,8 @@ class _Label extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: Space.x2, vertical: 3),
       decoration: BoxDecoration(
         color: c.surfaceSunken,
+        // In the dark its fill alone hardly shows.
+        border: Border.all(color: c.borderStrong),
         borderRadius: BorderRadius.circular(Radii.lg),
       ),
       child: Row(

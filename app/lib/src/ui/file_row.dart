@@ -183,7 +183,7 @@ class _FileRowState extends ConsumerState<FileRow> {
           undoTap: undoTap,
           onDoubleTap: file.isDir ? onOpen : onPreview,
           child: Container(
-            height: t.rowHeight,
+            height: AircloneTheme.rowHeightOf(context),
             padding: const EdgeInsets.symmetric(horizontal: Space.x3),
             decoration: BoxDecoration(
               color: rowColor,

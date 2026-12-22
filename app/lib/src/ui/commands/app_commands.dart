@@ -395,7 +395,7 @@ abstract final class AppCommands {
       s.ref,
       s.pane,
       s.one!,
-      rowHeight: AircloneTheme.tokensOf(s.context).rowHeight,
+      rowHeight: AircloneTheme.rowHeightOf(s.context),
     ),
   );
 

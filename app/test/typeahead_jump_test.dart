@@ -73,10 +73,9 @@ void main() {
       }
 
       final scroll = container.read(paneScrollProvider(0));
-      final rowHeight = AppTheme.build(
-        skin,
-        Brightness.light,
-      ).extension<AircloneTheme>()!.tokens.rowHeight;
+      final rowHeight = AircloneTheme.rowHeightOf(
+        tester.element(find.byType(HomeScreen)),
+      );
       final height = scroll.position.viewportDimension;
 
       await type(LogicalKeyboardKey.keyC);

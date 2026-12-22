@@ -195,6 +195,30 @@ class _LookIntroPageState extends ConsumerState<LookIntroPage> {
         suggested;
   }
 
+  final _cards = <LookRow, GlobalKey>{};
+  LookRow? _inView;
+
+  /// The card the page opens on can be below the edge. It can also change once,
+  /// when the settings have been read. With a quarter of it in sight the page
+  /// stays at the top, or its title would be gone; the line at the button names
+  /// the choice.
+  void _bringIntoView(LookRow row) {
+    if (_picked != null || row == _inView) return;
+    _inView = row;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final card = _cards[row]?.currentContext;
+      if (!mounted || card == null) return;
+      final view = Scrollable.of(card).context.findRenderObject()! as RenderBox;
+      final box = card.findRenderObject()! as RenderBox;
+      final top = box.localToGlobal(Offset.zero, ancestor: view).dy;
+      if (top + box.size.height / 4 <= view.size.height) return;
+      Scrollable.ensureVisible(
+        card,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      );
+    });
+  }
+
   Look? _shown;
 
   /// The app wears [look] from the next frame on.
@@ -237,8 +261,13 @@ class _LookIntroPageState extends ConsumerState<LookIntroPage> {
         : _first(form, offered, suggested, now);
     final look = selected.look;
     _wear(look, now);
+    _bringIntoView(selected);
 
     final tv = form == DeviceForm.tv;
+    // In a browser window this narrow Airclone is arranged as on a phone.
+    final drawnAs = form == DeviceForm.web && window.width < 700
+        ? DeviceForm.phone
+        : form;
     final fills = tv || window.width < 700 || window.height < 560;
     final title = widget.reason == LookIntroReason.update
         ? 'New: choose how Airclone looks'
@@ -260,9 +289,23 @@ class _LookIntroPageState extends ConsumerState<LookIntroPage> {
             onPressed: _close,
             child: words('Keep what I have now'),
           );
-    // In a low window two buttons below the cards would leave no room for them,
-    // so this one comes after the last card.
-    final low = window.height / MediaQuery.textScalerOf(context).scale(1) < 400;
+    final wide = window.width >= 600;
+    // In a low window two buttons would leave no room for the cards, so this one
+    // comes after the last card. Beside each other they need less.
+    final low =
+        window.height / MediaQuery.textScalerOf(context).scale(1) <
+        (wide ? 250 : 400);
+    // The card may be below the edge here, and the button must not choose
+    // something that was never named.
+    final named = _scrolls
+        ? Text(
+            'Selected: ${selected.name}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: wide ? TextAlign.start : TextAlign.center,
+            style: TextStyle(color: c.text, fontSize: 13),
+          )
+        : null;
     final buttons = [
       FilledButton(
         style: size,
@@ -281,7 +324,13 @@ class _LookIntroPageState extends ConsumerState<LookIntroPage> {
           child: NotificationListener<ScrollMetricsNotification>(
             onNotification: (n) {
               final scrolls = n.metrics.maxScrollExtent > 0;
-              if (scrolls != _scrolls) setState(() => _scrolls = scrolls);
+              if (scrolls != _scrolls) {
+                setState(() {
+                  _scrolls = scrolls;
+                  // What is below the cards has just become higher or lower.
+                  _inView = null;
+                });
+              }
               return false;
             },
             child: SingleChildScrollView(
@@ -297,26 +346,25 @@ class _LookIntroPageState extends ConsumerState<LookIntroPage> {
                   _header(c, title, tv: tv),
                   const SizedBox(height: Space.x4),
                   LookCardGrid(
-                    form: form,
+                    form: drawnAs,
                     cards: [
                       for (final row in offered)
                         LookLayoutCard(
+                          key: _cards.putIfAbsent(row, GlobalKey.new),
                           row: row,
-                          form: form,
+                          form: drawnAs,
                           selected: row == selected,
                           autofocus: row == selected,
                           large: tv,
                           labels: [
                             if (!_isNew && row.look == now)
                               (Icons.check, 'What you use now'),
-                            // While the look meant for this device is on the page
-                            // but not finished, calling another one the suggestion
-                            // for it would only confuse.
-                            if (row == suggested &&
-                                (row == meant || !offered.contains(meant)))
+                            // Not on one that only stands in for the look meant
+                            // for this device.
+                            if (row == suggested && row == meant)
                               (
                                 Icons.thumb_up_outlined,
-                                'Suggested for ${tv ? 'TV' : system.label}',
+                                'Suggested for ${system.labelOn(form)}',
                               ),
                             if (statusOn(row.layout, form) ==
                                 LayoutStatus.experimental)
@@ -336,41 +384,27 @@ class _LookIntroPageState extends ConsumerState<LookIntroPage> {
           ),
         ),
         Divider(height: 1, thickness: 1, color: c.border),
-        // The card may be below the edge here, and the button must not choose
-        // something that was never named.
-        if (_scrolls)
-          Padding(
-            padding: const EdgeInsets.only(
-              left: Space.x4,
-              right: Space.x4,
-              top: Space.x1,
-            ),
-            child: Text(
-              'Selected: ${selected.name}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: TextStyle(color: c.text, fontSize: 13),
-            ),
-          ),
         Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: Space.x4,
-            vertical: Space.x2,
+          padding: EdgeInsets.fromLTRB(
+            Space.x4,
+            wide || named == null ? Space.x2 : Space.x1,
+            Space.x4,
+            Space.x2,
           ),
-          child: window.width < 600
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: Space.x2,
-                  children: buttons,
-                )
-              : Row(
+          child: wide
+              ? Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   spacing: Space.x2,
                   children: [
+                    if (named != null) Expanded(child: named),
                     for (final button in buttons.reversed)
-                      Flexible(child: button),
+                      Flexible(flex: 2, child: button),
                   ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: Space.x2,
+                  children: [?named, ...buttons],
                 ),
         ),
       ],
@@ -434,12 +468,17 @@ class _LookIntroPageState extends ConsumerState<LookIntroPage> {
               ),
             ),
             const SizedBox(height: Space.x1),
-            Text(
-              widget.reason == LookIntroReason.settings
-                  ? 'Try any of these. Nothing is saved until you press Use this look.'
-                  : 'You can change this any time in Settings > Appearance.',
-              style: TextStyle(color: c.textMuted, fontSize: tv ? 16 : 13),
-            ),
+            Text(switch (widget.reason) {
+              LookIntroReason.newInstall =>
+                'You can change this any time in Settings > Appearance.',
+              // The app behind the page may look different already.
+              LookIntroReason.update =>
+                'Nothing changes until you press Use this look. You can also '
+                    'choose later in Settings > Appearance.',
+              LookIntroReason.settings =>
+                'Try any of these. Nothing is saved until you press Use this '
+                    'look.',
+            }, style: TextStyle(color: c.textMuted, fontSize: tv ? 16 : 13)),
           ],
         ),
       ),

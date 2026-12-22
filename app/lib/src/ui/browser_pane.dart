@@ -651,7 +651,7 @@ class BrowserPane extends ConsumerWidget {
     bool searchResult = false,
   }) async {
     if (state.remote == null) return;
-    final rowHeight = AircloneTheme.tokensOf(context).rowHeight;
+    final rowHeight = AircloneTheme.rowHeightOf(context);
     final file = loc.file;
     final clip = ref.read(clipboardControllerProvider);
     final hasOther = ref.read(paneProvider(_other)).remote != null;

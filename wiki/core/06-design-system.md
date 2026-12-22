@@ -112,10 +112,9 @@ System stack: `-apple-system, "Segoe UI", Roboto, "Inter", sans-serif`. Monospac
 | `--text-meta` | 12 / 16 | 400 | Sizes, timestamps (mono, tabular) |
 | `--text-caption` | 11 / 14 | 400 | Hints, status-bar text |
 
-> Touch comfort wants `--text-body` at 16/22 and a taller file row — **neither is built**. Body size
-> is `SkinTokens.bodySize` and row height is `SkinTokens.rowHeight` on every platform, with no mobile
-> branch; Android and iOS run `Skin.airclone`, so a phone row is the same 36px a desktop Airclone-skin
-> row is.
+> Touch comfort wants `--text-body` at 16/22 — **not built**: body size is `SkinTokens.bodySize` on every
+> platform. Any skin can be worn on a phone or tablet, so a file row there is at least 36px
+> (`kTouchRowHeight`), also under the skins made for a mouse.
 
 ## 🔳 Spacing, Radius & Elevation
 
@@ -147,8 +146,10 @@ See the [Components Index](../components/components-index.md) for the full catal
   down) + storage bar (4px track, `--color-primary` fill) + muted usage label. The mobile design adds
   a **"Show in Files"** toggle row, for the day that bridge exists — see
   [02-product-context.md](02-product-context.md).
-- **File row** — height is `SkinTokens.rowHeight`, the active skin's number and the same on touch:
-  Airclone 36 · Windows 28 · macOS 24 · GNOME 38 ([`file_row.dart`](../../app/lib/src/ui/file_row.dart)).
+- **File row** — height is `AircloneTheme.rowHeightOf(context)`, for the row and for everything that
+  scrolls to one: the skin's `SkinTokens.rowHeight` (Airclone 36 · Windows 28 · macOS 24 · GNOME 38), at
+  least 36 on Android and iOS, and never less than the text needs at the user's text size
+  ([`file_row.dart`](../../app/lib/src/ui/file_row.dart)).
   Leading type icon/thumbnail, name (`--text-body`, truncates), trailing meta (size + modified,
   `--text-meta` mono tabular). Hover `--surface-sunken`; selected = `--color-primary` 12%-alpha bg +
   left accent bar; status-glyph slot for transfer state.

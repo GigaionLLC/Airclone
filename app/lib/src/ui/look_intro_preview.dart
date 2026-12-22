@@ -90,6 +90,16 @@ class LookSketch {
     r: size * 0.18,
   );
 
+  /// The fill of a selected file, with the corners the skin gives it.
+  void selection(double x, double y, double width, double height) => box(
+    x,
+    y,
+    width,
+    height,
+    c.primary.withValues(alpha: 0.16),
+    r: SkinTokens.of(skin).selectionRadius / 3,
+  );
+
   /// How much of a drive is in use, or how far a transfer is.
   void meter(double x, double y, double width, double part, {double size = 2}) {
     box(x, y, width, size, c.border, r: size / 2);
@@ -188,14 +198,7 @@ void _aircloneWide(LookSketch s) {
   for (var i = 0; files + 12.5 + i * 7 < end - 2; i++) {
     final y = files + 12.5 + i * 7;
     if (i == 1) {
-      s.box(
-        side + 2,
-        y - 3,
-        s.w - side - 4,
-        6,
-        c.primary.withValues(alpha: 0.16),
-        r: SkinTokens.of(s.skin).selectionRadius / 3,
-      );
+      s.selection(side + 2, y - 3, s.w - side - 4, 6);
     }
     s.icon(side + 5, y, 4.4);
     s.text(side + 12, y, 24 + (i * 11) % 18, color: c.textMuted);
@@ -223,19 +226,21 @@ void _aircloneCompact(LookSketch s) {
   s.text(6, 20, 16);
   for (var i = 0; i < 5; i++) {
     final y = 30 + i * 14.0;
+    if (i == 1) s.selection(3, y - 6.5, s.w - 6, 13);
     s.icon(6, y, 8);
     s.text(18, y - 2, 20 + (i * 9) % 14, color: c.text, size: 2.4);
     s.text(18, y + 2.6, 14, size: 1.8);
-    s.lineBelow(y + 7, 6, s.w - 6);
+    if (s.dividers) s.lineBelow(y + 7, 6, s.w - 6);
   }
   s.box(0, s.h - 17, s.w, 17, c.surfaceRaised);
   s.lineBelow(s.h - 17);
   for (var i = 0; i < 3; i++) {
     final x = s.w * (i * 2 + 1) / 6;
     if (i == 0) {
-      s.box(x - 7, s.h - 14, 14, 7, c.primary.withValues(alpha: 0.25), r: 3.5);
+      // The one place with the second accent, which only Airclone has.
+      s.box(x - 7, s.h - 14, 14, 7, c.secondary, r: 3.5);
     }
-    s.dot(x, s.h - 10.5, i == 0 ? c.primary : c.textMuted, 2);
+    s.dot(x, s.h - 10.5, i == 0 ? c.onPrimary : c.textMuted, 2);
     s.text(x - 5, s.h - 4, 10, color: i == 0 ? c.text : c.textFaint, size: 1.6);
   }
 }
@@ -256,9 +261,11 @@ void _aircloneTv(LookSketch s) {
     if (i == 0) {
       s.box(35, y - 6, s.w - 43, 12, c.primary, r: 2.5, outline: true);
     }
+    if (i == 1) s.selection(35, y - 6, s.w - 43, 12);
     s.icon(39, y, 8);
     s.text(52, y - 2, 34 + (i * 13) % 26, color: c.text, size: 2.6);
     s.text(52, y + 2.8, 22, size: 1.8);
+    if (s.dividers) s.lineBelow(y + 7.25, 35, s.w - 8);
   }
 }
 

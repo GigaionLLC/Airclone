@@ -75,8 +75,9 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
   experimental layouts** under Settings → Appearance. There it is called `Windows`. It arranges
   itself for any size of window; phones and televisions have a first, simple version. The Web UI offers it too. See
   [The Explorer layout](browsing.md#the-explorer-layout).
-- **Choose your look** is shown once when you first open Airclone, and again from Settings →
-  Appearance. `Windows` is there only while experimental layouts are shown, because it is the Explorer
+- **Choose your look** is shown once when you first open Airclone, and any time from Settings →
+  Appearance. On Windows and Android, except on Android TV, it is only in Settings for now, because the
+  look meant for them is not finished. `Windows` is there only while experimental layouts are shown, because it is the Explorer
   layout; the other three are Airclone's own arrangement, each with its own colors and shapes. See
   [Choosing how Airclone looks](getting-started.md#choosing-how-airclone-looks).
 - **Open in another app** on a desktop opens a file straight from a drive you have already mounted

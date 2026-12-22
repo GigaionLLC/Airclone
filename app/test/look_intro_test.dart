@@ -42,6 +42,11 @@ final futureRows = [
 const _airclone = AppLayout.airclone;
 LookRow _row(String name) => kLookRows.firstWhere((r) => r.name == name);
 
+class _Desktop extends DeviceFormController {
+  @override
+  DeviceForm build() => DeviceForm.desktop;
+}
+
 LayoutStatus _allConfirmed(AppLayout _, DeviceForm _) => LayoutStatus.confirmed;
 
 Future<SharedPreferences> _prefs(Map<String, Object> values) {
@@ -192,8 +197,18 @@ void main() {
     test('macOS and Linux do not promise a layout of their own', () {
       for (final name in ['macOS', 'Linux']) {
         expect(_row(name).layout, _airclone);
-        expect(_row(name).sentence, contains('Airclone arrangement'));
+        expect(_row(name).sentence, contains('where Airclone puts them'));
       }
+    });
+
+    test('an iPhone and an iPad are called what they are', () {
+      const ios = LookSystem.ios;
+      expect(ios.labelOn(DeviceForm.phone), 'iPhone');
+      expect(ios.labelOn(DeviceForm.tablet), 'iPad');
+      // A browser does not say which.
+      expect(ios.labelOn(DeviceForm.web), 'iPhone and iPad');
+      expect(LookSystem.android.labelOn(DeviceForm.phone), 'Android');
+      expect(LookSystem.android.labelOn(DeviceForm.tv), 'TV');
     });
 
     test('every look has a name, a row or not', () {
@@ -205,11 +220,29 @@ void main() {
       );
     });
 
-    test('everybody is asked once, on every device', () {
+    test('everybody is asked once, when the look for their device is '
+        'ready', () {
       for (final form in DeviceForm.values) {
         for (final system in LookSystem.values) {
-          expect(lookHasNews(0, system, form), isTrue);
-          expect(lookHasNews(1, system, form), isFalse);
+          for (final status in LayoutStatus.values) {
+            LayoutStatus on(AppLayout l, DeviceForm f) =>
+                l == AppLayout.explorer ? status : l.statusOn(f);
+            final ready =
+                status == LayoutStatus.confirmed ||
+                form == DeviceForm.tv ||
+                !{LookSystem.windows, LookSystem.android}.contains(system);
+            final reason = '$system $form $status';
+            expect(
+              lookHasNews(0, system, form, statusOn: on),
+              ready,
+              reason: reason,
+            );
+            expect(
+              lookHasNews(1, system, form, statusOn: on),
+              isFalse,
+              reason: reason,
+            );
+          }
         }
       }
     });
@@ -270,8 +303,16 @@ void main() {
     });
 
     test('an answer does not cover what was not on the page', () async {
-      // The row is there already, its layout is not confirmed yet.
-      final prefs = await _prefs({'skin': 'macos'});
+      // News for everybody of a layout that is not confirmed yet.
+      final prefs = await _prefs({'skin': 'gnome'});
+      const news = LookRow(
+        layout: AppLayout.explorer,
+        skin: Skin.windows,
+        name: 'News',
+        sentence: '',
+        drawing: drawExplorerLayout,
+        news: [LookNews(2)],
+      );
       ProviderContainer app(LookStatus status) {
         final c = ProviderContainer(
           overrides: [
@@ -279,8 +320,9 @@ void main() {
             lookStartProvider.overrideWithValue(
               readLookStart(prefs, remoteExists: () => false),
             ),
-            lookSystemProvider.overrideWithValue(LookSystem.macos),
-            lookRowsProvider.overrideWithValue(rows),
+            deviceFormProvider.overrideWith(_Desktop.new),
+            lookSystemProvider.overrideWithValue(LookSystem.linux),
+            lookRowsProvider.overrideWithValue([news, ...kLookRows.skip(1)]),
             lookStatusProvider.overrideWithValue(status),
           ],
         );
@@ -288,7 +330,11 @@ void main() {
         return c;
       }
 
-      final before = app((layout, form) => layout.statusOn(form));
+      final before = app(
+        (layout, _) => layout == _airclone
+            ? LayoutStatus.confirmed
+            : LayoutStatus.experimental,
+      );
       expect(before.read(lookIntroProvider), isTrue);
       await before.read(lookIntroProvider.notifier).answered();
       expect(prefs.get(kLookSeenKey), 1);
@@ -419,6 +465,124 @@ void main() {
     });
   });
 
+  group('while the look for this device is not ready', () {
+    ProviderContainer app(SharedPreferences prefs, {bool ready = false}) {
+      final c = ProviderContainer(
+        overrides: [
+          layoutPreferencesProvider.overrideWithValue(prefs),
+          lookStartProvider.overrideWithValue(
+            readLookStart(prefs, remoteExists: () => false),
+          ),
+          deviceFormProvider.overrideWith(_Desktop.new),
+          lookSystemProvider.overrideWithValue(LookSystem.windows),
+          lookStatusProvider.overrideWithValue(
+            ready
+                ? _allConfirmed
+                : (layout, _) => layout == _airclone
+                      ? LayoutStatus.confirmed
+                      : LayoutStatus.experimental,
+          ),
+        ],
+      );
+      addTearDown(c.dispose);
+      return c;
+    }
+
+    test('nobody is asked, and opening the page from Settings does not use up '
+        'the question', () async {
+      final prefs = await _prefs({'skin': 'gnome'});
+      final early = app(prefs);
+      expect(early.read(lookIntroProvider), isFalse);
+      await early.read(lookIntroProvider.notifier).done;
+      await early.read(lookIntroProvider.notifier).answered();
+      expect(prefs.getKeys(), {'skin'});
+
+      final later = app(prefs, ready: true);
+      expect(later.read(lookIntroProvider), isTrue);
+      await later.read(lookIntroProvider.notifier).answered();
+      expect(prefs.get(kLookSeenKey), 1);
+    });
+
+    test(
+      'a new user has something to keep by the time they are asked',
+      () async {
+        // As startLookIntro() leaves it on the first start.
+        final prefs = await _prefs({kLookNewKey: true});
+        expect(app(prefs).read(lookIntroProvider), isFalse);
+        await prefs.setDouble('jobs_dock_height', 300);
+        final later = app(prefs, ready: true);
+        expect(later.read(lookIntroProvider), isTrue);
+        expect(later.read(lookStartProvider)!.isNew, isFalse);
+      },
+    );
+  });
+
+  group('a stored layout that is not the one in use', () {
+    Future<ProviderContainer> app(
+      SharedPreferences prefs, {
+      bool experimental = false,
+    }) async {
+      await prefs.setBool('show_experimental_layouts', experimental);
+      final c = ProviderContainer(
+        overrides: [
+          layoutPreferencesProvider.overrideWithValue(prefs),
+          deviceFormProvider.overrideWith(_Desktop.new),
+        ],
+      );
+      addTearDown(c.dispose);
+      // The skin is read just after the start.
+      c.read(savedSkinProvider);
+      await Future<void>.delayed(Duration.zero);
+      return c;
+    }
+
+    for (final hidden in ['explorer', 'later']) {
+      for (final skin in Skin.values) {
+        test('$hidden, wearing ${skin.name}: another look replaces it for '
+            'good', () async {
+          for (final row in kLookRows.where((r) => r.layout == _airclone)) {
+            if (row.skin == skin) continue;
+            final prefs = await _prefs({
+              'layout_desktop': hidden,
+              'skin': skin.name,
+            });
+            // Once Explorer is confirmed there is nothing hidden about it.
+            if (AppLayout.fromName(hidden)?.statusOn(DeviceForm.desktop) ==
+                LayoutStatus.confirmed) {
+              continue;
+            }
+            final c = await app(prefs);
+            expect(c.read(currentLookProvider), (
+              layout: _airclone,
+              skin: skin,
+            ));
+            await c.read(lookPreviewProvider.notifier).use(row.look);
+            for (final experimental in [false, true]) {
+              final next = await app(prefs, experimental: experimental);
+              expect(next.read(currentLookProvider), row.look);
+            }
+          }
+        });
+      }
+    }
+
+    test('the last choice counts, also after one in another browser '
+        'tab', () async {
+      final prefs = await _prefs({});
+      final b = await app(prefs, experimental: true);
+      expect(b.read(chosenLayoutProvider), _airclone);
+      await prefs.setString('layout_desktop', 'explorer');
+      await prefs.setString('skin', 'macos');
+      // What this tab shows, and something else.
+      for (final look in [b.read(currentLookProvider), _row('Linux').look]) {
+        await b.read(lookPreviewProvider.notifier).use(look);
+        final next = await app(prefs, experimental: true);
+        expect(next.read(currentLookProvider), look);
+        await prefs.setString('layout_desktop', 'explorer');
+      }
+    });
+  });
+
   test('choosing what the app wears anyway is remembered as a choice, and '
       'takes nothing from a newer version', () async {
     final host = (layout: _airclone, skin: Skin.forHost());
@@ -447,6 +611,7 @@ void main() {
           lookStartProvider.overrideWithValue(
             readLookStart(prefs, remoteExists: () => false),
           ),
+          lookStatusProvider.overrideWithValue(_allConfirmed),
         ],
       );
       addTearDown(c.dispose);

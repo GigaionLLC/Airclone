@@ -138,6 +138,8 @@ PREPARE_FOR_SUBMISSION):**
   mobile). The `Skin` enum and its `SkinTokens` live in `ui/theme/tokens.dart`. Since 2026-12-22 a skin is
   chosen together with a layout, as one look (`kLookRows` in `state/look_intro.dart`). Honest scope: the per-skin tokens are typography/density axes, deliberately
   "starting points, refined when each skin is built out" — not finished per-OS chrome.
+- [ ] **New README screenshot of Settings** (`docs/screenshots/native-skins.png`), at the next release: it still shows
+  the separate Skin choice that is gone since 2026-12-22.
 - [~] **Native window chrome** — **Mica/Acrylic backdrop shipped (opt-in)** a25
   (`state/window_backdrop.dart`). Still open, and verified absent — the repo has no titlebar code at
   all: tabs-in-titlebar, macOS traffic-light insets/vibrancy, per-surface translucency tuning.

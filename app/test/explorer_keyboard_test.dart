@@ -246,7 +246,7 @@ void main() {
         shell.pane(0).selectOnly('beta.txt');
         await shell.settle();
         await shell.openSettings();
-        final open = find.text('Choose your look…');
+        final open = find.text('Choose with pictures…');
         await t.ensureVisible(open);
         await shell.click(open);
         final other = AppLayout.values.firstWhere((l) => l != first);
