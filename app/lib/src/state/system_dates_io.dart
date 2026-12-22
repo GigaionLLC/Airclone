@@ -5,8 +5,7 @@ import 'package:ffi/ffi.dart';
 
 typedef _LocaleInfoC =
     Int32 Function(Pointer<Utf16>, Uint32, Pointer<Utf16>, Int32);
-typedef _LocaleInfo =
-    int Function(Pointer<Utf16>, int, Pointer<Utf16>, int);
+typedef _LocaleInfo = int Function(Pointer<Utf16>, int, Pointer<Utf16>, int);
 
 /// The short date and time of the region set in Windows, with what the user has
 /// changed about them, or null elsewhere. Not in tests, which must not depend on

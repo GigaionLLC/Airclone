@@ -80,9 +80,10 @@ String windowsDate(
     final part = m[0]!;
     String number(int value) => '$value'.padLeft(part.length > 1 ? 2 : 1, '0');
     out.write(switch (part[0]) {
-      "'" => part.length > 2
-          ? part.substring(1, part.length - 1).replaceAll("''", "'")
-          : '',
+      "'" =>
+        part.length > 2
+            ? part.substring(1, part.length - 1).replaceAll("''", "'")
+            : '',
       'd' when part.length > 2 => name(part.length == 3 ? 'EEE' : 'EEEE'),
       'd' => number(time.day),
       'M' when part.length > 2 => name(part.length == 3 ? 'MMM' : 'MMMM'),

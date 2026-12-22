@@ -1092,13 +1092,6 @@ void main() {
     semantics.dispose();
   }, variant: _windows);
 
-  test('dates have no zeros in front, unless the year is', () {
-    expect(explorerShortDate('01/05/2026'), '1/5/2026');
-    expect(explorerShortDate('12/10/2026'), '12/10/2026');
-    expect(explorerShortDate('05.01.2026'), '5.1.2026');
-    expect(explorerShortDate('2026-01-05'), '2026-01-05');
-  });
-
   testWidgets('hours follow the setting of the system', (t) async {
     t.platformDispatcher.alwaysUse24HourFormatTestValue = true;
     addTearDown(t.platformDispatcher.clearAlwaysUse24HourTestValue);

@@ -2,7 +2,6 @@
 /// real window, and the words of its keys on every keyboard.
 library;
 
-import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/device_form.dart';
 import 'package:airclone/src/state/explorer_view.dart';
 import 'package:airclone/src/state/layout_options.dart';
