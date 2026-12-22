@@ -57,6 +57,7 @@ class FakeCloud implements RcloneClient {
     if (method != 'operations/list') return const {};
     final path = params?['remote'] as String? ?? '';
     listed.add(path);
+    final names = folders[path] ?? images; // as of the moment it was asked
     listingNow++;
     if (listingNow > listingPeak) listingPeak = listingNow;
     await Future<void>.delayed(latency);
@@ -64,7 +65,7 @@ class FakeCloud implements RcloneClient {
     if (failListings) throw Exception('remote went away');
     return {
       'list': [
-        for (final n in folders[path] ?? images)
+        for (final n in names)
           {
             'Name': n,
             'Path': '$path/$n',

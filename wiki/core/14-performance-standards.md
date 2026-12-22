@@ -81,7 +81,7 @@ there:
 | # | Call site | What it does on a hit |
 | :--- | :--- | :--- |
 | 1 | `buildThumbRequest` — [browser_pane.dart:77](../../app/lib/src/ui/browser_pane.dart) | Returns null; the tile shows the kind icon. |
-| 2 | Folder cover composition — [folder_preview.dart:237](../../app/lib/src/state/folder_preview.dart) | Filters the file out (a cover would hydrate up to 4 files *per folder*). |
+| 2 | Folder cover composition — [folder_preview.dart:311](../../app/lib/src/state/folder_preview.dart) | Filters the file out (a cover would hydrate up to 4 files *per folder*). |
 | 3 | Inspector preview box — [inspector_panel.dart:256](../../app/lib/src/ui/inspector_panel.dart) | Falls back to the kind icon. |
 | 4 | Checksum dialog — [checksum_dialog.dart:103](../../app/lib/src/ui/checksum_dialog.dart) | Sets `_needsConsent` in `initState` instead of fetching on open. |
 | 5 | Dedupe scan — [dedupe_dialog.dart:103](../../app/lib/src/ui/dedupe_dialog.dart) | Metadata-only recursive list first, then a consent dialog naming file count + total bytes before the content-hash pass. |
@@ -105,7 +105,7 @@ there:
   instead — size-gating them would drop legitimate previews.
 - **Enforced in:** [file_icon.dart:143](../../app/lib/src/ui/file_icon.dart) (the constant),
   [browser_pane.dart:80](../../app/lib/src/ui/browser_pane.dart),
-  [folder_preview.dart:236](../../app/lib/src/state/folder_preview.dart).
+  [folder_preview.dart:311](../../app/lib/src/state/folder_preview.dart).
 
 **RULE — Build thumbnail requests through `buildThumbRequest`, not by constructing a `ThumbRequest` inline.**
 
@@ -294,9 +294,12 @@ How many run at once is set in [thumbnail_queue.dart](../../app/lib/src/state/th
   remote each time it appeared, cached or not.
 - **When a cover is checked again:** the folder's modification time in its parent's listing changed;
   or the last check is more than 15 minutes old (many cloud backends never change a folder's time when
-  a file is added to it); or the folder is local, which is checked whenever its tile appears. The old
+  a file is added to it); or a pane has listed the folder since and seen other images
+  (`folderListed`, which costs no request); or the folder is local, which is checked whenever its tile
+  appears. The old
   cover stays up meanwhile. A check costs one listing, and downloads images only when the first four
-  are not the same files (name, size, time). `Rebuild` redraws from scratch. So a cover on a cloud
+  are not the same files (name, size, time). `Rebuild` redraws from scratch; `Reload` checks the tiles
+  that have no picture. So a cover on a cloud
   remote can be up to 15 minutes behind, and longer if the tile stays on screen, because the age is
   looked at when a tile appears.
 - **"Nothing to draw" is cached too.** Most folders hold no images. A failed listing is not cached.

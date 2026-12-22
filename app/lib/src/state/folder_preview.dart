@@ -112,9 +112,10 @@ class FolderCover {
 /// the first ones are not the ones the cover was made from.
 ///
 /// **When a cover is checked again** ([isStale]): the folder's modification time
-/// changed, or the last check is older than [recheckAfter]. The age limit is
-/// there because many cloud backends never change a folder's time when a file is
-/// added to it. A local folder is checked every time its tile appears. Until the
+/// changed, the last check is older than [recheckAfter], or a pane has since
+/// listed the folder and seen other images ([folderListed]). Time alone is not
+/// enough because many cloud backends never change a folder's time when a file
+/// is added to it. A local folder is checked every time its tile appears. Until the
 /// check is done the tile shows the old cover. "Rebuild thumbnails" redraws
 /// every cover on screen from scratch.
 class FolderPreviewService {
@@ -162,8 +163,9 @@ class FolderPreviewService {
   }
 
   /// The cover already known for [req], from RAM or disk. Null when there is
-  /// none, or when thumbnails are off for this remote.
-  Future<FolderCover?> cached(FolderCoverRequest req) async {
+  /// none, when thumbnails are off for this remote, or when [want] was released
+  /// before the cover had to be decrypted.
+  Future<FolderCover?> cached(FolderCoverRequest req, {ThumbWant? want}) async {
     if (!await _allowed(req.remote)) return null;
     final key = req.key;
     final hit = _mem[key];
@@ -172,7 +174,7 @@ class FolderPreviewService {
       return hit;
     }
     if (_ref.read(cacheMemoryOnlyProvider)) return null;
-    final data = await _open(key, req.remote);
+    final data = await _open(key, req.remote, want: want);
     if (data == null) return null;
     try {
       final cover = FolderCover._decode(data);
@@ -190,6 +192,26 @@ class FolderPreviewService {
     return age.isNegative || age > recheckAfter;
   }
 
+  /// A pane listed the folder at [path], so whether its cover still fits is known
+  /// without asking the remote. If it does not, the next tile to show it checks,
+  /// however recent the last check was: someone who adds or deletes pictures in a
+  /// folder and goes back up must not find the old cover.
+  void folderListed(Remote remote, String path, List<RcloneFile> entries) {
+    final req = FolderCoverRequest(remote: remote, path: path);
+    final cover = _mem[req.key];
+    if (cover == null || req.onThisMachine) return;
+    if (cover.picked == _fingerprint(_imagesIn(req, entries))) return;
+    _remember(
+      req.key,
+      FolderCover(
+        png: cover.png,
+        checkedAt: DateTime.fromMillisecondsSinceEpoch(0),
+        modKey: cover.modKey,
+        picked: cover.picked,
+      ),
+    );
+  }
+
   /// Lists the folder and brings its cover up to date. [known] is what [cached]
   /// returned; leave it out to draw the cover from scratch. Null when the check
   /// failed or [want] was released before it started.
@@ -201,7 +223,9 @@ class FolderPreviewService {
   }) {
     final queue = _ref.read(thumbQueueProvider);
     return queue.run<FolderCover>(
-      'cover|${req.key}',
+      // Not shared: a rebuild with a check that may keep the old picture, and a
+      // folder that changed with a check from before the change.
+      '${force ? 'rebuild' : 'cover'}|${req._modKey}|${req.key}',
       gates: req.onThisMachine
           ? [queue.localFolder]
           : [queue.folder, queue.general],
@@ -226,18 +250,9 @@ class FolderPreviewService {
     final list = await RcApi(client).operations
         .list(remote.listFs, req.path, opt: Remote.listOpt)
         .timeout(_listTimeout);
-    // Skip online-only cloud placeholders (composing a folder cover would
-    // hydrate up to 4 files PER folder) and absurdly large originals.
-    final images = list
-        .where(
-          (e) =>
-              !e.isDir &&
-              isImageThumbnailable(e) &&
-              e.size <= kMaxPreviewImageBytes &&
-              !wouldHydrateOnRead(remote, '${req.path}/${e.name}', entry: e),
-        )
-        .take(4)
-        .toList();
+    // Another tile may have finished this cover since [known] was read.
+    if (!force) known = _mem[req.key] ?? known;
+    final images = _imagesIn(req, list);
     var picked = _fingerprint(images);
 
     Uint8List? png;
@@ -281,6 +296,23 @@ class FolderPreviewService {
       remote.isLocal ||
       await _ref.read(thumbnailsDisabledProvider.notifier).isEnabled(remote.fs);
 
+  /// The images a cover is made from. Skips online-only cloud placeholders
+  /// (composing a folder cover would hydrate up to 4 files PER folder) and
+  /// absurdly large originals.
+  static List<RcloneFile> _imagesIn(
+    FolderCoverRequest req,
+    List<RcloneFile> entries,
+  ) => entries
+      .where(
+        (e) =>
+            !e.isDir &&
+            isImageThumbnailable(e) &&
+            e.size <= kMaxPreviewImageBytes &&
+            !wouldHydrateOnRead(req.remote, '${req.path}/${e.name}', entry: e),
+      )
+      .take(4)
+      .toList();
+
   /// Names, sizes and times of the images a cover is made from.
   static String _fingerprint(List<RcloneFile> images) => sha1
       .convert(
@@ -316,13 +348,19 @@ class FolderPreviewService {
   }
 
   /// Read and decrypt one cache file; null when missing or unreadable.
-  Future<Uint8List?> _open(String name, Remote remote) async {
+  Future<Uint8List?> _open(
+    String name,
+    Remote remote, {
+    ThumbWant? want,
+  }) async {
     try {
       final file = await _cacheFile(name);
       if (!await file.exists()) return null;
-      return await _ref
-          .read(cacheCryptoProvider)
-          .open(await file.readAsBytes(), remote.name);
+      final blob = await file.readAsBytes();
+      // The decrypts run one after another, so one for a tile that has already
+      // gone would hold up the tiles on screen.
+      if (want != null && want.released) return null;
+      return await _ref.read(cacheCryptoProvider).open(blob, remote.name);
     } catch (_) {
       return null;
     }

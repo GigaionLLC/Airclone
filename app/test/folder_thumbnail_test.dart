@@ -1,7 +1,11 @@
+import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:airclone/src/rclone/models/remote.dart';
+import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/cache_crypto.dart';
+import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/folder_preview.dart';
 import 'package:airclone/src/state/thumbnail_prefs.dart';
 import 'package:airclone/src/state/thumbnail_reload.dart';
@@ -322,4 +326,139 @@ void main() {
       reason: 'the header is sealed together with the picture',
     );
   });
+
+  withCloud('reload looks again at a folder that had no images', (
+    tester,
+    cloud,
+  ) async {
+    cloud.images = [];
+    final c = cloudContainer(cloud);
+    await tester.pumpWidget(thumbApp(c, tile('photos')));
+    await settle(tester);
+    expect(find.byType(Image), findsNothing);
+
+    cloud.images = ['a.jpg'];
+    c.read(thumbnailReloadProvider.notifier).reload();
+    await settle(tester);
+    expect(find.byType(Image), findsOneWidget);
+  });
+
+  withCloud('rebuild does not settle for a check already running', (
+    tester,
+    cloud,
+  ) async {
+    final c = cloudContainer(cloud);
+    await tester.pumpWidget(thumbApp(c, tile('photos')));
+    await settle(tester);
+    cloud.resetCounts();
+
+    // A newer folder time starts a check that would keep the old picture.
+    cloud.latency = const Duration(milliseconds: 500);
+    await tester.pumpWidget(
+      thumbApp(c, tile('photos', modTime: DateTime.utc(2026, 1, 2))),
+    );
+    await settle(tester, frames: 4);
+    expect(cloud.listingNow, 1);
+
+    c.read(thumbnailReloadProvider.notifier).rebuild();
+    await settle(tester, frames: 80);
+    expect(cloud.fetched, hasLength(4));
+    expect(find.byType(Image), findsOneWidget);
+  });
+
+  withCloud('a folder that changes during its check is checked again', (
+    tester,
+    cloud,
+  ) async {
+    cloud.latency = const Duration(milliseconds: 500);
+    cloud.images = [];
+    final c = cloudContainer(cloud);
+    await tester.pumpWidget(thumbApp(c, tile('photos')));
+    await settle(tester, frames: 4);
+    expect(cloud.listingNow, 1);
+
+    // The listing under way already has its answer: no images.
+    cloud.folders['p/photos'] = ['a.jpg'];
+    await tester.pumpWidget(
+      thumbApp(c, tile('photos', modTime: DateTime.utc(2026, 1, 2))),
+    );
+    await settle(tester, frames: 80);
+    expect(find.byType(Image), findsOneWidget);
+  });
+
+  withCloud('a cover is checked after its folder was opened and changed', (
+    tester,
+    cloud,
+  ) async {
+    final c = cloudContainer(cloud);
+    final pane = c.read(browserAProvider.notifier);
+    Future<void> openFolder() async {
+      await tester.pumpWidget(thumbApp(c, const SizedBox()));
+      unawaited(pane.open(kCloud).then((_) => pane.navigateTo('p/photos')));
+      await settle(tester, frames: 10);
+      expect(c.read(browserAProvider).path, 'p/photos');
+      expect(c.read(browserAProvider).loading, isFalse);
+    }
+
+    await tester.pumpWidget(thumbApp(c, tile('photos')));
+    await settle(tester);
+
+    // Opened, nothing changed: going back up costs nothing.
+    await openFolder();
+    cloud.resetCounts();
+    await tester.pumpWidget(thumbApp(c, tile('photos')));
+    await settle(tester);
+    expect(cloud.listed, isEmpty);
+
+    // Every picture deleted from inside the folder, whose time stays the same.
+    await openFolder();
+    cloud.images = ['notes.txt'];
+    unawaited(pane.refresh());
+    await settle(tester, frames: 10);
+    await tester.pumpWidget(thumbApp(c, tile('photos')));
+    await settle(tester);
+    expect(find.byType(Image), findsNothing);
+  });
+
+  withCloud('a tile that is gone has no cover decrypted for it', (
+    tester,
+    cloud,
+  ) async {
+    final c = cloudContainer(cloud);
+    await tester.pumpWidget(thumbApp(c, tile('photos')));
+    await settle(tester);
+
+    // After a restart, the tile scrolls past before its file is read.
+    late _CountingCrypto crypto;
+    final restarted = ProviderContainer(
+      overrides: [
+        engineControllerProvider.overrideWith(() => FakeEngine(cloud)),
+        cacheCryptoProvider.overrideWith(
+          (ref) => crypto = _CountingCrypto(ref),
+        ),
+      ],
+    );
+    addTearDown(restarted.dispose);
+    restarted.read(cacheCryptoProvider);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(thumbApp(restarted, tile('photos')));
+    await leave(tester, restarted);
+    await settle(tester);
+    expect(crypto.opened, 0);
+
+    await tester.pumpWidget(thumbApp(restarted, tile('photos')));
+    await settle(tester);
+    expect(crypto.opened, 1);
+  });
+}
+
+class _CountingCrypto extends CacheCrypto {
+  _CountingCrypto(super.ref);
+  int opened = 0;
+
+  @override
+  Future<Uint8List?> open(Uint8List blob, String remoteSecret) {
+    opened++;
+    return super.open(blob, remoteSecret);
+  }
 }

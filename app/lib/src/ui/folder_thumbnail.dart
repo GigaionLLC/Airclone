@@ -80,18 +80,20 @@ class _FolderThumbnailState extends ConsumerState<FolderThumbnail> {
     }
   }
 
-  Future<void> _load({bool force = false}) async {
+  /// [force] draws the cover from scratch. [recheck] lists the folder even if the
+  /// cover was checked a moment ago.
+  Future<void> _load({bool force = false, bool recheck = false}) async {
     final gen = ++_gen;
     final req = widget._request;
     final service = ref.read(folderPreviewServiceProvider);
     _want?.release();
     final want = _want = ref.read(thumbQueueProvider).want();
     try {
-      final known = force ? null : await service.cached(req);
+      final known = force ? null : await service.cached(req, want: want);
       if (!mounted || gen != _gen) return;
       if (known != null) {
         _show(known);
-        if (!service.isStale(req, known)) return;
+        if (!recheck && !service.isStale(req, known)) return;
       }
       final fresh = await service.refresh(
         req,
@@ -110,13 +112,14 @@ class _FolderThumbnailState extends ConsumerState<FolderThumbnail> {
   }
 
   /// React to the app-wide reload and rebuild actions, as file tiles do: a
-  /// reload retries tiles without a picture, a rebuild redraws every one.
+  /// reload retries tiles without a picture, also those of folders that had no
+  /// images at the last check; a rebuild redraws every one.
   void _onReload(ThumbnailReloadSignal sig) {
     if (sig.tick == _reloadTick) return;
     _reloadTick = sig.tick;
     if (!sig.force && _bytes != null) return;
     if (_bytes != null) setState(() => _bytes = null);
-    _load(force: sig.force);
+    _load(force: sig.force, recheck: true);
   }
 
   @override

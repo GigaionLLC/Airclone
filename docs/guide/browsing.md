@@ -362,8 +362,9 @@ local folder the menu reads `Thumbnails (always on)` and does nothing.
 
 A folder tile shows a small collage of the first images inside it. Airclone remembers it, so coming back
 to a folder of folders is instant and costs no requests. On a cloud remote it looks for changes when a
-tile appears and the last look was more than 15 minutes ago, or when the remote reports that the folder
-changed. Until then a collage can be a little behind; `Rebuild` redraws it at once.
+tile appears and the last look was more than 15 minutes ago, when the remote reports that the folder
+changed, or when you opened the folder and its first images were different. Until then a collage can be
+a little behind; `Rebuild` redraws it at once.
 
 Three maintenance actions appear once thumbnails are on for the remote you are looking at:
 
