@@ -13,6 +13,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22] - A headless lab for the desktop app
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `tool/headless/` (new), `dev/headless-lab.md` (new), `dev/README.md`, this changelog.
+**Database/API Changes:** None
+**Summary:** `tool/headless/build.sh` builds the Linux release app from any checkout in a container, and `run.sh` runs it on a
+virtual display with sample files and remotes (one slow, one read only, one failing), without network. Scripts click, type and
+drag, save numbered pictures and a contact sheet, and check the files on disk. Several builds and runs side by side. Checked
+by copying between two remotes in the Explorer layout, with a name conflict, a rename and a delete, alone and six at once.
+
 ## [2026-12-22] - No transfer replaces a file without asking
 
 **Agent:** Claude Code (Claude Opus 5.6)
