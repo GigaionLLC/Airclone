@@ -55,14 +55,4 @@ void main() {
     expect(c.read(thumbnailReloadProvider).force, isFalse);
     expect(c.read(thumbnailReloadProvider).tick, 2);
   });
-
-  test(
-    'prewarm([]) warms nothing and returns 0 without bumping the tick',
-    () async {
-      final c = make();
-      final count = await c.read(thumbnailReloadProvider.notifier).prewarm([]);
-      expect(count, 0);
-      expect(c.read(thumbnailReloadProvider).tick, 0);
-    },
-  );
 }

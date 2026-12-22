@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
+import '../commands/thumbnail_commands.dart' show refreshPane;
 import '../theme/tokens.dart';
 import 'explorer_form.dart';
 import 'explorer_nav_row_address.dart';
@@ -177,7 +178,7 @@ class ExplorerNavRow extends ConsumerWidget {
                           icon: FluentIcons.arrow_clockwise_20_regular,
                           tooltip: 'Refresh $title',
                           onPressed: open
-                              ? () => unawaited(ctrl.refresh())
+                              ? () => unawaited(refreshPane(ref, index))
                               : null,
                         ),
                 if (!searching) ...[

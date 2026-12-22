@@ -110,22 +110,21 @@ browser.
 The single highest-leverage feature for making *remote feel local*. We already hold an authenticated
 [`objectRef`](08-core-architecture.md) and run `rclone rcd`.
 
-> **Default: thumbnails ON, with a per-remote opt-OUT.** Local folders are always on — there is no
-> bandwidth to spend. Cloud remotes are on too, because an explorer that shows grey rectangles by
+> **Default: thumbnails ON, with a choice per place.** This computer is on. Cloud remotes are on too, because an explorer that shows grey rectangles by
 > default does not feel local, which is the whole point of the feature. The metered / per-GET concern
-> (S3 and friends) is real, and it is what the opt-out exists for: the **Thumbnails** toggle disables
-> previews for one remote and persists the set of disabled `fs` strings under the `thumb_disabled`
-> preference. Generation stays strictly visible-window-only and the cache is keyed on content
-> identity, so cost is bounded and a re-scroll is free.
+> (S3 and friends) is real, and three things answer it: each place can show pictures only or nothing;
+> one rule keeps large files, undecodable kinds and, on mobile data, all but small pictures from being
+> downloaded unasked; and folders show a picture on this computer only. Generation stays strictly
+> visible-window-only and the cache is keyed on content identity, so a re-scroll is free.
 >
 > [`thumbnail_prefs.dart`](../../app/lib/src/state/thumbnail_prefs.dart) is the owner —
-> `thumbnailsOn(remote, disabled)`. [07-state-context.md](07-state-context.md) carries the provider.
+> `thumbnailsOn(remote, prefs)`, with [`thumbnail_rule.dart`](../../app/lib/src/state/thumbnail_rule.dart). [07-state-context.md](07-state-context.md) carries the provider.
 
 It is a **service, not an endpoint.** The design above began as a loopback `GET /thumb?ref=…&size=256`
 server; what shipped is
 [`ThumbnailService`](../../app/lib/src/state/thumbnail_service.dart), which generates in-process:
 
-1. **Stricter gate first** — a general concurrency gate for everything and a stricter one for video
+1. **Stricter gate first** — a concurrency gate for each place and a stricter one for video
    keyframes, the stricter one always acquired first, because a keyframe capture spins a whole libmpv `Player`
    that competes with the one the user is watching. Android is the exception and captures natively
    through `MediaMetadataRetriever` instead. There is no `ffmpeg` anywhere in the app.
@@ -138,8 +137,8 @@ server; what shipped is
    budget, which is remembered too, because it will time out again (`rememberThumbFailure`). A frame
    with no picture in it is treated as a failure and never cached. Disc rips and broadcast
    containers (`kNoThumbVideoExts`: vob, m2ts, mts, m2t, asf) are never thumbnailed at all.
-4. **Progressive UI** — kind-icon instant, thumbnail fades in on decode; pre-warm runs in bounded
-   batches rather than one `Future.wait` over the listing.
+4. **Progressive UI** — kind-icon instant, thumbnail fades in on decode; loading a whole
+   folder asks first and keeps a few requests going, behind what is on screen.
 
 The exact slot counts, timeouts, batch sizes and retry backoffs are budgets, not design — they live in
 [14-performance-standards.md §2](14-performance-standards.md), which also carries the incident behind

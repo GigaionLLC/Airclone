@@ -6,6 +6,7 @@ library;
 import 'package:airclone/src/rclone/models/job.dart';
 import 'package:airclone/src/state/jobs_controller.dart';
 import 'package:airclone/src/ui/commands/app_commands.dart';
+import 'package:airclone/src/ui/commands/thumbnail_commands.dart';
 import 'package:airclone/src/ui/explorer/explorer_menu_commands.dart';
 import 'package:airclone/src/ui/explorer/explorer_menu_panel.dart';
 import 'package:airclone/src/ui/explorer/explorer_tv_menu.dart';
@@ -194,6 +195,8 @@ void main() {
       AppCommands.transfer: 'its parts are in the menus themselves',
       AppCommands.pasteInto: 'Paste',
       AppCommands.thumbnails: 'its parts are under View',
+      ThumbnailCommands.scope: 'only says which place it is about',
+      ThumbnailCommands.never: 'in Settings',
       AppCommands.searchSubfolders: 'a switch under the search',
       AppCommands.share: 'Get public link',
       AppCommands.openOtherPane: 'one pane',

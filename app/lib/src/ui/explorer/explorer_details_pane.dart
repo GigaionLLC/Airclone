@@ -10,6 +10,7 @@ import '../../state/cloud_placeholder.dart';
 import '../../state/engine_controller.dart';
 import '../../state/file_ops.dart';
 import '../../state/thumbnail_prefs.dart';
+import '../../state/thumbnail_service.dart' show kLargeThumbPx;
 import '../browser_pane.dart' show buildThumbRequest;
 import '../commands/app_commands.dart';
 import '../commands/entry_target.dart';
@@ -351,25 +352,23 @@ class _ExplorerDetailsPaneState extends ConsumerState<ExplorerDetailsPane> {
   /// The picture the file area has too, where the app may read the file for it.
   Widget _preview(CommandScope s, EntryLoc one) {
     final icon = ExplorerFileIcon(file: one.file, size: 128);
-    if (!thumbnailsOn(s.remote!, ref.watch(thumbnailsDisabledProvider))) {
+    if (!thumbnailsOn(s.remote!, ref.watch(thumbnailPrefsProvider))) {
       return icon;
     }
     final request = buildThumbRequest(
       s.state.copyWith(path: one.parentPath),
       ref.watch(engineControllerProvider.select((e) => e.client)),
       one.file,
-      size: 512,
+      size: kLargeThumbPx,
       hydrationAllowed: ref.watch(thumbnailOptInProvider),
     );
     if (request == null) return icon;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(Radii.sm),
-      child: ThumbnailImage(
-        key: ValueKey(request.cacheKey),
-        request: request,
-        fit: BoxFit.contain,
-        placeholder: Center(child: icon),
-      ),
+    return ThumbnailImage(
+      key: ValueKey(request.cacheKey),
+      request: request,
+      fit: BoxFit.scaleDown,
+      playSign: request.isVideo,
+      placeholder: Center(child: icon),
     );
   }
 

@@ -6,13 +6,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import '../rclone/models/remote.dart';
 import '../state/folder_preview.dart';
+import '../state/thumbnail_prefs.dart';
 import '../state/thumbnail_queue.dart';
 import '../state/thumbnail_reload.dart';
+import 'explorer/explorer_icons.dart';
 import 'theme/motion.dart';
 
-/// A tile that shows a Windows-style folder preview — a composite of the
-/// folder's first few images — falling back to [placeholder] (a folder icon)
-/// while loading or when the folder contains no thumbnailable images.
+/// A tile that shows a folder with a picture in it, the first of its images,
+/// falling back to [placeholder] (a folder icon) while loading or when the folder
+/// contains no thumbnailable images.
 ///
 /// A cover from the cache shows at once. The folder is only listed when there is
 /// none, or when it is due for a check: see [FolderPreviewService].
@@ -23,14 +25,12 @@ class FolderThumbnail extends ConsumerStatefulWidget {
     required this.parentPath,
     required this.folder,
     required this.placeholder,
-    this.fit = BoxFit.cover,
   });
 
   final Remote remote;
   final String parentPath;
   final RcloneFile folder;
   final Widget placeholder;
-  final BoxFit fit;
 
   FolderCoverRequest get _request => FolderCoverRequest(
     remote: remote,
@@ -44,6 +44,9 @@ class FolderThumbnail extends ConsumerStatefulWidget {
 
 class _FolderThumbnailState extends ConsumerState<FolderThumbnail> {
   Uint8List? _bytes;
+
+  /// The remote went silent; it is asked again when the user refreshes.
+  bool _gaveUp = false;
   int _reloadTick = 0;
 
   /// Bumped on every [_load], so an answer for a folder this tile no longer
@@ -103,6 +106,7 @@ class _FolderThumbnailState extends ConsumerState<FolderThumbnail> {
         want: want,
       );
       if (fresh != null && mounted && gen == _gen) _show(fresh);
+      if (gen == _gen) _gaveUp = service.gaveUpOn(req);
     } catch (_) {
       // Keep what is showing on any failure.
     }
@@ -118,7 +122,9 @@ class _FolderThumbnailState extends ConsumerState<FolderThumbnail> {
   void _onReload(ThumbnailReloadSignal sig) {
     if (sig.tick == _reloadTick) return;
     _reloadTick = sig.tick;
+    if (!sig.isFor(thumbPlaceOf(widget.remote))) return;
     if (!sig.force && _bytes != null) return;
+    if (sig.failedOnly && !_gaveUp) return;
     if (_bytes != null) setState(() => _bytes = null);
     _load(force: sig.force, recheck: true);
   }
@@ -142,13 +148,13 @@ class _FolderThumbnailState extends ConsumerState<FolderThumbnail> {
               key: const ValueKey('placeholder'),
               child: widget.placeholder,
             )
-          : Image.memory(
-              bytes,
+          : FolderPicture(
               key: const ValueKey('preview'),
-              fit: widget.fit,
-              gaplessPlayback: true,
-              width: double.infinity,
-              height: double.infinity,
+              image: Image.memory(
+                bytes,
+                fit: BoxFit.scaleDown,
+                gaplessPlayback: true,
+              ),
             ),
     );
   }

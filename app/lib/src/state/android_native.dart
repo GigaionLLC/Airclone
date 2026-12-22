@@ -81,6 +81,17 @@ Future<Uint8List?> androidVideoThumbnail(
   }
 }
 
+/// Whether the phone reaches the internet over mobile data right now. False off
+/// Android and whenever it cannot say. The iPhone app cannot tell yet.
+Future<bool> androidOnMobileData() async {
+  if (!HostPlatform.isAndroid) return false;
+  try {
+    return await _channel.invokeMethod<bool>('onMobileData') ?? false;
+  } catch (_) {
+    return false;
+  }
+}
+
 /// Opens Android's All Files Access settings screen for this app. The user
 /// grants it there and returns; call `ref.invalidate(allFilesAccessProvider)`
 /// on resume/next build to pick up the new state.

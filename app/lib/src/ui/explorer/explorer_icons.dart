@@ -68,6 +68,74 @@ class ExplorerFileIcon extends StatelessWidget {
   }
 }
 
+/// A folder with a picture in it: the whole [image], in front of the back of the
+/// folder and standing in its front.
+class FolderPicture extends StatelessWidget {
+  const FolderPicture({super.key, required this.image});
+  final Widget image;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: AspectRatio(
+      aspectRatio: 1,
+      child: CustomPaint(
+        painter: const _OpenFolderPainter(),
+        // From 12 to 84 across and 28 to 73 down, on the 96 grid.
+        child: FractionallySizedBox(
+          widthFactor: 72 / 96,
+          heightFactor: 45 / 96,
+          alignment: const FractionalOffset(.5, 28 / 51),
+          child: image,
+        ),
+      ),
+    ),
+  );
+}
+
+/// The folder of [_ArtPainter], open: only a strip of its front is left.
+class _OpenFolderPainter extends CustomPainter {
+  const _OpenFolderPainter();
+
+  @override
+  bool shouldRepaint(_OpenFolderPainter old) => false;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    canvas
+      ..save()
+      ..scale(size.width / 96);
+    _folderBack(canvas, 80);
+    const front = Rect.fromLTRB(4, 73, 92, 84);
+    canvas
+      ..drawRRect(
+        _rr(4, 73, 92, 84, 5),
+        _down(front, _ArtPainter._front1, const Color(0xFFF3B63C)),
+      )
+      ..restore();
+  }
+}
+
+/// The back of a big folder with its tab, down to [bottom].
+void _folderBack(Canvas c, double bottom) => c.drawPath(
+  Path()
+    ..moveTo(4, 24)
+    ..quadraticBezierTo(4, 16, 12, 16)
+    ..lineTo(33, 16)
+    ..quadraticBezierTo(37, 16, 40, 19)
+    ..lineTo(45, 24)
+    ..lineTo(84, 24)
+    ..quadraticBezierTo(92, 24, 92, 32)
+    ..lineTo(92, bottom)
+    ..lineTo(4, bottom)
+    ..close(),
+  _down(
+    Rect.fromLTRB(4, 16, 92, bottom),
+    const Color(0xFFEDB040),
+    const Color(0xFFCF8A1E),
+  ),
+);
+
 /// Art for a place: a disk, one of the user's folders, or a remote.
 class ExplorerPlaceIcon extends StatelessWidget {
   const ExplorerPlaceIcon({
@@ -587,25 +655,7 @@ class _ArtPainter extends CustomPainter {
   }
 
   void _folder(Canvas c) {
-    final back = Path()
-      ..moveTo(4, 24)
-      ..quadraticBezierTo(4, 16, 12, 16)
-      ..lineTo(33, 16)
-      ..quadraticBezierTo(37, 16, 40, 19)
-      ..lineTo(45, 24)
-      ..lineTo(84, 24)
-      ..quadraticBezierTo(92, 24, 92, 32)
-      ..lineTo(92, 70)
-      ..lineTo(4, 70)
-      ..close();
-    c.drawPath(
-      back,
-      _down(
-        const Rect.fromLTRB(4, 16, 92, 70),
-        const Color(0xFFEDB040),
-        const Color(0xFFCF8A1E),
-      ),
-    );
+    _folderBack(c, 70);
     const top = 34.0;
     const front = Rect.fromLTRB(4, top, 92, 84);
     c.drawRRect(

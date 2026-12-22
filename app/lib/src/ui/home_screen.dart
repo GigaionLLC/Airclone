@@ -35,6 +35,7 @@ import 'command_palette.dart';
 import 'commands/command.dart' show paletteRequestProvider;
 import 'commands/file_actions.dart' show findDuplicates, toggleFavorite;
 import 'commands/side_panes.dart';
+import 'commands/thumbnail_commands.dart' show refreshPane;
 import 'external_backup_dialogs.dart';
 import 'file_op_dialogs.dart';
 import 'inspector_panel.dart';
@@ -662,7 +663,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           // focus the address bar for typing a path (Backspace-up is in
           // _onKey with the other colliding keys).
           const SingleActivator(LogicalKeyboardKey.f5): () =>
-              activePane().refresh(),
+              refreshPane(ref, ref.read(activePaneProvider)),
           const SingleActivator(LogicalKeyboardKey.keyL, control: true):
               _editActivePath,
           const SingleActivator(LogicalKeyboardKey.keyD, alt: true):

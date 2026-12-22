@@ -14,6 +14,7 @@ import '../state/thumbnail_reload.dart';
 import 'add_remote_dialog.dart';
 import 'browser_pane.dart';
 import 'column_header.dart';
+import 'commands/thumbnail_commands.dart' show loadAllThumbnails, refreshPane;
 import 'connection_test_dialog.dart';
 import 'encrypt_remote_dialog.dart';
 import 'folder_tools.dart';
@@ -182,9 +183,9 @@ Future<void> showMobileActionsSheet(
       final hasRemote = remote != null;
       final split = wref.watch(mobileSplitProvider);
       final orientation = wref.watch(paneSplitOrientationProvider);
-      final disabled = wref.watch(thumbnailsDisabledProvider);
-      final thumbsToggleable = hasRemote && !remote.isLocal;
-      final thumbsOn = hasRemote && thumbnailsOn(remote, disabled);
+      final prefs = wref.watch(thumbnailPrefsProvider);
+      final thumbsToggleable = hasRemote && !prefs.never;
+      final thumbsOn = hasRemote && thumbnailsOn(remote, prefs);
       void close() => Navigator.pop(sheetCtx);
 
       Widget viewItem(String name, IconData icon, ViewMode mode) => _tile(
@@ -226,7 +227,7 @@ Future<void> showMobileActionsSheet(
               if (hasRemote) ...[
                 _tile(c, Icons.refresh, 'Refresh', () {
                   close();
-                  ctrl.refresh();
+                  refreshPane(ref, index);
                 }),
                 if (compact)
                   _tile(c, Icons.search, 'Search', () {
@@ -251,15 +252,15 @@ Future<void> showMobileActionsSheet(
                   'Thumbnails',
                   thumbsToggleable
                       ? () => wref
-                            .read(thumbnailsDisabledProvider.notifier)
-                            .toggle(remote.fs)
+                            .read(thumbnailPrefsProvider.notifier)
+                            .toggle(thumbPlaceOf(remote))
                       : null,
                   trailing: Switch(
                     value: thumbsOn,
                     onChanged: thumbsToggleable
                         ? (_) => wref
-                              .read(thumbnailsDisabledProvider.notifier)
-                              .toggle(remote.fs)
+                              .read(thumbnailPrefsProvider.notifier)
+                              .toggle(thumbPlaceOf(remote))
                         : null,
                   ),
                 ),
@@ -415,7 +416,7 @@ class _AdvancedSectionState extends State<_AdvancedSection> {
               Icons.download_for_offline_outlined,
               'Load all in this folder',
               () => _run(
-                () => prewarmFolderThumbnails(
+                () => loadAllThumbnails(
                   widget.callerContext,
                   widget.callerRef,
                   widget.index,

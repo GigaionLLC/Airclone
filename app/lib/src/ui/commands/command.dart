@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../rclone/models/remote.dart';
 import '../../state/advanced_mode.dart';
+import '../../state/cloud_placeholder.dart';
 import '../../state/bookmarks_controller.dart';
 import '../../state/browser_controller.dart';
 import '../../state/clipboard_controller.dart';
@@ -19,7 +20,7 @@ import '../../state/pane_layout.dart';
 import '../../state/remote_features.dart';
 import '../../state/shell_layout.dart';
 import '../../state/sync_source.dart';
-import '../../state/thumbnail_prefs.dart';
+import '../../state/thumbnail_rule.dart';
 import '../../state/window_tabs.dart';
 import '../inspector_panel.dart' show inspectorVisibleProvider;
 import '../pane_drag.dart' show joinPath;
@@ -199,7 +200,8 @@ void watchCommands(WidgetRef ref) {
     ..watch(syncSourceProvider)
     ..watch(bookmarksProvider)
     ..watch(advancedModeProvider)
-    ..watch(thumbnailsDisabledProvider)
+    ..watch(thumbRuleProvider)
+    ..watch(thumbnailOptInProvider)
     ..watch(inspectorVisibleProvider)
     ..watch(sidebarVisibleProvider)
     ..watch(sidePanesProvider)

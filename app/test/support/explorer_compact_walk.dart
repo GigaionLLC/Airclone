@@ -4,6 +4,7 @@ library;
 
 import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/ui/commands/app_commands.dart';
+import 'package:airclone/src/ui/commands/thumbnail_commands.dart';
 import 'package:airclone/src/ui/commands/command_menus.dart';
 import 'package:airclone/src/ui/explorer/explorer_compact_bars.dart';
 import 'package:airclone/src/ui/explorer/explorer_compact_sheet.dart';
@@ -33,6 +34,8 @@ final _elsewhere = {
   AppCommands.transfer: null,
   AppCommands.show: null,
   AppCommands.thumbnails: null,
+  // In Settings.
+  ThumbnailCommands.never: null,
   // Only for a mouse and a keyboard.
   AppCommands.viewTree: null,
   AppCommands.keyboardHelp: null,

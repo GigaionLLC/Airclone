@@ -38,7 +38,7 @@ to a shared file only when a second consumer appears. The current inventory:
 | [state/console/console_command.dart](../../app/lib/src/state/console/console_command.dart) | `flagName` |
 | [state/console/console_rc_translate.dart](../../app/lib/src/state/console/console_rc_translate.dart) | `splitFsRemote` |
 | [state/config_io.dart](../../app/lib/src/state/config_io.dart) | `remotePrefix`, `remoteDependencies`, `dependencyClosure`, `parseIni`, `serializeIni` |
-| [state/thumbnail_service.dart](../../app/lib/src/state/thumbnail_service.dart) · [state/folder_preview.dart](../../app/lib/src/state/folder_preview.dart) | `thumbCacheKey`, `folderThumbCacheKey` |
+| [state/thumbnail_service.dart](../../app/lib/src/state/thumbnail_service.dart) | `thumbCacheKey`, `scaleThumb` |
 | [state/task_schedule.dart](../../app/lib/src/state/task_schedule.dart) · [state/bw_schedule.dart](../../app/lib/src/state/bw_schedule.dart) | `TaskSchedule.describe`, `isDue`, `nextRun`, `activeRate` |
 | [state/task_kind.dart](../../app/lib/src/state/task_kind.dart) | `kReplacedSuffix`, `backupOptions`, `isBackupShaped`, `deviceFolderName` |
 | [state/backup_retention.dart](../../app/lib/src/state/backup_retention.dart) | `clampRetentionDays`, `isReplacedVersion`, `liveNameFor`, `prunableVersions`, `prunableVersionsRecursive`, `versionBytes` |
@@ -206,8 +206,7 @@ the pixel size because a 64px and a 256px render of the same object are differen
 **The exception is a folder cover.** What changes it can only be learned by listing the folder, which is
 the cost the cache is there to avoid. So `FolderCoverRequest.key` names only the place (`fs` and path),
 and what the cover was made from is stored inside the entry and compared: see
-[performance standards §2.8](14-performance-standards.md). `folderThumbCacheKey` is the key used up to
-1.1.0, kept to take those files over.
+[performance standards §2.8](14-performance-standards.md).
 
 ---
 

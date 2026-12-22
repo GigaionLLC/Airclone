@@ -39,6 +39,25 @@ takes down leaves its engine to the next one. A bandwidth limit reaches every en
 **Summary:** One press of Play/Pause, Pause or Stop is one press. Texts begin below the title bar on every touch device and scroll with a remote;
 Left and Right go through photos. Back is one step in the folder picker and in Add a remote (Android only), no text field takes the focus by
 itself on a television, and the picture moves up when its keyboard would cover the field.
+## [2026-12-22] - Thumbnails: review fixes
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/{thumbnail_rule,thumbnail_download,thumbnail_reload,folder_preview}.dart`, `app/lib/src/ui/{thumbnail_image,folder_thumbnail,browser_pane}.dart`,
+`ui/commands/thumbnail_commands.dart`, `ui/explorer/explorer_file_area.dart` (pull to refresh), `thumbnail_slow_remote_test.dart`, `thumbnail_download_test.dart`, `docs/guide/browsing.md`, wiki 14
+**Database/API Changes:** None
+**Summary:** Every tile waits for the phone's answer about mobile data, not only the first. A folder keeps its stored picture on mobile data. "Pictures only" removes the pictures of videos at once. Pulling down to refresh asks a
+silent remote again, as F5 does. "Load missing" and "Make thumbnails again" act only on the place whose menu it is. A file that turns out to be over 128 MB is downloaded once, not four times.
+
+## [2026-12-22] - Thumbnails: slow remotes, whole pictures, and options people can find
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/thumbnail_{prefs,queue,reload,service}.dart`, new `thumbnail_{disk,download,load,rule}.dart`, `folder_preview.dart`, `cache_crypto.dart`, `android_native.dart`,
+`app/lib/src/ui/{thumbnail_image,folder_thumbnail,browser_pane,inspector_panel,settings_screen,mobile_action_sheets,context_menu}.dart`, new `ui/{thumbnail_settings,thumbnail_load_status}.dart`, `ui/commands/thumbnail_commands.dart`,
+`ui/explorer/explorer_item_art.dart`, `NativeChannel.kt`, `AndroidManifest.xml` (`ACCESS_NETWORK_STATE`), their tests, `docs/guide/{browsing,troubleshooting,platforms}.md`, wiki 07, 10, 12, 14, 20
+**Database/API Changes:** New preferences `thumb_never`, `thumb_pictures_only`, `thumb_folder_pictures`, `thumb_save_mobile_data`; `thumb_disabled` keeps its meaning. Folder pictures have a new cache key.
+**Summary:** A download for a thumbnail ends after 20 s without a byte, not after 20 s, and then really stops; it is asked again only by hand. One tested rule decides what is downloaded: not over 10 MB or of unknown size from a remote, not a
+kind this device cannot decode, and on mobile data only small pictures. Each remote has its own places in the line. Both sizes come from one download. The Explorer layout shows whole pictures, never enlarged; a folder shows one picture
+inside a folder shape, on this computer only unless asked. Choices per place, a Settings group, "Load all" with a question, progress and Stop, and a disk limit.
 
 ## [2026-12-22] - Explorer layout: no rows of files that are gone
 

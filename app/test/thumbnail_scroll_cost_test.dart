@@ -15,7 +15,11 @@ import 'support/thumb_harness.dart';
 /// list's look-ahead. Each remote call takes 100 ms and the scroll to the end
 /// takes 400 ms, so most tiles leave the screen before their turn comes.
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(
+    () => SharedPreferences.setMockInitialValues({
+      'thumb_folder_pictures': 'everywhere',
+    }),
+  );
 
   const count = 200;
 

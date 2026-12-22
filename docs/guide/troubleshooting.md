@@ -217,15 +217,17 @@ More on all of this in [scheduling](scheduling.md) and [backup](backup.md).
 Thumbnail tiles fetch when they scroll into view, and a single fetch can fail
 transiently — a cold backend, an engine restarting under you. A tile retries on
 its own, four attempts with a growing gap, before giving up and showing the file
-kind icon. So the first thing worth doing is waiting a moment.
+kind icon. So the first thing worth doing is waiting a moment. A remote that sends
+nothing at all for 20 seconds is not tried again until you refresh the folder.
 
 After that there are three different actions, and picking the wrong one wastes
-time.
+time. In the Explorer layout they are under `View` → `Thumbnails` and called
+`Load missing thumbnails`, `Load all in this folder` and `Make thumbnails again`.
 
 | Action | Desktop location | Phone location | What it does |
 |---|---|---|---|
 | `Reload thumbnails` | pane `View` menu | `⋯` → `ADVANCED` | Re-attempts only the tiles that never loaded. Cached ones stay instant. |
-| `Load all in this folder` | pane `View` menu | `⋯` → `ADVANCED` | Fetches every image and video in the current listing, not just the ones on screen, so scrolling is instant afterwards. |
+| `Load all in this folder` | pane `View` menu | `⋯` → `ADVANCED` | Asks first, then loads every image and video in the current listing, not just the ones on screen, so scrolling is instant afterwards. |
 | `Rebuild (clear cache)` — on the phone, `Rebuild thumbnails (clear cache)` | pane `View` menu | `⋯` → `ADVANCED` | Re-fetches every tile, ignoring and overwriting the cache. |
 
 Use **Reload** when some tiles are stuck as placeholders. Use **Rebuild** when a
@@ -234,11 +236,18 @@ folder picture that does not include images you just added. Rebuild is the expen
 
 Other reasons a thumbnail may never appear:
 
-- **Thumbnails are off for that remote.** The pane's `View` menu has a
-  `Thumbnails` item with a tick; the phone's `⋯` sheet has a `Thumbnails`
-  switch. It is per remote. For a local folder the item reads
-  `Thumbnails (always on)` and cannot be turned off, because there is no
-  bandwidth to save.
+- **Thumbnails are off for that place, or everywhere.** Each remote has its own
+  choice and so has this computer: the `View` menu, or `Thumbnails` in the
+  phone's `⋯` sheet. Settings → **Thumbnails and previews** has a switch that
+  turns them off for all places, and the menu says so when it is on.
+- **The picture is over 10 MB, or you are on mobile data.** Neither is
+  downloaded from a remote unasked. Right-click → `Show thumbnail` makes one
+  anyway; `Save mobile data` is in Settings → **Thumbnails and previews**.
+- **It is a folder on a remote.** Folders show a picture on this computer only,
+  unless `Pictures on folders` in the same place says `Everywhere`.
+- **This device cannot decode the picture.** SVG and camera raw files never
+  get one from a remote. HEIC, AVIF and TIFF depend on the system; Windows needs Microsoft's
+  HEIF and AV1 extensions for the first two.
 - **The file is an online-only cloud placeholder.** On Windows and macOS a file
   inside a OneDrive, iCloud, Proton Drive, Dropbox or Google Drive sync folder
   can be a placeholder whose contents are not on the disk. Reading it would make
@@ -252,15 +261,14 @@ Other reasons a thumbnail may never appear:
   frame is not tried again for the rest of the session either.
 - **It is a disc rip or a broadcast recording.** `.vob`, `.m2ts`, `.mts`,
   `.m2t` and `.asf` files play, but always show the film icon: finding a frame in them over a cloud remote takes too long.
-- **`Keep cache in memory only` is on.** In Settings → **Storage & updates** →
-  `Cache`. With it on, nothing is written to disk, so every thumbnail is
+- **`Keep in memory only` is on.** In Settings → **Thumbnails and previews**. With it on, nothing is written to disk, so every thumbnail is
   regenerated each session by design.
 - **You changed the rclone config password.** Cached previews are encrypted at
   rest and bound to that password. Blobs that no longer decrypt are simply
   regenerated, with no error — the first visit to a folder is slow again.
 
-The same `Cache` section shows how much is on disk and has a
-`Clear cache` button.
+The same place shows how much is on disk and has a `Clear` button. The oldest
+thumbnails go by themselves at 1 GB, or 250 MB on phones and televisions.
 
 ---
 

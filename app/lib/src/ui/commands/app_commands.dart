@@ -14,7 +14,6 @@ import '../../state/browser_controller.dart';
 import '../../state/build_flavor.dart';
 import '../../state/clipboard_controller.dart';
 import '../../state/explorer_view.dart';
-import '../../state/cloud_placeholder.dart';
 import '../../state/archive_command.dart';
 import '../../state/host_platform.dart';
 import '../../state/local_locations.dart';
@@ -26,18 +25,14 @@ import '../../state/remotes_provider.dart';
 import '../../state/serve_policy.dart';
 import '../../state/shell_layout.dart';
 import '../../state/sync_source.dart';
-import '../../state/thumbnail_prefs.dart';
-import '../../state/thumbnail_reload.dart';
 import '../../state/window_tabs.dart';
 import '../add_remote_dialog.dart';
 import '../archive_dialogs.dart';
 import '../backup_wizard.dart';
 import '../bandwidth_control.dart';
-import '../browser_pane.dart' show prewarmFolderThumbnails;
 import '../browser_transfer_actions.dart';
 import '../column_header.dart' show SortKey;
 import '../encrypt_remote_dialog.dart';
-import '../file_icon.dart' show isThumbnailable;
 import '../folder_tools.dart';
 import '../mount_panel.dart';
 import '../network_stream_dialog.dart';
@@ -64,6 +59,7 @@ import 'file_actions.dart'
     as actions
     show findDuplicates, pasteInto, showInFolder;
 import 'side_panes.dart';
+import 'thumbnail_commands.dart';
 
 export 'command.dart';
 
@@ -450,20 +446,7 @@ abstract final class AppCommands {
     run: (s) => checksumsOf(s.context, s.ref, s.state, s.oneFile!),
   );
 
-  static final showThumbnail = AppCommand(
-    id: 'showThumbnail',
-    label: (_) => 'Show thumbnail (downloads it)',
-    icon: (_) => Icons.cloud_download_outlined,
-    applies: (s) => switch (s.oneFile) {
-      final loc? =>
-        isThumbnailable(loc.file) &&
-            wouldHydrateOnRead(s.remote!, loc.path, entry: loc.file),
-      null => false,
-    },
-    run: (s) => s.ref
-        .read(thumbnailOptInProvider.notifier)
-        .allow(s.remote!.fs, s.oneFile!.path),
-  );
+  static final showThumbnail = ThumbnailCommands.showOne;
 
   /// The details pane is where the app shows them; there is no dialog.
   static final properties = AppCommand(
@@ -532,7 +515,7 @@ abstract final class AppCommands {
     keys: const [SingleActivator(LogicalKeyboardKey.f5)],
     whileTyping: true,
     blocked: _noFolder,
-    run: (s) => s.controller.refresh(),
+    run: (s) => refreshPane(s.ref, s.pane),
   );
 
   static final editAddress = AppCommand(
@@ -794,52 +777,7 @@ abstract final class AppCommands {
     ],
   );
 
-  static final thumbnails = AppCommand(
-    id: 'thumbnails',
-    label: (_) => 'Thumbnails',
-    icon: (_) => Icons.photo_outlined,
-    applies: (s) => s.remote != null,
-    children: (_) => [
-      [showThumbnails],
-      [reloadThumbnails, loadAllThumbnails, rebuildThumbnails],
-    ],
-  );
-
-  static final showThumbnails = AppCommand(
-    id: 'showThumbnails',
-    label: (_) => 'Show thumbnails',
-    icon: (_) => Icons.photo_outlined,
-    mark: CommandMark.check,
-    isOn: _thumbsOn,
-    blocked: (s) =>
-        s.remote?.isLocal ?? true ? 'Always on for files on this device' : null,
-    run: (s) =>
-        s.ref.read(thumbnailsDisabledProvider.notifier).toggle(s.remote!.fs),
-  );
-
-  static final reloadThumbnails = AppCommand(
-    id: 'reloadThumbnails',
-    label: (_) => 'Reload thumbnails',
-    icon: (_) => Icons.refresh,
-    applies: _thumbsOn,
-    run: (s) => s.ref.read(thumbnailReloadProvider.notifier).reload(),
-  );
-
-  static final loadAllThumbnails = AppCommand(
-    id: 'loadAllThumbnails',
-    label: (_) => 'Load all in this folder',
-    icon: (_) => Icons.download_for_offline_outlined,
-    applies: _thumbsOn,
-    run: (s) => prewarmFolderThumbnails(s.context, s.ref, s.pane),
-  );
-
-  static final rebuildThumbnails = AppCommand(
-    id: 'rebuildThumbnails',
-    label: (_) => 'Rebuild (clear cache)',
-    icon: (_) => Icons.delete_sweep_outlined,
-    applies: _thumbsOn,
-    run: (s) => s.ref.read(thumbnailReloadProvider.notifier).rebuild(),
-  );
+  static final thumbnails = ThumbnailCommands.menu;
 
   static final show = AppCommand(
     id: 'show',
@@ -847,6 +785,7 @@ abstract final class AppCommands {
     icon: (_) => Icons.visibility_outlined,
     children: (_) => [
       [navPane, details, transfersPanel],
+      [ThumbnailCommands.never],
     ],
   );
 
@@ -1273,15 +1212,14 @@ abstract final class AppCommands {
     ...[cut, copy, paste, pasteInto, rename, share, delete],
     ...[selectAll, selectNone, invertSelection],
     ...[open, preview, openWith, openExternal, openNewTab, openOtherPane],
-    ...[showInFolder, reveal, copyPath, publicLink, checksums, showThumbnail],
+    ...[showInFolder, reveal, copyPath, publicLink, checksums],
     ...[properties, pin],
     ...[back, forward, up, refresh, editAddress, search, searchSubfolders],
     ...[testRemote, editRemote, signInAgain, duplicateRemote, deleteRemote],
     removeLocation,
     ...[sort, sortName, sortModified, sortType, sortSize],
     ...[sortAscending, sortDescending],
-    ...[view, ...views, thumbnails, showThumbnails, reloadThumbnails],
-    ...[loadAllThumbnails, rebuildThumbnails],
+    ...[view, ...views, ...ThumbnailCommands.all],
     ...[show, navPane, details, splitView],
     ...[transfer, copyTo, moveTo, copyToOther, moveToOther],
     ...[sync, setSyncSource, syncToHere, compare, download],
@@ -1393,10 +1331,6 @@ bool _oneFolder(CommandScope s) =>
 bool _onCloud(CommandScope s) => s.place?.kind == PlaceKind.cloud;
 
 bool _windowTabs(CommandScope s) => s.tabs.enabled;
-
-bool _thumbsOn(CommandScope s) =>
-    s.remote != null &&
-    thumbnailsOn(s.remote!, s.ref.read(thumbnailsDisabledProvider));
 
 bool _pinned(CommandScope s) {
   final f = s.folder;

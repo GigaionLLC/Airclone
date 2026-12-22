@@ -8,10 +8,12 @@ import '../../state/bandwidth_controller.dart';
 import '../../state/browser_controller.dart';
 import '../../state/engine_controller.dart';
 import '../../state/explorer_view.dart';
+import '../../state/thumbnail_load.dart';
 import '../format.dart';
 import '../op_failure.dart';
 import '../size_total.dart';
 import '../theme/tokens.dart';
+import '../thumbnail_load_status.dart';
 import 'explorer_bandwidth.dart';
 import 'explorer_form.dart';
 import 'explorer_style.dart';
@@ -201,6 +203,7 @@ class ExplorerStatusBar extends ConsumerWidget {
     );
     final engine = explorerEngineText(phase);
     final limit = ref.watch(bandwidthControllerProvider);
+    final loading = ref.watch(thumbnailLoadProvider);
 
     final font = DefaultTextStyle.of(
       context,
@@ -258,6 +261,10 @@ class ExplorerStatusBar extends ConsumerWidget {
                 ExplorerTransferChip.frameOf(sum) -
                 Space.x1 -
                 bandwidth -
+                (loading == null
+                    ? 0
+                    : measure(thumbnailLoadText(loading)) +
+                          ThumbnailLoadStatus.frame) -
                 (engine == null ? 0 : 16),
           );
           bool has(ExplorerStatusPart p) => !gone.contains(p);
@@ -315,6 +322,7 @@ class ExplorerStatusBar extends ConsumerWidget {
                 ),
               ),
               const SizedBox(width: _gap),
+              ThumbnailLoadStatus(style: font),
               ExplorerTransferChip(
                 summary: sum,
                 short: !has(ExplorerStatusPart.transferText),

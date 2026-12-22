@@ -122,6 +122,7 @@ abstract final class CommandMenus {
       AppCommands.mount,
       AppCommands.serve,
     ],
+    [AppCommands.thumbnails],
     [AppCommands.copyPath],
     [AppCommands.removeLocation, AppCommands.deleteRemote],
   ];

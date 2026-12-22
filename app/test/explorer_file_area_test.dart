@@ -388,14 +388,15 @@ void main() {
       final client = _Client();
       client.folders['']!.add(_entry('cat.jpg'));
       final a = await _pump(t, client: client);
+      await a.container
+          .read(thumbnailPrefsProvider.notifier)
+          .setFolders(FolderPictures.everywhere);
       expect(find.byType(ThumbnailImage), findsNothing, reason: 'too small');
       a.views.choose(0, ExplorerView.large);
       await t.pump();
       expect(find.byType(ThumbnailImage), findsOneWidget);
       expect(find.byType(FolderThumbnail), findsNWidgets(2));
-      await a.container
-          .read(thumbnailsDisabledProvider.notifier)
-          .toggle('work:');
+      await a.container.read(thumbnailPrefsProvider.notifier).toggle('work:');
       await t.pump();
       expect(find.byType(ThumbnailImage), findsNothing);
       expect(find.byType(FolderThumbnail), findsNothing);
