@@ -187,9 +187,26 @@ per group (a drag out of a single Explorer window — the normal case — is sti
 **What this does not cover**, so nobody assumes more than is there: the prompt guards transfers of
 *named items into a folder*. A whole-folder Copy/Move/**Sync** from the options dialog is a different
 shape of operation and is governed by its own confirm and by the §5.2 preview — a sync has no list of
-incoming names to intersect, which is exactly why it needs a change-set instead. Archive extraction
-sidesteps the question differently: *Extract here* creates a new subfolder named after the archive, so
-members can never land on top of what is already in the folder.
+incoming names to intersect, which is exactly why it needs a change-set instead. An
+"advanced" or scheduled **Move** inside one remote also does not set the replaced files aside as below.
+
+**A move that replaces, inside one remote.** rclone deletes the old file there before it asks the remote
+for the move, so a move that then failed left neither. With Replace such a move now sets the old one aside
+first ([`set_aside.dart`](../../app/lib/src/state/set_aside.dart)): `Suffix` for a file, `BackupDir` for a
+folder. It is deleted when the new one is there, and put back after a failure or a Stop. That is one rename
+and one delete per replaced file, only where the backend has `Move`; elsewhere the engine writes over the
+old one after the new one is complete. If the app or the engine is killed in between, the old file is still
+there under a name with `airclone-old-` in it.
+
+**Archives.** *Extract here* (into a subfolder named after the archive), *Extract to…* and *Compress…* ask
+the same question (`askWhereToWrite`). The archive commands ignore `--ignore-existing` and `--immutable`,
+so `ArchiveService.runJob` looks once more right before it starts them; what appears after that is not
+protected. rclone 1.75.1 and later (older ones are refused) stops at a member with `..` in its path and
+puts absolute paths inside the chosen folder. Members that get one name overwrite each other; the job then
+ends as Failed and names them.
+
+**Deletes** of several things, or of a folder, are one job with a count and a Stop
+([`delete_service.dart`](../../app/lib/src/state/delete_service.dart)). It ends with what is gone and what is not.
 
 The confirmation catalogue that this belongs to lives in
 [Validation Standards](../core/11-validation-standards.md) — the rule there is that anything which

@@ -13,6 +13,14 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22] - Nothing is replaced, renamed over or deleted without a word
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/`: `set_aside.dart` and `delete_service.dart` (new), `transfer_service.dart`, `file_ops.dart`, `archive_service.dart`, `jobs_controller.dart`, `name_conflict.dart`; `app/lib/src/ui/`: `paste_action.dart`, `delete_action.dart`, `jobs_panel.dart`, `commands/archive_actions.dart`, `explorer/explorer_transfers_parts.dart`; `write_safety_test.dart` (new) and three tests; `wiki/features/feat-file-browser.md`, `wiki/core/11-validation-standards.md`
+**Database/API Changes:** None
+**Summary:** Extract and Compress ask before they write over something. A move that replaces inside one remote keeps the old file until the new one is there.
+A rename leaves alone what came in between. Deleting several things is a job with a count and Stop. A merging move that leaves files behind says so.
+
 ## [2026-12-22] - Explorer layout: what a second pass on Android emulators found
 
 **Agent:** Claude Code (Claude Opus 5.6)

@@ -492,7 +492,7 @@ void main() {
   testWidgets('a found folder is deleted as that folder, not as a file of the '
       'same name', (t) async {
     final client = _Client(['A/', 'A/same', 'A/same/']);
-    final (_, ctrl) = await _pane(t, client);
+    final (container, ctrl) = await _pane(t, client);
     ctrl
       ..setFilter('same')
       ..setSearchScope(SearchScope.subfolders);
@@ -504,6 +504,9 @@ void main() {
     expect(find.textContaining('the folder and everything'), findsOneWidget);
     await _confirm(t);
     expect(client.deleted, ['one:A/same/']);
+    // The delete of a folder is a job, and those are polled.
+    await t.pumpWidget(const SizedBox());
+    container.dispose();
   });
 
   group('Quick Look', () {

@@ -297,7 +297,9 @@ class _JobRowState extends ConsumerState<_JobRow> {
                   children: [
                     Expanded(
                       child: Text(
-                        '${job.source}  →  ${job.dest}',
+                        job.dest.isEmpty
+                            ? job.source
+                            : '${job.source}  →  ${job.dest}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -383,7 +385,8 @@ class _JobRowState extends ConsumerState<_JobRow> {
                       ),
                     ),
                 ],
-                if (failed && job.error != null) ...[
+                if ((failed || job.status == JobStatus.canceled) &&
+                    job.error != null) ...[
                   const SizedBox(height: Space.x1),
                   Text(
                     job.error!,
@@ -472,6 +475,7 @@ class _JobRowState extends ConsumerState<_JobRow> {
   }
 
   static String _sizes(Job job) {
+    if (job.type == JobType.delete) return '${job.bytes} of ${job.total}';
     final done = humanSize(job.bytes);
     if (job.total <= 0) return done;
     return '$done / ${humanSize(job.total)}';

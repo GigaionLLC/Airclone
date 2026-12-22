@@ -111,6 +111,19 @@ List<String> placeOf(String fs, [String path = '']) {
   ];
 }
 
+/// The folder and the last name of a place written out whole: `gd:a/` and
+/// `b.zip` for `gd:a/b.zip`. The name is empty for the top of a remote.
+({String folder, String name}) splitPlace(String full) {
+  if (_windowsPath.hasMatch(full)) full = full.replaceAll(r'\', '/');
+  final start = _remoteEnd(full);
+  while (full.endsWith('/') && full.length > start + 1) {
+    full = full.substring(0, full.length - 1);
+  }
+  final slash = full.lastIndexOf('/');
+  final at = slash >= start ? slash + 1 : start;
+  return (folder: full.substring(0, at), name: full.substring(at));
+}
+
 /// The end of the `remote:` in front of a path, 0 when there is none. A remote
 /// written out with its options can hold a colon between quotes.
 int _remoteEnd(String full) {

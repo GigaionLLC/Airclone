@@ -9,7 +9,12 @@ import '../rclone/rclone_engine.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'archive_command.dart';
 import 'cache_crypto.dart';
+import 'engine_controller.dart';
+import 'file_ops.dart';
 import 'jobs_controller.dart';
+import 'name_conflict.dart';
+import '../rclone/models/remote.dart';
+import 'set_aside.dart';
 import 'settings_controller.dart';
 import 'build_flavor.dart';
 
@@ -33,6 +38,40 @@ bool isArchiveExtract(ArchiveCommand cmd) =>
     cmd.args.length > 1 &&
     cmd.args[0] == 'archive' &&
     cmd.args[1] == ArchiveOp.extract.name;
+
+/// The files that an extract has written, from the lines the engine logs.
+///
+/// It writes the members of an archive one after the other, and one that has the
+/// name of an earlier one goes over it without a word.
+class ExtractedNames {
+  static final _line = RegExp(r'DEBUG : Extract (.+)$');
+  static final _start = RegExp(r', format \S+ to ');
+
+  final _seen = <String>{};
+  final _folded = <String>{};
+
+  /// Names that came more than once, and those that did but for their case.
+  final twice = <String>{};
+  final alike = <String>{};
+
+  void read(String line) {
+    final name = _line.firstMatch(line)?.group(1);
+    if (name == null || _start.hasMatch(name)) return;
+    final again = !_seen.add(name);
+    if (!_folded.add(name.toLowerCase())) (again ? twice : alike).add(name);
+  }
+
+  /// What to say about it, or null. [ignoresCase]: whether `A.txt` and `a.txt`
+  /// were one file where they went.
+  String? outcome({required bool ignoresCase}) {
+    final lost = {...twice, if (ignoresCase) ...alike};
+    if (lost.isEmpty) return null;
+    final more = lost.length > 3 ? ' and ${lost.length - 3} more' : '';
+    return 'Extracted, but the archive has several files that get the same name '
+        'here, and only the last of each was kept: '
+        '${lost.take(3).join(', ')}$more. The archive still has them all.';
+  }
+}
 
 /// Runs `rclone archive create/extract/list` as a real subprocess (rclone exposes
 /// no RC method for archives; verified against v1.74 `rc/list`). create/extract are
@@ -68,7 +107,11 @@ class ArchiveService {
   /// Dispatches a create/extract [cmd] as a tracked subprocess job and returns the
   /// local job id. Never throws — a failure lands on the job. Stop (jobs panel)
   /// kills the child through the registered cancel hook.
-  Future<int> runJob(ArchiveCommand cmd) async {
+  ///
+  /// Only with [replaces] may it write over what is there already. The archive
+  /// commands take no notice of `--ignore-existing` and `--immutable`, so this
+  /// looks right before it starts them.
+  Future<int> runJob(ArchiveCommand cmd, {bool replaces = false}) async {
     // Belt-and-braces with archiveEnabledProvider, which hides the menu items: a
     // store build must not be able to reach a spawn even if a future caller
     // forgets the UI gate. rclone has no RC method for archives, so there is
@@ -83,6 +126,17 @@ class ArchiveService {
       dest: cmd.destLabel,
       status: JobStatus.running,
     );
+    // For what is on its way to a folder; without a method it is no call.
+    jobs.update(
+      job.id,
+      rcParams: {'srcFs': cmd.sourceLabel, 'dstFs': cmd.destLabel},
+    );
+    final extracts = isArchiveExtract(cmd);
+    var stopped = false;
+    jobs.registerCancel(job.id, () async {
+      stopped = true;
+      jobs.markDone(job.id, JobStatus.canceled);
+    });
     final rclone = await _rclone();
     if (rclone == null) {
       jobs.markDone(
@@ -107,12 +161,39 @@ class ArchiveService {
       );
       return job.id;
     }
+    SetAside? old;
+    if (!replaces) {
+      final why = await _inTheWay(cmd.destLabel, isFolder: extracts);
+      if (why != null) {
+        jobs.markDone(job.id, JobStatus.failed, error: why);
+        return job.id;
+      }
+    } else if (!extracts) {
+      try {
+        old = await _setAside(cmd.destLabel, job.id);
+      } catch (e) {
+        jobs.markDone(
+          job.id,
+          JobStatus.failed,
+          error: e is RcloneException ? e.message : '$e',
+        );
+        return job.id;
+      }
+    }
+    if (stopped) {
+      await old?.putBack();
+      return job.id;
+    }
     // --stats-one-line gives a periodic single line we scrape a percentage from.
     final args = <String>[
       ...cmd.args,
       '--stats',
       '2s',
       '--stats-one-line',
+      '--stats-log-level',
+      'NOTICE',
+      // Names every file it writes (see [ExtractedNames]).
+      if (extracts) '-vv',
       ..._configArgs(),
     ];
     final Process proc;
@@ -124,31 +205,53 @@ class ArchiveService {
         environment: _env(),
       );
     } catch (e) {
-      jobs.markDone(job.id, JobStatus.failed, error: '$e');
+      final left = await old?.putBack();
+      jobs.markDone(job.id, JobStatus.failed, error: ['$e', ?left].join(' '));
       return job.id;
     }
     // Windows: no rclone child may outlive us and keep rclone.exe open in the
     // install dir (clean-uninstall requirement) — see WindowsChildJob.
     WindowsChildJob.adopt(proc.pid);
-    var terminal = false;
+    var terminal = stopped;
+    final kept = old;
+    final names = extracts ? ExtractedNames() : null;
     // Stop routes here (kill the child); markDone guards against a later exit flip.
-    jobs.registerCancel(job.id, () async {
+    Future<void> stop() async {
       terminal = true;
       proc.kill();
-      jobs.markDone(job.id, JobStatus.canceled);
-    });
+      String? left;
+      if (kept != null) {
+        await proc.exitCode;
+        left = await kept.putBack(discard: true);
+      }
+      jobs.markDone(
+        job.id,
+        left == null ? JobStatus.canceled : JobStatus.failed,
+        error: left == null ? null : 'Stopped. $left',
+      );
+    }
+
+    if (stopped) {
+      await stop();
+      return job.id;
+    }
+    jobs.registerCancel(job.id, stop);
 
     final errTail = <String>[];
-    // ONLY the real `--stats-one-line` summary ("Transferred: X / Y, NN%, …") is a
+    // ONLY the real `--stats-one-line` summary ("NOTICE: X / Y, NN%, …") is a
     // progress line — scrape the percent from THAT shape, never from an arbitrary
     // "NN%" (a filename legitimately contains one). Every other line goes to
     // errTail, so an error that embeds a percent-containing path is never swallowed.
-    final statsRe = RegExp(r'Transferred:.*?,\s*(\d{1,3})%');
+    final statsRe = RegExp(
+      r'(?:Transferred|NOTICE):\s+[\d.]+ \S+ / [\d.]+ \S+, (\d{1,3})%',
+    );
     final stderrDone = proc.stderr
         .transform(const Utf8Decoder(allowMalformed: true))
         .transform(const LineSplitter())
         .forEach((line) {
           if (line.trim().isEmpty) return;
+          names?.read(line);
+          if (_chatter.hasMatch(line)) return;
           final m = statsRe.firstMatch(line);
           if (m != null) {
             if (!terminal) {
@@ -169,19 +272,75 @@ class ArchiveService {
         await stderrDone;
       } catch (_) {}
       if (terminal) return; // Stop already marked it canceled.
+      String? error;
       if (code == 0) {
-        jobs.markDone(job.id, JobStatus.success);
+        error = await old?.drop() ?? await _lost(names, cmd.destLabel);
       } else {
-        jobs.markDone(
-          job.id,
-          JobStatus.failed,
-          error: errTail.isNotEmpty
-              ? errTail.last
-              : 'rclone exited with code $code',
-        );
+        error = [
+          errTail.isNotEmpty ? errTail.last : 'rclone exited with code $code',
+          ?await old?.putBack(discard: true),
+        ].join(' ');
       }
+      jobs.markDone(
+        job.id,
+        error == null ? JobStatus.success : JobStatus.failed,
+        error: error,
+      );
     }());
     return job.id;
+  }
+
+  static final _chatter = RegExp(r'^\S+ \S+ (DEBUG|INFO) +: ');
+
+  /// Why [dest] may not be written, or null when nothing is there. An empty
+  /// folder is nothing to an archive that is extracted there ([isFolder]).
+  Future<String?> _inTheWay(String dest, {required bool isFolder}) async {
+    final client = _ref.read(engineControllerProvider).client;
+    if (client == null) return 'Engine not ready';
+    final ops = RcApi(client).operations;
+    final (:folder, :name) = splitPlace(dest);
+    try {
+      if (name.isNotEmpty) {
+        final there = await ops.stat(folder, name);
+        if (there == null) return null;
+        if (!isFolder || !there.isDir) return _thereByNow;
+      }
+      final inside = await ops.listOrNull(folder, name, opt: Remote.namesOpt);
+      if (inside != null) return inside.isEmpty ? null : _thereByNow;
+    } on RcloneException catch (e) {
+      if (e.message.contains('directory not found')) return null;
+    } catch (_) {
+      // Said below.
+    }
+    return "Couldn't check the destination, so nothing was written.";
+  }
+
+  static const _thereByNow =
+      'There is something with this name there by now. It was not replaced. Do '
+      'it again to choose what to do.';
+
+  /// Keeps the old archive at [dest] until the new one is complete, where the
+  /// engine would write into it.
+  Future<SetAside?> _setAside(String dest, int jobId) async {
+    final client = _ref.read(engineControllerProvider).client;
+    if (client == null) {
+      throw RcloneException('operations/movefile', 'Engine not ready');
+    }
+    final (:folder, :name) = splitPlace(dest);
+    if (!await SetAside.neededOn(client, folder)) return null;
+    final old = SetAside(client, folder, name, SetAside.tagFor(jobId));
+    await old.take();
+    return old;
+  }
+
+  Future<String?> _lost(ExtractedNames? names, String dest) async {
+    if (names == null) return null;
+    final ignoresCase =
+        names.alike.isNotEmpty &&
+        await _ref
+            .read(fileOpsProvider)
+            .ignoresCase(Remote(name: dest, type: '', fs: dest));
+    return names.outcome(ignoresCase: ignoresCase);
   }
 
   /// Largest number of `archive list` lines kept in memory / rendered — a

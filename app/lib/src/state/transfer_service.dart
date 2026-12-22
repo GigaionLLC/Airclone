@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../rclone/models/job.dart';
@@ -7,6 +9,7 @@ import 'engine_controller.dart';
 import 'file_ops.dart';
 import 'jobs_controller.dart';
 import 'name_conflict.dart';
+import 'set_aside.dart';
 import 'transfer_options.dart';
 
 /// Builds async rclone transfers and registers them as [Job]s so the Jobs panel
@@ -32,6 +35,9 @@ class TransferService {
   /// has said so. Otherwise the name was free when they were last asked, and the
   /// engine is told to leave alone what may have come since, while the job was
   /// waiting or before a [retry]. The job then fails and says why.
+  ///
+  /// A move within one remote keeps what it replaces until the new one is there
+  /// (see [SetAside]).
   Future<void> transfer({
     required Remote srcRemote,
     required String srcPath,
@@ -64,6 +70,7 @@ class TransferService {
     };
     jobs.update(job.id, rcMethod: folderMethod, rcParams: where);
 
+    final tag = SetAside.tagFor(job.id);
     // Dispatched by the jobs queue once a transfer slot is free, and again by
     // [retry]: what failed may have been the look at the source.
     jobs.enqueue(job.id, () async {
@@ -84,6 +91,28 @@ class TransferService {
       }
       final keepsEmpty =
           isDir && (isMove || await _holdsEmptyFolders(client, dstRemote));
+      final keepsOld =
+          replaces &&
+          isMove &&
+          await _movesByItself(client, srcRemote, dstRemote);
+      _Replacing? old;
+      if (keepsOld) {
+        old = isDir
+            ? _ReplacingFolder(
+                _ref.read(fileOpsProvider),
+                dstRemote,
+                dstPath,
+                SetAside.folderFor(dstPath, tag),
+              )
+            : _ReplacingFile(
+                client,
+                SetAside(client, dstRemote.fs, dstPath, tag),
+                srcRemote.fs,
+                srcPath,
+              );
+        // Of an attempt that was cut off.
+        if (attempt > 1) await old.putBack();
+      }
       // Stopped meanwhile.
       if (!jobs.isUnderWay(job.id, attempt)) return;
 
@@ -101,21 +130,26 @@ class TransferService {
           // what differs, but a move would then delete sources it did not copy.
           if (!replaces)
             '_config': {isMove ? 'IgnoreExisting' : 'Immutable': true},
+          '_config': ?old?.config,
           '_async': true,
         };
         jobs.onEnded(
           job.id,
-          (error) => _folderEnded(
-            client,
-            srcRemote,
-            srcPath,
+          (error) => _settled(
+            old,
             error,
-            isMove: isMove,
-            replaces: replaces,
-            // One with files in it is there.
-            mayBeMissing: keepsEmpty && (jobs.filesSent(job.id) ?? 0) == 0
-                ? (dstRemote, dstPath)
-                : null,
+            () => _folderEnded(
+              client,
+              srcRemote,
+              srcPath,
+              error,
+              isMove: isMove,
+              replaces: replaces,
+              // One with files in it is there.
+              mayBeMissing: keepsEmpty && (jobs.filesSent(job.id) ?? 0) == 0
+                  ? (dstRemote, dstPath)
+                  : null,
+            ),
           ),
         );
       } else {
@@ -124,8 +158,15 @@ class TransferService {
           ...where,
           // Not `Immutable`, which these two calls take no notice of.
           if (!replaces) '_config': const {'IgnoreExisting': true},
+          '_config': ?old?.config,
           '_async': true,
         };
+        if (old != null) {
+          jobs.onEnded(
+            job.id,
+            (error) => _settled(old, error, () async => error),
+          );
+        }
         if (!replaces) {
           final sent = _sent;
           final crowded = jobs.runningCount > _crowd;
@@ -148,8 +189,98 @@ class TransferService {
           });
         }
       }
-      await _dispatchResolved(jobs, client, job.id, method, params);
+      final sending = _dispatchResolved(jobs, client, job.id, method, params);
+      if (old != null) {
+        jobs.registerCancel(
+          job.id,
+          () => _stopReplacing(jobs, client, job.id, sending, old!),
+        );
+      }
+      await sending;
     }, many: true);
+  }
+
+  /// Whether the engine asks [to] itself to move things there from [from], and
+  /// so deletes what is in the way first.
+  Future<bool> _movesByItself(
+    RcloneClient client,
+    Remote from,
+    Remote to,
+  ) async {
+    // Two disks are one remote to the engine.
+    final same =
+        from.isLocal && to.isLocal ||
+        placeOf(from.fs).first == placeOf(to.fs).first;
+    return same && await SetAside.neededOn(client, to.fs);
+  }
+
+  /// What a job ends with that may have set something aside: what [ended] says,
+  /// and where the old file is when it is not where it should be.
+  Future<String?> _settled(
+    _Replacing? old,
+    String? error,
+    Future<String?> Function() ended,
+  ) async {
+    final said = await ended();
+    if (old == null) return said;
+    // Stop is at it, and ends the job.
+    if (old.stopping case final stop?) {
+      await stop.future;
+      return said;
+    }
+    final left = error == null ? await old.drop() : await old.putBack();
+    return left == null
+        ? said
+        : said == null
+        ? left
+        : '$said $left';
+  }
+
+  /// Stop, for a move that may have set something aside: the engine has to be
+  /// done with it before that can be put back.
+  Future<void> _stopReplacing(
+    JobsController jobs,
+    RcloneClient client,
+    int jobId,
+    Future<void> sending,
+    _Replacing old,
+  ) async {
+    final stopping = old.stopping = Completer<void>();
+    String? left;
+    try {
+      await sending;
+      final jobid = _job(jobId)?.jobid;
+      final api = RcApi(client).job;
+      var over = jobid == null;
+      if (jobid != null) {
+        try {
+          await api.stop(jobid);
+        } catch (_) {
+          // It may have ended.
+        }
+      }
+      for (var i = 0; !over && i < 50; i++) {
+        try {
+          over = (await api.status(jobid!))['finished'] == true;
+        } catch (_) {
+          // Asked again.
+        }
+        if (!over) {
+          await Future<void>.delayed(const Duration(milliseconds: 200));
+        }
+      }
+      left = over
+          ? await old.putBack()
+          : 'The engine is still busy with it. If something is missing, it is '
+                'now called "${old.aside}".';
+    } finally {
+      jobs.markDone(
+        jobId,
+        left == null ? JobStatus.canceled : JobStatus.failed,
+        error: left == null ? null : 'Stopped. $left',
+      );
+      stopping.complete();
+    }
   }
 
   /// Dispatches so far, to know how many came after one of them.
@@ -244,18 +375,41 @@ class TransferService {
     if (!isMove) return null;
     // Where rclone moves file by file, or into a folder that exists, it empties
     // the source folder and keeps it. This call removes only an empty one.
+    final ops = RcApi(client).operations;
     try {
-      await RcApi(client).operations.rmdir(srcRemote.fs, srcPath);
+      await ops.rmdir(srcRemote.fs, srcPath);
+      return null;
     } on RcloneException catch (e) {
-      if (!replaces && e.message.contains('not empty')) {
-        return 'Not everything was moved. What is left in the old folder may '
-            'have a file with the same name in the new one, which was not '
-            'replaced. Move the folder again to choose what to do.';
+      if (!e.message.contains('not empty') &&
+          !await _holdsSomething(client, srcRemote, srcPath)) {
+        return null; // Gone already.
       }
     } catch (_) {
-      // Gone already.
+      return null;
     }
-    return null;
+    return replaces
+        ? 'Not everything was moved. The rest is still in the old folder. Move '
+              'it again to try once more.'
+        : 'Not everything was moved. What is left in the old folder may '
+              'have a file with the same name in the new one, which was not '
+              'replaced. Move the folder again to choose what to do.';
+  }
+
+  /// Whether there is anything in the folder [path]. Not every remote words the
+  /// refusal to remove a full folder alike.
+  Future<bool> _holdsSomething(
+    RcloneClient client,
+    Remote remote,
+    String path,
+  ) async {
+    try {
+      final inside = await RcApi(
+        client,
+      ).operations.listOrNull(remote.fs, path, opt: Remote.namesOpt);
+      return inside != null && inside.isNotEmpty;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Stores the resolved [method]/[params] on the job (so it can be replayed by
@@ -443,6 +597,80 @@ class TransferService {
         return const [];
       }
       rethrow;
+    }
+  }
+}
+
+/// What a move is about to replace, kept until the new one is there.
+abstract class _Replacing {
+  /// Goes with the call that moves.
+  Map<String, dynamic> get config;
+
+  /// Where the old one is meanwhile.
+  String get aside;
+
+  /// Set by Stop, and done when that has put things right.
+  Completer<void>? stopping;
+
+  /// Both return what is wrong, or null.
+  Future<String?> drop();
+  Future<String?> putBack();
+}
+
+class _ReplacingFile extends _Replacing {
+  _ReplacingFile(this._client, this._old, this._srcFs, this._srcPath);
+  final RcloneClient _client;
+  final SetAside _old;
+  final String _srcFs;
+  final String _srcPath;
+
+  @override
+  Map<String, dynamic> get config => {'Suffix': _old.suffix};
+  @override
+  String get aside => _old.aside;
+  @override
+  Future<String?> drop() => _old.drop();
+
+  /// The new one can be there after an error too, as when only its source could
+  /// not be deleted.
+  @override
+  Future<String?> putBack() => _old.putBack(
+    arrived: (now) async {
+      final from = await RcApi(_client).operations.stat(_srcFs, _srcPath);
+      return from == null || from.size >= 0 && from.size == now.size;
+    },
+  );
+}
+
+class _ReplacingFolder extends _Replacing {
+  _ReplacingFolder(this._ops, this._remote, this._path, this.aside);
+  final FileOps _ops;
+  final Remote _remote;
+  final String _path;
+  @override
+  final String aside;
+
+  @override
+  Map<String, dynamic> get config => {'BackupDir': folderFs(_remote, aside)};
+
+  @override
+  Future<String?> drop() async {
+    try {
+      await _ops.removeFolder(_remote, aside);
+      return null;
+    } catch (_) {
+      return 'The new files are there, but the old ones could not be deleted. '
+          'They are now in "$aside".';
+    }
+  }
+
+  @override
+  Future<String?> putBack() async {
+    try {
+      await _ops.putFolderBack(_remote, aside, _path);
+      return null;
+    } catch (_) {
+      return 'Files that were to be replaced are now in "$aside".';
     }
   }
 }

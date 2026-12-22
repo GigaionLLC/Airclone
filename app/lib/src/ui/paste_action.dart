@@ -263,6 +263,105 @@ Future<void> uploadNamesIntoFolder(
   }
 }
 
+/// Asks about [dest], a place written out whole such as `gd:a/b.zip`, as
+/// [transferSourcesInto] does when something is there. It is a folder that gets
+/// the contents of an archive ([folder]), or a file.
+///
+/// Returns where to write and whether that may replace what is there, or null
+/// when nothing is to be written. An empty folder is no conflict. What cannot
+/// be replaced, as a folder by a file or one of the [sources] by what is made
+/// of it, is kept without a question. [nameInRoot] is for a second folder when
+/// [dest] is a whole remote, which has no name.
+Future<({String dest, bool replaces})?> askWhereToWrite(
+  BuildContext context,
+  WidgetRef ref,
+  String dest, {
+  required bool folder,
+  Iterable<String> sources = const [],
+  String nameInRoot = 'Archive',
+}) async {
+  final w = windowOf(context, ref);
+  if (placeOf(dest).any((p) => p == '.' || p == '..')) {
+    _say(w.context, 'Write the destination without "." or ".." in it.');
+    return null;
+  }
+  if (w.ref.read(_transferInFlightProvider) != null) {
+    _say(
+      w.context,
+      'Nothing was written: the folder for the transfer before this one is '
+      'still being checked. Try again in a moment.',
+    );
+    return null;
+  }
+  Remote at(String fs) => Remote(
+    name: fs,
+    type: '',
+    fs: fs,
+    isLocal: RegExp(r'^([A-Za-z]:)?/').hasMatch(fs),
+  );
+  return _whileBusy(w, () async {
+    final (folder: parent, :name) = splitPlace(dest);
+    final there = await _Destination.read(w, at(parent), '', mayBeNew: true);
+    if (there == null) return null;
+    if (name.isEmpty && !folder) {
+      if (w.context.mounted) _say(w.context, 'The archive needs a name.');
+      return null;
+    }
+    if (name.isEmpty ? there.taken.isEmpty : !await there.has(name)) {
+      return (dest: dest, replaces: false);
+    }
+    Future<String> free(String n) async {
+      // The number goes before the whole of ".tar.gz".
+      final end = folder
+          ? n.length
+          : n.lastIndexOf(RegExp(r'(\.tar)?\.[^.]+$', caseSensitive: false));
+      final base = end > 0 ? n.substring(0, end) : n;
+      var name = n;
+      for (var i = 2; await there.has(name); i++) {
+        name = '$base ($i)${n.substring(base.length)}';
+      }
+      return '$parent$name';
+    }
+
+    final second = name.isEmpty ? nameInRoot : name;
+    final isFolder =
+        name.isEmpty ||
+        there.folders.any((f) => f.toLowerCase() == name.toLowerCase());
+    var keep = isFolder != folder;
+    for (final s in sources) {
+      final place = placeOf(s);
+      keep |=
+          place.length == there.place.length + 1 &&
+          await isWithin(place, [...there.place, name], there.ignoresCase);
+    }
+    if (keep) return (dest: await free(second), replaces: false);
+    if (folder && name.isNotEmpty) {
+      final inside = await _Destination.read(
+        w,
+        at('$parent$name/'),
+        '',
+        mayBeNew: true,
+      );
+      if (inside == null) return null;
+      if (inside.taken.isEmpty) return (dest: dest, replaces: false);
+    }
+    if (!w.context.mounted) return null;
+    final shown = name.isEmpty ? dest : name;
+    final choice = await showCopyConflictDialog(
+      w.context,
+      collisions: [shown],
+      total: 1,
+      folders: {if (folder) shown},
+    );
+    if (!w.context.mounted) return null;
+    return switch (choice) {
+      ConflictChoice.overwrite => (dest: dest, replaces: true),
+      ConflictChoice.keepBoth => (dest: await free(second), replaces: false),
+      ConflictChoice.skip || ConflictChoice.cancel => null,
+    };
+  });
+}
+
 Future<T> _whileBusy<T>(WindowScope w, Future<T> Function() prepare) async {
   final latch = w.ref.read(_transferInFlightProvider.notifier);
   final done = Completer<void>();
@@ -303,12 +402,13 @@ class _Destination {
   final Future<bool> Function() ignoresCase;
 
   /// Asks [remote] what is in [path]. Null, once the user has been told, when it
-  /// does not say.
+  /// does not say. With [mayBeNew] a folder that is not there is an empty one.
   static Future<_Destination?> read(
     WindowScope w,
     Remote remote,
-    String path,
-  ) async {
+    String path, {
+    bool mayBeNew = false,
+  }) async {
     final place = placeOf(remote.fs, path);
     final ops = w.ref.read(fileOpsProvider);
     Future<bool>? answer;
@@ -330,9 +430,15 @@ class _Destination {
         }
         // listOrNull, not list: an answer with NO listing in it must reach the
         // fail-closed path below rather than arriving here as "empty folder".
-        final entries = await RcApi(
-          client,
-        ).operations.listOrNull(remote.listFs, path, opt: Remote.namesOpt);
+        List<RcloneFile>? entries;
+        try {
+          entries = await RcApi(
+            client,
+          ).operations.listOrNull(remote.listFs, path, opt: Remote.namesOpt);
+        } on RcloneException catch (e) {
+          if (!mayBeNew || !e.message.contains('directory not found')) rethrow;
+          entries = const [];
+        }
         if (!w.context.mounted) return null;
         if (entries != null) {
           taken.addAll(entries.map((f) => f.name));

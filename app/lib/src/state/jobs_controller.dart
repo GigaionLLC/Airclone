@@ -53,9 +53,11 @@ class JobsController extends Notifier<List<Job>> {
   /// Console commands ([JobType.command]) and archive ops ([JobType.archive]) run
   /// as their own subprocess/stream jobs and must NOT consume a transfer slot (a
   /// read-only `ls` or a user-initiated compress shouldn't stall queued copies).
+  /// A delete ([JobType.delete]) transfers nothing.
   static bool _holdsSlot(Job j) =>
       j.status == JobStatus.running &&
       j.type != JobType.command &&
+      j.type != JobType.delete &&
       j.type != JobType.archive;
 
   /// Takes over a list that was put into [state] from outside.

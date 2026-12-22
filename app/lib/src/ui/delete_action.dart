@@ -3,14 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../rclone/models/remote.dart';
-import '../state/file_ops.dart';
+import '../state/delete_service.dart';
 import '../state/tree_state.dart';
 import 'file_op_dialogs.dart';
 import 'op_failure.dart';
 import 'pane_drag.dart';
 
-/// One entry to delete and the folder it lives in.
-typedef DeleteItem = ({String parentPath, RcloneFile file});
+export '../state/delete_service.dart' show DeleteItem;
 
 /// The known listing of a folder, unfiltered, or null when there is none.
 typedef FolderListing = List<RcloneFile>? Function(String folder);
@@ -19,7 +18,8 @@ typedef FolderListing = List<RcloneFile>? Function(String folder);
 /// delete behind the toolbar, the menus, the Delete key and the phone bar.
 ///
 /// An entry that cannot be deleted never stops the rest: the failures are
-/// collected and named in one message. `ran` is false when nothing was attempted
+/// collected and named in one message, as is what a Stop left (see
+/// [DeleteService]). `ran` is false when nothing was attempted
 /// (nothing to delete, or the user cancelled); `failed` is how many entries are
 /// still there. Re-listing is the caller's job, and is due whenever it ran.
 /// [listing] is what the question's warning about shared names is based on.
@@ -33,7 +33,7 @@ Future<({bool ran, int failed})> confirmAndDelete(
   final targets = withoutNested(items);
   if (targets.isEmpty) return (ran: false, failed: 0);
   // Taken now: the pane may be gone by the time a long delete ends.
-  final ops = ref.read(fileOpsProvider);
+  final service = ref.read(deleteServiceProvider);
   final messenger = ScaffoldMessenger.maybeOf(context);
   final ok = await showDeleteConfirm(
     context,
@@ -42,30 +42,22 @@ Future<({bool ran, int failed})> confirmAndDelete(
     sharedNames: sharingNames(targets, listing),
   );
   if (!ok) return (ran: false, failed: 0);
-  final failed = <String>[];
-  Object? firstError;
-  for (final t in targets) {
-    try {
-      await ops.deleteEntry(remote, t.file, t.parentPath);
-    } catch (e) {
-      failed.add(t.file.name);
-      firstError ??= e;
-    }
-  }
-  if (firstError != null && (messenger?.mounted ?? false)) {
+  final report = await service.deleteAll(
+    remote,
+    targets,
+    explain: deleteOutcomeText,
+  );
+  final said = deleteOutcomeText(report);
+  if (said != null && (messenger?.mounted ?? false)) {
     messenger!
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(
-            deleteFailureText(failed, targets.length, firstError),
-            maxLines: 5,
-            overflow: TextOverflow.ellipsis,
-          ),
+          content: Text(said, maxLines: 5, overflow: TextOverflow.ellipsis),
         ),
       );
   }
-  return (ran: true, failed: failed.length);
+  return (ran: true, failed: report.left);
 }
 
 /// [items] minus anything inside a folder that is itself being deleted. The
@@ -118,12 +110,28 @@ List<RcloneFile> sharingNames(List<DeleteItem> items, FolderListing listing) {
   ];
 }
 
+/// What to say about a delete that left something, or null when all is gone.
+String? deleteOutcomeText(DeleteReport r) {
+  final failure = r.firstError == null
+      ? null
+      : deleteFailureText(r.failed, r.total, r.firstError!);
+  if (!r.stopped) return failure;
+  final rest = r.untouched.length;
+  return [
+    'Stopped: ${r.deleted} of ${r.total} deleted.',
+    if (r.partly != null) '"${r.partly}" may have lost some of its contents.',
+    if (rest > 0) 'Not touched: ${_names(r.untouched)}.',
+    ?failure,
+  ].join(' ');
+}
+
+String _names(List<String> names) => names.length <= 3
+    ? names.join(', ')
+    : '${names.take(3).join(', ')} and ${names.length - 3} more';
+
 /// What to say when [failed] of [total] entries could not be deleted.
 String deleteFailureText(List<String> failed, int total, Object error) {
   final reason = failureReason(error);
   if (total == 1) return "Couldn't delete ${failed.single}: $reason";
-  final names = failed.length <= 3
-      ? failed.join(', ')
-      : '${failed.take(3).join(', ')} and ${failed.length - 3} more';
-  return "Couldn't delete $names (${failed.length} of $total): $reason";
+  return "Couldn't delete ${_names(failed)} (${failed.length} of $total): $reason";
 }

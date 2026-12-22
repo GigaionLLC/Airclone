@@ -50,10 +50,10 @@ class Job {
 
   final JobStatus status;
 
-  /// Bytes transferred so far.
+  /// Bytes transferred so far; for a [JobType.delete], how many items are done.
   final int bytes;
 
-  /// Total bytes expected; `0` until known.
+  /// Total bytes expected; `0` until known. Items for a [JobType.delete].
   final int total;
 
   /// Current speed in bytes per second.
