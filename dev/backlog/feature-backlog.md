@@ -135,8 +135,8 @@ PREPARE_FOR_SUBMISSION):**
   **Preview pane** is still open — preview today is a modal (`ui/preview_dialog.dart`) plus Quick Look.
 - [x] **Native per-OS look** as default + a **skin selector** — `state/skin.dart` persists the choice and
   defaults to `Skin.forHost()` (Explorer on Windows, Finder on macOS, GNOME on Linux; the brand look on
-  mobile). The `Skin` enum and its `SkinTokens` live in `ui/theme/tokens.dart`, and the selector is in
-  `ui/settings_screen.dart`. Honest scope: the per-skin tokens are typography/density axes, deliberately
+  mobile). The `Skin` enum and its `SkinTokens` live in `ui/theme/tokens.dart`. Since 2026-12-22 a skin is
+  chosen together with a layout, as one look (`kLookRows` in `state/look_intro.dart`). Honest scope: the per-skin tokens are typography/density axes, deliberately
   "starting points, refined when each skin is built out" — not finished per-OS chrome.
 - [~] **Native window chrome** — **Mica/Acrylic backdrop shipped (opt-in)** a25
   (`state/window_backdrop.dart`). Still open, and verified absent — the repo has no titlebar code at

@@ -56,7 +56,7 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 | Search, find duplicates, get a public link | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Desktop layout (sidebar, two panes, top bar) | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ | ⚠️ | ⚠️ |
 | Explorer layout (experimental, turned on in Settings) | | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ |
-| Choose your look: layout, skin and theme on one page | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Choose your look: Windows, macOS, Linux or Airclone | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Interface size (80–250%, and `AIRCLONE_SCALE`) | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | Tree view | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | Drag and drop (between panes and to or from the OS) | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
@@ -72,11 +72,12 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
   wide. Android TV always uses the phone layout, with the tabs as a side rail, and you drive it with
   the remote.
 - **The Explorer layout** (⚠️) is still being tested, so it is hidden until you turn on **Show
-  experimental layouts** under Settings → Appearance. It arranges
+  experimental layouts** under Settings → Appearance. There it is called `Windows`. It arranges
   itself for any size of window; phones and televisions have a first, simple version. The Web UI offers it too. See
   [The Explorer layout](browsing.md#the-explorer-layout).
 - **Choose your look** is shown once when you first open Airclone, and again from Settings →
-  Appearance. It offers only the layouts your device has, so on most it is about skin and theme. See
+  Appearance. `Windows` is there only while experimental layouts are shown, because it is the Explorer
+  layout; the other three are Airclone's own arrangement, each with its own colors and shapes. See
   [Choosing how Airclone looks](getting-started.md#choosing-how-airclone-looks).
 - **Open in another app** on a desktop opens a file straight from a drive you have already mounted
   for that remote, with no download first. Without a mount, and on phones, it downloads a copy

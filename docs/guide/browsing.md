@@ -39,7 +39,7 @@ neither pane can be squeezed below a fifth of the area, and the position is reme
 launches.
 
 Click anywhere in a pane to make it the **active** pane. The active pane is what the keyboard, the
-sidebar, the details panel and the status bar all follow. In the default Airclone skin the active
+sidebar, the details panel and the status bar all follow. In the `Airclone` look the active
 pane is marked with a small coloured dot at the left of its address row.
 
 **On the phone** the split is opt-in and off by default. Open `⋯` (`More actions`) in the pane
@@ -119,8 +119,8 @@ list on a phone.
 
 On the desktop the `View` menu in the command row carries the modes plus four icon sizes:
 `Extra large icons`, `Large icons`, `Medium icons` and `Small icons`. Picking a size also switches
-the pane to Icons. Under the `Windows Explorer`, `macOS Finder` and `Linux (GNOME)` skins the pane
-additionally gets a small segmented switcher next to the `Sort` menu, and the Windows skin puts
+the pane to Icons. Under the `macOS` and `Linux` looks, and `Airclone with Windows colors`, the pane
+additionally gets a small segmented switcher next to the `Sort` menu, and the Windows colors put
 `Details view` and `Large thumbnails` toggles in the bottom-right of the status bar.
 
 On the phone, `⋯` → `View` lists `List`, `Grid` and `Gallery`, and the view button in the header

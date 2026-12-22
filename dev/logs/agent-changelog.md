@@ -13,6 +13,20 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22] - One choice of look: Windows, macOS, Linux or Airclone
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/{app_layout,look_intro,look_preview,skin}.dart`, `app/lib/src/ui/look_intro{,_choice,_preview}.dart`,
+`app/lib/src/ui/{app,home_screen,settings_screen}.dart`, `app/lib/src/ui/theme/tokens.dart`,
+`app/test/{look_intro,look_intro_page,look_intro_shots,app_layout,skin,explorer_shell,explorer_keyboard}_test.dart`,
+`docs/guide/{getting-started,platforms,browsing}.md`, `wiki/core/{05,06,07}`, `DESIGN.md`, `dev/backlog/feature-backlog.md`, this changelog
+**Database/API Changes:** None. `skin`, `skin_explorer` and `layout_*` keep their names and meaning
+**Summary:** A layout and a skin are chosen together, from one table (`kLookRows`) and in one order, on the page and under Settings >
+Appearance > Layout; the separate Skin choice is gone. The look for the system is selected for new and existing users unless they
+picked one before; a television gets Airclone. "Keep what I have now", or closing the page, changes nothing, and a combination that is no
+row stays as an extra entry in Settings. The Explorer layout is still experimental on every device, so `Windows` is neither offered nor
+suggested without that switch, and Airclone is suggested in its place.
+
 ## [2026-12-22] - Explorer layout: no rows of files that are gone
 
 **Agent:** Claude Code (Claude Opus 5.6)

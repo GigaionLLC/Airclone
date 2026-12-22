@@ -90,11 +90,11 @@ gnome }` — is three things at once, all installed together by
   status-bar view toggles), read through `AircloneTheme.chromeOf(context)`.
 
 So **never branch on `Platform.isWindows` for looks** — the host OS only chooses the *default* skin,
-and the active one is a setting. Add a `SkinChrome` field instead — the rule
+and the active one comes with the look the user chose (`kLookRows`). Add a `SkinChrome` field instead — the rule
 [DESIGN.md](../../DESIGN.md) already states. A new install defaults to `Skin.forHost()`, so the app
 reads like the file manager the user already knows — Windows Explorer, macOS Finder, GNOME Files; Android
 and iOS get the brand look, since the phone shell has its own Material grammar. A persisted choice
-always wins (`skinProvider` in [07-state-context.md](07-state-context.md)).
+always wins (`savedSkinProvider` in [07-state-context.md](07-state-context.md)).
 
 ## 🔠 Typography Scale
 
