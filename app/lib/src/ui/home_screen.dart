@@ -587,7 +587,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       final found = next.valueOrNull;
       if (found != null) unawaited(_offerBackupRestore(found));
     });
-    final layout =
+    final AppLayout layout =
         // A look being tried on goes before the stored one.
         ref.watch(lookPreviewProvider)?.layout ??
         ref.watch(chosenLayoutProvider);

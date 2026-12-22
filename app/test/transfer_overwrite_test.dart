@@ -3,6 +3,7 @@
 library;
 
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:airclone/src/rclone/models/job.dart';
 import 'package:airclone/src/rclone/models/remote.dart';
@@ -21,6 +22,7 @@ import 'package:airclone/src/ui/pane_drag.dart';
 import 'package:airclone/src/ui/paste_action.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
 import 'package:airclone_rc/airclone_rc.dart';
+import 'package:file_selector/file_selector.dart' show XFile;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 // flutter_test's binding also defines `EnginePhase`; hide it so ours wins.
@@ -54,6 +56,16 @@ class _Client implements RcloneClient, ObjectUploader {
   Completer<void>? holdUpload;
   Object? listError;
   bool finished = false;
+  Completer<void>? holdRmdir;
+  Object? rmdirError;
+  Object? statError;
+
+  /// Calls that wait before they are answered, by method.
+  final hold = <String, Completer<void>>{};
+
+  /// How many files a job says it has sent.
+  int? sentFiles;
+  String? jobError;
 
   List<Map<String, dynamic>> sent(String method) => [
     for (final (m, p) in calls)
@@ -81,6 +93,7 @@ class _Client implements RcloneClient, ObjectUploader {
         '${p['fs']}${p['remote']}'.replaceFirst(':local,copy_links=true:', '');
     switch (method) {
       case 'operations/list':
+        await hold[method]?.future;
         if (listError != null) throw listError!;
         var folder = at();
         if (!folder.endsWith('/') && !folder.endsWith(':')) folder += '/';
@@ -100,6 +113,8 @@ class _Client implements RcloneClient, ObjectUploader {
           ],
         };
       case 'operations/stat':
+        await hold[method]?.future;
+        if (statError != null) throw statError!;
         final dir = files.entries.any(
           (e) => e.value.any((f) => '${e.key}$f'.startsWith('${at()}/')),
         );
@@ -111,8 +126,19 @@ class _Client implements RcloneClient, ObjectUploader {
         return {
           if (answer != null) 'Features': {'CaseInsensitive': answer},
         };
+      case 'operations/rmdir':
+        await holdRmdir?.future;
+        if (rmdirError != null) throw rmdirError!;
+      case 'operations/copyfile' || 'operations/movefile':
+        await hold[method]?.future;
+      case 'core/stats':
+        return {'transfers': ?sentFiles};
       case 'job/status':
-        return {'finished': finished, 'success': true};
+        return {
+          'finished': finished,
+          'success': jobError == null,
+          'error': jobError ?? '',
+        };
     }
     return p['_async'] == true ? {'jobid': calls.length} : {};
   }
@@ -137,6 +163,11 @@ class _Engine extends EngineController {
   final RcloneClient _client;
   @override
   EngineUi build() => EngineUi(phase: EnginePhase.ready, client: _client);
+
+  void becomes(RcloneClient? client) => state = EngineUi(
+    phase: client == null ? EnginePhase.error : EnginePhase.ready,
+    client: client,
+  );
 }
 
 class _App {
@@ -147,6 +178,20 @@ class _App {
   final WidgetRef ref;
 
   TransferService get service => ref.read(transferServiceProvider);
+  JobsController get jobs => ref.read(jobsControllerProvider.notifier);
+  Job get job => ref.read(jobsControllerProvider).last;
+  _Engine get engine => ref.read(engineControllerProvider.notifier) as _Engine;
+
+  /// Lets the app ask how its jobs are doing.
+  Future<void> poll() async {
+    await tester.pump(const Duration(seconds: 1));
+    await settle();
+  }
+
+  Future<void> retry() async {
+    await service.retry(job.id);
+    await settle();
+  }
 
   Future<void> settle() async {
     await tester.pump();
@@ -295,6 +340,32 @@ void main() {
       expect(app.client.transfers, ['/x/a.txt > box:a.txt']);
       expect(app.client.sent('operations/list'), hasLength(1));
     });
+
+    _test(
+      'a dropped folder goes under its name, also with a slash behind it',
+      {
+        '/x/': {'F/a.txt'},
+        'box:': {'F/a.txt', 'a.txt'},
+      },
+      (app) async {
+        unawaited(uploadLocal(app.context, app.ref, ['/x/F/'], kBox, ''));
+        await app.settle();
+        expect(_asks(1, 1), findsOneWidget);
+        await app.answer('Keep both');
+        expect(app.client.transfers, ['/x/F/ > box:F (2)/']);
+      },
+    );
+
+    _test('a dropped disk, which has no name, goes nowhere', {}, (app) async {
+      for (final disk in [r'D:\', '/']) {
+        unawaited(uploadLocal(app.context, app.ref, [disk], kBox, ''));
+        await app.settle();
+        expect(find.textContaining('A whole disk'), findsOneWidget);
+        await app.tester.pump(const Duration(seconds: 6));
+        await app.settle();
+      }
+      expect(app.client.transfers, isEmpty);
+    });
   });
 
   group('transfers that are not there yet', () {
@@ -432,13 +503,19 @@ void main() {
         'work:': {'src/a.txt'},
       },
       (app) async {
+        // Twice: the first copy may not be there yet.
+        for (var i = 0; i < 2; i++) {
+          await app.send(['a.txt'], to: kDrive, toPath: 'src');
+          expect(_dialog, findsNothing);
+        }
+        expect(app.client.transfers, [
+          'work:src/a.txt > work:src/a (2).txt',
+          'work:src/a.txt > work:src/a (3).txt',
+        ]);
+        // Deleted since: nothing is sent onto its own name.
+        app.client.files = {};
         await app.send(['a.txt'], to: kDrive, toPath: 'src');
-        expect(_asks(1, 1), findsOneWidget);
-        await app.answer('Keep both');
-        expect(app.client.transfers, ['work:src/a.txt > work:src/a (2).txt']);
-        await app.send(['a.txt'], to: kDrive, toPath: 'src');
-        await app.choose('Replace');
-        expect(app.client.transfers, hasLength(1));
+        expect(app.client.transfers, hasLength(2));
       },
     );
 
@@ -568,6 +645,45 @@ void main() {
       },
     );
 
+    _test(
+      'files picked in the browser',
+      {
+        'box:': {'in/a.txt'},
+      },
+      (app) async {
+        Future<void> pick(String button) async {
+          unawaited(
+            uploadFromBrowser(
+              app.context,
+              app.ref,
+              kBox,
+              'in',
+              pick: () async => [
+                for (final n in ['a.txt', 'b.txt'])
+                  XFile.fromData(Uint8List(3), path: n, name: n, length: 3),
+              ],
+            ),
+          );
+          await app.settle();
+          expect(_asks(1, 2), findsOneWidget);
+          await app.tester.tap(find.text(button));
+          await app.settle();
+          await app.tester.pump(const Duration(seconds: 6));
+          await app.settle();
+        }
+
+        await pick('Cancel');
+        expect(app.client.uploads, isEmpty);
+        await pick('Skip these');
+        expect(app.client.uploads, ['box:in/b.txt']);
+        await pick('Keep both');
+        expect(app.client.uploads.skip(1), [
+          'box:in/a (2).txt',
+          'box:in/b.txt',
+        ]);
+      },
+    );
+
     _test('go nowhere when the folder cannot be read', {}, (app) async {
       app.client.listError = RcloneException('operations/list', 'offline');
       await drop(app, 'a.txt');
@@ -624,6 +740,29 @@ void main() {
     );
 
     _test(
+      'is not done before the source is gone, however slow that is',
+      {
+        'work:': {'src/F/x.txt'},
+      },
+      (app) async {
+        JobStatus status() =>
+            app.ref.read(jobsControllerProvider).single.status;
+        await app.send(['F'], type: JobType.move);
+        app.client
+          ..finished = true
+          ..holdRmdir = Completer();
+        for (var i = 0; i < 3; i++) {
+          await app.tester.pump(const Duration(seconds: 1));
+        }
+        expect(status(), JobStatus.running);
+        app.client.holdRmdir!.complete();
+        await app.settle();
+        expect(status(), JobStatus.success);
+        expect(app.client.sent('operations/rmdir'), hasLength(1));
+      },
+    );
+
+    _test(
       'a copy leaves the source alone',
       {
         'work:': {'src/F/x.txt'},
@@ -638,6 +777,203 @@ void main() {
       },
     );
   });
+
+  group('what comes after the question', () {
+    const only = {'IgnoreExisting': true};
+
+    _test(
+      'only a name that was asked about may be replaced, on a retry too',
+      {
+        'box:': {'a.txt'},
+      },
+      (app) async {
+        await app.send(['a.txt', 'b.txt']);
+        await app.choose('Replace');
+        List<Object?> configs() => [
+          for (final p in app.client.sent('operations/copyfile')) p['_config'],
+        ];
+        expect(configs(), [null, only]);
+        for (final j in [...app.ref.read(jobsControllerProvider)]) {
+          app.jobs.markDone(j.id, JobStatus.failed, error: 'offline');
+          await app.service.retry(j.id);
+        }
+        await app.settle();
+        expect(configs(), [null, only, null, only]);
+      },
+    );
+
+    _test(
+      'the name of another case is replaced only where it is the same file',
+      {
+        'box:': {'A.TXT', 'b.txt'},
+      },
+      (app) async {
+        app.client.ignoresCase['box:'] = false;
+        await app.send(['a.txt', 'b.txt']);
+        expect(_asks(1, 2), findsOneWidget);
+        await app.choose('Replace');
+        expect(app.client.sent('operations/copyfile').first['_config'], only);
+        app.client
+          ..ignoresCase['box:'] = true
+          ..calls.clear();
+        await app.send(['a.txt'], fromPath: 'other');
+        await app.choose('Replace');
+        expect(
+          app.client.sent('operations/copyfile').single['_config'],
+          isNull,
+        );
+      },
+    );
+
+    for (final type in [JobType.copy, JobType.move]) {
+      _test('${type.name}: a file that was left alone is not "done"', {}, (
+        app,
+      ) async {
+        app.client
+          ..finished = true
+          ..sentFiles = 0;
+        await app.send(['a.txt'], type: type);
+        await app.poll();
+        expect(app.job.status, JobStatus.failed);
+        expect(app.job.error, contains('It was not replaced'));
+        app.client.sentFiles = 1;
+        await app.retry();
+        await app.poll();
+        expect(app.job.status, JobStatus.success);
+      });
+    }
+
+    _test(
+      'a folder: a copy names what differs, a move keeps it',
+      {
+        'work:': {'src/F/x.txt'},
+      },
+      (app) async {
+        app.client
+          ..finished = true
+          ..jobError = 'immutable file modified';
+        await app.send(['F']);
+        expect(app.client.sent('sync/copy').single['_config'], {
+          'Immutable': true,
+        });
+        await app.poll();
+        expect(app.job.error, contains('were not replaced'));
+
+        app.client
+          ..jobError = null
+          ..rmdirError = RcloneException(
+            'operations/rmdir',
+            'directory not empty',
+          );
+        await app.send(['F'], type: JobType.move, toPath: 'in');
+        expect(app.client.sent('sync/move').single['_config'], only);
+        await app.poll();
+        expect(app.job.status, JobStatus.failed);
+        expect(app.job.error, contains('Not everything was moved'));
+        app.client.rmdirError = null;
+        await app.retry();
+        await app.poll();
+        expect(app.job.status, JobStatus.success);
+      },
+    );
+
+    _test('a retry looks at the source again', {}, (app) async {
+      app.client.statError = RcloneException('operations/stat', 'offline');
+      await app.send(['a.txt']);
+      expect(app.client.transfers, ['work:src/a.txt/ > box:a.txt/']);
+      app.jobs.markDone(app.job.id, JobStatus.failed, error: 'offline');
+      app.client.statError = null;
+      await app.retry();
+      expect(app.client.transfers.last, 'work:src/a.txt > box:a.txt');
+    });
+
+    _test('Stop holds before the engine has given a number', {}, (app) async {
+      app.client.hold['operations/stat'] = Completer();
+      await app.send(['a.txt']);
+      await app.jobs.stop(app.job.id);
+      // Started again meanwhile: one of the two goes.
+      await app.retry();
+      app.client.hold.remove('operations/stat')!.complete();
+      await app.settle();
+      expect(app.client.transfers, hasLength(1));
+      await app.jobs.stop(app.job.id);
+      app.client.calls.clear();
+
+      app.client.hold['operations/copyfile'] = Completer();
+      await app.send(['b.txt']);
+      await app.jobs.stop(app.job.id);
+      expect(app.client.sent('job/stop'), isEmpty);
+      app.client.hold.remove('operations/copyfile')!.complete();
+      await app.settle();
+      expect(app.client.sent('job/stop'), hasLength(1));
+      expect(app.job.status, JobStatus.canceled);
+    });
+
+    _test('a new engine does not end the jobs of the old one', {}, (app) async {
+      await app.send(['a.txt'], type: JobType.move);
+      app.ref.read(queuePausedProvider.notifier).toggle();
+      await app.send(['b.txt']);
+      app.engine.becomes(null);
+      await app.settle();
+      final jobs = app.ref.read(jobsControllerProvider);
+      expect(jobs.map((j) => j.status), everyElement(JobStatus.failed));
+      expect(jobs.map((j) => j.error), [
+        contains('before this was finished'),
+        contains('before this was started'),
+      ]);
+
+      final next = _Client()..finished = true;
+      app.engine.becomes(next);
+      app.ref.read(queuePausedProvider.notifier).toggle();
+      await app.poll();
+      expect(next.calls, isEmpty);
+      for (final j in jobs) {
+        await app.service.retry(j.id);
+      }
+      await app.settle();
+      expect(next.transfers, [
+        'work:src/a.txt > box:a.txt',
+        'work:src/b.txt > box:b.txt',
+      ]);
+      expect(app.client.transfers, hasLength(1));
+    });
+
+    _test('a second transfer that is refused says so', {}, (app) async {
+      app.client.hold['operations/list'] = Completer();
+      await app.send(['a.txt']);
+      await app.send(['b.txt']);
+      expect(find.textContaining('Nothing was sent'), findsOneWidget);
+      app.client.hold.remove('operations/list')!.complete();
+      await app.settle();
+      expect(app.client.transfers, ['work:src/a.txt > box:a.txt']);
+    });
+  });
+
+  testWidgets('with options: two of one name do not go to one place', (
+    t,
+  ) async {
+    final shell = await pumpShell(t, dual: true);
+    final pane = t.element(find.byType(BrowserPane).first);
+    RcloneFile folder(String n) =>
+        RcloneFile(name: n, path: n, isDir: true, size: -1);
+    unawaited(
+      runAdvancedTransfer(
+        pane,
+        pane as WidgetRef,
+        0,
+        groups: [
+          EntryGroup('one', [folder('F')]),
+          EntryGroup('two', [folder('F')]),
+        ],
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.textContaining('called "F"'), findsOneWidget);
+    expect(_dialog, findsNothing);
+    expect(shell.client.sent('sync/copy'), isEmpty);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 6));
+  }, variant: shellPlatform);
 
   testWidgets('the classic layout: a question outlives its pane', (t) async {
     final shell = await pumpShell(t, dual: true);

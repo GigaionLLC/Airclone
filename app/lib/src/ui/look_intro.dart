@@ -273,7 +273,6 @@ class _LookIntroPageState extends ConsumerState<LookIntroPage> {
   Widget build(BuildContext context) {
     final c = AircloneTheme.of(context);
     final form = ref.watch(deviceFormProvider);
-    final window = MediaQuery.sizeOf(context);
     final now = ref.watch(currentLookProvider);
     final offered = _offered(form);
     final suggested = _suggested(form);
@@ -451,7 +450,6 @@ class _LookIntroPageState extends ConsumerState<LookIntroPage> {
     }
     final statusOn = ref.watch(lookStatusProvider);
     final system = ref.watch(lookSystemProvider);
-    final window = MediaQuery.sizeOf(context);
     // While the layout meant for this system is on the page but not finished,
     // calling another one the suggestion for it would only confuse.
     final settled = !offered.any(

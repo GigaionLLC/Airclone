@@ -14,6 +14,7 @@ import '../../state/download_settings.dart';
 import '../../state/engine_controller.dart';
 import '../../state/file_ops.dart';
 import '../../state/host_platform.dart';
+import '../../state/name_conflict.dart';
 import '../../state/os_integration.dart';
 import '../../state/sync_source.dart';
 import '../../state/transfer_options.dart';
@@ -591,12 +592,29 @@ Future<void> uploadLocal(
   // question. The ordinary case, a drag out of a single Explorer window, is one
   // folder and therefore one prompt.
   final byDir = <String, List<String>>{};
+  var disk = false;
   for (final p in paths) {
-    final norm = p.replaceAll('\\', '/');
+    // macOS ends the path of a folder in a slash. Left there it would have no
+    // name, and its files would go loose into the destination, unasked.
+    final norm = p.replaceAll('\\', '/').replaceFirst(RegExp(r'/+$'), '');
+    if (norm.isEmpty || RegExp(r'^[A-Za-z]:$').hasMatch(norm)) {
+      disk = true;
+      continue;
+    }
     final slash = norm.lastIndexOf('/');
     final dir = slash >= 0 ? norm.substring(0, slash) : '.';
     final name = slash >= 0 ? norm.substring(slash + 1) : norm;
     (byDir[dir] ??= <String>[]).add(name);
+  }
+  if (disk) {
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      const SnackBar(
+        content: Text(
+          'A whole disk has no name to copy it under. Drop what is on it '
+          'instead.',
+        ),
+      ),
+    );
   }
   await transferSourcesInto(
     context,
@@ -663,6 +681,27 @@ Future<void> runAdvancedTransfer(
     for (final g in groups ?? selectionGroups(from))
       for (final f in g.files) (parent: g.parentPath, file: f),
   ];
+  // From two folders, two entries can have one name. They would end up in one
+  // place, the second over the first, and a Sync or Move would lose files.
+  final names = [for (final s in selected) s.file.name];
+  var twice = collidingNames(names, const []);
+  final alike = collidingNames(names, const [], ignoreCase: true);
+  if (alike.length > twice.length &&
+      await ref.read(fileOpsProvider).ignoresCase(dstRemote)) {
+    twice = alike;
+  }
+  if (!context.mounted) return;
+  if (twice.isNotEmpty) {
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(
+        content: Text(
+          'More than one of the selected items is called "${twice.first}". '
+          'Transfer them one at a time, each into its own folder.',
+        ),
+      ),
+    );
+    return;
+  }
   final whole = selected.isEmpty; // no selection ⇒ whole-folder (Sync) transfer
   final options = await showTransferOptionsDialog(
     context,

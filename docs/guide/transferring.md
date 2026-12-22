@@ -238,14 +238,24 @@ destination folder, Airclone stops and asks. The dialog is headed
 | `Replace` | The existing files are overwritten. |
 | `Keep both` | The incoming files are renamed — `report.pdf` becomes `report (2).pdf`. |
 
+Files that are still on their way count too: a name that a waiting or running
+transfer is about to write is taken. Names that differ only in upper and lower
+case count as the same, unless the destination keeps them apart. Something that is
+already in the folder is not moved, a copy of it there gets a new name without a
+question, and a folder is never put inside itself.
+
 Nothing is overwritten silently on these paths. If Airclone cannot read the
 destination folder to check for collisions, it transfers nothing and tells you so
-rather than assuming the folder is empty.
+rather than assuming the folder is empty. A file that turns up at the destination
+after that check, while the transfer is waiting or before you press `Retry`, is not
+replaced either: the transfer ends as `Failed` and says so, and you can send it
+again to be asked.
 
 This prompt does **not** appear for a run started from the transfer dialog. There,
 reconciliation is the mode's job: Copy and Sync overwrite differing files unless you
 tick `Skip existing files` or `Skip newer files`, and `Keep replaced files` is what
-preserves the version being replaced.
+preserves the version being replaced. Two selected items with one name, from two
+folders of the tree, are refused there: they would end up on top of each other.
 
 ## Watching transfers
 
@@ -279,7 +289,8 @@ Row controls:
 - Once it has finished, `Dismiss` removes the row. A failed or cancelled transfer
   also gets `Retry`, which runs the same transfer again in the same row: the
   row goes back to queued and running, and ends as `Done (retried)` when it
-  works, so there is no leftover `Failed` line.
+  works, so there is no leftover `Failed` line. When the engine stops, the
+  transfers it had are marked `Failed`; `Retry` starts them on the new one.
 - `Clear finished` in the header removes every finished row at once. The arrow
   next to it offers `Clear all finished`, `Clear completed` (successful rows,
   retried ones included), `Clear failed` and `Clear canceled`, each with how many

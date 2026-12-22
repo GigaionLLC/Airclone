@@ -79,10 +79,11 @@ Future<void> uploadFromBrowser(
   BuildContext context,
   WidgetRef ref,
   Remote remote,
-  String folderPath,
-) async {
+  String folderPath, {
+  @visibleForTesting Future<List<XFile>> Function() pick = openFiles,
+}) async {
   final w = windowOf(context, ref);
-  final picked = await openFiles();
+  final picked = await pick();
   if (picked.isEmpty || !w.context.mounted) return;
 
   final client = w.ref.read(engineControllerProvider).client;
