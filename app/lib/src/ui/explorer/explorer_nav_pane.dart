@@ -1,0 +1,434 @@
+import 'dart:math';
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../state/browser_controller.dart';
+import '../../state/engine_controller.dart';
+import '../../state/remotes_provider.dart';
+import '../add_remote_dialog.dart';
+import '../theme/tokens.dart';
+import 'explorer_nav_pane_place.dart';
+import 'explorer_nav_pane_row.dart';
+import 'explorer_nav_pane_tree.dart';
+import 'explorer_style.dart';
+
+/// The width the user dragged the navigation pane to, for this run of the app.
+final explorerNavWidthProvider = StateProvider<double>(
+  (_) => ExplorerNavPane.defaultWidth,
+);
+
+/// Pins, This PC and Cloud.
+class ExplorerNavPane extends ConsumerWidget {
+  const ExplorerNavPane({
+    super.key,
+    this.onMenu,
+    this.onAddRemote,
+    this.onDrop,
+    this.room = double.infinity,
+  });
+
+  /// Right-click on a place, or the menu key.
+  final ExplorerPlaceMenu? onMenu;
+
+  /// Null shows the app's own dialog.
+  final VoidCallback? onAddRemote;
+
+  /// Null copies, asking first when a name is taken.
+  final ExplorerPlaceDrop? onDrop;
+
+  /// The most the window can spare. A small window squeezes the pane without
+  /// forgetting the chosen width.
+  final double room;
+
+  static const minWidth = 160.0;
+  static const maxWidth = 420.0;
+  static const defaultWidth = 240.0;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ExplorerStyle.of(context);
+    final width = ref
+        .watch(explorerNavWidthProvider)
+        .clamp(minWidth, max(minWidth, min(maxWidth, room)))
+        .toDouble();
+    return SizedBox(
+      width: width,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: s.nav,
+          border: Border(right: BorderSide(color: s.c.border)),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: _NavList(
+                onMenu: onMenu,
+                onAddRemote: onAddRemote,
+                onDrop: onDrop,
+              ),
+            ),
+            _Resizer(width: width),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NavList extends ConsumerStatefulWidget {
+  const _NavList({this.onMenu, this.onAddRemote, this.onDrop});
+  final ExplorerPlaceMenu? onMenu;
+  final VoidCallback? onAddRemote;
+  final ExplorerPlaceDrop? onDrop;
+
+  @override
+  ConsumerState<_NavList> createState() => _NavListState();
+}
+
+class _NavListState extends ConsumerState<_NavList> {
+  // Puts these rows level with the file rows and headings beside them.
+  static const _padding = Space.x1;
+  static const _rowHeight = 32.0;
+  static const _dividerHeight = 17.0;
+
+  final _focus = FocusNode(debugLabel: 'Navigation pane');
+  final _scroll = ScrollController();
+  late final ExplorerNavTreeController _tree;
+  List<ExplorerNavItem> _items = const [];
+  int _current = 0;
+
+  /// The row the keyboard is on. The ring shows only after keyboard use.
+  String? _cursor;
+  bool _keyboard = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _tree = ref.read(explorerNavTreeProvider.notifier);
+  }
+
+  @override
+  void dispose() {
+    // Not while the widget tree is being taken down, when no provider may
+    // change.
+    final tree = _tree;
+    Future.microtask(tree.cancelWaiting);
+    _focus.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  double _extent(int i) => _items[i].isDivider ? _dividerHeight : _rowHeight;
+
+  int get _cursorIndex {
+    final i = _items.indexWhere((e) => e.id == _cursor);
+    return i >= 0 ? i : _current;
+  }
+
+  /// What a click on [item] does, or null when that is nothing now.
+  VoidCallback? _action(ExplorerNavItem item) => switch (item.kind) {
+    ExplorerNavKind.thisPc => () => explorerOpen(ref, null),
+    ExplorerNavKind.place => () => explorerOpen(ref, item.place),
+    // Cloud has no page of its own, so its row only folds.
+    ExplorerNavKind.cloud => () => _toggle(item),
+    ExplorerNavKind.problem when item.place == null => () => ref.invalidate(
+      remotesProvider,
+    ),
+    ExplorerNavKind.problem => () => _tree.retry(item.place!),
+    ExplorerNavKind.addRemote
+        when ref.watch(engineControllerProvider.select((e) => e.isReady)) =>
+      widget.onAddRemote ?? () => showAddRemoteDialog(context),
+    ExplorerNavKind.addRemote || ExplorerNavKind.divider => null,
+  };
+
+  void _openInTab(ExplorerNavItem item) {
+    if (item.kind == ExplorerNavKind.thisPc ||
+        item.kind == ExplorerNavKind.place) {
+      explorerOpenInTab(ref, item.place);
+    }
+  }
+
+  void _setOpen(ExplorerNavItem item, bool open) {
+    if (!item.canExpand) return;
+    open
+        ? _tree.expand(item.id, item.place)
+        : _tree.collapse(item.id, item.place);
+  }
+
+  void _toggle(ExplorerNavItem item) =>
+      _setOpen(item, !item.expanded && !item.loading);
+
+  void _menu(ExplorerNavItem item, Offset at) {
+    final place = item.kind == ExplorerNavKind.place ? item.place : null;
+    if (place != null) widget.onMenu?.call(place, at);
+  }
+
+  void _moveTo(int i) {
+    if (i < 0 || i >= _items.length) return;
+    setState(() {
+      _cursor = _items[i].id;
+      _keyboard = true;
+    });
+    var top = _padding;
+    for (var n = 0; n < i; n++) {
+      top += _extent(n);
+    }
+    final view = _scroll.position;
+    final bottom = top + _extent(i);
+    if (top < view.pixels) {
+      _scroll.jumpTo(i == 0 ? 0 : top);
+    } else if (bottom > view.pixels + view.viewportDimension) {
+      _scroll.jumpTo(
+        min(bottom - view.viewportDimension + _padding, view.maxScrollExtent),
+      );
+    }
+  }
+
+  void _step(int from, int by) {
+    final way = by.sign;
+    var at = from;
+    var left = by.abs();
+    for (
+      var i = from + way;
+      i >= 0 && i < _items.length && left > 0;
+      i += way
+    ) {
+      if (_items[i].isDivider) continue;
+      at = i;
+      left--;
+    }
+    _moveTo(at);
+  }
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent e) {
+    final keys = HardwareKeyboard.instance;
+    if (e is KeyUpEvent || keys.isAltPressed || keys.isMetaPressed) {
+      return KeyEventResult.ignored;
+    }
+    final at = _cursorIndex;
+    final item = _items[at];
+    final key = e.logicalKey;
+    final enter =
+        key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter;
+    if (keys.isControlPressed) {
+      if (!enter) return KeyEventResult.ignored;
+      _openInTab(item);
+      return KeyEventResult.handled;
+    }
+    final page = max(1, _scroll.position.viewportDimension ~/ _rowHeight - 1);
+    if (enter || key == LogicalKeyboardKey.space) {
+      _moveTo(at);
+      // Holding the key down must not list a folder over and over.
+      if (e is KeyDownEvent) _actions[item.id]?.call();
+    } else if (key == LogicalKeyboardKey.arrowDown) {
+      _step(at, 1);
+    } else if (key == LogicalKeyboardKey.arrowUp) {
+      _step(at, -1);
+    } else if (key == LogicalKeyboardKey.pageDown) {
+      _step(at, page);
+    } else if (key == LogicalKeyboardKey.pageUp) {
+      _step(at, -page);
+    } else if (key == LogicalKeyboardKey.home) {
+      _moveTo(0);
+    } else if (key == LogicalKeyboardKey.end) {
+      _step(at, _items.length);
+    } else if (key == LogicalKeyboardKey.arrowRight) {
+      if (item.expanded) {
+        if (at + 1 < _items.length && _items[at + 1].depth > item.depth) {
+          _moveTo(at + 1);
+        }
+      } else {
+        _moveTo(at);
+        if (!item.loading) _setOpen(item, true);
+      }
+    } else if (key == LogicalKeyboardKey.arrowLeft) {
+      if (item.expanded || item.loading) {
+        _moveTo(at);
+        _setOpen(item, false);
+      } else if (item.depth > 0) {
+        _moveTo(_items.lastIndexWhere((e) => e.depth < item.depth, at));
+      }
+    } else if (key == LogicalKeyboardKey.contextMenu ||
+        (key == LogicalKeyboardKey.f10 && keys.isShiftPressed)) {
+      _menu(item, _menuPoint(at));
+    } else {
+      return KeyEventResult.ignored;
+    }
+    return KeyEventResult.handled;
+  }
+
+  /// Just under row [i], for a menu opened from the keyboard.
+  Offset _menuPoint(int i) {
+    var y = _padding - _scroll.offset;
+    for (var n = 0; n <= i; n++) {
+      y += _extent(n);
+    }
+    final box = context.findRenderObject()! as RenderBox;
+    return box.localToGlobal(Offset(Space.x6, y));
+  }
+
+  Widget _row(BuildContext context, int i) {
+    final item = _items[i];
+    if (item.isDivider) {
+      return Center(
+        child: Divider(
+          height: 1,
+          thickness: 1,
+          indent: Space.x2,
+          endIndent: Space.x2,
+          color: AircloneTheme.of(context).border,
+        ),
+      );
+    }
+    final action = _actions[item.id];
+    return ExplorerNavRow(
+      key: ValueKey(item.id),
+      item: item,
+      current: i == _current,
+      ring: _keyboard && _focus.hasFocus && i == _cursorIndex,
+      onOpen: action == null
+          ? null
+          : () {
+              _cursor = item.id;
+              HardwareKeyboard.instance.isControlPressed
+                  ? _openInTab(item)
+                  : action();
+            },
+      onNewTab: () => _openInTab(item),
+      onToggle: () => _toggle(item),
+      onMenu: (at) => _menu(item, at),
+      onDrop: (files) {
+        final to = item.place!;
+        final drop = widget.onDrop;
+        drop == null ? explorerDrop(context, ref, files, to) : drop(files, to);
+      },
+    );
+  }
+
+  Map<String, VoidCallback?> _actions = const {};
+
+  @override
+  Widget build(BuildContext context) {
+    final (remote, path) = ref.watch(
+      paneProvider(
+        ref.watch(activePaneProvider),
+      ).select((s) => (s.remote, s.path)),
+    );
+    _items = explorerNavItems(
+      tree: ref.watch(explorerNavTreeProvider),
+      pins: ref.watch(explorerPinsProvider),
+      drives: ref.watch(explorerDrivesProvider),
+      remotes: ref.watch(explorerRemotesProvider),
+    );
+    _actions = {for (final i in _items) i.id: _action(i)};
+    _current = explorerNavCurrent(_items, remote, path);
+    return Semantics(
+      container: true,
+      label: 'Navigation pane',
+      child: Listener(
+        onPointerDown: (_) {
+          _keyboard = false;
+          _focus.requestFocus();
+        },
+        child: Focus(
+          focusNode: _focus,
+          onFocusChange: (has) => setState(() {
+            _keyboard = has && explorerTabbing();
+            if (!has) _cursor = null;
+          }),
+          onKeyEvent: _onKey,
+          child: ListView.builder(
+            controller: _scroll,
+            padding: const EdgeInsets.fromLTRB(Space.x1, _padding, 0, _padding),
+            itemCount: _items.length,
+            itemExtentBuilder: (i, _) => i < _items.length ? _extent(i) : null,
+            itemBuilder: _row,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The draggable right edge. Left and Right work on it too.
+class _Resizer extends ConsumerStatefulWidget {
+  const _Resizer({required this.width});
+  final double width;
+
+  @override
+  ConsumerState<_Resizer> createState() => _ResizerState();
+}
+
+class _ResizerState extends ConsumerState<_Resizer> {
+  bool _hover = false;
+  bool _focused = false;
+  bool _dragging = false;
+  double _startX = 0;
+  double _startWidth = 0;
+
+  void _resize(double to) => ref.read(explorerNavWidthProvider.notifier).state =
+      to.clamp(ExplorerNavPane.minWidth, ExplorerNavPane.maxWidth);
+
+  void _reset() => _resize(ExplorerNavPane.defaultWidth);
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent e) {
+    if (e is KeyUpEvent) return KeyEventResult.ignored;
+    final by = HardwareKeyboard.instance.isShiftPressed ? 40.0 : 10.0;
+    switch (e.logicalKey) {
+      case LogicalKeyboardKey.arrowLeft:
+        _resize(widget.width - by);
+      case LogicalKeyboardKey.arrowRight:
+        _resize(widget.width + by);
+      case LogicalKeyboardKey.home:
+        _reset();
+      default:
+        return KeyEventResult.ignored;
+    }
+    return KeyEventResult.handled;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AircloneTheme.of(context);
+    return Semantics(
+      label: 'Resize navigation pane',
+      child: Focus(
+        onFocusChange: (has) => setState(() => _focused = has),
+        onKeyEvent: _onKey,
+        child: MouseRegion(
+          cursor: SystemMouseCursors.resizeLeftRight,
+          onEnter: (_) => setState(() => _hover = true),
+          onExit: (_) => setState(() => _hover = false),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            // From the press point, so the edge stays under the pointer.
+            dragStartBehavior: DragStartBehavior.down,
+            onHorizontalDragStart: (d) => setState(() {
+              _dragging = true;
+              _startX = d.globalPosition.dx;
+              _startWidth = widget.width;
+            }),
+            onHorizontalDragUpdate: (d) =>
+                _resize(_startWidth + d.globalPosition.dx - _startX),
+            onHorizontalDragEnd: (_) => setState(() => _dragging = false),
+            onHorizontalDragCancel: () => setState(() => _dragging = false),
+            onDoubleTap: _reset,
+            child: AnimatedContainer(
+              duration: explorerHoverTime(context),
+              width: 2,
+              color: _hover || _focused || _dragging
+                  ? c.primary
+                  : c.primary.withValues(alpha: 0),
+              margin: const EdgeInsets.only(left: Space.x1),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
