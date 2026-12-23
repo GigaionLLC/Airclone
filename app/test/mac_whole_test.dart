@@ -12,6 +12,7 @@ import 'package:airclone/src/state/window_tabs.dart';
 import 'package:airclone/src/ui/column_header.dart' show SortKey;
 import 'package:airclone/src/ui/commands/app_commands.dart';
 import 'package:airclone/src/ui/commands/entry_target.dart';
+import 'package:airclone/src/ui/commands/primary_key.dart';
 import 'package:airclone/src/ui/layout_kit/menu.dart';
 import 'package:airclone/src/ui/layout_kit/rename_field.dart';
 import 'package:airclone/src/ui/mac/mac_column.dart';
@@ -22,6 +23,7 @@ import 'package:airclone/src/ui/mac/mac_item.dart';
 import 'package:airclone/src/ui/mac/mac_keys.dart';
 import 'package:airclone/src/ui/mac/mac_menus.dart';
 import 'package:airclone/src/ui/mac/mac_quick_look.dart';
+import 'package:airclone/src/ui/mac/mac_region.dart';
 import 'package:airclone/src/ui/mac/mac_sidebar.dart';
 import 'package:airclone/src/ui/mac/mac_sidebar_row.dart';
 import 'package:airclone/src/ui/mac/mac_style.dart';
@@ -162,49 +164,80 @@ void main() {
       null,
     ]) {
       testWidgets('in ${view?.name ?? 'the start page'}', (t) async {
-        for (final id in macKeys.table.keys) {
-          for (final picked in [null, 'Photos', 'beta.txt']) {
-            final shell = await pumpMac(t, client: FilesClient());
-            final pane = shell.pane(0);
-            view == null ? pane.goHome() : pane.setViewMode(view);
+        for (final picked in [null, 'Photos', 'beta.txt']) {
+          if (view == null && picked != null) break;
+          final shell = await pumpMac(t, client: FilesClient());
+          final pane = shell.pane(0);
+
+          /// As it was before the key.
+          Future<void> again() async {
+            for (var i = 0; i < 2; i++) {
+              await t.sendKeyEvent(_escape);
+              await t.pump(const Duration(milliseconds: 300));
+            }
+            final tabs = shell.container.read(windowTabsProvider.notifier);
+            tabs.select(shell.container.read(windowTabsProvider).tabs.first.id);
+            pane.closeSearch();
+            (shell.client as FilesClient).folders = FilesClient().folders;
+            if (view == null) {
+              pane.goHome();
+            } else {
+              await pane.goTo(kDrive, '');
+              pane.setViewMode(view);
+              await pane.refresh();
+              picked == null ? pane.clearSelection() : pane.selectOnly(picked);
+            }
             await _moments(t);
-            if (view != null && picked != null) pane.selectOnly(picked);
+            macFocusFiles(shell.scope().ref);
             await _moments(t);
             shell.client.calls.clear();
-            for (final key in macKeys.of(id)) {
-              if (!key.isHere) continue;
-              final held = [
-                if (key.primary || key.control) LogicalKeyboardKey.controlLeft,
-                if (key.shift) LogicalKeyboardKey.shiftLeft,
-                if (key.alt) LogicalKeyboardKey.altLeft,
-              ];
-              for (final k in held) {
-                await t.sendKeyDownEvent(k);
-              }
-              await t.sendKeyEvent(key.trigger);
-              for (final k in held.reversed) {
-                await t.sendKeyUpEvent(k);
-              }
-              await _moments(t);
-              final why = '${key.words} with $picked';
-              expect(t.takeException(), isNull, reason: why);
-              expect(_gone(shell), isEmpty, reason: why);
-              if (picked == null) {
-                // Nothing is selected, so there is nothing to act on.
-                expect(
-                  shell.client.writes,
-                  id == 'newFolder' && view != null
-                      ? ['operations/mkdir']
-                      : isEmpty,
-                  reason: why,
-                );
-              }
-              break;
-            }
-            await t.pumpWidget(const SizedBox());
-            await t.pump(const Duration(seconds: 6));
-            if (view == null) break;
           }
+
+          for (final id in macKeys.table.keys) {
+            final key = macKeys
+                .of(id)
+                .firstWhere(
+                  (k) => k.isHere,
+                  orElse: () => const CommandKey(LogicalKeyboardKey.f24),
+                );
+            await again();
+            final held = [
+              if (key.primary || key.control) LogicalKeyboardKey.controlLeft,
+              if (key.shift) LogicalKeyboardKey.shiftLeft,
+              if (key.alt) LogicalKeyboardKey.altLeft,
+            ];
+            for (final k in held) {
+              await t.sendKeyDownEvent(k);
+            }
+            await t.sendKeyEvent(key.trigger);
+            for (final k in held.reversed) {
+              await t.sendKeyUpEvent(k);
+            }
+            await _moments(t);
+            final why = '${key.words} for $id with $picked';
+            expect(t.takeException(), isNull, reason: why);
+            expect(_gone(shell), isEmpty, reason: why);
+            if (id == 'delete') {
+              // The keys do arrive: this one asks.
+              expect(
+                find.byType(Dialog),
+                picked == null ? findsNothing : findsOneWidget,
+                reason: why,
+              );
+            }
+            if (picked == null) {
+              // Nothing is selected, so there is nothing to act on.
+              expect(
+                shell.client.writes,
+                id == 'newFolder' && view != null
+                    ? ['operations/mkdir']
+                    : isEmpty,
+                reason: why,
+              );
+            }
+          }
+          await t.pumpWidget(const SizedBox());
+          await t.pump(const Duration(seconds: 6));
         }
       }, variant: shellPlatform);
     }
