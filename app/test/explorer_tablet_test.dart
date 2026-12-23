@@ -107,6 +107,32 @@ void main() {
       expect(picked(), {'beta.txt'});
     });
 
+    _test('holding a file picks nothing else, ${view.name}', (t) async {
+      final shell = await _pump(t);
+      shell.pane(0).setViewMode(view);
+      await t.pumpAndSettle();
+      Set<String> picked() => view == ViewMode.tree
+          ? shell.state(0).tree.selected
+          : shell.state(0).selected;
+      if (view != ViewMode.tree) {
+        // Back selects the folder one comes from.
+        await shell.pane(0).navigateTo('Photos');
+        await t.pumpAndSettle();
+        await t.binding.handlePopRoute();
+        await t.pumpAndSettle();
+      } else {
+        await t.tap(_in(_files, 'Photos'));
+        await t.pumpAndSettle();
+      }
+      expect(picked(), {'Photos'});
+      await t.longPress(_in(_files, 'beta.txt'));
+      await t.pumpAndSettle();
+      expect(picked(), {'beta.txt'});
+      await t.longPress(_in(_files, 'gamma.txt'));
+      await t.pumpAndSettle();
+      expect(picked(), {'beta.txt', 'gamma.txt'});
+    });
+
     _test('every item has a button for its menu, ${view.name}', (t) async {
       final shell = await _pump(t);
       shell.pane(0).setViewMode(view);

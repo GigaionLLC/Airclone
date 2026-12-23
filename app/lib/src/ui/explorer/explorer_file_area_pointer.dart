@@ -523,7 +523,12 @@ extension _Pointing on _ExplorerFileAreaState {
     if (pressed != null && i == null) return;
     if (_touch && i != null) {
       HapticFeedback.selectionClick();
-      if (!_state.isSelected(_files[i].name)) return _pickToo(_ids[i]);
+      if (!_state.isSelected(_files[i].name)) {
+        if (_picking) return _pickToo(_ids[i]);
+        // The folder one came back from is selected, and was not picked.
+        _pickMode = true;
+        return _select(EntrySelection.only(_ids[i]));
+      }
       return _redraw(() => _pickMode = true);
     }
     if (_fingers) return;

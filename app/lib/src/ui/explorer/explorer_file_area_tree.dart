@@ -342,9 +342,10 @@ class ExplorerTreeViewState extends State<ExplorerTreeView> {
     if (!widget.seen()) return;
     if (widget.touch) {
       HapticFeedback.selectionClick();
+      final more = _picking;
       setState(() => _pickMode = true);
-      if (!_now.isTreeSelected(row.path)) _pick(row.path);
-      return;
+      if (_now.isTreeSelected(row.path)) return;
+      return more ? _pick(row.path) : _selectOnly(row.path);
     }
     _menu(row, d.globalPosition);
   }
