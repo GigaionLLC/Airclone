@@ -86,17 +86,20 @@ void main() {
       await r.goTo('Settings');
       await r.ok();
       if (layout == AppLayout.airclone) await r.right();
-      for (var i = 0; i < 5 && !r.at.startsWith('Choose with'); i++) {
+      final reached = <Switch>{};
+      for (var i = 0; i < 80; i++) {
+        final before = FocusManager.instance.primaryFocus;
         await r.down();
+        final now = FocusManager.instance.primaryFocus!;
+        if (now == before) break;
+        final on = now.context!.findAncestorWidgetOfExactType<Switch>();
+        if (on != null) reached.add(on);
       }
-      expect(r.at, startsWith('Choose with'));
-      await r.down();
-      expect(
-        FocusManager.instance.primaryFocus!.context!
-            .findAncestorWidgetOfExactType<Switch>(),
-        isNotNull,
-        reason: 'on ${r.at}',
-      );
+      final all = t
+          .widgetList<Switch>(find.byType(Switch, skipOffstage: false))
+          .where((s) => s.onChanged != null);
+      expect(all, isNotEmpty);
+      expect(reached, hasLength(all.length));
       expect(find.text('On this TV', skipOffstage: false), findsOneWidget);
       expect(find.text('On this computer', skipOffstage: false), findsNothing);
       await endTv(t);
