@@ -59,6 +59,7 @@ import 'config_import_dialog.dart';
 import 'dialog_body.dart';
 import 'layouts/layout_spec.dart';
 import 'external_backup_dialogs.dart';
+import 'licenses.dart';
 import 'media_capabilities_dialog.dart';
 import 'mount_options_editor.dart';
 import 'offline_qr_dialog.dart';
@@ -259,9 +260,27 @@ class SettingsContent extends ConsumerWidget {
         const SizedBox(height: Space.x5),
         const _GroupHeader('Diagnostics'),
         const _DiagnosticsSection(),
+        const SizedBox(height: Space.x5),
+        const _GroupHeader('About'),
+        const _AboutSection(),
       ],
     );
   }
+}
+
+/// Settings → About: what Airclone is made of, and under which terms.
+class _AboutSection extends ConsumerWidget {
+  const _AboutSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Align(
+    alignment: AlignmentDirectional.centerStart,
+    child: OutlinedButton.icon(
+      onPressed: () => openLicenses(context, ref),
+      icon: const Icon(Icons.description_outlined, size: 16),
+      label: const Text('Licenses'),
+    ),
+  );
 }
 
 /// A small all-caps label that groups the settings sections below it.
