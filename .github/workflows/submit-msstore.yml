@@ -68,6 +68,15 @@ jobs:
           # burn a review cycle on something we could have caught here.
           test -s airclone.msix
 
+      # A test release can carry a beta of rclone (dev/beta-engine.md), and any
+      # tag can be typed in here.
+      - name: Refuse a beta of rclone
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        run: python tool/beta_pin.py store --tag "$TAG" --package airclone.msix
+
       # Package-identity mismatches have cost this app four review cycles (v0.6.0),
       # and Partner Center validates the four identity fields in a fixed order so
       # the first failure MASKS the rest — you fix one, resubmit, wait days, and

@@ -90,6 +90,9 @@ jobs:
       msstore: ${{ steps.g.outputs.msstore }}
       apple: ${{ steps.g.outputs.apple }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - id: g
         env:
           # For a tag push, workflow_run.head_branch is the tag name. Both
@@ -108,6 +111,9 @@ jobs:
             echo "ship=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          # release.yml refuses to build a final tag with a beta of rclone. This
+          # is for a tag that got its files some other way.
+          python3 tool/beta_pin.py store --tag "$TAG"
           sha=$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)
           # Ship the commit Release built, or nothing: Play and Microsoft take
           # that run's assets, while the Apple lanes rebuild from the tag.
