@@ -48,6 +48,12 @@ Empty trash can be about a remote that was right-clicked in the side bar. Still 
 **Files Modified:** `app/lib/src/ui/linux/*`; `app/lib/src/state/` (new `linux_options`, `listing_order`; `arranged_layout`, `browser_controller`, `explorer_view`, `hidden_files`, `mount_controller`, `pane_tabs`, `title_bar`, `view_memory`, `window_tabs`); `app/lib/src/ui/` (new `commands/more_commands`, `commands/unmount_action`; `commands/`, `layout_kit/menu*`, `layouts/layout_spec`, `icons/`, `column_header`, `title_bar_row`, `window_buttons`, `shortcuts_dialog`); tests `linux_*`
 **Database/API Changes:** New preference `linux_options_v1`; `listSize` in the view memory; `SortKey` has a fourth value, `type`, stored by Linux Style only
 **Summary:** Linux Style has a window of its own, with a simple version of every part. Folders stand between its files and hidden ones come last, in the pane itself, so what is on screen is what a range, Select all and a delete take. Its keys are written out in full: Ctrl+D pins and never deletes.
+## [2026-12-23] - Drags take every file out of the app, and move within one disk
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** new `app/lib/src/ui/drag_out.dart`, `state/same_disk.dart`; `ui/native_drag.dart`, `ui/layout_kit/` (`drag`, `drag_keys_io`, `place_drop`, `places`), `native/recycle_bin_paths.dart`, `pubspec.yaml` (`super_clipboard`, which was there already through the drag library); tests, new `drag_out_test`, `same_disk_test`; guide, wiki, `dev/headless-lab.md`
+**Database/API Changes:** None
+**Summary:** Several local files dragged into another program arrived there as only the first one, without a word; now all of them do, from every folder they were selected in, and 5,000 start as fast as five. A drop between two places of this computer (Documents, a pin, a disk) moves when both are surely on one disk, and copies as before when that is not certain; the label at the pointer says which, and the drop does what it said. On Linux, Ctrl and Shift are now seen during a drag. Open: not tried on Windows or a Mac; a Mac takes one item per file, which may be slow with thousands; files of a cloud dropped on GNOME Files leave a text file with their names.
 
 ## [2026-12-22] - The rclone path in Settings counts from the start
 

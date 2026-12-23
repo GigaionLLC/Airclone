@@ -70,7 +70,9 @@ String placeKey(Remote remote, String path) {
     full = full.substring(0, full.length - 1);
   }
   // Windows does not tell "Users" from "users".
-  return full.length > 1 && full[1] == ':' ? full.toLowerCase() : full;
+  return full.length > 1 && full[1] == ':' || full.startsWith('//')
+      ? full.toLowerCase()
+      : full;
 }
 
 /// Whether [address] is [folder] or somewhere below it.
