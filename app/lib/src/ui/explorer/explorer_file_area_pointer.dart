@@ -74,10 +74,15 @@ extension _Pointing on _ExplorerFileAreaState {
     final stayed = _laidOut == _place;
     _layout = next;
     _laidOut = _place;
+    final moved = !identical(_drawnIds, _ids);
+    _drawn = _files;
+    _drawnIds = _ids;
     final keepPicked = _keepPicked;
     _keepPicked = false;
     // Another item may lie under the pointer now, though it has not moved.
-    if (old == null || !old.sameLinesAs(next)) _afterFrame(_updateHover);
+    if (moved || old == null || !old.sameLinesAs(next)) {
+      _afterFrame(_updateHover);
+    }
     if (old == null || !stayed || !_scroll.hasClients || _ids.isEmpty) return;
     if (old.sameLinesAs(next)) return;
     final first = math.min(old.firstAt(_offset), _ids.length - 1);
@@ -136,8 +141,19 @@ extension _Pointing on _ExplorerFileAreaState {
     _ => null,
   };
 
-  int? _itemAt(Offset local) =>
-      _flat ? _layout?.indexAt(local + _shifted, _ids.length) : null;
+  /// The item drawn at [local], as it is among [_files] now. Null when it has
+  /// gone meanwhile.
+  int? _itemAt(Offset local) {
+    if (!_flat || _laidOut != _place) return null;
+    final drawn = _layout?.indexAt(local + _shifted, _drawnIds.length);
+    return drawn == null ? null : _stillAt(drawn);
+  }
+
+  int? _stillAt(int drawn) {
+    final i = _at[_drawnIds[drawn]];
+    // A folder can have been replaced by a file.
+    return i != null && _files[i].isDir == _drawn[drawn].isDir ? i : null;
+  }
 
   /// Scrolls by itself while a drag or a selection box is near an edge.
   void _edgeScroll(Offset at) => _edge.at(at, _areaBox?.size ?? Size.zero);
@@ -312,7 +328,7 @@ extension _Pointing on _ExplorerFileAreaState {
         content.dx - (_boxes ? ExplorerFileItem.boxRoom : 0) <
             explorerNameEnd(
               context,
-              _nameOf(_files[index!]),
+              _nameOf(_files[index!], _state),
               ref
                   .read(explorerColumnsProvider(_pane))
                   .fit(ExplorerColumns.roomIn(_width))[ExplorerColumn.name]!,
@@ -380,7 +396,10 @@ extension _Pointing on _ExplorerFileAreaState {
     _redraw(() => _box = box);
     _select(
       _boxFrom.box(
-        [for (final i in layout.inside(box, _ids.length)) _ids[i]],
+        [
+          for (final drawn in layout.inside(box, _drawnIds.length))
+            if (_stillAt(drawn) case final i?) _ids[i],
+        ],
         mode: _toggle
             ? BoxMode.toggle
             : _shift
@@ -489,16 +508,19 @@ extension _Pointing on _ExplorerFileAreaState {
 
   /// The menu button of an item, which is there under fingers only.
   void _cornerMenu(String id, Offset at) {
-    if (_halting) return;
+    if (_halting || !_seen || !_at.containsKey(id)) return;
     _node.requestFocus();
     _select(_selection.forMenu(id));
     _openMenu(id, at);
   }
 
   void _touchMenu(LongPressStartDetails d) {
-    if (_halting || !_finishRename(d.globalPosition)) return;
+    if (_halting || !_seen || !_finishRename(d.globalPosition)) return;
+    // What the finger went down on, which may have moved away from under it.
+    final pressed = _press?.id;
     _press = null;
-    final i = _itemAt(d.localPosition);
+    final i = pressed == null ? _itemAt(d.localPosition) : _at[pressed];
+    if (pressed != null && i == null) return;
     if (_touch && i != null) {
       HapticFeedback.selectionClick();
       if (!_state.isSelected(_files[i].name)) return _pickToo(_ids[i]);

@@ -33,8 +33,10 @@ extension _Changing on _ExplorerFileAreaState {
     }
     if (s.selectedEntries.length != 1) return;
     final i = _files.indexWhere((f) => s.isSelected(f.name));
-    if (i < 0 || _renames.containsKey(_files[i].name)) return;
+    if (i < 0 || _renames.containsKey(_renameKey(s, _files[i]))) return;
     _activate();
+    // From here on the keys are for the name, also from a button.
+    _node.requestFocus();
     _editor = GlobalKey(debugLabel: 'name');
     // Taken now: the option may change while the name is being typed.
     _renamingEnd = _endOf(_files[i]);
@@ -57,20 +59,20 @@ extension _Changing on _ExplorerFileAreaState {
 
     _areaKey.currentContext?.visitChildElements(look);
     if (box != null) return box!.focusNode.requestFocus();
-    if (tries == 0) return;
+    // Out of reach: nothing would ever end it.
+    if (tries == 0) return _redraw(() => _renaming = null);
     _afterFrame(() => _focusName(tries - 1));
     SchedulerBinding.instance.scheduleFrame();
   }
 
   /// The checks of the shared rename dialog, and of the rename itself where they
-  /// need nothing from the remote.
-  String? _problemWith(RcloneFile file, String name) {
+  /// need nothing from the remote. [s] is what the name was edited in.
+  String? _problemWith(BrowserState s, RcloneFile file, String name) {
     if (name == file.name) return null;
     if (name.contains('/')) return 'A name cannot contain "/".';
     if (name == '.' || name == '..') {
       return '"$name" cannot be used as a name.';
     }
-    final s = _state;
     final there = s.entries.where((e) => e.name == name).firstOrNull;
     return there == null
         ? null
@@ -80,18 +82,26 @@ extension _Changing on _ExplorerFileAreaState {
           );
   }
 
-  Future<void> _rename(RcloneFile file, String? name) async {
+  static (String?, String, String) _renameKey(BrowserState s, RcloneFile f) =>
+      (s.remote?.fs, s.path, f.name);
+
+  /// [s] and [place] are those the name was edited in: the box also ends because
+  /// another tab came to the front.
+  Future<void> _rename(
+    RcloneFile file,
+    String? name, {
+    required BrowserState s,
+    required _Place place,
+  }) async {
     _redraw(() => _renaming = null);
     if (!textEditingHasFocus() || _node.hasFocus) _node.requestFocus();
     if (name == null || name == file.name) return;
-    // All taken now: another tab may be in front before the remote answers.
-    final s = _state;
     final ctrl = _ctrl;
-    final place = _place;
+    final key = _renameKey(s, file);
     final ops = ref.read(fileOpsProvider);
     final remote = s.remote!;
     final usesSignIn = ref.read(remoteUsesSignInProvider(remote.type));
-    _redraw(() => _renames[file.name] = name);
+    _redraw(() => _renames[key] = name);
     final done = await runOrReport(
       _window.context,
       "Couldn't rename ${file.name}",
@@ -112,7 +122,7 @@ extension _Changing on _ExplorerFileAreaState {
     if (done) _renamed = (place, name);
     // Also after a failure: what was in the way may not be on screen yet.
     await ctrl.reloadFolders([s.path], tab: place.$1);
-    if (mounted) _redraw(() => _renames.remove(file.name));
+    if (mounted) _redraw(() => _renames.remove(key));
   }
 
   // ---- Dragging ----
@@ -121,7 +131,7 @@ extension _Changing on _ExplorerFileAreaState {
     _press = null;
     _forgetClick();
     final s = _state;
-    if (s.remote == null || !_flat || !s.hasSelection) return null;
+    if (!_seen || s.remote == null || !_flat || !s.hasSelection) return null;
     return PaneDragData(s.remote!, s.path, [
       for (final f in _files)
         if (s.isSelected(f.name)) f,

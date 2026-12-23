@@ -9,6 +9,18 @@ extension _Typing on _ExplorerFileAreaState {
     // A button in here handles its own keys.
     if (!node.hasPrimaryFocus) return KeyEventResult.ignored;
     if (_state.remote == null) return KeyEventResult.ignored;
+    // The name box is on its way. A Delete or a letter is meant for the name,
+    // and must not reach the files.
+    if (_renaming != null) {
+      if (e.logicalKey == LogicalKeyboardKey.escape) {
+        _redraw(() => _renaming = null);
+      }
+      return KeyEventResult.handled;
+    }
+    // So is a question or a preview, which gets the keys once it is drawn.
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) {
+      return KeyEventResult.handled;
+    }
     return _goByKey(e.logicalKey) || _handleKey(e)
         ? KeyEventResult.handled
         : KeyEventResult.ignored;

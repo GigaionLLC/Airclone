@@ -26,6 +26,7 @@ extension _Drawing on _ExplorerFileAreaState {
   ) {
     final f = _files[i];
     final id = _ids[i];
+    final place = _place;
     final renaming = _renaming == id;
     final compact = _compact;
     final picking = _picking;
@@ -38,7 +39,7 @@ extension _Drawing on _ExplorerFileAreaState {
       corner: !_touch || compact || renaming
           ? null
           : ExplorerItemCorner(
-              name: _nameOf(f),
+              name: _nameOf(f, s),
               ticked: picking ? s.isSelected(f.name) : null,
               onDown: (e) => _onCorner = e.pointer,
               onMenu: (at) => _cornerMenu(id, at),
@@ -50,7 +51,7 @@ extension _Drawing on _ExplorerFileAreaState {
             ? ExplorerCompactRow.artSize
             : ExplorerFileItem.artSize(view),
       ),
-      name: _nameOf(f),
+      name: _nameOf(f, s),
       columns: columns,
       selected: s.isSelected(f.name),
       focused: _ring && _node.hasFocus && _focus == id,
@@ -63,10 +64,13 @@ extension _Drawing on _ExplorerFileAreaState {
       active: ref.watch(activePaneProvider) == _pane,
       onKeyboard: _node.hasFocus && _focus == id,
       onSelect: () {
+        if (!_seen || !_at.containsKey(id)) return;
+        // What is selected is what the keys are for, on this side too.
         _node.requestFocus();
+        _activate();
         _fingers || _picking ? _pickToo(id) : _select(EntrySelection.only(id));
       },
-      onOpen: () => _open(id),
+      onOpen: () => _seen ? _open(id) : null,
       editor: !renaming
           ? null
           : KitRenameField(
@@ -87,9 +91,13 @@ extension _Drawing on _ExplorerFileAreaState {
                       view == ExplorerView.medium
                   ? TextAlign.center
                   : TextAlign.start,
-              problemWith: (name) => _problemWith(f, '$name$_renamingEnd'),
-              onDone: (name) =>
-                  _rename(f, name == null ? null : '$name$_renamingEnd'),
+              problemWith: (name) => _problemWith(s, f, '$name$_renamingEnd'),
+              onDone: (name) => _rename(
+                f,
+                name == null ? null : '$name$_renamingEnd',
+                s: s,
+                place: place,
+              ),
               onRefused: (why) => ScaffoldMessenger.maybeOf(
                 context,
               )?.showSnackBar(SnackBar(content: Text('Not renamed. $why'))),
@@ -104,8 +112,8 @@ extension _Drawing on _ExplorerFileAreaState {
 
   /// The name to show: the new one while a rename is under way, and without its
   /// end when those are off.
-  String _nameOf(RcloneFile f) {
-    final name = _renames[f.name] ?? f.name;
+  String _nameOf(RcloneFile f, BrowserState s) {
+    final name = _renames[_Changing._renameKey(s, f)] ?? f.name;
     final end = hiddenEnd(f, _options);
     return name.length > end.length && name.endsWith(end)
         ? name.substring(0, name.length - end.length)
@@ -615,7 +623,7 @@ extension _Drawing on _ExplorerFileAreaState {
       indentOf: entries == null
           ? (_) => before
           : (i) => before + explorerTreeIndent(entries[i], name),
-      nameOf: _nameOf,
+      nameOf: (f) => _nameOf(f, s),
       allChecked: picked == 0
           ? false
           : _folded.isEmpty && picked == (entries ?? _files).length
