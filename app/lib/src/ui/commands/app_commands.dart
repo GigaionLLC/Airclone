@@ -1813,12 +1813,18 @@ String? _sendBlocked(
 String? _pasteBlocked(CommandScope s, FolderRef to, {bool move = false}) {
   final clip = s.ref.read(clipboardControllerProvider);
   if (clip.isEmpty || clip.remote == null) return 'Cut or copy something first';
-  return _sendBlocked(
-    clip.remote!,
-    [EntryGroup(clip.parentPath, clip.files)],
-    to,
-    move: move || clip.isCut,
-  );
+  // What is there already does not keep the rest from coming.
+  String? why;
+  for (final g in clip.folders) {
+    why = _sendBlocked(
+      clip.remote!,
+      [EntryGroup(g.parentPath, g.files)],
+      to,
+      move: move || clip.isCut,
+    );
+    if (why == null) return null;
+  }
+  return why;
 }
 
 /// Where the selection can go: any folder, the other pane, then pins, places on

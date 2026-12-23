@@ -177,8 +177,10 @@ extension _Drawing on _ExplorerFileAreaState {
         : const <ExplorerColumn, double>{};
     final clip = ref.watch(clipboardControllerProvider);
     final cut = {
-      if (clip.isCut && clip.remote == s.remote && clip.parentPath == s.path)
-        for (final f in clip.files) f.name,
+      if (clip.isCut && clip.remote == s.remote)
+        for (final g in clip.folders)
+          if (g.parentPath == s.path)
+            for (final f in g.files) f.name,
     };
     final besideRows = switch (view) {
       ExplorerView.details => _rowsWidth - _rowWidth,
@@ -556,8 +558,9 @@ extension _Drawing on _ExplorerFileAreaState {
                       touch: ExplorerFormScope.of(context).touch,
                       cut: {
                         if (clip.isCut && clip.remote == s.remote)
-                          for (final f in clip.files)
-                            joinPath(clip.parentPath, f.name),
+                          for (final g in clip.folders)
+                            for (final f in g.files)
+                              joinPath(g.parentPath, f.name),
                       },
                       dropTarget: _drop?.item,
                       artOf: (row) => _art(

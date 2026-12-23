@@ -172,11 +172,9 @@ Future<bool> transferGroups(
   knownNames: knownNames,
 );
 
-/// Stage [groups] on the clipboard for a later paste. The clipboard holds ONE
-/// source folder (its names are joined to one parent on paste), so a
-/// selection spanning folders stages the group the user clicked in and says
-/// what was left out — rather than silently pairing the other names with the
-/// wrong parent.
+/// Stage [groups] on the clipboard for a later paste, each with the folder it is
+/// in. What is inside a folder that is staged too goes along with that one, and
+/// not a second time by itself.
 void stageGroups(
   BuildContext context,
   WidgetRef ref,
@@ -185,31 +183,34 @@ void stageGroups(
   EntryLoc? clicked, {
   required bool cut,
 }) {
-  if (groups.isEmpty) return;
-  final g = clicked == null
-      ? groups.first
-      : groups.firstWhere(
-          (g) => g.parentPath == clicked.parentPath,
-          orElse: () => groups.first,
-        );
-  final clip = ref.read(clipboardControllerProvider.notifier);
-  cut
-      ? clip.cut(remote, g.parentPath, g.files)
-      : clip.copy(remote, g.parentPath, g.files);
-  if (groups.length > 1) {
-    final left =
-        groups.fold<int>(0, (n, x) => n + x.files.length) - g.files.length;
-    final where = g.parentPath.isEmpty ? remote.name : g.parentPath;
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      SnackBar(
-        content: Text(
-          '${cut ? 'Cut' : 'Copied'} ${g.files.length} from $where — the '
-          'clipboard holds one folder at a time, so $left selected elsewhere '
-          'were left out.',
-        ),
-      ),
-    );
+  final folders = {
+    for (final g in groups)
+      for (final f in g.files)
+        if (f.isDir) joinPath(g.parentPath, f.name),
+  };
+  bool goesAlong(String folder) {
+    for (var at = folder; at.isNotEmpty; at = parentOf(at)) {
+      if (folders.contains(at)) return true;
+    }
+    return false;
   }
+
+  final own = [
+    for (final g in groups)
+      if (!goesAlong(g.parentPath)) g,
+  ];
+  if (own.isEmpty) return;
+  final first = clicked == null ? own.first : clickedGroup(own, clicked);
+  final clip = ref.read(clipboardControllerProvider.notifier);
+  (cut ? clip.cut : clip.copy)(
+    remote,
+    first.parentPath,
+    first.files,
+    more: [
+      for (final g in own)
+        if (!identical(g, first)) (parentPath: g.parentPath, files: g.files),
+    ],
+  );
 }
 
 /// Delete every entry in [groups], each from its own folder, then re-list the
@@ -555,12 +556,10 @@ Future<void> pasteInto(
   final moves = move || clip.isCut;
   final ctrl = w.ref.read(paneProvider(index).notifier);
   final tab = ctrl.currentTab;
-  final ran = await transferNamesIntoFolder(
+  final ran = await transferSourcesInto(
     w.context,
     w.ref,
-    srcRemote: clip.remote!,
-    srcParentPath: clip.parentPath,
-    names: clip.files.map((f) => f.name).toList(),
+    sources: clipboardSources(clip),
     destRemote: dstRemote,
     destPath: dstPath,
     type: moves ? JobType.move : JobType.copy,
@@ -571,7 +570,9 @@ Future<void> pasteInto(
   if (moves) {
     w.ref.read(clipboardControllerProvider.notifier).clear();
     // A cut from this pane's remote emptied its source folder too.
-    if (clip.remote == state.remote) touched.add(clip.parentPath);
+    if (clip.remote == state.remote) {
+      touched.addAll(clip.folders.map((g) => g.parentPath));
+    }
   }
   await ctrl.reloadFolders(touched, tab: tab);
 }

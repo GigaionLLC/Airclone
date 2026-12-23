@@ -75,12 +75,10 @@ Future<void> pasteClipboardIntoFolder(
   final w = windowOf(context, ref);
   final clip = w.ref.read(clipboardControllerProvider);
   if (clip.isEmpty || clip.remote == null) return;
-  final ran = await transferNamesIntoFolder(
+  final ran = await transferSourcesInto(
     w.context,
     w.ref,
-    srcRemote: clip.remote!,
-    srcParentPath: clip.parentPath,
-    names: clip.files.map((f) => f.name).toList(),
+    sources: clipboardSources(clip),
     destRemote: destRemote,
     destPath: destPath,
     type: clip.isCut ? JobType.move : JobType.copy,
@@ -91,6 +89,16 @@ Future<void> pasteClipboardIntoFolder(
     w.ref.read(clipboardControllerProvider.notifier).clear();
   }
 }
+
+/// What a paste of [clip] sends, by folder.
+List<TransferSource> clipboardSources(ClipboardItems clip) => [
+  for (final g in clip.folders)
+    (
+      remote: clip.remote!,
+      parentPath: g.parentPath,
+      names: [for (final f in g.files) f.name],
+    ),
+];
 
 /// The shared conflict-aware transfer core behind both paste and drag-drop:
 /// moves [names] (leaf names sharing [srcParentPath] on [srcRemote]) into
