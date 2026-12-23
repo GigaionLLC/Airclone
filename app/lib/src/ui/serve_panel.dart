@@ -520,11 +520,9 @@ class _ServeDialogState extends ConsumerState<_ServeDialog> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      OverflowName(
                         '${s.type.toUpperCase()} · ${s.fs}',
                         style: TextStyle(color: c.text, fontSize: 12),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
                       Text(
                         '${s.displayUrl(lanIp: lanIp)}  ·  ${s.isLoopback ? 'this device only' : 'reachable on your network'}',

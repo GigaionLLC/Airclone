@@ -9,6 +9,7 @@ import '../../state/browser_controller.dart';
 import '../layout_kit/text_size.dart';
 import '../theme/tokens.dart';
 import 'explorer_form.dart';
+import 'explorer_nav_pane_label.dart';
 import 'explorer_nav_row_button.dart';
 import 'explorer_nav_row_menu.dart';
 import 'explorer_style.dart';
@@ -213,11 +214,9 @@ class _ExplorerSearchBoxState extends ConsumerState<ExplorerSearchBox> {
                   children: [
                     if (filter.isEmpty && !collapsed)
                       ExcludeSemantics(
-                        child: Text(
+                        // The end of the name of a remote stays.
+                        child: ExplorerPlaceLabel(
                           hint,
-                          maxLines: 1,
-                          softWrap: false,
-                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 12,
                             color: enabled ? s.c.textMuted : s.c.textFaint,

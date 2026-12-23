@@ -10,6 +10,7 @@ import 'format.dart';
 import 'op_failure.dart';
 import 'size_total.dart';
 import 'theme/tokens.dart';
+import 'overflow_name.dart';
 
 /// Finds content-identical files (same size + hash) under [basePath] and lets
 /// the user keep one copy per group and delete the rest. Deletion targets each
@@ -403,14 +404,13 @@ class _DedupeDialogState extends State<_DedupeDialog> {
                     ),
                     const SizedBox(width: Space.x2),
                     Expanded(
-                      child: Text(
+                      child: OverflowName(
                         'Find duplicates in ${widget.label}',
                         style: TextStyle(
                           color: c.text,
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
                         ),
-                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     IconButton(

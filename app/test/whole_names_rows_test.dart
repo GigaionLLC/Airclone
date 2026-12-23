@@ -3,11 +3,13 @@
 /// where the name of a remote is the last thing to give way.
 library;
 
+import 'package:airclone/src/rclone/models/job.dart';
 import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/app_layout.dart';
 import 'package:airclone/src/state/bookmarks_controller.dart';
 import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/device_form.dart';
+import 'package:airclone/src/state/jobs_controller.dart';
 import 'package:airclone/src/state/remotes_provider.dart';
 import 'package:airclone/src/state/shell_layout.dart';
 import 'package:airclone/src/ui/command_palette.dart';
@@ -15,11 +17,14 @@ import 'package:airclone/src/ui/explorer/explorer_nav_pane.dart';
 import 'package:airclone/src/ui/explorer/explorer_nav_pane_label.dart';
 import 'package:airclone/src/ui/explorer/explorer_nav_pane_row.dart';
 import 'package:airclone/src/ui/explorer/explorer_nav_row_crumbs.dart';
+import 'package:airclone/src/ui/explorer/explorer_nav_row_search.dart';
 import 'package:airclone/src/ui/explorer/explorer_tabs_tab.dart';
+import 'package:airclone/src/state/transfers_list.dart';
 import 'package:airclone/src/ui/mac/mac_item.dart';
 import 'package:airclone/src/ui/mac/mac_path_bar.dart';
 import 'package:airclone/src/ui/mac/mac_sidebar.dart';
 import 'package:airclone/src/ui/mac/mac_sidebar_row.dart';
+import 'package:airclone/src/ui/mobile_home.dart';
 import 'package:airclone/src/ui/overflow_name.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
 import 'package:airclone/src/ui/theme/tokens.dart';
@@ -47,6 +52,17 @@ final _many = [
       fs: 'r$i:',
     ),
 ];
+
+/// As many, and all of them fit.
+final _short = [
+  for (var i = 0; i < 100; i++) Remote(name: 'c$i', type: 's3', fs: 'r$i:'),
+];
+
+/// The jobs without the poll of the engine.
+class _Jobs extends JobsController {
+  @override
+  List<Job> build() => const [];
+}
 
 Future<Shell> _pump(
   WidgetTester t,
@@ -78,6 +94,7 @@ Future<Shell> _pump(
       layoutPreferencesProvider.overrideWithValue(loaded),
       deviceFormProvider.overrideWith(_Desktop.new),
       remotesProvider.overrideWith((_) => remotes ?? _many),
+      jobsControllerProvider.overrideWith(_Jobs.new),
     ],
   );
 }
@@ -155,14 +172,29 @@ void main() {
   }, variant: shellPlatform);
 
   testWidgets('dragging the edge over 100 remotes stays quick', (t) async {
-    for (final layout in [AppLayout.explorer, AppLayout.mac]) {
-      final shell = await _pump(t, layout);
-      final watch = Stopwatch()..start();
-      for (var w = 170.0; w < 370; w += 5) {
+    for (final (layout, remotes) in [
+      (AppLayout.explorer, _many),
+      (AppLayout.mac, _many),
+      (AppLayout.explorer, _short),
+      (AppLayout.mac, _short),
+    ]) {
+      final shell = await _pump(t, layout, remotes: remotes);
+      // Once before, so that the first layout does not pay for the compiler.
+      for (var w = 372.0; w > 170; w -= 10) {
         shell
           ..set(explorerNavWidthProvider, w)
           ..set(sidebarWidthProvider, w);
         await t.pump(const Duration(milliseconds: 16));
+      }
+      // Build, layout and paint of the frames, without what is checked here.
+      final watch = Stopwatch();
+      for (var w = 170.0; w < 370; w += 5) {
+        shell
+          ..set(explorerNavWidthProvider, w)
+          ..set(sidebarWidthProvider, w);
+        watch.start();
+        await t.pump(const Duration(milliseconds: 16));
+        watch.stop();
         expect(t.takeException(), isNull);
         // No frame shows a name that does not fit yet.
         for (final e in find.byType(OverflowName).evaluate()) {
@@ -171,7 +203,10 @@ void main() {
           expect(box.inked.bottom, lessThanOrEqualTo(box.size.height + 1));
         }
       }
-      debugPrint('${layout.name}: ${watch.elapsedMilliseconds / 40} ms a step');
+      debugPrint(
+        '${layout.name}, ${remotes == _many ? 'long' : 'short'} names: '
+        '${watch.elapsedMilliseconds / 40} ms a frame',
+      );
       // Far more than it takes, as this runs unoptimized and beside others.
       expect(watch.elapsedMilliseconds / 40, lessThan(400));
     }
@@ -344,48 +379,98 @@ void main() {
     }
   }, variant: shellPlatform);
 
-  if (!_shots) return;
   for (final layout in [AppLayout.explorer, AppLayout.mac]) {
-    for (final brightness in Brightness.values) {
-      testWidgets('pictures of ${layout.name}, ${brightness.name}', (t) async {
-        final remote = kLongRemotes[1];
+    for (final width in [1280.0, 420.0]) {
+      testWidgets('${layout.name}, ${width.round()} wide: transfers', (
+        t,
+      ) async {
+        final [from, to, _] = kLongNames;
         final shell = await _pump(
           t,
           layout,
-          brightness: brightness,
-          size: const Size(1100, 760),
-          open: remote,
-          remotes: [...kLongRemotes, kBox, kDrive],
-          prefs: {
-            'bookmarks': _pins([kLongNames[2]]),
-          },
+          size: Size(width, 760),
+          remotes: kLongRemotes,
         );
-        Future<void> shot(String name) => explorerShot(
-          t,
-          'names/${layout.name}_${brightness.name}_$name',
-          whole: true,
-        );
-        for (final (name, w) in [
-          ('least', 160.0),
-          ('normal', layout == AppLayout.mac ? 200.0 : 240.0),
-          ('wide', 380.0),
+        final jobs = shell.container.read(jobsControllerProvider.notifier);
+        // Of two kinds, so that they are two rows.
+        for (final (type, source, dest) in [
+          (JobType.copy, '$from:', '$to:Copy'),
+          (JobType.move, '$from:a.txt', '$to:a.txt'),
         ]) {
-          shell
-            ..set(explorerNavWidthProvider, w)
-            ..set(sidebarWidthProvider, w);
-          await t.pumpAndSettle();
-          await shot(name);
+          final id = jobs.add(type: type, source: source, dest: dest).id;
+          jobs.markDone(id, JobStatus.success);
         }
-        shell.pane(0).goHome();
+        shell.container.read(transfersListProvider.notifier).open();
         await t.pumpAndSettle();
-        await shot('start');
-        await shell.pane(0).goTo(remote, 'Photos');
-        await shell.resize(const Size(430, 760));
-        await shot('narrow');
-        await shell.pane(0).goTo(remote, '');
-        await t.pumpAndSettle();
-        await shot('narrow_top');
+        expect(t.takeException(), isNull);
+        expectWholeNames(
+          t,
+          names: find.byType(MobileHomeScreen).evaluate().isEmpty
+              ? ['Copied $from', '$from to $to']
+              // macOS Style has no form for so narrow a window yet.
+              : ['$from:  \u2192  $to:Copy'],
+        );
       }, variant: shellPlatform);
+    }
+  }
+
+  testWidgets('Windows Style: the search box keeps the end of a name', (
+    t,
+  ) async {
+    await _pump(t, AppLayout.explorer, open: kLongRemotes.first, text: 1.3);
+    final hint = find.descendant(
+      of: find.byType(ExplorerSearchBox),
+      matching: find.byWidgetPredicate(
+        (w) => w is Text && (w.data ?? '').startsWith('Search'),
+      ),
+    );
+    expect(t.widget<Text>(hint).data, endsWith('disk-c1'));
+  }, variant: shellPlatform);
+
+  if (!_shots) return;
+  const names = [
+    ...kLongNames,
+    'Accounting-and-invoices_offsite-archive_Frankfurt-region_2026',
+    '\u516c\u53f8\u6587\u4ef6\u5907\u4efd\u7b2c\u4e8c\u4efd\u5b58'
+        '\u6863\u4e0a\u6d77\u529e\u516c\u5ba4\u670d\u52a1\u5668',
+  ];
+  for (final layout in [AppLayout.explorer, AppLayout.mac]) {
+    for (final brightness in Brightness.values) {
+      for (final text in [1.0, 2.0]) {
+        testWidgets('pictures: ${layout.name}, ${brightness.name}, $text', (
+          t,
+        ) async {
+          final shell = await _pump(
+            t,
+            layout,
+            brightness: brightness,
+            text: text,
+            size: const Size(760, 720),
+            open: kLongRemotes[1],
+            remotes: [
+              for (final n in names) Remote(name: n, type: 's3', fs: '$n:'),
+            ],
+            prefs: {
+              'bookmarks': _pins([kLongNames[2]]),
+            },
+          );
+          for (final (name, w) in [
+            ('least', 160.0),
+            ('default', layout == AppLayout.mac ? 200.0 : 240.0),
+          ]) {
+            shell
+              ..set(explorerNavWidthProvider, w)
+              ..set(sidebarWidthProvider, w);
+            await t.pumpAndSettle();
+            final percent = (text * 100).round();
+            await explorerShot(
+              t,
+              'names/${layout.name}_${name}_${brightness.name}_$percent',
+              whole: true,
+            );
+          }
+        }, variant: shellPlatform);
+      }
     }
   }
 }

@@ -33,6 +33,7 @@ import 'dialog_body.dart';
 import 'from_to_picker.dart';
 import 'theme/tokens.dart';
 import 'transfer_options_dialog.dart';
+import 'overflow_name.dart';
 
 /// Opens the saved-tasks dialog (list · run · delete · new).
 Future<void> showTasksDialog(BuildContext context) =>
@@ -1153,10 +1154,8 @@ Widget _pathRow(AircloneColors c, String label, String value) => Padding(
         ),
       ),
       Expanded(
-        child: Text(
+        child: OverflowName(
           value,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
           style: TextStyle(color: c.textMuted, fontSize: 12),
         ),
       ),

@@ -29,6 +29,7 @@ import 'mac_icons.dart';
 import 'mac_item.dart';
 import 'mac_menu.dart';
 import 'mac_style.dart';
+import '../overflow_name.dart';
 
 class MacTransfersPopover extends ConsumerWidget {
   const MacTransfersPopover({super.key, required this.onClose});
@@ -172,7 +173,9 @@ class MacTransferRow extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                MacName(t.title, style: s.text(13)),
+                t.ofRemote
+                    ? OverflowName(t.title, style: s.text(13))
+                    : MacName(t.title, style: s.text(13)),
                 if (t.isActive) ...[
                   const SizedBox(height: Space.x1),
                   ExcludeSemantics(
@@ -195,12 +198,7 @@ class MacTransferRow extends ConsumerWidget {
                     style: quiet,
                   ),
                 ] else if (t.route case final route?)
-                  Text(
-                    route,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: quiet,
-                  ),
+                  OverflowName(route, style: quiet),
                 if (failed.isNotEmpty) _why(s, failed),
               ],
             ),

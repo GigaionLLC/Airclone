@@ -145,10 +145,8 @@ class ExplorerTvMenuPanel extends StatelessWidget {
                 ),
                 child: Semantics(
                   header: true,
-                  child: Text(
+                  child: OverflowName(
                     title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
                     style: ExplorerTvText.of(s, 18, strong: true),
                   ),
                 ),

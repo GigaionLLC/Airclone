@@ -727,11 +727,9 @@ class _MountDialogState extends ConsumerState<_MountDialog> {
                 Icon(Icons.usb, size: 16, color: c.textMuted),
                 const SizedBox(width: Space.x2),
                 Expanded(
-                  child: Text(
+                  child: OverflowName(
                     '${m.mountPoint}   ${m.fs}',
                     style: TextStyle(color: c.text, fontSize: 12),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 IconButton(

@@ -100,6 +100,16 @@ class KitTransfer {
     return '$did $done of ${jobs.length} items';
   }
 
+  /// It is about all of a remote, so [title] has the name of that in it, which
+  /// is never cut. A file may lose a part of its name.
+  bool get ofRemote {
+    final source = jobs.first.source;
+    return jobs.length == 1 &&
+        !isCommand &&
+        source.endsWith(':') &&
+        parentOfPlace(source) == source;
+  }
+
   /// "Photos to box", or null when the job names no destination.
   String? get route {
     if (jobs.first.dest.isEmpty || isCommand) return null;
