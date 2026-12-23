@@ -63,7 +63,6 @@ class _MacSidebarRowState extends State<MacSidebarRow> {
     final corner = BorderRadius.circular(MacSizes.sidebarRadius);
     final touch = s.size.input != MacInput.mouse;
     final height = s.size.sidebarRow;
-    // Level with the first line of a name that takes several.
     Widget beside(Widget child) => SizedBox(
       height: height,
       child: Center(widthFactor: 1, child: child),

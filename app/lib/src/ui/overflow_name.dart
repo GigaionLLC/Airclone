@@ -3,9 +3,16 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
-/// The name of a remote or a place, always whole: the first line is filled at
-/// full size, and what does not fit goes on below in smaller type, on as many
-/// lines as it takes. There is no "..." and no limit of lines.
+/// The name of a remote or a place, always whole and as compact as can be. Each
+/// step is only taken when the one before is not enough:
+///
+/// 1. one line;
+/// 2. one line in slightly smaller type;
+/// 3. two tight lines, the second one smaller, broken after a `-` or `_` where
+///    there is one: together they are not higher than a row for one line;
+/// 4. more lines, all small, filled to the edge.
+///
+/// There is no "..." and no limit of lines.
 ///
 /// Remotes often differ only at the end (`...disk-c1`, `...disk-m1`), so a name
 /// that is cut turns several of them into the same row. This is a rule for every
@@ -35,13 +42,12 @@ class OverflowName extends StatelessWidget {
   /// [smallerSize].
   final TextStyle? overflowStyle;
 
-  /// The first line stands in the middle of this height, and the others come on
-  /// top of it. With an icon in a box of the same height beside it, the icon is
-  /// level with the first line however long the name is.
+  /// The name stands in the middle of this height, and only one that needs more
+  /// is higher.
   final double rowHeight;
   final TextAlign align;
 
-  /// The size of the lines below a first line of [size]: never under 11.
+  /// The smallest a name of [size] gets, and its second line: never under 11.
   static double smallerSize(double size) => min(size, max(11, size * .85));
 
   @override
@@ -79,18 +85,23 @@ class OverflowNameSizer {
     onFonts?.call();
   }
 
-  /// The height that the lines below the first one add in [width]; 0 where the
-  /// name fits.
+  /// How much higher than [rowHeight], or without it than one line, the name is
+  /// in [width]. Usually 0.
   double extra(
     BuildContext context,
     String text,
     double width, {
+    double rowHeight = 0,
     TextStyle? style,
     TextStyle? overflowStyle,
   }) {
     final key = (text, _Look.of(context, style, overflowStyle));
     _asked.add(key);
-    return (_names[key] ??= _NameLayout(text, key.$2)).restHeight(width);
+    final name = _names[key] ??= _NameLayout(text, key.$2);
+    return max(
+      0,
+      name.heightIn(width) - (rowHeight > 0 ? rowHeight : name.whole.height),
+    );
   }
 
   /// Forgets the names nobody asked for since the last call.
@@ -114,6 +125,23 @@ class OverflowNameSizer {
     PaintingBinding.instance.systemFonts.removeListener(_fontsChanged);
     _clear();
   }
+}
+
+/// The room the longest of [names] needs on one line in [style], for a side bar
+/// that opens as wide as that.
+double widestName(
+  BuildContext context,
+  Iterable<String> names, {
+  TextStyle? style,
+}) {
+  final look = _Look.of(context, style, null);
+  var widest = 0.0;
+  for (final name in names) {
+    final p = look.painter(name, look.first)..layout();
+    widest = max(widest, p.width);
+    p.dispose();
+  }
+  return widest;
 }
 
 /// Everything but the text that decides how a name is painted.
@@ -168,6 +196,12 @@ class _Look {
     textAlign: align,
   );
 
+  /// Lines that stand close together.
+  TextStyle tight(TextStyle style) => style.copyWith(
+    height: 1.15,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
+
   /// Nothing but colors is different.
   bool sameSizes(_Look o) =>
       first.compareTo(o.first).index < RenderComparison.layout.index &&
@@ -211,75 +245,171 @@ class _NameLayout {
   }();
 
   double? _width;
+
+  /// The one line in smaller type, step 2.
+  TextPainter? small;
+
+  /// The lines, from step 3 on. [rest] is every one but the first.
   TextPainter? head;
   TextPainter? rest;
+
+  /// What is on each line, as it is in [text].
+  List<String> lines = const [];
 
   /// `TextPainter.width` is rounded up, which would break a name that just fits.
   static double _exact(TextPainter p) =>
       p.computeLineMetrics().fold(0, (w, line) => max(w, line.width));
 
-  /// How wide the first [n] characters are on the line of the whole name. The
-  /// sum of the boxes is right for text from right to left, and mixed, too.
-  double _upTo(int n) => whole
-      .getBoxesForSelection(
-        TextSelection(baseOffset: 0, extentOffset: _ends[n - 1]),
-      )
-      .fold(0, (w, b) => w + b.right - b.left);
+  /// How wide the characters from [from] to [to] are on the line [on]. The sum of
+  /// the boxes is right for text from right to left, and mixed, too.
+  double _span(TextPainter on, int from, int to) => from == to
+      ? 0
+      : on
+            .getBoxesForSelection(
+              TextSelection(
+                baseOffset: from == 0 ? 0 : _ends[from - 1],
+                extentOffset: _ends[to - 1],
+              ),
+            )
+            .fold(0, (w, b) => w + b.right - b.left);
+
+  /// The last character of a line that begins after [from] and is [width] wide
+  /// at most. One at least.
+  int _fill(TextPainter on, int from, double width) {
+    var low = from + 1;
+    var high = _ends.length;
+    while (low < high) {
+      final middle = (low + high + 1) ~/ 2;
+      _span(on, from, middle) <= width ? low = middle : high = middle - 1;
+    }
+    return low;
+  }
 
   /// Letters that join their neighbour keep that shape where the line breaks.
   static bool _joins(int unit) => unit >= 0x620 && unit <= 0x8ff;
 
-  /// After this [head] and [rest] are set, or null where one line is right.
+  String _cut(int from, int to) {
+    final (a, b) = (from == 0 ? 0 : _ends[from - 1], _ends[to - 1]);
+    bool joined(int at) =>
+        at > 0 &&
+        at < text.length &&
+        _joins(text.codeUnitAt(at - 1)) &&
+        _joins(text.codeUnitAt(at));
+    return '${joined(a) ? '\u200d' : ''}${text.substring(a, b)}'
+        '${joined(b) ? '\u200d' : ''}';
+  }
+
+  static const _breaks = {'-', '_', ' ', '.', '/', '@', '+'};
+
+  /// After this [small], or [head] and [rest], are set, or none of them where the
+  /// name fits as it is.
   void breakFor(double width) {
     if (_width == width) return;
     _width = width;
     _drop();
-    if (!width.isFinite || _wholeWidth <= width + .001 || _ends.length < 2) {
+    if (!width.isFinite ||
+        width <= 0 ||
+        _wholeWidth <= width + .001 ||
+        _ends.length < 2) {
       return;
     }
-    var low = 0;
-    var high = _ends.length - 1;
-    while (low < high) {
-      final middle = (low + high + 1) ~/ 2;
-      _upTo(middle) <= width ? low = middle : high = middle - 1;
+    final least = look.rest.fontSize!;
+    final size = look.first.fontSize ?? kDefaultFontSize;
+    if (_tiny.$2 <= width) {
+      for (final to in [size * width / _wholeWidth - .05, least]) {
+        if (to < least) continue;
+        final line = look.painter(text, look.first.copyWith(fontSize: to))
+          ..maxLines = 1
+          ..layout();
+        if (_exact(line) <= width + .001) {
+          small = line;
+          return;
+        }
+        line.dispose();
+      }
+    }
+    final all = _ends.length;
+    var style = look.tight(look.first);
+    var first = _fill(whole, 0, width);
+    if (_span(_tiny.$1, first, all) > width) {
+      // Two lines are not enough: then small ones, filled to the edge.
+      style = look.tight(look.rest);
+      first = _fill(_tiny.$1, 0, width);
+    } else {
+      for (var n = first; n > first ~/ 2; n--) {
+        if (_breaks.contains(_cut(n - 1, n)) &&
+            _span(_tiny.$1, n, all) <= width) {
+          first = n;
+          break;
+        }
+      }
+    }
+    // Letters can be wider at the end of a line than inside the name.
+    TextPainter line;
+    while (true) {
+      line = look.painter(_cut(0, first), style)..layout(minWidth: width);
+      if (first == 1 || _exact(line) <= width + .001) break;
+      line.dispose();
+      first--;
     }
     // Not even one character fits, as while a pane folds away.
-    for (var n = low; n > 0; n--) {
-      final at = _ends[n - 1];
-      final joined =
-          _joins(text.codeUnitAt(at - 1)) && _joins(text.codeUnitAt(at));
-      final line = look.painter(
-        joined ? '${text.substring(0, at)}\u200d' : text.substring(0, at),
-        look.first,
-      )..layout(minWidth: width);
-      // Letters can be wider at the end of a line than inside the name.
-      if (n > 1 && _exact(line) > width + .001) {
-        line.dispose();
-        continue;
-      }
-      head = line;
-      rest = look.painter(
-        joined ? '\u200d${text.substring(at)}' : text.substring(at),
-        look.rest,
-      )..layout(minWidth: width, maxWidth: width);
+    if (_exact(line) > width + .001) {
+      line.dispose();
       return;
     }
+    head = line;
+    final cuts = [0, first];
+    while (cuts.last < all) {
+      cuts.add(_fill(_tiny.$1, cuts.last, width - .5));
+    }
+    final below = [
+      for (var i = 1; i < cuts.length - 1; i++) _cut(cuts[i], cuts[i + 1]),
+    ];
+    rest = look.painter(below.join('\n'), look.tight(look.rest))
+      ..layout(minWidth: width);
+    lines = [
+      for (var i = 0; i < cuts.length - 1; i++)
+        text.substring(
+          cuts[i] == 0 ? 0 : _ends[cuts[i] - 1],
+          _ends[cuts[i + 1] - 1],
+        ),
+    ];
   }
 
-  double restHeight(double width) {
+  /// The whole name in the smallest type, and its width.
+  (TextPainter, double) get _tiny => _tinyNow ??= () {
+    final p = look.painter(text, look.rest)
+      ..maxLines = 1
+      ..layout();
+    return (p, _exact(p));
+  }();
+  (TextPainter, double)? _tinyNow;
+
+  double heightIn(double width) {
     breakFor(width);
-    return rest?.height ?? 0;
+    return height;
   }
+
+  double get widthNow => head != null ? _width! : (small ?? whole).width;
+
+  /// Of what is painted now.
+  double get height => switch ((head, rest)) {
+    (final head?, final rest?) => head.height + rest.height,
+    _ => whole.height,
+  };
 
   void _drop() {
+    small?.dispose();
     head?.dispose();
     rest?.dispose();
-    head = rest = null;
+    small = head = rest = null;
+    lines = [text];
   }
 
   void dispose() {
     _drop();
     whole.dispose();
+    _tinyNow?.$1.dispose();
   }
 }
 
@@ -337,25 +467,7 @@ class RenderOverflowName extends RenderProxyBox {
 
   /// Every line that is painted, from left to right as the text is read.
   @visibleForTesting
-  List<String> get lines {
-    final rest = _name.rest;
-    if (rest == null) return [text];
-    final tail = rest.plainText;
-    return [
-      for (final s in [
-        _name.head!.plainText,
-        for (var at = 0; at < tail.length;)
-          tail.substring(
-            at,
-            at = max(
-              at + 1,
-              rest.getLineBoundary(TextPosition(offset: at)).end,
-            ),
-          ),
-      ])
-        s.replaceAll('\u200d\u200d', '\u200d'),
-    ];
-  }
+  List<String> get lines => _name.head == null ? [text] : _name.lines;
 
   /// The size of the letters in the lines below, before the text size of the
   /// system.
@@ -377,17 +489,19 @@ class RenderOverflowName extends RenderProxyBox {
             max(_name.head!.width, _name.rest!.width),
             rest + _name.rest!.height,
           )
-        : Offset(0, first) & _name.whole.size;
+        : Offset(0, first) & (_name.small ?? _name.whole).size;
   }
 
   ({double first, double rest}) _tops() {
-    final line = (_name.head ?? _name.whole).height;
-    final first = max(0.0, (_rowHeight - line) / 2);
-    return (first: first, rest: first + line);
+    final all = isBroken ? _name.height : (_name.small ?? _name.whole).height;
+    final first = max(0.0, (max(_rowHeight, _lineHeight) - all) / 2);
+    return (first: first, rest: first + (_name.head?.height ?? 0));
   }
 
-  double _heightFor(double width) =>
-      max(_rowHeight, _name.whole.height) + _name.restHeight(width);
+  /// One line of the full size, which smaller type stands in the middle of.
+  double get _lineHeight => isBroken ? 0 : _name.whole.height;
+
+  double _heightFor(double width) => max(_rowHeight, _name.heightIn(width));
 
   @override
   void attach(PipelineOwner owner) {
@@ -434,14 +548,11 @@ class RenderOverflowName extends RenderProxyBox {
   /// For another width than the one it is laid out in, which stays as it is.
   Size _measured(double width) {
     if (_name._width == width) {
-      return Size(isBroken ? width : _name.whole.width, _heightFor(width));
+      return Size(_name.widthNow, _heightFor(width));
     }
     final other = _NameLayout(_name.text, _name.look);
-    final rest = other.restHeight(width);
-    final size = Size(
-      other.head == null ? other.whole.width : width,
-      max(_rowHeight, other.whole.height) + rest,
-    );
+    final height = other.heightIn(width);
+    final size = Size(other.widthNow, max(_rowHeight, height));
     other.dispose();
     return size;
   }
@@ -457,15 +568,14 @@ class RenderOverflowName extends RenderProxyBox {
     // Laid out also where it is not painted: tests and the inspector find the
     // name by it.
     child!.layout(BoxConstraints(maxWidth: width));
-    size = constraints.constrain(
-      Size(isBroken ? width : _name.whole.width, _heightFor(width)),
-    );
+    size = constraints.constrain(Size(_name.widthNow, _heightFor(width)));
   }
 
   @override
   double? computeDistanceToActualBaseline(TextBaseline baseline) =>
       _tops().first +
-      (_name.head ?? _name.whole).computeDistanceToActualBaseline(baseline);
+      (_name.head ?? _name.small ?? _name.whole)
+          .computeDistanceToActualBaseline(baseline);
 
   @override
   double? computeDryBaseline(
@@ -482,6 +592,10 @@ class RenderOverflowName extends RenderProxyBox {
   @override
   void paint(PaintingContext context, Offset offset) {
     final (:first, :rest) = _tops();
+    if (_name.small case final small?) {
+      small.paint(context.canvas, offset.translate(0, first));
+      return;
+    }
     if (!isBroken) {
       context.paintChild(child!, offset + _childAt);
       return;

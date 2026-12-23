@@ -80,9 +80,12 @@ The name of a remote is never cut, in any layout, form, window or text size. Peo
 differ only at the end, and this outranks what the file manager that a layout resembles does. Drives
 and pinned places in a side bar follow it too.
 
-- Show it with `OverflowName` ([`overflow_name.dart`](app/lib/src/ui/overflow_name.dart)): the first line
-  is filled at full size, the rest goes on below in smaller type, on as many lines as it needs. No "..."
-  and no limit of lines. A list that must know its heights beforehand asks `OverflowNameSizer`.
+- It must not cost height either: a side bar still has to look like a file manager. A side bar opens as
+  wide as its longest name needs, within reason (`widestName`), until the user drags it.
+- Show it with `OverflowName` ([`overflow_name.dart`](app/lib/src/ui/overflow_name.dart)) and give it the
+  height of the row. It takes one line, then one in slightly smaller type, then two tight lines that fit
+  in the same row, and more only when nothing else is left. No "..." and no limit of lines. A list that
+  must know its heights beforehand asks `OverflowNameSizer`.
 - In a place with one line by nature (address, path bar, tab) the remote is the last to give way: the
   folders in the middle go first, and the search beside the address folds. Where it still does not fit,
   its middle goes, so that the end stays, and the tooltip has all of it.

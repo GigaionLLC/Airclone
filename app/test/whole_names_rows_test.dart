@@ -44,9 +44,14 @@ import 'support/whole_names.dart';
 /// With `--dart-define=shots=true` pictures are left in build/explorer_shots.
 const _shots = bool.fromEnvironment('shots');
 
+/// Too long for two lines in a narrow side bar.
+const _longest =
+    'Accounting-and-invoices_offsite-archive_Frankfurt-region_2026';
+
 /// Short and long ones, so that the rows are not all as high.
 final _many = [
   ...kLongRemotes,
+  const Remote(name: _longest, type: 's3', fs: 'longest:'),
   for (var i = 10; i < 107; i++)
     Remote(
       name: i.isEven ? 'cloud$i' : 'S3-EXAMPLENAS${i}_archive-disk-c$i',
@@ -137,7 +142,7 @@ void main() {
     shell.set(explorerNavWidthProvider, 170.0);
     await t.pumpAndSettle();
     final pane = t.getRect(find.byType(ExplorerNavPane));
-    // Icons are level with the first line, in a high row as in a low one.
+    // Icons are in the middle of a row, a high one or a low one.
     double iconUnder(String name) =>
         t
             .getCenter(
@@ -151,12 +156,13 @@ void main() {
                         .last,
             )
             .dy -
-        t.getTopLeft(row(name)).dy;
-    expect(
-      t.getSize(row(kLongNames[0])).height,
-      greaterThan(t.getSize(row('cloud10')).height + 10),
-    );
-    expect(iconUnder(kLongNames[0]), closeTo(iconUnder('cloud10'), .6));
+        t.getCenter(row(name)).dy;
+    final low = t.getSize(row('cloud10')).height;
+    expect(t.getSize(row(kLongNames[0])).height, low, reason: 'two lines');
+    expect(t.getSize(row(_longest)).height, greaterThan(low + 10));
+    for (final name in ['cloud10', kLongNames[0], _longest]) {
+      expect(iconUnder(name), closeTo(0, .6), reason: name);
+    }
 
     // Not with a press, which gives the keyboard to the files.
     FocusManager.instance.rootScope.descendants
@@ -326,7 +332,10 @@ void main() {
   testWidgets('macOS Style: a favorite is dropped between rows of any height', (
     t,
   ) async {
-    final names = [...kLongNames, 'short'];
+    final names = [
+      for (final n in kLongNames) '$n-of-the-office-in-Frankfurt_2026',
+      'short',
+    ];
     final shell = await _pump(
       t,
       AppLayout.mac,
@@ -439,8 +448,14 @@ void main() {
 
   if (!_shots) return;
   const names = [
+    'BOXNAS1',
+    'AB1234-EXAMPLENET',
+    'AB1234-EXAMPLENET_media',
+    'gdrive',
+    'onedrive',
     ...kLongNames,
-    'Accounting-and-invoices_offsite-archive_Frankfurt-region_2026',
+    'S3-HOME_photos-example-cloud',
+    _longest,
     '\u516c\u53f8\u6587\u4ef6\u5907\u4efd\u7b2c\u4e8c\u4efd\u5b58'
         '\u6863\u4e0a\u6d77\u529e\u516c\u5ba4\u670d\u52a1\u5668',
   ];

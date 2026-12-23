@@ -18,6 +18,7 @@ import '../commands/primary_key.dart';
 import '../commands/side_panes.dart';
 import '../layout_kit/menu.dart';
 import '../layout_kit/places.dart';
+import '../overflow_name.dart';
 import 'mac_button.dart';
 import 'mac_icons.dart';
 import 'mac_menu.dart';
@@ -27,6 +28,30 @@ import 'mac_region.dart';
 import 'mac_sidebar_row.dart';
 import 'mac_sidebar_sections.dart';
 import 'mac_style.dart';
+
+/// What the user dragged it to. Until then as wide as the longest name needs on
+/// one line, within reason.
+double macSidebarWidth(BuildContext context, WidgetRef ref) {
+  final chosen = ref.watch(sidebarWidthProvider);
+  if (chosen != MacSizes.sidebarWidth) return chosen;
+  final remotes = ref.watch(remotesProvider).valueOrNull ?? const [];
+  final names = widestName(
+    context,
+    [
+      for (final r in remotes)
+        if (!r.isLocal) r.name,
+    ],
+    // As the selected one is.
+    style: MacStyle.of(context).text(13, weight: FontWeight.w600),
+  );
+  return max(
+    chosen,
+    min(
+      MacSizes.sidebarMostByItself,
+      names + MacSizes.sidebarText + 2 * MacSizes.sidebarInset,
+    ),
+  );
+}
 
 /// The places on the left, over the whole height of the window: Favorites, Cloud
 /// and Locations. An empty section is not there, except that a remote can always
@@ -47,12 +72,10 @@ class MacSidebar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = MacStyle.of(context);
-    final width = ref
-        .watch(sidebarWidthProvider)
-        .clamp(
-          MacSizes.sidebarMinWidth,
-          max<double>(MacSizes.sidebarMinWidth, most),
-        );
+    final width = macSidebarWidth(context, ref).clamp(
+      MacSizes.sidebarMinWidth,
+      max<double>(MacSizes.sidebarMinWidth, most),
+    );
     return SizedBox(
       width: width,
       child: Stack(

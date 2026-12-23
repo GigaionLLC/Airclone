@@ -39,8 +39,8 @@ class ExplorerNavPaneRow extends StatefulWidget {
 
   final ExplorerNavItem item;
 
-  /// Without the lines that a long name goes on over. What stands beside the
-  /// name is level with its first line.
+  /// Of a row whose name has one line or two. What stands beside the name is in
+  /// the middle of this.
   final double height;
 
   /// This row is where the active pane is (or its closest visible ancestor).
@@ -63,7 +63,7 @@ class ExplorerNavPaneRow extends StatefulWidget {
   static double _indent(double width, int depth, double arrow) =>
       (depth * Space.x4).clamp(
         0.0,
-        (width - 90 - arrow).clamp(0.0, double.infinity),
+        (width - 136 - arrow).clamp(0.0, double.infinity),
       );
 
   static double _arrow(BuildContext context) =>
@@ -81,6 +81,13 @@ class ExplorerNavPaneRow extends StatefulWidget {
         arrow -
         (2 * Space.x1 + 2 + _iconSize + Space.x2);
   }
+
+  /// The width of a row below Cloud in which a name gets the room [name].
+  static double widthFor(BuildContext context, double name) =>
+      name +
+      Space.x4 +
+      _arrow(context) +
+      (2 * Space.x1 + 2 + _iconSize + Space.x2);
 
   static const _iconSize = 16.0;
   static const nameSize = 12.0;
@@ -245,7 +252,6 @@ class _ExplorerNavPaneRowState extends State<ExplorerNavPaneRow> {
         return Padding(
           padding: EdgeInsets.only(left: Space.x1 + indent, right: Space.x1),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
@@ -253,8 +259,7 @@ class _ExplorerNavPaneRowState extends State<ExplorerNavPaneRow> {
                 child: SizedBox(
                   width: arrow,
                   height: double.infinity,
-                  child: Align(
-                    alignment: Alignment.topCenter,
+                  child: Center(
                     child: SizedBox(height: line, child: _chevron(s)),
                   ),
                 ),

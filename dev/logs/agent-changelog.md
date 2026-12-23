@@ -13,6 +13,13 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22] - Long names of remotes, compact
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/overflow_name.dart`, `ui/explorer/explorer_nav_pane{,_row}.dart`, `ui/mac/mac_sidebar{,_row}.dart`, `mac_drawer`, `mac_style`; `DESIGN.md`; tests
+**Database/API Changes:** None
+**Summary:** Whole names took up to six lines each, which looked like no file manager. The side bar now opens as wide as the longest name needs, a name shrinks a little before it breaks, and two lines fit in the height of a normal row.
+
 ## [2026-12-22] - Google Drive and Photos: say what Google changes, and why
 
 **Agent:** Claude Code (Claude Opus 5.6)

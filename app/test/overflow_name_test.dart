@@ -78,8 +78,12 @@ void main() {
     final width = _box(t).size.width;
     await t.pumpWidget(_host(_long, width));
     expect(_box(t).isBroken, isFalse);
+    // Slightly smaller type first, and only then a second line.
     await t.pumpWidget(_host(_long, width - 2));
-    expect(_box(t).isBroken, isTrue);
+    expect(_box(t).isBroken, isFalse);
+    expect(_box(t).inked.right, lessThanOrEqualTo(width - 1));
+    await t.pumpWidget(_host(_long, width * .7));
+    expect(_box(t).lines, hasLength(2));
   });
 
   testWidgets('whole at every width and text size, without a limit of lines', (
@@ -169,17 +173,18 @@ void main() {
     }
   });
 
-  testWidgets('the first line stays in the middle of its row', (t) async {
-    await t.pumpWidget(_host('short', 100, rowHeight: 30));
-    final top = _box(t).inked.top;
+  testWidgets('two lines are as high as one, in the middle of a row', (
+    t,
+  ) async {
+    await t.pumpWidget(_host(_long, 2000));
+    final width = _box(t).size.width;
+    await t.pumpWidget(_host(_long, width * .7, rowHeight: 30));
+    expect(_box(t).lines, hasLength(2));
     expect(_box(t).size.height, 30);
-    await t.pumpWidget(_host(_long, 100, rowHeight: 30));
-    expect(_box(t).inked.top, top);
-    expect(
-      _box(t).size.height - _box(t).inked.bottom,
-      closeTo(top, .01),
-      reason: 'as much room below the last line as above the first',
-    );
+    final inked = _box(t).inked;
+    expect(inked.top, closeTo(30 - inked.bottom, .01));
+    // Broken where people would, and not in the middle of a word.
+    expect(_box(t).lines.first, matches(RegExp(r'[-_ .]$')));
   });
 
   testWidgets('goes into an IntrinsicWidth and an IntrinsicHeight', (t) async {
@@ -219,6 +224,7 @@ void main() {
           t.element(find.byType(OverflowName)),
           _long,
           width,
+          rowHeight: 60,
           style: const TextStyle(fontSize: 13, color: Colors.black),
         );
         sizer.sweep();

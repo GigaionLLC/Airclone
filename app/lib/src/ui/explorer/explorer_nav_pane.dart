@@ -55,19 +55,39 @@ class ExplorerNavPane extends ConsumerWidget {
   /// forgetting the chosen width.
   final double room;
 
-  static const minWidth = 160.0;
+  static const minWidth = 170.0;
   static const maxWidth = 420.0;
   static const defaultWidth = 240.0;
+
+  /// The widest it gets without being dragged.
+  static const mostByItself = 320.0;
+
+  double _widthForNames(BuildContext context, WidgetRef ref) {
+    final remotes = ref.watch(remotesProvider).valueOrNull ?? const [];
+    return ExplorerNavPaneRow.widthFor(
+          context,
+          widestName(context, [
+            for (final r in remotes)
+              if (!r.isLocal) r.name,
+          ], style: const TextStyle(fontSize: ExplorerNavPaneRow.nameSize)),
+        ) +
+        2 * _NavListState._padding +
+        6;
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ExplorerStyle.of(context);
     final chosen = ref.watch(explorerNavWidthProvider);
-    // Until it is dragged, large text gets a little more room.
-    final more = chosen == defaultWidth
-        ? 60 * (min(textScaleOf(context), 2) - 1)
-        : 0;
-    final width = (chosen + more)
+    // Until it is dragged it is as wide as the longest name needs on one line,
+    // within reason, and large text gets a little more room.
+    final wanted = chosen == defaultWidth
+        ? max(
+            defaultWidth + 60 * (min(textScaleOf(context), 2) - 1),
+            min(mostByItself, _widthForNames(context, ref)),
+          )
+        : chosen;
+    final width = wanted
         .clamp(minWidth, max(minWidth, min(maxWidth, room)))
         .toDouble();
     final fixed = fixedWidth;
@@ -154,6 +174,9 @@ class _NavListState extends ConsumerState<_NavList> {
 
   double _extent(int i) => i < _extents.length ? _extents[i] : _rowHeight;
 
+  /// A name of three lines and more gets some air.
+  double _highFor(double extra) => _rowHeight + (extra > 0 ? extra + 6 : 0);
+
   /// For a list that is [width] wide.
   void _measure(BuildContext context, double width) {
     _extents = [
@@ -161,13 +184,15 @@ class _NavListState extends ConsumerState<_NavList> {
         if (item.isDivider)
           _dividerHeight
         else if (item.whole)
-          _rowHeight +
-              _names.extra(
-                context,
-                item.label,
-                ExplorerNavPaneRow.nameRoom(context, item, width),
-                style: const TextStyle(fontSize: ExplorerNavPaneRow.nameSize),
-              )
+          _highFor(
+            _names.extra(
+              context,
+              item.label,
+              ExplorerNavPaneRow.nameRoom(context, item, width),
+              rowHeight: _rowHeight - 2,
+              style: const TextStyle(fontSize: ExplorerNavPaneRow.nameSize),
+            ),
+          )
         else
           _rowHeight,
     ];
