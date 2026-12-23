@@ -593,6 +593,7 @@ extension _Drawing on _ExplorerFileAreaState {
           onSelect: (h) => _ctrl.selectSearchHit(h.absPath),
           onOpen: _openHit,
           onOpenBehind: (h) => _openBehind(h.absPath),
+          onSort: _ctrl.sortSearch,
           onMenu: (h, at) {
             _ctrl.selectSearchHit(h.absPath);
             _itemMenu(searchHitLoc(ref, _pane, h), at);

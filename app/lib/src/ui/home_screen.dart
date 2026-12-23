@@ -111,9 +111,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Future<void> _tellAboutSettings() async {
     final start = ref.read(settingsStartProvider);
     if (start.trouble == null) return;
-    // One question at a time.
-    await ref.read(lookIntroProvider.notifier).done;
-    if (!mounted) return;
+    // Before the question how Airclone should look, which waits for this to be
+    // closed: without the news it would seem to be a new installation.
     await showSettingsNotice(context, start);
     await settingsTroubleTold();
   }

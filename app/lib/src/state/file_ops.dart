@@ -138,6 +138,13 @@ class FileOps {
     await RcApi(client).operations.mkdir(r.fs, join(parentPath, name));
   }
 
+  /// Whether there is anything called [name] in the folder [parentPath].
+  Future<bool> isThere(Remote r, String parentPath, String name) async =>
+      await RcApi(
+        _clientFor('operations/stat'),
+      ).operations.stat(r.fs, join(parentPath, name)) !=
+      null;
+
   /// Renames the entry at [path] within [r] to [newName], keeping it in place.
   ///
   /// A file maps to `operations/movefile` within a single remote (src/dst fs

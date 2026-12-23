@@ -8,6 +8,7 @@ import 'package:flutter/semantics.dart';
 import '../../state/explorer_view.dart';
 import '../../state/file_type_label.dart';
 import '../format.dart';
+import '../layout_kit/text_size.dart';
 import '../theme/motion.dart';
 import '../theme/tokens.dart';
 import 'explorer_compact_row.dart';
@@ -241,11 +242,7 @@ class ExplorerFileItem extends StatelessWidget {
           : {const CustomSemanticsAction(label: 'Open'): onOpen!},
       child: DefaultTextStyle.merge(
         style: TextStyle(fontSize: _font, letterSpacing: 0, color: s.c.text),
-        // Cells have fixed heights, so names there stay at their designed size.
-        // The rows of Details grow with the text.
-        child: columns.isEmpty && !listed && view != ExplorerView.content
-            ? MediaQuery.withNoTextScaling(child: body)
-            : body,
+        child: body,
       ),
     );
   }
@@ -419,7 +416,10 @@ class ExplorerFileItem extends StatelessWidget {
                   editor == null &&
                   explorerTextWidth(context, name) > box.maxWidth;
               // Three lines fit in compact tiles too.
-              final line = min(_wideLine, box.maxHeight / 3);
+              final line = min(
+                _wideLine,
+                box.maxHeight / 3 / textScaleOf(context),
+              );
               return Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.stretch,

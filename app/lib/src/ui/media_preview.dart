@@ -14,6 +14,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 import '../state/media_prefs.dart';
 import '../state/media_tracks.dart';
 import '../state/sidecar_subs.dart';
+import 'preview_failure.dart';
 import 'theme/tokens.dart';
 import 'track_picker.dart';
 import 'tv_now_playing.dart';
@@ -33,6 +34,15 @@ const Duration _startTimeout = Duration(seconds: 45);
 /// local engine and tight for an HLS source on a slow link, so a stream gets
 /// its own, longer budget rather than inheriting one tuned for a different job.
 const Duration _networkStartTimeout = Duration(seconds: 120);
+
+/// Whether a video in [state] is on screen: its picture has a size, or it plays
+/// and has no picture.
+@visibleForTesting
+bool showsSomething(PlayerState state) =>
+    (state.width ?? 0) > 0 ||
+    state.position > Duration.zero &&
+        state.tracks.audio.any((t) => t.id != 'auto' && t.id != 'no') &&
+        state.tracks.video.every((t) => t.id == 'auto' || t.id == 'no');
 
 /// Whether libmpv draws subtitles itself (libass) instead of media_kit's
 /// Flutter text overlay. **Off until plan spike A0.2 passes** — see
@@ -206,6 +216,7 @@ class _MediaPreviewBodyState extends ConsumerState<MediaPreviewBody> {
   StreamSubscription<String>? _errorSub;
   StreamSubscription<bool>? _bufferingSub;
   StreamSubscription<bool>? _playingSub;
+  List<StreamSubscription<Object?>> _pictureSubs = const [];
   Timer? _watchdog;
 
   /// Non-null once anything has gone wrong; drives the error card.
@@ -325,11 +336,27 @@ class _MediaPreviewBodyState extends ConsumerState<MediaPreviewBody> {
       // EGL_BAD_ATTRIBUTE and every frame is dropped), and trusting `playing`
       // there would cancel the watchdog and hand the user the very black
       // rectangle this class exists to eliminate.
+      //
+      // On Linux the empty surface that is there before the file is read counts
+      // as one, and what libmpv says about a damaged file would be ignored. So
+      // the picture must have a size as well.
+      var frame = false;
+      void look() {
+        if (frame && showsSomething(player.state)) _markStarted(generation);
+      }
+
       controller.waitUntilFirstFrameRendered
-          .then((_) => _markStarted(generation))
+          .then((_) {
+            frame = true;
+            look();
+          })
           // Swallowed on purpose: if the first frame never arrives, the
           // watchdog is what surfaces it, with Retry + the app hand-off.
           .catchError((_) {});
+      _pictureSubs = [
+        player.stream.width.listen((_) => look()),
+        player.stream.position.listen((_) => look()),
+      ];
     } else {
       // AUDIO: there is no frame to wait for, so `playing` IS the signal.
       _playingSub = player.stream.playing.listen((playing) {
@@ -562,7 +589,9 @@ class _MediaPreviewBodyState extends ConsumerState<MediaPreviewBody> {
       url: widget.url,
       isNetworkStream: widget.isNetworkStream,
     );
-    final body = clean.isEmpty ? 'Playback failed.' : clean;
+    final body = clean.isEmpty
+        ? 'Playback failed.'
+        : previewFailure(clean).detail;
     _error = hint == null ? body : [body, hint].join('\n\n');
     _loading = false;
   }
@@ -575,6 +604,10 @@ class _MediaPreviewBodyState extends ConsumerState<MediaPreviewBody> {
     _generation++;
     _watchdog?.cancel();
     _watchdog = null;
+    for (final sub in _pictureSubs) {
+      unawaited(sub.cancel());
+    }
+    _pictureSubs = const [];
     await _errorSub?.cancel();
     await _bufferingSub?.cancel();
     await _playingSub?.cancel();

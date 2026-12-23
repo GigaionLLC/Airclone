@@ -644,10 +644,10 @@ class BrowserController extends Notifier<BrowserState> {
       return search;
     }
     final all = matchHits(cache, s.filter);
-    final hits = [
+    final hits = orderHits([
       for (final h in all)
         if (!s.hidden.leavesOutHit(s.remote, s.path, h)) h,
-    ];
+    ], search.order);
     final selected = search.selectedPath;
     return search.copyWith(
       hits: hits,
@@ -1261,6 +1261,16 @@ class BrowserController extends Notifier<BrowserState> {
     if (!state.search.inSubfolders) return;
     _s.dropSearchCache();
     unawaited(_startScan());
+  }
+
+  /// Sort the results by a column. The one they are sorted by already turns
+  /// round, unless [up] says which way.
+  void sortSearch(HitColumn by, {bool? up}) {
+    final old = state.search.order;
+    final search = state.search.copyWith(
+      order: (by: by, up: up ?? !(old?.by == by && old!.up)),
+    );
+    _set(state.copyWith(search: _matches(_s, state.copyWith(search: search))));
   }
 
   /// Highlight one result (full path), or none.

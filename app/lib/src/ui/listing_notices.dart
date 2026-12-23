@@ -14,6 +14,7 @@ import '../state/diagnostics.dart' show redactSensitive;
 import '../state/reconnect.dart';
 import '../state/sign_in_failure.dart';
 import 'add_remote_dialog.dart';
+import 'layout_kit/folder_failed.dart' show folderFailureReason;
 import 'theme/tokens.dart';
 
 /// In place of the rows when the folder could not be listed at all.
@@ -133,7 +134,17 @@ Widget staleListingBar(
             Tooltip(
               message: why,
               child: Text(
-                _signInRefused(ref, state) ?? why,
+                state.remote == null
+                    ? why
+                    : folderFailureReason(
+                        state.error!,
+                        remote: state.remote!.name,
+                        isLocal: state.remote!.isLocal,
+                        atTop: state.openFolder.isEmpty,
+                        usesSignIn: ref.watch(
+                          remoteUsesSignInProvider(state.remote!.type),
+                        ),
+                      ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: c.textMuted, fontSize: 11),

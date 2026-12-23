@@ -712,6 +712,13 @@ abstract final class AppCommands {
 
   // -- Sort and view ----------------------------------------------------------
 
+  static HitColumn? _hitColumn(SortKey? key) => switch (key) {
+    SortKey.name => HitColumn.name,
+    SortKey.size => HitColumn.size,
+    SortKey.type || null => HitColumn.type,
+    SortKey.modified => null,
+  };
+
   /// Without a [key], by type, which not every layout can do.
   static AppCommand _sortBy(SortKey? key, String id, String label) =>
       AppCommand(
@@ -720,8 +727,22 @@ abstract final class AppCommands {
         mark: CommandMark.radio,
         applies: (s) =>
             key != null || s.spec.explorerViews || s.spec.sortsByType,
-        isOn: (s) => _sortedBy(s) == key,
+        blocked: (s) => key == SortKey.modified && s.state.search.inSubfolders
+            ? 'A search does not read the dates'
+            : null,
+        isOn: (s) => s.state.search.inSubfolders
+            ? s.state.search.order?.by == _hitColumn(key)
+            : _sortedBy(s) == key,
         run: (s) {
+          if (s.state.search case PaneSearch(
+            inSubfolders: true,
+            :final order,
+          )) {
+            if (_hitColumn(key) case final by?) {
+              s.controller.sortSearch(by, up: order?.up ?? true);
+            }
+            return;
+          }
           if (_sortedBy(s) == key) return;
           if (s.spec.explorerViews) {
             final up = _sortsUp(s);
@@ -744,8 +765,14 @@ abstract final class AppCommands {
     id: up ? 'sortAscending' : 'sortDescending',
     label: (_) => up ? 'Ascending' : 'Descending',
     mark: CommandMark.radio,
-    isOn: (s) => _sortsUp(s) == up,
+    isOn: (s) => s.state.search.inSubfolders
+        ? s.state.search.order?.up == up
+        : _sortsUp(s) == up,
     run: (s) {
+      if (s.state.search case PaneSearch(inSubfolders: true, :final order)) {
+        s.controller.sortSearch(order?.by ?? HitColumn.name, up: up);
+        return;
+      }
       if (_sortsUp(s) == up) return;
       s.spec.explorerViews
           ? s.ref
