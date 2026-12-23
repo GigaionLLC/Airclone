@@ -11,6 +11,14 @@ extension _Typing on _MacFileAreaState {
     }
     _slowClick?.cancel();
     final key = e.logicalKey;
+    // The name box is on its way. A Delete or a letter is meant for the name,
+    // and must not reach the files.
+    if (_renaming != null) {
+      if (key == LogicalKeyboardKey.escape) {
+        _redraw(() => _renaming = _typed = null);
+      }
+      return KeyEventResult.handled;
+    }
     // Still held down from ending a rename.
     if (e is KeyRepeatEvent &&
         (key == LogicalKeyboardKey.enter ||

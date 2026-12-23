@@ -12,7 +12,7 @@ extension _Changing on _MacFileAreaState {
     if (picked.length != 1) return;
     final id = picked.first;
     final i = _at[id]!;
-    if (_renames.containsKey(_rows[i].path)) return;
+    if (_renames.containsKey((_place.$2!, _rows[i].path))) return;
     _forgetClick();
     _editor = GlobalKey(debugLabel: 'name');
     _redraw(() {
@@ -35,35 +35,39 @@ extension _Changing on _MacFileAreaState {
 
     _areaKey.currentContext?.visitChildElements(look);
     if (box != null) return box!.focusNode.requestFocus();
-    if (tries == 0) return;
+    // Out of reach: nothing would ever end it.
+    if (tries == 0) return _redraw(() => _renaming = _typed = null);
     _afterFrame(() => _focusName(tries - 1));
     SchedulerBinding.instance.scheduleFrame();
   }
 
   /// The checks of the shared rename dialog, and of the rename itself where they
   /// need nothing from the remote.
-  String? _problemWith(TreeRow row, String name) {
+  String? _problemWith(TreeRow row, String name, List<RcloneFile> there) {
     if (name == row.file.name) return null;
     if (name == '.' || name == '..' || name.contains('/')) {
       return '"$name" cannot be used as a name.';
     }
-    final there = _state.childrenOf(row.parentPath) ?? const [];
     return there.any((e) => e.name == name)
         ? 'A file or folder named "$name" already exists here.'
         : null;
   }
 
-  Future<void> _rename(TreeRow row, String? name) async {
+  /// [remote] and [place] are those the name was edited in: the box also ends
+  /// because another tab came to the front.
+  Future<void> _rename(
+    TreeRow row,
+    String? name, {
+    required Remote remote,
+    required _Place place,
+  }) async {
     _redraw(() => _renaming = _typed = null);
     if (!textEditingHasFocus() || _node.hasFocus) _node.requestFocus();
     if (name == null || name == row.file.name) return;
-    // All taken now: another tab may be in front before the remote answers.
     final ctrl = _ctrl;
-    final place = _place;
-    final remote = _state.remote!;
     final ops = ref.read(fileOpsProvider);
     final path = row.path;
-    _redraw(() => _renames[path] = name);
+    _redraw(() => _renames[(remote.fs, path)] = name);
     final done = await runOrReport(
       _window.context,
       "Couldn't rename ${row.file.name}",
@@ -79,7 +83,7 @@ extension _Changing on _MacFileAreaState {
     // Also after a failure: what was in the way may not be on screen yet.
     await ctrl.reloadFolders([row.parentPath], tab: place.$1);
     if (!mounted) return;
-    _redraw(() => _renames.remove(path));
+    _redraw(() => _renames.remove((remote.fs, path)));
     // The reason is on the page; what was typed is there to be put right.
     if (!done &&
         still &&
@@ -96,6 +100,9 @@ extension _Changing on _MacFileAreaState {
     // What is not shown is not edited either, and stays as it is.
     final end = hiddenEnd(row.file, _options);
     final typed = _typed;
+    final remote = _state.remote!;
+    final place = _place;
+    final there = _state.childrenOf(row.parentPath) ?? const <RcloneFile>[];
     return KitRenameField(
       key: _editor,
       file: row.file,
@@ -109,9 +116,15 @@ extension _Changing on _MacFileAreaState {
       lineHeight: 15.5,
       radius: 3,
       frame: s.accent,
-      problemWith: (name) => _problemWith(row, '$name$end'),
-      onDone: (name) =>
-          unawaited(_rename(row, name == null ? null : '$name$end')),
+      problemWith: (name) => _problemWith(row, '$name$end', there),
+      onDone: (name) => unawaited(
+        _rename(
+          row,
+          name == null ? null : '$name$end',
+          remote: remote,
+          place: place,
+        ),
+      ),
       onRefused: (why) => ScaffoldMessenger.maybeOf(
         context,
       )?.showSnackBar(SnackBar(content: Text('Not renamed. $why'))),

@@ -11,10 +11,20 @@ extension _Changing on _MacColumnsState {
     if (renaming != null && !now.isTreeSelected(renaming)) {
       _redraw(() => _renaming = null);
     }
+    final tab = _ctrl.currentTab;
     final moved =
         was?.remote != now.remote ||
         was?.path != now.path ||
-        was?.activeTab != now.activeTab;
+        !identical(tab, _tab);
+    if (!identical(tab, _tab) || was?.remote != now.remote) {
+      // The same path can be selected over there.
+      _press = null;
+      _stopWaiting();
+      if (_renaming != null) _redraw(() => _renaming = null);
+      if (_ringed != null) _redraw(() => _ringed = null);
+      _endBox();
+    }
+    _tab = tab;
     if (!moved) return;
     _typing.reset();
     // An address bar lets go of the keyboard just after it opens a folder.
@@ -71,6 +81,9 @@ extension _Changing on _MacColumnsState {
   Widget _editor(MacStyle style, String folder, RcloneFile file) {
     // What is not shown is not edited either, and stays as it is.
     final end = hiddenEnd(file, ref.read(layoutOptionsProvider));
+    final remote = _state.remote!;
+    final tab = _ctrl.currentTab;
+    final there = _state.childrenOf(folder) ?? const <RcloneFile>[];
     return KitRenameField(
       file: file,
       text: end.isEmpty ? null : _shownAs(file),
@@ -78,37 +91,48 @@ extension _Changing on _MacColumnsState {
       lineHeight: 16,
       radius: 3,
       frame: style.accent,
-      problemWith: (name) => _problemWith(folder, file, '$name$end'),
+      problemWith: (name) => _problemWith(there, file, '$name$end'),
       onRefused: (problem) {
         final w = _window;
         ScaffoldMessenger.maybeOf(
           w.context,
         )?.showSnackBar(SnackBar(content: Text(problem)));
       },
-      onDone: (name) =>
-          unawaited(_rename(folder, file, name == null ? null : '$name$end')),
+      onDone: (name) => unawaited(
+        _rename(
+          folder,
+          file,
+          name == null ? null : '$name$end',
+          remote: remote,
+          tab: tab,
+        ),
+      ),
     );
   }
 
-  String? _problemWith(String folder, RcloneFile file, String name) {
+  String? _problemWith(List<RcloneFile> there, RcloneFile file, String name) {
     if (name == file.name) return null;
     if (name == '.' || name == '..' || name.contains('/')) {
       return '"$name" cannot be used as a name.';
     }
-    final there = _view?.state.listings[folder]?.files ?? const <RcloneFile>[];
     return there.any((f) => f.name == name)
         ? 'A file or folder named "$name" already exists here.'
         : null;
   }
 
-  Future<void> _rename(String folder, RcloneFile file, String? name) async {
+  /// [remote] and [tab] are those the name was edited in: the box also ends
+  /// because another tab came to the front.
+  Future<void> _rename(
+    String folder,
+    RcloneFile file,
+    String? name, {
+    required Remote remote,
+    required Object tab,
+  }) async {
     _redraw(() => _renaming = null);
     if (!textEditingHasFocus() || _node.hasFocus) _node.requestFocus();
     if (name == null || name == file.name) return;
-    // All taken now: another tab may be in front before the remote answers.
-    final remote = _state.remote!;
     final ctrl = _ctrl;
-    final tab = ctrl.currentTab;
     final from = joinPath(folder, file.name);
     final ops = ref.read(fileOpsProvider);
     final done = await runOrReport(
@@ -197,20 +221,33 @@ extension _Changing on _MacColumnsState {
       if (!mounted || view == null || _springOn != folder) return;
       final now = view.state;
       if (now.folders.contains(folder)) return;
-      _beforeSpring ??= (now.first, now.openFolder, now.selection);
+      final before = _beforeSpring;
       view.showColumn(folder);
+      _beforeSpring = (
+        view: view,
+        open: before?.open ?? now.openFolder,
+        selection: before?.selection ?? now.selection,
+        after: view.state,
+      );
     });
   }
 
-  /// The drag ended somewhere else: the columns it opened close again.
+  /// The drag ended somewhere else: the columns it opened close again. Not when
+  /// the user went on in them, or is in another tab.
   void _closeSprung() {
     _springBack = null;
     final before = _beforeSpring;
     _beforeSpring = null;
     final view = _view;
     if (!mounted || before == null || view == null) return;
-    final (first, open, selection) = before;
-    if (first != view.state.first) return;
+    final (view: of, :open, :selection, :after) = before;
+    final now = view.state;
+    if (!identical(of, view) ||
+        now.first != after.first ||
+        now.openFolder != after.openFolder ||
+        now.selection != after.selection) {
+      return;
+    }
     selection.isEmpty
         ? view.showColumn(open)
         : view.start(parentOf(selection.selected.first), selection);

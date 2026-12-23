@@ -339,8 +339,8 @@ class _MacFileAreaState extends ConsumerState<MacFileArea> {
   /// A new one for every rename.
   GlobalKey _editor = GlobalKey();
 
-  /// New names on their way to the remote, by the old path.
-  final _renames = <String, String>{};
+  /// New names on their way to the remote, by the remote and the old path.
+  final _renames = <(String, String), String>{};
 
   /// Paths that were put here and are to be selected as they come in, and where.
   (_Place, Set<String>)? _added;
