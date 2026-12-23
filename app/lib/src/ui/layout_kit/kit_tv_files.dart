@@ -28,6 +28,7 @@ import '../format.dart';
 import 'folder_failed.dart' show folderFailureReason, kEditRemote;
 import 'service_name.dart';
 import '../listing_notices.dart';
+import '../engine_gate.dart' show StorageAccessHint;
 import '../pane_search_box.dart';
 import '../theme/tokens.dart';
 import '../touch.dart' show textEditingHasFocus;
@@ -462,6 +463,7 @@ class _KitTvFilesState extends ConsumerState<KitTvFiles> {
                     )
                   : _header(s),
               if (searching) SearchStrip(index: _pane, state: s),
+              StorageAccessHint(pane: _pane),
               if (!s.search.inSubfolders) ...[
                 if (s.hiddenUndecryptable > 0 && s.visibleEntries.isNotEmpty)
                   hiddenNamesBanner(
