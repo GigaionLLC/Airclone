@@ -80,15 +80,17 @@ extension _Following on _LinuxFileAreaState {
       anchor: _anchor,
       focus: _focus,
     ).retain(_rows.order, previous: before.order);
-    if (moved.focus != _focus && moved.focus != null && _deleted) {
+    final deleted = _deleted;
+    if (moved.focus != _focus && moved.focus != null && deleted) {
+      // Rows can be new ones without anything being gone from them.
+      _deleted = false;
       _framed = true;
       _afterFrame(_revealFocused);
       _selectSoon({moved.focus!});
     }
     if (before.has(_focus) && !_rows.has(_focus)) {
-      _wasNext = _deleted ? null : moved.focus;
+      _wasNext = deleted ? null : moved.focus;
     }
-    if (_rows.isNotEmpty) _deleted = false;
     _anchor = moved.anchor;
     _focus = moved.focus;
     if (_box != null) _boxFrom = _boxFrom.retain(_rows.order);

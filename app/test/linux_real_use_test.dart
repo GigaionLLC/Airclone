@@ -185,6 +185,33 @@ void main() {
     variant: shellPlatform,
   );
 
+  testWidgets('after a delete the next one is selected with folders open in '
+      'place too', (t) async {
+    final shell = await _opened(t);
+    void gone(String folder, String name) => shell.client.folders![folder]!
+        .removeWhere((f) => f['Name'] == name);
+    await shell.click('dune.txt');
+    await _delete(shell, () => gone('', 'dune.txt'));
+    expect(shell.selected, {'Trip'});
+    await shell.click('Beach/apple.txt');
+    await _delete(shell, () => gone('Beach', 'apple.txt'));
+    expect(shell.selected, {'Beach/Deep'});
+    // Of two folders, which are listed again one after the other.
+    await shell.click('coast.jpg');
+    await shell.click('Beach/Deep/shell.txt', hold: _K.controlLeft);
+    await _delete(shell, () {
+      gone('', 'coast.jpg');
+      gone('Beach/Deep', 'shell.txt');
+    });
+    expect(shell.selected, {'Beach/sand.txt'});
+    expect(shell.deleted, [
+      'deletefile Beach/Deep/shell.txt',
+      'deletefile Beach/apple.txt',
+      'deletefile coast.jpg',
+      'deletefile dune.txt',
+    ]);
+  }, variant: shellPlatform);
+
   testWidgets(
     'the second click on a card is not about the file that came under '
     'it',
@@ -210,6 +237,13 @@ void main() {
     },
     variant: shellPlatform,
   );
+}
+
+/// Deletes what is selected with the keyboard, for good.
+Future<void> _delete(Shell shell, void Function() gone) async {
+  await shell.press(_K.delete);
+  gone();
+  await shell.sayYes();
 }
 
 RcloneFile entry(String path, {bool dir = false}) =>
