@@ -125,6 +125,45 @@ class _Search {
   String? first;
 }
 
+/// The last press in the window, and what the panes had open then. The second of
+/// two quick clicks on something that opens at the first, such as a card of All
+/// locations, comes down on a file that nobody pointed at.
+class LinuxLastPress {
+  Duration _time = Duration.zero;
+  Offset _at = Offset.zero;
+  List<_Place> _places = const [];
+
+  /// Called once the files have heard of [e].
+  void note(WidgetRef ref, PointerDownEvent e) {
+    _time = e.timeStamp;
+    _at = e.position;
+    _places = [
+      for (final pane in [0, 1]) _placeIn(ref, pane),
+    ];
+  }
+
+  static _Place _placeIn(WidgetRef ref, int pane) {
+    final s = ref.read(paneProvider(pane));
+    return (
+      ref.read(paneProvider(pane).notifier).currentTab,
+      s.remote?.fs,
+      s.path,
+    );
+  }
+
+  /// Whether [e] belongs to a double click that began on what [pane] showed
+  /// before.
+  bool _ledHere(WidgetRef ref, int pane, PointerDownEvent e) =>
+      _places.isNotEmpty &&
+      _places[pane] != _placeIn(ref, pane) &&
+      e.timeStamp - _time <= _doubleClick &&
+      (e.position - _at).distance <= 6;
+}
+
+const _doubleClick = Duration(milliseconds: 500);
+
+final linuxLastPressProvider = Provider((_) => LinuxLastPress());
+
 /// By tab. A tab with All locations takes the files off the screen, and a search
 /// in the tab behind it goes on.
 final _searchesProvider = Provider<Expando<_Search>>((_) => Expando());
@@ -283,6 +322,10 @@ class _LinuxFileAreaState extends ConsumerState<LinuxFileArea> {
 
   /// Files were deleted, so the next one is to be selected.
   bool _deleted = false;
+
+  /// What took the place of the item with the keyboard, which went away before
+  /// anybody said that it was deleted.
+  String? _wasNext;
 
   int get _pane => widget.pane;
 

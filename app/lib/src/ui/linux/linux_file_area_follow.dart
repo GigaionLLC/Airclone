@@ -52,6 +52,7 @@ extension _Following on _LinuxFileAreaState {
     _anchor = _focus = null;
     _added = const {};
     _deleted = false;
+    _wasNext = null;
     _nextResult = null;
     _keptResult = null;
     _press = null;
@@ -83,6 +84,9 @@ extension _Following on _LinuxFileAreaState {
       _framed = true;
       _afterFrame(_revealFocused);
       _selectSoon({moved.focus!});
+    }
+    if (before.has(_focus) && !_rows.has(_focus)) {
+      _wasNext = _deleted ? null : moved.focus;
     }
     if (_rows.isNotEmpty) _deleted = false;
     _anchor = moved.anchor;
@@ -162,11 +166,20 @@ extension _Following on _LinuxFileAreaState {
     final open = o.path == _state.path;
     if (!open && !(_tree && _state.tree.expanded.contains(o.path))) return;
     if (o.added.isEmpty) {
-      _deleted = true;
+      // A job that ends has the folder listed too, which can be first.
+      if (_wasNext case final next?) {
+        _wasNext = null;
+        _framed = true;
+        _selectSoon({next});
+      } else {
+        _deleted = true;
+      }
       return;
     }
     // With folders open in place it is not plain where things go.
-    if (_tree && open && _state.tree.expanded.isNotEmpty) {
+    if (_tree &&
+        open &&
+        visibleExpandedFolders(_state.path, _state.tree).isNotEmpty) {
       final name = o.path.isEmpty
           ? _state.remote!.name
           : o.path.split('/').last;
@@ -220,6 +233,7 @@ extension _Following on _LinuxFileAreaState {
     }
     final picked = _selectionIn(now);
     if (picked.isEmpty) return;
+    _wasNext = null;
     if (_hasTwin(now.search.selectedPath)) {
       return scheduleMicrotask(() {
         if (mounted && _hasTwin(_state.search.selectedPath)) {
@@ -435,6 +449,7 @@ extension _Following on _LinuxFileAreaState {
   /// by name. With [says] a result that cannot be selected says why.
   void _select(EntrySelection next, {String? toggled, bool says = true}) {
     _added = const {};
+    _wasNext = null;
     _searches[_place.$1]?.first = null;
     final ids = next.selected;
     _selecting = true;

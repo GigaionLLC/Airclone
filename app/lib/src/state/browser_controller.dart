@@ -1110,7 +1110,19 @@ class BrowserController extends Notifier<BrowserState> {
         search: const PaneSearch(),
       ),
     );
+    if (state.viewMode.byPath) _listOpened(_s);
     await _load();
+  }
+
+  /// List the folders of [ses] that are open in place and whose listing a
+  /// refresh somewhere else has dropped. Nothing else would: they are open.
+  void _listOpened(_Session ses) {
+    final tree = ses.state.tree;
+    for (final p in visibleExpandedFolders(ses.state.path, tree)) {
+      if (tree.children[p] == null && !tree.loading.contains(p)) {
+        unawaited(_loadTreeFolder(p, ses));
+      }
+    }
   }
 
   /// Re-list the pane. In the tree view that is the root plus every expanded

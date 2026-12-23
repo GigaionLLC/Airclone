@@ -18,6 +18,7 @@ import '../layout_kit/back.dart';
 import '../layouts/plain_shell.dart';
 import '../touch.dart' show isTouchPrimary, textEditingHasFocus;
 import 'linux_content.dart';
+import 'linux_file_area.dart' show linuxLastPressProvider;
 import 'linux_fit.dart';
 import 'linux_header.dart';
 import 'linux_narrow_shell.dart';
@@ -156,6 +157,7 @@ class _LinuxShellState extends ConsumerState<LinuxShell> {
       kForwardMouseButton => AppCommands.forward,
       _ => null,
     };
+    ref.read(linuxLastPressProvider).note(ref, e);
     command?.call(CommandScope(context, ref));
   }
 

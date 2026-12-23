@@ -2,8 +2,11 @@
 /// thing somebody ran into.
 library;
 
+import 'package:airclone/src/state/folder_outcome.dart';
 import 'package:airclone/src/ui/layout_kit/drag.dart';
 import 'package:airclone/src/ui/linux/linux_drag.dart';
+import 'package:airclone/src/ui/linux/linux_file_area.dart';
+import 'package:airclone/src/ui/linux/linux_places_page.dart';
 import 'package:airclone/src/ui/linux/linux_sidebar_drop.dart';
 import 'package:airclone/src/ui/native_drag.dart';
 import 'package:airclone/src/ui/pane_drag.dart';
@@ -125,6 +128,88 @@ void main() {
     expect(shell.look('Beach/sand.txt').pale, isTrue);
     expect(shell.look('Beach/apple.txt').pale, isFalse);
   }, variant: shellPlatform);
+  testWidgets('a folder that was open in place still shows its files after a '
+      'refresh somewhere else', (t) async {
+    final shell = await _opened(t);
+    await shell.pane(0).navigateTo('Trip');
+    await shell.pane(0).refresh();
+    await t.pumpAndSettle();
+    await shell.pane(0).back();
+    await t.pumpAndSettle();
+    expect(
+      shell.names,
+      containsAll(['Beach/sand.txt', 'Beach/Deep/shell.txt']),
+    );
+  }, variant: shellPlatform);
+
+  testWidgets('where nothing is open in place, nobody has to say where things '
+      'went', (t) async {
+    final shell = await _opened(t);
+    await shell.click('dune.txt');
+    await shell.press(_K.keyC, ctrl: true);
+    await shell.pane(0).navigateTo('Trip');
+    await t.pumpAndSettle();
+    await shell.press(_K.keyV, ctrl: true);
+    expect(shell.client.sent('operations/copyfile'), hasLength(1));
+    expect(find.byType(SnackBar), findsNothing);
+  }, variant: shellPlatform);
+
+  testWidgets(
+    'after a delete the next one is selected, also when the folder was '
+    'listed again before the delete was done',
+    (t) async {
+      final shell = await pumpLinux(t, client: linuxFiles());
+      await shell.click('coast.jpg');
+      void gone(String name) =>
+          shell.client.folders!['']!.removeWhere((f) => f['Name'] == name);
+      final outcome = shell.container.read(folderOutcomeProvider.notifier);
+      gone('coast.jpg');
+      await shell.pane(0).refresh();
+      await t.pumpAndSettle();
+      expect(shell.selected, isEmpty);
+      outcome.state = FolderOutcome.deleted(kDrive.fs, '');
+      await t.pumpAndSettle();
+      expect(shell.selected, {'dune.txt'});
+      // What went by itself before is not what this delete is about.
+      gone('dune.txt');
+      await shell.pane(0).refresh();
+      await t.pumpAndSettle();
+      await shell.click('apple.txt');
+      await shell.clickAt(
+        t.getBottomRight(find.byType(LinuxFileArea)) - const Offset(300, 80),
+      );
+      outcome.state = FolderOutcome.deleted(kDrive.fs, '');
+      await t.pumpAndSettle();
+      expect(shell.selected, isEmpty);
+    },
+    variant: shellPlatform,
+  );
+
+  testWidgets(
+    'the second click on a card is not about the file that came under '
+    'it',
+    (t) async {
+      final shell = await pumpLinux(t, client: linuxManyFiles(40), open: null);
+      final card = find.descendant(
+        of: find.byType(LinuxPlacesPage),
+        matching: find.text(kDrive.name),
+      );
+      final at = t.getCenter(card) + const Offset(0, 14);
+      await t.tapAt(at, kind: PointerDeviceKind.mouse);
+      await t.pump();
+      await t.pump();
+      await t.pump();
+      expect(shell.state(0).remote, kDrive);
+      expect(shell.names, isNotEmpty);
+      await t.tapAt(at, kind: PointerDeviceKind.mouse);
+      await t.pumpAndSettle();
+      expect(shell.selected, isEmpty);
+      final one = shell.names[3];
+      await shell.click(one);
+      expect(shell.selected, {one});
+    },
+    variant: shellPlatform,
+  );
 }
 
 RcloneFile entry(String path, {bool dir = false}) =>
