@@ -270,6 +270,7 @@ extension PaneColumns on BrowserController {
     ses
       ..dropLoads()
       ..treeGen.clear();
+    final order = _orderOf(ses);
     final view = _startColumns(
       ses,
       at: at,
@@ -280,7 +281,7 @@ extension PaneColumns on BrowserController {
             folder: was.path,
             files: was.entries.isEmpty && was.error != null
                 ? null
-                : was.entries,
+                : order(was.entries),
             error: was.error,
             hiddenNames: was.hiddenUndecryptable,
             current: !was.loading,
@@ -289,7 +290,7 @@ extension PaneColumns on BrowserController {
           for (final MapEntry(key: folder, value: files)
               in was.tree.children.entries)
             if (folder != was.path && isUnder(folder, was.path))
-              ColumnListing(folder: folder, files: files),
+              ColumnListing(folder: folder, files: order(files)),
       ],
     );
     // What was on its way was for the other view.
@@ -317,7 +318,9 @@ extension PaneColumns on BrowserController {
             listing?.files == null && listing?.error == null);
     ses.state = s.copyWith(
       path: to,
-      entries: listing?.files ?? const [],
+      // In the order those views are given their files in.
+      entries: [...?listing?.files]
+        ..sort((a, b) => compareRcloneFiles(a, b, s.sortKey, s.ascending)),
       loading: ask,
       error: listing?.error,
       clearError: listing?.error == null,
