@@ -33,6 +33,7 @@ Future<T?> showLinuxBubble<T>(
   final look = LinuxScope.read(context);
   final before = FocusManager.instance.primaryFocus;
   final done = Completer<T?>();
+  final focus = FocusScopeNode(debugLabel: 'bubble');
   late final OverlayEntry entry;
   void close([T? answer]) {
     if (!done.isCompleted) done.complete(answer);
@@ -49,6 +50,7 @@ Future<T?> showLinuxBubble<T>(
           width: width,
           label: label,
           beside: beside,
+          focus: focus,
           close: leave,
           child: Builder(builder: (context) => builder(context, close)),
         ),
@@ -57,10 +59,16 @@ Future<T?> showLinuxBubble<T>(
   );
   overlay.insert(entry);
   KitFloats.instance.add(leave);
+  // Also when nothing in it asks for the keyboard: Delete must not reach the
+  // files behind it.
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!done.isCompleted && !focus.hasFocus) focus.requestFocus();
+  });
   final answer = await done.future;
   KitFloats.instance.remove(leave);
   entry.remove();
   entry.dispose();
+  WidgetsBinding.instance.addPostFrameCallback((_) => focus.dispose());
   if (before?.context?.mounted ?? false) before!.requestFocus();
   return answer;
 }
@@ -71,6 +79,7 @@ class _BubbleHost extends StatelessWidget {
     required this.width,
     required this.label,
     required this.beside,
+    required this.focus,
     required this.close,
     required this.child,
   });
@@ -79,6 +88,7 @@ class _BubbleHost extends StatelessWidget {
   final double width;
   final String? label;
   final bool beside;
+  final FocusScopeNode focus;
   final VoidCallback close;
   final Widget child;
 
@@ -105,6 +115,7 @@ class _BubbleHost extends StatelessWidget {
           .clamp(edge, max(edge, box.maxWidth - edge - wide))
           .toDouble();
       return FocusScope(
+        node: focus,
         autofocus: true,
         onKeyEvent: (_, e) {
           // It is outside of the shell, so no key gets to the files.
