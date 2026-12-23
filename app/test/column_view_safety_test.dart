@@ -228,6 +228,23 @@ void main() {
     expect(targets(), ['Photos/2025/a.txt']);
   });
 
+  safety('a folder listed before the first file is there keeps waiting', (
+    tester,
+  ) async {
+    await open(tester, ['Photos', 'Photos/2025']);
+    view
+      ..deselect()
+      ..selectAllWhenListed(['Photos/2025/x.txt']);
+    engine.folders['Photos/2025'] = ['a.txt'];
+    view.reload(['Photos/2025']);
+    await tester.pump(const Duration(seconds: 1));
+    expect(targets(), isEmpty);
+    engine.folders['Photos/2025'] = ['a.txt', 'x.txt'];
+    view.reload(['Photos/2025']);
+    await tester.pump(const Duration(seconds: 1));
+    expect(targets(), ['Photos/2025/x.txt']);
+  });
+
   safety('what disappears from a folder is no longer selected', (tester) async {
     await open(tester, ['Photos', 'Photos/a.txt']);
     engine.folders['Photos'] = ['2025/', '2026/'];

@@ -734,8 +734,11 @@ class ColumnView implements ListingKeeper {
       final had = _state.selection.length;
       selectAllWhenListed(reveal);
       // A transfer brings them one by one, and each time the folder is listed.
-      // Without any news it is over.
-      if (!again && _state.selection.length == had) _reveal = const {};
+      // Without any news after the first it is over. Before that it has only not
+      // begun: a paste lists the folder at once.
+      if (!again && had > 0 && _state.selection.length == had) {
+        _reveal = const {};
+      }
     }
   }
 
