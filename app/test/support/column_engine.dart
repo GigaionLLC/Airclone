@@ -34,6 +34,8 @@ class ColumnEngine implements RcloneClient {
 
   final _jobs = <int, _Job>{};
 
+  bool hasJob(Object? id) => _jobs.containsKey(id);
+
   void reset() {
     listed.clear();
     stopped.clear();
@@ -63,6 +65,15 @@ class ColumnEngine implements RcloneClient {
       'IsDir': dir,
       'Size': dir ? -1 : 7,
     };
+  }
+
+  /// Answers a listing at once, without a job or a timer to wait for.
+  Map<String, dynamic> answerNow(String folder) {
+    _begin(folder);
+    now--;
+    final error = errors[folder];
+    if (error != null) throw RcloneException('operations/list', error);
+    return _answer(folder);
   }
 
   void _begin(String folder) {

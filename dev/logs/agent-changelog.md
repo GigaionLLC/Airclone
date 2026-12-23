@@ -13,6 +13,13 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22] - macOS Style: the column view
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/mac/mac_column{,s,s_pointer,s_changes,_strip,_grip}.dart`, `mac_style.dart`, `mac_message.dart`; `app/lib/src/state/`: `pane_columns.dart` (new), `browser_controller.dart`, `pane_history.dart`, `pane_tabs.dart`, `column_view.dart`, `column_widths.dart`, `window_tabs.dart`; `app/lib/src/ui/layout_kit/places.dart`, `app/lib/src/ui/explorer/explorer_regions.dart`; tests; wiki
+**Database/API Changes:** None. A column is now at least 150 wide, also one that was saved narrower.
+**Summary:** Folders side by side, drawn in macOS Style's own look, with widths that can be dragged, fitted and are remembered per remote. What is selected and which folder is open now come from one engine and change together. A slow, empty or failed folder says so in its own column while the others stay usable. A favorite opens as the first column. Still experimental; no other layout changes.
+
 ## [2026-12-22] - macOS Style: the frame, with stand-ins for every part
 
 **Agent:** Claude Code (Claude Opus 5.6)
