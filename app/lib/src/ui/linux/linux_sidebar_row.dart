@@ -2,17 +2,25 @@ import 'package:flutter/material.dart';
 
 import 'linux_button.dart' show linuxFrame;
 import 'linux_icons.dart';
-import 'linux_item.dart';
+import 'linux_item.dart' show linuxShortName;
 import 'linux_style.dart';
 
-/// A place of the side bar.
+/// A place of the side bar. The keys that go from one to the next are those of
+/// `LinuxSidebar`.
 class LinuxSidebarRow extends StatefulWidget {
   const LinuxSidebarRow({
     super.key,
     required this.glyph,
     required this.label,
     this.open = false,
+    this.pale = false,
+    this.tooltip,
+    this.state,
+    this.icon,
+    this.trailing = const [],
+    this.focusNode,
     required this.onTap,
+    this.onNewTab,
     this.onMenu,
   });
 
@@ -21,7 +29,26 @@ class LinuxSidebarRow extends StatefulWidget {
 
   /// It is the open folder, or the nearest place above it.
   final bool open;
+
+  /// It cannot take the files that are being dragged.
+  final bool pale;
+
+  /// Where it is, in full.
+  final String? tooltip;
+
+  /// What a screen reader says after the name, such as "Needs a new sign-in".
+  final String? state;
+
+  /// In the place of [glyph], as large as that.
+  final Widget? icon;
+
+  /// At the end of the row; see [LinuxRowButton].
+  final List<Widget> trailing;
+  final FocusNode? focusNode;
   final VoidCallback onTap;
+
+  /// A middle click.
+  final VoidCallback? onNewTab;
 
   /// Right-click or a long press, at a point of the screen.
   final ValueChanged<Offset>? onMenu;
@@ -38,67 +65,194 @@ class _LinuxSidebarRowState extends State<LinuxSidebarRow> {
     final s = LinuxStyle.of(context);
     final radius = BorderRadius.circular(LinuxSizes.radius);
     final menu = widget.onMenu;
+    final style = s.text(color: s.color.sidebarText);
+    Widget row = Semantics(
+      container: true,
+      button: true,
+      selected: widget.open,
+      value: widget.state,
+      child: GestureDetector(
+        onTertiaryTapUp: widget.onNewTab == null
+            ? null
+            : (_) => widget.onNewTab!(),
+        onSecondaryTapUp: menu == null ? null : (d) => menu(d.globalPosition),
+        onLongPressStart: menu == null ? null : (d) => menu(d.globalPosition),
+        child: InkWell(
+          focusNode: widget.focusNode,
+          onTap: widget.onTap,
+          onFocusChange: (has) => setState(
+            () => _keys =
+                has &&
+                FocusManager.instance.highlightMode ==
+                    FocusHighlightMode.traditional,
+          ),
+          borderRadius: radius,
+          splashFactory: NoSplash.splashFactory,
+          hoverColor: widget.open ? Colors.transparent : s.color.sidebarHover,
+          focusColor: Colors.transparent,
+          child: Ink(
+            height: s.size.sidebarRow,
+            decoration: BoxDecoration(
+              color: widget.open ? s.color.sidebarOpen : null,
+              borderRadius: radius,
+              border: s.lines && widget.open
+                  ? Border.all(color: s.color.text)
+                  : null,
+            ),
+            child: DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: linuxFrame(s, _keys) ?? const BoxDecoration(),
+              child: Row(
+                children: [
+                  const SizedBox(
+                    width:
+                        LinuxSizes.sidebarIconStart - LinuxSizes.sidebarInset,
+                  ),
+                  SizedBox.square(
+                    dimension: LinuxSizes.sidebarIcon,
+                    child:
+                        widget.icon ??
+                        LinuxIcon(
+                          widget.glyph,
+                          size: LinuxSizes.sidebarIcon,
+                          color: s.color.sidebarText,
+                        ),
+                  ),
+                  const SizedBox(
+                    width:
+                        LinuxSizes.sidebarText -
+                        LinuxSizes.sidebarIconStart -
+                        LinuxSizes.sidebarIcon,
+                  ),
+                  Expanded(
+                    // No tooltip of its own for a name that is cut: the row has
+                    // one, with all of it.
+                    child: LayoutBuilder(
+                      builder: (context, box) => Text(
+                        linuxShortName(
+                          context,
+                          widget.label,
+                          style: style,
+                          room: box.maxWidth,
+                        ),
+                        maxLines: 1,
+                        softWrap: false,
+                        semanticsLabel: widget.label,
+                        style: style,
+                      ),
+                    ),
+                  ),
+                  ...widget.trailing,
+                  SizedBox(
+                    width: widget.trailing.isEmpty
+                        ? LinuxSizes.sidebarInset
+                        : LinuxSizes.sidebarInset / 2,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    if (widget.pale) row = Opacity(opacity: .45, child: row);
+    if (widget.tooltip case final says?) {
+      row = Tooltip(message: says, excludeFromSemantics: true, child: row);
+    }
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: LinuxSizes.sidebarInset,
         vertical: LinuxSizes.sidebarRowGap / 2,
       ),
-      child: Semantics(
-        button: true,
-        selected: widget.open,
-        child: GestureDetector(
-          onSecondaryTapUp: menu == null ? null : (d) => menu(d.globalPosition),
-          onLongPressStart: menu == null ? null : (d) => menu(d.globalPosition),
+      child: row,
+    );
+  }
+}
+
+/// A round button at the end of a row, such as the one that unmounts. The
+/// keyboard does not stop at it: the menu of the row has the same.
+class LinuxRowButton extends StatelessWidget {
+  const LinuxRowButton({
+    super.key,
+    required this.glyph,
+    required this.label,
+    this.waits = false,
+    required this.onPressed,
+  });
+
+  final Glyph glyph;
+  final String label;
+
+  /// Something goes on that a press stops: a ring turns around the icon.
+  final bool waits;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = LinuxStyle.of(context);
+    final side = s.size.input == LinuxInput.mouse
+        ? s.size.sidebarRow - 8
+        : s.size.sidebarRow;
+    return ExcludeFocus(
+      child: Tooltip(
+        message: label,
+        excludeFromSemantics: true,
+        child: Semantics(
+          container: true,
+          button: true,
+          label: label,
           child: InkWell(
-            onTap: widget.onTap,
-            onFocusChange: (has) => setState(
-              () => _keys =
-                  has &&
-                  FocusManager.instance.highlightMode ==
-                      FocusHighlightMode.traditional,
-            ),
-            borderRadius: radius,
+            onTap: onPressed,
+            customBorder: const CircleBorder(),
             splashFactory: NoSplash.splashFactory,
-            hoverColor: widget.open ? Colors.transparent : s.color.sidebarHover,
-            focusColor: Colors.transparent,
-            child: Ink(
-              height: s.size.sidebarRow,
-              decoration: BoxDecoration(
-                color: widget.open ? s.color.sidebarOpen : null,
-                borderRadius: radius,
-              ),
-              child: DecoratedBox(
-                position: DecorationPosition.foreground,
-                decoration: linuxFrame(s, _keys) ?? const BoxDecoration(),
-                child: Row(
-                  children: [
-                    const SizedBox(
-                      width:
-                          LinuxSizes.sidebarIconStart - LinuxSizes.sidebarInset,
-                    ),
-                    LinuxIcon(
-                      widget.glyph,
-                      size: LinuxSizes.sidebarIcon,
-                      color: s.color.sidebarText,
-                    ),
-                    const SizedBox(
-                      width:
-                          LinuxSizes.sidebarText -
-                          LinuxSizes.sidebarIconStart -
-                          LinuxSizes.sidebarIcon,
-                    ),
-                    Expanded(
-                      child: LinuxName(
-                        widget.label,
-                        style: s.text(color: s.color.sidebarText),
+            hoverColor: s.color.pressed,
+            child: SizedBox.square(
+              dimension: side,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  if (waits)
+                    SizedBox.square(
+                      dimension: side - 6,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: s.color.second,
                       ),
                     ),
-                    const SizedBox(width: LinuxSizes.sidebarInset),
-                  ],
-                ),
+                  LinuxIcon(
+                    waits ? Glyph.close : glyph,
+                    size: waits ? 10 : LinuxSizes.sidebarIcon - 2,
+                    color: s.color.sidebarText,
+                  ),
+                ],
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A ring that fills up to [value], in the place of an icon.
+class LinuxRing extends StatelessWidget {
+  const LinuxRing({super.key, required this.value, this.color});
+
+  /// 0 to 1; 0 also while it is not known.
+  final double value;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = LinuxStyle.of(context);
+    return ExcludeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.all(1),
+        child: CircularProgressIndicator(
+          value: value,
+          strokeWidth: 2.5,
+          color: color ?? s.color.accent,
+          backgroundColor: s.color.sidebarText.withValues(alpha: .2),
         ),
       ),
     );
