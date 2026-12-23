@@ -297,7 +297,8 @@ Future<Map<String, bool>> _kindsOf(
     }
     return {
       for (final n in wanted)
-        if (await ops.stat(source.remote.fs, joinPath(source.parentPath, n))
+        // As it is listed: otherwise a linked folder on this computer is not there.
+        if (await ops.stat(source.remote.listFs, joinPath(source.parentPath, n))
             case final f?)
           n: f.isDir,
     };

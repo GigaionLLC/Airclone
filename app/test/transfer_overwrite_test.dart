@@ -540,6 +540,32 @@ void main() {
     }
 
     _test(
+      'a linked folder on this computer is known to be a folder',
+      {
+        'C:/': {'src/one/x.txt'},
+        'box:': {'one'},
+      },
+      (app) async {
+        await app.send(
+          ['one'],
+          from: const Remote(
+            name: 'Disk',
+            type: 'local',
+            fs: 'C:/',
+            isLocal: true,
+          ),
+        );
+        // The engine finds it only when asked the way folders are listed.
+        final asked = app.client.calls.lastWhere(
+          (c) => c.$1 == 'operations/stat',
+        );
+        expect(asked.$2['fs'], contains('copy_links=true'));
+        expect(find.textContaining('There it is a file'), findsOneWidget);
+        await app.choose('Cancel');
+      },
+    );
+
+    _test(
       'what the source does not say is asked about as before',
       {
         'box:': {'one/x.txt'},
