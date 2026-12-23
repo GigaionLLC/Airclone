@@ -160,6 +160,9 @@ env:
   # v0.7.2 mount options still reshape — every one read back off vfs/stats
   # unchanged, which matters because 1.75.1 touched the VFS heavily.
   RCLONE_VERSION: v1.76.1
+  # A TEST release (a tag with -rc or -beta) can carry a beta of rclone instead,
+  # in its Windows and Linux builds: dev/rclone-beta-pin.json, which is empty
+  # otherwise, and dev/beta-engine.md.
 
 # ── The Flutter version is PINNED everywhere below. Bump it deliberately. ─────
 # `channel: stable` is a moving target. On 2026-08-15 it moved to 3.47.0 in the
@@ -195,6 +198,10 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      # Before anything is built: every other job needs this one.
+      - name: Refuse a final release with a beta of rclone
+        working-directory: .
+        run: python3 tool/beta_pin.py check
       - name: Create GitHub Release
         working-directory: .
         env:
@@ -420,6 +427,11 @@ jobs:
           Copy-Item "rclone-extract/rclone-$ver-$triple/rclone.exe" "$rel/rclone.exe" -Force
           if (-not (Test-Path "$rel/rclone.exe")) { throw "rclone.exe was not copied into $rel" }
           Write-Output "Bundled rclone $ver into $rel ($((Get-Item "$rel/rclone.exe").Length) bytes) for zip + installer + MSIX."
+      # Does nothing unless a beta is pinned. Before signing, like the step above.
+      - name: Put the pinned beta of rclone in its place (test releases only)
+        id: beta
+        shell: bash
+        run: python ../tool/beta_pin.py bundle --platform windows-amd64 --dest build/windows/x64/runner/Release
       # Code signing (Azure Trusted Signing) — PRE-WIRED, OFF until you set repo
       # var WINDOWS_SIGNING_ENABLED=true + the AZURE_* secrets/vars (see
       # dev/windows-signing-and-store.md). Signs airclone.exe AND the bundled
@@ -499,7 +511,10 @@ jobs:
       # All must match Partner Center → Product management → Product identity
       # EXACTLY, or the upload is rejected before certification starts.
       # Non-fatal: a Store package is optional and must never break the release.
+      # Never with a beta of rclone: a package that is not made cannot get to the
+      # Store by mistake.
       - name: Build MSIX (Microsoft Store package)
+        if: steps.beta.outputs.version == ''
         continue-on-error: true
         shell: pwsh
         env:
@@ -686,6 +701,9 @@ jobs:
           test -s "$dest/rclone" || { echo "rclone was not copied into $dest"; exit 1; }
           env -u RCLONE_VERSION "$dest/rclone" version | head -1
           echo "Bundled rclone $ver into $dest for the tarball, AppImage and Flatpak."
+      # Does nothing unless a beta is pinned.
+      - name: Put the pinned beta of rclone in its place (test releases only)
+        run: python3 ../tool/beta_pin.py bundle --platform "linux-${{ matrix.rclone_arch }}" --dest "$BUNDLE"
       # The Web UI's interface files, for `airclone --webui` and
       # Settings -> Remote access. Built here rather than shipped as a Flutter
       # asset on purpose: ~40 MB of CanvasKit inside the APK and the IPA would

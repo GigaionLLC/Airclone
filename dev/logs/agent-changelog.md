@@ -19,6 +19,12 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
 **Files Modified:** `README.md`, `docs/guide/` (new `installing.md`; pictures and details moved to the pages they belong to), `docs/screenshots/` (new `style-*`, `two-folders-*`, `transfers-*`; six old ones removed), `tool/headless/` (new `readme.sh` and `readme/`; `LAB_CPUS`), `dev/headless-lab.md`, `dev/backlog/feature-backlog.md`
 **Database/API Changes:** None
 **Summary:** The README says in plain words what Airclone is, shows Windows, macOS and Linux Style and links the details, and `tool/headless/readme.sh BUILD` takes its pictures again from any build with invented clouds and photos; the pictures here are drafts, and the text describes 1.2.0, so both go public only with it.
+## [2026-12-22] - A beta of rclone, in Settings and in test releases
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** new `app/lib/src/rclone/{beta_engine,rclone_version}.dart`, `state/engine_use.dart`, `ui/{beta_engine_section,engine_restart_dialog}.dart`; `rclone_engine`, `engine_controller`, `settings_screen`, `home_screen`, `cli_info`, the engine lines; new `tool/beta_pin.py`, `dev/rclone-beta-pin.json`, `dev/beta-engine.md`; `release.yml`, `ci.yml`, `ship.yml`, `submit-msstore.yml`, `carveout_paths.py`; tests, new `beta_engine_test`, `beta_engine_switch_test`, `beta_engine_section_test`, `rclone_version_test`, `beta_engine_host_test` (opt-in, downloads), `test_beta_pin.py`; guide, wiki, PRIVACY.md
+**Database/API Changes:** New folder `engine-beta` beside `engine` in the app's support folder; `airclone --version` has a second line when the engine is a beta, on Windows only
+**Summary:** Settings, Engine can run the newest or a certain beta of rclone instead of the stable engine, which stays installed and comes back by itself when the beta does not start. A beta now sorts before its release. A test release can carry a beta from a pin of its own; a final tag, `main` and the stores refuse one. Updating the engine or changing its mode now asks first when transfers, drives or shares would stop. Open: `--version` on Linux and macOS is answered by the native runner, which does not name the beta; the workflows have not run yet; the macOS download has no program inside, so a test release brings it no beta.
 
 ## [2026-12-22] - Deleting on this computer goes to the Recycle Bin or Trash
 

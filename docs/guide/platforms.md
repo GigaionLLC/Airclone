@@ -212,6 +212,7 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | rclone engine included, nothing to download | ✅ | ✅ | ⚠️ one click | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Update the rclone engine from Settings | ✅ | ❌ | ✅ | ❌ | ✅ | ⚠️ | ❌ | ❌ | ❌ |
+| Try a beta of rclone | ✅ | ❌ | ✅ | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Choose the engine (separate process or in-app) | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | The app updates itself | ✅ | ✅ Store | ✅ | ✅ Store | ✅ | ⚠️ | ⚠️ Play only | ⚠️ Play only | ✅ Store |
 
@@ -220,6 +221,9 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 - **Engine updates.** Every store build updates its engine only when the app itself updates, through
   the store. The Flatpak from the Releases page can update its engine in Settings; the Flathub
   Flatpak cannot. Android and iOS always use the engine that shipped with the app.
+- **A beta of rclone** can be chosen in Settings where Airclone may bring its own engine: the Windows,
+  macOS and Linux downloads. A store or a Flatpak delivers the engine with the app. See
+  [Trying a beta of rclone](getting-started.md#trying-a-beta-of-rclone).
 - **App updates.** The Windows installer, the Windows portable zip, the macOS download, the Linux
   AppImage and the tar.gz can replace themselves from inside the app. The Flatpak from the Releases
   page and the Android APK tell you a new version is out, and you install it yourself. Flathub,

@@ -1,6 +1,6 @@
 # Airclone — Privacy Policy
 
-_Last updated: 2026-09-10_
+_Last updated: 2026-12-22_
 
 Airclone is a desktop and mobile graphical interface for
 [rclone](https://rclone.org), published by **Gigaion, LLC**. This policy
@@ -88,7 +88,8 @@ scheduled to run later — or that keep the software current:
    files, using the credentials you gave to rclone. This is the core function
    of the app.
 2. **Software updates** — Airclone may contact public sources such as
-   `downloads.rclone.org` (to obtain or update the bundled rclone engine) and
+   `downloads.rclone.org` (to obtain or update the bundled rclone engine),
+   `beta.rclone.org` (only if you choose a beta of rclone in Settings) and
    the GitHub releases API (to check whether a newer version of Airclone is
    available). These requests download software and version information only;
    they do not send personal data about you.

@@ -484,7 +484,8 @@ a card instead of your files:
   started again without asking; this card comes up when it stops a second time
   within a minute, or does not start. If the message says the installed rclone is
   older than the minimum Airclone supports, the button is `Download rclone
-  engine`, which updates it.
+  engine`, which updates it. A [beta of rclone](getting-started.md#trying-a-beta-of-rclone)
+  that does not start never gets here: Airclone goes back to the stable engine.
 - **`Unlock your config`** — see the next item.
 
 **Your rclone config is encrypted and locked.** The card reads `Unlock your
