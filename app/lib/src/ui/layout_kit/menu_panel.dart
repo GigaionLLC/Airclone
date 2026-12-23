@@ -27,7 +27,23 @@ class KitMenuItem extends KitMenuEntry {
     this.on = false,
     this.children,
     this.onSelected,
-  });
+  }) : isBack = false;
+
+  /// The row on top of a submenu that stands in the place of its menu: it leads
+  /// back there. See [KitMenuStyle.submenusInPlace].
+  const KitMenuItem.back(this.label)
+    : isBack = true,
+      icon = null,
+      art = null,
+      shortcut = null,
+      blocked = null,
+      tooltip = null,
+      mark = null,
+      on = false,
+      children = null,
+      onSelected = null;
+
+  final bool isBack;
 
   final String label;
   final IconData? icon;
@@ -96,6 +112,10 @@ class KitMenuStyle {
     this.maxWidth = 380,
     this.stripHeight = 52,
     this.stripMinWidth = 276,
+    this.submenusInPlace = false,
+    this.backArt,
+    this.radioRing = false,
+    this.belowGap = 4,
   });
 
   final Color background;
@@ -157,6 +177,20 @@ class KitMenuStyle {
   /// Of the row of labelled buttons on top.
   final double stripHeight;
   final double stripMinWidth;
+
+  /// A submenu takes the place of its menu, with a row on top that leads back,
+  /// and opens by a press only. Otherwise it opens beside it.
+  final bool submenusInPlace;
+
+  /// In front of that row, instead of an arrow.
+  final Widget? backArt;
+
+  /// A choice of one among several has a circle, empty while it is off, and not
+  /// only a dot at the one that is on. It is [checkSize] wide.
+  final bool radioRing;
+
+  /// Between a button and the menu below it.
+  final double belowGap;
 }
 
 /// An open menu or submenu, and which of its rows is highlighted.
@@ -248,7 +282,7 @@ class KitMenuPanel extends StatelessWidget {
         );
     // The strip stays next to the pointer.
     final room = _room(context, window);
-    final up = _opensUp(level.side, level.anchor, height, room);
+    final up = _opensUp(level.side, level.anchor, height, room, s.belowGap);
     final line = Divider(height: 9, thickness: 1, color: s.line);
     final strip = Padding(
       padding: const EdgeInsets.symmetric(horizontal: Space.x1),
@@ -263,7 +297,13 @@ class KitMenuPanel extends StatelessWidget {
     final marks = items.any((e) => e.mark != null);
     final icons = items.any((e) => e.icon != null || e.art != null);
     return CustomSingleChildLayout(
-      delegate: _MenuPlace(level.anchor, level.side, room, s.padding),
+      delegate: _MenuPlace(
+        level.anchor,
+        level.side,
+        room,
+        s.padding,
+        s.belowGap,
+      ),
       child: _FadeIn(
         child: Semantics(
           container: true,
@@ -401,6 +441,23 @@ class KitMenuPanel extends StatelessWidget {
       ? SizedBox(width: style.iconSize)
       : _drawn(item.icon, item.art, style.iconSize, color);
 
+  Widget _ring(bool on, Color color) => Container(
+    width: style.checkSize,
+    height: style.checkSize,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      border: Border.all(color: style.quietText, width: 1.5),
+    ),
+    child: on
+        ? Container(
+            width: style.checkSize / 2,
+            height: style.checkSize / 2,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          )
+        : null,
+  );
+
   static Widget _drawn(IconData? icon, Widget? art, double size, Color color) =>
       art == null
       ? Icon(icon, size: size, color: color)
@@ -443,6 +500,37 @@ class KitMenuPanel extends StatelessWidget {
     final item = level.item(i)!;
     final color = _colorOf(i, s.text);
     final quiet = _colorOf(i, s.quietText);
+    if (item.isBack) {
+      return _target(
+        context,
+        i,
+        margin: EdgeInsets.symmetric(
+          horizontal: s.rowInset,
+          vertical: s.rowGap / 2,
+        ),
+        constraints: BoxConstraints.tightFor(height: s.rowHeight),
+        padding: EdgeInsets.symmetric(horizontal: s.rowPadding),
+        child: Row(
+          children: [
+            _drawn(Icons.arrow_back, s.backArt, s.submenuIconSize, quiet),
+            Expanded(
+              child: Text(
+                item.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: s.fontSize,
+                  color: color,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            SizedBox(width: s.submenuIconSize),
+          ],
+        ),
+      );
+    }
     return _target(
       context,
       i,
@@ -457,7 +545,12 @@ class KitMenuPanel extends StatelessWidget {
           if (marks)
             SizedBox(
               width: s.checkSize + 8,
-              child: !item.on
+              child: s.radioRing && item.mark == CommandMark.radio
+                  ? Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: _ring(item.on, color),
+                    )
+                  : !item.on
                   ? null
                   : item.mark == CommandMark.check
                   ? Align(
@@ -576,8 +669,14 @@ Rect _room(BuildContext context, Size window) {
   );
 }
 
-bool _opensUp(KitMenuSide side, Rect anchor, double height, Rect room) {
-  final gap = side == KitMenuSide.below ? 4 : 0;
+bool _opensUp(
+  KitMenuSide side,
+  Rect anchor,
+  double height,
+  Rect room,
+  double belowGap,
+) {
+  final gap = side == KitMenuSide.below ? belowGap : 0;
   final below = room.bottom - anchor.bottom - gap;
   final above = anchor.top - room.top - gap;
   return side != KitMenuSide.beside && height > below && height <= above;
@@ -585,7 +684,7 @@ bool _opensUp(KitMenuSide side, Rect anchor, double height, Rect room) {
 
 /// Puts a menu by its anchor, turned round or nudged to stay in the window.
 class _MenuPlace extends SingleChildLayoutDelegate {
-  const _MenuPlace(this.anchor, this.side, this.room, this.padding);
+  const _MenuPlace(this.anchor, this.side, this.room, this.padding, this.gap);
   final Rect anchor;
   final KitMenuSide side;
   final Rect room;
@@ -593,13 +692,16 @@ class _MenuPlace extends SingleChildLayoutDelegate {
   /// Above the first row.
   final double padding;
 
+  /// Between the anchor and a menu below or above it.
+  final double gap;
+
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints box) {
     var height = room.height;
     if (side == KitMenuSide.below) {
       // A long menu scrolls rather than cover the button it belongs to.
-      final below = room.bottom - anchor.bottom - 4;
-      final above = anchor.top - room.top - 4;
+      final below = room.bottom - anchor.bottom - gap;
+      final above = anchor.top - room.top - gap;
       height = max(below, above);
     }
     return BoxConstraints(
@@ -613,7 +715,7 @@ class _MenuPlace extends SingleChildLayoutDelegate {
     double keep(double at, double size, double from, double to) =>
         at.clamp(from, max(from, to - size));
     final right = room.right;
-    final up = _opensUp(side, anchor, menu.height, room);
+    final up = _opensUp(side, anchor, menu.height, room, gap);
     final (x, y) = switch (side) {
       KitMenuSide.point => (
         anchor.left + menu.width > right
@@ -623,7 +725,7 @@ class _MenuPlace extends SingleChildLayoutDelegate {
       ),
       KitMenuSide.below => (
         anchor.left,
-        up ? anchor.top - 4 - menu.height : anchor.bottom + 4,
+        up ? anchor.top - gap - menu.height : anchor.bottom + gap,
       ),
       // Overlaps its parent a little; the first row lines up with the owner.
       KitMenuSide.beside => (
@@ -645,5 +747,6 @@ class _MenuPlace extends SingleChildLayoutDelegate {
       old.anchor != anchor ||
       old.side != side ||
       old.room != room ||
-      old.padding != padding;
+      old.padding != padding ||
+      old.gap != gap;
 }
