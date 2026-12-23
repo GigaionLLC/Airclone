@@ -398,12 +398,12 @@ class _MacQuickLookPanelState extends ConsumerState<MacQuickLookPanel> {
     final most = _most;
     final file = entry?.file;
     if (file == null || file.isDir || !hasPreview(file)) {
-      return const Size(460, 340);
+      return MacSizes.quickLookCard;
     }
-    if (isAudioPreview(file)) return const Size(460, 340);
+    if (isAudioPreview(file)) return MacSizes.quickLookCard;
     if (isVideoPreview(file)) {
-      final wide = min(most.width, 960.0);
-      return Size(wide, wide * 9 / 16 + 36);
+      final wide = min(most.width, MacSizes.quickLookFilm);
+      return Size(wide, wide * 9 / 16 + MacStyle.of(context).size.panelBar);
     }
     if (isImagePreview(file)) {
       return Size(most.height * 4 / 3, most.height) * .8;

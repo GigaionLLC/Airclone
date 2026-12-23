@@ -109,7 +109,7 @@ class _MacTransfersButtonState extends ConsumerState<MacTransfersButton> {
     final s = MacStyle.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
     final width = min(
-      MacSizes.transfers * textScaleOf(context),
+      MacSizes.transfers.width * textScaleOf(context),
       at.overlaySize.width - Space.x4,
     );
     final button = MatrixUtils.transformRect(
@@ -136,7 +136,10 @@ class _MacTransfersButtonState extends ConsumerState<MacTransfersButton> {
                 constraints: BoxConstraints(
                   maxHeight: max(
                     120,
-                    min(460, at.overlaySize.height - top - Space.x3),
+                    min(
+                      MacSizes.transfers.height,
+                      at.overlaySize.height - top - Space.x3,
+                    ),
                   ),
                 ),
                 clipBehavior: Clip.antiAlias,

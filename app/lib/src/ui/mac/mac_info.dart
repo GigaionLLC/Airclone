@@ -157,8 +157,11 @@ class MacInfoPanel extends ConsumerStatefulWidget {
 
 class _MacInfoPanelState extends ConsumerState<MacInfoPanel> {
   late Offset _at = Offset(
-    widget.room.width - _width - 40 - widget.place * 24,
-    64.0 + widget.place * 24,
+    widget.room.width -
+        _width -
+        MacSizes.infoPlace.dx -
+        widget.place * MacSizes.infoStep,
+    MacSizes.infoPlace.dy + widget.place * MacSizes.infoStep,
   );
 
   double get _width =>
@@ -210,17 +213,17 @@ class _MacInfoPanelState extends ConsumerState<MacInfoPanel> {
       facts = MacFacts.of(context, t.state, one == null ? t.picked : [one]);
     }
     final remote = t.place?.remote ?? t.state.remote!;
+    final least = Size(_width, MacSizes.infoLeast);
+    final at = macKeepIn(_at, least, widget.room);
     return Positioned(
-      left: macKeepIn(_at, Size(_width, 160), widget.room).dx,
-      top: macKeepIn(_at, Size(_width, 160), widget.room).dy,
+      left: at.dx,
+      top: at.dy,
       width: _width,
       child: ConstrainedBox(
         constraints: BoxConstraints(
           maxHeight: max(
-            160,
-            widget.room.height -
-                macKeepIn(_at, Size(_width, 160), widget.room).dy -
-                Space.x3,
+            MacSizes.infoLeast,
+            widget.room.height - at.dy - Space.x3,
           ),
         ),
         child: MacOwnKeys(
@@ -230,13 +233,8 @@ class _MacInfoPanelState extends ConsumerState<MacInfoPanel> {
             label: 'Info about ${facts.title}',
             fills: false,
             onClose: _close,
-            onMove: (by) => setState(
-              () => _at = macKeepIn(
-                macKeepIn(_at, Size(_width, 160), widget.room) + by,
-                Size(_width, 160),
-                widget.room,
-              ),
-            ),
+            onMove: (by) =>
+                setState(() => _at = macKeepIn(at + by, least, widget.room)),
             title: Text(
               'Info',
               maxLines: 1,
