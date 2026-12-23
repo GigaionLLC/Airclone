@@ -426,9 +426,9 @@ Future<T> _whileBusy<T>(WindowScope w, Future<T> Function() prepare) async {
   }
 }
 
-void _say(BuildContext context, String text) =>
-    ScaffoldMessenger.maybeOf(context)
-        ?.showSnackBar(SnackBar(content: Text(text)));
+void _say(BuildContext context, String text) => ScaffoldMessenger.maybeOf(
+  context,
+)?.showSnackBar(SnackBar(content: Text(text)));
 
 /// The folder that is about to be written to, and the names taken there.
 class _Destination {
@@ -486,8 +486,9 @@ class _Destination {
         // fail-closed path below rather than arriving here as "empty folder".
         List<RcloneFile>? entries;
         try {
-          entries = await RcApi(client).operations
-              .listOrNull(remote.listFs, path, opt: Remote.namesOpt);
+          entries = await RcApi(
+            client,
+          ).operations.listOrNull(remote.listFs, path, opt: Remote.namesOpt);
         } on RcloneException catch (e) {
           if (!mayBeNew || !e.message.contains('directory not found')) rethrow;
           entries = const [];
