@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
+import '../../state/folder_outcome.dart';
 import '../../state/cloud_placeholder.dart';
 import '../../state/engine_controller.dart';
 import '../../state/explorer_view.dart' show ExplorerFileAsk, askExplorerFiles;
@@ -211,8 +212,16 @@ class _MacQuickLookPanelState extends ConsumerState<MacQuickLookPanel> {
     (r) => r.path == shown.path && r.isDir == shown.file.isDir,
   );
 
-  /// The one shown was deleted or moved away and nothing else is selected: the
-  /// one after it. Null when it only has another name now.
+  /// The user deleted something in the folder of the one shown. What the remote
+  /// lost by itself is no reason to go on to another file, which Delete would then
+  /// be about.
+  bool _tidied = false;
+
+  /// The listing the one shown was last looked for in.
+  List<RcloneFile>? _listing;
+
+  /// The one shown was deleted and nothing else is selected: the one after it.
+  /// Null when it only has another name now.
   EntryLoc? _afterGone(BrowserState s, CommandScope scope) {
     final shown = _shown;
     if (shown == null ||
@@ -242,7 +251,19 @@ class _MacQuickLookPanelState extends ConsumerState<MacQuickLookPanel> {
 
   /// Reads the selection again. What is shown stays, if it is still in there.
   void _follow(BrowserState s, CommandScope scope) {
-    if (_afterGone(s, scope) case final next?) {
+    final listing = switch (_shown) {
+      null => null,
+      final shown => s.childrenOf(shown.parentPath),
+    };
+    // What the user did is over with the first listing after it.
+    final listed =
+        !s.loading && listing != null && !identical(listing, _listing);
+    final tidied = _tidied && listed;
+    if (listed) {
+      _listing = listing;
+      _tidied = false;
+    }
+    if (tidied ? _afterGone(s, scope) : null case final next?) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _show(next);
       });
@@ -492,6 +513,14 @@ class _MacQuickLookPanelState extends ConsumerState<MacQuickLookPanel> {
     final pane = ref.watch(activePaneProvider);
     final state = ref.watch(paneProvider(pane));
     watchCommands(ref);
+    ref.listen(folderOutcomeProvider, (_, o) {
+      if (o != null &&
+          o.added.isEmpty &&
+          o.fs == ref.read(paneProvider(pane)).remote?.fs &&
+          o.path == _shown?.parentPath) {
+        _tidied = true;
+      }
+    });
     final scope = _scope();
     if (widget.look.entry != null &&
         _selectionOf(pane, state) != widget.look.selection) {

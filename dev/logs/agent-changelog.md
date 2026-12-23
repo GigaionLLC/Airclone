@@ -13,6 +13,13 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-23 06:50] - macOS Style: a file that disappears by itself does not bring up the next one
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/mac/mac_quick_look.dart`; test `mac_quick_look`
+**Database/API Changes:** None
+**Summary:** Quick Look went on to the next file, and selected it, also when the remote had lost the one shown. The next Delete would have been about a file nobody picked. It goes on only after the user deleted something in that folder, as in Linux Style.
+
 ## [2026-12-23 06:10] - The complete suite on everything together, and what it found
 
 **Agent:** Claude Code (Claude Opus 5.6)
