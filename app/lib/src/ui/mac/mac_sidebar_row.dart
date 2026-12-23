@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../overflow_name.dart';
 import 'mac_icons.dart';
 import 'mac_style.dart';
 
@@ -61,10 +62,15 @@ class _MacSidebarRowState extends State<MacSidebarRow> {
         MacSizes.sidebarIcon / 2;
     final corner = BorderRadius.circular(MacSizes.sidebarRadius);
     final touch = s.size.input != MacInput.mouse;
-    final name = Text(
+    final height = s.size.sidebarRow;
+    // Level with the first line of a name that takes several.
+    Widget beside(Widget child) => SizedBox(
+      height: height,
+      child: Center(widthFactor: 1, child: child),
+    );
+    final name = OverflowName(
       widget.label,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
+      rowHeight: height,
       style: s.text(
         13,
         color: widget.selected ? s.sidebarSelectedText : s.sidebarText,
@@ -100,7 +106,6 @@ class _MacSidebarRowState extends State<MacSidebarRow> {
                 ? null
                 : (d) => widget.onMenu!(d.globalPosition),
             child: Container(
-              height: s.size.sidebarRow,
               padding: const EdgeInsetsDirectional.only(
                 start: iconStart,
                 end: MacSizes.sidebarInset - 2,
@@ -116,11 +121,14 @@ class _MacSidebarRowState extends State<MacSidebarRow> {
                 borderRadius: corner,
               ),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  MacIcon(
-                    widget.glyph,
-                    size: MacSizes.sidebarIcon,
-                    color: widget.accent ? s.favoriteIcon : s.locationIcon,
+                  beside(
+                    MacIcon(
+                      widget.glyph,
+                      size: MacSizes.sidebarIcon,
+                      color: widget.accent ? s.favoriteIcon : s.locationIcon,
+                    ),
                   ),
                   const SizedBox(width: textStart),
                   Expanded(
@@ -133,7 +141,7 @@ class _MacSidebarRowState extends State<MacSidebarRow> {
                             child: name,
                           ),
                   ),
-                  ?widget.trailing,
+                  if (widget.trailing case final trailing?) beside(trailing),
                 ],
               ),
             ),
