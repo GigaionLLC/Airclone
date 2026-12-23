@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
 import '../../state/cloud_placeholder.dart';
+import '../../state/folder_outcome.dart';
 import '../../state/thumbnail_rule.dart';
 import '../commands/app_commands.dart';
 import '../commands/entry_target.dart';
@@ -117,6 +118,10 @@ class _LinuxPreviewState extends ConsumerState<LinuxPreview> {
   /// be deleted on every system.
   bool _deleting = false;
 
+  /// The user deleted or moved something. What the remote lost by itself is no
+  /// reason to show another file, which the next key would then be about.
+  bool _tidied = false;
+
   // ---- What there is to show ----
 
   /// Everything that can be stepped to, in the order it is on the screen.
@@ -184,6 +189,8 @@ class _LinuxPreviewState extends ConsumerState<LinuxPreview> {
             for (final r in rows)
               if (!known.contains(r.path)) r,
           ];
+    if (fresh.length != 1 && !_tidied) return _close();
+    _tidied = false;
     final next = fresh.length == 1
         ? rows.indexOf(fresh.single)
         : min(_at, rows.length - 1);
@@ -310,7 +317,13 @@ class _LinuxPreviewState extends ConsumerState<LinuxPreview> {
   @override
   Widget build(BuildContext context) {
     final pane = paneProvider(_pane);
-    ref.listen(pane, (_, now) => _changed(now));
+    ref
+      ..listen(folderOutcomeProvider, (_, o) {
+        if (o != null && o.fs == _start.remote?.fs && o.added.isEmpty) {
+          _tidied = true;
+        }
+      })
+      ..listen(pane, (_, now) => _changed(now));
     watchCommands(ref);
     final entry = _entry(ref.read(pane));
     // About this one, unless it is one of several that are selected.

@@ -147,6 +147,28 @@ void main() {
     expect(client.looked, ['large.txt']);
   }, variant: shellPlatform);
 
+  testWidgets('a file that the remote lost closes it, and no other is shown', (
+    t,
+  ) async {
+    final client = LookClient();
+    final shell = await _start(t, client);
+    await shell.press(_K.space);
+    expect(_panel, findsOneWidget);
+    final shown = shell.state(0).selected.single;
+    client.folders = {
+      '': [
+        for (final f in client.folders!['']!)
+          if (f['Name'] != shown) f,
+      ],
+    };
+    await shell.pane(0).refresh();
+    await t.pumpAndSettle();
+    expect(_panel, findsNothing);
+    await shell.press(_K.delete);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(client.writes, isEmpty);
+  }, variant: shellPlatform);
+
   testWidgets('Space closes it with a button in focus, not when held', (
     t,
   ) async {

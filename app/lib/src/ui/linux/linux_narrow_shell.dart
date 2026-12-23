@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../state/browser_controller.dart';
 import '../../state/transfers_list.dart';
 import '../commands/side_panes.dart';
+import '../layout_kit/text_size.dart';
 import '../layout_kit/transfers_open.dart';
 import '../layout_kit/transfers_strip.dart';
 import 'linux_bottom_bar.dart';
@@ -119,7 +120,11 @@ class _LinuxNarrowShellState extends ConsumerState<LinuxNarrowShell>
                   : LinuxHeader(narrow: true, oneRow: oneRow),
             ),
             const Expanded(child: LinuxContent(splits: false, narrow: true)),
-            if (!_typing)
+            // In a very low window it would leave none of the files, and the
+            // button has the ring.
+            if (!_typing &&
+                MediaQuery.sizeOf(context).height >=
+                    136 + 150 * textScaleOf(context))
               KitTransfersStrip(
                 closeIcon: const LinuxIcon(Glyph.close, size: 14),
                 touch: fit.input == LinuxInput.touch,

@@ -21,7 +21,11 @@ class LinuxItemsLayout {
     bool rightToLeft = false,
   }) {
     final room = max(1.0, width - LinuxSizes.gridSides);
-    final columns = max(1, room ~/ (tile.width + LinuxSizes.tileGap));
+    var columns = max(1, room ~/ (tile.width + LinuxSizes.tileGap));
+    // A small phone has two beside each other as well, a little closer.
+    if (columns == 1 && room / 2 >= tile.width - LinuxSizes.tileMoreWidth / 2) {
+      columns = 2;
+    }
     return LinuxItemsLayout._(
       FixedPitchGridDelegate(
         columnPitch: room / columns,

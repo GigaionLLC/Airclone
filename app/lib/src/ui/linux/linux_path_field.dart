@@ -19,6 +19,7 @@ import '../layout_kit/known_folders.dart';
 import '../layout_kit/menu.dart';
 import '../layout_kit/place_drop.dart';
 import '../layout_kit/places.dart';
+import '../layout_kit/text_size.dart';
 import '../op_failure.dart';
 import '../overflow_name.dart';
 import '../pane_drag.dart' show joinPath;
@@ -522,7 +523,7 @@ class _LinuxPathFieldState extends ConsumerState<LinuxPathField> {
                   : Row(
                       children: [
                         Expanded(
-                          child: _isShort(context)
+                          child: _isShort(context, box.maxWidth)
                               ? _ShortTrail(
                                   key: ValueKey((remote, folder)),
                                   pane: widget.pane,
@@ -551,10 +552,12 @@ class _LinuxPathFieldState extends ConsumerState<LinuxPathField> {
   }
 }
 
-/// A finger cannot use names that are cut to a few letters.
-bool _isShort(BuildContext context) {
+/// A finger cannot use names that are cut to a few letters: on a phone, and on a
+/// tablet that is held upright, where [width] is little.
+bool _isShort(BuildContext context, double width) {
   final look = LinuxScope.of(context);
-  return look.narrow && look.input == LinuxInput.touch;
+  return look.input == LinuxInput.touch &&
+      (look.narrow || width < 400 * textScaleOf(context));
 }
 
 /// Where one is, on a phone: the open folder, and under it the remote, whole

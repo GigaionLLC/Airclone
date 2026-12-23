@@ -87,6 +87,13 @@ class LinuxHeader extends ConsumerWidget {
     return width >= (touch ? 610 : 520) * (textScaleOf(context) + 3) / 4;
   }
 
+  /// Whether the path has a row of its own: on a phone with large text a name
+  /// would have three letters beside the buttons.
+  static bool _stacks(BuildContext context) =>
+      LinuxStyle.of(context).size.input == LinuxInput.touch &&
+      textScaleOf(context) > 1.35 &&
+      MediaQuery.sizeOf(context).height >= 560;
+
   /// What a button with a word can have, which is nothing where the path needs it.
   static double _wordRoom(BuildContext context) {
     final scale = textScaleOf(context);
@@ -103,6 +110,41 @@ class LinuxHeader extends ConsumerWidget {
       paneProvider(pane).select((p) => (linuxIsSearching(p), p.remote != null)),
     );
     const gap = SizedBox(width: LinuxSizes.stripInset);
+    if (narrow && !oneRow && _stacks(context)) {
+      return Container(
+        color: s.strip,
+        padding: const EdgeInsets.symmetric(horizontal: LinuxSizes.stripInset),
+        child: Material(
+          type: MaterialType.transparency,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                height: s.size.strip,
+                child: Row(
+                  children: [
+                    LinuxCommandButton(
+                      AppCommands.navPane,
+                      width: LinuxSizes.searchWidth,
+                    ),
+                    const Spacer(),
+                    _SearchButton(pane: pane, on: searching, enabled: files),
+                    gap,
+                    const LinuxMainMenuButton(),
+                  ],
+                ),
+              ),
+              _PathOrSearch(
+                key: ValueKey(pane),
+                pane: pane,
+                searching: searching,
+              ),
+              const SizedBox(height: LinuxSizes.stripInset),
+            ],
+          ),
+        ),
+      );
+    }
     final edge = (s.size.strip - s.size.button) / 2;
     return TitleBarRow(
       builder: (context, bar) => Container(

@@ -73,7 +73,8 @@ extension _Drawing on _LinuxFileAreaState {
                   builder: (context, area) => _area(s, area.biggest, list),
                 ),
               ),
-              ?googleSignInBar(context, ref, s.remote),
+              if (box.maxHeight >= 200 * textScaleOf(context))
+                ?googleSignInBar(context, ref, s.remote),
             ],
           );
         },
@@ -217,9 +218,11 @@ extension _Drawing on _LinuxFileAreaState {
                 fill: .2,
               ),
             ),
-          IgnorePointer(
-            child: LinuxPillCorner(pane: _pane, pointer: _pointer),
-          ),
+          // For fingers the strip says it, and this would lie on a file.
+          if (_input != LinuxInput.touch || _results)
+            IgnorePointer(
+              child: LinuxPillCorner(pane: _pane, pointer: _pointer),
+            ),
           if (_drop case final drop?) ...[
             if (drop.item == null)
               IgnorePointer(

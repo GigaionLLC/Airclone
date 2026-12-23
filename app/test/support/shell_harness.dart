@@ -252,6 +252,7 @@ Future<Shell> pumpShell(
   // Half-size text takes the room real text does; without it rows that fit on a
   // user's screen overflow here.
   double textScale = 0.5,
+  TextDirection direction = TextDirection.ltr,
 }) async {
   leaveDropTargetsUnanswered();
   SharedPreferences.setMockInitialValues(prefs);
@@ -271,7 +272,7 @@ Future<Shell> pumpShell(
           data: MediaQuery.of(
             context,
           ).copyWith(textScaler: TextScaler.linear(textScale)),
-          child: child!,
+          child: Directionality(textDirection: direction, child: child!),
         ),
         home: const HomeScreen(),
       ),

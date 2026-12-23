@@ -20,6 +20,7 @@ import '../layout_kit/home_pick.dart';
 import '../layout_kit/places.dart';
 import '../layout_kit/service_name.dart';
 import '../layout_kit/storage.dart';
+import '../layout_kit/text_size.dart';
 import '../overflow_name.dart';
 import '../touch.dart' show textEditingHasFocus;
 import 'linux_button.dart';
@@ -249,8 +250,14 @@ class _LinuxPlacesPageState extends ConsumerState<LinuxPlacesPage> {
     ),
   );
 
-  Widget _card(KitPlace p, List<MountInfo> mounts, KitPlace? at) => _Card(
+  Widget _card(
+    KitPlace p,
+    List<MountInfo> mounts,
+    KitPlace? at, {
+    required bool tight,
+  }) => _Card(
     key: ValueKey(p),
+    tight: tight,
     place: p,
     mounts: mounts,
     keys: _keys && _focus.hasPrimaryFocus && p == at,
@@ -325,7 +332,12 @@ class _LinuxPlacesPageState extends ConsumerState<LinuxPlacesPage> {
                     ),
                   ),
               place: p,
-              build: (_) => _card(p, mountsAmong(mounts, p.remote), at),
+              build: (_) => _card(
+                p,
+                mountsAmong(mounts, p.remote),
+                at,
+                tight: _Card._isTight(context, width),
+              ),
             ),
           if (places.isEmpty)
             (
@@ -461,6 +473,7 @@ class _Card extends ConsumerWidget {
     super.key,
     required this.place,
     required this.mounts,
+    required this.tight,
     required this.keys,
     required this.onOpen,
     required this.onNewTab,
@@ -471,6 +484,9 @@ class _Card extends ConsumerWidget {
   final KitPlace place;
   final List<MountInfo> mounts;
 
+  /// See [_isTight].
+  final bool tight;
+
   /// The keyboard is on it.
   final bool keys;
   final VoidCallback onOpen;
@@ -480,6 +496,11 @@ class _Card extends ConsumerWidget {
 
   /// Above and below it.
   static const double gap = 1;
+
+  /// Whether there is no room beside a name for what is free: that is said below
+  /// it then.
+  static bool _isTight(BuildContext context, double width) =>
+      width < 460 * textScaleOf(context);
 
   /// What a name has in a page [width] wide. Whether something is said about the
   /// room on it is only known later, so that always counts.
@@ -495,8 +516,10 @@ class _Card extends ConsumerWidget {
         2 * 8 -
         (s.size.cardRow - 18) -
         12 -
-        widestName(context, const ['1000.0 GB free'], style: s.caption) -
-        16 -
+        (_isTight(context, width)
+            ? 0
+            : widestName(context, const ['1000.0 GB free'], style: s.caption) +
+                  16) -
         (signIn ? 26 : 0) -
         (mounted ? s.size.sidebarRow : 0);
   }
@@ -507,6 +530,7 @@ class _Card extends ConsumerWidget {
     final remote = place.remote;
     final free = linuxFree(ref.watch(placeStorageProvider(remote)).valueOrNull);
     final signIn = !remote.isLocal && watchNeedsSignIn(ref, remote);
+    final left = free == null ? null : '${humanSize(free)} free';
     final facts = [
       if (remote.isLocal)
         addressOf(remote, place.path)
@@ -516,7 +540,6 @@ class _Card extends ConsumerWidget {
         'mounted at ${mounts.map((m) => m.mountPoint).join(', ')}',
       if (signIn) LinuxSignInMark.text.toLowerCase(),
     ].join(', ');
-    final left = free == null ? null : '${humanSize(free)} free';
     final radius = BorderRadius.circular(LinuxSizes.cardRadius);
     final round = s.size.cardRow - 18;
     return Padding(
@@ -575,12 +598,25 @@ class _Card extends ConsumerWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               OverflowName(place.label, style: s.body),
-                              LinuxName(facts, style: s.caption),
+                              Row(
+                                children: [
+                                  Flexible(
+                                    child: LinuxName(facts, style: s.caption),
+                                  ),
+                                  // Never cut: a part of a number is another one.
+                                  if (tight && left != null)
+                                    Text(
+                                      ', $left',
+                                      maxLines: 1,
+                                      style: s.caption,
+                                    ),
+                                ],
+                              ),
                             ],
                           ),
                         ),
                       ),
-                      if (left != null)
+                      if (left != null && !tight)
                         ExcludeSemantics(
                           child: Padding(
                             padding: const EdgeInsetsDirectional.only(
