@@ -182,6 +182,7 @@ class _Trail extends ConsumerWidget {
       paneProvider(pane).select(macTrail),
     );
     final icon = 14 * textScaleOf(context);
+    final finger = s.size.input == MacInput.touch ? MacSizes.finger : 0.0;
     final names = [
       for (final n in folder.split('/'))
         if (n.isNotEmpty) n,
@@ -192,12 +193,14 @@ class _Trail extends ConsumerWidget {
           glyph: glyph,
           item: item,
           folder: folder,
-          full:
-              icon +
-              3 * _pad +
-              macTextWidth(context, label, s.smallText).ceilToDouble() +
-              1,
-          small: icon + 2 * _pad,
+          full: max(
+            finger,
+            icon +
+                3 * _pad +
+                macTextWidth(context, label, s.smallText).ceilToDouble() +
+                1,
+          ),
+          small: max(finger, icon + 2 * _pad),
         );
     final parts = [
       if (remote == null)
@@ -267,7 +270,7 @@ class _Trail extends ConsumerWidget {
                         p,
                         icon: icon,
                         whole: widths[i] >= p.full,
-                        named: widths[i] > p.small,
+                        named: widths[i] > p.small || widths[i] >= p.full,
                       ),
                     ),
                   ],
@@ -327,28 +330,32 @@ class _Trail extends ConsumerWidget {
             ? null
             : () => _goTo(ref, pane, remote!, p.folder),
         onMenu: remote == null ? null : menu,
-        child: Row(
-          children: [
-            const SizedBox(width: _pad),
-            p.item == null
-                ? MacIcon(p.glyph, size: icon, color: s.favoriteIcon)
-                : MacFileIcon(file: p.item!, size: icon),
-            if (named) ...[
+        child: SizedBox(
+          // All of the height of the bar, under fingers.
+          height: s.size.input == MacInput.touch ? s.size.bar - 1 : null,
+          child: Row(
+            children: [
               const SizedBox(width: _pad),
-              Expanded(
-                // The end of its name is what tells a remote from others.
-                child: p.folder.isEmpty && p.item == null
-                    ? MacName(p.label, style: s.smallText)
-                    : Text(
-                        p.label,
-                        maxLines: 1,
-                        softWrap: false,
-                        overflow: TextOverflow.ellipsis,
-                        style: s.smallText,
-                      ),
-              ),
+              p.item == null
+                  ? MacIcon(p.glyph, size: icon, color: s.favoriteIcon)
+                  : MacFileIcon(file: p.item!, size: icon),
+              if (named) ...[
+                const SizedBox(width: _pad),
+                Expanded(
+                  // The end of its name is what tells a remote from others.
+                  child: p.folder.isEmpty && p.item == null
+                      ? MacName(p.label, style: s.smallText)
+                      : Text(
+                          p.label,
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.ellipsis,
+                          style: s.smallText,
+                        ),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

@@ -240,6 +240,8 @@ class MacListHeader extends ConsumerWidget {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onSecondaryTapUp: (d) => _menu(context, ref, d.globalPosition),
+      // The titles in it speak for themselves.
+      excludeFromSemantics: s.size.input == MacInput.touch,
       onLongPressStart: s.size.input == MacInput.touch
           ? (d) => _menu(context, ref, d.globalPosition)
           : null,

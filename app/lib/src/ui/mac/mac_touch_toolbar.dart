@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/arranged_layout.dart' show narrowViewsProvider;
 import '../../state/browser_controller.dart';
 import '../commands/app_commands.dart';
 import '../layout_kit/text_size.dart';
@@ -97,9 +98,14 @@ class _Normal extends ConsumerWidget {
           // The name of a remote gets more room than that of a folder.
           var left =
               box.maxWidth -
-              min(
-                macTextWidth(context, title, s.titleText) + 24,
-                (whole ? 200 : 140) * min(scale, 1.4),
+              // Never less than the button that stops a slow listing, which comes
+              // and goes in the room of the title.
+              max(
+                button + MacSizes.toolbarGap,
+                min(
+                  macTextWidth(context, title, s.titleText) + 24,
+                  (whole ? 200 : 140) * min(scale, 1.4),
+                ),
               ) -
               (besidesSidebar ? 0 : button + MacSizes.toolbarGap) -
               group(2) - // back and forward
@@ -115,7 +121,8 @@ class _Normal extends ConsumerWidget {
           // In this order: people look for the transfers where they were.
           final transfers = fits(group(1));
           final selects = fits(select + MacSizes.toolbarGap);
-          final views = fits(group(4));
+          final wide = !ref.watch(narrowViewsProvider);
+          final views = fits(group(wide ? 4 : 2));
           final double search = searching
               ? 200 + max(0.0, left)
               : left > 120
@@ -163,8 +170,10 @@ class _Normal extends ConsumerWidget {
                   children: [
                     MacCommandButton(AppCommands.viewIcons),
                     MacCommandButton(AppCommands.viewFolders),
-                    MacCommandButton(AppCommands.viewColumns),
-                    MacCommandButton(AppCommands.viewOneLarge),
+                    if (wide) ...[
+                      MacCommandButton(AppCommands.viewColumns),
+                      MacCommandButton(AppCommands.viewOneLarge),
+                    ],
                   ],
                 ),
               ],

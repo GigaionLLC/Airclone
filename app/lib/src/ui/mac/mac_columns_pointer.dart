@@ -270,7 +270,7 @@ extension _Pointing on _MacColumnsState {
       );
     }
     final listing = view.state.listings[folder];
-    if (listing?.paths.elementAtOrNull(row ?? -1) != path) {
+    if (row == null || listing?.paths.elementAtOrNull(row) != path) {
       row = listing?.rowOf(path);
     }
     if (row == null) return;

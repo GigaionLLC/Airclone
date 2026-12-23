@@ -4,6 +4,7 @@ library;
 
 import 'package:flutter/widgets.dart';
 
+import '../../state/arranged_layout.dart' show narrowViewsProvider;
 import '../../state/browser_controller.dart' show ViewMode;
 import '../../state/host_platform.dart';
 import '../commands/app_commands.dart';
@@ -339,12 +340,14 @@ List<List<AppCommand>> macMenuGroups(MacMenu menu) => switch (menu) {
 List<KitMenuEntry> macMenuRows(CommandScope s, List<List<AppCommand>> groups) {
   final touch = macIsTouch(s.ref);
   final compact = macIsCompact(s.ref);
+  final narrow = s.ref.read(narrowViewsProvider);
   return [
     for (final (n, group) in menuGroups(s, [
       for (final group in groups)
         [
           for (final c in group)
-            if (!compact || _fitsCompact(s, c))
+            if (!(compact && !_fitsCompact(s, c)) &&
+                !(narrow && _wideViews.contains(c)))
               compact && c == AppCommands.settings
                   ? macSettingsPage
                   : touch
@@ -371,11 +374,10 @@ final _wideOnly = {
   AppCommands.pathBar,
   AppCommands.statusBar,
   AppCommands.transfersPanel,
-  AppCommands.viewColumns,
-  AppCommands.viewOneLarge,
   AppCommands.nextRegion,
   AppCommands.previousRegion,
 };
+final _wideViews = {AppCommands.viewColumns, AppCommands.viewOneLarge};
 final _twoSides = {AppCommands.splitView, AppCommands.openOtherPane};
 
 final _withIcon = {..._fourViews, AppCommands.share, AppCommands.delete};

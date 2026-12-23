@@ -1,6 +1,8 @@
 /// What the rest of the app knows about the macOS Style layout.
 library;
 
+import 'package:flutter/material.dart';
+
 import '../../state/app_layout.dart';
 import '../../state/device_form.dart';
 import '../layout_kit/bottom_bar.dart';
@@ -45,6 +47,13 @@ final macSpec = LayoutSpec(
         .read(layoutSessionProvider(AppLayout.mac).notifier)
         .leave(keepTabs: keepTabs);
   },
+  // Every question and page: its buttons are as large as a finger.
+  theme: (base, form) => form == DeviceForm.phone || form == DeviceForm.tablet
+      ? base.copyWith(
+          visualDensity: VisualDensity.standard,
+          materialTapTargetSize: MaterialTapTargetSize.padded,
+        )
+      : base,
   titleBar: macTitleBar,
   isSolid: true,
   namesBin: true,

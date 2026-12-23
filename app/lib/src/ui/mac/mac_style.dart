@@ -185,7 +185,7 @@ class MacSizes {
   double get previewActions => _tall(70);
 
   // The rest.
-  double get bar => _by(28, finger, 48);
+  double get bar => _by(28, finger + 1, 48);
 
   /// The slider for the size of the icons, at the end of the status bar.
   static const double iconSlider = 110;

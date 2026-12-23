@@ -3,9 +3,11 @@ library;
 
 import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/app_layout.dart';
+import 'package:airclone/src/state/bookmarks_controller.dart';
 import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/device_form.dart';
 import 'package:airclone/src/ui/mac/mac_touch_select.dart';
+import 'package:airclone/src/ui/pane_drag.dart' show joinPath;
 import 'package:airclone/src/ui/theme/tokens.dart';
 import 'package:airclone/src/ui/touch.dart';
 import 'package:flutter/gestures.dart';
@@ -112,4 +114,33 @@ extension MacTouchRig on Shell {
       if (m == 'operations/deletefile' || m == 'operations/purge')
         '${p['fs']}${p['remote']}',
   ];
+}
+
+extension MacSelectRig on Shell {
+  /// The paths that are selected.
+  Set<String> get pickedPaths {
+    final s = state(0);
+    if (s.search.inSubfolders) return {?s.search.selectedPath};
+    return s.viewMode.byPath
+        ? s.tree.selected
+        : {for (final n in s.selected) joinPath(s.path, n)};
+  }
+
+  Future<void> tapSelect() async {
+    container.read(macSelectingProvider(0).notifier).start();
+    await tester.pumpAndSettle();
+  }
+
+  void stopSelect() => container.read(macSelectingProvider(0).notifier).end();
+
+  void pinFolder() => container
+      .read(bookmarksProvider.notifier)
+      .add(
+        const Bookmark(
+          name: 'box',
+          type: 'dropbox',
+          fs: 'box:',
+          path: 'Pinned',
+        ),
+      );
 }

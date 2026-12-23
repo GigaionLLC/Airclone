@@ -50,7 +50,7 @@ Airclone/
 │  │        ├─ explorer/                  # the Explorer layout (experimental), one region per file
 │  │        ├─ layout_kit/                # what every layout with its own file views shares, without a look
 │  │        ├─ layouts/                   # what each layout registers, and going from one to another
-│  │        ├─ mac/, linux/               # macOS Style and Linux Style (experimental): shell, spec and keys; `mac/` also has its window, one region per file
+│  │        ├─ mac/, linux/               # macOS Style and Linux Style (experimental): shell, spec and keys; `mac/` also has its window, one region per file, and the forms for fingers (`mac_touch_*`, and `mac_compact_*` for phones)
 │  │        ├─ icons/                     # our own icon set, drawn in code: AppGlyph and AppArt
 │  │        └─ theme/                     # design tokens + AppTheme / the OS skins
 │  ├─ test/                 # unit tests (run in the Linux container / CI)
