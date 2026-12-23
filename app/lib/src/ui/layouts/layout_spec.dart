@@ -77,6 +77,7 @@ class LayoutSpec {
     this.showInfo,
     this.goToFolder,
     this.quickLook,
+    this.opensArchives = false,
     this.goToRegion,
     this.extras = const {},
     this.iconSteps,
@@ -141,6 +142,9 @@ class LayoutSpec {
   /// Looks at what is selected, folders and several items included. Null opens
   /// the preview, which is for one file.
   final void Function(CommandScope s)? quickLook;
+
+  /// Opening an archive shows what is in it, rather than its preview.
+  final bool opensArchives;
 
   /// Puts the keyboard in the next part of the window; for [LayoutPart.regions].
   final void Function(CommandScope s, {required bool back})? goToRegion;

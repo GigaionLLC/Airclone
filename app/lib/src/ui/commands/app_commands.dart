@@ -351,7 +351,11 @@ abstract final class AppCommands {
     icon: open.icon,
     applies: (s) => open.applies(s) || preview.applies(s),
     blocked: (s) => open.applies(s) ? open.blocked(s) : null,
-    run: (s) => open.applies(s) ? open.call(s) : preview.call(s),
+    run: (s) => open.applies(s)
+        ? open.call(s)
+        : s.spec.opensArchives && listArchive.applies(s)
+        ? listArchive.call(s)
+        : preview.call(s),
   );
 
   static final preview = AppCommand(
