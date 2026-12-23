@@ -762,19 +762,19 @@ class _MobilePaneHeader extends ConsumerWidget {
     ViewMode.list ||
     ViewMode.tree ||
     ViewMode.columns => Icons.view_list_outlined,
-    ViewMode.grid => Icons.grid_view_outlined,
+    ViewMode.grid || ViewMode.gallery => Icons.grid_view_outlined,
     ViewMode.media => Icons.photo_library_outlined,
   };
 
   ViewMode _nextView(ViewMode m) => switch (m) {
     ViewMode.list || ViewMode.tree || ViewMode.columns => ViewMode.grid,
-    ViewMode.grid => ViewMode.media,
+    ViewMode.grid || ViewMode.gallery => ViewMode.media,
     ViewMode.media => ViewMode.list,
   };
 
   String _viewLabel(ViewMode m) => switch (m) {
     ViewMode.list || ViewMode.tree || ViewMode.columns => 'List',
-    ViewMode.grid => 'Grid',
+    ViewMode.grid || ViewMode.gallery => 'Grid',
     ViewMode.media => 'Gallery',
   };
 }

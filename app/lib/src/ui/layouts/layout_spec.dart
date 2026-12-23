@@ -17,7 +17,21 @@ import '../linux/linux_spec.dart';
 import '../mac/mac_spec.dart';
 
 /// Parts not every layout has. The commands for them exist only where they are.
-enum LayoutPart { previewPane, pathBar, statusBar, columnView, iconView }
+enum LayoutPart {
+  previewPane,
+  pathBar,
+  statusBar,
+  columnView,
+  iconView,
+  galleryView,
+
+  /// A list whose folders fold open in place, instead of a list and a tree. Say
+  /// it to `listFoldsIn` (`state/arranged_layout.dart`) too.
+  foldingList,
+
+  /// Keys that go from one part of the window to the next.
+  regions,
+}
 
 /// How a layout draws the title bar of a Windows window while that is ours to
 /// draw (`state/title_bar.dart`). It must match the row that stands in it.
@@ -46,10 +60,14 @@ class LayoutSpec {
     this.titleBar,
     this.isSolid = false,
     this.explorerViews = false,
+    this.newestFirst = false,
     this.renamesInPlace,
     this.showInfo,
     this.goToFolder,
+    this.quickLook,
+    this.goToRegion,
     this.sidebarName = 'Navigation pane',
+    this.sidebarWidth = 240,
     this.favoritesName = 'Quick access',
   });
 
@@ -85,6 +103,9 @@ class LayoutSpec {
   /// sort by type.
   final bool explorerViews;
 
+  /// Sorting by date or size starts with the newest or largest.
+  final bool newestFirst;
+
   /// Whether its file area edits the name of the selected entry where it is,
   /// when asked with `askExplorerFiles`. Null: never.
   final bool Function(CommandScope s)? renamesInPlace;
@@ -95,8 +116,18 @@ class LayoutSpec {
   /// Go to folder. Null asks in a dialog.
   final void Function(CommandScope s)? goToFolder;
 
+  /// Looks at what is selected, folders and several items included. Null opens
+  /// the preview, which is for one file.
+  final void Function(CommandScope s)? quickLook;
+
+  /// Puts the keyboard in the next part of the window; for [LayoutPart.regions].
+  final void Function(CommandScope s, {required bool back})? goToRegion;
+
   /// What menus call these two.
   final String sidebarName;
+
+  /// Until the user makes it another one.
+  final double sidebarWidth;
   final String favoritesName;
 }
 

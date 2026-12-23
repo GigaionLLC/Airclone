@@ -9,6 +9,7 @@ import '../rclone/models/remote.dart';
 import '../ui/column_header.dart' show SortKey, compareRcloneFiles;
 import '../ui/file_icon.dart' show isGalleryMedia;
 import '../ui/pane_drag.dart' show joinPath;
+import '../ui/touch.dart' show isTouchPrimary;
 import 'arranged_layout.dart';
 import 'console/console_controller.dart';
 import 'engine_controller.dart';
@@ -42,13 +43,17 @@ const Duration kJobRefreshGap = Duration(seconds: 1);
 /// full paths, and rows that carry the folder they came from. The open columns
 /// are [BrowserState.columnPaths].
 ///
+/// [gallery] is one folder with one entry shown large and all of them in a strip:
+/// every kind of file, unlike [media]. Its selection is that of the [grid].
+///
 /// Stored by [name], so renaming a value loses the choices saved under it.
 enum ViewMode {
   list,
   grid,
   media,
   tree,
-  columns;
+  columns,
+  gallery;
 
   /// Whether many folders are on screen at once. The selection is then
   /// [TreeState.selected], and nothing may build a path from the pane's folder
@@ -817,7 +822,13 @@ class BrowserController extends Notifier<BrowserState> {
   /// seam rather than deleted because "which modes may run here" is a real
   /// question a future platform may answer differently — the Web UI already
   /// made one such assumption wrong.
-  static ViewMode _allowedHere(ViewMode mode) => mode;
+  ///
+  /// What does differ is what a list is: see [listFoldsIn].
+  ViewMode _allowedHere(ViewMode mode, [String? scope]) =>
+      (mode == ViewMode.list || mode == ViewMode.tree) &&
+          listFoldsIn(scope ?? viewScopeOf(ref.read(arrangedLayoutProvider)))
+      ? (isTouchPrimary ? ViewMode.list : ViewMode.tree)
+      : mode;
 
   static SortKey _sortKeyFrom(String name) => SortKey.values.firstWhere(
     (v) => v.name == name,
@@ -1441,13 +1452,18 @@ class BrowserController extends Notifier<BrowserState> {
       final view =
           memory[viewKey(to, s.remote?.name ?? '')] ??
           ses.views[to] ??
-          // The columns belong to the layout that is going away.
-          (s.viewMode == ViewMode.columns
+          // These belong to the layout that is going away.
+          (s.viewMode == ViewMode.columns ||
+                  s.viewMode == ViewMode.gallery ||
+                  s.viewMode == ViewMode.tree && listFoldsIn(from)
               ? _viewOf(s.copyWith(viewMode: ViewMode.list))
               : null);
-      if (view == null) continue;
-      final mode = _viewModeFrom(view.viewMode);
+      final mode = _allowedHere(
+        view == null ? s.viewMode : _viewModeFrom(view.viewMode),
+        to,
+      );
       if (mode != s.viewMode) _putMode(ses, mode);
+      if (view == null) continue;
       final key = _sortKeyFrom(view.sortKey);
       ses.state = ses.state.copyWith(gridSize: view.gridSize);
       if (key != s.sortKey || view.ascending != s.ascending) {
@@ -1473,8 +1489,10 @@ class BrowserController extends Notifier<BrowserState> {
   /// Sort by [key]; tapping the active column flips direction. The tree's
   /// cached listings are re-sorted too, each within its own parent — a sort
   /// that flattened the hierarchy is the first thing a user would notice.
-  void setSort(SortKey key) {
-    final asc = key == state.sortKey ? !state.ascending : true;
+  ///
+  /// With [ascending] the direction is that, whatever it was.
+  void setSort(SortKey key, {bool? ascending}) {
+    final asc = ascending ?? (key != state.sortKey || !state.ascending);
     _set(_sorted(state, key, asc));
     _rememberView();
   }

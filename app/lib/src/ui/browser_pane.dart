@@ -441,7 +441,7 @@ class BrowserPane extends ConsumerWidget {
           previewEntry(context, state, flatLoc(f), ref: ref, index: index);
 
       switch (state.viewMode) {
-        case ViewMode.grid:
+        case ViewMode.grid || ViewMode.gallery:
           content = FileGrid(
             entries: visible,
             state: state,
@@ -538,7 +538,7 @@ class BrowserPane extends ConsumerWidget {
               );
             },
           );
-        // No layout that draws its files here offers the columns.
+        // No layout that draws its files here offers the columns or the gallery.
         case ViewMode.tree || ViewMode.columns:
           // Every callback resolves the row's folder from the ROW — the tree
           // holds many folders' listings at once and `state.path` is only the

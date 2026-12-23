@@ -25,6 +25,11 @@ String viewScopeOf(AppLayout layout) => switch (layout) {
   _ => layout.name,
 };
 
+/// Whether the list of the layouts with this [scope] folds its folders open in
+/// place. With a mouse that is `ViewMode.tree`, and on touch `ViewMode.list`:
+/// one view under one name, so these layouts never have the other of the two.
+bool listFoldsIn(String scope) => scope == viewScopeOf(AppLayout.mac);
+
 /// The key of [remote] in `viewMemoryProvider`. No remote's name can hold a
 /// colon, so the scopes never meet.
 String viewKey(String scope, String remote) =>
