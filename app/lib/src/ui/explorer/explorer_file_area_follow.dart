@@ -217,6 +217,7 @@ extension _Following on _ExplorerFileAreaState {
   /// Something else changed the selection: a menu, "Show in folder", a filter.
   void _selectionChanged(BrowserState? was, BrowserState now) {
     if (identical(was?.selected, now.selected) || now.selected.isEmpty) return;
+    _onHeading = null;
     // A listing only takes away. The user picked something else.
     if (!(was?.selected.containsAll(now.selected) ?? false)) _added = const {};
     if (now.selected.length > 1) _pickMode = true;
@@ -251,7 +252,7 @@ extension _Following on _ExplorerFileAreaState {
       _folded = const {};
       _onHeading = null;
     }
-    final now = DateTime.now();
+    final now = ExplorerFileArea.now();
     final key = (
       // Compared by identity: a listing is replaced, never changed.
       identityHashCode(s.entries),
@@ -296,6 +297,8 @@ extension _Following on _ExplorerFileAreaState {
     }
     _at = at;
     _ids = at.keys.toList();
+    // Rows can change groups without a word from the pane: at midnight.
+    _checkFolded();
   }
 
   // ---- Groups ----

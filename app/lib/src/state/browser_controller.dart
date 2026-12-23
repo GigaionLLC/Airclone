@@ -1227,7 +1227,9 @@ class BrowserController extends Notifier<BrowserState> {
           ses.state = s.copyWith(
             hidden: s.hidden.withFlags({
               for (final MapEntry(:key, :value) in found.entries)
-                if (value.isNotEmpty) key: value,
+                // Most hide nothing, and are only noted when they used to.
+                if (value.isNotEmpty || s.hidden.flagged.containsKey(key))
+                  key: value,
             }),
           );
         }

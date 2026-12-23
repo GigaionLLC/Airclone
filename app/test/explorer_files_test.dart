@@ -446,6 +446,68 @@ void main() {
       expect(s.picked, {'a.txt'});
     }, variant: shellPlatform);
 
+    testWidgets('a file that moves to a folded group is let go of', (t) async {
+      final client = _client();
+      final s = await _pump(t, client: client);
+      await s.show(ExplorerView.details, ExplorerGroupBy.modified);
+      await s.click(s.arrow('A long time ago'));
+      await s.click(s.at('a.txt'));
+      await s.key(LogicalKeyboardKey.keyA, ctrl: true);
+      expect(s.picked, {'Docs', '.env', 'a.txt'});
+      client.folders![''] = [
+        for (final f in client.folders!['']!)
+          f['Name'] == 'a.txt' ? _entry('a.txt') : f,
+      ];
+      await s.pane(0).refresh();
+      await s.settle();
+      expect(s.picked, {'Docs', '.env'});
+      await s.key(LogicalKeyboardKey.delete);
+      expect(find.textContaining('Delete 2 items'), findsOneWidget);
+      await s.click(t.getCenter(find.text('Cancel')));
+    }, variant: shellPlatform);
+
+    testWidgets('midnight moves a file to a folded group', (t) async {
+      var now = DateTime(2026, 12, 21, 23, 59);
+      ExplorerFileArea.now = () => now;
+      addTearDown(() => ExplorerFileArea.now = DateTime.now);
+      final client = ShellClient()
+        ..folders = {
+          '': [
+            _entry('new.txt', time: DateTime(2026, 12, 21, 12)),
+            _entry('old.txt', time: DateTime(2026, 12, 20, 12)),
+            _entry('older.txt'),
+          ],
+        };
+      final s = await _pump(t, client: client);
+      await s.show(ExplorerView.details, ExplorerGroupBy.modified);
+      expect(s.headings, ['Today', 'Yesterday', 'A long time ago']);
+      await s.click(s.arrow('Yesterday'));
+      await s.click(s.at('new.txt'));
+      await s.key(LogicalKeyboardKey.keyA, ctrl: true);
+      expect(s.picked, {'new.txt', 'older.txt'});
+      now = DateTime(2026, 12, 22, 0, 1);
+      // Anything that draws the files again.
+      await s.options((o) => o.copyWith(checkBoxes: true));
+      expect(s.rows, isNot(contains('new.txt')));
+      expect(s.picked, {'older.txt'});
+    }, variant: shellPlatform);
+
+    testWidgets('Enter opens what was selected after a heading had the keys', (
+      t,
+    ) async {
+      final os = _Os();
+      final s = await _pump(t, open: kDisk.remote, os: os);
+      await s.show(ExplorerView.details, ExplorerGroupBy.modified);
+      await s.click(s.at('a.txt'));
+      await s.key(LogicalKeyboardKey.arrowLeft);
+      expect(s.headings.first, 'Today >');
+      s.pane(0).selectOnly('b.txt');
+      await s.settle();
+      await s.key(LogicalKeyboardKey.enter);
+      expect(s.picked, {'b.txt'});
+      expect(os.opened, ['X:/b.txt']);
+    }, variant: shellPlatform);
+
     testWidgets('all folded is not an empty folder', (t) async {
       final s = await _pump(t);
       await s.show(ExplorerView.content, ExplorerGroupBy.modified);

@@ -105,6 +105,10 @@ class ExplorerFileArea extends ConsumerStatefulWidget {
   /// How long a folder may take to list before that is mentioned.
   static const quiet = Duration(milliseconds: 300);
 
+  /// The clock that groups by date go by.
+  @visibleForTesting
+  static DateTime Function() now = DateTime.now;
+
   @override
   ConsumerState<ExplorerFileArea> createState() => _ExplorerFileAreaState();
 }

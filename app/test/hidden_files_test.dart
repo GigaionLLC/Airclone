@@ -311,6 +311,53 @@ void main() {
     expect(asked, hasLength(1));
   });
 
+  test('a search goes by what Windows says now, not by what it said', () async {
+    var flags = {'b.txt'};
+    final c = _container(
+      flags: (folders) async => {for (final f in folders) f: flags},
+    );
+    final pane = c.read(browserAProvider.notifier);
+    BrowserState state() => c.read(browserAProvider);
+    await pane.open(_disk);
+    expect(names(state().visibleEntries), isNot(contains('b.txt')));
+    // No longer hidden, and the folder was not listed again.
+    flags = {};
+    pane
+      ..setFilter('b.txt')
+      ..setSearchScope(SearchScope.subfolders);
+    for (
+      var i = 0;
+      i < 400 && state().search.status != SearchScanStatus.done;
+      i++
+    ) {
+      await _settle();
+    }
+    expect([for (final h in state().search.hits) h.absPath], ['b.txt']);
+  });
+
+  test('what one disk hides says nothing about another', () async {
+    const other = Remote(name: 'D:', type: 'local', fs: 'D:/', isLocal: true);
+    final c = _container(
+      flags: (folders) async => {
+        // D: cannot be read.
+        for (final f in folders)
+          if (f.startsWith('C:')) f: {'b.txt'},
+      },
+    );
+    final pane = c.read(browserAProvider.notifier);
+    BrowserState state() => c.read(browserAProvider);
+    await pane.open(_disk);
+    expect(names(state().visibleEntries), isNot(contains('b.txt')));
+    await pane.goTo(other, '');
+    expect(names(state().visibleEntries), contains('b.txt'));
+    pane.back();
+    await _settle();
+    expect(names(state().visibleEntries), isNot(contains('b.txt')));
+    pane.forward();
+    await _settle();
+    expect(names(state().visibleEntries), contains('b.txt'));
+  });
+
   test('coming from a layout that did not ask, it is asked then', () async {
     final c = _container(
       layout: AppLayout.airclone,
