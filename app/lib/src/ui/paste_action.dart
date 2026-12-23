@@ -20,7 +20,7 @@ import '../state/transfer_service.dart';
 import 'commands/window_scope.dart';
 import 'copy_conflict_dialog.dart';
 import 'layout_kit/address.dart' show addressOf;
-import 'pane_drag.dart' show joinPath;
+import 'pane_drag.dart' show PaneDragData, joinPath;
 
 /// Completes when the transfer that is being prepared (its question included)
 /// has been sent; null when there is none. A second paste/drop meanwhile is
@@ -75,12 +75,10 @@ Future<void> pasteClipboardIntoFolder(
   final w = windowOf(context, ref);
   final clip = w.ref.read(clipboardControllerProvider);
   if (clip.isEmpty || clip.remote == null) return;
-  final ran = await transferNamesIntoFolder(
+  final ran = await transferSourcesInto(
     w.context,
     w.ref,
-    srcRemote: clip.remote!,
-    srcParentPath: clip.parentPath,
-    names: clip.files.map((f) => f.name).toList(),
+    sources: clipboardSources(clip),
     destRemote: destRemote,
     destPath: destPath,
     type: clip.isCut ? JobType.move : JobType.copy,
@@ -91,6 +89,26 @@ Future<void> pasteClipboardIntoFolder(
     w.ref.read(clipboardControllerProvider.notifier).clear();
   }
 }
+
+/// What a paste of [clip] sends, by folder.
+List<TransferSource> clipboardSources(ClipboardItems clip) => [
+  for (final g in clip.folders)
+    (
+      remote: clip.remote!,
+      parentPath: g.parentPath,
+      names: [for (final f in g.files) f.name],
+    ),
+];
+
+/// What a drop of [files] sends, by folder.
+List<TransferSource> dragSources(PaneDragData files) => [
+  for (final g in files.folders)
+    (
+      remote: files.remote,
+      parentPath: g.parentPath,
+      names: [for (final f in g.files) f.name],
+    ),
+];
 
 /// The shared conflict-aware transfer core behind both paste and drag-drop:
 /// moves [names] (leaf names sharing [srcParentPath] on [srcRemote]) into

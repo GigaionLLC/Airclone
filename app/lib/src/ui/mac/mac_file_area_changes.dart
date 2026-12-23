@@ -133,8 +133,8 @@ extension _Changing on _MacFileAreaState {
 
   // ---- Dragging ----
 
-  /// The selected items of the folder of the one that was pressed. What is
-  /// selected in other folders stays: it is not sent from a folder it is not in.
+  /// The selected items, each from the folder it is in. That of the one that was
+  /// pressed comes first.
   PaneDragData? _startDrag() {
     final press = _press;
     _press = null;
@@ -144,11 +144,11 @@ extension _Changing on _MacFileAreaState {
     if (at == null || s.remote == null) return null;
     final row = _rows[at];
     if (!_isSelected(s, row)) return null;
-    return PaneDragData(s.remote!, row.parentPath, [
-      for (final r in _rows)
-        if (r.isEntry && r.parentPath == row.parentPath && _isSelected(s, r))
-          r.file,
-    ]);
+    return dragOf(
+      s.remote!,
+      row,
+      _rows.where((r) => r.isEntry && _isSelected(s, r)),
+    );
   }
 
   void _dragOver(KitDropTarget? target, Offset? at) {
@@ -230,12 +230,10 @@ extension _Changing on _MacFileAreaState {
     _node.requestFocus();
     final ctrl = _ctrl;
     final tab = _place.$1;
-    final ran = await transferNamesIntoFolder(
+    final ran = await transferSourcesInto(
       w.context,
       w.ref,
-      srcRemote: files.remote,
-      srcParentPath: files.parentPath,
-      names: [for (final f in files.files) f.name],
+      sources: dragSources(files),
       destRemote: target.remote,
       destPath: target.path,
       type: target.moves ? JobType.move : JobType.copy,
@@ -263,7 +261,7 @@ class MacDragPicture extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => KitDragPicture(
-    count: data.files.length,
+    count: data.count,
     icon: MacFileIcon(file: data.files.first, size: 44),
     badge: MacStyle.of(context).accent,
     badgeText: Colors.white,

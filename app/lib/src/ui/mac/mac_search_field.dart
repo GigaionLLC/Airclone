@@ -88,14 +88,28 @@ class _MacSearchFieldState extends ConsumerState<MacSearchField> {
         macSearching(ref.read(paneProvider(widget.pane)))
             ? _ctrl.closeSearch()
             : _leave();
-      case LogicalKeyboardKey.enter ||
-          LogicalKeyboardKey.numpadEnter ||
-          LogicalKeyboardKey.arrowDown:
+      case LogicalKeyboardKey.enter || LogicalKeyboardKey.numpadEnter:
+        _enter();
+      case LogicalKeyboardKey.arrowDown:
         _leave(first: true);
       default:
         return KeyEventResult.ignored;
     }
     return KeyEventResult.handled;
+  }
+
+  /// Nothing of that name in this folder: the folders in it are next. The
+  /// keyboard stays, as what is found comes in while one types on.
+  void _enter() {
+    final s = ref.read(paneProvider(widget.pane));
+    final here = s.columns?.rowsIn(s.openFolder) ?? s.visibleEntries;
+    if (s.search.inSubfolders ||
+        s.filter.trim().isEmpty ||
+        s.openLoading ||
+        here.isNotEmpty) {
+      return _leave(first: true);
+    }
+    _ctrl.setSearchScope(SearchScope.subfolders);
   }
 
   Future<void> _pickScope(BuildContext context, Rect button) async {
@@ -229,7 +243,7 @@ class _MacSearchFieldState extends ConsumerState<MacSearchField> {
                           decoration: null,
                           onChanged: _ctrl.setFilter,
                           // Instead of the default, which drops the keyboard.
-                          onEditingComplete: () => _leave(first: true),
+                          onEditingComplete: _enter,
                           onTapOutside: _pressedOutside,
                         ),
                       ),
@@ -245,7 +259,8 @@ class _MacSearchFieldState extends ConsumerState<MacSearchField> {
                 glyph: Glyph.close,
                 label: 'Clear the search',
                 size: small,
-                onPressed: () => _ctrl.setFilter(''),
+                // The folder comes back, also after a search in its folders.
+                onPressed: _ctrl.closeSearch,
               ),
             ),
           if (!round) const SizedBox(width: 6),

@@ -451,8 +451,16 @@ class _AircloneAppState extends ConsumerState<AircloneApp> {
         // Interface size (issue #32): the binding already lays the window out
         // at this scale; MediaQuery has to agree, because MediaQuery.fromView
         // reads the raw window. 1.0 everywhere the scaled binding is not in use.
+        final media = scaleMediaQuery(MediaQuery.of(context), interfaceScale);
+        final letters = form == DeviceForm.tv
+            ? layoutSpec(layout).tvText
+            : null;
         final scaled = MediaQuery(
-          data: scaleMediaQuery(MediaQuery.of(context), interfaceScale),
+          data: letters == null
+              ? media
+              : media.copyWith(
+                  textScaler: TvTextScaler(media.textScaler, letters),
+                ),
           child: WindowButtons(routes: _routes, child: app),
         );
         return androidIsTelevision ? TvShell(child: scaled) : scaled;

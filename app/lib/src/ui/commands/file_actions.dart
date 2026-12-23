@@ -172,11 +172,9 @@ Future<bool> transferGroups(
   knownNames: knownNames,
 );
 
-/// Stage [groups] on the clipboard for a later paste. The clipboard holds ONE
-/// source folder (its names are joined to one parent on paste), so a
-/// selection spanning folders stages the group the user clicked in and says
-/// what was left out — rather than silently pairing the other names with the
-/// wrong parent.
+/// Stage [groups] on the clipboard for a later paste, each with the folder it is
+/// in. What is inside a folder that is staged too goes along with that one, and
+/// not a second time by itself.
 void stageGroups(
   BuildContext context,
   WidgetRef ref,
@@ -185,31 +183,19 @@ void stageGroups(
   EntryLoc? clicked, {
   required bool cut,
 }) {
-  if (groups.isEmpty) return;
-  final g = clicked == null
-      ? groups.first
-      : groups.firstWhere(
-          (g) => g.parentPath == clicked.parentPath,
-          orElse: () => groups.first,
-        );
+  final own = outermostGroups(groups);
+  if (own.isEmpty) return;
+  final first = clicked == null ? own.first : clickedGroup(own, clicked);
   final clip = ref.read(clipboardControllerProvider.notifier);
-  cut
-      ? clip.cut(remote, g.parentPath, g.files)
-      : clip.copy(remote, g.parentPath, g.files);
-  if (groups.length > 1) {
-    final left =
-        groups.fold<int>(0, (n, x) => n + x.files.length) - g.files.length;
-    final where = g.parentPath.isEmpty ? remote.name : g.parentPath;
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      SnackBar(
-        content: Text(
-          '${cut ? 'Cut' : 'Copied'} ${g.files.length} from $where — the '
-          'clipboard holds one folder at a time, so $left selected elsewhere '
-          'were left out.',
-        ),
-      ),
-    );
-  }
+  (cut ? clip.cut : clip.copy)(
+    remote,
+    first.parentPath,
+    first.files,
+    more: [
+      for (final g in own)
+        if (!identical(g, first)) (parentPath: g.parentPath, files: g.files),
+    ],
+  );
 }
 
 /// Delete every entry in [groups], each from its own folder, then re-list the
@@ -555,12 +541,10 @@ Future<void> pasteInto(
   final moves = move || clip.isCut;
   final ctrl = w.ref.read(paneProvider(index).notifier);
   final tab = ctrl.currentTab;
-  final ran = await transferNamesIntoFolder(
+  final ran = await transferSourcesInto(
     w.context,
     w.ref,
-    srcRemote: clip.remote!,
-    srcParentPath: clip.parentPath,
-    names: clip.files.map((f) => f.name).toList(),
+    sources: clipboardSources(clip),
     destRemote: dstRemote,
     destPath: dstPath,
     type: moves ? JobType.move : JobType.copy,
@@ -571,7 +555,9 @@ Future<void> pasteInto(
   if (moves) {
     w.ref.read(clipboardControllerProvider.notifier).clear();
     // A cut from this pane's remote emptied its source folder too.
-    if (clip.remote == state.remote) touched.add(clip.parentPath);
+    if (clip.remote == state.remote) {
+      touched.addAll(clip.folders.map((g) => g.parentPath));
+    }
   }
   await ctrl.reloadFolders(touched, tab: tab);
 }
@@ -698,24 +684,27 @@ Future<void> dropOnto(
   final sameRemote = data.remote == dstRemote;
   // No-op: dropping items back into the folder they already live in
   // (e.g. releasing a drag over the current pane) — avoids a copy-to-self.
-  if (sameRemote && data.parentPath == dstPath) return;
-  final names = <String>[];
-  for (final f in data.files) {
-    final srcPath = joinPath(data.parentPath, f.name);
-    // No-op: dropping a folder onto itself or into its own subtree.
-    if (sameRemote && (dstPath == srcPath || dstPath.startsWith('$srcPath/'))) {
-      continue;
+  final sources = <TransferSource>[];
+  for (final g in data.folders) {
+    if (sameRemote && g.parentPath == dstPath) continue;
+    final names = <String>[];
+    for (final f in g.files) {
+      final srcPath = joinPath(g.parentPath, f.name);
+      // No-op: dropping a folder onto itself or into its own subtree.
+      if (sameRemote &&
+          (dstPath == srcPath || dstPath.startsWith('$srcPath/'))) {
+        continue;
+      }
+      names.add(f.name);
     }
-    names.add(f.name);
+    sources.add((remote: data.remote, parentPath: g.parentPath, names: names));
   }
   // Same conflict-aware core as paste: prompt Skip/Replace/Keep-both on any
   // name that already exists at the target.
-  await transferNamesIntoFolder(
+  await transferSourcesInto(
     context,
     ref,
-    srcRemote: data.remote,
-    srcParentPath: data.parentPath,
-    names: names,
+    sources: sources,
     destRemote: dstRemote,
     destPath: dstPath,
     type: JobType.copy,

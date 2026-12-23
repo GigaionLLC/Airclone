@@ -46,13 +46,15 @@ Future<void> dropOnPlace(
       );
   // Said first, because a small file can be there before this returns.
   changesComing?.call(ref, to.remote, to.path);
-  if (moves) changesComing?.call(ref, files.remote, files.parentPath);
-  await transferNamesIntoFolder(
+  if (moves) {
+    for (final g in files.folders) {
+      changesComing?.call(ref, files.remote, g.parentPath);
+    }
+  }
+  await transferSourcesInto(
     context,
     ref,
-    srcRemote: files.remote,
-    srcParentPath: files.parentPath,
-    names: [for (final f in files.files) f.name],
+    sources: dragSources(files),
     destRemote: to.remote,
     destPath: to.path,
     type: moves ? JobType.move : JobType.copy,

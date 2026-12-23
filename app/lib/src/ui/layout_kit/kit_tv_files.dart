@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:airclone_rc/airclone_rc.dart' show RcloneFile;
-import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter/services.dart';
@@ -11,7 +10,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
 import '../../state/clipboard_controller.dart';
-import '../../state/explorer_view.dart';
+import '../../state/explorer_view.dart'
+    show ExplorerFileAsk, explorerFileAskProvider;
 import '../../state/hidden_files.dart' show emptyFolderText;
 import '../../state/layout_options.dart';
 import '../../state/pane_layout.dart';
@@ -24,21 +24,17 @@ import '../commands/file_actions.dart';
 import '../commands/side_panes.dart';
 import '../commands/window_scope.dart';
 import '../format.dart';
-import '../layout_kit/folder_failed.dart' show folderFailureReason;
-import '../layout_kit/service_name.dart';
+import 'folder_failed.dart' show folderFailureReason;
+import 'service_name.dart';
 import '../listing_notices.dart';
 import '../pane_search_box.dart';
 import '../theme/tokens.dart';
 import '../touch.dart' show textEditingHasFocus;
-import 'explorer_file_area.dart' show ExplorerFileArea;
-import 'explorer_file_area_details.dart' show explorerDate;
-import 'explorer_icons.dart';
-import 'explorer_item_art.dart';
-import 'explorer_style.dart';
-import 'explorer_tv_commands.dart';
-import 'explorer_tv_home.dart' show ExplorerTvHint;
-import 'explorer_tv_menu.dart';
-import 'explorer_tv_parts.dart';
+import 'kit_tv_look.dart';
+import 'kit_tv_home.dart' show KitTvHint;
+import 'kit_tv_menus.dart';
+import 'kit_tv_parts.dart';
+import 'kit_tv_views.dart';
 
 /// A row, whether of the folder or of a search in its subfolders.
 typedef _Row = ({String id, RcloneFile file, SearchHit? hit});
@@ -49,15 +45,15 @@ typedef _Row = ({String id, RcloneFile file, SearchHit? hit});
 /// mouse and a keyboard, and what has the focus is not selected: OK opens it.
 /// Only after "Select" in its menu does OK add to and take from the selection,
 /// until Back ends that.
-class ExplorerTvFiles extends ConsumerStatefulWidget {
-  const ExplorerTvFiles({super.key, required this.pane});
+class KitTvFiles extends ConsumerStatefulWidget {
+  const KitTvFiles({super.key, required this.pane});
   final int pane;
 
   @override
-  ConsumerState<ExplorerTvFiles> createState() => _ExplorerTvFilesState();
+  ConsumerState<KitTvFiles> createState() => _KitTvFilesState();
 }
 
-class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
+class _KitTvFilesState extends ConsumerState<KitTvFiles> {
   final _nodes = <String, FocusNode>{};
   final _message = FocusNode(debugLabel: 'tv message');
   final _scroll = ScrollController();
@@ -79,6 +75,8 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
   bool _going = false;
   String? _focused;
 
+  /// A folder that opens faster than this says nothing about loading.
+  static const _quietFor = Duration(milliseconds: 300);
   Timer? _quiet;
   bool _slow = false;
 
@@ -90,7 +88,8 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
   int get _pane => widget.pane;
   BrowserState get _state => ref.read(paneProvider(_pane));
   BrowserController get _ctrl => ref.read(paneProvider(_pane).notifier);
-  ExplorerViews get _views => ref.read(explorerViewProvider.notifier);
+  KitTvStyle get _tv => KitTvTheme.read(context);
+  KitTvViews get _views => _tv.views;
 
   /// For what asks or transfers: this page goes away with its folder.
   WindowScope get _window => windowOf(context, ref);
@@ -122,20 +121,14 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
   /// kind and the gallery leaves files out; neither has a place here.
   void _fit() => scheduleMicrotask(() {
     if (!mounted) return;
-    _views.fit(_pane);
-    final view = _views.viewOf(_state);
-    if (view.isFlat || _state.remote == null) return;
-    _views.choose(
-      _pane,
-      view == ExplorerView.gallery ? ExplorerView.large : ExplorerView.details,
-    );
+    _views.fit(ref, _pane);
   });
 
   // ---- Following the pane ----
 
   void _changed(BrowserState? was, BrowserState now) {
     final to = _placeOf(now);
-    _views.follow(_pane, was, now, sameTab: _place.$1 == to.$1);
+    _views.follow(ref, _pane, was, now, sameTab: _place.$1 == to.$1);
     if (_place != to) {
       final from = _place;
       _place = to;
@@ -172,7 +165,7 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
       _quiet = null;
       _slow = false;
     } else if (!_slow) {
-      _quiet ??= Timer(ExplorerFileArea.quiet, () {
+      _quiet ??= Timer(_quietFor, () {
         if (mounted) setState(() => _slow = true);
       });
     }
@@ -184,14 +177,7 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
       if (s.search.inSubfolders)
         for (final h in s.search.hits) (id: h.absPath, file: h.entry, hit: h)
       else
-        for (final f in _dotLast(
-          explorerOrder(
-            s.visibleEntries,
-            key: s.sortKey,
-            ascending: s.ascending,
-            byType: _views.byTypeIn(s),
-          ),
-        ))
+        for (final f in _dotLast(_views.order(ref, s)))
           (id: f.name, file: f, hit: null),
     ];
     final at = <String, int>{};
@@ -258,7 +244,7 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
 
   void _check(bool lost) {
     final scope = FocusScope.of(context, createDependency: false);
-    final here = scope.hasFocus || ExplorerTvFresh.of(context);
+    final here = scope.hasFocus || KitTvFresh.of(context);
     if (_going || !lost && !(_landing && here)) return;
     if (textEditingHasFocus()) return;
     if (_rows.isNotEmpty) {
@@ -282,7 +268,7 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
       if (node.hasPrimaryFocus) {
         _want = null;
         // The rows around it changed, and it did not have to move for that.
-        return explorerTvReveal(node.context!);
+        return kitTvReveal(node.context!);
       }
       // Until it has the focus, which is after this frame, it stays wanted.
       _want = _rows[i].id;
@@ -372,11 +358,12 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
     );
   }
 
-  void _menu(_Row? r) => showExplorerTvItemMenu(
+  void _menu(_Row? r) => showKitTvItemMenu(
     context,
     ref,
     pane: _pane,
     clicked: r == null ? null : _locOf(r),
+    onOpen: r == null ? null : () => _play(r),
     onDetails: () => _details(r),
     onSelect: r == null || r.hit != null
         ? null
@@ -396,10 +383,11 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
     ref.read(sidePanesProvider.notifier).show(SidePane.details, true);
   }
 
-  void _folderMenu() => showExplorerTvMenu(
+  void _folderMenu() => showKitTvFolderMenu(
     context,
+    ref,
     title: _nameOf(_state),
-    rows: explorerTvFolderRows(context, ref, onSearch: _search),
+    onSearch: _search,
   );
 
   void _search() => _ctrl.openSearchBox();
@@ -440,14 +428,13 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
         });
       }
     });
-    ref.watch(explorerViewProvider);
+    _views.watch(ref);
     final s = ref.watch(paneProvider(_pane));
     if (s.remote == null) return const SizedBox.expand();
     _readRows(s);
-    final style = ExplorerStyle.of(context);
     final searching =
         s.search.open || s.filter.isNotEmpty || s.search.inSubfolders;
-    return ExplorerTvKeeper(
+    return KitTvKeeper(
       onCheck: _check,
       child: Focus(
         canRequestFocus: false,
@@ -467,7 +454,10 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
               if (searching) SearchStrip(index: _pane, state: s),
               if (!s.search.inSubfolders) ...[
                 if (s.hiddenUndecryptable > 0 && s.visibleEntries.isNotEmpty)
-                  hiddenNamesBanner(style.c, s.hiddenUndecryptable),
+                  hiddenNamesBanner(
+                    AircloneTheme.of(context),
+                    s.hiddenUndecryptable,
+                  ),
                 if (s.isStale) staleListingBar(context, ref, _pane, s),
               ],
               Expanded(child: _rows.isEmpty ? _nothing(s) : _list(s)),
@@ -476,7 +466,7 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
                   query: s.filter,
                   onTap: () => _ctrl.setSearchScope(SearchScope.subfolders),
                 ),
-              ExplorerTvHint(
+              KitTvHint(
                 text: _selecting
                     ? 'OK selects. Hold OK or press Menu for what to do.'
                     : null,
@@ -489,19 +479,20 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
   }
 
   Widget _header(BrowserState s) {
+    final words = _tv.words;
     if (_selecting) {
-      return ExplorerTvHeader(
+      return KitTvHeader(
         title: '${s.selectionCount} selected',
         detail: _nameOf(s),
         buttons: [
-          ExplorerTvButton(
-            icon: FluentIcons.more_horizontal_24_regular,
-            label: 'Actions',
+          KitTvButton(
+            icon: KitTvIcon.more,
+            label: words.actions,
             onPressed: () => _menu(null),
           ),
-          ExplorerTvButton(
-            icon: FluentIcons.dismiss_24_regular,
-            label: 'Clear',
+          KitTvButton(
+            icon: KitTvIcon.clear,
+            label: words.clear,
             onPressed: _ctrl.clearSelection,
           ),
         ],
@@ -518,22 +509,22 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
       if (leftOut > 0) '$leftOut hidden',
     ].join('  \u2022  ');
     final count = tabs.tabs.length;
-    return ExplorerTvHeader(
+    return KitTvHeader(
       title: _nameOf(s),
       detail: count < 2
           ? path
           : 'Tab ${tabs.current + 1} of $count  \u2022  $path',
       buttons: [
         if (split)
-          ExplorerTvButton(
-            icon: FluentIcons.arrow_swap_24_regular,
-            label: 'Other side',
+          KitTvButton(
+            icon: KitTvIcon.otherSide,
+            label: words.otherSide,
             onPressed: () =>
                 ref.read(activePaneProvider.notifier).state = 1 - _pane,
           ),
-        ExplorerTvButton(
-          icon: FluentIcons.search_24_regular,
-          label: 'Search',
+        KitTvButton(
+          icon: KitTvIcon.search,
+          label: words.search,
           onPressed: _search,
         ),
         // Not first, which is where Up from the files leads, and not in the
@@ -541,14 +532,14 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
         // menu has it everywhere.
         if (clip.isNotEmpty &&
             (clip.remote?.fs != s.remote!.fs || clip.parentPath != s.path))
-          ExplorerTvButton(
-            icon: FluentIcons.clipboard_paste_24_regular,
-            label: 'Paste',
+          KitTvButton(
+            icon: KitTvIcon.paste,
+            label: words.paste,
             onPressed: () => AppCommands.paste.call(CommandScope(context, ref)),
           ),
-        ExplorerTvButton(
-          icon: FluentIcons.more_horizontal_24_regular,
-          label: 'More',
+        KitTvButton(
+          icon: KitTvIcon.more,
+          label: words.more,
           onPressed: _folderMenu,
         ),
       ],
@@ -558,7 +549,7 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
   /// Where the first row would be, so the ring stays in place while a folder
   /// opens.
   Widget _nothing(BrowserState s) {
-    final style = ExplorerStyle.of(context);
+    final style = KitTvLook.of(context);
     final results = s.search.inSubfolders;
     if (!results && s.error != null && !s.isStale && !s.loading) {
       return _failed(style, s, s.error!);
@@ -585,17 +576,17 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
         Padding(
           padding: const EdgeInsets.all(3),
           child: SizedBox(
-            height: explorerTvHeight(context, 56),
-            child: ExplorerTvItem(
+            height: kitTvHeight(context, 56),
+            child: KitTvItem(
               label: wait ? 'Loading' : text,
               focusNode: _message,
               onOpen: wait || !empty ? () {} : _folderMenu,
               onMenu: _folderMenu,
-              child: Text(
+              builder: (style) => Text(
                 text,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: ExplorerTvText.of(style, 16, muted: true),
+                style: style.font(style.body, muted: true),
               ),
             ),
           ),
@@ -603,32 +594,32 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
         if (hidden)
           Expanded(
             child: SingleChildScrollView(
-              child: hiddenNamesMessage(style.c, s.hiddenUndecryptable),
+              child: hiddenNamesMessage(
+                AircloneTheme.of(context),
+                s.hiddenUndecryptable,
+              ),
             ),
           ),
       ],
     );
   }
 
-  /// Why the folder cannot be shown. [ExplorerFolderFailed] says the same in
+  /// Why the folder cannot be shown. [KitFolderFailed] says the same in
   /// letters for a desk, with a button in the very color of the ring.
-  Widget _failed(ExplorerStyle style, BrowserState s, String error) {
+  Widget _failed(KitTvLook style, BrowserState s, String error) {
+    final words = _tv.words;
     final remote = s.remote!;
     final usesSignIn = ref.watch(remoteUsesSignInProvider(remote.type));
     return Center(
       child: SingleChildScrollView(
         child: Column(
           children: [
-            Icon(
-              FluentIcons.cloud_dismiss_48_regular,
-              size: 48,
-              color: style.c.textMuted,
-            ),
+            _tv.icon(KitTvIcon.failedFolder, size: 48, color: style.muted),
             const SizedBox(height: Space.x3),
             Text(
               'Cannot show ${_nameOf(s)}',
               textAlign: TextAlign.center,
-              style: ExplorerTvText.of(style, 18, strong: true),
+              style: style.font(style.menuTitle, strong: true),
             ),
             const SizedBox(height: Space.x2),
             Text(
@@ -640,22 +631,22 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
                 usesSignIn: usesSignIn,
               ),
               textAlign: TextAlign.center,
-              style: ExplorerTvText.of(style, 16, muted: true),
+              style: style.font(style.body, muted: true),
             ),
             const SizedBox(height: Space.x4),
             Wrap(
               alignment: WrapAlignment.center,
               children: [
-                ExplorerTvButton(
-                  icon: FluentIcons.arrow_clockwise_24_regular,
-                  label: 'Try again',
+                KitTvButton(
+                  icon: KitTvIcon.tryAgain,
+                  label: words.tryAgain,
                   focusNode: _message,
                   onPressed: _ctrl.refresh,
                 ),
                 if (usesSignIn && looksLikeExpiredSignIn(error))
-                  ExplorerTvButton(
-                    icon: FluentIcons.person_key_20_regular,
-                    label: 'Sign in again',
+                  KitTvButton(
+                    icon: KitTvIcon.signIn,
+                    label: words.signInAgain,
                     onPressed: () => _signIn(remote),
                   ),
               ],
@@ -676,18 +667,21 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
   }
 
   Widget _list(BrowserState s) {
-    final pictures =
-        explorerTvPictures(_views.viewOf(s)) && !s.search.inSubfolders;
+    final pictures = _views.pictures(ref, s) && !s.search.inSubfolders;
     return LayoutBuilder(
       builder: (context, box) {
         _columns = pictures ? max(2, box.maxWidth ~/ 146) : 1;
         _extent = pictures
-            ? explorerTvHeight(context, 150, lines: 2)
-            : explorerTvHeight(
+            ? kitTvHeight(context, 150, lines: 2)
+            : kitTvHeight(
                 context,
                 s.search.inSubfolders ? 66 : 58,
                 lines: s.search.inSubfolders ? 2 : 1,
               );
+        final room = box.maxHeight - Space.x1;
+        if (KitTvLook.of(context).fitsTiles && room > 0) {
+          _extent = min(_extent, room);
+        }
         return GridView.builder(
           controller: _scroll,
           padding: const EdgeInsets.only(bottom: Space.x1),
@@ -705,41 +699,38 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
   }
 
   Widget _item(BrowserState s, _Row r, {required bool pictures}) {
-    final style = ExplorerStyle.of(context);
     final f = r.file;
     final title = shownName(f, ref.watch(layoutOptionsProvider));
     final hidden = s.isHidden(r.hit?.parentPath ?? s.path, f);
     Widget pale(Widget art) => hidden ? Opacity(opacity: .5, child: art) : art;
     final picked = r.hit == null && s.isSelected(f.name) && !_looking;
     final size = f.isDir || f.size < 0 ? '' : humanSize(f.size);
-    final date = explorerDate(context, f.modTime);
-    final muted = ExplorerTvText.of(style, ExplorerTvText.small, muted: true);
-    final check = Icon(
-      picked
-          ? FluentIcons.checkbox_checked_24_filled
-          : FluentIcons.checkbox_unchecked_24_regular,
+    final date = _tv.date(context, f.modTime);
+    Widget check(KitTvLook style) => _tv.icon(
+      picked ? KitTvIcon.ticked : KitTvIcon.unticked,
       size: 24,
-      color: picked ? style.c.primary : style.c.textMuted,
+      color: picked ? style.accent : style.muted,
     );
-    final name = Text(
+    Widget name(KitTvLook style) => Text(
       title,
       maxLines: pictures ? 2 : 1,
       overflow: TextOverflow.ellipsis,
       textAlign: pictures ? TextAlign.center : TextAlign.start,
-      style: ExplorerTvText.of(
-        style,
-        pictures ? 15 : ExplorerTvText.name,
-      ).copyWith(height: 1.25),
+      style: style
+          .font(pictures ? style.pictureName : style.name)
+          .copyWith(height: 1.25),
     );
     return Padding(
       key: ValueKey(r.id),
       padding: const EdgeInsets.all(3),
-      child: ExplorerTvItem(
+      child: KitTvItem(
         label: [
           title,
           if (f.isDir) 'folder' else ?(size.isEmpty ? null : size),
         ].join(', '),
         focusNode: _node(r.id),
+        subject: (_place, r.id, f.isDir),
+        quiet: pictures,
         selected: picked,
         onOpen: () => _open(r),
         onMenu: () => _menu(r),
@@ -753,7 +744,7 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
         padding: pictures
             ? const EdgeInsets.all(Space.x2)
             : const EdgeInsets.symmetric(horizontal: Space.x3),
-        child: pictures
+        builder: (style) => pictures
             ? Column(
                 children: [
                   Expanded(
@@ -768,25 +759,31 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
                           ),
                         ),
                         if (_selecting)
-                          Align(alignment: Alignment.topLeft, child: check),
+                          Align(
+                            alignment: Alignment.topLeft,
+                            child: check(style),
+                          ),
                       ],
                     ),
                   ),
                   const SizedBox(height: Space.x1),
-                  name,
+                  name(style),
                 ],
               )
             : Row(
                 children: [
-                  if (_selecting) ...[check, const SizedBox(width: Space.x3)],
-                  pale(ExplorerFileIcon(file: f, size: 32)),
+                  if (_selecting) ...[
+                    check(style),
+                    const SizedBox(width: Space.x3),
+                  ],
+                  pale(_tv.fileIcon(f, 32)),
                   const SizedBox(width: Space.x3),
                   Expanded(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        name,
+                        name(style),
                         if (r.hit case final hit?)
                           Text(
                             hit.relParent.isEmpty
@@ -794,7 +791,7 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
                                 : hit.relParent,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: muted,
+                            style: style.font(style.small, muted: true),
                           ),
                       ],
                     ),
@@ -804,7 +801,11 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
                     if (date.isNotEmpty && r.hit == null)
                       Padding(
                         padding: const EdgeInsets.only(left: Space.x4),
-                        child: Text(date, maxLines: 1, style: muted),
+                        child: Text(
+                          date,
+                          maxLines: 1,
+                          style: style.font(style.small, muted: true),
+                        ),
                       ),
                     SizedBox(
                       width: 84,
@@ -812,7 +813,7 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
                         size,
                         maxLines: 1,
                         textAlign: TextAlign.right,
-                        style: muted,
+                        style: style.font(style.small, muted: true),
                       ),
                     ),
                   ],
@@ -825,12 +826,6 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
   /// The thumbnail where there can be one, or else the icon.
   Widget _art(BrowserState s, RcloneFile f, double side) {
     final size = side.floorToDouble();
-    return ExplorerItemArt(
-      state: s,
-      file: f,
-      size: size,
-      largestIcon: 72,
-      cloudMark: false,
-    );
+    return _tv.picture(s, f, size);
   }
 }

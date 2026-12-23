@@ -26,6 +26,12 @@ void main() {
         ),
         const RcloneFile(name: 'sub', path: 'Work/Q1/sub', isDir: true),
       ],
+      more: const [
+        (
+          parentPath: 'Work',
+          files: [RcloneFile(name: 'a.txt', path: 'Work/a.txt', isDir: false)],
+        ),
+      ],
     );
 
     // Simulate the native drag round-trip through JSON (as localData would be).
@@ -44,6 +50,9 @@ void main() {
     expect(restored.files[0].modTime, DateTime.utc(2026, 1, 2, 3, 4, 5));
     expect(restored.files[1].name, 'sub');
     expect(restored.files[1].isDir, true);
+    expect(restored.count, 3);
+    expect(restored.more.single.parentPath, 'Work');
+    expect(restored.more.single.files.single.name, 'a.txt');
   });
 
   test('PaneDragData round-trips a local remote (OS drag-out source)', () {

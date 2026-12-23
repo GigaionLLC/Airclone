@@ -4,8 +4,9 @@ library;
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
-import '../pane_drag.dart' show joinPath;
+import '../pane_drag.dart';
 
 /// Where a clicked entry lives: the folder it was LISTED FROM. In the flat
 /// views that is the pane's folder; in the tree it is the row's own parent —
@@ -76,6 +77,49 @@ class EntryGroup {
   final String parentPath;
   final List<RcloneFile> files;
   List<String> get names => [for (final f in files) f.name];
+}
+
+/// [groups] without what is inside a folder that is among them too: it goes
+/// along with that one, and not a second time by itself.
+List<EntryGroup> outermostGroups(List<EntryGroup> groups) {
+  final folders = {
+    for (final g in groups)
+      for (final f in g.files)
+        if (f.isDir) joinPath(g.parentPath, f.name),
+  };
+  bool goesAlong(String folder) {
+    for (var at = folder; at.isNotEmpty; at = parentOf(at)) {
+      if (folders.contains(at)) return true;
+    }
+    return false;
+  }
+
+  return [
+    for (final g in groups)
+      if (!goesAlong(g.parentPath)) g,
+  ];
+}
+
+/// What a drag of the rows [picked] on [remote] carries, each from the folder it
+/// is in. That of [pressed], where the drag began, comes first.
+PaneDragData dragOf(Remote remote, TreeRow pressed, Iterable<TreeRow> picked) {
+  final groups = outermostGroups([
+    for (final MapEntry(:key, :value) in groupByParent(picked).entries)
+      EntryGroup(key, value),
+  ]);
+  final first = groups.firstWhere(
+    (g) => g.parentPath == pressed.parentPath,
+    orElse: () => groups.first,
+  );
+  return PaneDragData(
+    remote,
+    first.parentPath,
+    first.files,
+    more: [
+      for (final g in groups)
+        if (!identical(g, first)) (parentPath: g.parentPath, files: g.files),
+    ],
+  );
 }
 
 /// The pane's selection as one group per source folder. Flat views yield one

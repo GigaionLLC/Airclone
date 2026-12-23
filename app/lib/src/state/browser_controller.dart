@@ -10,6 +10,7 @@ import '../ui/column_header.dart' show SortKey, compareRcloneFiles;
 import '../ui/file_icon.dart' show isGalleryMedia;
 import '../ui/pane_drag.dart' show joinPath;
 import '../ui/touch.dart' show isTouchPrimary;
+import 'android_native.dart' show androidIsTelevision;
 import 'arranged_layout.dart';
 import 'column_lister.dart';
 import 'column_view.dart';
@@ -977,7 +978,8 @@ class BrowserController extends Notifier<BrowserState> {
     return switch (_foldsIn(
       scope ?? viewScopeOf(ref.read(arrangedLayoutProvider)),
     )) {
-      true => isTouchPrimary ? ViewMode.list : ViewMode.tree,
+      true =>
+        isTouchPrimary || androidIsTelevision ? ViewMode.list : ViewMode.tree,
       false => ViewMode.list,
       null => mode,
     };

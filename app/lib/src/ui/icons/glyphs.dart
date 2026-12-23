@@ -922,6 +922,9 @@ enum Glyph {
     _ring,
     Line([7.75, 12.25, 10.75, 15.25, 16.25, 9.75]),
   ]),
+
+  /// The other half of [successFilled]: a circle to tick.
+  unticked([_ring]),
   successFilled(
     [Ring(12, 12, 8.75, fill: true)],
     holes: [

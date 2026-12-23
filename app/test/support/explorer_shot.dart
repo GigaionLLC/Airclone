@@ -28,7 +28,12 @@ Future<void> loadExplorerFonts() async {
   final text = File(r'C:\Windows\Fonts\segoeui.ttf');
   if (text.existsSync()) {
     final bytes = ByteData.sublistView(text.readAsBytesSync());
-    for (final family in ['Segoe UI', 'Segoe UI Variable Text']) {
+    for (final family in [
+      'Segoe UI',
+      'Segoe UI Variable Text',
+      'SF Pro Text',
+      'Adwaita Sans',
+    ]) {
       await (FontLoader(family)..addFont(Future.value(bytes))).load();
     }
   }

@@ -322,7 +322,9 @@ void main() {
       );
       expect(
         arrangementOf(AppLayout.mac, form),
-        desktop && kMacLayoutInBuild ? AppLayout.mac : AppLayout.airclone,
+        (desktop || form == DeviceForm.tv) && kMacLayoutInBuild
+            ? AppLayout.mac
+            : AppLayout.airclone,
       );
     }
   });
