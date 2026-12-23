@@ -1,30 +1,28 @@
+import 'dart:async';
+
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../state/browser_controller.dart';
-import '../../state/explorer_view.dart' show ExplorerFileAsk, askExplorerFiles;
-import '../../state/local_locations.dart' show LocalKind;
 import '../../state/shell_layout.dart';
 import '../commands/app_commands.dart';
-import '../layout_kit/places.dart';
 import '../title_bar_row.dart';
 import 'linux_button.dart';
 import 'linux_fit.dart';
-import 'linux_header.dart' show LinuxDrag, linuxPlaces;
+import 'linux_header.dart' show LinuxDrag;
 import 'linux_icons.dart';
 import 'linux_jobs_row.dart';
 import 'linux_menus.dart';
-import 'linux_sidebar_row.dart';
+import 'linux_sidebar_places.dart';
 import 'linux_style.dart';
 
 /// The places on the left, over the whole height of the window: a strip on top
 /// with the main menu, three groups of places, and the running jobs at the
-/// bottom.
+/// bottom. Only the places scroll.
 ///
 /// `LinuxShell` looks for this widget to know that the keyboard is on a place,
 /// and then keeps the keys that are for files away from them.
-///
-/// Stand-in: no drops, no unmounting, no recent folders.
 class LinuxSidebar extends ConsumerWidget {
   const LinuxSidebar({super.key, required this.width, this.onOpened});
 
@@ -37,43 +35,6 @@ class LinuxSidebar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = LinuxStyle.of(context);
-    final here = ref.watch(
-      paneProvider(ref.watch(activePaneProvider)).select(
-        (p) => p.remote == null ? null : placeKey(p.remote!, p.openFolder),
-      ),
-    );
-    final drives = ref.watch(drivePlacesProvider);
-    bool isHome(KitPlace p) => p.localKind == LocalKind.home;
-    final groups = <List<KitPlace?>>[
-      // Null is the page with all of them.
-      [...drives.where(isHome), null],
-      [
-        for (final p in ref.watch(pinnedPlacesProvider))
-          if (!isHome(p)) p,
-      ],
-      [
-        ...ref.watch(remotePlacesProvider).valueOrNull ?? const <KitPlace>[],
-        for (final p in drives)
-          if (!isHome(p)) p,
-      ],
-    ].where((g) => g.isNotEmpty).toList();
-    // The deepest place that holds the open folder.
-    KitPlace? open;
-    for (final p in groups.expand((g) => g).nonNulls) {
-      if (here == null || !placeIsWithin(here, p.address)) continue;
-      if (p.address.length > (open?.address.length ?? 0)) open = p;
-    }
-
-    void go(KitPlace? place) {
-      openPlace(ref, place);
-      onOpened?.call();
-      askExplorerFiles(
-        ref,
-        ref.read(activePaneProvider),
-        ExplorerFileAsk.focus,
-      );
-    }
-
     return SizedBox(
       width: width,
       child: Stack(
@@ -85,47 +46,7 @@ class LinuxSidebar extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const _Strip(),
-                  Expanded(
-                    child: ListView(
-                      primary: false,
-                      padding: const EdgeInsets.only(
-                        top: LinuxSizes.sidebarTop,
-                        bottom: LinuxSizes.sidebarInset,
-                      ),
-                      children: [
-                        for (final (i, group) in groups.indexed) ...[
-                          if (i > 0) const LinuxSidebarLine(),
-                          for (final p in group)
-                            LinuxSidebarRow(
-                              glyph: p == null
-                                  ? Glyph.network
-                                  : linuxPlaceGlyph(p),
-                              label: p == null
-                                  ? linuxPlaces
-                                  : isHome(p)
-                                  ? 'Home'
-                                  : p.label,
-                              open: p == null
-                                  ? here == null
-                                  : identical(p, open),
-                              onTap: () => go(p),
-                              onMenu: p == null
-                                  ? null
-                                  : (at) => showLinuxMenu(
-                                      context,
-                                      LinuxMenu.place,
-                                      CommandScope(
-                                        context,
-                                        ref,
-                                        place: linuxPlace(p),
-                                      ),
-                                      at: at,
-                                    ),
-                            ),
-                        ],
-                      ],
-                    ),
-                  ),
+                  Expanded(child: LinuxSidebarPlaces(onOpened: onOpened)),
                   const LinuxJobsRow(),
                 ],
               ),
@@ -134,22 +55,11 @@ class LinuxSidebar extends ConsumerWidget {
           if (!LinuxScope.of(context).sidebarFloats)
             PositionedDirectional(
               end: 0,
-              top: 0,
+              // The menu button is not under it.
+              top: s.size.strip,
               bottom: 0,
               width: s.size.grip,
-              child: MouseRegion(
-                cursor: SystemMouseCursors.resizeLeftRight,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.translucent,
-                  onHorizontalDragUpdate: (d) {
-                    final rtl = Directionality.of(context) == TextDirection.rtl;
-                    ref
-                        .read(sidebarWidthProvider.notifier)
-                        .state = (width + (rtl ? -d.delta.dx : d.delta.dx))
-                        .clamp(LinuxFit.sidebarLeast, LinuxFit.sidebarMost);
-                  },
-                ),
-              ),
+              child: _Edge(width: width),
             ),
         ],
       ),
@@ -158,11 +68,29 @@ class LinuxSidebar extends ConsumerWidget {
 }
 
 /// (q), the name of the app, and the main menu. It moves the window.
-class _Strip extends ConsumerWidget {
+class _Strip extends ConsumerStatefulWidget {
   const _Strip();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_Strip> createState() => _StripState();
+}
+
+class _StripState extends ConsumerState<_Strip> {
+  bool _open = false;
+
+  Future<void> _menu(BuildContext button) async {
+    setState(() => _open = true);
+    await showLinuxMenu(
+      context,
+      LinuxMenu.main,
+      CommandScope(context, ref),
+      below: linuxPlaceOf(button),
+    );
+    if (mounted) setState(() => _open = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final s = LinuxStyle.of(context);
     return TitleBarRow(
       builder: (context, bar) => SizedBox(
@@ -193,12 +121,8 @@ class _Strip extends ConsumerWidget {
               builder: (context) => LinuxButton(
                 glyph: Glyph.menu,
                 label: 'Main menu',
-                onPressed: () => showLinuxMenu(
-                  context,
-                  LinuxMenu.main,
-                  CommandScope(context, ref),
-                  below: linuxPlaceOf(context),
-                ),
+                on: _open,
+                onPressed: () => unawaited(_menu(context)),
               ),
             ),
             const SizedBox(width: LinuxSizes.stripInset),
@@ -207,4 +131,80 @@ class _Strip extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// The edge that makes the side bar wider. Left and Right work on it too, and a
+/// double click makes it a fifth of the window again.
+class _Edge extends ConsumerStatefulWidget {
+  const _Edge({required this.width});
+  final double width;
+
+  @override
+  ConsumerState<_Edge> createState() => _EdgeState();
+}
+
+class _EdgeState extends ConsumerState<_Edge> {
+  static const _step = 10.0;
+  bool _keys = false;
+  double _from = 0;
+  double _width = 0;
+
+  double get _way => Directionality.of(context) == TextDirection.rtl ? -1 : 1;
+
+  void _set(double width) =>
+      ref.read(sidebarWidthProvider.notifier).state = width;
+
+  void _to(double width) =>
+      _set(width.clamp(LinuxFit.sidebarLeast, LinuxFit.sidebarMost).toDouble());
+
+  KeyEventResult _key(FocusNode _, KeyEvent e) {
+    if (e is KeyUpEvent) return KeyEventResult.ignored;
+    switch (e.logicalKey) {
+      case LogicalKeyboardKey.arrowLeft:
+        _to(widget.width - _step * _way);
+      case LogicalKeyboardKey.arrowRight:
+        _to(widget.width + _step * _way);
+      default:
+        return KeyEventResult.ignored;
+    }
+    return KeyEventResult.handled;
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: 'Width of the sidebar',
+    slider: true,
+    value: '${widget.width.round()}',
+    increasedValue: '${(widget.width + _step).round()}',
+    decreasedValue: '${(widget.width - _step).round()}',
+    onIncrease: () => _to(widget.width + _step),
+    onDecrease: () => _to(widget.width - _step),
+    child: Focus(
+      onFocusChange: (has) => setState(() => _keys = has),
+      onKeyEvent: _key,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.resizeLeftRight,
+        child: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          excludeFromSemantics: true,
+          // From where it was pressed, so that the edge stays at the pointer.
+          dragStartBehavior: DragStartBehavior.down,
+          onDoubleTap: () => _set(0),
+          onHorizontalDragStart: (d) {
+            _from = d.globalPosition.dx;
+            _width = widget.width;
+          },
+          onHorizontalDragUpdate: (d) =>
+              _to(_width + (d.globalPosition.dx - _from) * _way),
+          child: Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: Container(
+              width: LinuxSizes.frame,
+              color: _keys ? LinuxStyle.of(context).color.frame : null,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }
