@@ -4,10 +4,15 @@
 /// `build/explorer_shots/linux_whole_*.png`.
 library;
 
+import 'dart:async';
+import 'dart:io';
+import 'dart:ui' as ui;
+
 import 'package:airclone/src/rclone/models/job.dart';
 import 'package:airclone/src/state/jobs_controller.dart';
 import 'package:airclone/src/ui/linux/linux_jobs_row.dart';
 import 'package:airclone/src/ui/linux/linux_sidebar.dart';
+import 'package:airclone_rc/airclone_rc.dart' show ObjectRef;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -43,6 +48,63 @@ class _Jobs extends JobsController {
   final List<Job> start;
   @override
   List<Job> build() => start;
+}
+
+class _Real extends HttpOverrides {}
+
+/// Serves one drawing as every file.
+class _Photos extends LinuxFilesClient {
+  _Photos(this.server, List<int> png) {
+    folders = linuxSample().folders;
+    unawaited(
+      server.forEach((r) {
+        r.response
+          ..headers.contentType = ContentType('image', 'png')
+          ..add(png);
+        unawaited(r.response.close());
+      }),
+    );
+  }
+  final HttpServer server;
+
+  @override
+  ObjectRef objectRef(String fs, String remote) =>
+      ObjectRef('http://127.0.0.1:${server.port}/x.jpg', const {});
+
+  static Future<List<int>> draw() async {
+    final recorder = ui.PictureRecorder();
+    const size = Size(1200, 800);
+    Canvas(recorder)
+      ..drawRect(
+        Offset.zero & size,
+        Paint()
+          ..shader = ui.Gradient.linear(
+            Offset.zero,
+            const Offset(0, 600),
+            const [Color(0xFF6FA8D8), Color(0xFFF6D9A8)],
+          ),
+      )
+      ..drawCircle(
+        const Offset(850, 300),
+        70,
+        Paint()..color = const Color(0xFFFFF3D0),
+      )
+      ..drawPath(
+        Path()..addPolygon(const [
+          Offset(0, 800),
+          Offset(0, 560),
+          Offset(300, 420),
+          Offset(620, 640),
+          Offset(900, 470),
+          Offset(1200, 620),
+          Offset(1200, 800),
+        ], true),
+        Paint()..color = const Color(0xFF2F5D50),
+      );
+    final image = await recorder.endRecording().toImage(1200, 800);
+    final png = await image.toByteData(format: ui.ImageByteFormat.png);
+    return png!.buffer.asUint8List();
+  }
 }
 
 void main() {
@@ -122,7 +184,7 @@ void main() {
       await shot(t, 'properties');
       await away();
       await shell.press(_K.space);
-      await shot(t, 'preview');
+      await shot(t, 'preview_failed');
       await away();
       await shell.press(_K.f2);
       await shot(t, 'rename');
@@ -144,6 +206,50 @@ void main() {
       await t.pumpAndSettle();
       await shot(t, 'places');
     }, variant: shellPlatform);
+
+    testWidgets(
+      'a photo in the preview, ${b.name}',
+      (t) async {
+        final (server, png, http) = (await t.runAsync(
+          () async => (
+            await HttpServer.bind(InternetAddress.loopbackIPv4, 0),
+            await _Photos.draw(),
+            // The one of the test binding answers nothing.
+            HttpOverrides.runZoned(
+              HttpClient.new,
+              createHttpClient: (c) => _Real().createHttpClient(c),
+            ),
+          ),
+        ))!;
+        debugNetworkImageHttpClientProvider = () => http;
+        final shell = await pumpLinux(
+          t,
+          client: _Photos(server, png),
+          brightness: b,
+          textScale: 1,
+        );
+        await shell.pane(0).navigateTo('Projects');
+        await t.pumpAndSettle();
+        await shell.press(_K.digit2, ctrl: true);
+        await shell.click('Projects/Photo 1.jpg');
+        await t.sendKeyEvent(_K.space);
+        for (var i = 0; i < 12; i++) {
+          await t.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 100)),
+          );
+          await t.pump(const Duration(milliseconds: 300));
+        }
+        expect(find.text('Could not load image'), findsNothing);
+        await shot(t, 'preview');
+        debugNetworkImageHttpClientProvider = null;
+        // Its connection waits 15 seconds for another request.
+        http.close(force: true);
+        await t.pump(const Duration(seconds: 16));
+        await t.runAsync(() => server.close(force: true));
+      },
+      variant: shellPlatform,
+      skip: !_shots,
+    );
 
     testWidgets('split, details and jobs, ${b.name}', (t) async {
       final shell = await pump(
