@@ -775,7 +775,8 @@ void main() {
       [
         'Open',
         'Download',
-        'Compress',
+        // Not where the app may start no other program, as in Apple's store.
+        if (subprocessAllowedHere) 'Compress',
         'Copy as path',
         'Get public link',
         'Checksums',
