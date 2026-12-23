@@ -11,10 +11,17 @@ import 'theme/tokens.dart';
 Future<void> showEncryptRemoteDialog(
   BuildContext context, {
   String? baseRemoteName,
-}) => showDialog<void>(
-  context: context,
-  builder: (_) => _EncryptRemoteDialog(baseRemoteName: baseRemoteName),
-);
+}) {
+  // Here, because no provider may change while a widget is being built.
+  ProviderScope.containerOf(
+    context,
+    listen: false,
+  ).read(encryptRemoteControllerProvider.notifier).reset();
+  return showDialog<void>(
+    context: context,
+    builder: (_) => _EncryptRemoteDialog(baseRemoteName: baseRemoteName),
+  );
+}
 
 class _EncryptRemoteDialog extends ConsumerStatefulWidget {
   const _EncryptRemoteDialog({this.baseRemoteName});
@@ -44,7 +51,6 @@ class _EncryptRemoteDialogState extends ConsumerState<_EncryptRemoteDialog> {
   void initState() {
     super.initState();
     _base = widget.baseRemoteName;
-    ref.read(encryptRemoteControllerProvider.notifier).reset();
   }
 
   @override
