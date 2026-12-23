@@ -1226,7 +1226,12 @@ void main() {
   testWidgets('a phone on its side: both answers are in sight', (tester) async {
     const size = Size(640, 360);
     await _pumpPage(tester, form: DeviceForm.phone, size: size, textScale: 0.5);
-    for (final what in [_keep, _use, find.text('Selected: Windows Style')]) {
+    for (final what in [
+      _keep,
+      _use,
+      // Without macOS Style all cards are in sight, and it is not said twice.
+      if (kMacLayoutInBuild) find.text('Selected: Windows Style'),
+    ]) {
       expect(
         (Offset.zero & size).contains(tester.getBottomRight(what)),
         isTrue,
