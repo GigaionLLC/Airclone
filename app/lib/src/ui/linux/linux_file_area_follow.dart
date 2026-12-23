@@ -52,6 +52,7 @@ extension _Following on _LinuxFileAreaState {
     _anchor = _focus = null;
     _added = const {};
     _deleted = false;
+    _wasNext = null;
     _nextResult = null;
     _keptResult = null;
     _press = null;
@@ -61,6 +62,15 @@ extension _Following on _LinuxFileAreaState {
     _quietTimer = null;
     _click = null;
     _endBox();
+    // Files that are held here are now over this folder, and over nothing in it
+    // until they move.
+    _lastDrop = _saidWithKey = null;
+    if (_dropAt case final at?) {
+      _openedAt = at;
+      _afterFrame(() {
+        if (_dropAt case final at?) _dragOver(_dragged, at);
+      });
+    }
     _rows = LinuxRows.of(now, _rows);
     _scroll.start = _ctrl.place.scroll;
     _landed();
@@ -79,12 +89,17 @@ extension _Following on _LinuxFileAreaState {
       anchor: _anchor,
       focus: _focus,
     ).retain(_rows.order, previous: before.order);
-    if (moved.focus != _focus && moved.focus != null && _deleted) {
+    final deleted = _deleted;
+    if (moved.focus != _focus && moved.focus != null && deleted) {
+      // Rows can be new ones without anything being gone from them.
+      _deleted = false;
       _framed = true;
       _afterFrame(_revealFocused);
       _selectSoon({moved.focus!});
     }
-    if (_rows.isNotEmpty) _deleted = false;
+    if (before.has(_focus) && !_rows.has(_focus)) {
+      _wasNext = deleted ? null : moved.focus;
+    }
     _anchor = moved.anchor;
     _focus = moved.focus;
     if (_box != null) _boxFrom = _boxFrom.retain(_rows.order);
@@ -162,11 +177,20 @@ extension _Following on _LinuxFileAreaState {
     final open = o.path == _state.path;
     if (!open && !(_tree && _state.tree.expanded.contains(o.path))) return;
     if (o.added.isEmpty) {
-      _deleted = true;
+      // A job that ends has the folder listed too, which can be first.
+      if (_wasNext case final next?) {
+        _wasNext = null;
+        _framed = true;
+        _selectSoon({next});
+      } else {
+        _deleted = true;
+      }
       return;
     }
     // With folders open in place it is not plain where things go.
-    if (_tree && open && _state.tree.expanded.isNotEmpty) {
+    if (_tree &&
+        open &&
+        visibleExpandedFolders(_state.path, _state.tree).isNotEmpty) {
       final name = o.path.isEmpty
           ? _state.remote!.name
           : o.path.split('/').last;
@@ -220,6 +244,7 @@ extension _Following on _LinuxFileAreaState {
     }
     final picked = _selectionIn(now);
     if (picked.isEmpty) return;
+    _wasNext = null;
     if (_hasTwin(now.search.selectedPath)) {
       return scheduleMicrotask(() {
         if (mounted && _hasTwin(_state.search.selectedPath)) {
@@ -435,6 +460,7 @@ extension _Following on _LinuxFileAreaState {
   /// by name. With [says] a result that cannot be selected says why.
   void _select(EntrySelection next, {String? toggled, bool says = true}) {
     _added = const {};
+    _wasNext = null;
     _searches[_place.$1]?.first = null;
     final ids = next.selected;
     _selecting = true;
@@ -524,6 +550,7 @@ extension _Following on _LinuxFileAreaState {
     final remote = s.remote!;
     final file = row.file!;
     final ops = ref.read(fileOpsProvider);
+    final usesSignIn = ref.read(remoteUsesSignInProvider(remote.type));
     var open = true;
     Future<String?> rename(String name) async {
       String? why;
@@ -536,7 +563,15 @@ extension _Following on _LinuxFileAreaState {
         );
         _renamed = (place, joinPath(row.folder, name));
       } catch (e) {
-        why = failureReason(e);
+        why =
+            changeFailureReason(
+              '$e',
+              remote: remote.name,
+              isLocal: remote.isLocal,
+              usesSignIn: usesSignIn,
+              names: [file.name, name, ...row.folder.split('/')],
+            ) ??
+            failureReason(e);
         if (!open && mounted) {
           showLinuxMessage(context, 'Not renamed: ${file.name}. $why');
         }

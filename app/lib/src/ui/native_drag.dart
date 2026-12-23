@@ -364,9 +364,10 @@ class _NativePaneDropRegionState extends State<NativePaneDropRegion> {
   /// contract says the stream must be requested there and may be taken only
   /// once. Passing the stream outwards to consume later yields a closed one,
   /// which would look exactly like the silent failure this replaces.
-  Future<void> _readDroppedData(List<DropItem> items) async {
-    final sink = widget.onOsFileData;
-    if (sink == null) return;
+  Future<void> _readDroppedData(
+    List<DropItem> items,
+    Future<void> Function(DroppedBytes file) sink,
+  ) async {
     for (final item in items) {
       final reader = item.dataReader;
       if (reader == null) continue;
@@ -457,20 +458,21 @@ class _NativePaneDropRegionState extends State<NativePaneDropRegion> {
           widget.onDrop?.call(own);
           return;
         }
+        // Taken now: while the files are read this can be about another folder,
+        // or gone.
+        final toPaths = widget.onOsFiles;
+        final toData = widget.onOsFileData;
         // PATHS FIRST wherever they exist: the host then has rclone copy the
         // file itself and no bytes travel through the UI at all.
-        if (widget.onOsFiles != null) {
+        if (toPaths != null) {
           final paths = await _readDroppedPaths(items);
-          if (paths.isNotEmpty) {
-            widget.onOsFiles!(paths);
-            return;
-          }
+          if (paths.isNotEmpty) return toPaths(paths);
         }
         // Nothing gave up a path. In a BROWSER nothing ever will - a page is
         // handed a File object and deliberately never the local path behind it -
         // so the Web UI reached exactly here on every drop and silently did
         // nothing, having already shown a copy badge. Read the bytes instead.
-        await _readDroppedData(items);
+        if (toData != null) await _readDroppedData(items, toData);
       },
       child: _highlighted(),
     );

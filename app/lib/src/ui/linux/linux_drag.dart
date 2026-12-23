@@ -15,7 +15,7 @@ class LinuxDragPicture extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => KitDragPicture(
-    count: data.files.length,
+    count: data.count,
     icon: LinuxFileIcon(file: data.files.first, size: 44),
     badge: LinuxStyle.of(context).color.accentButton,
     badgeText: Colors.white,

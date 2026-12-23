@@ -1129,7 +1129,19 @@ class BrowserController extends Notifier<BrowserState> {
         search: const PaneSearch(),
       ),
     );
+    if (state.viewMode.byPath) _listOpened(_s);
     await _load();
+  }
+
+  /// List the folders of [ses] that are open in place and whose listing a
+  /// refresh somewhere else has dropped. Nothing else would: they are open.
+  void _listOpened(_Session ses) {
+    final tree = ses.state.tree;
+    for (final p in visibleExpandedFolders(ses.state.path, tree)) {
+      if (tree.children[p] == null && !tree.loading.contains(p)) {
+        unawaited(_loadTreeFolder(p, ses));
+      }
+    }
   }
 
   /// Re-list the pane. In the tree view that is the root plus every expanded
@@ -1166,10 +1178,7 @@ class BrowserController extends Notifier<BrowserState> {
   }
 
   Future<void> _relist(_Session ses) async {
-    // Whatever made the pane re-list (an operation, a pull, F5) may have
-    // changed the tree a scan describes. Showing results: scan again.
-    ses.dropSearchCache();
-    if (ses.state.search.inSubfolders) unawaited(_startScan(ses));
+    _searchAgain(ses);
     if (_inColumns(ses)) {
       final view = _columnsOf(ses);
       ses.askedAt = ref.read(_changesProvider);
@@ -1208,6 +1217,13 @@ class BrowserController extends Notifier<BrowserState> {
       }
     }
     await _load(ses);
+  }
+
+  /// Whatever made the pane re-list (an operation, a pull, F5) may have changed
+  /// the tree a scan describes. Showing results: scan again.
+  void _searchAgain(_Session ses) {
+    ses.dropSearchCache();
+    if (ses.state.search.inSubfolders) unawaited(_startScan(ses));
   }
 
   /// The ends of jobs that the last [_jobsFinished] saw.
@@ -1249,7 +1265,10 @@ class BrowserController extends Notifier<BrowserState> {
     final ses = tab is _Session ? tab : _s;
     if (!ses.state.viewMode.byPath) return refresh(tab: ses);
     if (!_isOpen(ses)) return;
+    _searchAgain(ses);
     if (_inColumns(ses)) return _reloadColumns(ses, folders);
+    // Other tabs may show one of them.
+    ref.read(_changesProvider.notifier).state++;
     for (final f in folders.toSet()) {
       await reloadTreeFolder(f, tab: ses);
     }
