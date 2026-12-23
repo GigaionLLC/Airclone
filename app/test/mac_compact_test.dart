@@ -505,6 +505,15 @@ void main() {
       find.descendant(of: field, matching: find.byType(EditableText)),
     );
     expect(text.center.dy, moreOrLessEquals(t.getCenter(field).dy, epsilon: 1));
+    // Where it looks: the sheet says what it is about.
+    await _tap(t, _button('Where to search'));
+    expect(
+      find.descendant(
+        of: find.byType(MacSheetTitle),
+        matching: find.text('Where to search'),
+      ),
+      findsOneWidget,
+    );
   }, variant: shellPlatform);
 
   testWidgets('the keyboard on the screen takes the bar away, not the search', (

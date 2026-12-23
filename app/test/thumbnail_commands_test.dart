@@ -21,7 +21,9 @@ import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/mac_touch_rig.dart' show FakeDevice;
 import 'support/real_work.dart' hide pass;
+import 'support/mac_touch_rig.dart' show FakeDevice;
 import 'support/real_work.dart' as real show pass;
 import 'support/shell_harness.dart';
 import 'support/slow_cloud.dart';
@@ -100,6 +102,21 @@ void main() {
     expect(prefs(shell).choiceFor(kThisComputer), ThumbChoice.off);
     // One choice for the whole computer.
     expect(thumbnailsOn(kLocation.remote, prefs(shell)), isFalse);
+  }, variant: shellPlatform);
+
+  testWidgets('a phone is not called a computer', (t) async {
+    final shell = await pumpShell(
+      t,
+      overrides: [
+        deviceFormProvider.overrideWith(() => FakeDevice(DeviceForm.phone)),
+      ],
+    );
+    final s = scope(shell, place: disk);
+    expect(menu(s).first, 'On this phone');
+    expect(
+      ThumbnailCommands.scope.blocked(s),
+      'Each remote has its own choice, and so has this phone',
+    );
   }, variant: shellPlatform);
 
   testWidgets('the menu says what overrules the choice', (t) async {

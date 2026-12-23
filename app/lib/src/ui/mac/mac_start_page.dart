@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/browser_controller.dart';
+import '../../state/device_form.dart';
 import '../../state/explorer_view.dart'
     show ExplorerFileAsk, explorerFileAskProvider;
 import '../../state/remote_about.dart';
@@ -323,7 +324,7 @@ class _Place extends ConsumerWidget {
         : null;
     final kind = switch (place.kind) {
       KitPlaceKind.remote => serviceName(place.remote.type),
-      KitPlaceKind.drive => 'On this computer',
+      KitPlaceKind.drive => 'On ${ref.watch(deviceFormProvider).thisOne}',
       // Which remote a pinned folder is on.
       KitPlaceKind.favorite when !place.remote.isLocal => place.remote.name,
       _ => null,

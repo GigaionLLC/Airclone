@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
 import '../../state/cloud_placeholder.dart';
+import '../../state/device_form.dart';
 import '../../state/engine_controller.dart';
 import '../../state/thumbnail_load.dart';
 import '../../state/thumbnail_prefs.dart';
@@ -43,7 +44,9 @@ abstract final class ThumbnailCommands {
       final remote = _where(s);
       final rule = s.ref.read(thumbRuleProvider);
       if (rule.prefs.never) return 'Off everywhere (Settings)';
-      if (remote == null || remote.isLocal) return 'On this computer';
+      if (remote == null || remote.isLocal) {
+        return 'On ${s.ref.read(deviceFormProvider).thisOne}';
+      }
       return rule.saving && !isOnThisMachine(remote)
           ? 'Saving mobile data'
           : 'In ${remote.name}';
@@ -51,7 +54,8 @@ abstract final class ThumbnailCommands {
     applies: (s) => _where(s) != null,
     blocked: (s) => s.ref.read(thumbnailPrefsProvider).never
         ? 'Settings > Thumbnails and previews turns them on again'
-        : 'Each remote has its own choice, and so has this computer',
+        : 'Each remote has its own choice, and so has '
+              '${s.ref.read(deviceFormProvider).thisOne}',
     run: (_) {},
   );
 
@@ -248,6 +252,7 @@ Future<void> loadAllThumbnails(
           bytes: bytes,
           videos: videos,
           from: isOnThisMachine(remote) ? null : remote.name,
+          here: ref.read(deviceFormProvider).thisOne,
         ),
       ),
       actions: [
@@ -275,11 +280,16 @@ Future<void> loadAllThumbnails(
 }
 
 /// What loading [bytes] of pictures and [videos] costs. [from] is the remote,
-/// null for this computer.
+/// null for the device itself, which is [here].
 @visibleForTesting
-String loadAllCost({required int bytes, required int videos, String? from}) {
+String loadAllCost({
+  required int bytes,
+  required int videos,
+  String? from,
+  String here = 'this computer',
+}) {
   if (from == null) {
-    return 'The files are on this computer, so nothing is downloaded.';
+    return 'The files are on $here, so nothing is downloaded.';
   }
   final parts = videos == 1 ? 'part of 1 video' : 'parts of $videos videos';
   if (videos == 0) {

@@ -17,7 +17,22 @@ import 'host_platform.dart';
 ///
 /// Names are part of stored preference keys, so renaming one loses the choice
 /// saved under it.
-enum DeviceForm { desktop, tablet, phone, tv, web }
+enum DeviceForm {
+  desktop,
+  tablet,
+  phone,
+  tv,
+  web;
+
+  /// What the app calls the device it is on, such as "this phone". In a browser
+  /// the files are those of the computer that serves the page.
+  String get thisOne => switch (this) {
+    tablet => 'this tablet',
+    phone => 'this phone',
+    tv => 'this TV',
+    desktop || web => 'this computer',
+  };
+}
 
 /// A touch device whose screen is at least this wide on its SHORT side is a
 /// tablet. The short side, because it does not change when the device turns.

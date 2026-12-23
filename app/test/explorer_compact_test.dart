@@ -444,6 +444,25 @@ void main() {
     expect(shell.client.writes, ['operations/copyfile']);
   });
 
+  _test('what is left out of a copy is not counted', (t) async {
+    final shell = await _pump(t);
+    // In "box" there is a clip.mp4, but no one.jpg.
+    (shell.client as _Client).folders!['Photos']!.add(
+      _entry('Photos/clip.mp4'),
+    );
+    await _tap(t, _in(_files, 'Photos'));
+    await t.longPress(_in(_files, 'one.jpg'));
+    await t.pumpAndSettle();
+    await _tap(t, _in(_files, 'clip.mp4'));
+    await _tap(t, _in(_bar, 'Copy'));
+    await _choose(t, 'box');
+    await _tap(t, find.text('Skip these'));
+    expect(shell.client.writes.where((w) => w.endsWith('file')), [
+      'operations/copyfile',
+    ]);
+    expect(find.text('Copying 1 item to box.'), findsOneWidget);
+  });
+
   _test('a phone on its side has room for what a search found', (t) async {
     final shell = await _pump(t, size: const Size(800, 360));
     await _tap(t, find.byTooltip('Search work'));

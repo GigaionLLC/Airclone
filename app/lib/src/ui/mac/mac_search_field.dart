@@ -117,21 +117,26 @@ class _MacSearchFieldState extends ConsumerState<MacSearchField> {
     final now = ref.read(paneProvider(widget.pane)).search.scope;
     final tab = _ctrl.currentTab;
     _menuOpen = true;
-    await showMacMenuRows(context, [
-      for (final (scope, label) in const [
-        (SearchScope.folder, 'This folder'),
-        (SearchScope.subfolders, 'This folder and everything in it'),
-      ])
-        KitMenuItem(
-          label: label,
-          mark: CommandMark.radio,
-          on: scope == now,
-          onSelected: () {
-            if (!identical(_ctrl.currentTab, tab)) return;
-            _ctrl.setSearchScope(scope);
-          },
-        ),
-    ], below: button);
+    await showMacMenuRows(
+      context,
+      [
+        for (final (scope, label) in const [
+          (SearchScope.folder, 'This folder'),
+          (SearchScope.subfolders, 'This folder and everything in it'),
+        ])
+          KitMenuItem(
+            label: label,
+            mark: CommandMark.radio,
+            on: scope == now,
+            onSelected: () {
+              if (!identical(_ctrl.currentTab, tab)) return;
+              _ctrl.setSearchScope(scope);
+            },
+          ),
+      ],
+      below: button,
+      title: 'Where to search',
+    );
     _menuOpen = false;
     if (mounted) _focus.requestFocus();
   }

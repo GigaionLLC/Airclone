@@ -18,20 +18,18 @@ abstract final class TouchCommands {
         icon: base.icon,
         blocked: base.blocked,
         run: (s) {
-          final n = _items(s);
+          final n = _count(s.files.length);
           base.run!(s);
           s.controller.clearSelection();
-          _say(s, '$did $n. $next');
+          _show(ScaffoldMessenger.maybeOf(s.context), '$did $n. $next');
         },
       );
 
-  static String _items(CommandScope s) =>
-      s.files.length == 1 ? '1 item' : '${s.files.length} items';
+  static String _count(int n) => n == 1 ? '1 item' : '$n items';
 
-  static void _say(CommandScope s, String text) =>
-      ScaffoldMessenger.maybeOf(s.context)
-        ?..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(text)));
+  static void _show(ScaffoldMessengerState? messages, String text) => messages
+    ?..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(text)));
 
   /// The places of [to], which is "Copy to" or "Move to". Once one is chosen
   /// and the transfer is there, the selection ends: it has done its work.
@@ -48,35 +46,43 @@ abstract final class TouchCommands {
         detail: base.detail,
         blocked: base.blocked,
         run: (s) async {
-          final n = _items(s);
           final ctrl = s.controller;
+          // The view it was started from may be gone by the time it is done.
+          final messages = ScaffoldMessenger.maybeOf(s.context);
           final tab = ctrl.currentTab;
           final picked = s.state.selected;
           final last = s.ref.read(jobsControllerProvider).lastOrNull?.id;
           var started = false;
-          final jobs = ProviderScope.containerOf(s.context).listen(
-            jobsControllerProvider,
-            (_, all) {
-              final job = all.lastOrNull;
-              if (started || job == null || job.id == last) return;
-              started = true;
-              if (identical(ctrl.currentTab, tab) &&
-                  setEquals(
-                    s.ref.read(paneProvider(s.pane)).selected,
-                    picked,
-                  )) {
-                ctrl.clearSelection();
-              }
-              // The one before the last / or : is the folder.
-              final to = job.dest.replaceFirst(RegExp(r'[/:][^/:]*$'), '');
-              _say(s, '${move ? 'Moving' : 'Copying'} $n to $to.');
-            },
-          );
+          final all = ProviderScope.containerOf(s.context);
+          final jobs = all.listen(jobsControllerProvider, (_, now) {
+            final job = now.lastOrNull;
+            if (started || job == null || job.id == last) return;
+            started = true;
+            if (identical(ctrl.currentTab, tab) &&
+                setEquals(s.ref.read(paneProvider(s.pane)).selected, picked)) {
+              ctrl.clearSelection();
+            }
+          });
           try {
             await base.run!(s);
           } finally {
             jobs.close();
           }
+          // Counted now: some may have been left out for their names.
+          final sent = [
+            for (final job in all.read(jobsControllerProvider))
+              if (last == null || job.id > last) job,
+          ];
+          if (sent.isEmpty) return;
+          // The one before the last / or : is the folder.
+          final where = sent.first.dest.replaceFirst(
+            RegExp(r'[/:][^/:]*$'),
+            '',
+          );
+          _show(
+            messages,
+            '${move ? 'Moving' : 'Copying'} ${_count(sent.length)} to $where.',
+          );
         },
       );
 }

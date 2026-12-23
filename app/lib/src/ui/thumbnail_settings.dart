@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/android_native.dart';
 import '../state/cache_crypto.dart';
+import '../state/device_form.dart';
 import '../state/folder_preview.dart';
 import '../state/host_platform.dart';
 import '../state/thumbnail_disk.dart';
@@ -29,8 +30,10 @@ class ThumbnailSettingsSection extends ConsumerWidget {
         _SwitchRow(
           title: 'Always show icons, never thumbnails',
           help:
-              'For all places. To choose for one remote or for this computer, '
-              'right-click it, or use Thumbnails in the View menu.',
+              'For all places. To choose for one remote or for '
+              '${ref.watch(deviceFormProvider).thisOne}, '
+              '${HostPlatform.isMobile ? '' : 'right-click it, or '}'
+              'use Thumbnails in the View menu.',
           value: prefs.never,
           onChanged: change.setNever,
         ),
