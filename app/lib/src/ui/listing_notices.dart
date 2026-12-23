@@ -8,9 +8,12 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../rclone/models/remote.dart';
 import '../state/browser_controller.dart';
 import '../state/diagnostics.dart' show redactSensitive;
+import '../state/google_sign_in.dart';
 import '../state/reconnect.dart';
 import '../state/sign_in_failure.dart';
 import 'add_remote_dialog.dart';
@@ -94,7 +97,9 @@ VoidCallback? _signInAgain(
   final remote = state.remote;
   final offer =
       remote != null &&
-      looksLikeExpiredSignIn(state.error) &&
+      (looksLikeExpiredSignIn(state.error) ||
+          looksRateLimited(state.error) &&
+              ref.watch(sharedGoogleRemotesProvider).contains(remote.name)) &&
       ref.watch(remoteUsesSignInProvider(remote.type));
   if (!offer) return null;
   return () async {
@@ -144,6 +149,9 @@ Widget staleListingBar(
                         usesSignIn: ref.watch(
                           remoteUsesSignInProvider(state.remote!.type),
                         ),
+                        sharesGoogle: ref
+                            .watch(sharedGoogleRemotesProvider)
+                            .contains(state.remote!.name),
                       ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -176,6 +184,83 @@ Widget staleListingBar(
     child: LayoutBuilder(
       // A phone or a narrow pane has no room for the buttons beside the text.
       builder: (_, box) => box.maxWidth < 480
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                message,
+                Align(alignment: Alignment.centerRight, child: actions),
+              ],
+            )
+          : Row(
+              children: [
+                Expanded(child: message),
+                const SizedBox(width: Space.x2),
+                actions,
+              ],
+            ),
+    ),
+  );
+}
+
+/// Below the files of a remote that uses the Google sign-in every rclone app
+/// shares: what Google changes, and the way out. Below, not above: it can come a
+/// moment after the rows, and those must stay where they are. Null when there is
+/// nothing to say, or it was closed for this remote.
+Widget? googleSignInBar(BuildContext context, WidgetRef ref, Remote? remote) {
+  if (remote == null || !ref.watch(showsGoogleNoticeProvider(remote.name))) {
+    return null;
+  }
+  final c = AircloneTheme.of(context);
+  final message = Row(
+    children: [
+      Icon(Icons.info_outline, size: 16, color: c.info),
+      const SizedBox(width: Space.x2),
+      Expanded(
+        child: Text(
+          ref.watch(googleLimitsNowProvider)
+              ? 'Google now limits the sign-in that every rclone app shares, so '
+                    'this cloud can be slow. Your own sign-in avoids that.'
+              : 'From April 1, 2027, Google limits the sign-in that every '
+                    'rclone app shares, and this cloud will be slow. Your own '
+                    'sign-in avoids that.',
+          style: TextStyle(color: c.text, fontSize: 12),
+        ),
+      ),
+    ],
+  );
+  final actions = Wrap(
+    alignment: WrapAlignment.end,
+    children: [
+      TextButton(
+        onPressed: () => launchUrl(
+          Uri.parse(kGoogleNewsUrl),
+          mode: LaunchMode.externalApplication,
+        ),
+        child: const Text('Why?'),
+      ),
+      TextButton(
+        onPressed: () => showReconnectRemoteDialog(context, remote),
+        child: const Text('Set up my own'),
+      ),
+      IconButton(
+        tooltip: 'Close',
+        iconSize: 16,
+        visualDensity: VisualDensity.compact,
+        color: c.textMuted,
+        onPressed: () =>
+            ref.read(googleNoticeClosedProvider.notifier).close(remote.name),
+        icon: const Icon(Icons.close),
+      ),
+    ],
+  );
+  return Container(
+    color: c.info.withValues(alpha: 0.12),
+    padding: const EdgeInsets.symmetric(
+      horizontal: Space.x3,
+      vertical: Space.x1,
+    ),
+    child: LayoutBuilder(
+      builder: (_, box) => box.maxWidth < 560
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

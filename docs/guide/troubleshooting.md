@@ -321,6 +321,12 @@ password* instead. Correct them in the remote's settings, then press **Try again
 
 ---
 
+## Google Drive or Google Photos is slow, or says there are too many requests
+
+From April 1, 2027, Google limits the sign-in that every app with rclone shares. A sign-in of your own is
+not affected: [Google Drive and Google Photos: your own sign-in](google-drive.md) says why this happens
+and how to change over.
+
 ## A crypt folder says it is empty, or is missing files
 
 This one is worth understanding, because rclone reports success while doing it.

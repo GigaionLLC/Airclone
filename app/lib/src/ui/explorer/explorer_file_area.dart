@@ -539,6 +539,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
                         ),
                       ),
                     ),
+                    ?googleSignInBar(context, ref, s.remote),
                     if (!inResults && searching)
                       SearchSubfoldersRow(
                         query: s.filter,

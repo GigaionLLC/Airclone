@@ -610,6 +610,7 @@ class BrowserPane extends ConsumerWidget {
           if (!inResults && state.isStale)
             staleListingBar(context, ref, index, state),
           Expanded(child: body),
+          ?googleSignInBar(context, ref, state.remote),
           if (offerSubfolders)
             SearchSubfoldersRow(
               query: state.filter,

@@ -205,6 +205,10 @@ use, arrive this way. Airclone runs the sign-in step for you as part of this flo
 separate command to run: the console deliberately blocks rclone's `authorize` and `config` commands
 and points you back at this dialog, because those commands handle your secrets in the open.
 
+**Google Drive and Google Photos** ask one more thing: whether to use a sign-in of your own or the one
+that every app with rclone shares. Google limits the shared one from April 1, 2027.
+[Your own Google sign-in](google-drive.md) explains why, and shows the steps.
+
 ### If it fails
 
 A failure shows **Couldn't create the remote** with the engine's own error message and a
