@@ -13,6 +13,13 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22] - macOS Style: nothing is changed that was not picked
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/mac/`: `mac_columns{,_changes,_pointer}.dart`, `mac_file_area{,_changes,_keyboard,_pointer,_views}.dart`, `mac_quick_look.dart`; `app/lib/src/ui/layout_kit/`: `rename_field.dart`, `place_drop.dart`; tests `mac_safety_test.dart`, `mac_walk_test.dart` (new)
+**Database/API Changes:** None
+**Summary:** A search for ways to hit the wrong file. A name typed while another tab came to the front was given to the file of that name on the other remote. Delete right after Enter asked about the file instead of waiting for the name box. A click, a menu or Quick Look's Delete could be about a neighbor for the moment before a change was drawn. In every layout with names edited in place, a name with a space at an end was renamed although nobody had typed, and files dropped on a place that had changed meanwhile did not go where the label said.
+
 ## [2026-12-22] - macOS Style: one working layout
 
 **Agent:** Claude Code (Claude Opus 5.6)
