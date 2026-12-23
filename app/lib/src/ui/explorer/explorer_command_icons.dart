@@ -22,6 +22,7 @@ const Map<String, IconData> kExplorerCommandIcons = {
   'rename': FluentIcons.rename_20_regular,
   'share': FluentIcons.share_20_regular,
   'delete': FluentIcons.delete_20_regular,
+  'deleteForGood': FluentIcons.delete_dismiss_20_regular,
   'selectAll': FluentIcons.select_all_on_20_regular,
   'selectNone': FluentIcons.select_all_off_20_regular,
   'invertSelection': FluentIcons.arrow_swap_20_regular,

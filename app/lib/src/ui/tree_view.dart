@@ -77,7 +77,9 @@ class TreeView extends ConsumerStatefulWidget {
   final void Function(TreeRow row) onPreview;
   final void Function(TreeRow row, Offset globalPosition) onContextMenu;
   final void Function(TreeRow row, PaneDragData data) onDropInto;
-  final VoidCallback onDeleteKey;
+
+  /// With Shift it is `forGood`, past the bin.
+  final void Function({required bool forGood}) onDeleteKey;
   final VoidCallback onRenameKey;
   final void Function({required bool cut}) onClipKey;
   final ScrollPhysics? physics;
@@ -221,7 +223,7 @@ class _TreeViewState extends ConsumerState<TreeView> {
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.delete) {
-      widget.onDeleteKey();
+      widget.onDeleteKey(forGood: HardwareKeyboard.instance.isShiftPressed);
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.f2) {

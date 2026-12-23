@@ -29,7 +29,9 @@ import 'dart:math';
 
 import 'package:airclone_rc/airclone_rc.dart';
 import '../state/cloud_placeholder.dart';
+import '../state/recycle_bin.dart';
 import 'webui_assets.dart';
+import 'webui_bin.dart';
 import 'webui_credentials.dart';
 import 'webui_login_page.dart';
 import 'webui_options.dart';
@@ -60,6 +62,7 @@ class WebUiServer {
     required this.log,
     required this.tlsDir,
     this.bundle,
+    this.bin,
     WebUiSessions? sessions,
     LoginThrottle? throttle,
   }) : _sessions = sessions ?? WebUiSessions(),
@@ -87,6 +90,10 @@ class WebUiServer {
 
   /// Null when this build did not ship the compiled web interface.
   final Directory? bundle;
+
+  /// The bin of this computer, when a desktop app serves the page. Null on a
+  /// server.
+  final RecycleBin? bin;
   final WebUiSessions _sessions;
   final LoginThrottle _throttle;
 
@@ -235,6 +242,9 @@ class WebUiServer {
         case kRcPath:
           if (!_requireCsrf(request)) return;
           return _handleRc(request);
+        case kBinPath:
+          if (!_requireCsrf(request)) return;
+          return _handleBin(request);
         case kObjectPath:
           return _handleObject(request);
         case kUploadPath:
@@ -529,6 +539,32 @@ class WebUiServer {
         'method': method,
       });
     }
+  }
+
+  /// Moves files on this computer's disk to its bin; see `webui_bin.dart`.
+  Future<void> _handleBin(HttpRequest request) async {
+    if (request.method != 'POST') {
+      return _json(request, HttpStatus.methodNotAllowed, {
+        'error': 'POST required.',
+      });
+    }
+    final body = await _readBody(request, kMaxRcBodyBytes);
+    final Map<String, Object?> asked;
+    try {
+      asked = (jsonDecode(body ?? '') as Map).cast<String, Object?>();
+    } on FormatException {
+      return _json(request, HttpStatus.badRequest, {'error': 'Bad JSON.'});
+    } on TypeError {
+      return _json(request, HttpStatus.badRequest, {'error': 'Bad JSON.'});
+    }
+    if (binViolation(asked) case final problem?) {
+      log(
+        WebUiLogLevel.warning,
+        'Web UI refused the bin to ${_peerKey(request)}: $problem',
+      );
+      return _json(request, HttpStatus.forbidden, {'error': problem});
+    }
+    return _json(request, HttpStatus.ok, await answerBin(bin, asked));
   }
 
   /// Streams an object's bytes from the engine to the browser.

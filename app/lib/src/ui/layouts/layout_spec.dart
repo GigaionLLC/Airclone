@@ -72,6 +72,7 @@ class LayoutSpec {
     this.theme,
     this.titleBar,
     this.isSolid = false,
+    this.namesBin = false,
     this.explorerViews = false,
     this.newestFirst = false,
     this.sortsByType = false,
@@ -113,6 +114,10 @@ class LayoutSpec {
 
   /// Nothing behind the window shows through it.
   final bool isSolid;
+
+  /// Its menus say "Move to Trash" where that is what a delete does. Otherwise
+  /// they say "Delete" everywhere, as Windows does.
+  final bool namesBin;
 
   /// It shows files in the views of `state/explorer_view.dart`, which can also
   /// sort by type.

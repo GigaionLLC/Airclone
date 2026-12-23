@@ -39,6 +39,13 @@ const String kObjectPath = '/api/object';
 /// 1 MiB in-memory cap. The name and destination travel as query parameters.
 const String kUploadPath = '/api/upload';
 
+/// Path for moving files on the host's own disk to the host's bin. Takes a disk
+/// path and nothing else; see `webui_bin.dart`.
+const String kBinPath = '/api/bin';
+
+/// Most entries that one question about the bin may name.
+const int kMaxBinEntries = 500;
+
 /// Path of the session probe.
 const String kWhoamiPath = '/api/whoami';
 

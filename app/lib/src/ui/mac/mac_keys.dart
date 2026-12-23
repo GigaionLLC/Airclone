@@ -67,6 +67,12 @@ final macKeys = MacKeys({
     const CommandKey(_K.delete, primary: true, on: _other),
     const CommandKey(_K.delete, on: _other),
   ],
+  // Ctrl+Alt+Delete is the system's elsewhere.
+  'deleteForGood': [
+    const CommandKey(_K.backspace, primary: true, alt: true, on: _apple),
+    const CommandKey(_K.delete, shift: true, on: _other),
+    const CommandKey(_K.backspace, primary: true, alt: true, on: _other),
+  ],
   'copy': [const CommandKey(_K.keyC, primary: true)],
   'cut': [const CommandKey(_K.keyX, primary: true, on: _other)],
   'paste': [const CommandKey(_K.keyV, primary: true)],

@@ -52,6 +52,7 @@ final aircloneKeys = LayoutKeys({
   'paste': [const CommandKey(_K.keyV, control: true)],
   'rename': [const CommandKey(_K.f2)],
   'delete': [const CommandKey(_K.delete)],
+  'deleteForGood': [const CommandKey(_K.delete, shift: true)],
   'selectAll': [const CommandKey(_K.keyA, control: true)],
   'copyPath': [const CommandKey(_K.keyC, control: true, shift: true)],
   'properties': [const CommandKey(_K.enter, alt: true)],
@@ -91,9 +92,17 @@ final commonKeys = <String, List<CommandKey>>{
   'delete': [
     const CommandKey(_K.backspace, primary: true, on: KeyboardKind.apple),
     const CommandKey(_K.delete),
-    const CommandKey(_K.delete, shift: true),
     // Command+D means something else to anyone with an Apple keyboard.
     const CommandKey(_K.keyD, primary: true, on: KeyboardKind.other),
+  ],
+  'deleteForGood': [
+    const CommandKey(
+      _K.backspace,
+      primary: true,
+      alt: true,
+      on: KeyboardKind.apple,
+    ),
+    const CommandKey(_K.delete, shift: true),
   ],
   'selectAll': [const CommandKey(_K.keyA, primary: true)],
   'copyPath': [const CommandKey(_K.keyC, primary: true, shift: true)],
