@@ -72,12 +72,7 @@ int linuxSelectMatching(
   String pattern,
 ) {
   final found = _matching(s, pattern).found;
-  if (s.viewMode.byPath) {
-    pane.clearSelection();
-    found.forEach(pane.toggleTreeSelect);
-  } else {
-    pane.setSelection(found);
-  }
+  s.viewMode.byPath ? pane.setTreeSelection(found) : pane.setSelection(found);
   return found.length;
 }
 
