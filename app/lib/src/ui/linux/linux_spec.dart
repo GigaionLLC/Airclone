@@ -22,15 +22,17 @@ import 'linux_region.dart';
 import 'linux_shell.dart';
 import 'linux_style.dart';
 import 'linux_tab_overview.dart';
+import 'linux_tv.dart';
 
 final linuxSpec = LayoutSpec(
   keys: linuxKeys,
-  shell: () => const LayoutPage(child: LinuxShell()),
+  shell: () => const LayoutPage(child: LinuxTvOr(child: LinuxShell())),
   forms: const {
     DeviceForm.desktop,
     DeviceForm.web,
     DeviceForm.tablet,
     DeviceForm.phone,
+    DeviceForm.tv,
   },
   windowTabs: true,
   parts: const {
@@ -48,6 +50,7 @@ final linuxSpec = LayoutSpec(
       .leave(keepTabs: keepTabs),
   theme: linuxTheme,
   titleBar: linuxTitleBar,
+  tvText: LinuxTvStyle.otherText,
   isSolid: true,
   iconSteps: linuxIconSteps,
   renamesInPlace: linuxRenamesInPlace,

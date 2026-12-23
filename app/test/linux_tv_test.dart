@@ -1,17 +1,11 @@
-/// Linux Style on a television, before it is in `linuxSpec`: that spec with the
-/// lines that join it. What the form does with a remote control is in
-/// `mac_tv_test` and `kit_tv_safety_test`.
+/// Linux Style on a television: its places, words and menus. What the form does
+/// with a remote control is in `mac_tv_test` and `kit_tv_safety_test`.
 library;
 
 import 'package:airclone/src/state/app_layout.dart';
-import 'package:airclone/src/state/device_form.dart';
 import 'package:airclone/src/state/remotes_provider.dart';
 import 'package:airclone/src/ui/layout_kit/kit_tv_details.dart';
 import 'package:airclone/src/ui/layout_kit/kit_tv_menu.dart';
-import 'package:airclone/src/ui/layouts/layout_page.dart';
-import 'package:airclone/src/ui/layouts/layout_spec.dart';
-import 'package:airclone/src/ui/linux/linux_shell.dart';
-import 'package:airclone/src/ui/linux/linux_tv.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -20,24 +14,6 @@ import 'support/tv_remote.dart';
 import 'support/whole_names.dart';
 
 void main() {
-  final own = layoutSpecs[AppLayout.linux]!;
-  setUpAll(
-    () => layoutSpecs[AppLayout.linux] = LayoutSpec(
-      keys: own.keys,
-      shell: () => const LayoutPage(child: LinuxTvOr(child: LinuxShell())),
-      forms: {...own.forms, DeviceForm.tv},
-      windowTabs: own.windowTabs,
-      parts: own.parts,
-      namesBin: own.namesBin,
-      enter: own.enter,
-      leave: own.leave,
-      tvText: LinuxTvStyle.otherText,
-      sidebarName: own.sidebarName,
-      favoritesName: own.favoritesName,
-    ),
-  );
-  tearDownAll(() => layoutSpecs[AppLayout.linux] = own);
-
   testTvPages(
     AppLayout.linux,
     thisFolder: 'This folder',

@@ -401,9 +401,16 @@ void main() {
   });
 
   test('every command with an icon has a glyph', () {
+    // Windows Style has these to itself, and icons of another set.
+    const own = {
+      ...{'openFile', 'groupBy', 'view.content'},
+      ...{'compactView', 'checkBoxes', 'extensions'},
+    };
     expect(
-      kExplorerCommandIcons.keys.where((id) => !kCommandGlyphs.containsKey(id)),
-      isEmpty,
+      kExplorerCommandIcons.keys
+          .where((id) => !kCommandGlyphs.containsKey(id))
+          .toSet(),
+      own,
     );
   });
 }

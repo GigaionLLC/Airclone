@@ -32,7 +32,7 @@ import '../layouts/layout_session.dart';
 import '../theme/tokens.dart';
 
 /// How heavy the lines of the icons are.
-const _lines = GlyphStyle.soft;
+const _lines = GlyphStyle.bold;
 
 /// The layout on a television, and [child] on everything else.
 class LinuxTvOr extends ConsumerWidget {

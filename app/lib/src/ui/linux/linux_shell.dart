@@ -226,7 +226,7 @@ class _LinuxShellState extends ConsumerState<LinuxShell> {
             child: switch (fit.form) {
               LinuxForm.wide => LinuxWideShell(fit: fit),
               LinuxForm.narrow => LinuxNarrowShell(fit: fit),
-              // Its own form is not there yet, and `linuxSpec` offers none.
+              // Not reached: `LinuxTvOr` has taken its place.
               LinuxForm.tv => const PlainShell(),
             },
           ),

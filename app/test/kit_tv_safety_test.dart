@@ -15,7 +15,7 @@ import 'support/tv_remote.dart';
 const _ok = LogicalKeyboardKey.select;
 
 void main() {
-  for (final layout in [AppLayout.explorer, AppLayout.mac]) {
+  for (final layout in [AppLayout.explorer, AppLayout.mac, AppLayout.linux]) {
     void tv(String name, Future<void> Function(TvRemote r) body) =>
         testWidgets('${layout.label}: $name', (t) async {
           final r = await TvRemote.start(t, layout: layout);

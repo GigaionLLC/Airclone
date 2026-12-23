@@ -316,10 +316,7 @@ void main() {
     for (final form in DeviceForm.values) {
       expect(arrangementOf(AppLayout.explorer, form), AppLayout.explorer);
       final desktop = form == DeviceForm.desktop || form == DeviceForm.web;
-      expect(
-        arrangementOf(AppLayout.linux, form),
-        form == DeviceForm.tv ? AppLayout.airclone : AppLayout.linux,
-      );
+      expect(arrangementOf(AppLayout.linux, form), AppLayout.linux);
       expect(
         arrangementOf(AppLayout.mac, form),
         (desktop || form == DeviceForm.tv) && kMacLayoutInBuild
