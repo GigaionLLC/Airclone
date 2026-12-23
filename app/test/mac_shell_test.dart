@@ -72,6 +72,8 @@ void main() {
     // For the keyboard, which has them in its table.
     final keys = {
       AppCommands.openItem,
+      // As in the Finder, whose menu has it only while Option is held.
+      AppCommands.deleteForGood,
       AppCommands.nextRegion,
       AppCommands.previousRegion,
       AppCommands.nextTab,
