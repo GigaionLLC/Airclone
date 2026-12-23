@@ -38,6 +38,7 @@ final macSpec = LayoutSpec(
       .leave(keepTabs: keepTabs),
   titleBar: macTitleBar,
   isSolid: true,
+  namesBin: true,
   newestFirst: true,
   sortsByType: true,
   renamesInPlace: macRenamesInPlace,

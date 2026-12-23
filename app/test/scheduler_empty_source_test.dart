@@ -72,6 +72,7 @@ class _SpyTransfers implements TransferService {
     required String dstLabel,
     required TransferOptions options,
     bool forceResync = false,
+    bool inBackground = false,
   }) async {
     dispatched.add('${options.mode.name} $srcFs -> $dstFs');
     return 1;

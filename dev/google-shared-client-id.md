@@ -1,7 +1,7 @@
-# Google Drive / Photos: rclone's shared client_id is being retired
+# Google Drive / Photos: Google limits rclone's shared client_id from 2027-04-01
 
 **Watch this thread:** [rclone forum — "Google Drive and Google Photos users - ACTION REQUIRED"](https://forum.rclone.org/t/google-drive-and-google-photos-users-action-required/54005)
-(announcement by ncw, 2026-07-06; last checked 2026-12-10, 29 posts).
+(announcement by ncw, 2026-07-06; last checked 2026-12-22, newest post 2026-12-13).
 
 **2026-12-10 recheck (post #28, ncw, 2026-11-26): Google's final plan.** The built-in client_id is **not** retired
 and rclone stays on Google's "Standard" billing (no charges), but the id is far over quota and will be **heavily rate
@@ -38,18 +38,23 @@ will see Google Drive / Photos slow down or fail from that date; told Jake 2026-
 
 ## What it means for Airclone
 
-- Airclone already asks before using the shared id. The step is
-  [`own_client_id_step.dart`](../app/lib/src/ui/add_remote/own_client_id_step.dart): "set up your own sign-in" or
-  "use the shared one for now". It is tested in `app/test/shared_client_id_test.dart`. Reconnect logic is in
-  `app/lib/src/state/reconnect.dart`.
-- **When the 90-day notice is posted** (watch the thread), do these:
-  - Update the step's wording with the real cut-off date.
-  - Consider making "own client_id" the only path for new Drive/Photos remotes.
-  - Make sure existing remotes on the shared id get a clear prompt to switch, and that the prompt runs a
-    **reconnect**, not just a config edit.
-  - Put a line in the release notes and `docs/guide/` (troubleshooting).
-- **When rclone removes the id** (a release after the cut-off), bumping our bundled rclone/librclone will break every
-  remote still on the shared id. Ship the migration prompt **before** that bump.
+Done for v1.2.0 (2026-12-22):
+
+- The facts, the date and the links are in one place: [`google_sign_in.dart`](../app/lib/src/state/google_sign_in.dart).
+  Everything the user reads says "limited from April 1, 2027", not "will stop working during 2026", which rclone's
+  own question still says in 1.76.1 (`SharedClientIDConfigConfirm`; its log warning is up to date).
+- Adding Google Drive or Photos: [`own_client_id_step.dart`](../app/lib/src/ui/add_remote/own_client_id_step.dart) gives the
+  reason and the link, and the steps with **Publish app**, without which a sign-in lasts 7 days.
+- Remotes already on the shared id: a line below their files, until it is closed, and "Sign in again" on a failure
+  for too many requests. rclone asks `config_shared_client_id` again on a reconnect, so that is all it takes.
+- Guide: [google-drive.md](../docs/guide/google-drive.md). Tests: `google_sign_in_test.dart`, `shared_client_id_test.dart`.
+
+Still to watch:
+
+- **2027-04-01**: the texts change by themselves (`googleLimitsNowProvider`). Look at the thread whether "limited" is
+  what really happens.
+- If rclone does remove the id one day, bumping our engine breaks every remote still on it. Read the drive changelog
+  before each bump.
+- Linux Style needs the line below its files too (`googleSignInBar`).
 - Not an option: Airclone shipping its own shared Google client_id. It hits the same quota and pricing problem, and it
-  needs Google verification. Per ncw, the last verification took 3 months and $600. It also falls under the brain
-  repo's cost-approval rule.
+  needs Google verification. Per ncw, the last verification took 3 months and $600.

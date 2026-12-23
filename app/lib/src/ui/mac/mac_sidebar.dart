@@ -18,6 +18,7 @@ import '../commands/primary_key.dart';
 import '../commands/side_panes.dart';
 import '../layout_kit/menu.dart';
 import '../layout_kit/places.dart';
+import '../overflow_name.dart';
 import 'mac_button.dart';
 import 'mac_icons.dart';
 import 'mac_menu.dart';
@@ -27,6 +28,30 @@ import 'mac_region.dart';
 import 'mac_sidebar_row.dart';
 import 'mac_sidebar_sections.dart';
 import 'mac_style.dart';
+
+/// What the user dragged it to. Until then as wide as the longest name needs on
+/// one line, within reason.
+double macSidebarWidth(BuildContext context, WidgetRef ref) {
+  final chosen = ref.watch(sidebarWidthProvider);
+  if (chosen != MacSizes.sidebarWidth) return chosen;
+  final remotes = ref.watch(remotesProvider).valueOrNull ?? const [];
+  final names = widestName(
+    context,
+    [
+      for (final r in remotes)
+        if (!r.isLocal) r.name,
+    ],
+    // As the selected one is.
+    style: MacStyle.of(context).text(13, weight: FontWeight.w600),
+  );
+  return max(
+    chosen,
+    min(
+      MacSizes.sidebarMostByItself,
+      names + MacSizes.sidebarText + 2 * MacSizes.sidebarInset,
+    ),
+  );
+}
 
 /// The places on the left, over the whole height of the window: Favorites, Cloud
 /// and Locations. An empty section is not there, except that a remote can always
@@ -47,12 +72,10 @@ class MacSidebar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = MacStyle.of(context);
-    final width = ref
-        .watch(sidebarWidthProvider)
-        .clamp(
-          MacSizes.sidebarMinWidth,
-          max<double>(MacSizes.sidebarMinWidth, most),
-        );
+    final width = macSidebarWidth(context, ref).clamp(
+      MacSizes.sidebarMinWidth,
+      max<double>(MacSizes.sidebarMinWidth, most),
+    );
     return SizedBox(
       width: width,
       child: Stack(
@@ -203,7 +226,7 @@ class _PlacesState extends ConsumerState<_Places> {
   /// A favorite that is dragged, by the key of its pin, and the gap it is over.
   String? _moving;
   int _gap = 0;
-  final _firstPin = GlobalKey();
+  final _pinRows = <String, GlobalKey>{};
 
   @override
   void dispose() {
@@ -361,11 +384,15 @@ class _PlacesState extends ConsumerState<_Places> {
 
   // -- Another order for the favorites ----------------------------------------
 
-  void _movePin(Offset global, int count) {
-    final first = _firstPin.currentContext?.findRenderObject();
-    if (first is! RenderBox) return;
-    final y = first.globalToLocal(global).dy;
-    setState(() => _gap = (y / first.size.height).round().clamp(0, count));
+  /// To the gap nearest to the pointer. Rows with a long name are higher.
+  void _movePin(Offset global, List<KitPlace> pins) {
+    var gap = 0;
+    for (final p in pins) {
+      final row = _pinRows[_pinKey(p)]?.currentContext?.findRenderObject();
+      if (row is! RenderBox) return;
+      if (row.globalToLocal(global).dy > row.size.height / 2) gap++;
+    }
+    setState(() => _gap = gap);
   }
 
   void _dropPin(List<KitPlace> pins) {
@@ -396,7 +423,7 @@ class _PlacesState extends ConsumerState<_Places> {
         : const SizedBox.shrink();
     final moves = _moving != null;
     return RawGestureDetector(
-      key: n == 0 ? _firstPin : null,
+      key: _pinRows.putIfAbsent(_pinKey(place), GlobalKey.new),
       gestures: {
         // Only for a mouse: a finger scrolls.
         VerticalDragGestureRecognizer:
@@ -407,9 +434,9 @@ class _PlacesState extends ConsumerState<_Places> {
               (r) => r
                 ..onStart = (d) {
                   _moving = _pinKey(place);
-                  _movePin(d.globalPosition, pins.length);
+                  _movePin(d.globalPosition, pins);
                 }
-                ..onUpdate = ((d) => _movePin(d.globalPosition, pins.length))
+                ..onUpdate = ((d) => _movePin(d.globalPosition, pins))
                 ..onEnd = ((_) => _dropPin(pins))
                 ..onCancel = () {
                   if (_moving != null) setState(() => _moving = null);

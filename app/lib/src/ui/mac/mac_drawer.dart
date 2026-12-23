@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../state/shell_layout.dart';
 import '../commands/side_panes.dart';
 import '../theme/motion.dart';
 import 'mac_region.dart';
@@ -65,7 +64,7 @@ class _DrawerState extends ConsumerState<_Drawer> {
   Widget build(BuildContext context) {
     final s = MacStyle.of(context);
     final most = max(0.0, MediaQuery.sizeOf(context).width - MacSizes.beside);
-    final width = min(ref.watch(sidebarWidthProvider), most);
+    final width = min(macSidebarWidth(context, ref), most);
     final way = Directionality.of(context) == TextDirection.rtl ? 1.0 : -1.0;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),

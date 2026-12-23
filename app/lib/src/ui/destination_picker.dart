@@ -8,6 +8,7 @@ import '../state/local_locations.dart';
 import '../state/remotes_provider.dart';
 import 'home_view.dart' show localKindIcon;
 import 'dialog_body.dart';
+import 'overflow_name.dart';
 import 'theme/tokens.dart';
 import 'tv.dart' show TvFirst, TvStep;
 
@@ -323,7 +324,7 @@ class _DestinationPickerDialogState
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    OverflowName(
                       remote.name,
                       style: TextStyle(
                         color: c.text,

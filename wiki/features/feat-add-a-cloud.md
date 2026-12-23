@@ -97,7 +97,7 @@ Escape, or a tap on the barrier:
 remote, deleted nothing, or failed to write the file. So the driver **re-reads the config** and says
 so if the remote survived.
 
-### 4.2 Google's retiring shared sign-in
+### 4.2 Google's limits on the shared sign-in
 
 rclone 1.75 no longer opens Drive and Google Photos straight into OAuth. It asks first:
 
@@ -105,8 +105,14 @@ rclone 1.75 no longer opens Drive and Google Photos straight into OAuth. It asks
 
 rclone's own default answer is to **decline**. A one-click sign-in that quietly answered yes would
 enrol people in something with a stated expiry and tell them nothing, so this is a real screen with
-two honest choices: set up your own sign-in (recommended, with a four-point summary and a link to
-rclone's guide), or use the shared one for now with the expiry stated.
+two honest choices: set up your own sign-in (recommended, with the steps and a link to rclone's guide),
+or use the shared one for now. It says that this is Google's decision, and links to rclone's announcement.
+
+That text of rclone's is out of date, also in 1.76.1: since 2026-11-26 the plan is that the shared id
+stays, heavily rate limited from 2027-04-01. Airclone says that instead (`state/google_sign_in.dart`).
+Remotes that already use the shared id (`sharesGoogleSignIn`, read from the config dump) get a line below
+their files, once per remote, and a failure for too many requests offers "Sign in again", where rclone asks
+for an own id. User guide: [google-drive.md](../../docs/guide/google-drive.md).
 
 Both paste boxes are **obscured**, although rclone flags `client_secret` as neither `IsPassword` nor
 `Sensitive`. Trusting that flag would print a live secret on screen, and a screenshot is a

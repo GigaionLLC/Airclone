@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../rclone/models/job.dart';
 import '../rclone/models/remote.dart';
 import '../state/advanced_mode.dart';
 import '../state/android_native.dart';
@@ -112,9 +111,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Future<void> _tellAboutSettings() async {
     final start = ref.read(settingsStartProvider);
     if (start.trouble == null) return;
-    // One question at a time.
-    await ref.read(lookIntroProvider.notifier).done;
-    if (!mounted) return;
+    // Before the question how Airclone should look, which waits for this to be
+    // closed: without the news it would seem to be a new installation.
     await showSettingsNotice(context, start);
     await settingsTroubleTold();
   }
@@ -172,6 +170,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           return KeyEventResult.handled;
       }
       return KeyEventResult.ignored;
+    }
+
+    // Past the bin. The tree view has this key itself.
+    if (event.logicalKey == LogicalKeyboardKey.delete &&
+        hk.isShiftPressed &&
+        !ctrl &&
+        !hk.isAltPressed &&
+        !hk.isMetaPressed) {
+      _deleteActiveSelection(forGood: true);
+      return KeyEventResult.handled;
     }
 
     if (noMods) {
@@ -347,10 +355,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
-  /// Delete on the active pane: confirm, then delete every selected entry.
-  /// (The tree view handles its own Delete key; its selection spans folders.)
-  Future<void> _deleteActiveSelection() async {
-    await selectionDelete(context, ref, ref.read(activePaneProvider));
+  /// Delete on the active pane: every selected entry. (The tree view handles its
+  /// own Delete key; its selection spans folders.)
+  Future<void> _deleteActiveSelection({bool forGood = false}) async {
+    await selectionDelete(
+      context,
+      ref,
+      ref.read(activePaneProvider),
+      forGood: forGood,
+    );
   }
 
   /// Ctrl+Shift+F: the active pane's search box, reaching into subfolders.
@@ -582,9 +595,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // When a transfer job finishes, re-list both panes so a just-copied/uploaded
+    // When a transfer job ends, re-list both panes so a just-copied/uploaded
     // file shows up without a manual refresh. (Transfers are async rclone jobs
-    // that complete a moment after the drop.)
+    // that complete a moment after the drop.) One that failed or was stopped has
+    // done a part of it, which has to show as well.
     // Record folder visits (per pane) for the command palette's "Recent" list.
     ref.listen(
       paletteRequestProvider,
@@ -594,9 +608,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ref.listen(browserBProvider, _recordNav);
     ref.listen(jobsControllerProvider, (prev, next) {
       final was = {for (final j in (prev ?? const [])) j.id: j.status};
-      final justDone = next.any(
-        (j) => j.status == JobStatus.success && was[j.id] != JobStatus.success,
-      );
+      final justDone = next.any((j) => j.isFinished && was[j.id] != j.status);
       if (justDone) {
         ref.read(browserAProvider.notifier).refresh();
         ref.read(browserBProvider.notifier).refresh();

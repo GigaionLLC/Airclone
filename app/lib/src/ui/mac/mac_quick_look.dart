@@ -279,9 +279,10 @@ class _MacQuickLookPanelState extends ConsumerState<MacQuickLookPanel> {
       return KeyEventResult.handled;
     }
     final focused = FocusManager.instance.primaryFocus?.context;
-    if (any('delete') &&
+    final forGood = any('deleteForGood');
+    if ((forGood || any('delete')) &&
         focused?.findAncestorWidgetOfExactType<MacSidebar>() == null) {
-      if (e is KeyDownEvent) unawaited(_delete());
+      if (e is KeyDownEvent) unawaited(_delete(forGood: forGood));
       return KeyEventResult.handled;
     }
     final by = bare ? _arrow(e.logicalKey) : 0;
@@ -344,10 +345,21 @@ class _MacQuickLookPanelState extends ConsumerState<MacQuickLookPanel> {
       ? ref.read(macQuickLookProvider.notifier).turn(widget.look, next)
       : macSelect(ref, ref.read(activePaneProvider), next);
 
-  /// Asks about the one that is shown, whatever else is selected.
-  Future<void> _delete() async {
-    final entry = _shown;
+  /// Takes the one that is shown, whatever else is selected.
+  Future<void> _delete({bool forGood = false}) async {
     final scope = _scope();
+    // A key can come before the frame that shows what the last one selected.
+    final turned =
+        widget.look.entry != null &&
+        _selectionOf(scope.pane, scope.state) != widget.look.selection;
+    final picked = widget.look.entry != null && !turned
+        ? _list
+        : scope.remote == null
+        ? const <EntryLoc>[]
+        : macPicked(scope);
+    final entry =
+        picked.where((e) => e.path == _shown?.path).firstOrNull ??
+        picked.firstOrNull;
     if (entry == null || scope.remote == null) return;
     await deleteGroups(
       scope.context,
@@ -361,6 +373,7 @@ class _MacQuickLookPanelState extends ConsumerState<MacQuickLookPanel> {
           folder == entry.parentPath && entry.siblings.isNotEmpty
           ? entry.siblings
           : scope.state.childrenOf(folder),
+      forGood: forGood,
     );
   }
 

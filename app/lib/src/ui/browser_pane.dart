@@ -562,7 +562,8 @@ class BrowserPane extends ConsumerWidget {
                 _showFileMenu(context, ref, state, treeLoc(state, row), pos),
             onDropInto: (row, data) =>
                 dropOnto(context, ref, index, data, state.remote!, row.path),
-            onDeleteKey: () => deleteSelection(context, ref, index),
+            onDeleteKey: ({required forGood}) =>
+                deleteSelection(context, ref, index, forGood: forGood),
             onRenameKey: () => renameSelection(context, ref, index),
             onClipKey: ({required bool cut}) =>
                 stageSelection(context, ref, index, cut: cut),
@@ -610,6 +611,7 @@ class BrowserPane extends ConsumerWidget {
           if (!inResults && state.isStale)
             staleListingBar(context, ref, index, state),
           Expanded(child: body),
+          ?googleSignInBar(context, ref, state.remote),
           if (offerSubfolders)
             SearchSubfoldersRow(
               query: state.filter,

@@ -75,6 +75,7 @@ extension _Drawing on _MacFileAreaState {
                         ),
                       ),
                     ),
+                    ?googleSignInBar(context, ref, remote),
                     if (!results && s.filter.trim().isNotEmpty)
                       SearchSubfoldersRow(
                         query: s.filter,
@@ -335,7 +336,7 @@ extension _Drawing on _MacFileAreaState {
     return MacItem(
       row: row,
       remote: s.remote!,
-      name: _renames[path] ?? _shown(row.file),
+      name: _renames[(s.remote!.fs, path)] ?? _shown(row.file),
       where: _view == MacView.results ? macWhere(s, row.parentPath) : null,
       selected: selected(i),
       selectedAbove: selected(i - 1),

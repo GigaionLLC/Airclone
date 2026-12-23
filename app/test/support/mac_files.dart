@@ -78,8 +78,14 @@ class FilesClient extends ShellClient {
         }
         if ((p['opt'] as Map?)?['recurse'] == true) {
           calls.add((method, p));
+          // What is below the folder asked for, with paths from the top.
+          final asked = p['remote'] as String? ?? '';
           return {
-            'list': [for (final f in folders!.values) ...f],
+            'list': [
+              for (final MapEntry(:key, :value) in folders!.entries)
+                if (asked.isEmpty || key == asked || key.startsWith('$asked/'))
+                  ...value,
+            ],
           };
         }
       case 'operations/mkdir':

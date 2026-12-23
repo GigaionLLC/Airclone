@@ -346,7 +346,7 @@ a drop-down from the toolbar on a desktop, and the same set of operations in the
 | **Public link** | A shareable link, where the backend can mint one. This is usually where you decide a file is the one to send. |
 | **Checksums** | The same dialog the file list offers. |
 | **Copy path** | The full `remote:path`, for the console, a script or a message. |
-| **Delete** | Always last in the menu and set apart from the rest, because it is the one that cannot be undone. |
+| **Delete** | Always last in the menu and set apart from the rest. On a disk of this computer it moves to the Recycle Bin or Trash; elsewhere it cannot be undone. |
 | **Open in another app** | Hands the file to whatever your system uses for it. On iPhone and iPad it is **Open in Quick Look**: the previewer Files and Mail use, which shows Word, Excel, PowerPoint, Pages, Numbers, Keynote and more, with its own share button. A type Quick Look cannot show opens the share sheet instead. Android and desktop have no built-in previewer, so there the file opens in another app. |
 | **Share…** | Phones only, where the system has a share sheet. |
 
@@ -490,11 +490,29 @@ folder instead.
 Right-clicking or long-pressing **empty space** in a pane gives a shorter menu: `Paste`,
 `New folder`, `Refresh`, `Select all`, plus the sync-source items.
 
-Deleting always confirms first. The question names the folder the item is in, `Cancel` has the
-keyboard, so Enter deletes nothing, and the wording is blunt on purpose:
-"This permanently deletes the folder and everything inside it. This cannot be undone." There is no
-undo and no trash of Airclone's own — what the remote itself does with a deleted file is the
-remote's business.
+A **new folder** is looked for after it was made. If it is not there, because you may not write there
+or the name is not allowed, a message says so and why.
+
+S3 and other bucket storage keeps files only, so an empty folder does not last there. Airclone adds a
+small file called `.airclone` to a folder you make there, and to an empty one you copy or move there.
+It goes along when the folder is renamed, moved or copied, and does not count in the size of a folder.
+You can delete it. If nothing else is in the folder, the folder then goes too. At the top of such a
+remote a new folder is a new **bucket**: it gets no file, and its name has rules, which the dialog says.
+
+**Deleting on a disk of this computer** moves files and folders to the Recycle Bin on Windows, or to the
+Trash on a Mac and on Linux. It asks nothing, a short message says where they went, and you bring them
+back with the system's own bin. To delete for good, press `Shift+Delete`, or `Option+Cmd+Backspace` on a
+Mac: that always asks. Airclone also asks, and says why, when something cannot go to the bin: on a
+network drive, on a stick without a bin, when the bin is switched off, or when a file is too big for it.
+Folders that the system needs, such as your home folder, are not deleted at all.
+
+**Everywhere else deleting is for good and always confirms first:** on a remote, also one that is an
+alias of a folder here, and on phones, tablets and televisions. The question names the folder the item is
+in, `Cancel` has the keyboard, so Enter deletes nothing, and the wording is blunt on purpose:
+"This permanently deletes the folder and everything inside it. This cannot be undone." What the remote
+itself does with a deleted file is the remote's business.
+
+Deleting a **link** to a folder removes the link, never what is in the folder it leads to.
 
 **Renaming** asks the remote first whether the new name is free, so it never replaces another file. If
 the name is taken, or the remote cannot be asked, nothing is renamed and a message says why.
@@ -580,7 +598,8 @@ time to see the list in the app; this is the whole of it.
 | `Enter` | Open folder / preview file |
 | `Space` | Quick Look |
 | `F2` | Rename |
-| `Del` | Delete |
+| `Del` | Delete, to the Recycle Bin or Trash on a disk of this computer |
+| `Shift + Del` | Delete permanently, after a question |
 | `Ctrl + C` | Copy |
 | `Ctrl + X` | Cut |
 | `Ctrl + V` | Paste |
@@ -618,16 +637,19 @@ the same files through the same engine, arranged like Windows Explorer:
   other: Back returns from it. While a folder loads, refresh becomes a stop button, and `Esc` stops it too.
 - **The command bar** has `New`, the clipboard, `Rename`, `Share`, `Delete`, `Sort`, `View` and
   `Transfer`. In split view it also has `Copy to` and `Move to` with the name of the other folder.
-  Everything without a button is under `...`, and a button that cannot be used says why when you point
-  at it.
+  Everything without a button is under `More` (`...`), and a button that cannot be used says why when you
+  point at it.
+- **Transfers** is a button of its own at the right, beside `Details`. It shows how far your transfers are
+  and what failed. When you start one, its list opens by itself, without taking the keyboard; a click on
+  the files closes it. The check box `Open this when a transfer starts` in that list turns this off, and so
+  does **Settings → Transfers**. `Show all` in the list opens the full transfers panel.
 - **The navigation pane** on the left has your pinned folders, This PC and your remotes. A folder is
   listed only when you open or expand it. Drag its edge to resize it.
 - **The preview pane** on the right shows the selected file itself: `Alt+P`, or **View → Show → Preview
   pane**. It takes the place of Details, needs a window at least 960 pixels wide, and is not there on a
   phone or a television. A file from a remote that is over 10 MB, or any file from one while you are on
   mobile data, is only downloaded after you press **Show preview**. Sound and video wait for **Play**.
-- **The status bar** shows running transfers. Click them for a list, and `Show all` there for the full
-  transfers panel.
+- **The status bar** counts items and what is selected, and has the bandwidth limit and two views.
 - **In a smaller window**, under 960 pixels wide, the navigation pane opens over the files from the
   button before Back, and Details opens over them too. Two panes need 840 pixels; a tab that is split
   shows one side at a time below that, with both names above to switch. In a very low window all the
@@ -643,7 +665,7 @@ What works differently from the Airclone layout:
   an empty spot draws a box.
 - `Backspace` goes **back**; `Alt+↑` goes up. The mouse's back and forward buttons work.
 - `Ctrl+Tab` and `Ctrl+1` to `Ctrl+9` switch tabs. `F4` edits the address and `F3` searches.
-- `Ctrl+Shift+1` to `Ctrl+Shift+8` choose the view, `Ctrl+D` and `Shift+Delete` delete (it always asks),
+- `Ctrl+Shift+1` to `Ctrl+Shift+8` choose the view, `Ctrl+D` deletes as `Delete` does, `Shift+Delete` deletes for good,
   `Ctrl+E` searches and `Ctrl+R` refreshes.
 - On a Mac, an iPad and in a browser on a Mac, `Cmd` takes the place of `Ctrl`, and `Ctrl` keeps working.
   `Cmd+Backspace` deletes and `Cmd+D` does nothing. Tabs stay on `Ctrl+Tab`, and the views of
@@ -674,7 +696,8 @@ What works differently from the Airclone layout:
   A label beside the pointer says `Move to` or `Copy to` before you let go; hold `Ctrl` to copy or
   `Shift` to move. Between two remotes, and onto the navigation pane or This PC, it copies.
 
-`Delete` always asks first and is permanent, as everywhere in Airclone.
+`Delete` works as everywhere in Airclone: to the bin on a disk of this computer, otherwise for good, after a
+question.
 
 ## Where next
 

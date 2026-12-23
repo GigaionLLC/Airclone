@@ -191,7 +191,7 @@ void main() {
     ) async {
       await _start(tester, start: _new, confirmed: true);
       expect(find.text('Choose how Airclone looks'), findsOneWidget);
-      expect(find.text('Suggested for Windows'), findsOneWidget);
+      expect(find.text('Suggested'), findsOneWidget);
       expect(find.text('What you use now'), findsNothing);
       // The Airclone design is retired.
       expect(_offered(tester), ['Windows Style', 'macOS Style', 'Linux Style']);
@@ -234,10 +234,10 @@ void main() {
     testWidgets('an existing user who never chose: the suggestion is on, and '
         'what they have is one press away', (tester) async {
       final prefs = {'themeMode': 'dark'};
-      for (final (system, suggestion) in const [
-        (LookSystem.windows, 'Windows Style'),
-        (LookSystem.macos, 'macOS Style'),
-        (LookSystem.linux, 'Linux Style'),
+      for (final system in const [
+        LookSystem.windows,
+        LookSystem.macos,
+        LookSystem.linux,
       ]) {
         await _start(
           tester,
@@ -246,12 +246,12 @@ void main() {
           overrides: [lookSystemProvider.overrideWithValue(system)],
         );
         expect(find.text('New: choose how Airclone looks'), findsOneWidget);
-        expect(find.text('Suggested for ${system.label}'), findsOneWidget);
+        expect(find.text('Suggested'), findsOneWidget);
         expect(
           find.textContaining('Nothing changes until you press Use this look.'),
           findsOneWidget,
         );
-        expect(_selected(tester), suggestion);
+        expect(_selected(tester), 'Windows Style');
         // Nothing is stored by showing it.
         expect(await _stored(), {..._experimental, ...prefs});
         if (_keep.evaluate().isNotEmpty) await _tap(tester, _keep);
@@ -269,13 +269,14 @@ void main() {
       }
     }, variant: shellPlatform);
 
-    testWidgets('phones and tablets: like Windows on Android, like macOS on '
-        'iOS', (tester) async {
-      for (final (system, form, suggestion) in const [
-        (LookSystem.android, DeviceForm.phone, 'Windows Style'),
-        (LookSystem.android, DeviceForm.tablet, 'Windows Style'),
-        (LookSystem.ios, DeviceForm.phone, 'macOS Style'),
-        (LookSystem.ios, DeviceForm.tablet, 'macOS Style'),
+    testWidgets('phones and tablets: Windows Style on Android and iOS', (
+      tester,
+    ) async {
+      for (final (system, form) in const [
+        (LookSystem.android, DeviceForm.phone),
+        (LookSystem.android, DeviceForm.tablet),
+        (LookSystem.ios, DeviceForm.phone),
+        (LookSystem.ios, DeviceForm.tablet),
       ]) {
         await _pumpPage(
           tester,
@@ -284,11 +285,8 @@ void main() {
           textScale: 0.5,
           system: system,
         );
-        expect(_selected(tester), suggestion, reason: '$system $form');
-        expect(
-          find.text('Suggested for ${system.labelOn(form)}'),
-          findsOneWidget,
-        );
+        expect(_selected(tester), 'Windows Style', reason: '$system $form');
+        expect(find.text('Suggested'), findsOneWidget);
         await tester.pumpWidget(const SizedBox());
       }
     }, variant: shellPlatform);
@@ -413,7 +411,7 @@ void main() {
       expect(_offered(tester), ['macOS Style', 'Linux Style', 'Airclone']);
       expect(_selected(tester), 'Airclone');
       // It only stands in for the one that is meant for Windows.
-      expect(find.textContaining('Suggested for'), findsNothing);
+      expect(find.text('Suggested'), findsNothing);
       await tester.pumpWidget(const SizedBox());
 
       // Also for someone whose skin means the unfinished one.
@@ -431,7 +429,7 @@ void main() {
         'Airclone',
       ]);
       expect(find.text('Experimental'), findsOneWidget);
-      expect(find.textContaining('Suggested for'), findsNothing);
+      expect(find.text('Suggested'), findsNothing);
       expect(_selected(tester), 'Airclone');
     }, variant: shellPlatform);
 
@@ -461,7 +459,7 @@ void main() {
         ],
       );
       expect(find.text('Arranged like the Finder.'), findsOneWidget);
-      expect(find.text('Suggested for macOS'), findsOneWidget);
+      expect(find.text('Suggested'), findsOneWidget);
       expect(_selected(tester), 'macOS Style');
       expect(find.text('What you use now'), findsNothing);
       await _tap(tester, _keep);
@@ -920,7 +918,7 @@ void main() {
       }
 
       expect(_selected(tester), 'Windows Style');
-      expect(find.text('Suggested for TV'), findsOneWidget);
+      expect(find.text('Suggested'), findsOneWidget);
       expect(focused(), LookLayoutCard);
       await _press(tester, LogicalKeyboardKey.arrowRight);
       await _press(tester, LogicalKeyboardKey.enter);
@@ -952,6 +950,9 @@ void main() {
         size: const Size(960, 540),
         overrides: [lookSystemProvider.overrideWithValue(LookSystem.android)],
       );
+      // Not asked before Windows Style is finished there, but free to look.
+      expect(_page, findsNothing);
+      await _openFromSettings(tester);
       bool on(Finder what) {
         final at = FocusManager.instance.primaryFocus?.context;
         final target = tester.element(what);
@@ -982,11 +983,14 @@ void main() {
           Offset.zero & const Size(960, 540),
         );
       }
+      // Keep what I have now is beside it.
+      if (!on(button)) await _press(tester, LogicalKeyboardKey.arrowRight);
       expect(on(button), isTrue);
       await tester.sendKeyEvent(LogicalKeyboardKey.select, platform: 'android');
       await tester.pumpAndSettle();
       expect(_page, findsNothing);
-      expect(await _stored(), {'skin': 'macos', kLookSeenKey: 1});
+      // That was not the question everybody gets once.
+      expect(await _stored(), {'skin': 'macos'});
     }, variant: shellPlatform);
 
     testWidgets('a screen reader hears one named choice at a time', (
@@ -1006,7 +1010,7 @@ void main() {
         card.label,
         startsWith('Windows Style\nLike Windows Explorer\nArranged '),
       );
-      expect(card.label, contains('Suggested for Windows'));
+      expect(card.label, contains('Suggested'));
       expect(
         card,
         isSemantics(

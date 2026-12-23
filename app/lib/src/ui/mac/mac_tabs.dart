@@ -14,6 +14,7 @@ import '../layout_kit/text_size.dart';
 import '../theme/motion.dart';
 import 'mac_button.dart';
 import 'mac_icons.dart';
+import 'mac_item.dart' show MacName;
 import 'mac_menus.dart';
 import 'mac_place_drop.dart';
 import 'mac_region.dart';
@@ -319,10 +320,8 @@ class _TabState extends ConsumerState<_Tab> {
             const SizedBox(width: 4),
           ],
           Flexible(
-            child: Text(
+            child: MacName(
               label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
               style: s.text(
                 11,
                 color: front ? s.sidebarSelectedText : s.barText,

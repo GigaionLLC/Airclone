@@ -5,6 +5,7 @@ import '../../rclone/models/job.dart';
 import '../../state/jobs_controller.dart';
 import '../layout_kit/text_size.dart';
 import '../layout_kit/transfers.dart';
+import '../layout_kit/transfers_open.dart';
 import '../recent_activity_panel.dart';
 import '../theme/tokens.dart';
 import 'explorer_compact_sheet.dart';
@@ -68,6 +69,15 @@ class _ExplorerCompactTransfersState
         const SizedBox(height: Space.x2),
         Divider(height: 1, thickness: 1, color: s.c.border),
         Expanded(child: _recent ? const RecentActivityPanel() : _transfers(s)),
+        if (!_recent) ...[
+          Divider(height: 1, thickness: 1, color: s.c.border),
+          KitOpenTransfersSwitch(
+            style: TextStyle(fontSize: 13, color: s.c.text),
+            accent: s.c.primary,
+            height: 48,
+            padding: const EdgeInsets.symmetric(horizontal: Space.x3),
+          ),
+        ],
       ],
     );
   }

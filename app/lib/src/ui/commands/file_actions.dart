@@ -31,6 +31,8 @@ import '../browser_transfer_actions.dart';
 import '../change_failure.dart';
 import '../checksum_dialog.dart';
 import '../dedupe_dialog.dart';
+import '../../state/delete_service.dart';
+import '../../state/recycle_bin.dart';
 import '../delete_action.dart';
 import '../destination_picker.dart';
 import '../file_op_dialogs.dart';
@@ -210,8 +212,9 @@ void stageGroups(
   }
 }
 
-/// Delete every entry in [groups] after one confirm, each from its own folder,
-/// then re-list the folders touched.
+/// Delete every entry in [groups], each from its own folder, then re-list the
+/// folders touched. See [confirmAndDelete] for the bin, the question and
+/// [forGood].
 Future<void> deleteGroups(
   BuildContext context,
   WidgetRef ref,
@@ -219,16 +222,24 @@ Future<void> deleteGroups(
   Remote remote,
   List<EntryGroup> groups, {
   required FolderListing listing,
+  bool forGood = false,
 }) async {
   // Taken now: before a long delete ends the pane may be closed, and its `ref`
   // with it, or another tab may be in front.
   final ctrl = ref.read(paneProvider(index).notifier);
   final tab = ctrl.currentTab;
   final outcome = ref.read(folderOutcomeProvider.notifier);
-  final result = await confirmAndDelete(context, ref, remote, [
-    for (final g in groups)
-      for (final f in g.files) (parentPath: g.parentPath, file: f),
-  ], listing: listing);
+  final result = await confirmAndDelete(
+    context,
+    ref,
+    remote,
+    [
+      for (final g in groups)
+        for (final f in g.files) (parentPath: g.parentPath, file: f),
+    ],
+    listing: listing,
+    forGood: forGood,
+  );
   if (!result.ran) return;
   for (final g in groups) {
     outcome.state = FolderOutcome.deleted(remote.fs, g.parentPath);
@@ -306,8 +317,9 @@ Future<void> renameEntry(
 Future<void> deleteSelection(
   BuildContext context,
   WidgetRef ref,
-  int index,
-) async {
+  int index, {
+  bool forGood = false,
+}) async {
   final state = ref.read(paneProvider(index));
   if (state.remote == null) return;
   await deleteGroups(
@@ -317,6 +329,7 @@ Future<void> deleteSelection(
     state.remote!,
     selectionGroups(state),
     listing: state.childrenOf,
+    forGood: forGood,
   );
 }
 
@@ -916,6 +929,7 @@ void findDuplicates(BuildContext context, WidgetRef ref, int index) {
   final folder = st.openFolder;
   final client = ref.read(engineControllerProvider).client;
   if (remote == null || client == null) return;
+  final service = ref.read(deleteServiceProvider);
   showDedupeDialog(
     context,
     client: client,
@@ -924,6 +938,15 @@ void findDuplicates(BuildContext context, WidgetRef ref, int index) {
     label: folder.isEmpty ? remote.name : '${remote.name}/$folder',
     basePath: folder,
     onChanged: () => ref.read(paneProvider(index).notifier).refresh(),
+    deleteLocal: usesBin(remote) && ref.read(recycleBinProvider) is! NoBin
+        ? (context, copies) => deleteAsking(
+            context,
+            service,
+            remote,
+            copies,
+            listing: (_) => null,
+          )
+        : null,
   );
 }
 

@@ -20,6 +20,7 @@ import '../explorer/explorer_transfers_parts.dart'
 import '../format.dart';
 import '../layout_kit/menu.dart';
 import '../layout_kit/transfers.dart';
+import '../layout_kit/transfers_open.dart';
 import '../op_failure.dart';
 import '../theme/tokens.dart';
 import 'mac_button.dart';
@@ -28,6 +29,7 @@ import 'mac_icons.dart';
 import 'mac_item.dart';
 import 'mac_menu.dart';
 import 'mac_style.dart';
+import '../overflow_name.dart';
 
 class MacTransfersPopover extends ConsumerWidget {
   const MacTransfersPopover({super.key, required this.onClose});
@@ -114,6 +116,13 @@ class MacTransfersPopover extends ConsumerWidget {
             ),
           ),
         line,
+        KitOpenTransfersSwitch(
+          style: s.text(12),
+          accent: s.accent,
+          height: s.size.capsule,
+          padding: const EdgeInsets.symmetric(horizontal: Space.x3),
+        ),
+        line,
         _Bottom(onClose: onClose),
       ],
     );
@@ -164,7 +173,9 @@ class MacTransferRow extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                MacName(t.title, style: s.text(13)),
+                t.ofRemote
+                    ? OverflowName(t.title, style: s.text(13))
+                    : MacName(t.title, style: s.text(13)),
                 if (t.isActive) ...[
                   const SizedBox(height: Space.x1),
                   ExcludeSemantics(
@@ -187,12 +198,7 @@ class MacTransferRow extends ConsumerWidget {
                     style: quiet,
                   ),
                 ] else if (t.route case final route?)
-                  Text(
-                    route,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: quiet,
-                  ),
+                  OverflowName(route, style: quiet),
                 if (failed.isNotEmpty) _why(s, failed),
               ],
             ),

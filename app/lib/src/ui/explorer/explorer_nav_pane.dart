@@ -12,6 +12,7 @@ import '../add_remote_dialog.dart';
 import '../commands/primary_key.dart';
 import '../layout_kit/places.dart';
 import '../layout_kit/text_size.dart';
+import '../overflow_name.dart';
 import '../theme/tokens.dart';
 import 'explorer_form.dart';
 import 'explorer_nav_pane_row.dart';
@@ -54,19 +55,39 @@ class ExplorerNavPane extends ConsumerWidget {
   /// forgetting the chosen width.
   final double room;
 
-  static const minWidth = 160.0;
+  static const minWidth = 170.0;
   static const maxWidth = 420.0;
   static const defaultWidth = 240.0;
+
+  /// The widest it gets without being dragged.
+  static const mostByItself = 320.0;
+
+  double _widthForNames(BuildContext context, WidgetRef ref) {
+    final remotes = ref.watch(remotesProvider).valueOrNull ?? const [];
+    return ExplorerNavPaneRow.widthFor(
+          context,
+          widestName(context, [
+            for (final r in remotes)
+              if (!r.isLocal) r.name,
+          ], style: const TextStyle(fontSize: ExplorerNavPaneRow.nameSize)),
+        ) +
+        2 * _NavListState._padding +
+        6;
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ExplorerStyle.of(context);
     final chosen = ref.watch(explorerNavWidthProvider);
-    // Until it is dragged, large text gets a little more room.
-    final more = chosen == defaultWidth
-        ? 60 * (min(textScaleOf(context), 2) - 1)
-        : 0;
-    final width = (chosen + more)
+    // Until it is dragged it is as wide as the longest name needs on one line,
+    // within reason, and large text gets a little more room.
+    final wanted = chosen == defaultWidth
+        ? max(
+            defaultWidth + 60 * (min(textScaleOf(context), 2) - 1),
+            min(mostByItself, _widthForNames(context, ref)),
+          )
+        : chosen;
+    final width = wanted
         .clamp(minWidth, max(minWidth, min(maxWidth, room)))
         .toDouble();
     final fixed = fixedWidth;
@@ -115,6 +136,10 @@ class _NavListState extends ConsumerState<_NavList> {
   double _rowHeight = 32;
   static const _dividerHeight = 17.0;
 
+  /// Of every row: the name of a remote takes the lines it needs.
+  List<double> _extents = const [];
+  late final _names = OverflowNameSizer(onFonts: () => setState(() {}));
+
   final _focus = FocusNode(debugLabel: 'Navigation pane');
   final _scroll = ScrollController();
   late final ExplorerNavTreeController _tree;
@@ -141,12 +166,51 @@ class _NavListState extends ConsumerState<_NavList> {
     // change.
     final tree = _tree;
     Future.microtask(tree.cancelWaiting);
+    _names.dispose();
     _focus.dispose();
     _scroll.dispose();
     super.dispose();
   }
 
-  double _extent(int i) => _items[i].isDivider ? _dividerHeight : _rowHeight;
+  double _extent(int i) => i < _extents.length ? _extents[i] : _rowHeight;
+
+  /// A name of three lines and more gets some air.
+  double _highFor(double extra) => _rowHeight + (extra > 0 ? extra + 6 : 0);
+
+  /// For a list that is [width] wide.
+  void _measure(BuildContext context, double width) {
+    _extents = [
+      for (final item in _items)
+        if (item.isDivider)
+          _dividerHeight
+        else if (item.whole)
+          _highFor(
+            _names.extra(
+              context,
+              item.label,
+              ExplorerNavPaneRow.nameRoom(context, item, width),
+              rowHeight: _rowHeight - 2,
+              style: const TextStyle(fontSize: ExplorerNavPaneRow.nameSize),
+            ),
+          )
+        else
+          _rowHeight,
+    ];
+    _names.sweep();
+  }
+
+  /// The row that is about [by] pixels below or above row [from].
+  int _rowsIn(int from, double by) {
+    final way = by.sign.toInt();
+    var left = by.abs();
+    var rows = 0;
+    for (var i = from + way; i >= 0 && i < _items.length; i += way) {
+      left -= _extent(i);
+      if (left < 0 && rows > 0) break;
+      if (!_items[i].isDivider) rows++;
+    }
+    return max(1, rows) * way;
+  }
 
   int get _cursorIndex {
     final i = _items.indexWhere((e) => e.id == _cursor);
@@ -249,7 +313,7 @@ class _NavListState extends ConsumerState<_NavList> {
       _openInTab(item);
       return KeyEventResult.handled;
     }
-    final page = max(1, _scroll.position.viewportDimension ~/ _rowHeight - 1);
+    final page = _scroll.position.viewportDimension - _rowHeight;
     if (enter || key == LogicalKeyboardKey.space) {
       _moveTo(at);
       // Holding the key down must not list a folder over and over.
@@ -259,9 +323,9 @@ class _NavListState extends ConsumerState<_NavList> {
     } else if (key == LogicalKeyboardKey.arrowUp) {
       _step(at, -1);
     } else if (key == LogicalKeyboardKey.pageDown) {
-      _step(at, page);
+      _step(at, _rowsIn(at, page));
     } else if (key == LogicalKeyboardKey.pageUp) {
-      _step(at, -page);
+      _step(at, _rowsIn(at, -page));
     } else if (key == LogicalKeyboardKey.home) {
       _moveTo(0);
     } else if (key == LogicalKeyboardKey.end) {
@@ -318,6 +382,7 @@ class _NavListState extends ConsumerState<_NavList> {
     return ExplorerNavPaneRow(
       key: ValueKey(item.id),
       item: item,
+      height: _rowHeight,
       current: _lit && i == _current,
       ring: _keyboard && _focus.hasFocus && i == _cursorIndex,
       onOpen: action == null
@@ -367,12 +432,23 @@ class _NavListState extends ConsumerState<_NavList> {
             if (!has) _cursor = null;
           }),
           onKeyEvent: _onKey,
-          child: ListView.builder(
-            controller: _scroll,
-            padding: const EdgeInsets.fromLTRB(Space.x1, _padding, 0, _padding),
-            itemCount: _items.length,
-            itemExtentBuilder: (i, _) => i < _items.length ? _extent(i) : null,
-            itemBuilder: _row,
+          child: LayoutBuilder(
+            builder: (context, box) {
+              _measure(context, box.maxWidth - Space.x1);
+              return ListView.builder(
+                controller: _scroll,
+                padding: const EdgeInsets.fromLTRB(
+                  Space.x1,
+                  _padding,
+                  0,
+                  _padding,
+                ),
+                itemCount: _items.length,
+                itemExtentBuilder: (i, _) =>
+                    i < _items.length ? _extent(i) : null,
+                itemBuilder: _row,
+              );
+            },
           ),
         ),
       ),

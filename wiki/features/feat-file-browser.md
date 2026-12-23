@@ -290,6 +290,17 @@ ends as Failed and names them.
 **Deletes** of several things, or of a folder, are one job with a count and a Stop
 ([`delete_service.dart`](../../app/lib/src/state/delete_service.dart)). It ends with what is gone and what is not.
 
+On a disk of this computer (`Remote.isLocal`, never an alias or a crypt over one) they go to the bin of the
+system without a question: [`recycle_bin.dart`](../../app/lib/src/state/recycle_bin.dart) and
+`native/recycle_bin_*.dart`, `IFileOperation` on Windows, `FileManager.trashItem` on macOS, GIO on Linux.
+`DeleteService.plan` asks the bin about every item first. A bin never deletes for good: it throws
+`BinRefused`, which leads to the question, or `BinFailed`. It gets the one exact path that was picked, and
+the names the engine shows with look-alike signs are looked up on the disk. A browser asks the computer that
+serves it, over `/api/bin`, which takes the same paths as a delete and nothing else.
+
+For good, a folder on a disk is first removed as if it were empty: that takes a link, and fails for a folder
+with something in it. A purge of a link would empty the folder it leads to.
+
 The confirmation catalogue that this belongs to lives in
 [Validation Standards](../core/11-validation-standards.md) — the rule there is that anything which
 can delete or overwrite names the consequence before it happens.

@@ -399,6 +399,13 @@ extension _Following on _ExplorerFileAreaState {
     if (ModalRoute.of(context)?.isCurrent ?? true) _node.requestFocus();
   }
 
+  /// What is selected here is what the keys are for from now on, also when a
+  /// screen reader did it and the other side had them.
+  void _takeKeys() {
+    _node.requestFocus();
+    _activate();
+  }
+
   void _activate() {
     final active = ref.read(activePaneProvider.notifier);
     if (active.state != _pane) active.state = _pane;

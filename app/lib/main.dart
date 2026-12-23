@@ -17,6 +17,8 @@ import 'src/ui/error_surface.dart';
 import 'src/ui/popout_image_app.dart';
 import 'src/headless/update_cli.dart';
 import 'src/ui/input_log.dart';
+import 'src/ui/licenses.dart';
+import 'src/webui/web_font_licenses.dart';
 import 'src/webui/webui_options.dart';
 import 'src/webui/webui_runner.dart';
 
@@ -73,6 +75,8 @@ Future<void> main(List<String> args) async {
     WidgetsFlutterBinding.ensureInitialized();
   }
   installVisibleErrorWidget();
+  registerAppLicenses();
+  if (HostPlatform.isWeb) registerWebFontLicenses();
   // Pop-out image sub-window (desktop only). desktop_multi_window spins up a
   // SECOND FlutterEngine in THIS process for each popped-out image; that engine
   // re-runs main(), but its payload arrives via the plugin channel

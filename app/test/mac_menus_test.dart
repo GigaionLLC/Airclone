@@ -198,6 +198,7 @@ void main() {
       final not = {
         ...[AppCommands.open, AppCommands.editAddress],
         ...[AppCommands.view, AppCommands.show, AppCommands.newMenu],
+        AppCommands.deleteForGood,
       };
       expect([
         for (final c in AppCommands.all)

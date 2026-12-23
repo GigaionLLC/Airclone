@@ -49,7 +49,7 @@ reading their failures.
 
 | Check | Runs | Typical failure | Do |
 | :--- | :--- | :--- | :--- |
-| `analyze-test` | in `app/`: `flutter pub get`, `dart format --set-exit-if-changed`, `flutter analyze`, `flutter test --coverage`, `flutter build web` | **Format:** the log lists the files `dart format` would change | Apply the change the log shows, by hand, exactly as shown |
+| `analyze-test` | in `app/`: `flutter pub get`, `dart format --set-exit-if-changed`, `flutter analyze`, `flutter test --coverage`, `flutter build web`, `dart tool/web_fonts.dart fetch` | **Format:** the log lists the files `dart format` would change | Apply the change the log shows, by hand, exactly as shown |
 | | | **Analyze:** `info`, `warning` or `error` with `file:line:col` and a lint name | Fix the line. Don't add `// ignore:` unless the lint is wrong for that line, with a reason in the comment |
 | | | **Test:** `Expected: ... Actual: ...` plus the test name | Find the test in `app/test/`, see whether your change caused it. Fix the code, or fix the test if the behaviour change was intended |
 | | | **Web build:** a `dart:io` or FFI import reached web code | Use the `_io` / `_web` conditional-import pairs that already exist (`*_io.dart`, `*_web.dart`) |
@@ -70,6 +70,7 @@ reading their failures.
 | `linux-runner.yml` red on the `popout` job | `continue-on-error` probe, fails by design | Ignore |
 | `asc-version.yml mode=report` red "no editable version" | Expected when nothing is editable | Ignore; never use it to poll |
 | A green dry-run store workflow | Green while nothing changed | Read the log's answer, not the tick (rule 9) |
+| "This Flutter wants other web fonts than app/tool/web_fonts.sha256 lists" | The Flutter pin moved, and its web engine uses newer fallback fonts | With the new Flutter: `cd app && flutter precache --web && dart tool/web_fonts.dart renew`, read the change, commit it. A family it calls new needs its license looked up and a line in `app/web/fallback-fonts/OFL.txt` |
 | The weekly Monday 06:00 UTC `CI` run red with no repo change | Upstream drift: a new Flutter, pub package or rclone | Treat as work: find what moved. Pins live in `release.yml` and `ci.yml` |
 | `HTTP 403 ... secondary rate limit` from `gh` | Too many calls in parallel or too fast | One watcher, 90 s |
 | Push rejected for a workflow file over HTTPS | The gh token lacks `workflow` scope | Push over SSH (coordinator playbook step 3.6) |

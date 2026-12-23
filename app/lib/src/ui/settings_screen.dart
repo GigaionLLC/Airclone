@@ -52,12 +52,14 @@ import '../state/window_backdrop.dart';
 import 'config_encryption_dialog.dart';
 import 'config_export_dialog.dart';
 import 'format.dart';
+import '../state/transfers_list.dart';
 import 'photo_backup_section.dart';
 import 'tray_settings_section.dart';
 import 'config_import_dialog.dart';
 import 'dialog_body.dart';
 import 'layouts/layout_spec.dart';
 import 'external_backup_dialogs.dart';
+import 'licenses.dart';
 import 'media_capabilities_dialog.dart';
 import 'mount_options_editor.dart';
 import 'offline_qr_dialog.dart';
@@ -139,11 +141,9 @@ class SettingsContent extends ConsumerWidget {
         const SizedBox(height: Space.x4),
         _ThemeSection(),
         // The rows of the layout in use.
+        const SizedBox(height: Space.x4),
         ...layoutSpec(ref.watch(chosenLayoutProvider)).settings,
-        if (desktop) ...[
-          const SizedBox(height: Space.x4),
-          _InterfaceSizeSection(),
-        ],
+        if (desktop) _InterfaceSizeSection(),
         if (desktop) ...[const SizedBox(height: Space.x4), _BackdropSection()],
         const SizedBox(height: Space.x5),
         const _GroupHeader('Thumbnails and previews'),
@@ -157,6 +157,7 @@ class SettingsContent extends ConsumerWidget {
         if (desktop || advanced || HostPlatform.isIOS) ...[
           const SizedBox(height: Space.x5),
           const _GroupHeader('Transfers'),
+          const _OpenTransfersRow(),
           if (HostPlatform.isIOS) const _IosKeepScreenOnRow(),
           // Desktop only: Android's directory picker returns SAF content://
           // URIs, which can't be a default download folder for the engine.
@@ -259,9 +260,27 @@ class SettingsContent extends ConsumerWidget {
         const SizedBox(height: Space.x5),
         const _GroupHeader('Diagnostics'),
         const _DiagnosticsSection(),
+        const SizedBox(height: Space.x5),
+        const _GroupHeader('About'),
+        const _AboutSection(),
       ],
     );
   }
+}
+
+/// Settings → About: what Airclone is made of, and under which terms.
+class _AboutSection extends ConsumerWidget {
+  const _AboutSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Align(
+    alignment: AlignmentDirectional.centerStart,
+    child: OutlinedButton.icon(
+      onPressed: () => openLicenses(context, ref),
+      icon: const Icon(Icons.description_outlined, size: 16),
+      label: const Text('Licenses'),
+    ),
+  );
 }
 
 /// A small all-caps label that groups the settings sections below it.
@@ -3141,6 +3160,41 @@ class _FlatpakMountNotice extends StatelessWidget {
 
 /// iOS: keep the screen on while a transfer runs (#52). iOS suspends an app
 /// shortly after the phone locks, so without this a long sync stops there.
+class _OpenTransfersRow extends ConsumerWidget {
+  const _OpenTransfersRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = AircloneTheme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Space.x3),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Open the list when a transfer starts',
+                  style: TextStyle(color: c.text, fontSize: 13),
+                ),
+                Text(
+                  'When this is off, the Transfers button shows how far it is.',
+                  style: TextStyle(color: c.textFaint, fontSize: 11),
+                ),
+              ],
+            ),
+          ),
+          Switch(
+            value: ref.watch(openTransfersProvider),
+            onChanged: ref.read(openTransfersProvider.notifier).set,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _IosKeepScreenOnRow extends ConsumerWidget {
   const _IosKeepScreenOnRow();
 

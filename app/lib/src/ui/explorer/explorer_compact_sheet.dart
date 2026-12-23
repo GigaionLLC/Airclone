@@ -15,6 +15,7 @@ import '../commands/window_scope.dart';
 import '../layout_kit/menu.dart';
 import '../layout_kit/menu_panel.dart';
 import '../layout_kit/places.dart';
+import '../overflow_name.dart';
 import '../theme/tokens.dart';
 import 'explorer_compact_commands.dart';
 import 'explorer_form.dart';
@@ -157,10 +158,8 @@ class ExplorerCompactTitle extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(Space.x4, 0, Space.x4, Space.x2),
     child: Semantics(
       header: true,
-      child: Text(
+      child: OverflowName(
         text,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
         style: TextStyle(
           fontSize: 16,
           fontWeight: FontWeight.w600,
@@ -269,7 +268,7 @@ class ExplorerCompactMenuRow extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
+                        OverflowName(
                           item.label,
                           style: TextStyle(
                             fontSize: 15,

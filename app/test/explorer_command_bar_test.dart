@@ -72,6 +72,9 @@ void main() {
           ..removeWhere((id, _) => r.button(id).evaluate().isNotEmpty);
         expect(wanted.length - gone.length, greaterThanOrEqualTo(before));
         before = wanted.length - gone.length;
+        if (!split && r.button('transfer').evaluate().isNotEmpty) {
+          expect(r.button('view'), findsOneWidget, reason: 'View goes last');
+        }
         final more = t.getRect(r.button('more'));
         expect(
           more.right,
@@ -140,6 +143,8 @@ void main() {
       ...{'closeTabsRight', 'reopenTab'},
       // On a remote that is what Open does.
       'preview',
+      // Shift+Del, beside Delete.
+      'deleteForGood',
       ..._otherLayouts,
     };
     expect([

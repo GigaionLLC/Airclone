@@ -322,6 +322,12 @@ password* instead. Correct them in the remote's settings, then press **Try again
 
 ---
 
+## Google Drive or Google Photos is slow, or says there are too many requests
+
+From April 1, 2027, Google limits the sign-in that every app with rclone shares. A sign-in of your own is
+not affected: [Google Drive and Google Photos: your own sign-in](google-drive.md) says why this happens
+and how to change over.
+
 ## A crypt folder says it is empty, or is missing files
 
 This one is worth understanding, because rclone reports success while doing it.
@@ -474,10 +480,11 @@ a card instead of your files:
   now — nothing else to install." with a `Download rclone engine` button. This
   never appears on **Windows or Android**, where the engine ships inside the
   app.
-- **`Engine error`** — with `Retry download` and `Re-check for a local rclone`.
-  If the message says the engine stopped unexpectedly, start it again from here.
-  If it says the installed rclone is older than the minimum Airclone supports,
-  the same button updates it.
+- **`Engine error`** — with `Start again`. An engine that stops by itself is
+  started again without asking; this card comes up when it stops a second time
+  within a minute, or does not start. If the message says the installed rclone is
+  older than the minimum Airclone supports, the button is `Download rclone
+  engine`, which updates it.
 - **`Unlock your config`** — see the next item.
 
 **Your rclone config is encrypted and locked.** The card reads `Unlock your

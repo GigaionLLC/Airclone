@@ -120,6 +120,9 @@ class _MacColumnsState extends ConsumerState<MacColumns> {
   final _typing = TypeToFind();
   late final Set<int> _shown = ref.read(_shownProvider);
 
+  /// The one in front.
+  late Object _tab = _ctrl.currentTab;
+
   /// How far each column was scrolled, and the strip of each tab.
   final _tops = <(Object, String, String), double>{};
   final _lefts = <Object, double>{};
@@ -154,7 +157,8 @@ class _MacColumnsState extends ConsumerState<MacColumns> {
   String? _springOn;
 
   /// The columns from before a drag opened others.
-  (String first, String open, EntrySelection selection)? _beforeSpring;
+  ({ColumnView view, String open, EntrySelection selection, ColumnState after})?
+  _beforeSpring;
   Timer? _springBack;
 
   int get _pane => widget.pane;
@@ -184,6 +188,7 @@ class _MacColumnsState extends ConsumerState<MacColumns> {
   void didUpdateWidget(MacColumns old) {
     super.didUpdateWidget(old);
     if (old.pane == _pane) return;
+    _tab = _ctrl.currentTab;
     _shown
       ..remove(old.pane)
       ..add(_pane);
@@ -259,7 +264,13 @@ class _MacColumnsState extends ConsumerState<MacColumns> {
   KeyEventResult _key(FocusNode node, KeyEvent e) {
     if (e is KeyUpEvent || !node.hasPrimaryFocus) return KeyEventResult.ignored;
     final view = _view;
-    if (view == null) return KeyEventResult.ignored;
+    if (view == null) {
+      // Another view is about to be drawn. An arrow would take the keyboard out
+      // of the files.
+      return _moves.containsKey(e.logicalKey)
+          ? KeyEventResult.handled
+          : KeyEventResult.ignored;
+    }
     return _handleKey(view, e)
         ? KeyEventResult.handled
         : KeyEventResult.ignored;
@@ -267,6 +278,14 @@ class _MacColumnsState extends ConsumerState<MacColumns> {
 
   bool _handleKey(ColumnView view, KeyEvent e) {
     final key = e.logicalKey;
+    // Also Delete and other commands: no name box behind their question.
+    _slow?.cancel();
+    // The name box is on its way. A Delete or a letter is meant for the name,
+    // and must not reach the files.
+    if (_renaming != null) {
+      if (key == LogicalKeyboardKey.escape) _redraw(() => _renaming = null);
+      return true;
+    }
     final chord =
         _keys.isAltPressed || _keys.isControlPressed || _keys.isMetaPressed;
     if (_moves[key] case final move? when !chord) {
@@ -339,7 +358,8 @@ class _MacColumnsState extends ConsumerState<MacColumns> {
     final at = row == null
         ? const Offset(28, 20)
         : Offset(28, (row + .5) * column!.rowHeight - column.offset);
-    unawaited(_openMenu(folder, row, area.localToGlobal(at)));
+    final path = row == null ? null : now.listings[folder]!.paths[row];
+    unawaited(_openMenu(folder, path, area.localToGlobal(at), row: row));
   }
 
   /// Whatever the user does ends a wait for a second click.
@@ -648,9 +668,15 @@ class _MacColumnsState extends ConsumerState<MacColumns> {
                 clip.parentPath == folder &&
                 clip.files.any((f) => f.name == file.name),
             onPress: _down,
-            onHold: (row, at) => _held(folder, row, at),
+            onHold: (row, at) =>
+                _held(folder, row == null ? null : listing!.paths[row], at),
             onOpenRow: () => _view?.showColumn(open!),
-            onSelect: _ctrl.clickInColumns,
+            onSelect: (path) {
+              // What is selected is what the keys are for, on this side too.
+              _node.requestFocus();
+              _activate();
+              _ctrl.clickInColumns(path);
+            },
           ),
         ),
         Align(

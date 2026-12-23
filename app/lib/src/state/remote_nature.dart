@@ -73,7 +73,7 @@ class Natures {
 
   Future<Nature> _of(String fs, int depth) async {
     if (isDisk(fs)) return Nature(onDisk: true, disk: fs);
-    final (:name, :options) = _parts(placeOf(fs).first);
+    final (:name, :options) = partsOf(placeOf(fs).first);
     Map<String, Object?> config = options;
     var known = true;
     if (name.startsWith(':')) {
@@ -172,7 +172,7 @@ class Natures {
   }
 
   /// The name and the options in `name,key=value,other='a:b':`.
-  static ({String name, Map<String, String> options}) _parts(String root) {
+  static ({String name, Map<String, String> options}) partsOf(String root) {
     var text = root.endsWith('/') ? root.substring(0, root.length - 1) : root;
     if (text.endsWith(':')) text = text.substring(0, text.length - 1);
     final parts = <String>[];

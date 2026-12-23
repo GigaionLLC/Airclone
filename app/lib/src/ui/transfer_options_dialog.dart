@@ -6,6 +6,7 @@ import 'dialog_body.dart';
 import '../state/advanced_mode.dart';
 import '../state/transfer_options.dart';
 import 'theme/tokens.dart';
+import 'overflow_name.dart';
 
 /// Shows the advanced Copy/Move/Sync dialog (the power path).
 ///
@@ -255,10 +256,8 @@ class _TransferOptionsDialogState extends State<_TransferOptionsDialog> {
         child: Text(label, style: TextStyle(color: c.textFaint, fontSize: 12)),
       ),
       Expanded(
-        child: Text(
+        child: OverflowName(
           value,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
           style: TextStyle(
             color: c.textMuted,
             fontSize: 12,

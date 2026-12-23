@@ -12,6 +12,8 @@ import '../../state/shell_layout.dart';
 import '../commands/side_panes.dart';
 import '../layout_kit/back.dart';
 import '../layout_kit/places.dart';
+import '../layout_kit/transfers.dart';
+import '../layout_kit/transfers_open.dart';
 import '../settings_screen.dart';
 import '../theme/tokens.dart';
 import '../touch.dart' show textEditingHasFocus;
@@ -74,6 +76,7 @@ class _ExplorerTvShellState extends ConsumerState<ExplorerTvShell> {
   void _toFiles() => _show(ExplorerTvPage.files);
 
   void _show(ExplorerTvPage page) {
+    if (page == ExplorerTvPage.transfers) closeTransfersList(ref);
     ref.read(sidePanesProvider.notifier).close();
     ref.read(jobsDockExpandedProvider.notifier).state =
         page == ExplorerTvPage.transfers;
@@ -166,6 +169,9 @@ class _ExplorerTvShellState extends ConsumerState<ExplorerTvShell> {
       // A command opened it.
       if (shown && _settings) setState(() => _settings = false);
     });
+    ref.listen(transfersListProvider, (_, shown) {
+      if (shown == TransfersShown.asked) _show(ExplorerTvPage.transfers);
+    });
     ref.listen(sidePanesProvider.select((p) => p.open), (was, now) {
       if (now == SidePane.navigation) {
         // It is there all the time, so asking for it goes to it.
@@ -242,11 +248,21 @@ class _ExplorerTvShellState extends ConsumerState<ExplorerTvShell> {
                         _fresh = false;
                         return _pageKey(e, files: page == ExplorerTvPage.files);
                       },
-                      child: switch (page) {
-                        ExplorerTvPage.files => _files(),
-                        ExplorerTvPage.transfers => const ExplorerTvTransfers(),
-                        ExplorerTvPage.settings => const _Settings(),
-                      },
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: switch (page) {
+                              ExplorerTvPage.files => _files(),
+                              ExplorerTvPage.transfers =>
+                                const ExplorerTvTransfers(),
+                              ExplorerTvPage.settings => const _Settings(),
+                            },
+                          ),
+                          if (page != ExplorerTvPage.transfers)
+                            const ExplorerTvTransferLine(),
+                        ],
+                      ),
                     ),
                   ),
                 ),

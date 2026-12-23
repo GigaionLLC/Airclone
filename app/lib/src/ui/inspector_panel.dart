@@ -22,6 +22,7 @@ import 'size_total.dart';
 import 'theme/tokens.dart';
 import 'thumbnail_image.dart';
 import 'paste_action.dart';
+import 'overflow_name.dart';
 
 /// Whether the right-rail inspector is shown (off by default).
 final inspectorVisibleProvider = StateProvider<bool>((ref) => false);
@@ -173,10 +174,8 @@ class _InspectorPanelState extends ConsumerState<InspectorPanel> {
               Icon(Icons.folder_rounded, size: 20, color: c.primary),
               const SizedBox(width: Space.x2),
               Expanded(
-                child: Text(
+                child: OverflowName(
                   remote.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: c.text,
                     fontSize: 13,

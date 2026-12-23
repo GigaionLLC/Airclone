@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'dialog_body.dart';
 import 'theme/tokens.dart';
+import 'overflow_name.dart';
 
 /// One-time two-way-sync (bisync) baseline confirm for an ad-hoc run started
 /// from the browser (no saved task backing it). The FIRST two-way sync of a
@@ -104,10 +105,8 @@ Widget _pathRow(AircloneColors c, String label, String value) => Padding(
         ),
       ),
       Expanded(
-        child: Text(
+        child: OverflowName(
           value,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
           style: TextStyle(
             color: c.textMuted,
             fontSize: 12,

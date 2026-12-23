@@ -25,24 +25,7 @@ import 'skin.dart';
 
 /// The operating system, as far as it says which file manager someone knows. In
 /// a browser it is the one the browser runs on.
-enum LookSystem {
-  windows('Windows'),
-  macos('macOS'),
-  ios('iPhone and iPad'),
-  linux('Linux'),
-  android('Android');
-
-  const LookSystem(this.label);
-  final String label;
-
-  /// As [label], naming the kind of device where that says which one it is.
-  String labelOn(DeviceForm form) => switch ((this, form)) {
-    (_, DeviceForm.tv) => 'TV',
-    (ios, DeviceForm.phone) => 'iPhone',
-    (ios, DeviceForm.tablet) => 'iPad',
-    _ => label,
-  };
-}
+enum LookSystem { windows, macos, ios, linux, android }
 
 final lookSystemProvider = Provider<LookSystem>(
   (_) => switch (defaultTargetPlatform) {
@@ -136,7 +119,9 @@ const List<LookRow> kLookRows = [
     modelledOn: 'Windows Explorer',
     sentence: 'Arranged like it, in the colors and shapes of Windows.',
     drawing: drawExplorerLayout,
-    suggestedOn: {LookSystem.windows, LookSystem.android},
+    // Selected first on every system. The page asks everybody, so somebody on a
+    // Mac who wants what they know picks it there.
+    suggestedOn: {...LookSystem.values},
   ),
   LookRow(
     layout: AppLayout.airclone,
@@ -147,7 +132,6 @@ const List<LookRow> kLookRows = [
         'macOS colors and shapes. Buttons and panels are where Airclone puts '
         'them.',
     drawing: drawAircloneLayout,
-    suggestedOn: {LookSystem.macos, LookSystem.ios},
   ),
   LookRow(
     layout: AppLayout.airclone,
@@ -158,7 +142,6 @@ const List<LookRow> kLookRows = [
         'Linux colors and shapes. Buttons and panels are where Airclone puts '
         'them.',
     drawing: drawAircloneLayout,
-    suggestedOn: {LookSystem.linux},
   ),
   kAircloneLook,
 ];
@@ -242,15 +225,14 @@ final newUserLookProvider = Provider<Look?>((ref) {
   ).look;
 });
 
-/// The look meant for this device, finished or not. A television has none of its
-/// own and gets the default.
+/// The look meant for this device, finished or not.
 LookRow lookMeantFor(
   LookSystem system,
   DeviceForm form, {
   List<LookRow> rows = kLookRows,
   LookStatus statusOn = _statusOn,
 }) => rows.firstWhere(
-  (row) => form != DeviceForm.tv && row.suggestedOn.contains(system),
+  (row) => row.suggestedOn.contains(system),
   orElse: () => defaultLook(form, rows: rows, statusOn: statusOn),
 );
 

@@ -3,7 +3,6 @@
 library;
 
 import 'package:airclone/src/state/advanced_mode.dart';
-import 'package:airclone/src/state/shell_layout.dart';
 import 'package:airclone/src/ui/home_screen.dart';
 import 'package:airclone/src/ui/settings_screen.dart';
 import 'package:airclone/src/ui/transfer_options_dialog.dart';
@@ -56,6 +55,16 @@ void main() {
       expect(p.get('advanced_mode'), stored);
     }, variant: shellPlatform);
   }
+
+  testWidgets('Serve with an engine that offers no protocol says so', (
+    t,
+  ) async {
+    await pumpShell(t);
+    await t.tap(find.byTooltip('Serve / Share on LAN'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('cannot start a server'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  }, variant: shellPlatform);
 
   testWidgets('Two-way is offered, and says what it does', (t) async {
     await pumpShell(t);

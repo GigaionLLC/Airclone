@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../state/browser_controller.dart';
 import '../commands/app_commands.dart';
 import '../layout_kit/text_size.dart';
+import '../overflow_name.dart';
 import '../theme/tokens.dart';
 import 'explorer_command_bar.dart';
 import 'explorer_form.dart';
@@ -25,18 +26,27 @@ class ExplorerSimpleBar extends ConsumerWidget {
     final s = ExplorerStyle.of(context);
     final provider = paneProvider(ref.watch(activePaneProvider));
     final ctrl = ref.read(provider.notifier);
-    final (title, back) = ref.watch(
+    final (title, whole, back) = ref.watch(
       provider.select(
         (st) => (
           st.activeIsConsole
               ? 'Console'
               : st.segments.lastOrNull ?? st.remote?.name ?? kExplorerHome,
+          st.remote != null && !st.activeIsConsole && st.path.isEmpty,
           ctrl.canBack && !st.activeIsConsole,
         ),
       ),
     );
+    final style = TextStyle(
+      fontSize: 14,
+      fontWeight: FontWeight.w600,
+      color: s.c.text,
+    );
     return Container(
-      height: scaledHeight(context, ExplorerSizing.of(context).navRow),
+      // Higher where the name of a remote takes more lines.
+      constraints: BoxConstraints(
+        minHeight: scaledHeight(context, ExplorerSizing.of(context).navRow),
+      ),
       decoration: BoxDecoration(
         color: s.chrome,
         border: Border(bottom: BorderSide(color: s.c.border)),
@@ -52,14 +62,9 @@ class ExplorerSimpleBar extends ConsumerWidget {
           ),
           const SizedBox(width: Space.x2),
           Expanded(
-            child: ExplorerPlaceLabel(
-              title,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: s.c.text,
-              ),
-            ),
+            child: whole
+                ? OverflowName(title, style: style)
+                : ExplorerPlaceLabel(title, style: style),
           ),
           const ExplorerTabsButton(),
           SizedBox(

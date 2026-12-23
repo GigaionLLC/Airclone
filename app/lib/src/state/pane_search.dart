@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import 'package:airclone_rc/airclone_rc.dart';
 import '../ui/pane_drag.dart' show joinPath;
+import 'file_type_label.dart';
 import 'name_order.dart';
 
 /// One pane search box, two reaches (dev/plans/search-scope-plan.md).
@@ -165,6 +166,44 @@ List<SearchHit> matchHits(List<SearchHit> all, String query) {
   return [for (final r in ranked) r.$2];
 }
 
+/// What results can be sorted by. There are no dates (see [kRecursiveScanOpt]).
+enum HitColumn { name, folder, type, size }
+
+/// The order the user has given the results.
+typedef HitOrder = ({HitColumn by, bool up});
+
+/// [hits], which are the best ones first, in [order]. Like files, folders come
+/// first and names go the way people count; equal ones go by name and then by
+/// folder.
+List<SearchHit> orderHits(List<SearchHit> hits, HitOrder? order) {
+  if (order == null) return hits;
+  final rows = [
+    for (final h in hits)
+      (
+        hit: h,
+        name: NameKey(h.entry.name),
+        folder: NameKey(h.relParent),
+        type: order.by == HitColumn.type
+            ? NameKey(fileTypeLabel(h.entry))
+            : null,
+      ),
+  ];
+  rows.sort((a, b) {
+    final (x, y) = (a.hit.entry, b.hit.entry);
+    if (x.isDir != y.isDir) return x.isDir ? -1 : 1;
+    final by = switch (order.by) {
+      HitColumn.name => a.name.compareTo(b.name),
+      HitColumn.folder => a.folder.compareTo(b.folder),
+      HitColumn.type => a.type!.compareTo(b.type!),
+      HitColumn.size => x.isDir ? 0 : x.size.compareTo(y.size),
+    };
+    if (by != 0) return order.up ? by : -by;
+    final name = a.name.compareTo(b.name);
+    return name != 0 ? name : a.folder.compareTo(b.folder);
+  });
+  return [for (final r in rows) r.hit];
+}
+
 /// The entries of [parentPath] among [all] — a result's folder-mates, which a
 /// recursive scan has already listed. Rename checks names against them and
 /// Quick Look walks them, so neither needs a listing of its own.
@@ -189,6 +228,7 @@ class PaneSearch {
     this.error,
     this.startedAt,
     this.selectedPath,
+    this.order,
   });
 
   final SearchScope scope;
@@ -225,6 +265,9 @@ class PaneSearch {
   /// results are a later phase of the plan.
   final String? selectedPath;
 
+  /// How [hits] are sorted; the best matches come first when null.
+  final HitOrder? order;
+
   bool get inSubfolders => scope == SearchScope.subfolders;
 
   PaneSearch copyWith({
@@ -241,6 +284,7 @@ class PaneSearch {
     DateTime? startedAt,
     String? selectedPath,
     bool clearSelected = false,
+    HitOrder? order,
   }) => PaneSearch(
     scope: scope ?? this.scope,
     open: open ?? this.open,
@@ -253,6 +297,7 @@ class PaneSearch {
     error: clearError ? null : (error ?? this.error),
     startedAt: startedAt ?? this.startedAt,
     selectedPath: clearSelected ? null : (selectedPath ?? this.selectedPath),
+    order: order ?? this.order,
   );
 }
 

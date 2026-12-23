@@ -19,11 +19,11 @@ import '../layout_kit/places.dart';
 import '../layout_kit/service_name.dart';
 import '../layout_kit/storage.dart';
 import '../layout_kit/text_size.dart';
+import '../overflow_name.dart';
 import '../theme/tokens.dart';
 import '../touch.dart' show textEditingHasFocus;
 import 'mac_button.dart' show macIsMenuKey;
 import 'mac_icons.dart';
-import 'mac_item.dart';
 import 'mac_menus.dart';
 import 'mac_place_drop.dart';
 import 'mac_style.dart';
@@ -386,21 +386,14 @@ class _Place extends ConsumerWidget {
                         : s.openPath,
                     borderRadius: BorderRadius.circular(MacSizes.pillRadius),
                   ),
-                  child: MacName(
+                  child: OverflowName(
                     place.label,
-                    lines: 2,
                     align: TextAlign.center,
                     style: s.text(12, color: blue ? s.onSelection : s.name),
                   ),
                 ),
                 for (final fact in facts)
-                  Text(
-                    fact,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: quiet,
-                  ),
+                  OverflowName(fact, align: TextAlign.center, style: quiet),
               ],
             ),
           ),

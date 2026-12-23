@@ -39,6 +39,7 @@ class ExplorerSearchResults extends StatefulWidget {
     required this.onOpen,
     required this.onMenu,
     this.onOpenBehind,
+    this.onSort,
     this.onStop,
     this.onAgain,
   });
@@ -60,6 +61,9 @@ class ExplorerSearchResults extends StatefulWidget {
 
   /// A folder, in a tab behind this one.
   final void Function(SearchHit hit)? onOpenBehind;
+
+  /// A click on a column title.
+  final void Function(HitColumn by)? onSort;
 
   /// Null where another part of the window has the button.
   final VoidCallback? onStop;
@@ -289,19 +293,54 @@ class _ExplorerSearchResultsState extends State<ExplorerSearchResults> {
           ExplorerColumn.type: ?w.type,
           ExplorerColumn.size: ?w.size,
         };
-        Widget title(String text, double width) => SizedBox(
-          width: width,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Text(
-              text,
-              maxLines: 1,
-              softWrap: false,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12, color: s.c.textMuted),
+        Widget title(HitColumn by, String text, double width) {
+          final order = widget.state.search.order;
+          final up = order?.by == by ? order!.up : null;
+          return SizedBox(
+            width: width,
+            child: Semantics(
+              button: true,
+              label: up == null ? text : '$text, sorted ${up ? 'up' : 'down'}',
+              excludeSemantics: true,
+              child: InkWell(
+                onTap: widget.onSort == null ? null : () => widget.onSort!(by),
+                canRequestFocus: false,
+                hoverColor: s.hover,
+                highlightColor: s.itemSelected,
+                splashFactory: NoSplash.splashFactory,
+                child: Stack(
+                  children: [
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: Text(
+                          text,
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 12, color: s.c.textMuted),
+                        ),
+                      ),
+                    ),
+                    if (up != null)
+                      Align(
+                        alignment: Alignment.topCenter,
+                        child: Icon(
+                          up
+                              ? FluentIcons.chevron_up_12_regular
+                              : FluentIcons.chevron_down_12_regular,
+                          size: 9,
+                          color: s.c.textMuted,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ),
-          ),
-        );
+          );
+        }
+
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -318,12 +357,12 @@ class _ExplorerSearchResultsState extends State<ExplorerSearchResults> {
               ),
               child: Row(
                 children: [
-                  title(ExplorerColumn.name.title, w.name),
-                  title('Folder', w.folder),
+                  title(HitColumn.name, ExplorerColumn.name.title, w.name),
+                  title(HitColumn.folder, 'Folder', w.folder),
                   if (w.type case final width?)
-                    title(ExplorerColumn.type.title, width),
+                    title(HitColumn.type, ExplorerColumn.type.title, width),
                   if (w.size case final width?)
-                    title(ExplorerColumn.size.title, width),
+                    title(HitColumn.size, ExplorerColumn.size.title, width),
                 ],
               ),
             ),

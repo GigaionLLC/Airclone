@@ -184,7 +184,7 @@ void main() {
         for (final e
             in find
                 .descendant(
-                  of: find.byType(ListView),
+                  of: find.byType(SingleChildScrollView).last,
                   matching: find.byType(Text),
                 )
                 .evaluate())

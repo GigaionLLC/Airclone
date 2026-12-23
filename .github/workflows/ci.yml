@@ -51,6 +51,17 @@ jobs:
       # as release.yml; the output is thrown away.
       - name: Web UI compiles
         run: flutter build web --release --no-web-resources-cdn
+      - name: Keep the web version's fonts between runs
+        uses: actions/cache@v6
+        with:
+          path: app/.dart_tool/web_fonts
+          key: web-fonts-${{ hashFiles('app/tool/web_fonts.sha256') }}
+          enableCrossOsArchive: true
+      # Flutter's fonts for other scripts and emoji, from our own files instead
+      # of Google's server: about 22 MB, checked against web_fonts.sha256. After
+      # a Flutter update that wants others this fails and says how to renew them.
+      - name: Put the fonts into the Web UI files
+        run: dart tool/web_fonts.dart fetch
       - name: Upload coverage
         if: always()
         uses: actions/upload-artifact@v7

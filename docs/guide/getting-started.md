@@ -43,8 +43,9 @@ your platform.
 | macOS (direct download) | Airclone looks for an rclone on your machine. If it does not find one, it shows a card headed **Set up the rclone engine** with a **Download rclone engine** button. Press it once; there is nothing else to install. |
 | iPhone, iPad, Mac App Store | The engine runs inside the app itself. Nothing to download. |
 
-If the engine fails to start, the card is headed **Engine error** and offers **Retry download** and
-**Re-check for a local rclone**. See [troubleshooting](troubleshooting.md).
+If the engine stops by itself while you work, Airclone starts it again. If it cannot be started, the
+card is headed **Engine error** and offers **Start again**, and where Airclone can download the
+engine, **Download a new rclone engine**. See [troubleshooting](troubleshooting.md).
 
 If you already have an rclone config that is password-protected, you get a card headed **Unlock your
 config** with a **Config password** field. Type the password and press **Unlock**. The password is
@@ -61,19 +62,19 @@ Once the engine is up, the desktop status bar along the bottom reads `engine ok 
 ## Choosing how Airclone looks
 
 The first time you open Airclone it asks how it should look. If you already had Airclone, it asks once
-after the update. On Windows and Android (not Android TV) it does not ask yet, because the look meant for
-them is still being tested; you can choose in Settings there. There is one choice to make, with a picture
+after the update. It does not ask yet, because Windows Style, the one it suggests, is still being tested;
+you can choose in Settings meanwhile. There is one choice to make, with a picture
 of each, and the window behind the page changes as you try them:
 
-| Look | What it is | Suggested on |
-|---|---|---|
-| **Windows Style** (like Windows Explorer) | The [Windows Style layout](#windows-style-experimental). It is experimental, so it is only on the page once you have turned those on. | Windows, Android |
-| **macOS Style** (like Finder) | Airclone's own arrangement in the colors and shapes of macOS | macOS, iPhone, iPad |
-| **Linux Style** (like Nautilus) | Airclone's own arrangement in the colors and shapes of GNOME | Linux |
-| **Airclone** | Airclone's own arrangement, colors and shapes | Android TV |
+| Look | What it is |
+|---|---|
+| **Windows Style** (like Windows Explorer) | The [Windows Style layout](#windows-style-experimental). It is experimental, so it is only on the page once you have turned those on. |
+| **macOS Style** (like Finder) | Airclone's own arrangement in the colors and shapes of macOS |
+| **Linux Style** (like Nautilus) | Airclone's own arrangement in the colors and shapes of GNOME |
+| **Airclone** | Airclone's own arrangement, colors and shapes |
 
-The suggested look is already selected, or the one you picked yourself before; where the suggested one is
-not finished yet, it is Airclone. Nothing changes until
+**Windows Style** is already selected, on every system, or the look you picked yourself before; where
+Windows Style is not finished yet, it is Airclone. Pick another one if you like it better. Nothing changes until
 you press **Use this look**. If you had Airclone before, **Keep what I have now** leaves everything as
 it is, and so does closing the page with **✕**, `Esc` or Back, including your tabs.
 
@@ -206,6 +207,10 @@ Providers that sign you in through a web browser, and providers that ask which d
 use, arrive this way. Airclone runs the sign-in step for you as part of this flow. There is no
 separate command to run: the console deliberately blocks rclone's `authorize` and `config` commands
 and points you back at this dialog, because those commands handle your secrets in the open.
+
+**Google Drive and Google Photos** ask one more thing: whether to use a sign-in of your own or the one
+that every app with rclone shares. Google limits the shared one from April 1, 2027.
+[Your own Google sign-in](google-drive.md) explains why, and shows the steps.
 
 ### If it fails
 

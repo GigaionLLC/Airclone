@@ -23,6 +23,7 @@ import 'paste_action.dart';
 import 'scan_from_desktop_sheet.dart';
 import 'storage_breakdown.dart';
 import 'theme/tokens.dart';
+import 'overflow_name.dart';
 
 /// Phone action surfaces, all as modal BOTTOM SHEETS (big touch targets, a drag
 /// handle, one tap to reach) rather than the desktop's small anchored dropdowns:
@@ -511,10 +512,8 @@ Future<void> showMobileRemoteSheet(
     children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(Space.x4, 0, Space.x4, Space.x2),
-        child: Text(
+        child: OverflowName(
           remote.name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
           style: TextStyle(
             color: c.text,
             fontSize: 16,

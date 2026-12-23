@@ -52,13 +52,17 @@ class SidebarSectionHeader extends ConsumerWidget {
                       color: c.textFaint,
                     ),
                     const SizedBox(width: 2),
-                    Text(
-                      shown,
-                      style: TextStyle(
-                        color: titleCase ? c.textMuted : c.textFaint,
-                        fontSize: titleCase ? 12 : 11,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: titleCase ? 0 : 0.6,
+                    Flexible(
+                      child: Text(
+                        shown,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: titleCase ? c.textMuted : c.textFaint,
+                          fontSize: titleCase ? 12 : 11,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: titleCase ? 0 : 0.6,
+                        ),
                       ),
                     ),
                   ],

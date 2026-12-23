@@ -388,6 +388,7 @@ class ExplorerNavItem {
     this.canExpand = false,
     this.expanded = false,
     this.loading = false,
+    this.whole = false,
   });
 
   final ExplorerNavKind kind;
@@ -405,6 +406,10 @@ class ExplorerNavItem {
   final bool expanded;
   final bool loading;
 
+  /// The name goes on below instead of losing its middle: a remote, a disk or a
+  /// pin, and not the folders in them.
+  final bool whole;
+
   bool get isDivider => kind == ExplorerNavKind.divider;
 }
 
@@ -417,7 +422,7 @@ List<ExplorerNavItem> explorerNavItems({
 }) {
   final rows = <ExplorerNavItem>[];
 
-  void add(String under, KitPlace place, int depth) {
+  void add(String under, KitPlace place, int depth, {bool whole = true}) {
     final address = place.address;
     final id = '$under|$address';
     final names = tree.shownIn(address);
@@ -438,6 +443,7 @@ List<ExplorerNavItem> explorerNavItems({
         expanded: expanded,
         // Known names stay on screen while they are checked again.
         loading: open && waiting && names == null,
+        whole: whole,
       ),
     );
     if (!expanded) return;
@@ -455,7 +461,7 @@ List<ExplorerNavItem> explorerNavItems({
       return;
     }
     for (final name in names) {
-      add(under, place.child(name), depth + 1);
+      add(under, place.child(name), depth + 1, whole: false);
     }
   }
 

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import 'theme/motion.dart';
+import 'overflow_name.dart';
 import 'theme/tokens.dart';
 
 /// One entry in the command palette. [run] is invoked AFTER the palette closes,
@@ -58,6 +60,7 @@ class _CommandPaletteState extends State<_CommandPalette> {
   final _controller = TextEditingController();
   final _scroll = ScrollController();
   int _selected = 0;
+  final _selectedRow = GlobalKey();
 
   List<PaletteAction> get _filtered {
     final tokens = _controller.text
@@ -80,13 +83,20 @@ class _CommandPaletteState extends State<_CommandPalette> {
     if (n == 0) return;
     // Dart's % is non-negative for a positive divisor, so this wraps both ways.
     setState(() => _selected = (_selected + delta) % n);
-    // Scroll only when the highlighted row would fall outside the viewport,
-    // aligning to the nearest edge — so single-step nav doesn't jump the list.
-    if (_scroll.hasClients) {
-      const rowH = 44.0;
+    // Once it is highlighted, because the row of a long name is higher.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _reveal());
+  }
+
+  /// Scroll only when the highlighted row would fall outside the viewport,
+  /// aligning to the nearest edge — so single-step nav doesn't jump the list.
+  void _reveal() {
+    final row = _selectedRow.currentContext?.findRenderObject();
+    if (mounted && _scroll.hasClients && row is RenderBox) {
       final pos = _scroll.position;
-      final top = _selected * rowH;
-      final bottom = top + rowH;
+      final top = RenderAbstractViewport.of(
+        row,
+      ).getOffsetToReveal(row, 0).offset;
+      final bottom = top + row.size.height;
       double? target;
       if (top < pos.pixels) {
         target = top;
@@ -185,14 +195,17 @@ class _CommandPaletteState extends State<_CommandPalette> {
                             style: TextStyle(color: c.textFaint),
                           ),
                         )
-                      : ListView.builder(
+                      : SingleChildScrollView(
                           controller: _scroll,
                           padding: const EdgeInsets.symmetric(
                             vertical: Space.x1,
                           ),
-                          shrinkWrap: true,
-                          itemCount: list.length,
-                          itemBuilder: (_, i) => _row(c, list[i], i, sel),
+                          child: Column(
+                            children: [
+                              for (final (i, a) in list.indexed)
+                                _row(c, a, i, sel),
+                            ],
+                          ),
                         ),
                 ),
               ],
@@ -206,6 +219,7 @@ class _CommandPaletteState extends State<_CommandPalette> {
   Widget _row(AircloneColors c, PaletteAction a, int i, int selected) {
     final active = i == selected;
     return InkWell(
+      key: active ? _selectedRow : null,
       onTap: () {
         setState(() => _selected = i);
         _runSelected();
@@ -214,7 +228,7 @@ class _CommandPaletteState extends State<_CommandPalette> {
         if (h) setState(() => _selected = i);
       },
       child: Container(
-        height: 44,
+        constraints: const BoxConstraints(minHeight: 44),
         padding: const EdgeInsets.symmetric(horizontal: Space.x4),
         color: active ? c.primary.withValues(alpha: 0.12) : Colors.transparent,
         child: Row(
@@ -222,11 +236,10 @@ class _CommandPaletteState extends State<_CommandPalette> {
             Icon(a.icon, size: 18, color: active ? c.primary : c.textMuted),
             const SizedBox(width: Space.x3),
             Expanded(
-              child: Text(
+              child: OverflowName(
                 a.label,
+                rowHeight: 44,
                 style: TextStyle(color: c.text, fontSize: 14),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
               ),
             ),
             if (a.hint != null)

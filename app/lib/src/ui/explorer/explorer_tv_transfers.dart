@@ -8,6 +8,7 @@ import '../../state/transfer_service.dart';
 import '../format.dart';
 import '../layout_kit/menu_panel.dart' show KitMenuItem;
 import '../layout_kit/transfers.dart';
+import '../layout_kit/transfers_open.dart';
 import '../op_failure.dart' show failureReason;
 import '../theme/tokens.dart';
 import 'explorer_style.dart';
@@ -15,6 +16,74 @@ import 'explorer_transfers_parts.dart' show TransferLine, timeLeftLabel;
 import 'explorer_tv_home.dart' show ExplorerTvHint;
 import 'explorer_tv_menu.dart';
 import 'explorer_tv_parts.dart';
+import '../overflow_name.dart';
+
+/// Says under the files that a transfer started, how far it is, and where to look
+/// for it. It takes no focus, so the remote control goes on working in the files.
+class ExplorerTvTransferLine extends ConsumerWidget {
+  const ExplorerTvTransferLine({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!watchTransfersList(context, ref)) return const SizedBox.shrink();
+    final s = ExplorerStyle.of(context);
+    final sum = ref.watch(transferSummaryProvider);
+    final all = ref.watch(transfersProvider).where((t) => !t.isCommand);
+    if (all.isEmpty) return const SizedBox.shrink();
+    final newest = all.where((t) => t.isActive).lastOrNull ?? all.last;
+    final failed = sum.mood == TransferMood.failed;
+    final part = sum.progress;
+    final said = [newest.title, if (sum.note.isNotEmpty) sum.note].join(', ');
+    final style = ExplorerTvText.of(
+      s,
+      16,
+    ).copyWith(color: failed ? s.c.error : null);
+    return KitTransfersLeave(
+      child: Container(
+        key: const ValueKey('tv-transfer-line'),
+
+        margin: const EdgeInsets.fromLTRB(Space.x3, Space.x2, 0, 0),
+        padding: const EdgeInsets.symmetric(
+          horizontal: Space.x4,
+          vertical: Space.x3,
+        ),
+        decoration: BoxDecoration(
+          color: s.flyout,
+          borderRadius: BorderRadius.circular(Radii.md),
+          border: Border.all(color: s.c.borderStrong),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            newest.ofRemote
+                ? OverflowName(said, style: style)
+                : Text(
+                    said,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: style,
+                  ),
+            if (part != null) ...[
+              const SizedBox(height: Space.x2),
+              TransferLine(
+                value: part,
+                color: failed ? s.c.error : s.c.primary,
+              ),
+            ],
+            const SizedBox(height: Space.x1),
+            Text(
+              'Go left to Transfers to see more or to stop it',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: ExplorerTvText.of(s, ExplorerTvText.small, muted: true),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 /// The transfers on a television, newest first, and under them the files the
 /// engine finished lately. OK on a transfer shows what can be done with it.
@@ -276,12 +345,17 @@ class _ExplorerTvTransfersState extends ConsumerState<ExplorerTvTransfers> {
               Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      t.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: ExplorerTvText.of(s, ExplorerTvText.name),
-                    ),
+                    child: t.ofRemote
+                        ? OverflowName(
+                            t.title,
+                            style: ExplorerTvText.of(s, ExplorerTvText.name),
+                          )
+                        : Text(
+                            t.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: ExplorerTvText.of(s, ExplorerTvText.name),
+                          ),
                   ),
                   if (t.isActive && progress != null)
                     Text(
@@ -303,10 +377,8 @@ class _ExplorerTvTransfersState extends ConsumerState<ExplorerTvTransfers> {
                   ),
                 ),
               if (note.isNotEmpty)
-                Text(
+                OverflowName(
                   note,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
                   style: ExplorerTvText.of(
                     s,
                     ExplorerTvText.small,

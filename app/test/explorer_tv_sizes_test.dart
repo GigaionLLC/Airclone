@@ -182,6 +182,7 @@ void main() {
     // explorer_tv_commands.dart.
     final elsewhere = {
       AppCommands.settings: 'on the rail',
+      AppCommands.showTransfers: 'on the rail',
       AppCommands.transfersPanel: 'on the rail',
       AppCommands.navPane: 'the rail is always there',
       AppCommands.back: 'the Back key',
@@ -213,6 +214,7 @@ void main() {
       AppCommands.nextTab: 'Tabs',
       AppCommands.previousTab: 'Tabs',
       AppCommands.preview: 'Open',
+      AppCommands.deleteForGood: 'Delete, which has no bin there',
       AppCommands.groupBy: 'for rows under a mouse',
       for (final g in AppCommands.groupings) g: 'for rows under a mouse',
       AppCommands.compactView: 'for a mouse',

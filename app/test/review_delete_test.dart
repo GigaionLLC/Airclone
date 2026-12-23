@@ -572,7 +572,7 @@ void main() {
       await t.pumpAndSettle();
       await _confirm(t);
       expect(
-        find.text("Couldn't delete a.bin: read only").hitTestable(),
+        find.textContaining('can only be read, not changed').hitTestable(),
         findsOneWidget,
       );
     });
@@ -587,7 +587,7 @@ void main() {
       await t.pumpAndSettle();
       await _confirm(t);
       expect(
-        find.text("Couldn't delete a.bin: read only").hitTestable(),
+        find.textContaining('can only be read, not changed').hitTestable(),
         findsOneWidget,
       );
       await t.tap(find.text('OK'));

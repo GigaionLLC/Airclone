@@ -34,14 +34,15 @@ Future<void> dropOnPlace(
   bool? move,
   KitChangesComing? changesComing,
 }) async {
-  if (!canDropOn(files, to)) return;
+  final keys = dragModifiers();
+  if (!canDropOn(files, to, copies: move == false || keys.ctrl)) return;
   final moves =
       move ??
       dropMoves(
         files,
         to.remote,
         movesItself: files.remote == to.remote && _movesItself(ref, to.remote),
-        keys: dragModifiers(),
+        keys: keys,
       );
   // Said first, because a small file can be there before this returns.
   changesComing?.call(ref, to.remote, to.path);
@@ -118,11 +119,12 @@ class KitPlaceDropAreaState extends ConsumerState<KitPlaceDropArea> {
   (PaneDragData?, Offset)? _over;
 
   /// Holding files here may have opened the place they can go to. They can be
-  /// let go without having moved since.
+  /// let go without having moved since. A place that a label names already stays
+  /// the target until they move.
   @override
   void didUpdateWidget(KitPlaceDropArea old) {
     super.didUpdateWidget(old);
-    if (old.place == widget.place || _over == null) return;
+    if (old.place == widget.place || _over == null || _target != null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (_over case (final files, final at)) over(files, at);
@@ -177,18 +179,37 @@ class KitPlaceDropAreaState extends ConsumerState<KitPlaceDropArea> {
     _last = null;
     final place = last == null ? widget.place : last.place;
     if (place == null || (last != null && last.target == null)) return;
-    // What the label said is what happens.
+    // What the label said is what happens, also when this stands for another
+    // folder by now.
     final move = last?.target?.moves;
-    if (widget.onDrop case final drop?) return drop(files, place, move: move);
+    final to = _labelled(place, last?.target);
+    if (widget.onDrop case final drop?) return drop(files, to, move: move);
     final w = windowOf(context, ref);
     dropOnPlace(
       w.context,
       w.ref,
       files,
-      place,
+      to,
       move: move,
       changesComing: widget.changesComing,
     );
+  }
+
+  static KitPlace _labelled(KitPlace now, KitDropTarget? said) =>
+      said == null || said.remote == now.remote && said.path == now.path
+      ? now
+      : KitPlace(
+          kind: KitPlaceKind.folder,
+          remote: said.remote,
+          path: said.path,
+          label: '',
+        );
+
+  /// The place that the label named last, or [now] without a label.
+  KitPlace? _shown(KitPlace? now) {
+    final last = _last;
+    final place = last == null ? now : last.place;
+    return place == null ? null : _labelled(place, last?.target);
   }
 
   /// Files from another app, which are always copied.
@@ -213,14 +234,14 @@ class KitPlaceDropAreaState extends ConsumerState<KitPlaceDropArea> {
       onOsFiles: !takes
           ? null
           : (paths) => _upload(
-              _last == null ? place : _last!.place,
+              _shown(place),
               (w, to) =>
                   uploadLocal(w.context, w.ref, paths, to.remote, to.path),
             ),
       onOsFileData: !takes
           ? null
           : (file) => _upload(
-              place,
+              _shown(place),
               (w, to) => uploadDroppedBytes(
                 w.context,
                 w.ref,

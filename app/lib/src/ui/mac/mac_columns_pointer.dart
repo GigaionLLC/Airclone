@@ -56,7 +56,7 @@ extension _Pointing on _MacColumnsState {
         pointer: e.pointer,
         at: e.position,
         column: column,
-        onUp: () => unawaited(_openMenu(folder, row, e.position)),
+        onUp: () => unawaited(_openMenu(folder, path, e.position, row: row)),
       );
       return;
     }
@@ -241,14 +241,19 @@ extension _Pointing on _MacColumnsState {
     ),
   );
 
-  /// The menu for the row [row] of [folder], or for the folder itself. The row
-  /// gets a ring and is not selected. The folder becomes the open one, so that
-  /// what the menu puts there goes where it was asked for.
-  Future<void> _openMenu(String folder, int? row, Offset at) async {
+  /// The menu for the row [path] of [folder], which gets a ring and is not
+  /// selected, or for the folder itself. That becomes the open one, so that what
+  /// the menu puts there goes where it was asked for. There is no menu when what
+  /// was pressed is gone by now. [row] tells two of one name apart.
+  Future<void> _openMenu(
+    String folder,
+    String? path,
+    Offset at, {
+    int? row,
+  }) async {
     final view = _view;
-    final listing = view?.state.listings[folder];
-    if (view == null) return;
-    if (row == null || listing?.rows == null || row >= listing!.rows!.length) {
+    if (view == null || !view.state.folders.contains(folder)) return;
+    if (path == null) {
       view.clickEmpty(folder);
       return showMacMenu(
         context,
@@ -257,12 +262,16 @@ extension _Pointing on _MacColumnsState {
         at: at,
       );
     }
-    final path = listing.paths[row];
+    final listing = view.state.listings[folder];
+    if (listing?.paths.elementAtOrNull(row ?? -1) != path) {
+      row = listing?.rowOf(path);
+    }
+    if (row == null) return;
     final scope = CommandScope(
       context,
       ref,
       pane: _pane,
-      clicked: _locOf(folder, listing.rows![row]),
+      clicked: _locOf(folder, listing!.rows![row]),
     );
     if (!view.state.isSelected(path)) _redraw(() => _ringed = path);
     try {
@@ -273,9 +282,9 @@ extension _Pointing on _MacColumnsState {
   }
 
   /// A finger rested on a row or beside them.
-  void _held(String folder, int? row, Offset at) {
+  void _held(String folder, String? path, Offset at) {
     if (!_finishRename(at)) return;
     _press = null;
-    unawaited(_openMenu(folder, row, at));
+    unawaited(_openMenu(folder, path, at));
   }
 }

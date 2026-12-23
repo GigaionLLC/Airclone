@@ -317,10 +317,10 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('sign-in-primary')));
       await tester.pumpAndSettle();
 
-      // rclone asks about the retiring shared client_id before OAuth, so this
+      // rclone asks about the shared client_id before OAuth, so this
       // is where the flow lands — and it says so in plain words.
       expect(find.byKey(const ValueKey('own-client-id')), findsOneWidget);
-      expect(find.textContaining('retiring'), findsOneWidget);
+      expect(find.textContaining("Google's decision"), findsOneWidget);
       await ensureVisible(
         tester,
         find.byKey(const ValueKey('shared-client-id')),
@@ -328,8 +328,10 @@ void main() {
       expect(find.byKey(const ValueKey('shared-client-id')), findsOneWidget);
       expectNoOverflow(tester);
 
+      await ensureVisible(tester, find.byKey(const ValueKey('own-client-id')));
       await tester.tap(find.byKey(const ValueKey('own-client-id')));
       await tester.pumpAndSettle();
+      await ensureVisible(tester, find.byKey(const ValueKey('own-client_id')));
 
       // Both halves of the credential are obscured, although rclone flags
       // neither as a password.

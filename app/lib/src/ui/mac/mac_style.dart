@@ -83,6 +83,9 @@ class MacSizes {
   /// Remotes have longer names than folders, so wider than measured (160).
   static const double sidebarWidth = 200;
   static const double sidebarMinWidth = 160;
+
+  /// The widest it gets without being dragged.
+  static const double sidebarMostByItself = 300;
   static const double sidebarMaxWidth = 460;
   static const double sidebarInset = 10;
 

@@ -133,6 +133,21 @@ There is one address and one app. The layout follows the screen: a narrow window
 interface, with the bottom bar and the touch-sized rows, and a wide one gets the desktop interface,
 with the sidebar and the two panes. Resizing the window switches between them.
 
+## File names in other scripts
+
+A browser gives a web page none of the computer's own fonts to draw with, so Airclone brings its own:
+Chinese, Japanese, Korean, Arabic, Hebrew, Hindi, Thai and well over a hundred other scripts, plus
+symbols and emoji. They come from the machine running Airclone, never from Google or anybody else, so
+names look right with no internet at all. Your browser fetches only the pieces a folder needs, when it
+first needs them; until they arrive, a moment later, those characters are boxes.
+
+They are Google's Noto fonts, under the SIL Open Font License 1.1. License and copyright notices are in
+`webui/fallback-fonts/OFL.txt` beside the app.
+
+The desktop and phone apps use the fonts of the system instead. On a small Linux installation some may
+be missing there, and names show as boxes: install `fonts-noto-core`, `fonts-noto-cjk` and
+`fonts-noto-color-emoji` (Debian and Ubuntu names).
+
 ## Moving files between your browser and the server
 
 **Download** sends the file to the browser you are using, rather than copying it to a folder on the
@@ -200,6 +215,9 @@ imports every other remote and reports that one as failed.
 
 **"This build does not include the web interface files."** You are signed in, but the app itself was
 not packaged. Use a release build, or point `AIRCLONE_WEBUI_ROOT` at a `build/web` directory.
+
+**Names in other scripts stay boxes, in a build you made yourself.** `flutter build web` alone does not
+include the fonts: run `dart tool/web_fonts.dart fetch` in `app/` after it.
 
 **The page will not load at all.** Check the address is the one Airclone printed. If you bound to
 `127.0.0.1`, it is not reachable from another device by design.

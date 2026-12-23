@@ -325,38 +325,36 @@ class _QuickLookState extends ConsumerState<_QuickLook> {
     ).showSnackBar(const SnackBar(content: Text('Path copied.')));
   }
 
-  /// Deletes the file on screen, after asking.
+  /// Deletes the file on screen.
   ///
-  /// Destructive, so it goes through the same [showDeleteConfirm] the browser
-  /// uses rather than a bespoke prompt — one confirmation wording for the whole
-  /// app, and rule 4 is not satisfied by an icon that looks dangerous.
+  /// Destructive, so it goes through the same [confirmAndDelete] the browser
+  /// uses rather than a bespoke prompt — one rule for what goes to the bin and
+  /// one wording for what does not, and rule 4 is not satisfied by an icon that
+  /// looks dangerous.
   ///
   /// On success the overlay STAYS OPEN and moves to the next file, which is what
   /// makes this worth having: culling a folder of photos is one keystroke per
   /// file instead of preview, close, find, delete, reopen. It closes only when
   /// the last one is gone.
-  Future<void> _deleteCurrent() async {
+  Future<void> _deleteCurrent({bool forGood = false}) async {
     if (_deleting) return;
     final file = _files[_i];
-    final ok = await showDeleteConfirm(
-      context,
-      [file],
-      place: deletePlace(widget.remote, [widget.parentPath]),
-      // [_files] shrinks with every delete in here; the pane's listing does not.
-      sharedNames: sharingNames([
-        (parentPath: widget.parentPath, file: file),
-      ], (_) => _files),
-    );
-    if (!ok || !mounted) return;
     _deleting = true;
     try {
-      await ref
-          .read(fileOpsProvider)
-          .deleteEntry(widget.remote, file, widget.parentPath);
-    } catch (e) {
-      if (!mounted) return;
-      await showOpFailed(context, deleteFailureText([file.name], 1, e));
-      return;
+      final result = await confirmAndDelete(
+        context,
+        ref,
+        widget.remote,
+        [(parentPath: widget.parentPath, file: file)],
+        // [_files] shrinks with every delete in here; the pane's listing does
+        // not.
+        listing: (_) => _files,
+        forGood: forGood,
+        sayProblem: (problem) async {
+          if (mounted) await showOpFailed(context, problem);
+        },
+      );
+      if (!result.ran || result.failed > 0) return;
     } finally {
       _deleting = false;
     }

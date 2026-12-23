@@ -8,10 +8,10 @@ import '../commands/app_commands.dart';
 import '../commands/command_menus.dart';
 import '../commands/window_scope.dart';
 import '../layout_kit/text_size.dart';
+import '../overflow_name.dart';
 import '../theme/tokens.dart';
 import 'explorer_command_icons.dart';
 import 'explorer_compact_sheet.dart';
-import 'explorer_nav_pane_label.dart';
 import 'explorer_nav_row_button.dart';
 import 'explorer_style.dart';
 
@@ -160,7 +160,7 @@ class _TabRow extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              ExplorerPlaceLabel(
+                              OverflowName(
                                 tab.label,
                                 style: TextStyle(
                                   fontSize: 15,
@@ -171,7 +171,7 @@ class _TabRow extends StatelessWidget {
                                 ),
                               ),
                               if (tab.location != tab.label)
-                                ExplorerPlaceLabel(
+                                OverflowName(
                                   tab.location,
                                   style: TextStyle(
                                     fontSize: 12,
