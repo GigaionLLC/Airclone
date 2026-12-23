@@ -189,7 +189,7 @@ void main() {
     Focus.of(
       t.element(
         find.descendant(
-          of: find.byTooltip('Show as icons'),
+          of: find.byTooltip('Show as icons (Ctrl+2)'),
           matching: find.byType(LinuxIcon),
         ),
       ),

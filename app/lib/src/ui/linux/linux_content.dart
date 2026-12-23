@@ -65,7 +65,20 @@ class LinuxContent extends ConsumerWidget {
                   ref.watch(detailsWidthProvider),
                   max(box.maxWidth - _leastFiles, 150),
                 ),
-                child: const LinuxRegion(child: InspectorPanel()),
+                child: Stack(
+                  children: [
+                    const Positioned.fill(
+                      child: LinuxRegion(child: InspectorPanel()),
+                    ),
+                    PositionedDirectional(
+                      start: 0,
+                      top: 0,
+                      bottom: 0,
+                      width: LinuxStyle.of(context).size.grip,
+                      child: const _DetailsEdge(),
+                    ),
+                  ],
+                ),
               ),
             ],
           ],
@@ -73,6 +86,31 @@ class LinuxContent extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// The edge of the details, which makes them wider or narrower.
+class _DetailsEdge extends ConsumerWidget {
+  const _DetailsEdge();
+
+  static const double _least = 220;
+  static const double _most = 560;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => MouseRegion(
+    cursor: SystemMouseCursors.resizeLeftRight,
+    child: GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onHorizontalDragUpdate: (d) {
+        final rtl = Directionality.of(context) == TextDirection.rtl;
+        ref
+            .read(detailsWidthProvider.notifier)
+            .update(
+              (w) =>
+                  (w + (rtl ? d.delta.dx : -d.delta.dx)).clamp(_least, _most),
+            );
+      },
+    ),
+  );
 }
 
 /// One side of the window: all locations, a folder or a console.

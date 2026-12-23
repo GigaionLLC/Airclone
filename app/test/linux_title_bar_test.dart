@@ -37,14 +37,18 @@ void main() {
         calls.lastWhere((c) => c.method == 'setTitleBarRegions').arguments
             as Map;
     final drag = (regions['drag'] as List).cast<int>();
-    expect(drag, hasLength(8));
+    expect(drag, hasLength(16));
     final sidebar = t.getRect(find.byType(LinuxSidebar));
     final header = t.getRect(find.byType(LinuxHeader));
     // Beside the two buttons of the side bar, over the height of the strip.
     expect(drag.sublist(0, 4), [40, 0, sidebar.right.round() - 40, 46]);
     // Before the buttons of the window.
     final end = (header.right - WindowButtons.width).round();
-    expect(drag.sublist(4), [end - 24, 0, end, 46]);
+    expect(drag.sublist(4, 8), [end - 24, 0, end, 46]);
+    // Over and under the buttons and the path.
+    final start = header.left.round();
+    expect(drag.sublist(8, 12), [start, 0, end - 24, 6]);
+    expect(drag.sublist(12), [start, 40, end - 24, 46]);
     expect(header.top, 0);
     expect(t.takeException(), isNull);
   }, variant: shellPlatform);
