@@ -1429,7 +1429,7 @@ abstract final class AppCommands {
         (s.place == null || _onCloud(s)) &&
         (s.ref.read(mountEnabledProvider) || kRunningInFlatpak),
     run: (s) => s.ref.read(mountEnabledProvider)
-        ? showMountDialog(s.context)
+        ? showMountDialog(s.context, remote: s.place?.remote.name)
         : showMountUnavailableInFlatpakDialog(s.context),
   );
 

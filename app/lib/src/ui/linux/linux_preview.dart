@@ -55,7 +55,7 @@ void showLinuxPreview(CommandScope s) {
 }
 
 bool _isSelected(BrowserState s, EntryLoc loc) => s.search.inSubfolders
-    ? s.search.selectedPath == loc.path
+    ? s.search.isSelectedAs(loc.path, loc.file.isDir)
     : s.viewMode.byPath
     ? s.isTreeSelected(loc.path)
     : s.isSelected(loc.file.name);
@@ -149,9 +149,13 @@ class _LinuxPreviewState extends ConsumerState<LinuxPreview> {
   /// The one selected entry, unless the preview goes its own way.
   _Row? _selected(BrowserState s, List<_Row> rows) {
     if (widget.own || widget.several) return null;
-    final path = s.search.inSubfolders
-        ? s.search.selectedPath
-        : s.viewMode.byPath
+    if (s.search.inSubfolders) {
+      final hit = s.search.selectedHit;
+      if (hit == null) return null;
+      final row = (folder: hit.parentPath, file: hit.entry);
+      return _shown.isAt(row) ? null : row;
+    }
+    final path = s.viewMode.byPath
         ? (s.tree.selected.length == 1 ? s.tree.selected.single : null)
         : s.selected.length == 1
         ? joinPath(s.path, s.selected.single)
@@ -231,7 +235,7 @@ class _LinuxPreviewState extends ConsumerState<LinuxPreview> {
     if (widget.own || widget.several) return;
     final s = ref.read(paneProvider(_pane));
     s.search.inSubfolders
-        ? _files.selectSearchHit(_shown.path)
+        ? _files.selectSearchHit(_shown.path, isDir: _shown.file.isDir)
         : s.viewMode.byPath
         ? _files.selectTreeOnly(_shown.path)
         : _files.selectOnly(_shown.file.name);

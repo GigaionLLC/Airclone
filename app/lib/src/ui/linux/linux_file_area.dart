@@ -88,7 +88,7 @@ bool linuxRenamesInPlace(CommandScope s) {
   }
   if (!s.ref.read(_shownProvider).containsKey(s.pane)) return false;
   final picked = state.search.inSubfolders
-      ? state.search.selectedPath == one.path
+      ? state.search.isSelectedAs(one.path, one.file.isDir)
       : state.viewMode.byPath
       ? state.isTreeSelected(one.path)
       : one.parentPath == state.path && state.isSelected(one.file.name);
@@ -293,7 +293,7 @@ class _LinuxFileAreaState extends ConsumerState<LinuxFileArea> {
 
   /// The result that was selected when the folders were looked through again,
   /// and whether nobody had asked for it: it was only the first.
-  ({String path, bool first})? _keptResult;
+  ({String path, bool? isDir, bool first})? _keptResult;
 
   // ---- A drag ----
 

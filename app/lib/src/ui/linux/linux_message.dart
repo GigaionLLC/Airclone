@@ -12,7 +12,6 @@ import '../../state/diagnostics.dart' show redactSensitive;
 import '../../state/google_sign_in.dart';
 import '../../state/layout_options.dart';
 import '../../state/reconnect.dart';
-import '../add_remote_dialog.dart';
 import '../commands/window_scope.dart';
 import '../layout_kit/folder_failed.dart';
 import '../theme/tokens.dart';
@@ -118,15 +117,12 @@ class LinuxFolderMessage extends ConsumerWidget {
       ),
       details: stopped ? null : redactSensitive(error),
       actions: [
-        if (usesSignIn &&
-            (looksLikeExpiredSignIn(error) ||
-                sharesGoogle && looksRateLimited(error)))
+        if (folderRepair(ref, remote, error) case (final label, final dialog))
           (
-            'Sign in again',
+            label,
             () async {
-              final w = windowOf(context, ref);
-              await showReconnectRemoteDialog(w.context, remote);
-              // Signed in or not, only a new listing can say so.
+              await dialog(windowOf(context, ref).context);
+              // Repaired or not, only a new listing can say so.
               await again();
             },
           ),

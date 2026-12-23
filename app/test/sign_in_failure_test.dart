@@ -81,10 +81,10 @@ void main() {
     expect(edits('dial tcp: i/o timeout'), isFalse);
   });
 
-  // Linux Style has a message of its own, without it as yet.
   for (final layout in [
     AppLayout.explorer,
     if (AppLayout.mac.isInBuild) AppLayout.mac,
+    if (AppLayout.linux.isInBuild) AppLayout.linux,
   ]) {
     testWidgets('${layout.name}: a refused password offers the dialog that '
         'corrects it', (t) async {

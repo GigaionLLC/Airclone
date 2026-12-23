@@ -19,6 +19,12 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
 **Files Modified:** `app/lib/src/ui/native_drag.dart`, `ui/browser_pane.dart`, `ui/tree_view.dart`, `ui/layout_kit/place_drop.dart`, `ui/explorer/`, `ui/mac/`, `ui/linux/linux_file_area.dart`, `ui/shell/sidebar.dart`; tests `drop_moment`, `ring_and_tab_keys`, `mac_hidden_note` (new)
 **Database/API Changes:** None. `NativePaneDropRegion` has `onOsDrop` in place of `onOsFiles` and `onOsFileData`: it is asked once, at the moment of the drop, where the files go.
 **Summary:** The tree of Windows Style scrolled away under a drag that was held still, so a folder could not be aimed at. Files from another app that were let go right after they came in could go to the folder of the drag before. Ctrl+V in the navigation pane of Windows Style pastes into the row with the ring, and into the open folder when there is no ring; since the entry below it could go to a row that was clicked earlier. In the design from before a tree reached with Tab has its keys again. A folder that holds only hidden files says so in the list of macOS Style; it said "Empty folder".
+## [2026-12-23 01:25] - Linux Style: used as a real app, and repaired
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/linux/*`; shared: `state/browser_controller.dart`, `ui/native_drag.dart`, `ui/archive_dialogs.dart`, `ui/mount_panel.dart`, `ui/commands/app_commands.dart`; tests `linux_real_use` (new), `archive_dialogs` (new), `linux_safety`, `linux_select`, `linux_search`, `linux_preview`, `linux_rename`, `mount_point_dialog`
+**Database/API Changes:** None
+**Summary:** Every action that writes was done in the app on Linux and compared with the disk. A drag takes what is selected in every folder that is open in place, not only in one. A drop goes where its label says or nowhere: over the titles and an empty gallery too, with Ctrl let go of together with the button, and for all files that come from outside. A deleted file leaves the results of a search in subfolders and the other tabs. The preview no longer takes a new file for the one that disappeared, nor a folder for the file with its path. Shift+Delete on a place in the side bar takes no files. Compress and "Extract to" accept a folder of this computer on Linux and macOS. "Mount as drive" has the remote picked that it was opened on. Messages are a bar in the middle, reasons are in words, Escape closes the transfers that opened by themselves, and a place that opens under the pointer is no longer black. A refused password offers "Edit remote…". Of a file and a folder with one path among the results, the one that was clicked is selected.
 
 ## [2026-12-23 04:10] - A drop, a key and a paste are about what is shown, in every style
 
@@ -33,6 +39,7 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
 **Files Modified:** `app/lib/src/ui/paste_action.dart`, `state/name_conflict.dart`, `state/browser_controller.dart`, `state/tree_state.dart`; `ui/commands/file_actions.dart`; `ui/layout_kit/kit_tv_*`; `ui/mac/`, `ui/explorer/explorer_file_area_tree.dart`, `ui/linux/linux_file_area_follow.dart`; tests `several_folders`, `kit_tv_moved_focus`, `mac_touch_drop` (new)
 **Database/API Changes:** None. `setTreeSelection` has `toggled` and `left`; `planPaste` has `ours`.
 **Summary:** A review of what was merged for v1.2.0, only about wrong or lost files. Two files of one name cut from two folders: "Replace" for the second deleted the first, which had just been moved in. Now the second gets a name of its own, all questions come before anything is sent, and Cancel cancels all of it. "Copy to", "Move to", Download, Duplicate and the advanced transfer sent what is inside a selected open folder a second time, loose. In a tree with a filter a range or "Select all" also took the folders that were shown only for what was found in them, with all they hold; and a file taken out of the selection went along with the folder around it. On a television a second OK on "Clear" pressed "Paste", and the keys of a keyboard acted on the search result whose details were open last. On a tablet a drag let go at once went to the folder of the drag before it.
+
 ## [2026-12-23 01:26] - macOS Style: hidden files, the way up, and a refused password
 
 **Agent:** Claude Code (Claude Opus 5.6)
@@ -89,6 +96,7 @@ Empty trash can be about a remote that was right-clicked in the side bar. Still 
 **Files Modified:** `app/lib/src/ui/linux/*`; `app/lib/src/state/` (new `linux_options`, `listing_order`; `arranged_layout`, `browser_controller`, `explorer_view`, `hidden_files`, `mount_controller`, `pane_tabs`, `title_bar`, `view_memory`, `window_tabs`); `app/lib/src/ui/` (new `commands/more_commands`, `commands/unmount_action`; `commands/`, `layout_kit/menu*`, `layouts/layout_spec`, `icons/`, `column_header`, `title_bar_row`, `window_buttons`, `shortcuts_dialog`); tests `linux_*`
 **Database/API Changes:** New preference `linux_options_v1`; `listSize` in the view memory; `SortKey` has a fourth value, `type`, stored by Linux Style only
 **Summary:** Linux Style has a window of its own, with a simple version of every part. Folders stand between its files and hidden ones come last, in the pane itself, so what is on screen is what a range, Select all and a delete take. Its keys are written out in full: Ctrl+D pins and never deletes.
+
 ## [2026-12-23] - Drags take every file out of the app, and move within one disk
 
 **Agent:** Claude Code (Claude Opus 5.6)
@@ -102,12 +110,14 @@ Empty trash can be about a remote that was right-clicked in the side bar. Still 
 **Files Modified:** `app/lib/src/state/engine_controller.dart`, test `beta_engine_switch_test.dart`
 **Database/API Changes:** None
 **Summary:** An own rclone program named in Settings was only used after the engine was restarted by hand; at every start of Airclone the managed one ran.
+
 ## [2026-12-22] - macOS Style on a television, and the look of Linux Style for one
 
 **Agent:** Claude Code (Claude Opus 5.6)
 **Files Modified:** `app/lib/src/ui/`: new `layout_kit/kit_tv_*.dart` (moved from `explorer/explorer_tv_*.dart`, whose names stay for the tests) and `transfer_line.dart`, `explorer/explorer_tv_style.dart`, `mac/mac_tv.dart`, `linux/linux_tv.dart`; `mac/mac_spec.dart`, `mac/mac_panels.dart`, `layouts/layout_spec.dart` (`tvText`), `app.dart`, `tv.dart` (`TvTextScaler`), `icons/glyphs.dart` (`unticked`); `state/browser_controller.dart`; tests, new `mac_tv_test`, `mac_tv_sizes_test`, `linux_tv_test`, `kit_tv_safety_test`, `support/tv_pages.dart`; guide, wiki
 **Database/API Changes:** None
 **Summary:** The television form of Windows Style is a shared part that takes the colors, shapes, icons, words, places and menus of a layout; Windows Style looks the same to the pixel, macOS Style uses it, and Linux Style has its look ready but is not joined. A press of OK does nothing when a late listing put another item under it, in all of them. Not tried on a television or an emulator.
+
 ## [2026-12-22] - macOS Style used as a real app
 
 **Agent:** Claude Code (Claude Opus 5.6)
@@ -121,6 +131,7 @@ Empty trash can be about a remote that was right-clicked in the side bar. Still 
 **Files Modified:** `README.md`, `docs/guide/` (new `installing.md`; pictures and details moved to the pages they belong to), `docs/screenshots/` (new `style-*`, `two-folders-*`, `transfers-*`; six old ones removed), `tool/headless/` (new `readme.sh` and `readme/`; `LAB_CPUS`), `dev/headless-lab.md`, `dev/backlog/feature-backlog.md`
 **Database/API Changes:** None
 **Summary:** The README says in plain words what Airclone is, shows Windows, macOS and Linux Style and links the details, and `tool/headless/readme.sh BUILD` takes its pictures again from any build with invented clouds and photos; the pictures here are drafts, and the text describes 1.2.0, so both go public only with it.
+
 ## [2026-12-22] - A beta of rclone, in Settings and in test releases
 
 **Agent:** Claude Code (Claude Opus 5.6)
@@ -148,6 +159,7 @@ Empty trash can be about a remote that was right-clicked in the side bar. Still 
 **Files Modified:** `app/lib/src/state/google_sign_in.dart` (new), `remotes_provider`, `rclone/models/remote`; `ui/add_remote/own_client_id_step`, `ui/listing_notices`, `ui/layout_kit/folder_failed`, `ui/mac/mac_message`, the file areas; `docs/guide/google-drive.md` (new), `dev/google-shared-client-id.md`; test `google_sign_in_test`
 **Database/API Changes:** New preference `google_shared_notice_closed`
 **Summary:** The setup said the shared sign-in stops working during 2026. It stays, limited by Google from April 1, 2027. The screens now say that, that it is Google's decision, and link to rclone's announcement. Remotes already on it get one line below their files and an offer to change over.
+
 ## [2026-12-22] - The names of remotes are never cut
 
 **Agent:** Claude Code (Claude Opus 5.6)

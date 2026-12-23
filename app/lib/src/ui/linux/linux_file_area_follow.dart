@@ -239,15 +239,16 @@ extension _Following on _LinuxFileAreaState {
   void _selectionChanged(BrowserState? was, BrowserState now) {
     if (identical(was?.selected, now.selected) &&
         identical(was?.tree.selected, now.tree.selected) &&
-        was?.search.selectedPath == now.search.selectedPath) {
+        was?.search.selectedPath == now.search.selectedPath &&
+        was?.search.selectedIsDir == now.search.selectedIsDir) {
       return;
     }
     final picked = _selectionIn(now);
     if (picked.isEmpty) return;
     _wasNext = null;
-    if (_hasTwin(now.search.selectedPath)) {
+    if (_hasTwin(now.search)) {
       return scheduleMicrotask(() {
-        if (mounted && _hasTwin(_state.search.selectedPath)) {
+        if (mounted && _hasTwin(_state.search)) {
           _ctrl.selectSearchHit(null);
         }
       });
@@ -330,7 +331,11 @@ extension _Following on _LinuxFileAreaState {
     if (!again) {
       _keptResult = null;
     } else if (was.search.selectedPath case final path?) {
-      _keptResult = (path: path, first: _searches[_place.$1]?.first == path);
+      _keptResult = (
+        path: path,
+        isDir: was.search.selectedIsDir,
+        first: _searches[_place.$1]?.first == path,
+      );
     }
     final place = _place;
     scheduleMicrotask(() {
@@ -370,10 +375,13 @@ extension _Following on _LinuxFileAreaState {
     if (!_selectsItself) return;
     var first = kept?.first ?? true;
     final String id;
-    if (kept != null && _rows.has(kept.path)) {
+    final there = kept == null
+        ? null
+        : _rowsAt(kept.path, kept.isDir).firstOrNull;
+    if (there != null) {
       // The same folders looked through again: a job that ends does that, and
       // Delete must not find another file selected than the user did.
-      id = kept.path;
+      id = there.id;
     } else if (next != null) {
       // Not the first after a delete, but the one that comes next.
       id = _rows.order[math.min(next, _rows.order.length - 1)];
@@ -447,13 +455,19 @@ extension _Following on _LinuxFileAreaState {
     focus: _focus,
   );
 
-  /// Whether several results have [path]. Only a path is remembered of the one
-  /// that is selected, so with a file and a folder that share theirs Delete
-  /// could take the other: neither can be selected.
-  bool _hasTwin(String? path) =>
+  /// The results that have [path], and are a folder or a file as [isDir] says.
+  Iterable<LinuxRow> _rowsAt(String path, bool? isDir) => _rows.all.where(
+    (r) =>
+        r.path == path && r.file != null && r.file!.isDir == (isDir ?? r.isDir),
+  );
+
+  /// Whether several results are what [s] has selected: two files can share a
+  /// path on some remotes, and Delete could take the other one. Then neither can
+  /// be selected.
+  bool _hasTwin(PaneSearch s) =>
       _results &&
-      path != null &&
-      _rows.all.where((r) => r.file != null && r.path == path).length > 1;
+      s.selectedPath != null &&
+      _rowsAt(s.selectedPath!, s.selectedIsDir).length > 1;
 
   /// Makes [next] the pane's selection. With [toggled], that row was clicked to
   /// change sides; rows that share its name go with it, because the pane selects
@@ -468,8 +482,8 @@ extension _Following on _LinuxFileAreaState {
       if (_results) {
         // One at a time: they live in many folders.
         final id = ids.contains(next.focus) ? next.focus : ids.firstOrNull;
-        var path = _rows.row(id)?.path;
-        if (_hasTwin(path)) {
+        var hit = _rows.row(id)?.hit;
+        if (hit != null && _rowsAt(hit.absPath, hit.entry.isDir).length > 1) {
           if (says) {
             showLinuxMessage(
               context,
@@ -477,9 +491,13 @@ extension _Following on _LinuxFileAreaState {
               '"${_rows.row(id)!.file!.name}". Right-click the one you mean.',
             );
           }
-          path = null;
+          hit = null;
         }
-        if (path != _state.search.selectedPath) _ctrl.selectSearchHit(path);
+        final now = _state.search;
+        if (now.selectedPath != hit?.absPath ||
+            now.selectedIsDir != hit?.entry.isDir) {
+          _ctrl.selectHit(hit);
+        }
       } else {
         final byPath = _state.viewMode.byPath;
         String key(LinuxRow r) => byPath ? r.path : r.file!.name;

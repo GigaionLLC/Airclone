@@ -176,7 +176,7 @@ class _Key {
 bool linuxRowSelected(BrowserState s, LinuxRow row) => row.file == null
     ? false
     : row.hit != null
-    ? s.search.selectedPath == row.path
+    ? s.search.isSelected(row.hit!)
     : row.tree != null
     ? s.isTreeSelected(row.path)
     : s.isSelected(row.file!.name);
@@ -186,10 +186,5 @@ List<RcloneFile> linuxPicked(BrowserState s) {
   if (!s.search.inSubfolders) {
     return [for (final g in selectionGroups(s)) ...g.files];
   }
-  final path = s.search.selectedPath;
-  return path == null
-      ? const []
-      : [...s.search.hits.where((h) => h.absPath == path).take(1).map(_fileOf)];
+  return [?s.search.selectedHit?.entry];
 }
-
-RcloneFile _fileOf(SearchHit h) => h.entry;
