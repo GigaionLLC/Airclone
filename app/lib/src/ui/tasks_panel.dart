@@ -533,8 +533,6 @@ class _AutomationRow extends StatelessWidget {
               children: [
                 Text(
                   task.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: c.text,
                     fontSize: 12,
@@ -683,16 +681,12 @@ class _TaskRow extends ConsumerWidget {
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 2),
                 Text(
                   '${task.options.mode.name} · '
                   '${task.srcLabel} → ${task.dstLabel}',
                   style: TextStyle(color: c.textFaint, fontSize: 11),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
                 if (task.options.mode == TransferMode.bisync &&
                     !task.options.baselineEstablished) ...[

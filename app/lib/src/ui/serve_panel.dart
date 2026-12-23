@@ -10,6 +10,7 @@ import '../state/remotes_provider.dart';
 import '../state/serve_controller.dart';
 import '../state/serve_policy.dart';
 import 'dialog_body.dart';
+import 'overflow_name.dart';
 import 'theme/tokens.dart';
 
 const _defaultPorts = {
@@ -198,11 +199,16 @@ class _ServeDialogState extends ConsumerState<_ServeDialog> {
               DropdownButtonFormField<String>(
                 initialValue: _remote,
                 isExpanded: true,
+                // As high as the longest name needs.
+                itemHeight: null,
                 dropdownColor: c.surfaceRaised,
                 decoration: _dec(c, 'Pick a remote'),
                 items: [
                   for (final r in remotes)
-                    DropdownMenuItem(value: r.name, child: Text(r.name)),
+                    DropdownMenuItem(
+                      value: r.name,
+                      child: OverflowName(r.name),
+                    ),
                 ],
                 onChanged: (v) => setState(() => _remote = v),
               ),
