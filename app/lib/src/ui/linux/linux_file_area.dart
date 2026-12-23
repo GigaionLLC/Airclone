@@ -36,7 +36,7 @@ import '../commands/primary_key.dart';
 import '../commands/window_scope.dart';
 import '../layout_kit/box_select.dart';
 import '../layout_kit/drag.dart';
-import '../layout_kit/drag_keys_held.dart';
+import '../layout_kit/drag_keys.dart';
 import '../layout_kit/places.dart';
 import '../layout_kit/press_gate.dart';
 import '../layout_kit/text_size.dart';
@@ -110,6 +110,9 @@ class LinuxFileArea extends ConsumerStatefulWidget {
 
   /// How long a folder may take to list before that shows.
   static const quiet = Duration(milliseconds: 300);
+
+  /// Between letting go of a key and of the mouse, meant as one.
+  static const handSpread = Duration(milliseconds: 200);
 
   @override
   ConsumerState<LinuxFileArea> createState() => _LinuxFileAreaState();
@@ -224,6 +227,7 @@ typedef _Drawn = ({
 class _LinuxFileAreaState extends ConsumerState<LinuxFileArea> {
   final _node = FocusNode(debugLabel: 'linux files');
   final _areaKey = GlobalKey();
+  final _paneKey = GlobalKey();
   final _scroll = _Scroll();
   final _navigator = ListNavigator();
   late final Map<int, Object> _shown = ref.read(_shownProvider);
@@ -297,10 +301,14 @@ class _LinuxFileAreaState extends ConsumerState<LinuxFileArea> {
 
   /// The last one before the pointer left, which is what a drop goes by.
   KitDropTarget? _lastDrop;
+
+  /// What the label said until a key was let go of a moment ago.
+  KitDropTarget? _saidWithKey;
+  Timer? _beforeKey;
   bool _dragSeen = false;
   Offset? _dropAt;
   PaneDragData? _dragged;
-  Timer? _hold, _keyGone;
+  Timer? _hold;
 
   /// The folder that opens when the files stay over it, or null.
   String? _holding;
@@ -389,7 +397,7 @@ class _LinuxFileAreaState extends ConsumerState<LinuxFileArea> {
     GestureBinding.instance.pointerRouter.removeGlobalRoute(_onAnyPointer);
     _quietTimer?.cancel();
     _hold?.cancel();
-    _keyGone?.cancel();
+    _beforeKey?.cancel();
     _edge.stop();
     _node.dispose();
     _scroll.dispose();
@@ -431,6 +439,11 @@ class _LinuxFileAreaState extends ConsumerState<LinuxFileArea> {
     }
     _rows = LinuxRows.of(s, _rows);
     if (_renaming != null) _afterFrame(_followRename);
+    // Files of another app all go where the label says when they are let go of,
+    // though the last can come in minutes after the first, with another folder
+    // open or this view gone. Every drag draws this anew.
+    final drop = _lastDrop;
+    final w = _window;
     return Listener(
       behavior: HitTestBehavior.translucent,
       onPointerDown: (_) => _activate(),
@@ -439,25 +452,42 @@ class _LinuxFileAreaState extends ConsumerState<LinuxFileArea> {
         child: NativePaneDropRegion(
           onDrop: _dropped,
           onOsFiles: (paths) {
-            if (_uploadInto() case (final remote, final path)?) {
-              final w = _window;
-              uploadLocal(w.context, w.ref, paths, remote, path);
-            }
+            _heldFrom = null;
+            if (drop == null) return;
+            uploadLocal(w.context, w.ref, paths, drop.remote, drop.path);
           },
           onOsFileData: (file) async {
-            if (_uploadInto() case (final remote, final path)?) {
-              final w = _window;
-              await uploadDroppedBytes(w.context, w.ref, file, remote, path);
-            }
+            _heldFrom = null;
+            if (drop == null) return;
+            await uploadDroppedBytes(
+              w.context,
+              w.ref,
+              file,
+              drop.remote,
+              drop.path,
+            );
           },
           // The files show the target themselves.
           highlightColor: Colors.transparent,
-          child: Focus(
-            focusNode: _node,
-            onKeyEvent: _key,
-            // The item the keyboard is on says that it is.
-            includeSemantics: false,
-            child: _isMedia(s) ? _media(s) : _files(s),
+          // All that takes a drop is watched, so there is none without a label.
+          child: KitDragWatch(
+            onOver: (files, at, _) => _dragOver(files, at),
+            onLeft: _dragLeft,
+            child: Stack(
+              key: _paneKey,
+              fit: StackFit.passthrough,
+              children: [
+                Focus(
+                  focusNode: _node,
+                  onKeyEvent: _key,
+                  // The item the keyboard is on says that it is.
+                  includeSemantics: false,
+                  child: _isMedia(s) ? _media(s) : _files(s),
+                ),
+                if ((_drop, _dropAt) case (final drop?, final at?))
+                  Positioned.fill(child: _dropLabel(s, drop, at)),
+              ],
+            ),
           ),
         ),
       ),

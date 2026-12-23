@@ -22,15 +22,18 @@ extension _Dragging on _LinuxFileAreaState {
     return PaneDragData(remote, row.folder, [for (final r in taken) r.file!]);
   }
 
-  /// A drag of [files], or of files from another app when null, is at [at].
+  /// A drag of [files], or of files from another app when null, is at [at] in the
+  /// pane, which is more than its files: titles and notices are over them.
   void _dragOver(PaneDragData? files, Offset at) {
+    final before = identical(_dragged, files) ? _lastDrop : null;
     _dragged = files;
     _dragSeen = true;
-    _edge.at(at, _areaBox?.size ?? Size.zero);
+    if (_areaBox case final area?) _edge.at(_inFiles(at), area.size);
     if (_openedAt case final from? when (at - from).distance > 8) {
       _openedAt = null;
     }
     final target = _targetAt(files, at);
+    _keyLetGo(before, target);
     _lastDrop = target;
     _holdOver(target);
     if (target != _drop || at != _dropAt) {
@@ -43,18 +46,31 @@ extension _Dragging on _LinuxFileAreaState {
 
   void _dragLeft() {
     _edge.stop();
-    _keyGone?.cancel();
     _stopHolding();
     _openedAt = null;
     if (_drop == null && _dropAt == null) return;
     _redraw(() => _drop = _dropAt = null);
   }
 
+  /// [at] of the pane as a point of the files.
+  Offset _inFiles(Offset at) {
+    final area = _areaBox;
+    final pane = _paneKey.currentContext?.findRenderObject();
+    if (area == null || pane is! RenderBox) return at;
+    return at - area.localToGlobal(Offset.zero, ancestor: pane);
+  }
+
   KitDropTarget? _targetAt(PaneDragData? files, Offset at) {
     final s = _state;
-    if (s.remote == null || _isMediaNow) return null;
+    if (s.remote == null) return null;
+    // The gallery takes drops by itself, but not while it has a message instead.
+    if (_isMediaNow && linuxFolderState(s) == LinuxFolderState.shown) {
+      return null;
+    }
+    final inFiles = _inFiles(at);
+    final onFiles = _areaBox?.size.contains(inFiles) ?? false;
     // Until it moves, what came under the pointer was not aimed at.
-    final i = _openedAt == null ? _itemAt(at) : null;
+    final i = _openedAt == null && onFiles ? _itemAt(inFiles) : null;
     final row = i == null || !_rows[i].isDir ? null : _rows[i];
     // Results are from many folders: there is no "here" between them.
     if (row == null && _results) return null;
@@ -95,16 +111,23 @@ extension _Dragging on _LinuxFileAreaState {
   }
 
   /// A key changes what the drop would do, and the label says so at once.
-  bool _heldKeyChanged(KeyEvent e) {
-    if (_dropAt case final at?) {
-      _dragOver(_dragged, at);
-      // One that was let go of still counts for a moment.
-      _keyGone?.cancel();
-      _keyGone = Timer(dragKeyLinger, () {
-        if (_dropAt case final at? when mounted) _dragOver(_dragged, at);
-      });
-    }
+  bool _heldKeyChanged(KeyEvent _) {
+    if (_dropAt case final at?) _dragOver(_dragged, at);
     return false;
+  }
+
+  /// A hand leaves the key and the button at the same moment, and the system
+  /// tells of the button last. What the label said until then still counts.
+  void _keyLetGo(KitDropTarget? was, KitDropTarget? now) {
+    if (was == now) return;
+    _beforeKey?.cancel();
+    _saidWithKey = null;
+    if (was == null || was.moves == now?.moves) return;
+    if (was.remote != now?.remote || was.path != now?.path) return;
+    final keys = dragModifiers();
+    if (keys.ctrl || keys.shift) return;
+    _saidWithKey = was;
+    _beforeKey = Timer(LinuxFileArea.handSpread, () => _saidWithKey = null);
   }
 
   // ---- Holding opens a folder ----
@@ -162,7 +185,8 @@ extension _Dragging on _LinuxFileAreaState {
 
   /// Files of this app were let go over the pane.
   Future<void> _dropped(PaneDragData files) async {
-    final target = _lastDrop;
+    final target = _saidWithKey ?? _lastDrop;
+    _lastDrop = _saidWithKey = _dragged = null;
     _heldFrom = null;
     _dragSeen = false;
     _dragLeft();
@@ -184,14 +208,5 @@ extension _Dragging on _LinuxFileAreaState {
       knownNames: s.knownNamesIn(target.path),
     );
     if (ran) await ctrl.reloadFolders([target.path], tab: tab);
-  }
-
-  /// Where files from another app go, or null for nowhere.
-  (Remote, String)? _uploadInto() {
-    _heldFrom = null;
-    return switch (_lastDrop) {
-      final t? when t.remote == _state.remote => (t.remote, t.path),
-      _ => _results ? null : (_state.remote!, _state.path),
-    };
   }
 }

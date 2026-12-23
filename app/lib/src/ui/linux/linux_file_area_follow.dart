@@ -62,6 +62,15 @@ extension _Following on _LinuxFileAreaState {
     _quietTimer = null;
     _click = null;
     _endBox();
+    // Files that are held here are now over this folder, and over nothing in it
+    // until they move.
+    _lastDrop = _saidWithKey = null;
+    if (_dropAt case final at?) {
+      _openedAt = at;
+      _afterFrame(() {
+        if (_dropAt case final at?) _dragOver(_dragged, at);
+      });
+    }
     _rows = LinuxRows.of(now, _rows);
     _scroll.start = _ctrl.place.scroll;
     _landed();

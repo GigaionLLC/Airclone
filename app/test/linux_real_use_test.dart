@@ -6,7 +6,6 @@ import 'package:airclone/src/state/device_form.dart';
 import 'package:airclone/src/state/folder_outcome.dart';
 import 'package:airclone/src/state/transfers_list.dart';
 import 'package:airclone/src/ui/layout_kit/drag.dart';
-import 'package:airclone/src/ui/layout_kit/drag_keys_held.dart';
 import 'package:airclone/src/ui/linux/linux_drag.dart';
 import 'package:airclone/src/ui/linux/linux_file_area.dart';
 import 'package:airclone/src/ui/linux/linux_jobs_bubble.dart';
@@ -363,8 +362,7 @@ void main() {
       // The system tells of the button after the key.
       await t.sendKeyUpEvent(_K.controlLeft);
       if (late) {
-        await t.runAsync(() => Future<void>.delayed(dragKeyLinger * 1.5));
-        await t.pump(dragKeyLinger * 1.5);
+        await t.pump(LinuxFileArea.handSpread * 1.5);
         expect(find.text('Move to Trip'), findsOneWidget);
       }
       t

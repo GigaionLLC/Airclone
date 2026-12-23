@@ -16,8 +16,10 @@ import 'package:airclone/src/ui/layout_kit/menu_panel.dart';
 import 'package:airclone/src/ui/linux/linux_drag.dart';
 import 'package:airclone/src/ui/linux/linux_file_area.dart';
 import 'package:airclone/src/ui/linux/linux_grid_tile.dart';
+import 'package:airclone/src/ui/linux/linux_list_header.dart';
 import 'package:airclone/src/ui/native_drag.dart';
 import 'package:airclone/src/ui/pane_drag.dart';
+import 'package:airclone/src/ui/touch.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -32,6 +34,23 @@ import 'support/shell_harness.dart';
 import 'support/thumb_harness.dart' show FakeEngine;
 
 typedef _K = LogicalKeyboardKey;
+
+/// Takes bytes, as the engine of the Web UI does. The first waits for [first].
+class _Uploads extends LinuxFilesClient implements ObjectUploader {
+  final first = Completer<void>();
+  final put = <String>[];
+
+  @override
+  Future<void> putObject(
+    String fs,
+    String remote,
+    Stream<List<int>> bytes, {
+    int? length,
+  }) async {
+    put.add('$fs$remote');
+    if (put.length == 1) await first.future;
+  }
+}
 
 void main() {
   Future<Shell> pump(WidgetTester t, {bool grid = true}) async {
@@ -502,6 +521,155 @@ void main() {
       expect(shell.client.sent('operations/list').length, before);
     }, variant: shellPlatform);
   });
+
+  group('a drop beside the files', () {
+    setUp(() => debugDragsInApp = true);
+    tearDown(() => debugDragsInApp = null);
+
+    List<String> moved(Shell shell) => [
+      for (final p in shell.client.sent('operations/movefile'))
+        '${p['srcRemote']} -> ${p['dstRemote']}',
+    ];
+    Offset start(WidgetTester t, Shell shell) =>
+        t.getTopLeft(shell.item('dune.txt').first) + const Offset(60, 12);
+    Future<TestGesture> lift(WidgetTester t, Offset from) async {
+      final drag = await t.startGesture(from, kind: PointerDeviceKind.mouse);
+      await drag.moveTo(from + const Offset(20, 0));
+      await t.pump();
+      return drag;
+    }
+
+    testWidgets('up over a folder, and let go on the column titles', (t) async {
+      final client = LinuxFilesClient()
+        ..features = {'Move': true}
+        ..folders = {
+          '': [
+            for (var i = 10; i < 20; i++) linuxEntry('Old $i', dir: true),
+            for (var i = 10; i < 60; i++) linuxEntry('z$i.txt'),
+          ],
+        };
+      final shell = await pumpLinux(t, client: client);
+      await t.sendEventToBinding(
+        PointerScrollEvent(
+          position: shell.at('z11.txt'),
+          scrollDelta: const Offset(0, 160),
+        ),
+      );
+      await t.pumpAndSettle();
+      final titles = t.getRect(find.byType(LinuxListHeader));
+      final file = shell.at('z11.txt');
+      final drag = await t.startGesture(file, kind: PointerDeviceKind.mouse);
+      // So fast that the last folder is not left before the titles are there.
+      for (var y = file.dy; y > titles.center.dy; y -= 6) {
+        await drag.moveTo(Offset(file.dx, y));
+        await t.pump(const Duration(milliseconds: 4));
+      }
+      await t.pump();
+      expect(find.byType(LinuxDropLabel), findsNothing);
+      await drag.up();
+      await t.pumpAndSettle();
+      expect(moved(shell), isEmpty);
+    }, variant: shellPlatform);
+
+    for (final gallery in [false, true]) {
+      final where = gallery ? 'an empty gallery' : 'the column titles';
+      testWidgets(
+        '$where: into the open folder, not where an earlier drag was',
+        (t) async {
+          final client = LinuxFilesClient()
+            ..features = {'Move': true}
+            ..folders = {
+              ...linuxFiles().folders!,
+              'Empty': const [],
+              'Other': [linuxEntry('Other/q.txt')],
+            };
+          final shell = await pumpLinux(t, client: client, dual: true);
+          await shell.pane(1).open(kDrive);
+          await t.pumpAndSettle();
+          // One passes over Trip on the right and ends where it began.
+          var drag = await lift(t, start(t, shell));
+          await drag.moveTo(
+            t.getTopLeft(shell.item('Trip').last) + const Offset(60, 12),
+          );
+          await t.pump();
+          expect(find.text('Move to Trip'), findsOneWidget);
+          await drag.moveTo(start(t, shell));
+          await t.pump();
+          await drag.up();
+          await t.pumpAndSettle();
+          expect(moved(shell), isEmpty);
+
+          if (gallery) shell.pane(1).setViewMode(ViewMode.media);
+          final open = gallery ? 'Empty' : 'Other';
+          await shell.pane(1).navigateTo(open);
+          await t.pumpAndSettle();
+          drag = await lift(t, start(t, shell));
+          await drag.moveTo(
+            t.getCenter(
+              find.byType(gallery ? LinuxFileArea : LinuxListHeader).last,
+            ),
+          );
+          await t.pump();
+          expect(find.text('Move to $open'), findsOneWidget);
+          await drag.up();
+          await t.pumpAndSettle();
+          expect(moved(shell), ['dune.txt -> $open/dune.txt']);
+        },
+        variant: shellPlatform,
+      );
+    }
+  });
+
+  testWidgets('of files from outside, each goes where they were let go', (
+    t,
+  ) async {
+    final client = _Uploads()..folders = linuxFiles().folders;
+    final shell = await pumpLinux(t, client: client);
+    final watch = find.byType(KitDragWatch).last;
+    void over(Offset at) {
+      t.widget<KitDragWatch>(watch).onOver(null, at - t.getTopLeft(watch), at);
+    }
+
+    Future<void> Function(DroppedBytes) sink() => t
+        .widget<NativePaneDropRegion>(
+          find
+              .ancestor(of: watch, matching: find.byType(NativePaneDropRegion))
+              .first,
+        )
+        .onOsFileData!;
+    DroppedBytes file(String name) =>
+        DroppedBytes(name: name, bytes: const Stream.empty());
+
+    over(shell.at('Trip'));
+    await t.pump();
+    expect(find.text('Copy to Trip'), findsOneWidget);
+    // One after the other, by the callback of the moment they were let go.
+    final trip = sink();
+    t.widget<KitDragWatch>(watch).onLeft();
+    unawaited(trip(file('one.bin')).then((_) => trip(file('two.bin'))));
+    await t.pump();
+    await t.pump();
+    expect(client.put, ['work:Trip/one.bin']);
+    // More are let go on another folder, which is left meanwhile.
+    over(shell.at('Beach'));
+    await t.pump();
+    final beach = sink();
+    t.widget<KitDragWatch>(watch).onLeft();
+    await shell.pane(0).open(kBox);
+    await t.pump(const Duration(seconds: 1));
+    unawaited(beach(file('three.bin')));
+    await t.pump();
+    // The view goes away too.
+    shell.pane(0).goHome();
+    await t.pump(const Duration(seconds: 1));
+    client.first.complete();
+    await t.pumpAndSettle();
+    expect(client.put, [
+      'work:Trip/one.bin',
+      'work:Beach/three.bin',
+      'work:Trip/two.bin',
+    ]);
+  }, variant: shellPlatform);
 
   testWidgets('paste goes to the open folder, not to the open one in place, '
       'and says so', (t) async {
