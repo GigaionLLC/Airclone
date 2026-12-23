@@ -8,7 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
 import '../../state/cloud_placeholder.dart';
-
+import '../../state/layout_options.dart';
 import '../../state/thumbnail_prefs.dart' show isOnThisMachine;
 import '../../state/thumbnail_rule.dart' show mobileDataProvider;
 import '../commands/entry_target.dart';
@@ -186,7 +186,7 @@ class _FilePreviewState extends ConsumerState<_FilePreview> {
     if (plan.ask && !_agreed) {
       return _Says(
         plan.cost,
-        title: _file.name,
+        title: shownName(_file, ref.watch(layoutOptionsProvider)),
         action: _plays ? 'Play' : 'Show preview',
         icon: _plays ? FluentIcons.play_16_filled : null,
         onAction: () => setState(() => _agreed = true),

@@ -9,6 +9,7 @@ import '../../state/browser_controller.dart';
 import '../../state/cloud_placeholder.dart';
 import '../../state/engine_controller.dart';
 import '../../state/file_ops.dart';
+import '../../state/layout_options.dart';
 import '../../state/thumbnail_prefs.dart';
 import '../../state/thumbnail_service.dart' show kLargeThumbPx;
 import '../browser_pane.dart' show buildThumbRequest;
@@ -167,6 +168,7 @@ class _ExplorerDetailsPaneState extends ConsumerState<ExplorerDetailsPane> {
       entries,
       home: kExplorerHome,
       place: place,
+      name: (f) => shownName(f, ref.watch(layoutOptionsProvider)),
       date: (at) => explorerDate(context, at),
       onlineOnly: (e) => _onlineOnly(remote, e),
       about:

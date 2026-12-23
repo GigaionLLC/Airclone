@@ -305,7 +305,7 @@ extension _Typing on _ExplorerFileAreaState {
     }
     // The gallery: files only.
     final file = s.selectedEntries.firstOrNull;
-    if (file != null) _preview(_galleryLoc(s, file));
+    if (file != null) _openFile(_galleryLoc(s, file));
   }
 
   void _openHit(SearchHit h) => h.entry.isDir

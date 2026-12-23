@@ -253,7 +253,16 @@ abstract final class AppCommands {
     blocked: (s) => s.one == null ? 'Select one item to rename' : null,
     run: (s) => s.spec.renamesInPlace?.call(s) ?? false
         ? askExplorerFiles(s.ref, s.pane, ExplorerFileAsk.rename)
-        : renameEntry(s.context, s.ref, s.pane, s.remote!, s.one!),
+        : renameEntry(
+            s.context,
+            s.ref,
+            s.pane,
+            s.remote!,
+            s.one!,
+            endOf: s.spec.parts.contains(LayoutPart.extensions)
+                ? (f) => hiddenEnd(f, s.ref.read(layoutOptionsProvider))
+                : null,
+          ),
   );
 
   /// The one button for passing something on: the share sheet of a phone, and
@@ -356,20 +365,20 @@ abstract final class AppCommands {
     run: (s) => open.applies(s) ? open.call(s) : preview.call(s),
   );
 
-  /// Opens a file as Windows does: one on this computer in its own app, and any
-  /// other in the preview, because opening it would download it and changes
-  /// would be lost. So does one that no app is there for. Where menus have it,
+  /// Opens a file as Windows does, see [openFileEntry]. Where menus have it,
   /// [openWith] says nothing new.
   static final openFile = AppCommand(
     id: 'openFile',
     label: (_) => 'Open',
     icon: (_) => Icons.open_in_new_outlined,
     applies: (s) => s.spec.explorerViews && s.oneFile != null,
-    run: (s) async {
-      final opened =
-          openWith.applies(s) && await openLocal(s.ref, s.state, s.oneFile!);
-      if (!opened && s.context.mounted) await preview.call(s);
-    },
+    run: (s) => openFileEntry(
+      s.context,
+      s.state,
+      s.oneFile!,
+      ref: s.ref,
+      index: s.pane,
+    ),
   );
 
   static final preview = AppCommand(

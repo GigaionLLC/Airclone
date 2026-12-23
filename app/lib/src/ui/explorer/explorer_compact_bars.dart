@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/browser_controller.dart';
 import '../../state/explorer_view.dart';
+import '../../state/layout_options.dart';
 import '../commands/app_commands.dart';
 import '../commands/window_scope.dart';
 import '../layout_kit/menu.dart';
@@ -507,7 +508,7 @@ class ExplorerCompactCommandButtons extends ConsumerWidget {
   }
 
   static String _countOf(CommandScope s) => switch (s.files) {
-    [final one] => one.name,
+    [final one] => shownName(one, s.ref.watch(layoutOptionsProvider)),
     final many => '${many.length} items',
   };
 }

@@ -479,7 +479,7 @@ extension _Drawing on _ExplorerFileAreaState {
         ? _ctrl.toggleSelect(f.name)
         : _ctrl.selectOnly(f.name),
     onSwitchToList: () => _views.choose(_pane, ExplorerView.details),
-    onPreview: (f) => _preview(_galleryLoc(s, f)),
+    onPreview: (f) => _openFile(_galleryLoc(s, f)),
     onContextMenu: (f, at) {
       if (_touch) {
         if (!s.isSelected(f.name)) _ctrl.toggleSelect(f.name);

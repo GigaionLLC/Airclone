@@ -427,21 +427,9 @@ extension _Pointing on _ExplorerFileAreaState {
     _files[i].isDir ? _ctrl.enterDir(_files[i]) : _openFile(_locOf(i));
   }
 
-  /// A file on this computer opens in the app the system has for it, and any
-  /// other in the preview, because the app would get a copy and lose what is
-  /// changed in it.
-  Future<void> _openFile(EntryLoc loc) async {
-    final s = _state;
-    final path = HostPlatform.isDesktop
-        ? localOsPath(s.remote, loc.path)
-        : null;
-    if (path == null) return _preview(loc);
-    final place = _place;
-    final opened = await ref
-        .read(osIntegrationProvider)
-        .openWithDefaultApp(path);
-    // No app for it.
-    if (!opened && mounted && place == _place) _preview(loc);
+  void _openFile(EntryLoc loc) {
+    final w = _window;
+    openFileEntry(w.context, _state, loc, ref: w.ref, index: _pane);
   }
 
   /// Opens a folder in a tab behind this one.
@@ -464,11 +452,6 @@ extension _Pointing on _ExplorerFileAreaState {
     _node.requestFocus();
     if (_state.hasSelection) return _ctrl.clearSelection();
     _flat ? _select(_selection.selectAll(_ids)) : _ctrl.selectAll();
-  }
-
-  void _preview(EntryLoc loc) {
-    final w = _window;
-    previewEntry(w.context, _state, loc, ref: w.ref, index: _pane);
   }
 
   /// The menu of an entry of the tree or of the search results.

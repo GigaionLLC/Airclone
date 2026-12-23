@@ -21,12 +21,14 @@ import '../../state/folder_outcome.dart';
 import '../../state/host_platform.dart';
 import '../../state/name_conflict.dart';
 import '../../state/os_integration.dart';
+import '../../state/reconnect.dart' show remoteUsesSignInProvider;
 import '../../state/sync_source.dart';
 import '../../state/transfer_options.dart';
 import '../../state/transfer_service.dart';
 import '../../state/window_tabs.dart';
 import '../bisync_confirm.dart';
 import '../browser_transfer_actions.dart';
+import '../change_failure.dart';
 import '../checksum_dialog.dart';
 import '../dedupe_dialog.dart';
 import '../delete_action.dart';
@@ -93,6 +95,27 @@ Future<void> previewEntry(
   } else {
     ctrl.setSelection({last!.name});
   }
+}
+
+/// What a double-click on a file does in a layout that opens files as the system
+/// does: one on this computer opens in the app the system has for it, and any
+/// other in the preview, because the app would get a copy and lose what is
+/// changed in it. So does one that no app is there for.
+Future<void> openFileEntry(
+  BuildContext context,
+  BrowserState state,
+  EntryLoc loc, {
+  required WidgetRef ref,
+  required int index,
+}) async {
+  if (HostPlatform.isDesktop && (state.remote?.isLocal ?? false)) {
+    if (await openLocal(ref, state, loc)) return;
+    if (!context.mounted) return;
+    // Gone elsewhere while the system looked for an app.
+    final now = ref.read(paneProvider(index));
+    if (now.remote != state.remote || now.path != state.path) return;
+  }
+  await previewEntry(context, state, loc, ref: ref, index: index);
 }
 
 Set<String> _selectedPaths(BrowserState s) => s.search.inSubfolders
@@ -256,12 +279,25 @@ Future<void> renameEntry(
     end: endOf?.call(f) ?? '',
   );
   if (name == null || name == f.name || !context.mounted) return;
+  final plain = ref.read(arrangedLayoutProvider) != AppLayout.airclone;
+  final usesSignIn = ref.read(remoteUsesSignInProvider(remote.type));
   await runOrReport(
     context,
     "Couldn't rename ${f.name}",
     () => ref
         .read(fileOpsProvider)
         .rename(remote, loc.path, name, isDir: f.isDir),
+    reason: !plain
+        ? null
+        : (e) => name.contains('/')
+              ? 'A name cannot contain "/".'
+              : changeFailureReason(
+                  '$e',
+                  remote: remote.name,
+                  isLocal: remote.isLocal,
+                  usesSignIn: usesSignIn,
+                  names: [f.name, name, ...loc.parentPath.split('/')],
+                ),
   );
   // Also after a failure: what was in the way may not be on screen yet.
   await ctrl.reloadFolders([loc.parentPath], tab: tab);

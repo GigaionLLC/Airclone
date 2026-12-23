@@ -319,7 +319,7 @@ class ExplorerCompactResults extends StatelessWidget {
             Builder(
               builder: (context) => ExplorerChromeButton(
                 icon: FluentIcons.more_vertical_20_regular,
-                tooltip: 'Menu of ${file.name}',
+                tooltip: 'Menu of ${shownName(file, options)}',
                 iconSize: 20,
                 muted: true,
                 onPressed: () {
