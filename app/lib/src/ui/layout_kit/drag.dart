@@ -131,6 +131,8 @@ class _DragWatchState extends State<KitDragWatch> {
           // The drop goes to what is around this.
           onWillAcceptWithDetails: (_) => false,
           onMove: (d) {
+            // A finger that rests on something, and drags nothing yet.
+            if (d.data.files == null) return;
             final box = context.findRenderObject()! as RenderBox;
             widget.onOver(d.data.files, box.globalToLocal(d.offset), d.offset);
           },

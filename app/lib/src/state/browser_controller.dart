@@ -913,11 +913,24 @@ class BrowserController extends Notifier<BrowserState> {
   /// made one such assumption wrong.
   ///
   /// What does differ is what a list is: see [listFoldsIn].
-  ViewMode _allowedHere(ViewMode mode, [String? scope]) =>
-      (mode == ViewMode.list || mode == ViewMode.tree) &&
-          listFoldsIn(scope ?? viewScopeOf(ref.read(arrangedLayoutProvider)))
-      ? (isTouchPrimary ? ViewMode.list : ViewMode.tree)
-      : mode;
+  ViewMode _allowedHere(ViewMode mode, [String? scope]) {
+    final here = scope ?? _viewScope;
+    return switch (mode) {
+      ViewMode.list || ViewMode.tree when listFoldsIn(here) =>
+        isTouchPrimary ? ViewMode.list : ViewMode.tree,
+      ViewMode.tree ||
+      ViewMode.columns ||
+      ViewMode.gallery when isNarrowScope(here) => ViewMode.list,
+      _ => mode,
+    };
+  }
+
+  String get _viewScope {
+    final layout = ref.read(arrangedLayoutProvider);
+    return ref.read(narrowViewsProvider)
+        ? narrowScopeOf(layout)
+        : viewScopeOf(layout);
+  }
 
   static SortKey _sortKeyFrom(String name) => SortKey.values.firstWhere(
     (v) => v.name == name,
@@ -932,8 +945,7 @@ class BrowserController extends Notifier<BrowserState> {
   }
 
   /// Under which name the layout in use remembers views of [r].
-  String _viewKey(Remote r) =>
-      viewKey(viewScopeOf(ref.read(arrangedLayoutProvider)), r.name);
+  String _viewKey(Remote r) => viewKey(_viewScope, r.name);
 
   Future<void> enterDir(RcloneFile dir) async {
     if (!dir.isDir) return;

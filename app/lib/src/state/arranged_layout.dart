@@ -25,6 +25,19 @@ String viewScopeOf(AppLayout layout) => switch (layout) {
   _ => layout.name,
 };
 
+/// The window has a form that is too narrow for some views of its layout, such as
+/// the columns. Written by `arrangeViews` (`ui/layouts/layout_session.dart`).
+final narrowViewsProvider = StateProvider<bool>((_) => false);
+
+/// The scope of the views in such a form. They are remembered apart, so that a
+/// window made wide again looks as it did.
+String narrowScopeOf(AppLayout layout) => '${viewScopeOf(layout)}$_narrow';
+const _narrow = '_narrow';
+
+/// Whether the folders with this [scope] are shown one at a time, as rows or as
+/// pictures.
+bool isNarrowScope(String scope) => scope.endsWith(_narrow);
+
 /// Whether the list of the layouts with this [scope] folds its folders open in
 /// place. With a mouse that is `ViewMode.tree`, and on touch `ViewMode.list`:
 /// one view under one name, so these layouts never have the other of the two.

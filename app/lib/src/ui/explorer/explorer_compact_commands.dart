@@ -2,16 +2,13 @@
 /// order one looks for them on a phone.
 library;
 
-import 'package:flutter/foundation.dart' show setEquals;
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../state/browser_controller.dart';
 import '../../state/clipboard_controller.dart';
-import '../../state/jobs_controller.dart';
 import '../commands/app_commands.dart';
 import '../commands/command_menus.dart';
+import '../commands/touch_commands.dart';
 import '../scan_from_desktop_sheet.dart';
 import '../settings_screen.dart' show SettingsContent;
 import '../theme/tokens.dart';
@@ -68,78 +65,10 @@ abstract final class ExplorerCompactCommands {
     run: AppCommands.hiddenItems.run,
   );
 
-  static final cut = _staging(AppCommands.cut, 'Cut');
-  static final copy = _staging(AppCommands.copy, 'Copied');
-
-  /// Ends the selection, which has done its work, and says what comes next:
-  /// there is no paste button in sight.
-  static AppCommand _staging(AppCommand base, String did) => AppCommand(
-    id: base.id,
-    label: base.label,
-    icon: base.icon,
-    blocked: base.blocked,
-    run: (s) {
-      final n = _items(s);
-      base.run!(s);
-      s.controller.clearSelection();
-      _say(s, '$did $n. Open a folder, then press New and Paste.');
-    },
-  );
-
-  static String _items(CommandScope s) =>
-      s.files.length == 1 ? '1 item' : '${s.files.length} items';
-
-  static void _say(CommandScope s, String text) =>
-      ScaffoldMessenger.maybeOf(s.context)
-        ?..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(text)));
-
-  /// The places of [to], which is "Copy to" or "Move to". Once one is chosen
-  /// and the transfer is there, the selection ends: it has done its work.
-  static ExplorerCommandGroups send(CommandScope s, AppCommand to) => [
-    for (final group in to.children!(s))
-      [for (final c in group) _sending(c, move: to == AppCommands.moveTo)],
-  ];
-
-  static AppCommand _sending(AppCommand base, {required bool move}) =>
-      AppCommand(
-        id: base.id,
-        label: base.label,
-        icon: base.icon,
-        detail: base.detail,
-        blocked: base.blocked,
-        run: (s) async {
-          final n = _items(s);
-          final ctrl = s.controller;
-          final tab = ctrl.currentTab;
-          final picked = s.state.selected;
-          final last = s.ref.read(jobsControllerProvider).lastOrNull?.id;
-          var started = false;
-          final jobs = ProviderScope.containerOf(s.context).listen(
-            jobsControllerProvider,
-            (_, all) {
-              final job = all.lastOrNull;
-              if (started || job == null || job.id == last) return;
-              started = true;
-              if (identical(ctrl.currentTab, tab) &&
-                  setEquals(
-                    s.ref.read(paneProvider(s.pane)).selected,
-                    picked,
-                  )) {
-                ctrl.clearSelection();
-              }
-              // The one before the last / or : is the folder.
-              final to = job.dest.replaceFirst(RegExp(r'[/:][^/:]*$'), '');
-              _say(s, '${move ? 'Moving' : 'Copying'} $n to $to.');
-            },
-          );
-          try {
-            await base.run!(s);
-          } finally {
-            jobs.close();
-          }
-        },
-      );
+  static const _next = 'Open a folder, then press New and Paste.';
+  static final cut = TouchCommands.staging(AppCommands.cut, 'Cut', _next);
+  static final copy = TouchCommands.staging(AppCommands.copy, 'Copied', _next);
+  static const send = TouchCommands.send;
 
   // -- The sheets --------------------------------------------------------------
 
