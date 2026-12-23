@@ -377,7 +377,7 @@ class _MacColumnsState extends ConsumerState<MacColumns> {
       : pref.byDepth[depth] ??
             (pref.fitNames ? _fitted[depth] : null) ??
             pref.all ??
-            MacSizes.columnWidth;
+            MacStyle.of(context).size.columnWidth;
 
   /// Without its ending where the user has those off.
   String _shownAs(RcloneFile f) =>
@@ -662,11 +662,7 @@ class _MacColumnsState extends ConsumerState<MacColumns> {
             renaming: _renaming,
             editor: (file) => _editor(style, folder, file),
             nameOf: _shownAs,
-            isCut: (file) =>
-                clip.isCut &&
-                clip.remote == s.remote &&
-                clip.parentPath == folder &&
-                clip.files.any((f) => f.name == file.name),
+            isCut: (file) => clip.cuts(s.remote, folder, file.name),
             onPress: _down,
             onHold: (row, at) =>
                 _held(folder, row == null ? null : listing!.paths[row], at),

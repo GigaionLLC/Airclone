@@ -14,6 +14,7 @@ import '../../state/layout_options.dart';
 import '../../state/type_to_find.dart';
 import '../commands/primary_key.dart';
 import '../layout_kit/touch.dart';
+import '../commands/entry_target.dart';
 import '../pane_drag.dart';
 import 'explorer_file_area_details.dart';
 import 'explorer_file_area_layout.dart';
@@ -361,22 +362,18 @@ class ExplorerTreeViewState extends State<ExplorerTreeView> {
 
   bool get canDrag => _press?.drags ?? false;
 
-  /// What a drag from the pressed row carries: the selected rows of its own
-  /// folder. Rows selected elsewhere are left out rather than sent from a
-  /// folder they are not in.
+  /// What a drag from the pressed row carries: the selected rows, each from the
+  /// folder it is in.
   PaneDragData? startDrag() {
     final row = _press?.row;
     _press = _click = null;
     final remote = widget.state.remote;
     if (row == null || remote == null || !widget.seen()) return null;
-    final files = [
-      for (final r in _now.selectedTreeRows)
-        if (r.parentPath == row.parentPath) r.file,
-    ];
-    return PaneDragData(
+    final picked = _now.selectedTreeRows;
+    return dragOf(
       remote,
-      row.parentPath,
-      files.contains(row.file) ? files : [row.file],
+      row,
+      picked.any((r) => r.path == row.path) ? picked : [row],
     );
   }
 

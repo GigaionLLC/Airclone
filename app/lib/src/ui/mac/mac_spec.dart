@@ -1,6 +1,8 @@
 /// What the rest of the app knows about the macOS Style layout.
 library;
 
+import 'package:flutter/material.dart';
+
 import '../../state/app_layout.dart';
 import '../../state/device_form.dart';
 import '../layout_kit/text_size.dart';
@@ -8,6 +10,7 @@ import '../layouts/layout_page.dart';
 import '../layouts/layout_session.dart';
 import '../layouts/layout_spec.dart';
 import '../settings_screen.dart' show TitleBarSettingsRow;
+import '../theme/tokens.dart';
 import 'mac_enter_hint.dart';
 import 'mac_file_area.dart';
 import 'mac_info.dart';
@@ -37,6 +40,7 @@ final macSpec = LayoutSpec(
   leave: (ref, {required keepTabs}) => ref
       .read(layoutSessionProvider(AppLayout.mac).notifier)
       .leave(keepTabs: keepTabs),
+  theme: _theme,
   titleBar: macTitleBar,
   tvText: MacTvStyle.otherText,
   isSolid: true,
@@ -52,6 +56,22 @@ final macSpec = LayoutSpec(
   sidebarName: 'Sidebar',
   sidebarWidth: MacSizes.sidebarWidth,
   favoritesName: 'Favorites',
+);
+
+/// Messages float above the path bar, which says where one is.
+ThemeData _theme(ThemeData base, DeviceForm form) => base.copyWith(
+  snackBarTheme: base.snackBarTheme.copyWith(
+    behavior: SnackBarBehavior.floating,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(MacSizes.menuRadius),
+    ),
+    insetPadding: const EdgeInsets.fromLTRB(
+      Space.x4,
+      Space.x2,
+      Space.x4,
+      2 * 28 + Space.x3,
+    ),
+  ),
 );
 
 /// As high and as colored as the toolbar.

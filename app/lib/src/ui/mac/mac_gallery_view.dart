@@ -38,7 +38,7 @@ class MacGalleryStrip extends StatelessWidget {
   static KitItemLayout layoutOf(BuildContext context, double width) =>
       KitItemLayout.cells(
         Size(width, heightOf(context)),
-        Size(MacSizes.stripStep, heightOf(context)),
+        Size(MacStyle.of(context).size.stripStep, heightOf(context)),
         inset: 0,
         sideways: true,
       );
@@ -65,11 +65,7 @@ class MacStripTile extends StatelessWidget {
       child: Opacity(
         opacity: item.faded ? .5 : 1,
         child: Padding(
-          padding: const EdgeInsets.only(
-            top: Space.x3,
-            left: Space.x1,
-            right: Space.x1,
-          ),
+          padding: const EdgeInsets.only(top: Space.x3, left: 2, right: 2),
           child: Column(
             children: [
               Container(

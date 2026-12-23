@@ -186,6 +186,10 @@ void main() {
       _job(0, type: JobType.move, name: 'a', from: 'work:', to: 'box:x/y'),
     ]);
     expect(moved.route, 'work to y');
+    final twice = ExplorerTransfer([
+      _job(0, name: 'a', from: 'work:x', to: 'work:x'),
+    ]);
+    expect(twice.route, 'In x', reason: 'a copy beside the original');
   });
 
   test('one action is one row, a later one is another', () {
@@ -374,6 +378,7 @@ void main() {
         'unchunked simple update failed: Conflict: 409 Conflict',
         'rmdir failed: Method Not Allowed: 405 Method Not Allowed',
         'not deleting directories as there were IO errors',
+        'preallocate: file too big for remaining disk space',
       ]) {
         expect(transferFailureText(said), isNotNull, reason: said);
       }

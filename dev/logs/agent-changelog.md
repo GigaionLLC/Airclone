@@ -25,6 +25,12 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
 **Files Modified:** `app/lib/src/ui/`: new `layout_kit/kit_tv_*.dart` (moved from `explorer/explorer_tv_*.dart`, whose names stay for the tests) and `transfer_line.dart`, `explorer/explorer_tv_style.dart`, `mac/mac_tv.dart`, `linux/linux_tv.dart`; `mac/mac_spec.dart`, `mac/mac_panels.dart`, `layouts/layout_spec.dart` (`tvText`), `app.dart`, `tv.dart` (`TvTextScaler`), `icons/glyphs.dart` (`unticked`); `state/browser_controller.dart`; tests, new `mac_tv_test`, `mac_tv_sizes_test`, `linux_tv_test`, `kit_tv_safety_test`, `support/tv_pages.dart`; guide, wiki
 **Database/API Changes:** None
 **Summary:** The television form of Windows Style is a shared part that takes the colors, shapes, icons, words, places and menus of a layout; Windows Style looks the same to the pixel, macOS Style uses it, and Linux Style has its look ready but is not joined. A press of OK does nothing when a late listing put another item under it, in all of them. Not tried on a television or an emulator.
+## [2026-12-22] - macOS Style used as a real app
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/mac/` (Quick Look, search field, status bar, menus, sizes, theme, drags), `state/` (`clipboard_controller`, `column_view`), `ui/` (`pane_drag`, `paste_action`, `commands/`, `layout_kit/`, `explorer/` file area, `shell/sidebar_actions`); tests, new `mac_real_use_test`
+**Database/API Changes:** None
+**Summary:** Used on the virtual desktop with real files, slow, read-only and failing remotes and a full disk. Copy, Cut and drags took only the files of one folder when several folders are folded out; now they take all of them, in Windows Style too. Also fixed: Quick Look in search results, clearing a search, counts of folded-out rows, a pasted file that was not selected in columns, names at 200% text. Open: undo, hiding dot files, moving instead of copying between folders of one disk.
 
 ## [2026-12-22] - A README for people who never heard of rclone, with the three styles
 

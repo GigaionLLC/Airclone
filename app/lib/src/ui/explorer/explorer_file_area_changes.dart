@@ -173,12 +173,10 @@ extension _Changing on _ExplorerFileAreaState {
     _node.requestFocus();
     final ctrl = _ctrl;
     final tab = _place.$1;
-    final ran = await transferNamesIntoFolder(
+    final ran = await transferSourcesInto(
       w.context,
       w.ref,
-      srcRemote: files.remote,
-      srcParentPath: files.parentPath,
-      names: [for (final f in files.files) f.name],
+      sources: dragSources(files),
       destRemote: target.remote,
       destPath: target.path,
       type: target.moves ? JobType.move : JobType.copy,

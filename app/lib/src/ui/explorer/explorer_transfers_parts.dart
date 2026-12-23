@@ -145,6 +145,7 @@ String? transferFailureText(String error) {
     'not enough space',
     'insufficient storage',
     'disk full',
+    'remaining disk space',
     'storage quota',
     'storagequotaexceeded',
   ])) {
