@@ -16,6 +16,7 @@ import 'explorer_form.dart';
 import 'explorer_keys.dart';
 import 'explorer_nav_row_button.dart';
 import 'explorer_place_drop.dart';
+import 'explorer_regions.dart';
 import 'explorer_style.dart';
 import 'explorer_tabs_tab.dart';
 
@@ -206,30 +207,33 @@ class _ExplorerTabStripState extends ConsumerState<ExplorerTabStrip> {
         borderRadius: const BorderRadius.vertical(
           top: Radius.circular(Radii.md),
         ),
-        child: ExplorerTabChip(
-          tab: tab,
-          width: _tabWidth,
-          current: i == state.current,
-          // Closing the last tab leaves one on Home, so there it does nothing.
-          closable: tabs.length > 1 || !tab.sides.every((s) => s.isHome),
-          hovered: tab.id == _hover,
-          lifted: dragged,
-          separator: !stands(i) && !stands(i + 1),
-          onSelect: () => _win.select(tab.id),
-          onClose: () => _win.close(tab.id),
-          onMenu: widget.onMenu == null
-              ? null
-              : (position) => widget.onMenu!(tab.id, position),
-          onHover: (on) => setState(() {
-            if (on) {
-              _hover = tab.id;
-            } else if (_hover == tab.id) {
-              _hover = null;
-            }
-          }),
-          onDragStart: (d) => _dragStart(tab.id, d),
-          onDragUpdate: (d) => _follow(d.globalPosition),
-          onDragEnd: _dragEnd,
+        child: ExplorerRegionStart(
+          on: i == state.current,
+          child: ExplorerTabChip(
+            tab: tab,
+            width: _tabWidth,
+            current: i == state.current,
+            // Closing the last tab leaves one on Home, so there it does nothing.
+            closable: tabs.length > 1 || !tab.sides.every((s) => s.isHome),
+            hovered: tab.id == _hover,
+            lifted: dragged,
+            separator: !stands(i) && !stands(i + 1),
+            onSelect: () => _win.select(tab.id),
+            onClose: () => _win.close(tab.id),
+            onMenu: widget.onMenu == null
+                ? null
+                : (position) => widget.onMenu!(tab.id, position),
+            onHover: (on) => setState(() {
+              if (on) {
+                _hover = tab.id;
+              } else if (_hover == tab.id) {
+                _hover = null;
+              }
+            }),
+            onDragStart: (d) => _dragStart(tab.id, d),
+            onDragUpdate: (d) => _follow(d.globalPosition),
+            onDragEnd: _dragEnd,
+          ),
         ),
       ),
     );

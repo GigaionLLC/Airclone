@@ -328,10 +328,7 @@ class EngineController extends Notifier<EngineUi> {
         !closedByOs &&
         (before == null ||
             now.difference(before) > const Duration(minutes: 1))) {
-      state = const EngineUi(
-        phase: EnginePhase.starting,
-        message: 'The engine stopped unexpectedly. Starting it again…',
-      );
+      state = const EngineUi(phase: EnginePhase.starting);
       unawaited(startAgain());
       return;
     }

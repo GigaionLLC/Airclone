@@ -597,10 +597,10 @@ class TransferService {
       return [
         kept.values.first,
         one
-            ? '1 file was copied, but the original could not be deleted. It is '
-                  'now in both places.'
-            : '${kept.length} files were copied, but the originals could not be '
-                  'deleted. They are now in both places.',
+            ? '1 file is now in both places, because the original could not be '
+                  'deleted.'
+            : '${kept.length} files are now in both places, because the '
+                  'originals could not be deleted.',
       ].join(Job.note);
     } catch (_) {
       return error;
@@ -631,6 +631,7 @@ class TransferService {
       }
     }
     final left = <String>[];
+    var patience = const Duration(minutes: 5);
     for (final MapEntry(key: name, value: bytes) in sent.entries) {
       final mine = isDir ? _in(from, name) : from;
       final there = isDir ? _in(to, name) : to;
@@ -649,16 +650,24 @@ class TransferService {
             (before == null || !_isAlike(now, before));
       }
 
-      try {
-        // A slow server can still be writing it.
-        for (final wait in const [0, 1, 3]) {
-          if (wait > 0) await jobs.rest(Duration(seconds: wait));
+      var wait = const Duration(seconds: 1);
+      while (true) {
+        try {
           if (!await isPart()) break;
           await RcApi(client).operations.deleteFile(there.fs, there.path);
+          if (!await isPart()) break;
+        } catch (e) {
+          // A slow server is still writing what it got before the stop, and
+          // locks the file meanwhile. That can take minutes.
+          if (!_stillBusy.hasMatch('$e')) patience = Duration.zero;
         }
-        if (await isPart()) left.add(name.split('/').last);
-      } catch (_) {
-        left.add(name.split('/').last);
+        if (patience <= Duration.zero) {
+          left.add(name.split('/').last);
+          break;
+        }
+        await jobs.rest(wait);
+        patience -= wait;
+        if (wait < const Duration(seconds: 15)) wait *= 2;
       }
     }
     if (left.isEmpty) return null;
@@ -668,6 +677,11 @@ class TransferService {
         : 'Only a part of each of these is in the destination, and could not be '
               'deleted: ${_some(left)}.';
   }
+
+  static final _stillBusy = RegExp(
+    r'locked|internal server error|service unavailable|\b(423|50[023])\b',
+    caseSensitive: false,
+  );
 
   static bool _isAlike(RcloneFile a, RcloneFile b) =>
       a.size == b.size && a.modTime == b.modTime;

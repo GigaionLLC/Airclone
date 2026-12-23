@@ -576,6 +576,21 @@ void main() {
         expect(job.error, contains('Only a part of f'));
       });
 
+      test('and goes on trying while the server is busy with it', () async {
+        final disk = _Disk({'a/f': 'new text'});
+        final (c, jobs) = await started(disk);
+        disk
+          ..onStop = (() => disk.files['b/f'] = 'new')
+          ..worked = [part(4)]
+          ..before['operations/deletefile'] = () {
+            throw RcloneException('operations/deletefile', '423 Locked');
+          };
+        await jobs.stop(c.read(jobsControllerProvider).last.id);
+        await Future<void>.delayed(const Duration(milliseconds: 1300));
+        expect(disk.files, {'a/f': 'new text'});
+        expect((await _over(c)).status, JobStatus.canceled);
+      });
+
       test('leaves alone what it has not written', () async {
         for (final (there, sent) in [
           ('other', 4), // More than was sent.
@@ -1795,8 +1810,8 @@ void _realEngine() {
       write({'a/1': 'one', 'a/2': 'two', 'b/x': ''});
       final dav = await webdav(['--read-only']);
       for (final (path, count) in [
-        ('a/1', '1 file was'),
-        ('a', '2 files were'),
+        ('a/1', '1 file is'),
+        ('a', '2 files are'),
       ]) {
         final job = await _move(
           c,
@@ -1808,7 +1823,7 @@ void _realEngine() {
         );
         expect(job.status, JobStatus.failed);
         expect(job.error, startsWith('Method Not Allowed'));
-        expect(job.error, contains('$count copied, but the original'));
+        expect(job.error, contains('$count now in both places'));
       }
     });
 
