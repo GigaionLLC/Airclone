@@ -65,9 +65,17 @@ class MacRows {
     if (key == _key) return _rows;
     _key = key;
     return _rows = results
-        ? _found(s.search.hits, sort, ascending)
+        ? _results[s.search.hits] = _found(s.search.hits, sort, ascending)
         : _listed(s, folds: view == MacView.list && s.viewMode.byPath);
   }
+
+  static final _results = Expando<List<TreeRow>>();
+
+  /// What the search in [s] found, in the order the list shows it in, to step
+  /// through.
+  static List<TreeRow> resultsOf(BrowserState s) =>
+      _results[s.search.hits] ??
+      _found(s.search.hits, MacResultSort.best, true);
 
   List<TreeRow> _listed(BrowserState s, {required bool folds}) {
     final order = (s.sortKey, s.ascending);

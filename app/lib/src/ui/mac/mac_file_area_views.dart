@@ -343,11 +343,7 @@ extension _Drawing on _MacFileAreaState {
       selectedBelow: selected(i + 1),
       ringed: _ringed == id,
       dropTarget: row.isDir && _drop?.item == path,
-      faded:
-          clip.isCut &&
-          clip.remote == s.remote &&
-          clip.parentPath == row.parentPath &&
-          clip.files.any((f) => f.name == row.file.name),
+      faded: clip.cuts(s.remote, row.parentPath, row.file.name),
       onKeyboard: _node.hasPrimaryFocus && _focus == id,
       open: folds ? s.tree.expanded.contains(path) : null,
       busy: folds && s.tree.loading.contains(path),

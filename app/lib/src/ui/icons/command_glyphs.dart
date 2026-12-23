@@ -21,6 +21,7 @@ const Map<String, Glyph> kCommandGlyphs = {
   'rename': Glyph.rename,
   'share': Glyph.share,
   'delete': Glyph.delete,
+  'deleteForGood': Glyph.delete,
   'selectAll': Glyph.selectAll,
   'selectNone': Glyph.selectNone,
   'invertSelection': Glyph.invertSelection,

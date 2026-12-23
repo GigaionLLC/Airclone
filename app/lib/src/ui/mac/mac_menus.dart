@@ -167,7 +167,7 @@ final _more = [
         AppCommands.transfer,
         AppCommands.pin,
       ],
-      [AppCommands.delete],
+      [AppCommands.delete, AppCommands.deleteForGood],
       [
         AppCommands.folderSize,
         AppCommands.storageBreakdown,
@@ -322,7 +322,9 @@ List<KitMenuEntry> macMenuRows(CommandScope s, List<List<AppCommand>> groups) =>
     [
       for (final (n, group) in menuGroups(s, groups).indexed) ...[
         if (n > 0) const KitMenuSeparator(),
-        for (final c in group) _row(s, c),
+        for (final c in group)
+          // Without a bin the row above says the same.
+          if (c != AppCommands.deleteForGood || s.binName != null) _row(s, c),
       ],
     ];
 
