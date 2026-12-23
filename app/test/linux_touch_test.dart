@@ -81,6 +81,30 @@ Future<void> _yes(WidgetTester t) =>
     _tap(t, find.widgetWithText(FilledButton, 'Delete').last);
 
 void main() {
+  testWidgets('tablet: a menu of the strip points at its button', (t) async {
+    final shell = await pumpLinux(
+      t,
+      size: const Size(1024, 1366),
+      device: DeviceForm.tablet,
+      client: linuxFiles(),
+    );
+    await _hold(shell, 'apple.txt');
+    for (final id in ['copyTo', 'moveTo', 'more']) {
+      final button = find.byKey(ValueKey('picked $id'));
+      await _tap(t, button);
+      final arrow = find.byWidgetPredicate(
+        (w) => w is CustomPaint && '${w.painter.runtimeType}' == '_Arrow',
+      );
+      final at = t.getCenter(arrow).dx;
+      final to = t.getRect(button);
+      expect(at, inExclusiveRange(to.left, to.right), reason: id);
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(arrow, findsNothing);
+      expect(shell.selected, {'apple.txt'});
+    }
+  }, variant: shellPlatform);
+
   for (final (device, size) in _forms) {
     final name = '${device.name} ${size.width.round()} wide';
     Future<Shell> pump(WidgetTester t) =>

@@ -209,53 +209,60 @@ class LinuxPickedActions extends ConsumerWidget {
     CommandScope now() => CommandScope(context, ref, pane: pane);
     final scope = now();
 
-    /// [c] opens the places to send to.
-    void places(AppCommand c, String verb) {
+    /// [c] opens the places to send to, at the button that is [at].
+    void places(BuildContext at, AppCommand c, String verb) {
       final s = now();
       showLinuxMenuRows(
         context,
         linuxMenuRows(s, TouchCommands.send(s, c)),
         title: '$verb ${linuxFilesTitle(s)} to',
-        below: linuxPlaceOf(context),
+        below: linuxPlaceOf(at),
       );
     }
 
-    Widget button(AppCommand c, String word, VoidCallback run) =>
-        LinuxWordButton(
-          key: ValueKey('picked ${c.id}'),
-          art: LinuxIcon.fit(linuxCommandGlyph(c, scope) ?? Glyph.more),
-          label: word,
-          name: c.label(scope),
-          blocked: c.blocked(scope),
-          onPressed: run,
-        );
+    Widget button(
+      AppCommand c,
+      String word,
+      void Function(BuildContext at) run,
+    ) => Builder(
+      builder: (at) => LinuxWordButton(
+        key: ValueKey('picked ${c.id}'),
+        art: LinuxIcon.fit(linuxCommandGlyph(c, scope) ?? Glyph.more),
+        label: word,
+        name: c.label(scope),
+        blocked: c.blocked(scope),
+        onPressed: () => run(at),
+      ),
+    );
     final buttons = [
       button(
         AppCommands.copyTo,
         'Copy',
-        () => places(AppCommands.copyTo, 'Copy'),
+        (at) => places(at, AppCommands.copyTo, 'Copy'),
       ),
       button(
         AppCommands.moveTo,
         'Move',
-        () => places(AppCommands.moveTo, 'Move'),
+        (at) => places(at, AppCommands.moveTo, 'Move'),
       ),
-      button(AppCommands.share, 'Share', () => AppCommands.share.call(now())),
+      button(AppCommands.share, 'Share', (_) => AppCommands.share.call(now())),
       button(
         AppCommands.delete,
         'Delete',
-        () => AppCommands.delete.call(now()),
+        (_) => AppCommands.delete.call(now()),
       ),
-      LinuxWordButton(
-        key: const ValueKey('picked more'),
-        art: const LinuxIcon.fit(Glyph.more),
-        label: 'More',
-        blocked: scope.files.isEmpty ? 'Nothing is selected' : null,
-        onPressed: () => showLinuxMenu(
-          context,
-          LinuxMenu.item,
-          now(),
-          below: linuxPlaceOf(context),
+      Builder(
+        builder: (at) => LinuxWordButton(
+          key: const ValueKey('picked more'),
+          art: const LinuxIcon.fit(Glyph.more),
+          label: 'More',
+          blocked: scope.files.isEmpty ? 'Nothing is selected' : null,
+          onPressed: () => showLinuxMenu(
+            context,
+            LinuxMenu.item,
+            now(),
+            below: linuxPlaceOf(at),
+          ),
         ),
       ),
     ];
