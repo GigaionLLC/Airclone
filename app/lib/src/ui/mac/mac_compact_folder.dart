@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
 import '../commands/app_commands.dart';
+import '../engine_gate.dart' show StorageAccessHint;
 import '../layout_kit/menu.dart';
 import '../overflow_name.dart';
 import '../theme/tokens.dart';
@@ -169,6 +170,7 @@ class _MacCompactFolderState extends ConsumerState<MacCompactFolder> {
                 search: low,
                 onTitle: _showWay,
               ),
+            StorageAccessHint(pane: pane),
             Expanded(
               child: ClipRect(
                 child: Stack(

@@ -8,7 +8,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../state/android_native.dart';
 import '../../state/browser_controller.dart';
 import '../../state/engine_controller.dart';
-import '../../state/host_platform.dart';
 import '../../state/pane_layout.dart';
 import '../../state/shell_layout.dart';
 import '../commands/side_panes.dart';
@@ -109,10 +108,7 @@ class _ExplorerCompactShellState extends ConsumerState<ExplorerCompactShell> {
             ],
           )
         : widget.content;
-    final needsAccess =
-        home &&
-        HostPlatform.isAndroid &&
-        ref.watch(allFilesAccessProvider).valueOrNull == false;
+    final needsAccess = home && ref.watch(needsFileAccessProvider);
     return Column(
       children: [
         ExplorerCompactTopBar(

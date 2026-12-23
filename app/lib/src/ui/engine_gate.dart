@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/android_native.dart';
+import '../state/browser_controller.dart';
 import '../state/engine_controller.dart';
 import '../state/host_platform.dart';
 import 'theme/tokens.dart';
@@ -219,6 +222,34 @@ class _PasswordGateState extends ConsumerState<_PasswordGate> {
   }
 }
 
+/// [StorageAccessBanner] on top of the start page of [pane] and of every folder
+/// of the device, for as long as Android leaves the files out of those.
+class StorageAccessHint extends ConsumerWidget {
+  const StorageAccessHint({super.key, required this.pane});
+  final int pane;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen(needsFileAccessProvider, (was, now) {
+      final s = ref.read(paneProvider(pane));
+      if (was == true && !now && (s.remote?.isLocal ?? false)) {
+        unawaited(ref.read(paneProvider(pane).notifier).refresh());
+      }
+    });
+    final here = ref.watch(
+      paneProvider(
+        pane,
+      ).select((s) => !s.activeIsConsole && (s.remote?.isLocal ?? true)),
+    );
+    return here && ref.watch(needsFileAccessProvider)
+        ? const Padding(
+            padding: EdgeInsets.symmetric(horizontal: Space.x3),
+            child: StorageAccessBanner(),
+          )
+        : const SizedBox.shrink();
+  }
+}
+
 /// Android: a tappable prompt to grant All Files Access, shown until granted.
 /// Watches the app lifecycle so returning from the settings screen re-checks
 /// the permission and dismisses the banner without a restart.
@@ -260,6 +291,7 @@ class _StorageAccessBannerState extends ConsumerState<StorageAccessBanner>
         borderRadius: BorderRadius.circular(Radii.md),
         onTap: requestAllFilesAccess,
         child: Container(
+          constraints: const BoxConstraints(minHeight: 48),
           padding: const EdgeInsets.all(Space.x3),
           decoration: BoxDecoration(
             color: c.primary.withValues(alpha: 0.10),

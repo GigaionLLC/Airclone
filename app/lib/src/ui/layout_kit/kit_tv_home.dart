@@ -4,9 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../state/android_native.dart' show allFilesAccessProvider;
+import '../../state/android_native.dart' show needsFileAccessProvider;
 import '../../state/browser_controller.dart';
-import '../../state/host_platform.dart';
 import '../../state/remotes_provider.dart';
 import '../add_remote_dialog.dart';
 import '../engine_gate.dart' show StorageAccessBanner;
@@ -113,9 +112,7 @@ class _KitTvHomeState extends ConsumerState<KitTvHome> {
         if (group == KitTvGroup.remotes) ...[if (failed) _retry, _add],
       ],
     ];
-    final needsAccess =
-        HostPlatform.isAndroid &&
-        ref.watch(allFilesAccessProvider).valueOrNull == false;
+    final needsAccess = ref.watch(needsFileAccessProvider);
 
     return KitTvKeeper(
       onCheck: _check,

@@ -10,7 +10,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/android_native.dart';
 import '../../state/browser_controller.dart';
-import '../../state/host_platform.dart';
 import '../../state/recent_locations.dart';
 import '../../state/remotes_provider.dart';
 import '../../state/window_tabs.dart';
@@ -40,9 +39,7 @@ class MacCompactBrowse extends ConsumerWidget {
     final remotes = ref.watch(remotePlacesProvider);
     final folded = ref.watch(macFoldedProvider);
     final mounts = macMountsOf(context, ref);
-    final needsAccess =
-        HostPlatform.isAndroid &&
-        ref.watch(allFilesAccessProvider).valueOrNull == false;
+    final needsAccess = ref.watch(needsFileAccessProvider);
     void open(KitPlace p) => unawaited(
       ref.read(paneProvider(pane).notifier).goTo(p.remote, p.path, place: true),
     );

@@ -243,6 +243,7 @@ class _Pane extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (caption) ExplorerPaneCaption(pane: pane),
+              StorageAccessHint(pane: pane),
               Expanded(
                 // Keeps the view, and with it the keyboard, when a split starts.
                 key: const ValueKey('content'),

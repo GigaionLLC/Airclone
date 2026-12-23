@@ -238,6 +238,7 @@ class _Pane extends ConsumerWidget {
                       : s.caption,
                 ),
               ),
+            StorageAccessHint(pane: pane),
             Expanded(
               child: console != null
                   ? ConsolePane(key: ValueKey(console), consoleId: console)

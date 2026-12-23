@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../state/android_native.dart';
 import '../../state/browser_controller.dart';
-import '../../state/host_platform.dart';
 import '../../state/pane_layout.dart';
 import '../../state/shell_layout.dart';
 import '../commands/side_panes.dart';
-import '../engine_gate.dart' show StorageAccessBanner;
+import '../engine_gate.dart' show StorageAccessHint;
 import '../inspector_panel.dart';
 import '../theme/motion.dart';
 import 'mac_content.dart';
@@ -42,15 +40,6 @@ class MacTouchShell extends ConsumerWidget {
         (!low && ref.watch(pathBarVisibleProvider) ||
             ref.watch(macPathEditingProvider) != null);
     final sidebar = docks && ref.watch(sidebarVisibleProvider);
-    final home = ref.watch(
-      paneProvider(
-        ref.watch(activePaneProvider),
-      ).select((p) => p.remote == null && !p.activeIsConsole),
-    );
-    final needsAccess =
-        home &&
-        HostPlatform.isAndroid &&
-        ref.watch(allFilesAccessProvider).valueOrNull == false;
     return Material(
       color: s.content,
       child: Stack(
@@ -69,7 +58,7 @@ class MacTouchShell extends ConsumerWidget {
                   children: [
                     MacTouchToolbar(besidesSidebar: sidebar),
                     const MacTabs(),
-                    if (needsAccess) const StorageAccessBanner(),
+                    StorageAccessHint(pane: ref.watch(activePaneProvider)),
                     // Upright, what else is beside the files comes over them.
                     Expanded(
                       child: docks ? const MacMiddle() : const MacContent(),

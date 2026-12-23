@@ -70,9 +70,7 @@ class ShellSidebar extends ConsumerWidget {
 
     final children = <Widget>[
       // Android: local browsing needs All Files Access — prompt until granted.
-      if (HostPlatform.isAndroid &&
-          ref.watch(allFilesAccessProvider).valueOrNull == false)
-        const StorageAccessBanner(),
+      if (ref.watch(needsFileAccessProvider)) const StorageAccessBanner(),
       // ── Locations (editable: + picker · drag-drop folders · remove) ──────────
       SidebarSectionHeader(
         label: 'LOCATIONS',

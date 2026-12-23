@@ -54,6 +54,14 @@ final allFilesAccessProvider = FutureProvider<bool>((ref) async {
   }
 });
 
+/// Android leaves the files out of the folders of the device until the user
+/// allows more. The folders are there, so nothing looks wrong.
+final needsFileAccessProvider = Provider<bool>(
+  (ref) =>
+      HostPlatform.isAndroid &&
+      ref.watch(allFilesAccessProvider).valueOrNull == false,
+);
+
 /// PNG bytes of a representative frame from the video at [url] (fetched with
 /// [headers], scaled into a [size]-px box), or null when Android can't decode
 /// one — or off Android entirely.
