@@ -52,37 +52,40 @@ class _LinuxViewButtonState extends ConsumerState<LinuxViewButton> {
         color: _open ? s.color.buttonOpen : null,
         borderRadius: BorderRadius.circular(LinuxSizes.radius),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          LinuxButton(
-            glyph: grid ? Glyph.viewList : Glyph.viewIcons,
-            label: name,
-            tooltip: !files
-                ? 'Open a folder to change its view'
-                : keys == null
-                ? name
-                : '$name ($keys)',
-            width: LinuxSizes.viewWidth,
-            onPressed: files
-                ? () => other.call(CommandScope(context, ref))
-                : null,
-          ),
-          SizedBox(
-            width: 1,
-            height: s.size.button - 2 * LinuxSizes.stripInset,
-            child: ColoredBox(color: s.color.groupLine),
-          ),
-          LinuxButton(
-            key: _arrow,
-            glyph: Glyph.chevronDown,
-            label: 'View menu',
-            width: LinuxSizes.viewArrowWidth,
-            iconSize: 12,
-            on: _open,
-            onPressed: files ? _menu : null,
-          ),
-        ],
+      child: Material(
+        type: MaterialType.transparency,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            LinuxButton(
+              glyph: grid ? Glyph.viewList : Glyph.viewIcons,
+              label: name,
+              tooltip: !files
+                  ? 'Open a folder to change its view'
+                  : keys == null
+                  ? name
+                  : '$name ($keys)',
+              width: LinuxSizes.viewWidth,
+              onPressed: files
+                  ? () => other.call(CommandScope(context, ref))
+                  : null,
+            ),
+            SizedBox(
+              width: 1,
+              height: s.size.button - 2 * LinuxSizes.stripInset,
+              child: ColoredBox(color: s.color.groupLine),
+            ),
+            LinuxButton(
+              key: _arrow,
+              glyph: Glyph.chevronDown,
+              label: 'View menu',
+              width: LinuxSizes.viewArrowWidth,
+              iconSize: 12,
+              on: _open,
+              onPressed: files ? _menu : null,
+            ),
+          ],
+        ),
       ),
     );
   }

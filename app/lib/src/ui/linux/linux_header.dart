@@ -109,40 +109,45 @@ class LinuxHeader extends ConsumerWidget {
                     opacity: s.windowActive || s.lines
                         ? 1
                         : LinuxSizes.stripOff,
-                    child: Row(
-                      children: [
-                        gap,
-                        if (!sidebar) ...[
-                          LinuxCommandButton(
-                            AppCommands.navPane,
-                            width: LinuxSizes.searchWidth,
+                    // Inside of the ground of the strip, or that would cover
+                    // what the buttons paint behind themselves.
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: Row(
+                        children: [
+                          gap,
+                          if (!sidebar) ...[
+                            LinuxCommandButton(
+                              AppCommands.navPane,
+                              width: LinuxSizes.searchWidth,
+                            ),
+                            gap,
+                          ],
+                          const _Step(back: true),
+                          gap,
+                          const _Step(back: false),
+                          gap,
+                          // Another side of a split has its own path and search.
+                          Expanded(
+                            child: _PathOrSearch(
+                              key: ValueKey(pane),
+                              pane: pane,
+                              searching: searching,
+                            ),
                           ),
                           gap,
-                        ],
-                        const _Step(back: true),
-                        gap,
-                        const _Step(back: false),
-                        gap,
-                        // Another side of a split has its own path and search.
-                        Expanded(
-                          child: _PathOrSearch(
-                            key: ValueKey(pane),
+                          _SearchButton(
                             pane: pane,
-                            searching: searching,
+                            on: searching,
+                            enabled: files,
                           ),
-                        ),
-                        gap,
-                        _SearchButton(
-                          pane: pane,
-                          on: searching,
-                          enabled: files,
-                        ),
-                        gap,
-                        // The place of the jobs while the side bar is not there.
-                        if (!sidebar) ...[const LinuxJobsButton(), gap],
-                        const LinuxViewButton(),
-                        gap,
-                      ],
+                          gap,
+                          // The place of the jobs while the side bar is not there.
+                          if (!sidebar) ...[const LinuxJobsButton(), gap],
+                          const LinuxViewButton(),
+                          gap,
+                        ],
+                      ),
                     ),
                   ),
                 ),

@@ -452,14 +452,18 @@ class _TabState extends ConsumerState<_Tab> {
                 end: 0,
                 top: 0,
                 bottom: 0,
-                child: Center(
-                  child: LinuxButton(
-                    glyph: Glyph.close,
-                    label: 'Close tab',
-                    tooltip: 'Close $name',
-                    iconSize: 12,
-                    width: LinuxSizes.searchWidth,
-                    onPressed: _close,
+                // On top of the ground of the tab, for its own.
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: Center(
+                    child: LinuxButton(
+                      glyph: Glyph.close,
+                      label: 'Close tab',
+                      tooltip: 'Close $name',
+                      iconSize: 12,
+                      width: LinuxSizes.searchWidth,
+                      onPressed: _close,
+                    ),
                   ),
                 ),
               ),

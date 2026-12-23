@@ -10,12 +10,14 @@ import 'package:airclone/src/state/window_tabs.dart';
 import 'package:airclone/src/ui/commands/app_commands.dart';
 import 'package:airclone/src/ui/commands/thumbnail_commands.dart';
 import 'package:airclone/src/ui/icons/command_glyphs.dart';
+import 'package:airclone/src/ui/inspector_panel.dart';
 import 'package:airclone/src/ui/layout_kit/menu_panel.dart';
 import 'package:airclone/src/ui/layouts/plain_shell.dart';
 import 'package:airclone/src/ui/linux/linux_bubble.dart';
 import 'package:airclone/src/ui/linux/linux_file_area.dart';
 import 'package:airclone/src/ui/linux/linux_header.dart';
 import 'package:airclone/src/ui/linux/linux_menus.dart';
+import 'package:airclone/src/ui/linux/linux_path_field.dart';
 import 'package:airclone/src/ui/linux/linux_pattern_dialog.dart';
 import 'package:airclone/src/ui/linux/linux_pill.dart';
 import 'package:airclone/src/ui/linux/linux_places_page.dart';
@@ -135,6 +137,71 @@ void main() {
     await shell.resize(const Size(1280, 800));
     await t.pumpAndSettle();
     expect(find.byType(LinuxFileArea), findsNWidgets(2));
+  }, variant: shellPlatform);
+
+  testWidgets('the header is about the active side of a split', (t) async {
+    final client = _mixed();
+    final shell = await pumpLinux(t, client: client);
+    AppCommands.splitView.call(shell.scope());
+    await t.pumpAndSettle();
+    await shell.pane(1).navigateTo('Beach');
+    await t.pumpAndSettle();
+    Finder part(String name) => find.descendant(
+      of: find.byType(LinuxPathField),
+      matching: find.text(name),
+    );
+    shell.set(activePaneProvider, 0);
+    await t.pumpAndSettle();
+    expect(part('Beach'), findsNothing);
+    shell.set(activePaneProvider, 1);
+    await t.pumpAndSettle();
+    expect(part('Beach'), findsOneWidget);
+    await t.tap(part('work'));
+    await t.pumpAndSettle();
+    expect((shell.state(0).path, shell.state(1).path), ('', ''));
+    // A letter searches there too, and only there.
+    await t.sendKeyEvent(_K.keyZ, character: 'z');
+    await t.pumpAndSettle();
+    expect((shell.state(0).filter, shell.state(1).filter), ('', 'z'));
+  }, variant: shellPlatform);
+
+  testWidgets('F6 goes round header, side bar and files', (t) async {
+    final shell = await pumpLinux(t);
+    final seen = <Type>[];
+    for (var i = 0; i < 6; i++) {
+      await shell.press(_K.f6);
+      final at = FocusManager.instance.primaryFocus!.context!;
+      bool within<T extends Widget>() =>
+          at.findAncestorWidgetOfExactType<T>() != null;
+      seen.add(
+        within<LinuxSidebar>()
+            ? LinuxSidebar
+            : within<LinuxHeader>()
+            ? LinuxHeader
+            : LinuxFileArea,
+      );
+    }
+    expect(seen.take(3).toSet(), hasLength(3));
+    expect(seen.skip(3), seen.take(3));
+  }, variant: shellPlatform);
+
+  testWidgets('the details get wider at their edge, within limits', (t) async {
+    final shell = await pumpLinux(t);
+    AppCommands.details.call(shell.scope());
+    await t.pumpAndSettle();
+    final panel = find.byType(InspectorPanel);
+    expect(t.getSize(panel).width, 300);
+    final edge = t.getTopLeft(panel) + const Offset(3, 300);
+    await t.dragFrom(edge, const Offset(-80, 0), touchSlopX: 0);
+    await t.pumpAndSettle();
+    expect(t.getSize(panel).width, 380);
+    await t.dragFrom(
+      t.getTopLeft(panel) + const Offset(3, 300),
+      const Offset(300, 0),
+      touchSlopX: 0,
+    );
+    await t.pumpAndSettle();
+    expect(t.getSize(panel).width, 220);
   }, variant: shellPlatform);
 
   group('delete', () {

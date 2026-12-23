@@ -404,7 +404,7 @@ class _LinuxPathFieldState extends ConsumerState<LinuxPathField> {
             clipBehavior: Clip.antiAlias,
             child: Material(
               type: MaterialType.transparency,
-              textStyle: s.body,
+              textStyle: DefaultTextStyle.of(context).style.merge(s.body),
               child: problem != null
                   ? Semantics(
                       liveRegion: true,
@@ -509,23 +509,26 @@ class _LinuxPathFieldState extends ConsumerState<LinuxPathField> {
               color: s.field,
               borderRadius: BorderRadius.circular(LinuxSizes.radius),
             ),
-            child: _typing
-                ? _field(s, box.maxWidth)
-                : Row(
-                    children: [
-                      Expanded(
-                        child: _Trail(
-                          key: ValueKey((remote, folder)),
-                          pane: widget.pane,
-                          remote: remote,
-                          folder: folder,
-                          console: console,
-                          onEdit: _edit,
+            child: Material(
+              type: MaterialType.transparency,
+              child: _typing
+                  ? _field(s, box.maxWidth)
+                  : Row(
+                      children: [
+                        Expanded(
+                          child: _Trail(
+                            key: ValueKey((remote, folder)),
+                            pane: widget.pane,
+                            remote: remote,
+                            folder: folder,
+                            console: console,
+                            onEdit: _edit,
+                          ),
                         ),
-                      ),
-                      if (remote != null) const LinuxFolderMenuButton(),
-                    ],
-                  ),
+                        if (remote != null) const LinuxFolderMenuButton(),
+                      ],
+                    ),
+            ),
           ),
         ),
       ),

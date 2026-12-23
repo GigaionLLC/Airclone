@@ -370,63 +370,66 @@ class _LinuxSearchFieldState extends ConsumerState<LinuxSearchField> {
             borderRadius: BorderRadius.circular(LinuxSizes.radius),
           ),
           foregroundDecoration: linuxFrame(s, true),
-          child: Row(
-            children: [
-              const SizedBox(width: LinuxSizes.pathText),
-              if (search.status == SearchScanStatus.scanning)
-                const SizedBox.square(
-                  dimension: LinuxSizes.stripIcon,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    semanticsLabel: 'Searching',
-                  ),
-                )
-              else if (roomy)
-                LinuxIcon(Glyph.search, color: s.color.second),
-              if (roomy || search.status == SearchScanStatus.scanning)
-                const SizedBox(width: LinuxSizes.stripInset),
-              Expanded(
-                child: Focus(
-                  canRequestFocus: false,
-                  skipTraversal: true,
-                  onKeyEvent: _key,
-                  child: Semantics(
-                    label: hint,
-                    child: TextField(
-                      controller: _text,
-                      focusNode: _focus,
-                      enabled: open,
-                      style: s.body,
-                      cursorColor: s.color.text,
-                      cursorWidth: 1,
-                      autocorrect: false,
-                      textInputAction: TextInputAction.search,
-                      decoration: InputDecoration.collapsed(
-                        hintText: hint,
-                        hintStyle: s.second,
-                      ).copyWith(hintMaxLines: 1),
-                      onChanged: _pane.setFilter,
-                      // Replaces the default, which drops the focus.
-                      onEditingComplete: _submit,
-                      onTapOutside: _pressedBeside,
+          child: Material(
+            type: MaterialType.transparency,
+            child: Row(
+              children: [
+                const SizedBox(width: LinuxSizes.pathText),
+                if (search.status == SearchScanStatus.scanning)
+                  const SizedBox.square(
+                    dimension: LinuxSizes.stripIcon,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      semanticsLabel: 'Searching',
+                    ),
+                  )
+                else if (roomy)
+                  LinuxIcon(Glyph.searchFolder, color: s.color.second),
+                if (roomy || search.status == SearchScanStatus.scanning)
+                  const SizedBox(width: LinuxSizes.stripInset),
+                Expanded(
+                  child: Focus(
+                    canRequestFocus: false,
+                    skipTraversal: true,
+                    onKeyEvent: _key,
+                    child: Semantics(
+                      label: hint,
+                      child: TextField(
+                        controller: _text,
+                        focusNode: _focus,
+                        enabled: open,
+                        style: s.body,
+                        cursorColor: s.color.text,
+                        cursorWidth: 1,
+                        autocorrect: false,
+                        textInputAction: TextInputAction.search,
+                        decoration: InputDecoration.collapsed(
+                          hintText: hint,
+                          hintStyle: s.second,
+                        ).copyWith(hintMaxLines: 1),
+                        onChanged: _pane.setFilter,
+                        // Replaces the default, which drops the focus.
+                        onEditingComplete: _submit,
+                        onTapOutside: _pressedBeside,
+                      ),
                     ),
                   ),
                 ),
-              ),
-              TextFieldTapRegion(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    ?_action(search, filter),
-                    ..._reach(
-                      s,
-                      search.scope,
-                      words: box.maxWidth >= LinuxSizes.searchWords * large,
-                    ),
-                  ],
+                TextFieldTapRegion(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ?_action(search, filter),
+                      ..._reach(
+                        s,
+                        search.scope,
+                        words: box.maxWidth >= LinuxSizes.searchWords * large,
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },
