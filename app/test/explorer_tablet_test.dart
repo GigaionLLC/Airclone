@@ -12,6 +12,7 @@ import 'package:airclone/src/ui/explorer/explorer_nav_pane.dart';
 import 'package:airclone/src/ui/explorer/explorer_shell.dart';
 import 'package:airclone/src/ui/explorer/explorer_this_pc.dart';
 import 'package:airclone/src/ui/explorer/explorer_wide_shell.dart';
+import 'package:airclone/src/ui/layout_kit/rename_field.dart';
 import 'package:airclone/src/ui/theme/tokens.dart';
 import 'package:airclone/src/ui/touch.dart';
 import 'package:flutter/gestures.dart';
@@ -242,6 +243,21 @@ void main() {
     await t.binding.handlePopRoute();
     await t.pumpAndSettle();
   });
+
+  for (final view in [ViewMode.list, ViewMode.grid]) {
+    _test('no tick covers the size while renaming, ${view.name}', (t) async {
+      final shell = await _pump(t);
+      shell.pane(0).setViewMode(view);
+      await t.pumpAndSettle();
+      await t.longPress(_in(_files, 'beta.txt'));
+      await t.pumpAndSettle();
+      final before = t.widgetList(_ticks).length;
+      await t.tap(find.bySemanticsLabel('Rename'));
+      await t.pumpAndSettle();
+      expect(find.byType(KitRenameField), findsOneWidget);
+      expect(_ticks, findsNWidgets(before - 1));
+    });
+  }
 
   _test('the name box is high enough for a finger', (t) async {
     await _pump(t);

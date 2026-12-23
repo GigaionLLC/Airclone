@@ -34,7 +34,8 @@ extension _Drawing on _ExplorerFileAreaState {
       file: f,
       view: view,
       compact: compact,
-      ticked: picking ? s.isSelected(f.name) : null,
+      // The box for the name has the room of the tick.
+      ticked: picking && (compact || !renaming) ? s.isSelected(f.name) : null,
       tapOpens: _fingers && !picking,
       corner: !_touch || compact || renaming
           ? null
