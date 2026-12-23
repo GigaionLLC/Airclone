@@ -369,20 +369,32 @@ class _Bar extends ConsumerWidget {
     );
   }
 
-  Widget _picking(WidgetRef ref) => Row(
-    children: [
-      const SizedBox(width: 6),
-      MacPickAll(pane: pane),
-      Expanded(
-        child: Center(child: MacPickedCount(pane: pane)),
-      ),
-      MacBarWord(
-        'Done',
-        strong: true,
-        onPressed: () => macStopPicking(ref, pane),
-      ),
-      const SizedBox(width: 6),
-    ],
+  Widget _picking(WidgetRef ref) => LayoutBuilder(
+    builder: (context, box) {
+      // Of what the words may take, where large text leaves too little.
+      final words = box.maxWidth - 12;
+      return Row(
+        children: [
+          const SizedBox(width: 6),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: words * .6),
+            child: MacPickAll(pane: pane),
+          ),
+          Expanded(
+            child: Center(child: MacPickedCount(pane: pane)),
+          ),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: words * .4),
+            child: MacBarWord(
+              'Done',
+              strong: true,
+              onPressed: () => macStopPicking(ref, pane),
+            ),
+          ),
+          const SizedBox(width: 6),
+        ],
+      );
+    },
   );
 
   Widget _normal(BuildContext context, WidgetRef ref, MacStyle s) {

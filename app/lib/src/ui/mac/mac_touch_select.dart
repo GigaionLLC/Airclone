@@ -185,6 +185,7 @@ class MacBarWord extends StatelessWidget {
             child: Text(
               word,
               maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: s.text(
                 14,
                 color: onPressed == null ? s.glyphOff : s.accent,

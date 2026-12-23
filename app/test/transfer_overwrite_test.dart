@@ -381,6 +381,14 @@ void main() {
         await app.settle();
         expect(_asks(1, 1), findsOneWidget);
         await app.answer('Keep both');
+        // Where /x is a path of the system the disk is asked about the folder,
+        // which takes real time.
+        for (var i = 0; i < 100 && app.client.transfers.isEmpty; i++) {
+          await app.tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          );
+          await app.settle();
+        }
         expect(app.client.transfers, ['/x/F/ > box:F (2)/']);
       },
     );

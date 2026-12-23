@@ -49,7 +49,14 @@ class _ThumbnailLoadStatusState extends ConsumerState<ThumbnailLoadStatus> {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(thumbnailLoadText(at), maxLines: 1, style: widget.style),
+        Flexible(
+          child: Text(
+            thumbnailLoadText(at),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: widget.style,
+          ),
+        ),
         const SizedBox(width: Space.x2),
         Tooltip(
           message: 'Stop loading thumbnails',

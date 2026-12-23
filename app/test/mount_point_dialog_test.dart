@@ -112,9 +112,19 @@ void main() {
     await pumpDialog(tester, remote: 'drive');
     final mount = find.widgetWithText(FilledButton, 'Mount');
     await tester.ensureVisible(mount);
-    await tester.tap(mount);
-    await tester.pumpAndSettle();
-    expect(mounts.mountPoints, hasLength(1));
+    if (mountsOntoDriveLetters(windows: Platform.isWindows)) {
+      await tester.tap(mount);
+      await tester.pumpAndSettle();
+      expect(mounts.mountPoints, hasLength(1));
+    } else {
+      // Mount would make a folder in the home of whoever runs this.
+      final folder = defaultMountFolder(
+        home: Platform.environment['HOME']!,
+        fs: 'drive:',
+      );
+      expect(find.widgetWithText(TextField, folder), findsOneWidget);
+      expect(tester.widget<FilledButton>(mount).onPressed, isNotNull);
+    }
     // One that is gone by now is not picked.
     await tester.pumpWidget(const SizedBox());
     await pumpDialog(tester, remote: 'gone');

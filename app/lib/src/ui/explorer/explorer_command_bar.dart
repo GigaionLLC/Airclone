@@ -153,25 +153,27 @@ class ExplorerCommandBar extends ConsumerWidget {
 
     final newLabel = dense && room < 400 ? null : AppCommands.newMenu.label(s);
     final detailsLabel = room > 860 ? 'Details' : null;
-    // A bar of its own always has the name of these two in it.
-    const transfers = ExplorerTransfersButton.label;
-    final named = !dense || room > 520;
-    final transfersWidth = widthOf(
+    double transfersWith(bool named) => widthOf(
       AppCommands.showTransfers,
-      named ? transfers : null,
+      named ? ExplorerTransfersButton.label : null,
     );
-    final fixed =
+    double fixedWith(bool named) =>
         2 * side +
         widthOf(AppCommands.newMenu, newLabel) +
         gap +
         sizing.commandWidth + // See more
         1 + // for a screen reader
-        transfersWidth +
+        transfersWith(named) +
         (named && !dense
             ? ExplorerTransfersButton.noteWidth(context, text)
             : 0) +
         gap +
         widthOf(AppCommands.details, detailsLabel);
+    // A bar of its own has the name of these two in it, unless large text in a
+    // small window leaves no room for that.
+    final named = dense ? room > 520 : fixedWith(true) <= room;
+    final transfersWidth = transfersWith(named);
+    final fixed = fixedWith(named);
     // With a place selected on This PC, Paste goes into it.
     final into = s.place != null && AppCommands.pasteInto.applies(s);
     final groups = menuGroups(s, [

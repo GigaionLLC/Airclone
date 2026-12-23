@@ -13,6 +13,14 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-23 06:50] - What the tests found on Linux, and a Mac check that shows crashes
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/{jobs_dock,jobs_panel,thumbnail_load_status}.dart`, `ui/shell/status_bar.dart`, `ui/explorer/explorer_command_bar.dart`, `ui/mac/mac_{compact_folder,touch_select}.dart`; tests `explorer_command_bar`, `mac_touch_pictures`, `mount_point_dialog`, `transfer_overwrite`; `dev/macos/test-webui-window.sh`
+**Database/API Changes:** None.
+**Summary:** Ten tests passed on Windows and failed on Linux, where the letters of the tests are wider. The rows of the transfers dock, its list, the status bar, the command bar of Windows Style and the bar for picked items in macOS Style on a phone ran over the edge with large text in a small window; they now shorten what matters least. Two tests did not wait for the real disk, and one of them would have made a folder in the home of whoever runs it.
+`test-webui-window.sh` starts the app eight times instead of once and prints the crash report. Airclone has sometimes crashed while starting on the Mac of GitHub since 2026-10-10 at the latest, and the check called that "this runner cannot see windows". The cause is not known yet.
+
 ## [2026-12-23 05:55] - The pictures of the README taken again
 
 **Agent:** Claude Code (Claude Opus 5.6)

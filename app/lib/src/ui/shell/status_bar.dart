@@ -60,48 +60,65 @@ class ShellStatusBar extends ConsumerWidget {
       height: 24,
       color: c.surfaceRaised,
       padding: const EdgeInsets.symmetric(horizontal: Space.x4),
-      child: Row(
-        children: [
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: Space.x2),
-          Text(label, style: TextStyle(color: c.textMuted, fontSize: 11)),
-          const Spacer(),
-          ThumbnailLoadStatus(
-            style: TextStyle(color: c.textMuted, fontSize: 11),
-          ),
-          if (parts.isNotEmpty)
-            Text(
-              parts.join('   ·   '),
-              style: TextStyle(color: c.textMuted, fontSize: 11),
+      child: LayoutBuilder(
+        builder: (context, box) => Row(
+          children: [
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
             ),
-          // Explorer's bottom-right list/thumbnails switcher for the active pane.
-          if (chrome.statusBarViewToggles && remote != null) ...[
-            const SizedBox(width: Space.x3),
-            _statusViewToggle(
-              c,
-              Icons.view_headline,
-              'Details view',
-              st.viewMode == ViewMode.list,
-              () => ref
-                  .read(paneProvider(active).notifier)
-                  .setViewMode(ViewMode.list),
+            const SizedBox(width: Space.x2),
+            // In a narrow window with large text the engine gives way first.
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: c.textMuted, fontSize: 11),
+              ),
             ),
-            const SizedBox(width: Space.x1),
-            _statusViewToggle(
-              c,
-              Icons.grid_view,
-              'Large thumbnails',
-              st.viewMode == ViewMode.grid,
-              () => ref
-                  .read(paneProvider(active).notifier)
-                  .setViewMode(ViewMode.grid),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: box.maxWidth * .3),
+              child: ThumbnailLoadStatus(
+                style: TextStyle(color: c.textMuted, fontSize: 11),
+              ),
             ),
+            if (parts.isNotEmpty)
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: box.maxWidth * .5),
+                child: Text(
+                  parts.join('   ·   '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: c.textMuted, fontSize: 11),
+                ),
+              ),
+            // Explorer's bottom-right list/thumbnails switcher for the active pane.
+            if (chrome.statusBarViewToggles && remote != null) ...[
+              const SizedBox(width: Space.x3),
+              _statusViewToggle(
+                c,
+                Icons.view_headline,
+                'Details view',
+                st.viewMode == ViewMode.list,
+                () => ref
+                    .read(paneProvider(active).notifier)
+                    .setViewMode(ViewMode.list),
+              ),
+              const SizedBox(width: Space.x1),
+              _statusViewToggle(
+                c,
+                Icons.grid_view,
+                'Large thumbnails',
+                st.viewMode == ViewMode.grid,
+                () => ref
+                    .read(paneProvider(active).notifier)
+                    .setViewMode(ViewMode.grid),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

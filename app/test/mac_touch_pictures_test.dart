@@ -73,7 +73,8 @@ void main() {
               size.height < 400 || text > 1 ? 'Documents' : 'Budget 2026.xlsx',
             );
             await shot('3_menu');
-            await t.tapAt(const Offset(3, 3));
+            // Not a tap beside it: with large text it can fill the screen.
+            await t.binding.handlePopRoute();
             await t.pumpAndSettle();
             shell.container.read(macSelectingProvider(0).notifier).start();
             await t.pumpAndSettle();

@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -158,22 +160,38 @@ class _Header extends ConsumerWidget {
       ),
       child: Row(
         children: [
-          Text(
-            'Transfers',
-            style: TextStyle(
-              color: colors.text,
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(width: Space.x3),
-          // Large text in a narrow window: the counts give way, not the buttons.
+          // Large text in a narrow window: the counts give way first, then the
+          // title, not the buttons.
           Expanded(
-            child: Text(
-              counts,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: colors.textMuted, fontSize: 12),
+            child: LayoutBuilder(
+              builder: (context, box) => Row(
+                children: [
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: max(0, box.maxWidth - Space.x3),
+                    ),
+                    child: Text(
+                      'Transfers',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: colors.text,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: Space.x3),
+                  Expanded(
+                    child: Text(
+                      counts,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: colors.textMuted, fontSize: 12),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           IconButton(
@@ -294,27 +312,40 @@ class _JobRowState extends ConsumerState<_JobRow> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: OverflowName(
-                        job.dest.isEmpty
-                            ? job.source
-                            : '${job.source}  →  ${job.dest}',
-                        style: TextStyle(
-                          color: colors.text,
-                          fontSize: 12,
-                          fontFamily: 'monospace',
-                          fontFamilyFallback: const ['Consolas', 'Menlo'],
+                LayoutBuilder(
+                  builder: (context, box) => Row(
+                    children: [
+                      Expanded(
+                        child: OverflowName(
+                          job.dest.isEmpty
+                              ? job.source
+                              : '${job.source}  →  ${job.dest}',
+                          style: TextStyle(
+                            color: colors.text,
+                            fontSize: 12,
+                            fontFamily: 'monospace',
+                            fontFamilyFallback: const ['Consolas', 'Menlo'],
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: Space.x3),
-                    Text(
-                      _sizes(job),
-                      style: TextStyle(color: colors.textMuted, fontSize: 11),
-                    ),
-                  ],
+                      const SizedBox(width: Space.x3),
+                      // In a very narrow list some of the name stays.
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: box.maxWidth * .6,
+                        ),
+                        child: Text(
+                          _sizes(job),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: colors.textMuted,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: Space.x2),
                 ClipRRect(

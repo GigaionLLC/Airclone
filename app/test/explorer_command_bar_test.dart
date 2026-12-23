@@ -224,6 +224,8 @@ void main() {
 
   testWidgets("Transfer has the app's own dialog", (t) async {
     final r = await pumpCommands(t, split: true);
+    // Wide enough for the button, however wide the letters of the test are.
+    await r.resize(1900);
     r.pane(0).toggleSelect('alpha.txt');
     await t.pump();
     await r.press('transfer');

@@ -45,27 +45,33 @@ class _JobsDockState extends ConsumerState<JobsDock> {
             height: 30,
             child: Row(
               children: [
-                _tabButton(c, 0, 'Transfers'),
-                _tabButton(c, 1, 'Recent activity'),
-                // With little room it is in Settings only.
-                Expanded(
-                  child: box.maxWidth < 560 * textScaleOf(context)
-                      ? const SizedBox.shrink()
-                      : Align(
-                          alignment: Alignment.centerRight,
-                          child: SizedBox(
-                            width: 240 * textScaleOf(context),
-                            child: KitOpenTransfersSwitch(
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: c.textMuted,
-                              ),
-                              accent: c.primary,
-                              height: 26,
-                            ),
-                          ),
+                // With little room the switch is in Settings only.
+                if (box.maxWidth < 560 * textScaleOf(context))
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Flexible(child: _tabButton(c, 0, 'Transfers')),
+                        Flexible(child: _tabButton(c, 1, 'Recent activity')),
+                      ],
+                    ),
+                  )
+                else ...[
+                  _tabButton(c, 0, 'Transfers'),
+                  _tabButton(c, 1, 'Recent activity'),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: SizedBox(
+                        width: 240 * textScaleOf(context),
+                        child: KitOpenTransfersSwitch(
+                          style: TextStyle(fontSize: 12, color: c.textMuted),
+                          accent: c.primary,
+                          height: 26,
                         ),
-                ),
+                      ),
+                    ),
+                  ),
+                ],
                 // Sized explicitly: the tab strip is 30px tall and an IconButton's
                 // default 48px minimum would be squeezed by the parent rather than
                 // fitting it.
@@ -131,6 +137,8 @@ class _JobsDockState extends ConsumerState<JobsDock> {
         ),
         child: Text(
           label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
             color: on ? c.primary : c.textMuted,
             fontSize: 12,
