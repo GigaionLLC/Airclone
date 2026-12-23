@@ -470,16 +470,13 @@ extension _Drawing on _MacFileAreaState {
           onDropInto: (f, files) {
             final w = _window;
             unawaited(
-              transferNamesIntoFolder(
+              dropOnto(
                 w.context,
                 w.ref,
-                srcRemote: files.remote,
-                srcParentPath: files.parentPath,
-                names: [for (final f in files.files) f.name],
-                destRemote: s.remote!,
-                destPath: joinPath(s.path, f.name),
-                type: JobType.copy,
-                refreshPaneIndex: _pane,
+                _pane,
+                files,
+                s.remote!,
+                joinPath(s.path, f.name),
               ),
             );
           },

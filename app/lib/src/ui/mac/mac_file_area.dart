@@ -30,7 +30,7 @@ import '../browser_transfer_actions.dart';
 import '../column_header.dart' show SortKey;
 import '../commands/app_commands.dart';
 import '../commands/entry_target.dart';
-import '../commands/file_actions.dart' show uploadLocal;
+import '../commands/file_actions.dart' show dropOnto, uploadLocal;
 import '../commands/window_scope.dart';
 import '../layout_kit/box_select.dart';
 import '../layout_kit/drag.dart';
