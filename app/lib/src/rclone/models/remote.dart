@@ -36,6 +36,14 @@ class Remote {
   /// [listFsFor] for why a local listing needs a different one.
   String get listFs => listFsFor(fs: fs, type: type, isLocal: isLocal);
 
+  /// Whether this is a folder of the disk as it is, set up or not. Its listing
+  /// shows links as what they lead to.
+  bool get isDisk => isLocal || type == 'local';
+
+  /// The `fs` of a disk in which a link is a link, whatever the engine was
+  /// started with.
+  String get unlinkedFs => listFs.replaceFirst(_copyLinks, 'copy_links=false');
+
   /// The listing options a browse uses: modtimes yes (the browser shows them),
   /// hashes no (they cost a round trip per file on most backends).
   static const Map<String, Object?> listOpt = {

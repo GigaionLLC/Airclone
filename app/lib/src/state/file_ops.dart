@@ -538,7 +538,7 @@ class FileOps {
     if (path.isEmpty) return;
     final client = _clientFor('operations/purge');
     if (await RcApi(client).operations.stat(r.fs, path) == null) return;
-    await _purge(client, r, path, null);
+    await _purge(client, r.fs, path, null);
   }
 
   /// Which of [candidates] are folders in [parent] now, or null when it can't be
@@ -647,10 +647,14 @@ class FileOps {
     }
     final remote = join(parentPath, f.name);
     if (!f.isDir) {
-      await RcApi(client).operations.deleteFile(r.fs, remote);
+      // On a disk the way it is listed: otherwise a link is not found. It is the
+      // link that goes.
+      final fs = r.isDisk ? r.listFs : r.fs;
+      await RcApi(client).operations.deleteFile(fs, remote);
       return;
     }
-    await _purge(client, r, remote, job);
+    if (r.isDisk) return _deleteDiskFolder(client, r, remote, job);
+    await _purge(client, r.fs, remote, job);
     // The engine leaves the markers of other tools, and the folder with them.
     final folders = BucketFolders(client);
     final at = (fs: r.fs, path: remote);
@@ -660,9 +664,36 @@ class FileOps {
     }
   }
 
-  Future<void> _purge(
+  /// A purge of a link to a folder empties the folder that it leads to. So this
+  /// first removes [remote] as if it were empty, which takes a link and nothing
+  /// else, and goes on only for what is certain to be a folder itself.
+  Future<void> _deleteDiskFolder(
     RcloneClient client,
     Remote r,
+    String remote,
+    CompareJob? job,
+  ) async {
+    final fs = r.unlinkedFs;
+    final ops = RcApi(client).operations;
+    try {
+      await ops.rmdir(fs, remote);
+      return;
+    } on RcloneException catch (e) {
+      // No system says that of a link. Another answer is not clear enough.
+      if (!e.message.toLowerCase().contains('not empty') &&
+          (await ops.stat(fs, remote))?.isDir != true) {
+        rethrow;
+      }
+    }
+    if (job?.cancelled ?? false) {
+      throw RcloneException('operations/purge', 'Stopped.');
+    }
+    await _purge(client, fs, remote, job);
+  }
+
+  Future<void> _purge(
+    RcloneClient client,
+    String fs,
     String remote,
     CompareJob? job,
   ) async {
@@ -671,7 +702,7 @@ class FileOps {
     // report "couldn't delete" while the engine is still deleting it.
     final started = await RcApi(
       client,
-    ).operations.purge(r.fs, remote, options: const RcOptions(async: true));
+    ).operations.purge(fs, remote, options: const RcOptions(async: true));
     final jobid = (started['jobid'] as num?)?.toInt();
     if (jobid == null) return; // answered inline
     job?._attach(client, jobid);
