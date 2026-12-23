@@ -16,7 +16,8 @@ final _menus = [
   AppCommands.thumbnails,
 ];
 
-/// Words people also look for.
+/// Words people also look for. Not "remove" for Delete: it has "move" in it, and
+/// Enter runs the first row.
 const _alsoCalled = {
   'splitView': 'dual two panes commander',
   'details': 'inspector info',
@@ -26,7 +27,7 @@ const _alsoCalled = {
   'keyboardHelp': 'keys help cheat sheet',
   'console': 'terminal command line shell rclone',
   'searchSubfolders': 'find recursive',
-  'delete': 'remove',
+  'delete': 'erase',
   'pin': 'favorite bookmark',
   'mount': 'drive letter winfsp vfs',
   'serve': 'http webdav share lan',

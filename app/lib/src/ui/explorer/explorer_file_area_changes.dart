@@ -96,6 +96,7 @@ extension _Changing on _ExplorerFileAreaState {
         remote: remote.name,
         isLocal: remote.isLocal,
         usesSignIn: usesSignIn,
+        names: [file.name, name, ...s.segments],
       ),
     );
     if (done) _renamed = (place, name);

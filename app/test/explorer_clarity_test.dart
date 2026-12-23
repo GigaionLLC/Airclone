@@ -18,6 +18,7 @@ import 'package:airclone/src/ui/explorer/explorer_nav_row_path.dart';
 import 'package:airclone/src/ui/explorer/explorer_pane_caption.dart';
 import 'package:airclone/src/ui/explorer/explorer_place_drop.dart';
 import 'package:airclone/src/ui/explorer/explorer_tabs.dart';
+import 'package:airclone/src/ui/layout_kit/drag.dart';
 import 'package:airclone/src/ui/native_drag.dart';
 import 'package:airclone/src/ui/pane_drag.dart';
 import 'package:flutter/gestures.dart';
@@ -73,7 +74,18 @@ void main() {
     expect(name(kDrive, '1/x/Docs', kDrive, '2/x/Docs'), 'Docs (1/x)');
     expect(name(kDrive, 'a/Docs', kDrive, 'a/Docs'), 'Docs', reason: 'one');
     expect(explorerNameBeside((null, ''), (null, '')), 'This PC');
-    expect(name(kDrive, '', kBox, 'x/work'), 'work (top)');
+    expect(name(kDrive, '', kBox, 'x/work'), 'work (Google Drive)');
+    const cloud = Remote(name: 'Music', type: 'dropbox', fs: 'Music:');
+    expect(name(_music.remote, '', cloud, ''), 'Music (This PC)');
+    expect(name(cloud, '', _music.remote, ''), 'Music (Dropbox)');
+    const other = Remote(
+      name: 'Music',
+      type: 'local',
+      fs: 'D:/Music/',
+      isLocal: true,
+    );
+    expect(name(_music.remote, '', other, ''), 'Music (C:/Users/me)');
+    expect(name(other, '', _music.remote, ''), 'Music (D:)');
   });
 
   testWidgets('both sides of a split can be told apart', (t) async {
@@ -123,6 +135,19 @@ void main() {
     await t.sendKeyEvent(LogicalKeyboardKey.escape);
     await t.pumpAndSettle();
   }, variant: _windows);
+
+  test('a name says nothing about why a change failed', () {
+    const error = r'rename X:\Read only\access denied.txt: disk quota exceeded';
+    expect(
+      changeFailureReason(
+        error,
+        remote: 'Shop',
+        isLocal: true,
+        names: ['access denied.txt', 'Read only'],
+      ),
+      isNull,
+    );
+  });
 
   test('why a change failed, in words for people', () {
     String? why(String error, {bool local = false}) =>
@@ -182,6 +207,9 @@ void main() {
     await close();
     expect(await found('sort date'), contains('Sort: Date modified'));
     await close();
+    // Enter runs the first row.
+    expect(await found('move'), isNot(contains('Delete')));
+    await close();
     expect(await found('delete'), contains('Delete'));
     await t.testTextInput.receiveAction(TextInputAction.done);
     await t.pumpAndSettle();
@@ -235,6 +263,40 @@ void main() {
     expect(
       shell.client.sent('operations/copyfile').map((p) => p['dstRemote']),
       ['one.txt', 'two.txt'],
+    );
+  }, variant: _windows);
+
+  testWidgets('a drop goes where its label said, wherever the window went', (
+    t,
+  ) async {
+    final shell = await _pump(t);
+    final area = find.ancestor(
+      of: _in(ExplorerCrumbs, 'work'),
+      matching: find.byType(ExplorerPlaceDropArea),
+    );
+    await shell.pane(0).navigateTo('Photos');
+    await t.pumpAndSettle();
+    final files = PaneDragData(kBox, 'Photos', [shell.state(0).entries.first]);
+    final state = t.state<ExplorerPlaceDropAreaState>(area)
+      ..over(files, t.getCenter(area));
+    await t.pump();
+    // Let go: the pointer is off it, and the files are still being read.
+    t
+        .widget<KitDragWatch>(
+          find.descendant(of: area, matching: find.byType(KitDragWatch)),
+        )
+        .onLeft();
+    final region = t.widget<NativePaneDropRegion>(
+      find.descendant(of: area, matching: find.byType(NativePaneDropRegion)),
+    );
+    await shell.pane(0).open(kBox);
+    await t.pumpAndSettle();
+    expect(state.widget.place!.remote, kBox, reason: 'it is about box now');
+    region.onDrop!(files);
+    await t.pumpAndSettle();
+    expect(
+      [for (final p in shell.client.sent('operations/copyfile')) p['dstFs']],
+      ['work:'],
     );
   }, variant: _windows);
 

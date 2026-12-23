@@ -268,9 +268,11 @@ void main() {
         for (final (keys, _) in rows) keys,
     ];
     expect(lines, containsAll(['Cmd+1 to 8', 'Cmd+9', 'Cmd+Wheel', 'Cmd+C']));
-    // Tabs stay on Ctrl+Tab; the system has Cmd+Tab.
+    // Tabs stay on Ctrl+Tab; the system has Cmd+Tab, and Cmd+Shift+3 to 6 take
+    // pictures of the screen.
     expect(lines.where((k) => k.contains('Ctrl') || k.contains('Alt')), [
       ...['Ctrl+Tab', 'Ctrl+Shift+Tab'],
+      for (var i = 3; i < 7; i++) 'Ctrl+Shift+$i',
     ]);
     expect(find.byTooltip('New tab (Cmd+T)'), findsOneWidget);
     expect(find.byTooltip('Close tab (Cmd+W)'), findsOneWidget);

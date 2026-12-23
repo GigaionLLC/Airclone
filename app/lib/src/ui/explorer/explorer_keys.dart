@@ -16,6 +16,8 @@ String explorerTip(String text, String id) =>
 
 typedef _K = LogicalKeyboardKey;
 
+const _macPictures = [_K.digit3, _K.digit4, _K.digit5, _K.digit6];
+
 /// Enter, the arrows and the keys that change tabs are the file area's and the
 /// shell's own there.
 final explorerKeys = LayoutKeys(
@@ -31,7 +33,19 @@ final explorerKeys = LayoutKeys(
       (_K.digit7, 'tiles'),
       (_K.digit8, 'content'),
     ])
-      'view.$view': [CommandKey(key, primary: true, shift: true)],
+      'view.$view': [
+        // With Command, a Mac takes a picture of the screen.
+        if (_macPictures.contains(key))
+          CommandKey(key, control: true, shift: true, on: KeyboardKind.apple),
+        CommandKey(
+          key,
+          primary: true,
+          shift: true,
+          on: _macPictures.contains(key)
+              ? KeyboardKind.other
+              : KeyboardKind.any,
+        ),
+      ],
   },
   ctrlToo: true,
   hidesBrowserKeys: true,
