@@ -560,9 +560,16 @@ class BrowserController extends Notifier<BrowserState> {
     ref.listen(
       engineControllerProvider.select((e) => e.isReady ? e.client : null),
       (_, client) {
-        if (client != null) _retryUnfinished();
+        if (client == null) return;
+        // The one before may have ended in the middle of a transfer, and the
+        // folders on screen are from before that.
+        if (_engine != null) ref.read(_changesProvider.notifier).state++;
+        _engine = client;
+        _retryUnfinished();
+        unawaited(catchUp());
       },
     );
+    _engine = ref.read(engineControllerProvider).client;
     ref.listen(hiddenModeProvider, (_, _) {
       for (final ses in _sessions) {
         _fitHidden(ses);
@@ -580,8 +587,11 @@ class BrowserController extends Notifier<BrowserState> {
     return _emit();
   }
 
+  /// The last engine there was.
+  RcloneClient? _engine;
+
   /// List again, once each, the tabs that are showing an error or still
-  /// waiting. Tabs with a good listing are left alone.
+  /// waiting.
   void _retryUnfinished() {
     for (final ses in [..._sessions]) {
       if (ses.columns case final view?) {
