@@ -261,6 +261,10 @@ class LinuxSizes {
   double get message => _tall(46);
   static const double messageInset = 24;
 
+  /// Of the message in a window: it fits in the narrowest one, and beside the
+  /// side bar in the others.
+  static const double messageWidth = 340;
+
   /// In the middle of an empty folder.
   static const double pageIcon = 128;
 
