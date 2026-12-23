@@ -193,7 +193,7 @@ class _Limit extends ConsumerWidget {
         unawaited(ref.read(bandwidthControllerProvider.notifier).setLimit(to));
     return _small(
       s,
-      limited ? 'Limit: ${rateLabel(rate)}' : 'No limit',
+      'Limit: ${limited ? rateLabel(rate) : 'none'}',
       () => unawaited(
         showLinuxMenuRows(context, [
           for (final p in {

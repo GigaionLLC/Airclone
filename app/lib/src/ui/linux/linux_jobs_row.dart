@@ -166,7 +166,11 @@ class _LinuxJobsRowState extends ConsumerState<LinuxJobsRow> {
     await showLinuxJobs(
       context,
       ref,
-      anchor: linuxPlaceOf(row).deflate(LinuxSizes.sidebarRowGap / 2),
+      // What is painted of the row.
+      anchor: const EdgeInsets.symmetric(
+        horizontal: LinuxSizes.sidebarInset,
+        vertical: LinuxSizes.sidebarRowGap / 2,
+      ).deflateRect(linuxPlaceOf(row)),
       beside: true,
     );
     if (mounted) setState(() => _open = false);
