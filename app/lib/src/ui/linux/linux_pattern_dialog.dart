@@ -1,27 +1,67 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/browser_controller.dart';
 import '../commands/app_commands.dart';
+import '../layout_kit/facts.dart' show groupDigits;
+import 'linux_button.dart';
+import 'linux_dialog.dart';
+import 'linux_style.dart';
 
 /// Whether [name] is what [pattern] says: * is any text, ? is one sign, and
 /// capitals do not matter. An empty pattern is nothing.
 bool linuxMatches(String name, String pattern) {
   final wanted = pattern.trim();
-  if (wanted.isEmpty) return false;
-  final text = [
-    for (final sign in wanted.characters)
-      switch (sign) {
-        '*' => '.*',
-        '?' => '.',
-        _ => RegExp.escape(sign),
-      },
-  ].join();
-  return RegExp(
-    '^$text\$',
-    caseSensitive: false,
-    unicode: true,
-    dotAll: true,
-  ).hasMatch(name);
+  return wanted.isNotEmpty &&
+      _fits(name.toLowerCase().runes.toList(), _signs(wanted));
+}
+
+List<int> _signs(String pattern) => pattern.toLowerCase().runes.toList();
+
+const _any = 0x2A, _one = 0x3F;
+
+/// Sign by sign, going back only to the last *. A pattern with many of them
+/// takes no longer for it, which a regular expression can.
+bool _fits(List<int> name, List<int> pattern) {
+  var (at, n) = (0, 0);
+  var (star, from) = (-1, 0);
+  while (n < name.length) {
+    if (at < pattern.length && pattern[at] == _any) {
+      star = at++;
+      from = n;
+    } else if (at < pattern.length &&
+        (pattern[at] == _one || pattern[at] == name[n])) {
+      at++;
+      n++;
+    } else if (star >= 0) {
+      at = star + 1;
+      n = ++from;
+    } else {
+      return false;
+    }
+  }
+  while (at < pattern.length && pattern[at] == _any) {
+    at++;
+  }
+  return at == pattern.length;
+}
+
+/// What is on the screen in [s] and matches [pattern]: names in a flat view,
+/// paths where folders open in place. [of] is how much there is.
+({Set<String> found, int of}) _matching(BrowserState s, String pattern) {
+  final all = s.viewMode.byPath
+      ? [
+          for (final r in s.treeRows)
+            if (r.isEntry) (r.file.name, r.path),
+        ]
+      : [for (final f in s.visibleEntries) (f.name, f.name)];
+  return (
+    found: {
+      for (final (name, key) in all)
+        if (linuxMatches(name, pattern)) key,
+    },
+    of: all.length,
+  );
 }
 
 /// Selects everything on the screen that matches [pattern] and nothing else, in
@@ -31,72 +71,164 @@ int linuxSelectMatching(
   BrowserState s,
   String pattern,
 ) {
-  if (!s.viewMode.byPath) {
-    final names = {
-      for (final f in s.visibleEntries)
-        if (linuxMatches(f.name, pattern)) f.name,
-    };
-    pane.setSelection(names);
-    return names.length;
+  final found = _matching(s, pattern).found;
+  if (s.viewMode.byPath) {
+    pane.clearSelection();
+    found.forEach(pane.toggleTreeSelect);
+  } else {
+    pane.setSelection(found);
   }
-  final paths = {
-    for (final r in s.treeRows)
-      if (r.isEntry && linuxMatches(r.entry!.name, pattern)) r.path,
-  };
-  pane.clearSelection();
-  paths.forEach(pane.toggleTreeSelect);
-  return paths.length;
+  return found.length;
 }
 
 /// Select items matching. For `linuxSpec`.
-///
-/// Stand-in: a plain dialog that does not say how many match.
-Future<void> showLinuxPattern(CommandScope s) async {
-  final pattern = await showDialog<String>(
-    context: s.context,
-    builder: (_) => const _Pattern(),
-  );
-  if (pattern == null) return;
-  // As it is now: the folder may have been listed again.
-  linuxSelectMatching(s.controller, s.ref.read(paneProvider(s.pane)), pattern);
-}
+Future<void> showLinuxPattern(CommandScope s) => showLinuxDialog<void>(
+  s,
+  label: 'Select items matching',
+  builder: (_) => _Pattern(s),
+);
 
-class _Pattern extends StatefulWidget {
-  const _Pattern();
+class _Pattern extends ConsumerStatefulWidget {
+  const _Pattern(this.scope);
+  final CommandScope scope;
 
   @override
-  State<_Pattern> createState() => _PatternState();
+  ConsumerState<_Pattern> createState() => _PatternState();
 }
 
-class _PatternState extends State<_Pattern> {
+class _PatternState extends ConsumerState<_Pattern> {
   final _text = TextEditingController();
+  final _field = FocusNode(debugLabel: 'pattern');
+
+  @override
+  void initState() {
+    super.initState();
+    _text.addListener(() => setState(() {}));
+    _field.addListener(() => setState(() {}));
+  }
 
   @override
   void dispose() {
     _text.dispose();
+    _field.dispose();
     super.dispose();
   }
 
-  void _done() => Navigator.pop(context, _text.text);
+  BrowserState get _state => ref.read(paneProvider(widget.scope.pane));
+
+  void _done() {
+    // As it is now: the folder may have been listed again.
+    if (_matching(_state, _text.text).found.isEmpty) {
+      return _field.requestFocus();
+    }
+    linuxSelectMatching(widget.scope.controller, _state, _text.text);
+    Navigator.pop(context);
+  }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Select items matching'),
-    content: TextField(
-      controller: _text,
-      autofocus: true,
-      decoration: const InputDecoration(
-        labelText: 'Pattern',
-        helperText: 'For example *.png or file??.txt',
+  Widget build(BuildContext context) {
+    final s = LinuxStyle.of(context);
+    ref.watch(paneProvider(widget.scope.pane));
+    final (:found, :of) = _matching(_state, _text.text);
+    final typed = _text.text.trim().isNotEmpty;
+    final corners = BorderRadius.circular(LinuxSizes.radius);
+    OutlineInputBorder line(Color color, double width) => OutlineInputBorder(
+      borderRadius: corners,
+      borderSide: BorderSide(color: color, width: width),
+    );
+    return LinuxDialogCard(
+      width: LinuxSizes.pattern,
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            LinuxDialogStrip(
+              start: [
+                LinuxTextButton(
+                  label: 'Cancel',
+                  height: s.size.button,
+                  padding: LinuxSizes.cardPadding,
+                  onPressed: () => Navigator.pop(context),
+                ),
+              ],
+              title: Semantics(
+                header: true,
+                child: Text(
+                  'Select items matching',
+                  textAlign: TextAlign.center,
+                  style: s.title,
+                ),
+              ),
+              end: [
+                LinuxTextButton(
+                  label: 'Select',
+                  action: LinuxAction.main,
+                  height: s.size.button,
+                  padding: LinuxSizes.cardPadding,
+                  onPressed: found.isEmpty ? null : _done,
+                ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                LinuxSizes.menuText,
+                LinuxSizes.dialogInset,
+                LinuxSizes.menuText,
+                LinuxSizes.menuText,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ExcludeSemantics(child: Text('Pattern', style: s.title)),
+                  const SizedBox(height: LinuxSizes.stripInset),
+                  Semantics(
+                    label: 'Pattern',
+                    child: TextField(
+                      controller: _text,
+                      focusNode: _field,
+                      autofocus: true,
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      style: s.body,
+                      decoration: InputDecoration(
+                        isDense: true,
+                        filled: true,
+                        fillColor: s.color.field,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: LinuxSizes.radius,
+                          vertical: LinuxSizes.radius,
+                        ),
+                        constraints: BoxConstraints(minHeight: s.size.field),
+                        enabledBorder: line(
+                          s.lines ? s.color.text : Colors.transparent,
+                          1,
+                        ),
+                        focusedBorder: line(s.color.frame, LinuxSizes.frame),
+                      ),
+                      onSubmitted: (_) => _done(),
+                    ),
+                  ),
+                  const SizedBox(height: LinuxSizes.stripInset),
+                  Semantics(
+                    liveRegion: typed,
+                    child: Text(
+                      !typed
+                          ? 'Examples: *.png, file??.txt, pict*.???'
+                          : found.isEmpty
+                          ? 'Nothing here matches'
+                          : '${groupDigits(found.length)} of '
+                                '${groupDigits(of)} here '
+                                '${found.length == 1 ? 'matches' : 'match'}',
+                      style: s.second,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
-      onSubmitted: (_) => _done(),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
-      ),
-      FilledButton(onPressed: _done, child: const Text('Select')),
-    ],
-  );
+    );
+  }
 }
