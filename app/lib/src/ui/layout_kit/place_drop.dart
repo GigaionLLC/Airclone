@@ -118,11 +118,12 @@ class KitPlaceDropAreaState extends ConsumerState<KitPlaceDropArea> {
   (PaneDragData?, Offset)? _over;
 
   /// Holding files here may have opened the place they can go to. They can be
-  /// let go without having moved since.
+  /// let go without having moved since. A place that a label names already stays
+  /// the target until they move.
   @override
   void didUpdateWidget(KitPlaceDropArea old) {
     super.didUpdateWidget(old);
-    if (old.place == widget.place || _over == null) return;
+    if (old.place == widget.place || _over == null || _target != null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (_over case (final files, final at)) over(files, at);
