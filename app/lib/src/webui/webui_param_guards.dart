@@ -323,8 +323,9 @@ bool _nonPublicV4(List<int> b) {
 ///
 /// None of these is anything the app sends. The inline forms it does send are
 /// `copy_links=true` on a LOCAL listing (`listFsFor` in
-/// `rclone/models/remote.dart`) and `directory_markers=true` for removing a
-/// folder on object storage, which [kSafeInlineFsParams] admits.
+/// `rclone/models/remote.dart`), `directory_markers=true` for removing a
+/// folder on object storage and `skip_links=true` for finding duplicates on an
+/// SFTP server, which [kSafeInlineFsParams] admits.
 ///
 /// What this does NOT change: a session can still create a `local` remote and
 /// read or write any file the Airclone user can - browsing the host's own
@@ -419,6 +420,9 @@ const Set<String> kSafeInlineFsParams = {
   // For removing a folder that another tool has made on object storage
   // (`state/bucket_folders.dart`). A switch that leads nowhere and runs nothing.
   'directory_markers',
+  // Links on an SFTP server are not looked at for duplicates
+  // (`dedupeScanFs` in `state/dedupe.dart`). It only shows less.
+  'skip_links',
 };
 
 /// On-the-fly backends (`:type:path`) an `fs` may name from the Web UI.

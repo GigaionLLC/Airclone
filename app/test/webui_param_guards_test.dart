@@ -766,6 +766,7 @@ void main() {
         ':local:/home',
         'mylocal,copy_links=true:docs',
         's3,directory_markers=true:bucket',
+        'server,skip_links=true:',
       ]) {
         test('"$good" passes', () {
           expect(fsValueViolation(good), isNull);

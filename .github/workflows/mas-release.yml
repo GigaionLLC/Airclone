@@ -255,8 +255,11 @@ jobs:
       # bundle fetches CanvasKit and the Roboto font from gstatic.com on every
       # page load: a phone-home this product does not do, and a hard failure on
       # exactly the LAN-only machines this feature exists for.
+      #
+      # AIRCLONE_IOS_STORE leaves macOS Style out of these files too, as in every
+      # version from Apple's stores (build_flavor.dart). It does nothing else.
       - name: Build the Web UI interface files
-        run: flutter build web --release --no-web-resources-cdn
+        run: flutter build web --release --no-web-resources-cdn --dart-define=AIRCLONE_IOS_STORE=true
       - name: Keep the web version's fonts between runs
         uses: actions/cache@v6
         with:

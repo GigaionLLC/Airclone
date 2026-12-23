@@ -88,7 +88,8 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
   [Windows Style](browsing.md#windows-style), [macOS Style](browsing.md#macos-style) and
   [Linux Style](browsing.md#linux-style).
 - **macOS Style** (❌) is not in the versions from Apple's stores, nor in the `.ipa`: Apple does not accept apps that
-  could be confused with its own. The macOS download from GitHub has it, and so does the Web UI.
+  could be confused with its own. The macOS download from GitHub has it, and so does the Web UI, except the one
+  inside the Mac App Store version.
 - **The Airclone design** from before is only there for people who had it.
 - **Open in another app** on a desktop opens a file straight from a drive you have already mounted
   for that remote, with no download first. Without a mount, and on phones, it downloads a copy

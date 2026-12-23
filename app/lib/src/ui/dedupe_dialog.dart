@@ -230,7 +230,7 @@ class _DedupeDialogState extends State<_DedupeDialog> {
         }
       }
       final res = await widget.client.rpc('operations/list', {
-        'fs': widget.fs,
+        'fs': dedupeScanFs(fs: widget.fs, type: widget.remote.type),
         'remote': widget.basePath,
         'opt': {'recurse': true, 'showHash': true, 'noModTime': true},
       });
@@ -240,13 +240,18 @@ class _DedupeDialogState extends State<_DedupeDialog> {
           (item as Map).cast<String, dynamic>(),
       ];
       final shared = sharedPaths(items);
+      final linked = linkedPaths(items);
       final files = <DupFile>[];
       var leftOut = 0;
       for (final m in items) {
         final f = DupFile.fromJson(m);
         // Not in this folder: nothing to offer for a delete.
         if (f == null || pathBelow(widget.basePath, f.path) == null) continue;
-        shared.contains(f.path) ? leftOut++ : files.add(f);
+        if (shared.contains(f.path)) {
+          leftOut++;
+        } else if (!linked.contains(f.path)) {
+          files.add(f);
+        }
       }
       final groups = findDuplicateGroups(files);
       setState(() {

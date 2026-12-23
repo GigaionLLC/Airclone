@@ -520,7 +520,9 @@ in, `Cancel` has the keyboard, so Enter deletes nothing, and the wording is blun
 "This permanently deletes the folder and everything inside it. This cannot be undone." What the remote
 itself does with a deleted file is the remote's business.
 
-Deleting a **link** to a folder removes the link, never what is in the folder it leads to.
+On this computer, deleting a **link** to a folder removes the link, never what is in the folder it leads to.
+**On an SFTP server it is different:** the server shows a link as an ordinary folder, and deleting it, or a folder
+it is in, deletes the files in the folder it leads to.
 
 **Renaming** asks the remote first whether the new name is free, so it never replaces another file. If
 the name is taken, or the remote cannot be asked, nothing is renamed and a message says why.

@@ -116,9 +116,11 @@ Notes (4,000 max):
 ```
 Airclone is a file manager for cloud storage that the user already owns. There is no Airclone account, no sign-in and no server of ours involved — the app talks directly to whichever storage the user configures, using their own credentials, which stay on the device.
 
-To try it without configuring a real cloud account: tap "On My Device" in the sidebar. That is the app's own Documents folder, which also appears in the Files app under "On My iPhone" as Airclone. Files can be added there from Files and then copied or moved within the app, which exercises the same transfer engine used for cloud remotes.
+The first time it opens, the app asks which look to use. Press "Use this look"; it can be changed later in Settings under Appearance.
 
-To try a cloud remote, use the + button beside "Cloud" and pick any provider; the app walks through that provider's normal setup.
+To try it without configuring a real cloud account: open "On My Device" on the home page (one tap on iPhone, a double tap on iPad). That is the app's own Documents folder, which also appears in the Files app under "On My iPhone" as Airclone. Files can be added there from Files and then copied or moved within the app, which exercises the same transfer engine used for cloud remotes.
+
+To try a cloud remote, tap "Add a remote" on the home page and pick any provider; the app walks through that provider's normal setup.
 
 On code execution (guidelines 2.5.2 / 4.7): this build spawns no processes and downloads no code. The rclone engine is compiled into the app as a static library and runs in-process, which is why mounting a cloud as a drive and archive create/extract are absent on iOS.
 

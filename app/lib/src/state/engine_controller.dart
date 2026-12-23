@@ -527,10 +527,31 @@ class EngineController extends Notifier<EngineUi> {
   /// app this is the first thing that needs it.
   Future<String?> _findStable() async {
     await ref.read(settingsControllerProvider.notifier).ensureLoaded();
-    return RcloneEngine.findStable(
-      overridePath: ref.read(settingsControllerProvider).rclonePathOverride,
+    final own = ref.read(settingsControllerProvider).rclonePathOverride;
+    final path = await RcloneEngine.findStable(overridePath: own);
+    if (path == null || path != own || !subprocessAllowedHere) return path;
+    // A program that is too old, or no longer runs, would end every start and
+    // every scheduled run here, although Airclone has an engine of its own.
+    final says = await versionOf(own);
+    if (says != null && RcloneEngine.meetsMinRclone(says)) return own;
+    final instead = await RcloneEngine.findStable();
+    if (instead == null) return own;
+    logDiagnostic(
+      DiagLevel.warning,
+      'engine',
+      'The program in Settings > rclone engine path is not used',
+      detail: says == null
+          ? 'It does not run: $own'
+          : '$says is older than ${RcloneEngine.minRcloneVersion}: $own',
     );
+    return instead;
   }
+
+  /// What the program at [path] says it is, or null when it does not run.
+  @protected
+  @visibleForTesting
+  Future<String?> versionOf(String path) =>
+      RcloneEngine.binaryVersion(path, timeout: const Duration(seconds: 15));
 
   Future<void> _noteBetaGivenUp(String beta, String why) async {
     _beta = null;

@@ -42,6 +42,16 @@ class _FakeClient implements RcloneClient {
           'Size': 99,
           'IsDir': false,
           'Hashes': {'MD5': 'h9'},
+          'ID': 'only',
+        },
+        // A shortcut of Google Drive to the file above.
+        {
+          'Path': 'Work/a/uniq.txt',
+          'Name': 'uniq.txt',
+          'Size': 99,
+          'IsDir': false,
+          'Hashes': {'MD5': 'h9'},
+          'ID': 'only\tshortcut',
         },
       ],
     };
@@ -98,6 +108,7 @@ void main() {
     expect(find.text('a/dup.txt'), findsOneWidget);
     expect(find.text('b/dup.txt'), findsOneWidget);
     expect(find.text('c/uniq.txt'), findsNothing);
+    expect(find.text('a/uniq.txt'), findsNothing);
     // One copy is queued for deletion by default (keep first).
     expect(find.widgetWithText(FilledButton, 'Delete 1'), findsOneWidget);
   });
