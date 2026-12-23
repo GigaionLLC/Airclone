@@ -202,6 +202,13 @@ extension _Following on _LinuxFileAreaState {
     }
     final picked = _selectionIn(now);
     if (picked.isEmpty) return;
+    if (_hasTwin(now.search.selectedPath)) {
+      return scheduleMicrotask(() {
+        if (mounted && _hasTwin(_state.search.selectedPath)) {
+          _ctrl.selectSearchHit(null);
+        }
+      });
+    }
     _dropFoldersAround(was, now);
     // A listing only takes away. The user picked something else.
     if (was == null ||
@@ -394,6 +401,14 @@ extension _Following on _LinuxFileAreaState {
     focus: _focus,
   );
 
+  /// Whether several results have [path]. Only a path is remembered of the one
+  /// that is selected, so with a file and a folder that share theirs Delete
+  /// could take the other: neither can be selected.
+  bool _hasTwin(String? path) =>
+      _results &&
+      path != null &&
+      _rows.all.where((r) => r.file != null && r.path == path).length > 1;
+
   /// Makes [next] the pane's selection. With [toggled], that row was clicked to
   /// change sides; rows that share its name go with it, because the pane selects
   /// by name. With [says] a result that cannot be selected says why.
@@ -407,9 +422,7 @@ extension _Following on _LinuxFileAreaState {
         // One at a time: they live in many folders.
         final id = ids.contains(next.focus) ? next.focus : ids.firstOrNull;
         var path = _rows.row(id)?.path;
-        // Only its path is remembered. With a file and a folder that have the
-        // same one, Delete could take the other.
-        if (path != null && _rows.all.where((r) => r.path == path).length > 1) {
+        if (_hasTwin(path)) {
           if (says) {
             showLinuxMessage(
               context,

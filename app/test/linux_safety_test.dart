@@ -87,6 +87,25 @@ void main() {
     }, variant: shellPlatform);
   }
 
+  testWidgets('a result that was picked and is gone leaves none', (t) async {
+    final client = _files();
+    final shell = await pumpLinux(t, client: client);
+    await search(t, shell, 'a');
+    await below(t, shell);
+    await shell.click('Beach/sand.txt');
+    client.folders = {
+      for (final MapEntry(:key, :value) in client.folders!.entries)
+        key: [
+          for (final f in value)
+            if (f['Name'] != 'sand.txt') f,
+        ],
+    };
+    await shell.press(_K.f5);
+    expect(shell.state(0).search.selectedPath, isNull);
+    await shell.press(_K.delete);
+    expect(find.text('Delete'), findsNothing);
+  }, variant: shellPlatform);
+
   testWidgets('folders open in place: only what matches is a result', (
     t,
   ) async {
@@ -128,6 +147,11 @@ void main() {
       await shell.press(_K.delete);
       expect(find.text('Delete'), findsNothing);
     }
+    // Nor when something else picks one of them.
+    shell.pane(0).selectSearchHit('Sub/same');
+    await t.pumpAndSettle();
+    await shell.press(_K.delete);
+    expect(find.text('Delete'), findsNothing);
     for (final (i, method) in const [(1, 'deletefile'), (0, 'purge')]) {
       client.calls.clear();
       await shell.clickAt(at(i), buttons: kSecondaryButton);
