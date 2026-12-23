@@ -65,7 +65,8 @@ KitDropTarget? dropTargetFor(
   required bool Function() movesItself,
   String? item,
 }) {
-  if (files != null && !canDropOn(files, to)) return null;
+  final keys = dragModifiers();
+  if (files != null && !canDropOn(files, to, copies: keys.ctrl)) return null;
   return KitDropTarget(
     remote: to.remote,
     path: to.path,
@@ -76,7 +77,7 @@ KitDropTarget? dropTargetFor(
           files,
           to.remote,
           movesItself: files.remote == to.remote && movesItself(),
-          keys: dragModifiers(),
+          keys: keys,
         ),
   );
 }

@@ -59,9 +59,9 @@ class ExplorerCommandBar extends ConsumerWidget {
   static final _leaving = [
     AppCommands.share,
     AppCommands.rename,
-    AppCommands.view,
-    AppCommands.sort,
     AppCommands.transfer,
+    AppCommands.sort,
+    AppCommands.view,
     AppCommands.paste,
     AppCommands.pasteInto,
     AppCommands.cut,

@@ -609,17 +609,18 @@ class ExplorerGroupHeading extends StatelessWidget {
       excludeSemantics: true,
       child: Padding(
         padding: const EdgeInsets.only(top: _above),
-        child: CustomPaint(
-          foregroundPainter: focused ? _RingPainter(s.c.text, s.content) : null,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: selected
-                  ? s.itemSelected
-                  : hovered
-                  ? s.itemHover
-                  : null,
-              borderRadius: BorderRadius.circular(Radii.sm),
-            ),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: selected
+                ? s.itemSelected
+                : hovered
+                ? s.itemHover
+                : null,
+            borderRadius: BorderRadius.circular(Radii.sm),
+          ),
+          // Under the title, which reaches the ring in compact rows.
+          child: CustomPaint(
+            painter: focused ? _RingPainter(s.c.text, s.content) : null,
             child: Row(
               children: [
                 SizedBox(

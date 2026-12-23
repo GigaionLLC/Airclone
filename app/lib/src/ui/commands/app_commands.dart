@@ -57,6 +57,7 @@ import '../sync_here_action.dart';
 import '../tasks_panel.dart';
 import '../theme/tokens.dart';
 import '../touch.dart' show textEditingHasFocus;
+import '../layout_kit/places.dart' show placeKey;
 import 'archive_actions.dart';
 import 'command.dart';
 import 'entry_target.dart';
@@ -548,7 +549,7 @@ abstract final class AppCommands {
         ? 'Unpin from ${s.spec.favoritesName}'
         : 'Pin to ${s.spec.favoritesName}',
     icon: (s) => _pinned(s) ? Icons.push_pin : Icons.push_pin_outlined,
-    applies: (s) => s.folder != null,
+    applies: (s) => s.folder != null && (_pinned(s) || !_isKnownFolder(s)),
     run: (s) => toggleFavorite(s.ref, s.folder!.remote, s.folder!.path),
   );
 
@@ -1653,6 +1654,15 @@ bool _sortsUp(CommandScope s) =>
 
 bool? _byType(CommandScope s) =>
     s.ref.read(explorerViewProvider.notifier).byTypeIn(s.state);
+
+/// Whether the side bar has the folder anyway, as Documents: a pin would only
+/// take its icon and its place away.
+bool _isKnownFolder(CommandScope s) {
+  final at = placeKey(s.folder!.remote, s.folder!.path);
+  return s.ref
+      .read(userLocationsProvider)
+      .any((l) => placeKey(l.remote, '') == at);
+}
 
 /// Whether [view] is the one on screen, or null where there are no such views.
 bool? _shows(CommandScope s, ExplorerView view) => s.spec.explorerViews
