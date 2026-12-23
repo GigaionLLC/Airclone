@@ -615,6 +615,7 @@ extension _Drawing on _ExplorerFileAreaState {
           },
           onOpen: (h) => _seen ? _openHit(h) : null,
           onOpenBehind: (h) => _openBehind(h.absPath),
+          onSort: _ctrl.sortSearch,
           onMenu: (h, at) {
             if (!_seen) return;
             _ctrl.selectSearchHit(h.absPath);

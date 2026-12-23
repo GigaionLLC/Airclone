@@ -145,7 +145,10 @@ void main() {
     await t.tap(find.byTooltip('New folder').first);
     await t.pumpAndSettle();
     await enter(t, 'Trips');
-    expect(find.text("Couldn't create Trips: read only"), findsOneWidget);
+    expect(
+      find.text("Couldn't create Trips: gd can only be read, not changed."),
+      findsOneWidget,
+    );
   });
 
   testWidgets('and from the phone sheet', (t) async {
@@ -157,7 +160,10 @@ void main() {
     await t.tap(find.text('New folder').last);
     await t.pumpAndSettle();
     await enter(t, 'Trips');
-    expect(find.text("Couldn't create Trips: read only"), findsOneWidget);
+    expect(
+      find.text("Couldn't create Trips: gd can only be read, not changed."),
+      findsOneWidget,
+    );
   });
 
   testWidgets('an upload from a URL that did not run is not called done', (

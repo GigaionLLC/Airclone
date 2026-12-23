@@ -338,7 +338,7 @@ void main() {
       await tester.pump();
       expect(find.text('a.txt'), findsOneWidget);
       expect(find.textContaining('may be out of date'), findsOneWidget);
-      expect(find.textContaining('no such host'), findsOneWidget);
+      expect(find.textContaining('did not answer'), findsOneWidget);
       expect(find.text('Sign in again'), findsNothing);
 
       await tester.tap(find.text('Try again'));

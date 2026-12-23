@@ -32,7 +32,12 @@ class KitTransfer {
 
   bool get isActive => jobs.any((j) => j.isActive);
   bool get isRunning => jobs.any((j) => j.isRunning);
-  bool get canceled => !isActive && done == 0 && failed.isEmpty;
+
+  /// Over, and not all of it was done because the user stopped it.
+  bool get canceled =>
+      !isActive &&
+      failed.isEmpty &&
+      jobs.any((j) => j.status == JobStatus.canceled);
 
   /// Console commands and archives are jobs too, but not of a kind that the
   /// queue holds back, and commands are not transfers at all.
@@ -82,7 +87,11 @@ class KitTransfer {
       _ => ('Copying', 'Copied', 'copy'),
     };
     if (isActive) return '$doing $what';
-    if (canceled) return 'Canceled ${doing.toLowerCase()} $what';
+    if (canceled) {
+      return done == 0
+          ? 'Canceled ${doing.toLowerCase()} $what'
+          : 'Canceled: ${did.toLowerCase()} $done of ${jobs.length} items';
+    }
     if (done == jobs.length) return '$did $what';
     if (one || done == 0) return 'Could not $verb $what';
     return '$did $done of ${jobs.length} items';
@@ -276,9 +285,13 @@ class TransferSummary {
         );
       }
       if (fresh.isEmpty) return quiet;
-      return fresh.any((j) => j.status == JobStatus.success)
-          ? const TransferSummary(TransferMood.done, 'All done')
-          : const TransferSummary(TransferMood.canceled, 'Canceled');
+      // What came last is what the user is waiting for.
+      final last = transfers.lastWhere(
+        (t) => t.jobs.any((j) => j.isFinished && !seen(j)),
+      );
+      return last.canceled
+          ? const TransferSummary(TransferMood.canceled, 'Canceled')
+          : const TransferSummary(TransferMood.done, 'All done');
     }
 
     final progress = transferProgress([for (final t in active) ...t.jobs]);

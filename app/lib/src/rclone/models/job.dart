@@ -60,8 +60,10 @@ class Job {
   /// Current speed in bytes per second.
   final double speedBps;
 
-  /// Error text for a [JobStatus.failed] job, if any.
+  /// Error text for a [JobStatus.failed] job, if any: what the engine said, and
+  /// after a [note] what that means for the files.
   final String? error;
+  static const note = '\n\n';
 
   /// rclone async job id (from the `{jobid}` response). Null until assigned.
   final int? jobid;

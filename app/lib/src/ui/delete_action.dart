@@ -6,6 +6,7 @@ import '../rclone/models/remote.dart';
 import '../state/delete_service.dart';
 import '../state/tree_state.dart';
 import 'file_op_dialogs.dart';
+import 'change_failure.dart';
 import 'op_failure.dart';
 import 'pane_drag.dart';
 
@@ -45,9 +46,9 @@ Future<({bool ran, int failed})> confirmAndDelete(
   final report = await service.deleteAll(
     remote,
     targets,
-    explain: deleteOutcomeText,
+    explain: (r) => deleteOutcomeText(r, remote: remote),
   );
-  final said = deleteOutcomeText(report);
+  final said = deleteOutcomeText(report, remote: remote);
   if (said != null && (messenger?.mounted ?? false)) {
     messenger!
       ..hideCurrentSnackBar()
@@ -111,10 +112,10 @@ List<RcloneFile> sharingNames(List<DeleteItem> items, FolderListing listing) {
 }
 
 /// What to say about a delete that left something, or null when all is gone.
-String? deleteOutcomeText(DeleteReport r) {
+String? deleteOutcomeText(DeleteReport r, {Remote? remote}) {
   final failure = r.firstError == null
       ? null
-      : deleteFailureText(r.failed, r.total, r.firstError!);
+      : deleteFailureText(r.failed, r.total, r.firstError!, remote: remote);
   if (!r.stopped) return failure;
   final rest = r.untouched.length;
   return [
@@ -129,9 +130,22 @@ String _names(List<String> names) => names.length <= 3
     ? names.join(', ')
     : '${names.take(3).join(', ')} and ${names.length - 3} more';
 
-/// What to say when [failed] of [total] entries could not be deleted.
-String deleteFailureText(List<String> failed, int total, Object error) {
-  final reason = failureReason(error);
+/// What to say when [failed] of [total] entries of [remote] could not be deleted.
+String deleteFailureText(
+  List<String> failed,
+  int total,
+  Object error, {
+  Remote? remote,
+}) {
+  final known = remote == null
+      ? null
+      : changeFailureReason(
+          '$error',
+          remote: remote.name,
+          isLocal: remote.isLocal,
+          names: failed,
+        );
+  final reason = known ?? failureReason(error);
   if (total == 1) return "Couldn't delete ${failed.single}: $reason";
   return "Couldn't delete ${_names(failed)} (${failed.length} of $total): $reason";
 }

@@ -40,8 +40,9 @@ your platform.
 | macOS (direct download) | Airclone looks for an rclone on your machine. If it does not find one, it shows a card headed **Set up the rclone engine** with a **Download rclone engine** button. Press it once; there is nothing else to install. |
 | iPhone, iPad, Mac App Store | The engine runs inside the app itself. Nothing to download. |
 
-If the engine fails to start, the card is headed **Engine error** and offers **Retry download** and
-**Re-check for a local rclone**. See [troubleshooting](troubleshooting.md).
+If the engine stops by itself while you work, Airclone starts it again. If it cannot be started, the
+card is headed **Engine error** and offers **Start again**, and where Airclone can download the
+engine, **Download a new rclone engine**. See [troubleshooting](troubleshooting.md).
 
 If you already have an rclone config that is password-protected, you get a card headed **Unlock your
 config** with a **Config password** field. Type the password and press **Unlock**. The password is

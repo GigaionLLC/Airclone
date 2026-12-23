@@ -426,7 +426,7 @@ void main() {
       expect(p.containsKey(kDamagedSettingsKey), isFalse);
     }, variant: shellPlatform);
 
-    testWidgets('is told after the look page, not over it', (tester) async {
+    testWidgets('is told before the look page, which comes after it', (tester) async {
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         const MethodChannel('airclone/window'),
         (call) async => call.method == 'startedHidden' ? false : null,
@@ -446,10 +446,13 @@ void main() {
       );
       await tester.pumpAndSettle();
       final notice = find.text('Your settings could not be opened');
-      expect(notice, findsNothing);
-      await tester.tap(find.byTooltip('Close without changing anything'));
-      await tester.pumpAndSettle();
+      final page = find.byTooltip('Close without changing anything');
       expect(notice, findsOneWidget);
+      expect(page, findsNothing);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(notice, findsNothing);
+      expect(page, findsOneWidget);
     }, variant: shellPlatform);
 
     testWidgets('hears nothing when all is well', (tester) async {

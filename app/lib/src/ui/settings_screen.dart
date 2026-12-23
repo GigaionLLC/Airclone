@@ -139,11 +139,9 @@ class SettingsContent extends ConsumerWidget {
         const SizedBox(height: Space.x4),
         _ThemeSection(),
         // The rows of the layout in use.
+        const SizedBox(height: Space.x4),
         ...layoutSpec(ref.watch(chosenLayoutProvider)).settings,
-        if (desktop) ...[
-          const SizedBox(height: Space.x4),
-          _InterfaceSizeSection(),
-        ],
+        if (desktop) _InterfaceSizeSection(),
         if (desktop) ...[const SizedBox(height: Space.x4), _BackdropSection()],
         const SizedBox(height: Space.x5),
         const _GroupHeader('Thumbnails and previews'),

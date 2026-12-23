@@ -111,7 +111,10 @@ void main() {
       expect(_say([done]), 'All done');
       expect(_say([done, failed]), '1 transfer failed');
       expect(_say([done, failed], seen: {0, 1}), '');
-      expect(_say([_job(0, status: JobStatus.canceled)]), 'Canceled');
+      final stopped = _job(2, status: JobStatus.canceled);
+      expect(_say([stopped]), 'Canceled');
+      expect(_say([done, stopped]), 'Canceled', reason: 'the last one');
+      expect(_say([stopped, _job(3, status: JobStatus.success)]), 'All done');
       expect(
         _say([failed, _job(2, bytes: 1, total: 4)]),
         '1 transfer, 25%, 1 failed',
@@ -170,6 +173,14 @@ void main() {
       contains('1 of'),
     );
     expect(title([_job(0, name: 'a', status: bad)]), 'Could not copy a');
+    const stopped = JobStatus.canceled;
+    expect(title([_job(0, name: 'a', status: stopped)]), 'Canceled copying a');
+    final half = ExplorerTransfer([
+      _job(0, status: ok),
+      _job(1, status: stopped),
+    ]);
+    expect(half.title, 'Canceled: copied 1 of 2 items');
+    expect(half.canceled, isTrue, reason: 'no green tick');
     final moved = ExplorerTransfer([
       _job(0, type: JobType.move, name: 'a', from: 'work:', to: 'box:x/y'),
     ]);
@@ -341,6 +352,34 @@ void main() {
         findsOneWidget,
       );
       expect(transferFailureText('something new'), isNull);
+    });
+
+    testWidgets('what it means for the files stays beside a known reason', (
+      t,
+    ) async {
+      const raw = 'Method Not Allowed: 405 Method Not Allowed';
+      await pump(t, [
+        _job(
+          0,
+          status: JobStatus.failed,
+          error: '$raw${Job.note}2 files were copied.',
+        ),
+      ]);
+      await open(t);
+      expect(
+        find.text(
+          'One of the two places can only be read, not changed. '
+          '2 files were copied.',
+        ),
+        findsOneWidget,
+      );
+      for (final said in [
+        'unchunked simple update failed: Conflict: 409 Conflict',
+        'rmdir failed: Method Not Allowed: 405 Method Not Allowed',
+        'not deleting directories as there were IO errors',
+      ]) {
+        expect(transferFailureText(said), isNotNull, reason: said);
+      }
     });
 
     testWidgets('it sits above its button and inside the window', (t) async {

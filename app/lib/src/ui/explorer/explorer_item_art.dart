@@ -44,8 +44,8 @@ class ExplorerItemArt extends ConsumerWidget {
   /// The icon at a size, for a layout with art of its own.
   final Widget Function(double size)? iconOf;
 
-  /// Below this a picture is a smudge.
-  static const _smallest = 40;
+  /// Below this a picture is a smudge. The rows of Content are this small.
+  static const _smallest = 32;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

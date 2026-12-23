@@ -45,6 +45,11 @@ class _Client implements RcloneClient {
   final broken = <String>{};
   int stops = 0;
 
+  /// Not there, and folders that show only when they are listed.
+  final gone = <String>{};
+  final unlisted = <String>{};
+  final stats = <String>[];
+
   @override
   Future<Map<String, dynamic>> rpc(
     String method, [
@@ -52,12 +57,26 @@ class _Client implements RcloneClient {
   ]) async {
     if (method == 'job/stop') stops++;
     if (method == 'job/status') return const {'finished': false};
+    if (method == 'operations/stat') {
+      final path = params?['remote'] as String;
+      stats.add(path);
+      await hold[path]?.future;
+      final name = path.split('/').last;
+      return {
+        'item': gone.contains(path)
+            ? null
+            : {'Name': name, 'Path': path, 'IsDir': !name.endsWith('.txt')},
+      };
+    }
     if (method != 'operations/list') return const {};
     if (params?['_async'] == true) return const {'jobid': 7};
     final path = params?['remote'] as String;
     asked.add('${params?['fs']}|$path');
     await hold[path]?.future;
     if (broken.contains(path)) throw Exception('token=secret');
+    if (gone.contains(path) && !unlisted.contains(path)) {
+      throw RcloneException(method, 'directory not found');
+    }
     return {
       'list': [
         for (final n in ['Photos', 'B ', 'A'])
@@ -384,6 +403,52 @@ void main() {
     await r.type('box:Work ');
     expect((r.state.remote, r.state.path), (_box, 'Work '));
     expect(_address, findsNothing);
+  });
+
+  testWidgets('a wrong address stays to be put right', (t) async {
+    final r = await _pump(t, path: 'Photos');
+    r.client.gone.addAll({'Nope/xx', 'Shared'});
+    r.client.unlisted.add('Shared');
+    await r.type('work:Nope/xx');
+    expect(find.textContaining('There is no "xx" there'), findsOneWidget);
+    expect((r.state.path, r.state.error), ('Photos', null));
+    expect(t.widget<TextField>(_address).controller!.text, 'work:Nope/xx');
+    // Its server names it only when asked for it.
+    await r.type('work:Shared');
+    expect(r.state.path, 'Shared');
+    expect(_address, findsNothing);
+  });
+
+  testWidgets('nothing happens to an address that was left meanwhile', (
+    t,
+  ) async {
+    final r = await _pump(t, path: 'Photos');
+    final wait = r.client.hold['A'] = Completer();
+    r.c.read(pathEditRequestProvider(0).notifier).state++;
+    await t.pump();
+    await t.enterText(_address, 'work:A');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pump(const Duration(milliseconds: 50));
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    wait.complete();
+    await t.pumpAndSettle();
+    expect(r.state.path, 'Photos');
+  });
+
+  testWidgets('the address of a file goes to it and opens it', (t) async {
+    final r = await _pump(t);
+    r.c.read(pathEditRequestProvider(0).notifier).state++;
+    await t.pump();
+    await t.enterText(_address, 'work:Photos/a.txt');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    for (var i = 0; i < 10; i++) {
+      await t.pump(const Duration(milliseconds: 50));
+    }
+    expect((r.state.path, r.state.error), ('Photos', null));
+    expect(r.state.selected, {'a.txt'});
+    expect(find.text('a.txt'), findsWidgets, reason: 'the preview');
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 1));
   });
 
   testWidgets('search filters, reaches subfolders, and stops', (t) async {

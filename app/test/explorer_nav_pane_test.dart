@@ -406,6 +406,9 @@ void main() {
       label: path,
     );
     expect(explorerCanDrop(files, at(_drive, '')), isFalse);
+    // With Ctrl, which makes a copy beside it.
+    expect(explorerCanDrop(files, at(_drive, ''), copies: true), isTrue);
+    expect(explorerCanDrop(files, at(_drive, 'Photos'), copies: true), isFalse);
     expect(explorerCanDrop(files, at(_drive, 'Photos')), isFalse);
     expect(explorerCanDrop(files, at(_drive, 'Photos/2026')), isFalse);
     expect(explorerCanDrop(files, at(_drive, 'Photos 2')), isTrue);

@@ -72,12 +72,17 @@ class EngineUi {
     this.version,
     this.message,
     this.client,
+    this.needsDownload = false,
   });
 
   final EnginePhase phase;
   final String? version;
   final String? message;
   final RcloneClient? client;
+
+  /// Whether an error is one that another rclone would solve: there is none here,
+  /// or it is too old. Otherwise the one that was found is to be started again.
+  final bool needsDownload;
 
   bool get isReady => phase == EnginePhase.ready && client != null;
 
@@ -283,8 +288,70 @@ class EngineController extends Notifier<EngineUi> {
       );
       await _proceedWith(path);
     } catch (e) {
-      state = EngineUi(phase: EnginePhase.error, message: '$e');
+      state = EngineUi(
+        phase: EnginePhase.error,
+        message: _downloadFailure(e),
+        needsDownload: _rclonePath == null,
+      );
     }
+  }
+
+  static String _downloadFailure(Object error) {
+    final said = '$error';
+    const offline = [
+      'SocketException',
+      'ClientException',
+      'HandshakeException',
+      'TimeoutException',
+    ];
+    if (offline.any(said.contains)) {
+      return 'rclone could not be downloaded. Check your internet connection '
+          'and try again.';
+    }
+    return error is StateError ? error.message : said;
+  }
+
+  /// When the engine last ended by itself.
+  DateTime? _diedAt;
+
+  /// The engine [client] ended without being asked to. It is started again at
+  /// once, unless that has just been done: one that cannot run would go on
+  /// forever. What Android closes in the background stays closed until the user
+  /// is back.
+  @visibleForTesting
+  void engineDied(RcloneClient client, {bool closedByOs = false}) {
+    if (state.client != client) return;
+    final now = DateTime.now();
+    final before = _diedAt;
+    _diedAt = now;
+    if (!HostPlatform.isAndroid &&
+        !closedByOs &&
+        (before == null ||
+            now.difference(before) > const Duration(minutes: 1))) {
+      state = const EngineUi(phase: EnginePhase.starting);
+      unawaited(startAgain());
+      return;
+    }
+    // The OS closing a backgrounded engine is routine on Android; say so, so it
+    // is not mistaken for a crash worth reporting (#36).
+    state = EngineUi(
+      phase: EnginePhase.error,
+      message: closedByOs
+          ? 'Android closed the engine while Airclone was in the '
+                'background. Start it again to continue.'
+          : 'The engine stopped unexpectedly. Start it again to '
+                'continue.',
+    );
+  }
+
+  /// Starts the engine that was found before, with the password it had. Looks for
+  /// one when there is none, or when that one did not start the last time.
+  Future<void> startAgain() async {
+    if (_resolvedMode != EngineMode.inProcess && _rclonePath == null) {
+      return bootstrap();
+    }
+    await _startWith(password: ref.read(cachePassphraseProvider));
+    if (state.phase == EnginePhase.error) _rclonePath = null;
   }
 
   /// Stop and re-spawn the engine with current settings (e.g. after changing the
@@ -626,21 +693,9 @@ class EngineController extends Notifier<EngineUi> {
         echoEngineLines: kDebugMode,
       );
       // If rcd dies out from under us (crash, Android LMK), don't keep showing
-      // a "ready" engine wired to a corpse — surface it with a restart path.
-      http.onDied = () {
-        if (state.client == http) {
-          // The OS closing a backgrounded engine is routine on Android; say so,
-          // so it is not mistaken for a crash worth reporting (#36).
-          state = EngineUi(
-            phase: EnginePhase.error,
-            message: http.lastExit?.closedByOs ?? false
-                ? 'Android closed the engine while Airclone was in the '
-                      'background. Start it again to continue.'
-                : 'The engine stopped unexpectedly. Start it again to '
-                      'continue.',
-          );
-        }
-      };
+      // a "ready" engine wired to a corpse.
+      http.onDied = () =>
+          engineDied(http, closedByOs: http.lastExit?.closedByOs ?? false);
       client = http;
     }
     try {
@@ -659,6 +714,7 @@ class EngineController extends Notifier<EngineUi> {
               'rclone $reported is older than the minimum '
               '${RcloneEngine.minRcloneVersion} — update the engine to '
               'continue.',
+          needsDownload: true,
         );
         return;
       }

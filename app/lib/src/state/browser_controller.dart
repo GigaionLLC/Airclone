@@ -536,6 +536,11 @@ class _Session {
   }
 }
 
+/// The last engine the panes have listed with.
+final _engineProvider = StateProvider<RcloneClient?>(
+  (ref) => ref.read(engineControllerProvider).client,
+);
+
 /// How often something in either pane was listed again because it was, or may
 /// have been, changed. Tabs that were listed before that may be out of date.
 final _changesProvider = StateProvider<int>((_) => 0);
@@ -560,9 +565,21 @@ class BrowserController extends Notifier<BrowserState> {
     ref.listen(
       engineControllerProvider.select((e) => e.isReady ? e.client : null),
       (_, client) {
-        if (client != null) _retryUnfinished();
+        if (client == null) return;
+        // The one before may have ended in the middle of a transfer, and the
+        // folders on screen are from before that.
+        // Once for all panes: each would find the others' listings out of date.
+        final last = ref.read(_engineProvider.notifier);
+        if (last.state != null && last.state != client) {
+          ref.read(_changesProvider.notifier).state++;
+        }
+        last.state = client;
+        _retryUnfinished();
+        unawaited(catchUp());
       },
     );
+
+    ref.read(_engineProvider); // Remembers the one there is now.
     ref.listen(hiddenModeProvider, (_, _) {
       for (final ses in _sessions) {
         _fitHidden(ses);
@@ -581,7 +598,7 @@ class BrowserController extends Notifier<BrowserState> {
   }
 
   /// List again, once each, the tabs that are showing an error or still
-  /// waiting. Tabs with a good listing are left alone.
+  /// waiting.
   void _retryUnfinished() {
     for (final ses in [..._sessions]) {
       if (ses.columns case final view?) {
@@ -634,10 +651,10 @@ class BrowserController extends Notifier<BrowserState> {
       return search;
     }
     final all = matchHits(cache, s.filter);
-    final hits = [
+    final hits = orderHits([
       for (final h in all)
         if (!s.hidden.leavesOutHit(s.remote, s.openFolder, h)) h,
-    ];
+    ], search.order);
     final selected = search.selectedPath;
     return search.copyWith(
       hits: hits,
@@ -1105,17 +1122,18 @@ class BrowserController extends Notifier<BrowserState> {
     await _load(ses);
   }
 
-  /// The successful jobs the last [_jobsFinished] saw. A job succeeds once.
-  Set<int> _doneJobs = const {};
+  /// The ends of jobs that the last [_jobsFinished] saw.
+  Set<(int, int, JobStatus)> _doneJobs = const {};
 
-  /// Whether a job has succeeded since this was last asked.
+  /// Whether a job has ended since this was last asked, however it did: one that
+  /// failed or was stopped has done a part of it.
   bool _jobsFinished() {
     // Reading it would start its polling.
     if (!ref.exists(jobsControllerProvider)) return false;
     final before = _doneJobs;
     _doneJobs = {
       for (final j in ref.read(jobsControllerProvider))
-        if (j.status == JobStatus.success) j.id,
+        if (j.isFinished) (j.id, j.attempts, j.status),
     };
     return !before.containsAll(_doneJobs);
   }
@@ -1250,6 +1268,16 @@ class BrowserController extends Notifier<BrowserState> {
     if (!state.search.inSubfolders) return;
     _s.dropSearchCache();
     unawaited(_startScan());
+  }
+
+  /// Sort the results by a column. The one they are sorted by already turns
+  /// round, unless [up] says which way.
+  void sortSearch(HitColumn by, {bool? up}) {
+    final old = state.search.order;
+    final search = state.search.copyWith(
+      order: (by: by, up: up ?? !(old?.by == by && old!.up)),
+    );
+    _set(state.copyWith(search: _matches(_s, state.copyWith(search: search))));
   }
 
   /// Highlight one result (full path), or none.

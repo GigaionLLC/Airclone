@@ -91,6 +91,9 @@ class _Disk implements RcloneClient {
   /// What a held job does to the disk when it is stopped.
   void Function()? onStop;
 
+  /// What the engine says about the files it has worked on.
+  List<Map<String, Object?>>? worked;
+
   Iterable<Map<String, dynamic>> sent(String method) => [
     for (final (m, p) in calls)
       if (m == method) p,
@@ -227,6 +230,7 @@ class _Disk implements RcloneClient {
       case 'core/transferred':
         return {
           'transferred': [
+            ...?worked,
             for (final (name, why) in _failed) {'name': name, 'error': why},
           ],
         };
@@ -297,7 +301,7 @@ class _Disk implements RcloneClient {
         return {'count': inside.length};
       case 'job/stop':
         onStop?.call();
-        _errors[p['jobid'] as int] = 'context canceled';
+        _errors.putIfAbsent(p['jobid'] as int, () => 'context canceled');
         return {};
     }
     if (p['_async'] == true) {
@@ -565,6 +569,177 @@ void main() {
         type: JobType.copy,
       );
       expect(job.error, contains('no longer there either'));
+    });
+
+    group('Stop', () {
+      Future<(ProviderContainer, JobsController)> started(
+        _Disk disk, {
+        JobType type = JobType.copy,
+        bool replaces = false,
+      }) async {
+        disk.holdJobs = true;
+        final c = _container(disk);
+        await c
+            .read(transferServiceProvider)
+            .transfer(
+              srcRemote: _box,
+              srcPath: 'a/f',
+              dstRemote: _gd,
+              dstPath: 'b/f',
+              type: type,
+              replaces: replaces,
+            );
+        for (
+          var i = 0;
+          c.read(jobsControllerProvider).last.jobid == null;
+          i++
+        ) {
+          if (i > 100) fail('The job did not start.');
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+        return (c, c.read(jobsControllerProvider.notifier));
+      }
+
+      Map<String, Object?> part(int bytes) => {
+        'name': 'a/f',
+        'bytes': bytes,
+        'size': 8,
+        'what': 'transferring',
+        'error': 'context canceled',
+      };
+
+      for (final type in [JobType.copy, JobType.move]) {
+        test(
+          '${type.name}: what the engine had done by then is done',
+          () async {
+            final disk = _Disk({'a/f': 'new text'});
+            final (c, jobs) = await started(disk, type: type);
+            // The app has not heard of it yet.
+            disk.files['b/f'] = 'new text';
+            if (type == JobType.move) disk.files.remove('a/f');
+            disk._errors[c.read(jobsControllerProvider).last.jobid!] = null;
+            await jobs.stop(c.read(jobsControllerProvider).last.id);
+            await Future<void>.delayed(const Duration(milliseconds: 100));
+            final job = c.read(jobsControllerProvider).last;
+            expect(job.status, JobStatus.success, reason: job.error);
+          },
+        );
+      }
+
+      test('removes the part of a file that is left', () async {
+        final disk = _Disk({'a/f': 'new text'});
+        final (c, jobs) = await started(disk);
+        disk
+          ..onStop = (() => disk
+            ..holdJobs = false
+            ..files['b/f'] = 'new')
+          ..worked = [part(4)];
+        await jobs.stop(c.read(jobsControllerProvider).last.id);
+        expect((await _over(c)).status, JobStatus.canceled);
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        expect(disk.files, {'a/f': 'new text'});
+        expect((await _over(c)).status, JobStatus.canceled);
+      });
+
+      test('says so when that part cannot be removed', () async {
+        final disk = _Disk({'a/f': 'new text'})..locked.add('b/f');
+        final (c, jobs) = await started(disk);
+        disk
+          ..onStop = (() => disk
+            ..holdJobs = false
+            ..files['b/f'] = 'new')
+          ..worked = [part(4)];
+        await jobs.stop(c.read(jobsControllerProvider).last.id);
+        await Future<void>.delayed(const Duration(seconds: 17));
+        final job = c.read(jobsControllerProvider).last;
+        expect(job.status, JobStatus.failed);
+        expect(job.error, contains('Only a part of f'));
+      });
+
+      test('and goes on trying while the server is busy with it', () async {
+        final disk = _Disk({'a/f': 'new text'});
+        final (c, jobs) = await started(disk);
+        disk
+          ..onStop = (() => disk
+            ..holdJobs = false
+            ..files['b/f'] = 'new')
+          ..worked = [part(4)]
+          ..before['operations/deletefile'] = () {
+            throw RcloneException('operations/deletefile', '423 Locked');
+          };
+        await jobs.stop(c.read(jobsControllerProvider).last.id);
+        await Future<void>.delayed(const Duration(milliseconds: 1300));
+        expect(disk.files, {'a/f': 'new text'});
+        expect((await _over(c)).status, JobStatus.canceled);
+      });
+
+      test('leaves alone what it has not written', () async {
+        for (final (there, sent) in [
+          ('other', 4), // More than was sent.
+          ('new text', 8), // All of it.
+          ('old', 0), // Nothing was sent.
+        ]) {
+          final disk = _Disk({'a/f': 'new text'});
+          final (c, jobs) = await started(disk);
+          disk
+            ..onStop = (() => disk.files['b/f'] = there)
+            ..worked = [part(sent)];
+          await jobs.stop(c.read(jobsControllerProvider).last.id);
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+          expect(disk.files['b/f'], there);
+        }
+        // The old file, which is there as before.
+        final disk = _Disk({'a/f': 'new text', 'b/f': 'old'});
+        final (c, jobs) = await started(disk, replaces: true);
+        disk.worked = [part(4)];
+        await jobs.stop(c.read(jobsControllerProvider).last.id);
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        expect(disk.files['b/f'], 'old');
+        expect((await _over(c)).status, JobStatus.canceled);
+      });
+
+      test('another one waits until the part is gone', () async {
+        final disk = _Disk({'a/f': 'new text'});
+        final (c, jobs) = await started(disk);
+        disk
+          ..onStop = (() => disk
+            ..holdJobs = false
+            ..files['b/f'] = 'new')
+          ..worked = [part(4)];
+        final id = c.read(jobsControllerProvider).last.id;
+        await jobs.stop(id);
+        disk.holdJobs = false;
+        final before = disk.sent('operations/copyfile').length;
+        await c.read(transferServiceProvider).retry(id);
+        while (disk.sent('operations/copyfile').length == before) {
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+        }
+        expect(disk.files, {'a/f': 'new text'});
+      });
+    });
+
+    test('a move whose originals stay says that there are copies', () async {
+      final disk = _Disk({'a/f': 'new text'})
+        ..locked.add('a/f')
+        ..worked = [
+          {'name': 'a/f', 'bytes': 8, 'what': 'transferring', 'error': ''},
+          {
+            'name': 'a/f',
+            'bytes': 0,
+            'what': 'deleting',
+            'error': '405 Method Not Allowed',
+          },
+        ];
+      final job = await _move(
+        _container(disk),
+        'a/f',
+        'b/f',
+        src: _box,
+        replaces: false,
+      );
+      expect(job.status, JobStatus.failed);
+      expect(job.error, startsWith('405 Method Not Allowed'));
+      expect(job.error, contains('now in both places'));
     });
 
     test('pressing Stop twice does not cut the first short', () async {
@@ -2090,13 +2265,13 @@ void _realEngine() {
       return _over(c);
     }
 
-    Future<Remote> webdav() async {
+    Future<Remote> webdav([List<String> flags = const []]) async {
       final socket = await ServerSocket.bind('127.0.0.1', 0);
       final port = socket.port;
       await socket.close();
       final server = await Process.start(exe, [
         ...['serve', 'webdav', '$root/w', '--addr', '127.0.0.1:$port'],
-        ...['--config', '$root/empty.conf'],
+        ...['--config', '$root/empty.conf', ...flags],
       ]);
       unawaited(server.stdout.drain<void>());
       unawaited(server.stderr.drain<void>());
@@ -2116,6 +2291,69 @@ void _realEngine() {
       }
       return Remote(name: 'dav', type: 'webdav', fs: fs);
     }
+
+    test('a stopped upload leaves no part behind', () async {
+      final dav = await webdav();
+      final client = c.read(engineControllerProvider).client!;
+      final big = 'x' * 20000000;
+      Directory('$root/x/d').createSync(recursive: true);
+      File('$root/x/d/big').writeAsStringSync(big);
+      final from = Remote(name: 'x', type: 'local', fs: '$root/x/');
+      final parts = Directory('$root/w');
+      Iterable<File> there() =>
+          parts.listSync(recursive: true).whereType<File>();
+      await client.rpc('core/bwlimit', {'rate': '2M'});
+      for (final (path, type) in [
+        ('d/big', JobType.copy),
+        ('d', JobType.copy),
+        ('d', JobType.move),
+      ]) {
+        await c
+            .read(transferServiceProvider)
+            .transfer(
+              srcRemote: from,
+              srcPath: path,
+              dstRemote: dav,
+              dstPath: path.replaceAll('/', '-'),
+              type: type,
+            );
+        for (var i = 0; there().every((f) => f.lengthSync() == 0); i++) {
+          if (i > 100) fail('Nothing arrives.');
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+        }
+        await c
+            .read(jobsControllerProvider.notifier)
+            .stop(c.read(jobsControllerProvider).last.id);
+        for (var i = 0; there().isNotEmpty; i++) {
+          if (i > 100) fail('A part is left: ${there()}');
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+        }
+        final job = c.read(jobsControllerProvider).last;
+        expect(job.status, JobStatus.canceled, reason: job.error);
+        expect(File('$root/x/d/big').lengthSync(), big.length);
+      }
+    }, timeout: const Timeout.factor(2));
+
+    test('a move out of a place that can only be read', () async {
+      write({'a/1': 'one', 'a/2': 'two', 'b/x': ''});
+      final dav = await webdav(['--read-only']);
+      for (final (path, count) in [
+        ('a/1', '1 file is'),
+        ('a', '2 files are'),
+      ]) {
+        final job = await _move(
+          c,
+          path,
+          'b/$count',
+          src: dav,
+          dst: disk,
+          replaces: false,
+        );
+        expect(job.status, JobStatus.failed);
+        expect(job.error, startsWith('Method Not Allowed'));
+        expect(job.error, contains('$count now in both places'));
+      }
+    });
 
     test('a task that moves keeps, replaces and filters', () async {
       const before = {
