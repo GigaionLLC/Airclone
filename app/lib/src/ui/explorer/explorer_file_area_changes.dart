@@ -192,10 +192,10 @@ extension _Changing on _ExplorerFileAreaState {
     dropOnto(w.context, w.ref, _pane, files, _state.remote!, folder);
   }
 
-  /// Where files from another app go.
-  (Remote, String) get _uploadTo =>
+  /// Where files from another app go that are dropped on [s].
+  (WindowScope, Remote, String) _uploadTo(BrowserState s) =>
       switch (_flat || _inTree ? _lastDrop : null) {
-        final t? => (t.remote, t.path),
-        null => (_state.remote!, _state.path),
+        final t? => (_window, t.remote, t.path),
+        null => (_window, s.remote!, s.path),
       };
 }

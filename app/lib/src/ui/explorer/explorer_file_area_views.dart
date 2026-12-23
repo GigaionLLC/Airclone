@@ -65,9 +65,7 @@ extension _Drawing on _ExplorerFileAreaState {
       onKeyboard: _node.hasFocus && _focus == id,
       onSelect: () {
         if (!_seen || !_at.containsKey(id)) return;
-        // What is selected is what the keys are for, on this side too.
-        _node.requestFocus();
-        _activate();
+        _takeKeys();
         _fingers || _picking ? _pickToo(id) : _select(EntrySelection.only(id));
       },
       onOpen: () => _seen ? _open(id) : null,
@@ -478,17 +476,23 @@ extension _Drawing on _ExplorerFileAreaState {
       : files;
 
   Widget _gallery(BrowserState s) => MediaGallery(
+    key: ValueKey(('gallery', _place)),
     entries: s.visibleEntries,
     state: s,
     remote: s.remote!,
     gridSize: s.gridSize,
     onOpen: _ctrl.enterDir,
-    onToggle: (f) => _toggle || _touch && s.hasSelection
-        ? _ctrl.toggleSelect(f.name)
-        : _ctrl.selectOnly(f.name),
+    onToggle: (f) {
+      if (!_seen) return;
+      _takeKeys();
+      _toggle || _touch && s.hasSelection
+          ? _ctrl.toggleSelect(f.name)
+          : _ctrl.selectOnly(f.name);
+    },
     onSwitchToList: () => _views.choose(_pane, ExplorerView.details),
-    onPreview: (f) => _openFile(_galleryLoc(s, f)),
+    onPreview: (f) => _seen ? _openFile(_galleryLoc(s, f)) : null,
     onContextMenu: (f, at) {
+      if (!_seen) return;
       if (_touch) {
         if (!s.isSelected(f.name)) _ctrl.toggleSelect(f.name);
         return;
@@ -540,6 +544,9 @@ extension _Drawing on _ExplorerFileAreaState {
                       pane: _ctrl,
                       state: s,
                       rows: rows,
+                      place: _place,
+                      seen: () => _seen,
+                      now: () => _state,
                       columns: _columns,
                       rowHeight: _rowHeight,
                       beside: _rowsWidth - _rowWidth,
@@ -559,7 +566,7 @@ extension _Drawing on _ExplorerFileAreaState {
                         ExplorerFileItem.artSize(ExplorerView.details),
                       ),
                       options: ref.watch(layoutOptionsProvider),
-                      onFocus: _node.requestFocus,
+                      onFocus: _takeKeys,
                       onOpenFile: (row) => _openFile(treeLoc(s, row)),
                       onOpenBehind: (row) => _openBehind(row.path),
                       onMenu: (row, at) => _itemMenu(treeLoc(s, row), at),
@@ -583,10 +590,13 @@ extension _Drawing on _ExplorerFileAreaState {
             h.entry,
             ExplorerCompactRow.artSize,
           ),
-          onOpen: _openHit,
-          onMenu: (h, at) => _itemMenu(searchHitLoc(ref, _pane, h), at),
+          onOpen: (h) => _seen ? _openHit(h) : null,
+          onMenu: (h, at) {
+            if (_seen) _itemMenu(searchHitLoc(ref, _pane, h), at);
+          },
         )
       : ExplorerSearchResults(
+          key: ValueKey(('results', _place)),
           state: s,
           options: ref.watch(layoutOptionsProvider),
           controller: _results,
@@ -598,10 +608,15 @@ extension _Drawing on _ExplorerFileAreaState {
           ),
           active: ref.watch(activePaneProvider) == _pane,
           focused: _node.hasFocus,
-          onSelect: (h) => _ctrl.selectSearchHit(h.absPath),
-          onOpen: _openHit,
+          onSelect: (h) {
+            if (!_seen) return;
+            _takeKeys();
+            _ctrl.selectSearchHit(h.absPath);
+          },
+          onOpen: (h) => _seen ? _openHit(h) : null,
           onOpenBehind: (h) => _openBehind(h.absPath),
           onMenu: (h, at) {
+            if (!_seen) return;
             _ctrl.selectSearchHit(h.absPath);
             _itemMenu(searchHitLoc(ref, _pane, h), at);
           },

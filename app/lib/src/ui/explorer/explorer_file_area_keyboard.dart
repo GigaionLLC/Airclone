@@ -21,6 +21,10 @@ extension _Typing on _ExplorerFileAreaState {
     if (!(ModalRoute.of(context)?.isCurrent ?? true)) {
       return KeyEventResult.handled;
     }
+    // Arrows go from row to row as they are drawn.
+    if (!_seen && _moves.containsKey(e.logicalKey) && !_keys.isAltPressed) {
+      return KeyEventResult.handled;
+    }
     return _goByKey(e.logicalKey) || _handleKey(e)
         ? KeyEventResult.handled
         : KeyEventResult.ignored;

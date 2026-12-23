@@ -139,6 +139,8 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
     if (_place != to) {
       final from = _place;
       _place = to;
+      // What was selected in there is not here.
+      _before = null;
       final below = now.path.isEmpty ? '' : '${now.path}/';
       _want =
           from.$1 == to.$1 &&

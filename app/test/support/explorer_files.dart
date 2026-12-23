@@ -19,6 +19,7 @@ import 'shell_harness.dart';
 const kExplorerPrefs = <String, Object>{
   'show_experimental_layouts': true,
   'layout_desktop': 'explorer',
+  'layout_tablet': 'explorer',
 };
 
 /// The views whose items the file area lays out itself.
