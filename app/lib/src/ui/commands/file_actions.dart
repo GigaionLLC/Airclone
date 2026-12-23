@@ -149,7 +149,8 @@ Future<void> showInFolder(
 
 /// Move/copy [groups] into [destPath] through [transferSourcesInto]. Each group
 /// is a different source folder, so each gets its own "N of M already exist"
-/// answer. Returns true when anything actually ran.
+/// answer. What is inside a folder that goes too is not sent a second time.
+/// Returns true when anything actually ran.
 Future<bool> transferGroups(
   BuildContext context,
   WidgetRef ref, {
@@ -163,7 +164,7 @@ Future<bool> transferGroups(
   context,
   ref,
   sources: [
-    for (final g in groups)
+    for (final g in outermostGroups(groups))
       (remote: srcRemote, parentPath: g.parentPath, names: g.names),
   ],
   destRemote: destRemote,
@@ -467,7 +468,12 @@ Future<void> downloadGroups(
   // rather than "copy it to a folder on the host", which is what it means
   // everywhere else and would be a surprising thing to do remotely.
   if (HostPlatform.isWeb) {
-    await downloadToBrowser(context, ref, state.remote!, groups);
+    await downloadToBrowser(
+      context,
+      ref,
+      state.remote!,
+      outermostGroups(groups),
+    );
     return;
   }
   final dir = await resolveDownloadDir(ref); // prompts / uses saved default
@@ -493,8 +499,8 @@ Future<void> downloadGroups(
   );
 }
 
-/// Copy every entry in [groups] into the folder it is in. The copy gets a name
-/// that nothing there has.
+/// Copy every entry in [groups] into the folder it is in, but not once more what
+/// is inside a folder that is copied. The copy gets a name that nothing there has.
 Future<void> duplicateGroups(
   BuildContext context,
   WidgetRef ref,
@@ -506,7 +512,7 @@ Future<void> duplicateGroups(
   // Taken now: another tab may be in front before the remote has answered.
   final ctrl = w.ref.read(paneProvider(index).notifier);
   final tab = ctrl.currentTab;
-  for (final g in groups) {
+  for (final g in outermostGroups(groups)) {
     if (!w.context.mounted) return;
     final ran = await transferNamesIntoFolder(
       w.context,
@@ -811,7 +817,7 @@ Future<void> runAdvancedTransfer(
   // The selection as (folder, entry) pairs — one folder in the flat views, and
   // in the tree whichever folders the selected rows live in.
   final selected = [
-    for (final g in groups ?? selectionGroups(from))
+    for (final g in outermostGroups(groups ?? selectionGroups(from)))
       for (final f in g.files) (parent: g.parentPath, file: f),
   ];
   // From two folders, two entries can have one name. They would end up in one

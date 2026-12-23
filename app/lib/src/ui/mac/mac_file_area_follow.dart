@@ -299,7 +299,11 @@ extension _Following on _MacFileAreaState {
   /// Makes [next] the pane's selection. With [toggled], that row was clicked to
   /// change sides; rows that share its path go with it, because the pane selects
   /// by that.
-  void _select(EntrySelection next, {String? toggled}) {
+  void _select(
+    EntrySelection next, {
+    String? toggled,
+    Iterable<String> left = const [],
+  }) {
     _slowClick?.cancel();
     _added = null;
     if (_view == MacView.results && next.length > 1) {
@@ -328,6 +332,11 @@ extension _Following on _MacFileAreaState {
             cursor: _at[next.focus] == null
                 ? null
                 : _rows[_at[next.focus]!].path,
+            toggled: _at[toggled] == null ? null : _rows[_at[toggled]!].path,
+            left: [
+              for (final id in left)
+                if (_at[id] case final i?) _rows[i].path,
+            ],
           );
         }
       } else {

@@ -13,6 +13,13 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-23 02:50] - Files selected in several folders: none lost, none taken along
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/paste_action.dart`, `state/name_conflict.dart`, `state/browser_controller.dart`, `state/tree_state.dart`; `ui/commands/file_actions.dart`; `ui/layout_kit/kit_tv_*`; `ui/mac/`, `ui/explorer/explorer_file_area_tree.dart`, `ui/linux/linux_file_area_follow.dart`; tests `several_folders`, `kit_tv_moved_focus`, `mac_touch_drop` (new)
+**Database/API Changes:** None. `setTreeSelection` has `toggled` and `left`; `planPaste` has `ours`.
+**Summary:** A review of what was merged for v1.2.0, only about wrong or lost files. Two files of one name cut from two folders: "Replace" for the second deleted the first, which had just been moved in. Now the second gets a name of its own, all questions come before anything is sent, and Cancel cancels all of it. "Copy to", "Move to", Download, Duplicate and the advanced transfer sent what is inside a selected open folder a second time, loose. In a tree with a filter a range or "Select all" also took the folders that were shown only for what was found in them, with all they hold; and a file taken out of the selection went along with the folder around it. On a television a second OK on "Clear" pressed "Paste", and the keys of a keyboard acted on the search result whose details were open last. On a tablet a drag let go at once went to the folder of the drag before it.
+
 ## [2026-12-22 23:40] - Linux Style: small windows, phones and tablets
 
 **Agent:** Claude Code (Claude Opus 5.6)

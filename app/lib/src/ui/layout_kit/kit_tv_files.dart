@@ -419,6 +419,15 @@ class _KitTvFilesState extends ConsumerState<KitTvFiles> {
     ref.listen(explorerFileAskProvider(_pane), (_, ask) => _asked(ask));
     ref.listen(sidePanesProvider.select((p) => p.open), (was, _) {
       if (was != SidePane.details) return;
+      // A result was picked for the details only. Nothing shows that, so a key
+      // of a keyboard must not be about it.
+      if (_state.search.inSubfolders) {
+        scheduleMicrotask(() {
+          if (mounted && _state.search.inSubfolders) {
+            _ctrl.selectSearchHit(null);
+          }
+        });
+      }
       if (_before case final before?) {
         _before = null;
         final place = _place;
@@ -484,13 +493,17 @@ class _KitTvFilesState extends ConsumerState<KitTvFiles> {
       return KitTvHeader(
         title: '${s.selectionCount} selected',
         detail: _nameOf(s),
+        // Each has a key: the ring must not stay in the place of one that is gone,
+        // where a second OK would press whatever is there now.
         buttons: [
           KitTvButton(
+            key: const ValueKey('actions'),
             icon: KitTvIcon.more,
             label: words.actions,
             onPressed: () => _menu(null),
           ),
           KitTvButton(
+            key: const ValueKey('clear'),
             icon: KitTvIcon.clear,
             label: words.clear,
             onPressed: _ctrl.clearSelection,
@@ -517,12 +530,14 @@ class _KitTvFilesState extends ConsumerState<KitTvFiles> {
       buttons: [
         if (split)
           KitTvButton(
+            key: const ValueKey('otherSide'),
             icon: KitTvIcon.otherSide,
             label: words.otherSide,
             onPressed: () =>
                 ref.read(activePaneProvider.notifier).state = 1 - _pane,
           ),
         KitTvButton(
+          key: const ValueKey('search'),
           icon: KitTvIcon.search,
           label: words.search,
           onPressed: _search,
@@ -533,11 +548,13 @@ class _KitTvFilesState extends ConsumerState<KitTvFiles> {
         if (clip.isNotEmpty &&
             (clip.remote?.fs != s.remote!.fs || clip.parentPath != s.path))
           KitTvButton(
+            key: const ValueKey('paste'),
             icon: KitTvIcon.paste,
             label: words.paste,
             onPressed: () => AppCommands.paste.call(CommandScope(context, ref)),
           ),
         KitTvButton(
+          key: const ValueKey('more'),
           icon: KitTvIcon.more,
           label: words.more,
           onPressed: _folderMenu,

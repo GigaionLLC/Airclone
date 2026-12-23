@@ -301,6 +301,17 @@ class BrowserState {
     filter: filter,
   );
 
+  /// The folders that the tree shows only for what the filter found in them. The
+  /// rest of what they hold is not on screen, so no selection of several rows may
+  /// take them along.
+  Set<String> get foldersAround => filter.trim().isEmpty
+      ? const {}
+      : {
+          for (final r in treeRows)
+            if (r.isEntry && r.isDir && !matchesName(r.file.name, filter))
+              r.path,
+        };
+
   /// The folders of the open columns, left to right; the first is [path]. Only
   /// that one in any other view.
   List<String> get columnPaths =>
@@ -1245,7 +1256,16 @@ class BrowserController extends Notifier<BrowserState> {
   }
 
   void setFilter(String value) {
-    final next = _selectVisible(state.copyWith(filter: value));
+    var next = _selectVisible(state.copyWith(filter: value));
+    // A folder that was selected with all it holds now stands for a part of it.
+    if (next.columns == null && next.tree.selected.isNotEmpty) {
+      final tree = next.tree;
+      next = next.copyWith(
+        tree: tree.copyWith(
+          selected: tree.selected.difference(next.foldersAround),
+        ),
+      );
+    }
     final found = next.search.inSubfolders && _s.searchCache != null;
     _set(
       next.copyWith(
@@ -1507,7 +1527,17 @@ class BrowserController extends Notifier<BrowserState> {
   /// Make [paths] the selection of the tree, less those that are not on screen.
   /// The keyboard goes to [cursor], or stays. Columns select in one folder only:
   /// that of the first one.
-  void setTreeSelection(Set<String> paths, {String? cursor}) {
+  ///
+  /// [toggled] is the one that was clicked to change sides, and [left] are others
+  /// that were taken out: the folders they are in go too, see
+  /// [withoutFoldersOf]. Of [BrowserState.foldersAround] only one that is picked
+  /// by itself is selected.
+  void setTreeSelection(
+    Set<String> paths, {
+    String? cursor,
+    String? toggled,
+    Iterable<String> left = const [],
+  }) {
     if (!state.viewMode.byPath || state.search.inSubfolders) return;
     if (_s.columns case final view?) {
       if (paths.isEmpty) return view.deselect();
@@ -1521,7 +1551,16 @@ class BrowserController extends Notifier<BrowserState> {
         ),
       );
     }
-    final tree = state.tree.copyWith(selected: paths, cursor: cursor);
+    var picked = withoutFoldersOf(paths, [
+      ...left,
+      if (toggled != null && !paths.contains(toggled)) toggled,
+    ]);
+    if (picked.length > 1) {
+      picked = picked.difference(
+        state.foldersAround.difference({...state.tree.selected, ?toggled}),
+      );
+    }
+    final tree = state.tree.copyWith(selected: picked, cursor: cursor);
     _set(_selectVisible(state.copyWith(tree: tree)));
   }
 
@@ -1542,7 +1581,8 @@ class BrowserController extends Notifier<BrowserState> {
   /// gallery hides, since selecting those would let a later bulk Delete
   /// recursively purge items the user can't see. In the tree it is every
   /// entry row on screen (expanded, and passing the filter), for the same
-  /// reason: a collapsed folder's contents are not on screen.
+  /// reason: a collapsed folder's contents are not on screen, and neither are
+  /// those of [BrowserState.foldersAround].
   void selectAll() {
     // Results are single-selection for now (plan Phase B); select-all must
     // never reach rows that live in other folders.
@@ -1550,12 +1590,13 @@ class BrowserController extends Notifier<BrowserState> {
     // One column, and none after it: Delete never takes a second one.
     if (_s.columns case final view?) return view.selectAll();
     if (state.viewMode.byPath) {
+      final around = state.foldersAround;
       _set(
         state.copyWith(
           tree: state.tree.copyWith(
             selected: {
               for (final r in state.treeRows)
-                if (r.isEntry) r.path,
+                if (r.isEntry && !around.contains(r.path)) r.path,
             },
           ),
         ),
@@ -1569,7 +1610,8 @@ class BrowserController extends Notifier<BrowserState> {
   }
 
   /// Select what is displayed and not selected, and drop the rest. The same
-  /// rows as [selectAll], for the same reasons.
+  /// rows as [selectAll], for the same reasons. What was selected is what the user
+  /// keeps out, so nothing in it and no folder around it is selected.
   void invertSelection() {
     if (state.search.inSubfolders) return;
     if (_s.columns case final view?) return view.invertSelection();
@@ -1579,7 +1621,10 @@ class BrowserController extends Notifier<BrowserState> {
       state.copyWith(
         selected: state.selected.difference(was.$1),
         tree: state.tree.copyWith(
-          selected: state.tree.selected.difference(was.$2),
+          selected: withoutFoldersOf({
+            for (final p in state.tree.selected.difference(was.$2))
+              if (!was.$2.any((kept) => isUnder(p, kept))) p,
+          }, was.$2),
         ),
       ),
     );
@@ -1793,8 +1838,12 @@ class BrowserController extends Notifier<BrowserState> {
     if (_s.columns case final view?) return view.click(fullPath, toggle: true);
     _setTree(_s, (t) {
       final next = Set<String>.from(t.selected);
-      next.contains(fullPath) ? next.remove(fullPath) : next.add(fullPath);
-      return t.copyWith(selected: next, cursor: fullPath);
+      return t.copyWith(
+        selected: next.remove(fullPath)
+            ? withoutFoldersOf(next, [fullPath])
+            : (next..add(fullPath)),
+        cursor: fullPath,
+      );
     });
   }
 

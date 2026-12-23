@@ -385,12 +385,14 @@ extension _Pointing on _MacFileAreaState {
     final area = _areaBox?.size ?? Size.zero;
     final box = selectionBox(start, _boxPointer, area, _shifted);
     _redraw(() => _box = box);
+    final inside = [
+      for (final i in layout.inside(box, _rows.length))
+        if (_rows[i].isEntry && _inBox(i, box)) _ids[i],
+    ];
     _select(
+      left: _toggle ? inside.where(_boxFrom.contains) : const [],
       _boxFrom.box(
-        [
-          for (final i in layout.inside(box, _rows.length))
-            if (_rows[i].isEntry && _inBox(i, box)) _ids[i],
-        ],
+        inside,
         mode: _toggle
             ? BoxMode.toggle
             : _shift
