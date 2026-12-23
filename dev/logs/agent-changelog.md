@@ -13,6 +13,13 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22] - A copy or sync onto itself under two names
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/`: `transfer_service.dart`, `same_place.dart`, `jobs_controller.dart`; `write_safety_test.dart`, `transfer_overwrite_test.dart`; `wiki/features/feat-file-browser.md`
+**Database/API Changes:** New preference `places_apart` (hashes of folder pairs, kept for 30 days).
+**Summary:** A copy, folder copy, or copy or sync task from a disk to a server on the same folder destroyed new files while the server showed an old listing. They are refused like moves now. The job no longer says that the new files are still in the source without looking, and names where the old ones are when the engine goes away.
+
 ## [2026-12-22] - Moves with options, one place under two names, two transfers to one name
 
 **Agent:** Claude Code (Claude Opus 5.6)

@@ -335,13 +335,14 @@ void main() {
         );
         await app.settle();
         expect(_asks(2, 2), findsOneWidget);
+        // And two for the file on its way: whether the folders are one.
+        expect(app.client.sent('operations/list'), hasLength(1 + 2));
         await app.answer('Keep both');
         expect(app.client.transfers, [
           'work:one/a.txt > box:a.txt',
           'work:two/a.txt > box:a (2).txt',
           'work:two/b.txt > box:b (2).txt',
         ]);
-        expect(app.client.sent('operations/list'), hasLength(1));
       },
     );
 
@@ -353,9 +354,10 @@ void main() {
       );
       await app.settle();
       expect(_asks(1, 1), findsOneWidget);
+      // And one for the file on its way: there is nothing in the folder yet.
+      expect(app.client.sent('operations/list'), hasLength(1 + 1));
       await app.choose('Skip these');
       expect(app.client.transfers, ['/x/a.txt > box:a.txt']);
-      expect(app.client.sent('operations/list'), hasLength(1));
     });
 
     _test(

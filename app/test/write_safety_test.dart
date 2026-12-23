@@ -290,6 +290,7 @@ class _Engine extends EngineController {
   final RcloneClient _client;
   @override
   EngineUi build() => EngineUi(phase: EnginePhase.ready, client: _client);
+  void goAway() => state = const EngineUi(phase: EnginePhase.error);
 }
 
 const _gd = Remote(name: 'gd', type: 'drive', fs: 'gd:');
@@ -510,6 +511,40 @@ void main() {
       putBack.complete();
       await first;
       expect(jobs.jobOf(job.id)!.error, 'where it is');
+    });
+
+    test('when the engine goes away, it says where the old ones are', () async {
+      final disk = _Disk({'a/d/1': 'new', 'b/d/1': 'old'})..holdJobs = true;
+      final c = _container(disk);
+      final service = c.read(transferServiceProvider);
+      await service.transfer(
+        srcRemote: _gd,
+        srcPath: 'a/d',
+        dstRemote: _gd,
+        dstPath: 'b/d',
+        type: JobType.move,
+        replaces: true,
+      );
+      await service.transferAdvancedRaw(
+        srcFs: 'gd:a/d',
+        dstFs: 'gd:b',
+        srcLabel: '',
+        dstLabel: '',
+        options: const TransferOptions(mode: TransferMode.move),
+      );
+      Iterable<Map<String, dynamic>> sent() => disk.sent('sync/move');
+      while (sent().length < 2) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      (c.read(engineControllerProvider.notifier) as _Engine).goAway();
+      await Future<void>.delayed(Duration.zero);
+      final jobs = c.read(jobsControllerProvider);
+      expect(jobs, hasLength(2));
+      for (final job in jobs) {
+        expect(job.status, JobStatus.failed);
+        expect(job.error, contains('it is in "'));
+        expect(job.error, contains('airclone-old-'));
+      }
     });
 
     test('an old file that cannot be put back is named', () async {
@@ -755,26 +790,75 @@ void main() {
     });
 
     test('most are not asked about', () async {
-      final disk = _Disk({'a/f': 'new', 'far/a/f': 'older', 'far/x': ''})
+      final disk = _Disk({'a/f': 'new', 'far/b/f': 'older', 'far/x': ''})
         ..roots['box'] = 'far/';
       final c = _container(disk);
-      await _move(c, 'a/f', 'a/f', dst: _box, type: JobType.copy);
+      await _move(c, 'a/f', 'b/f', dst: _box, type: JobType.copy);
       await _move(c, 'a/f', 'c/f', dst: _box, replaces: false);
       expect(disk.sent('operations/mkdir'), isEmpty);
     });
 
     test('a server that does not show it yet is not believed', () async {
-      for (final path in ['a/f', 'a/d']) {
-        final disk = _Disk({'a/f': 'mine', 'a/d/1': 'mine'})..stale = 'box:';
-        final job = await _move(
-          _container(disk),
-          path,
-          path,
-          dst: _box,
-          replaces: false,
-        );
-        expect(job.error, contains('under two names'));
-        expect(disk.files, {'a/f': 'mine', 'a/d/1': 'mine'});
+      for (final type in [JobType.move, JobType.copy]) {
+        for (final path in ['a/f', 'a/d']) {
+          final disk = _Disk({'a/f': 'mine', 'a/d/1': 'mine'})..stale = 'box:';
+          final job = await _move(
+            _container(disk),
+            path,
+            path,
+            dst: _box,
+            type: type,
+            replaces: false,
+          );
+          expect(job.error, contains('under two names'));
+          expect(disk.files, {'a/f': 'mine', 'a/d/1': 'mine'});
+        }
+      }
+    });
+
+    test('every kind of task looks, but not every night', () async {
+      Future<Job> run(
+        ProviderContainer c,
+        TransferMode mode, [
+        String to = 'box:a',
+      ]) async {
+        await c
+            .read(transferServiceProvider)
+            .transferAdvancedRaw(
+              srcFs: 'gd:a',
+              dstFs: to,
+              srcLabel: '',
+              dstLabel: '',
+              options: TransferOptions(mode: mode),
+            );
+        return _over(c);
+      }
+
+      for (final mode in TransferMode.values) {
+        final disk = _Disk({'a/f': 'mine'});
+        final job = await run(_container(disk), mode);
+        expect(job.error, contains('the same folder'), reason: mode.name);
+        expect(disk.files, {'a/f': 'mine'});
+        final into = await run(_container(disk), mode, 'box:a/b');
+        expect(into.error, contains('inside the folder itself'));
+      }
+      for (final (mode, times) in [
+        (TransferMode.copy, 1),
+        (TransferMode.move, 2),
+      ]) {
+        final disk = _Disk({'a/f': 'mine', 'far/a/f': 'same'})
+          ..roots['box'] = 'far/';
+        var asked = 0;
+        for (var night = 1; night <= 2; night++) {
+          disk.files.addAll({'a/f': 'mine'});
+          final before = disk.sent('operations/mkdir').length;
+          // Another run of the app each time.
+          final job = await run(_container(disk), mode);
+          expect(job.status, JobStatus.success, reason: job.error);
+          if (disk.sent('operations/mkdir').length > before) asked++;
+        }
+        expect(asked, times, reason: mode.name);
+        expect(disk.dirs, isEmpty);
       }
     });
   });
@@ -859,6 +943,11 @@ void main() {
             options: const TransferOptions(),
           );
       expect((await _over(c)).error, contains(says));
+      // The new ones went as well.
+      disk.before['core/transferred'] = disk.files.clear;
+      final gone = await _move(c, 'a/d', 'b/d', type: JobType.copy);
+      expect(gone.error, contains('neither a new nor an old file'));
+      expect(gone.error, isNot(contains('still in')));
     });
   });
 
@@ -1581,6 +1670,50 @@ void _realEngine() {
       write({'b/f': 'mine'});
       final job = await _move(c, 'a/f', 'b/f', src: disk, dst: dav);
       expect(job.status, JobStatus.success, reason: job.error);
+    }, timeout: const Timeout.factor(3));
+
+    test('nothing is sent over itself while the server is behind', () async {
+      const all = ['file', 'folder', 'copy', 'sync', 'back'];
+      write({for (final d in all) '$d/x': 'x'});
+      final dav = await webdav();
+      final ops = RcApi(c.read(engineControllerProvider).client!).operations;
+      for (final d in all) {
+        await ops.list(dav.fs, d);
+      }
+      const size = 30 << 20;
+      for (final d in all) {
+        final big = File('$root/w/$d/big')
+          ..writeAsBytesSync(List.filled(size, 65));
+        final path = d == 'file' ? 'file/big' : d;
+        final job = switch (d) {
+          'copy' => await task(
+            '${disk.fs}$d',
+            '${dav.fs}$d',
+            const TransferOptions(),
+          ),
+          'sync' => await task(
+            '${disk.fs}$d',
+            '${dav.fs}$d',
+            const TransferOptions(mode: TransferMode.sync),
+          ),
+          'back' => await task(
+            '${dav.fs}$d',
+            '${disk.fs}$d',
+            const TransferOptions(mode: TransferMode.sync),
+          ),
+          _ => await _move(
+            c,
+            path,
+            path,
+            src: disk,
+            dst: dav,
+            type: JobType.copy,
+            replaces: false,
+          ),
+        };
+        expect(big.existsSync() ? big.lengthSync() : 'gone', size, reason: d);
+        expect(job.error, contains('under two names'));
+      }
     }, timeout: const Timeout.factor(3));
 
     test('so are two names of one bucket, and an open crypt', () async {

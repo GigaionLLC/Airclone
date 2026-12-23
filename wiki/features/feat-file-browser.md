@@ -213,11 +213,16 @@ right (`Job.settles`) before it records a run.
 
 **One thing under two names.** A disk and a WebDAV server on it, or a remote and the drive it is mounted as,
 are two remotes to rclone: it would send the file over itself and then delete it as the source.
-[`same_place.dart`](../../app/lib/src/state/same_place.dart) finds out before a transfer that replaces, and
-before every move. When the names or contents suggest it, it makes an empty folder `airclone-check-…` (a tiny
+[`same_place.dart`](../../app/lib/src/state/same_place.dart) finds out before every transfer, tasks
+of all kinds included. A copy or sync needs it as much as a move: while the server shows an old listing, rclone
+takes the file for missing there and empties the one it is reading. Two folders of a copy or sync task that were
+found to be two are not asked about again for 30 days (`places_apart`, hashes only). When the names or contents suggest it, it makes an empty folder `airclone-check-…` (a tiny
 file on object storage) in one folder and looks for it in the other, then the other way round, because
 `rclone serve` and mounts show an old listing for minutes. It does not notice a chunker or union over the
 other side, nor a server whose top folder is involved while its listing is still an old one.
+
+**The engine goes away** in the middle of a move that replaces: the job names the folder or file with the old
+ones, and Retry puts them back first. After the app itself was ended nothing puts them back.
 
 **Two transfers to one name.** The second waits until the first is over, also when they reach the place under
 two remote names. Without Replace it then leaves the first one alone and ends as Failed. This is inside one

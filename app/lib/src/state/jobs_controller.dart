@@ -194,6 +194,10 @@ class JobsController extends Notifier<List<Job>> {
     update(jobId, settles: true);
   }
 
+  /// What to add when the engine goes away in the middle of job [jobId].
+  void sayWhenCut(int jobId, String what) => _whenCut[jobId] = what;
+  final _whenCut = <int, String>{};
+
   /// The closure job [jobId] was dispatched with, if it came through [enqueue].
   Future<void> Function()? runOf(int jobId) => _runs[jobId];
 
@@ -233,7 +237,10 @@ class JobsController extends Notifier<List<Job>> {
         JobStatus.failed,
         error: j.isQueued
             ? 'The engine stopped before this was started.'
-            : 'The engine stopped before this was finished.',
+            : [
+                'The engine stopped before this was finished.',
+                ?_whenCut[j.id],
+              ].join(' '),
       );
     }
   }
@@ -365,6 +372,7 @@ class JobsController extends Notifier<List<Job>> {
     final job = jobOf(id);
     if (job != null && job.isFinished) return;
     _cancels.remove(id);
+    _whenCut.remove(id);
     if (job != null) {
       _put(
         job.copyWith(

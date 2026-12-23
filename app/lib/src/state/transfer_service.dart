@@ -1,6 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../rclone/models/job.dart';
 import '../rclone/models/remote.dart';
@@ -109,7 +112,6 @@ class TransferService {
         from,
         to,
         isDir: isDir,
-        isMove: isMove,
         replaces: replaces,
       );
       if (one != null) {
@@ -139,6 +141,7 @@ class TransferService {
               );
         // Of an attempt that was cut off. Another one could go over it.
         if (attempt > 1 && !await _tidied(job.id, old)) return;
+        jobs.sayWhenCut(job.id, _cut(old));
       }
       // Where nothing is kept, a failed upload may have taken the old file along.
       final mayLose = replaces && old == null;
@@ -187,7 +190,9 @@ class TransferService {
                   : null,
             );
             if (error != null) {
-              return mayLose ? _orAllGone(client, job.id, to, said!) : said;
+              return mayLose
+                  ? _orAllGone(client, job.id, from, to, said!)
+                  : said;
             }
             // Of a move, others are left as well when nothing is replaced.
             return isMove && !replaces
@@ -240,7 +245,7 @@ class TransferService {
                   job.id,
                   sending,
                   () => isDir
-                      ? _orAllGone(client, job.id, to, '')
+                      ? _orAllGone(client, job.id, from, to, '')
                       : _orGone(client, job.id, from, to, ''),
                 ),
         );
@@ -248,6 +253,10 @@ class TransferService {
       await sending;
     }, many: true);
   }
+
+  static String _cut(_Replacing old) =>
+      'If an old file is missing in the destination, it is in "${old.aside}". '
+      'Retry puts it back first.';
 
   /// Puts back what an earlier attempt that was cut off has set aside. Ends job
   /// [jobId] and returns false when that does not work.
@@ -271,33 +280,68 @@ class TransferService {
   /// Why [from] cannot go to [to]: they are one thing under two names, or the
   /// target is in the folder itself. Null when it can.
   ///
-  /// A move is asked about even when there seems to be nothing to replace.
+  /// This is asked even when there seems to be nothing to replace, and of a copy
+  /// too: a server may not show yet what is there, and the engine then empties the
+  /// very file it is reading.
   Future<String?> _isItself(
     RcloneClient client,
     Place from,
     Place to, {
     required bool isDir,
-    required bool isMove,
     required bool replaces,
+    bool filtered = false,
   }) async {
     final places = _places(client);
-    if (replaces || isMove) {
-      if (isDir
-          ? await places.isOneFolder(from, to, trusts: !isMove)
-          : await places.isOneFile(
-              from,
-              to,
-              compare: replaces,
-              trusts: !isMove,
-            )) {
-        return 'The source and the destination are the same '
-            '${isDir ? 'folder' : 'file'} under two names. Nothing was changed.';
-      }
+    if (isDir
+        ? await places.isOneFolder(from, to, trusts: false)
+        : await places.isOneFile(from, to, compare: replaces, trusts: false)) {
+      return 'The source and the destination are the same '
+          '${isDir ? 'folder' : 'file'} under two names. Nothing was changed.';
     }
-    return isDir && await places.isInside(to, from)
+    return isDir && !filtered && await places.isInside(to, from)
         ? 'The destination is inside the folder itself, under another name. '
               'Nothing was changed.'
         : null;
+  }
+
+  static const _apartKey = 'places_apart';
+  static const _apartFor = Duration(days: 30);
+
+  /// The pairs of folders that were found to be two, and when. A copy that runs
+  /// every night would make and remove a folder on both sides each time.
+  Future<Map<String, dynamic>> _apart(SharedPreferences p) async {
+    final known = jsonDecode(p.getString(_apartKey) ?? '{}');
+    final since = DateTime.now().subtract(_apartFor).millisecondsSinceEpoch;
+    return {
+      if (known is Map)
+        for (final MapEntry(:key, :value) in known.entries)
+          if (value is int && value > since) '$key': value,
+    };
+  }
+
+  /// A fs can hold a password, so only a hash is written down.
+  static String _pair(Place a, Place b) => sha256
+      .convert(utf8.encode(jsonEncode([a.fs, a.path, b.fs, b.path])))
+      .toString();
+
+  Future<bool> _areApart(Place a, Place b) async {
+    try {
+      final known = await _apart(await SharedPreferences.getInstance());
+      return known.containsKey(_pair(a, b));
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _setApart(Place a, Place b) async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final known = {...await _apart(p), _pair(a, b): now};
+      await p.setString(_apartKey, jsonEncode(known));
+    } catch (_) {
+      // Asked again next time.
+    }
   }
 
   /// The transfers at work or waiting for another one, in the order in which
@@ -461,11 +505,13 @@ class TransferService {
   Future<String> _orAllGone(
     RcloneClient client,
     int jobId,
+    Place from,
     Place to,
     String error,
   ) async {
     final api = RcApi(client);
     final gone = <String>[];
+    var kept = true;
     try {
       final sent = await api.core.transferred(group: _groupOf(jobId));
       final failed = {
@@ -475,19 +521,28 @@ class TransferService {
               if (why.isNotEmpty) name,
       };
       for (final name in failed) {
-        final path = to.path.isEmpty ? name : '${to.path}/$name';
-        if (await api.operations.stat(to.fs, path) == null) gone.add(name);
+        final path = _in(to, name).path;
+        if (await api.operations.stat(to.fs, path) != null) continue;
+        gone.add(name);
+        final mine = _in(from, name).path;
+        kept = kept && await api.operations.stat(from.fs, mine) != null;
       }
     } catch (_) {
-      // Says what is known.
+      kept = false; // Says what is known.
     }
     if (gone.isEmpty) return error;
     return [
       if (error.isNotEmpty) error,
       'The destination now has neither a new nor an old file of this name: '
-          '${_some(gone)}. The new ones are still in ${_job(jobId)?.source}.',
+          '${_some(gone)}.',
+      if (kept) 'The new ones are still in ${_job(jobId)?.source}.',
     ].join(' ');
   }
+
+  static Place _in(Place folder, String name) => (
+    fs: folder.fs,
+    path: folder.path.isEmpty ? name : '${folder.path}/$name',
+  );
 
   static String _some(List<String> names) {
     final more = names.length > 3 ? ' and ${names.length - 3} more' : '';
@@ -948,24 +1003,25 @@ class TransferService {
         ]);
         if (!await _turnComes(client, write)) return;
       }
-      if (moves) {
-        final one = await _places(client).isOneFolder(from, to, trusts: false)
-            ? 'The source and the destination are the same folder under two '
-                  'names. Nothing was changed.'
-            : filterBlock(options) == null
-            ? await _isItself(
-                client,
-                from,
-                to,
-                isDir: true,
-                isMove: false,
-                replaces: false,
-              )
-            : null;
+      if (!options.dryRun && (moves || !await _areApart(from, to))) {
+        final one = await _isItself(
+          client,
+          from,
+          to,
+          isDir: true,
+          replaces: false,
+          // It may leave out the one that is inside the other.
+          filtered: filterBlock(options) != null,
+        );
         if (one != null) {
           jobs.markDone(job.id, JobStatus.failed, error: one);
           return;
         }
+        if (!moves && await _places(client).wereApart(from, to)) {
+          await _setApart(from, to);
+        }
+      }
+      if (moves) {
         if (replaces &&
             !options.keepReplaced &&
             await _movesByItself(client, _whole(srcFs), _whole(dstFs)) &&
@@ -978,6 +1034,7 @@ class TransferService {
             aside,
           );
           if (attempt > 1 && !await _tidied(job.id, old)) return;
+          jobs.sayWhenCut(job.id, _cut(old));
           params = {
             ...params,
             '_config': {...?params['_config'] as Map?, ...old.config},
@@ -1013,7 +1070,7 @@ class TransferService {
                   client,
                   job.id,
                   sending,
-                  () => _orAllGone(client, job.id, to, ''),
+                  () => _orAllGone(client, job.id, from, to, ''),
                 ),
         );
       }
@@ -1055,7 +1112,7 @@ class TransferService {
             'still there with ".replaced" in its name.';
       }
       return old == null && !leavesExisting(options) && !options.immutable
-          ? _orAllGone(client, jobId, to, error)
+          ? _orAllGone(client, jobId, from, to, error)
           : error;
     }
     final filter = filterBlock(options);

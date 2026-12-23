@@ -118,6 +118,11 @@ class SamePlace {
     }).one;
   }
 
+  /// Whether asking has shown that [a] and [b] are two. False when they were not
+  /// asked about, or it could not be found out.
+  Future<bool> wereApart(Place a, Place b) async =>
+      await _found[(a, b)]?.one == false;
+
   static String? _ownName(Place p) => placeOf(p.fs, p.path).skip(1).lastOrNull;
 
   /// Whether [target], which may not be there yet, is somewhere in [folder].
@@ -161,8 +166,9 @@ class SamePlace {
   Future<bool> _share(Place a, Place b) async {
     try {
       final one = await _ops.listOrNull(b.fs, b.path, opt: Remote.namesOpt);
+      if (one == null || one.isEmpty) return false;
       final other = await _ops.listOrNull(a.fs, a.path, opt: Remote.namesOpt);
-      if (one == null || other == null) return false;
+      if (other == null) return false;
       final there = {for (final f in one) f.name: f};
       return other.any((f) {
         final twin = there[f.name];
