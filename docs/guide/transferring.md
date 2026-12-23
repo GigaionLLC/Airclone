@@ -233,7 +233,8 @@ you, so later runs are ordinary two-way syncs.
 When you paste, drop or `Copy to…` something whose name already exists in the
 destination folder, Airclone stops and asks. The dialog is headed
 `N of M already exist in the destination` (`It already exists in the destination` for a
-single one) and lists the colliding names. `Keep both` has the focus, so Enter loses
+single one) and lists the colliding names. Windows Style also says whether it is a copy or a move, and
+where to. `Keep both` has the focus, so Enter loses
 nothing. Your choices:
 
 | Button | Result |

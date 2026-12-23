@@ -12,6 +12,8 @@ import 'theme/tokens.dart';
 /// or get another name, so with nothing else there is no Replace. Returns the
 /// chosen [ConflictChoice] (or [ConflictChoice.cancel] if dismissed).
 ///
+/// [doing] says what is being done and where, such as "Copying to work:Photos".
+///
 /// "Keep both" has the focus: of the answers that do something, it is the one
 /// that loses nothing.
 Future<ConflictChoice> showCopyConflictDialog(
@@ -20,6 +22,7 @@ Future<ConflictChoice> showCopyConflictDialog(
   required int total,
   Set<String> folders = const {},
   Set<String> unlike = const {},
+  String? doing,
 }) async {
   final c = AircloneTheme.of(context);
   final button = dialogButtonStyle(context);
@@ -43,6 +46,10 @@ Future<ConflictChoice> showCopyConflictDialog(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (doing != null) ...[
+              Text(doing, style: TextStyle(color: c.text, fontSize: 13)),
+              const SizedBox(height: Space.x2),
+            ],
             Text(
               n == 1
                   ? 'This has the same name as something in the folder it '

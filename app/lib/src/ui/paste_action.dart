@@ -8,6 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../rclone/models/job.dart';
 import '../rclone/models/remote.dart';
+import '../state/app_layout.dart';
+import '../state/arranged_layout.dart';
 import '../state/browser_controller.dart';
 import '../state/clipboard_controller.dart';
 import '../state/engine_controller.dart';
@@ -17,6 +19,7 @@ import '../state/name_conflict.dart';
 import '../state/transfer_service.dart';
 import 'commands/window_scope.dart';
 import 'copy_conflict_dialog.dart';
+import 'layout_kit/address.dart' show addressOf;
 import 'pane_drag.dart' show joinPath;
 
 /// Completes when the transfer that is being prepared (its question included)
@@ -152,6 +155,10 @@ Future<bool> transferSourcesInto(
     (knownNames ?? const []).forEach(dest.take);
     final svc = w.ref.read(transferServiceProvider);
     final move = type == JobType.move;
+    // Two folders side by side can have one name.
+    final doing = w.ref.read(arrangedLayoutProvider) == AppLayout.airclone
+        ? null
+        : '${move ? 'Moving' : 'Copying'} to ${addressOf(destRemote, destPath)}';
     var ran = false;
     final sent = <String>{};
     var steps = 0;
@@ -180,6 +187,7 @@ Future<bool> transferSourcesInto(
         w.context,
         names,
         keepBoth: sameFolder,
+        doing: doing,
         kindsOf: (names) => _kindsOf(w, s, names),
       );
       if (!w.context.mounted) return ran;
@@ -423,6 +431,7 @@ class _Destination {
     BuildContext context,
     List<String> names, {
     bool keepBoth = false,
+    String? doing,
     required Future<Map<String, bool>> Function(List<String> names) kindsOf,
   }) async {
     var collisions = collidingNames(names, taken);
@@ -465,6 +474,7 @@ class _Destination {
         total: names.length,
         folders: there,
         unlike: unlike,
+        doing: doing,
       );
       if (!context.mounted) return const [];
     }
