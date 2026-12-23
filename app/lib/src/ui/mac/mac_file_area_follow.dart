@@ -51,7 +51,11 @@ extension _Following on _MacFileAreaState {
       _afterFrame(() => unawaited(_ctrl.catchUp()));
     }
     _readRows(now);
-    if (sameFolder && _at.containsKey(focused)) _focus = _anchor = focused;
+    // What was found is another list, and starts at its top.
+    if (to.$4 == MacView.results) _wasOn = null;
+    if (to.$4 != MacView.results && sameFolder && _at.containsKey(focused)) {
+      _focus = _anchor = focused;
+    }
     _landed();
     if (sameFolder) {
       final first = _rows.indexWhere((r) => _isSelected(now, r));

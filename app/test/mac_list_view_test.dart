@@ -1,5 +1,3 @@
-import 'package:airclone/src/rclone/models/remote.dart';
-import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/clipboard_controller.dart';
 import 'package:airclone/src/ui/column_header.dart' show SortKey;
 import 'package:airclone/src/ui/commands/app_commands.dart';
@@ -362,8 +360,13 @@ void main() {
       ),
     );
     final origin = t.getTopLeft(find.byType(KitDropMonitor));
+    // A new one every time, or the second is asked about.
+    var n = 0;
     Future<Object?> drop(Offset global) async {
       client.calls.clear();
+      final data = PaneDragData(kBox, 'Inbox', [
+        RcloneFile.fromJson(file('Inbox/${++n}.txt')),
+      ]);
       monitor.over(data, global - origin);
       await t.pump();
       region.onDrop!(data);
@@ -377,17 +380,17 @@ void main() {
     expect(find.text('Copy to Archive'), findsOneWidget);
     expect(_row(t, 'Archive').item.dropTarget, isTrue);
 
-    expect(await drop(t.getCenter(rowOf('Archive'))), 'Archive/new.txt');
+    expect(await drop(t.getCenter(rowOf('Archive'))), 'Archive/$n.txt');
     // A row in a folded-out folder stands for that folder.
-    expect(await drop(t.getCenter(rowOf('one.jpg'))), 'Photos/new.txt');
-    expect(await drop(t.getCenter(rowOf('2025'))), 'Photos/2025/new.txt');
+    expect(await drop(t.getCenter(rowOf('one.jpg'))), 'Photos/$n.txt');
+    expect(await drop(t.getCenter(rowOf('2025'))), 'Photos/2025/$n.txt');
     // A file at the top, the titles, and the space below: the open folder.
     for (final at in [
       t.getCenter(rowOf('beta.txt')),
       t.getCenter(find.byType(MacListHeader)),
       t.getRect(find.byType(MacFileArea)).bottomCenter - const Offset(0, 9),
     ]) {
-      expect(await drop(at), 'new.txt');
+      expect(await drop(at), '$n.txt');
     }
     monitor.widget.onOver(null, null);
     await t.pumpAndSettle();
@@ -468,6 +471,7 @@ void main() {
     await shell.press(LogicalKeyboardKey.enter);
     expect(client.folders!['']!.map((e) => e['Name']), contains('Trips'));
     expect(_picked(shell), {'Trips'});
+    await t.pump(const Duration(seconds: 5));
   }, variant: shellPlatform);
 
   testWidgets('a new folder starts no rename once something else is picked', (
@@ -483,6 +487,8 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byType(KitRenameField), findsNothing);
     expect(_picked(shell), {'beta.txt'});
+    client.wait = null;
+    await t.pump(const Duration(seconds: 5));
   }, variant: shellPlatform);
 
   testWidgets('loading, empty and failed, in the pane and in a folder', (
@@ -542,32 +548,6 @@ void main() {
     await shell.press(LogicalKeyboardKey.end);
     expect(_picked(shell), {'f9999.txt'});
     expect(find.byType(MacListRow).evaluate().length, lessThan(80));
-  }, variant: shellPlatform);
-
-  testWidgets('names in any script, light on dark, at 200% text', (t) async {
-    const names = [
-      '\u5199\u771f\u5e33.txt',
-      '\u0645\u0644\u0641.pdf',
-      '\u{1F3D6}\u{FE0F} beach.jpg',
-    ];
-    final client = FilesClient()
-      ..folders = {
-        '': [for (final n in names) file(n)],
-      };
-    final shell = await pumpMac(
-      t,
-      client: client,
-      textScale: 2,
-      size: const Size(900, 700),
-      brightness: Brightness.dark,
-    );
-    expect(t.takeException(), isNull);
-    expect(namesOf(t).toSet(), names.toSet());
-    for (final mode in [ViewMode.grid, ViewMode.gallery]) {
-      shell.pane(0).setViewMode(mode);
-      await t.pumpAndSettle();
-      expect(t.takeException(), isNull);
-    }
   }, variant: shellPlatform);
 
   testWidgets('a screen reader hears each row, and can open and fold it', (

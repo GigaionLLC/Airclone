@@ -64,6 +64,14 @@ class FilesClient extends ShellClient {
     final p = params ?? const <String, dynamic>{};
     switch (method) {
       case 'operations/list':
+        // Asked as a remote of its own, before a folder is renamed.
+        final below = '${p['fs']}'.split(':').last;
+        if (below.isNotEmpty &&
+            below != '/p/' &&
+            !folders!.containsKey(below.replaceAll(RegExp(r'/$'), ''))) {
+          calls.add((method, p));
+          throw RcloneException(method, 'directory not found');
+        }
         if (failList[p['remote']] case final why?) {
           calls.add((method, p));
           throw RcloneException(method, why);
@@ -90,7 +98,8 @@ class FilesClient extends ShellClient {
         );
       case 'sync/move':
         // A folder is renamed with this, its two ends written as remotes.
-        String path(Object? fs) => '$fs'.split(':').last;
+        String path(Object? fs) =>
+            '$fs'.split(':').last.replaceAll(RegExp(r'/$'), '');
         _renamed(path(p['srcFs']), path(p['dstFs']));
     }
     return super.rpc(method, params);
@@ -135,11 +144,21 @@ Future<void> clickFile(
   for (final k in held) {
     await t.sendKeyDownEvent(k);
   }
-  await t.tapAt(
-    t.getCenter(find.descendant(of: rowOf(name), matching: find.text(name))),
-    buttons: right ? kSecondaryButton : kPrimaryButton,
-    kind: PointerDeviceKind.mouse,
+  // Its text can be wider than the letters in it.
+  final text = t.getRect(
+    find.descendant(of: rowOf(name), matching: find.text(name)),
   );
+  final at = text.centerLeft + const Offset(4, 0);
+  final mouse = await t.createGesture(
+    kind: PointerDeviceKind.mouse,
+    buttons: right ? kSecondaryButton : kPrimaryButton,
+  );
+  // A test sends every event at the same moment otherwise.
+  final now = Duration(
+    microseconds: t.binding.clock.now().microsecondsSinceEpoch,
+  );
+  await mouse.down(at, timeStamp: now);
+  await mouse.up(timeStamp: now);
   for (final k in held) {
     await t.sendKeyUpEvent(k);
   }
