@@ -15,9 +15,8 @@ import 'tv_player_keys.dart' show tvPlayerEnabled;
 /// it can open and shows the answer as copyable text.
 ///
 /// The output is the raw material for `dev/media-support-matrix.md` (player
-/// format plan, spike A0.1). It is behind Advanced mode because it is a
-/// maintainer's tool: a user who is asked for it in an issue can switch that on,
-/// and nobody else needs a wall of codec names in Settings.
+/// format plan, spike A0.1). It is a maintainer's tool, for a user
+/// who is asked for it in an issue, so it is the last button of Settings.
 ///
 /// Never shown on the web build — the browser's `<video>` element is the
 /// decoder there and has no libmpv to ask.

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'build_flavor.dart';
+import 'host_platform.dart';
 
 /// The single enterprise kill-switch for the Serve feature. Defaults to enabled;
 /// an MDM / managed-config / policy source can later override this provider to
@@ -14,4 +15,10 @@ import 'build_flavor.dart';
 /// Gating it at this one provider means every existing entry point already
 /// honours it, and a MAS build hides the UI rather than failing at runtime.
 /// See state/build_flavor.dart and dev/plans/apple-appstore-plan.md Gate C1.
-final serveEnabledProvider = Provider<bool>((ref) => !kMacAppStoreBuild);
+/// Android and iOS neither: see [servePossibleFor].
+final serveEnabledProvider = Provider<bool>(
+  (ref) => servePossibleFor(
+    macAppStore: kMacAppStoreBuild,
+    mobile: HostPlatform.isMobile,
+  ),
+);

@@ -119,13 +119,17 @@ class SettingsContent extends ConsumerWidget {
     final advanced = ref.watch(advancedModeProvider);
     final desktop =
         HostPlatform.isWindows || HostPlatform.isMacOS || HostPlatform.isLinux;
+    // Only an engine that Airclone starts itself takes them: not the one inside
+    // the app (iOS, the Mac App Store), nor the host's, seen from a browser.
+    final engineFlags =
+        advanced && !HostPlatform.isWeb && subprocessAllowedHere;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _Header(showClose: !embedded),
         const SizedBox(height: Space.x4),
-        // Advanced mode pinned at the top so it's easy to find/toggle.
+        // Deprecated and hidden: Advanced mode is always on.
         if (ref.watch(advancedModeSwitchProvider)) ...[
           _ModeSection(),
           const SizedBox(height: Space.x5),
@@ -187,7 +191,7 @@ class SettingsContent extends ConsumerWidget {
           const _GroupHeader('Remote access'),
           const WebUiSection(),
         ],
-        if (desktop || advanced) ...[
+        if (desktop || engineFlags) ...[
           const SizedBox(height: Space.x5),
           const _GroupHeader('Engine'),
           if (desktop) ...[
@@ -197,7 +201,7 @@ class SettingsContent extends ConsumerWidget {
             const SizedBox(height: Space.x4),
             _EngineVersionSection(),
           ],
-          if (advanced) ...[
+          if (engineFlags) ...[
             if (desktop) const SizedBox(height: Space.x4),
             _EngineFlagsSection(),
           ],
@@ -212,8 +216,8 @@ class SettingsContent extends ConsumerWidget {
         const _GroupHeader('Security'),
         _RememberPasswordSection(),
         _BiometricUnlockSection(),
-        // Advanced-gated because it is opt-IN: the default is that nothing is
-        // remembered, and someone who wants a trail can go and ask for one.
+        // Opt-IN: the default is that nothing is remembered, and someone who
+        // wants a trail can go and ask for one.
         if (advanced) ...[const SizedBox(height: Space.x4), _RecentsSection()],
         // Config: visible on every platform (mobile is read-only — the path
         // picker/switch is desktop-only, but everyone sees where their remotes
@@ -236,8 +240,7 @@ class SettingsContent extends ConsumerWidget {
           // nothing, reasonably concludes Airclone is broken. The limit is the
           // PACKAGE's, and this says so where they are already looking.
           //
-          // Not gated on Advanced mode, unlike the Mount button, because this
-          // group never was: an AppImage user sees Mounts here in either mode.
+          // Also in the simple mode, unlike the Mount button.
           const SizedBox(height: Space.x5),
           const _GroupHeader('Mounts'),
           const _FlatpakMountNotice(),
@@ -348,7 +351,8 @@ class _GroupHeader extends StatelessWidget {
   }
 }
 
-/// Easy vs advanced mode toggle — pinned at the top of Settings as a prominent
+/// Deprecated and hidden, see [advancedModeSwitchProvider]: the easy vs
+/// advanced mode toggle, pinned at the top of Settings as a prominent
 /// card so power-user features (Sync, filters, dry-run, saved + scheduled
 /// tasks) are easy to discover and switch on.
 class _ModeSection extends ConsumerWidget {
@@ -2746,9 +2750,8 @@ class _DiagnosticsSectionState extends ConsumerState<_DiagnosticsSection> {
               ),
             ),
             // A maintainer's tool (player format plan, A0.1): what this
-            // build's libmpv can open, for dev/media-support-matrix.md. Behind
-            // Advanced mode so Settings stays readable, and absent on the web
-            // build, where the browser is the decoder and there is no libmpv.
+            // build's libmpv can open, for dev/media-support-matrix.md. Not in
+            // the simple mode, and absent on the web build, where the browser is the decoder and there is no libmpv.
             if (ref.watch(advancedModeProvider) && !HostPlatform.isWeb)
               OutlinedButton.icon(
                 onPressed: () => showMediaCapabilitiesDialog(context),
@@ -3104,7 +3107,7 @@ class _InstallUpdateButton extends ConsumerWidget {
 /// Settings → Mounts in a Flatpak: why the group has no controls.
 ///
 /// Deliberately the same message as the toolbar's dialog, reached from the one
-/// place a user looks without needing Advanced mode to find the button first.
+/// place a user looks without finding the button first.
 class _FlatpakMountNotice extends StatelessWidget {
   const _FlatpakMountNotice();
 

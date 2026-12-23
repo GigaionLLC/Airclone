@@ -235,8 +235,7 @@ String blockedMessage(
     }
   }
   // In a Flatpak, "use Mount as a drive in the toolbar" sends people to a button
-  // that is hidden without Advanced mode and cannot mount inside the sandbox
-  // even when it is shown. Answer the question they are actually asking.
+  // that cannot mount inside the sandbox. Answer the question they are actually asking.
   // Only a Flatpak WITHOUT host access gets the permission hint. Once the user
   // has granted it, "Mount as a drive" simply works, and telling them they still
   // need a permission would send them looking for a problem they have solved.
