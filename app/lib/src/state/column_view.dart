@@ -18,7 +18,8 @@ import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter/foundation.dart';
 
 import '../rclone/models/remote.dart';
-import '../ui/column_header.dart' show SortKey, compareRcloneFiles;
+import '../ui/column_header.dart' show SortKey;
+import 'file_order.dart';
 import '../ui/pane_drag.dart' show joinPath;
 import 'browser_controller.dart' show kListingStopped;
 import 'column_lister.dart';
@@ -225,9 +226,12 @@ class ColumnState {
   );
 }
 
+/// Puts the files of a folder in order. It leaves the list it is given alone.
+typedef FileSorter = List<RcloneFile> Function(List<RcloneFile> files);
+
 /// The folders-first name order every other view starts with.
-int _byName(RcloneFile a, RcloneFile b) =>
-    compareRcloneFiles(a, b, SortKey.name, true);
+List<RcloneFile> _byName(List<RcloneFile> files) =>
+    fileOrder(files, key: SortKey.name, ascending: true);
 
 /// The column view of one tab, on one remote.
 class ColumnView implements ListingKeeper {
@@ -239,10 +243,10 @@ class ColumnView implements ListingKeeper {
     String first = '',
     Iterable<ColumnListing> known = const [],
     this.onChanged,
-    int Function(RcloneFile a, RcloneFile b)? compare,
+    FileSorter? order,
     bool Function(String folder, RcloneFile file)? shows,
     this._inFront = true,
-  }) : _compare = compare ?? _byName,
+  }) : _order = order ?? _byName,
        _shows = shows ?? _showAll,
        _state = ColumnState(
          first: first,
@@ -258,7 +262,7 @@ class ColumnView implements ListingKeeper {
   /// Called after every change of [state].
   final void Function(ColumnState state)? onChanged;
 
-  int Function(RcloneFile a, RcloneFile b) _compare;
+  FileSorter _order;
   bool Function(String folder, RcloneFile file) _shows;
   bool _inFront;
 
@@ -678,7 +682,7 @@ class ColumnView implements ListingKeeper {
   void _landed(String folder, List<RcloneFile> files, int hidden) {
     _tickets.remove(folder);
     final again = _again.remove(folder);
-    final sorted = [...files]..sort(_compare);
+    final sorted = _order(files);
     final before = _state.listings[folder];
     final now = ColumnListing(
       folder: folder,
@@ -867,10 +871,10 @@ class ColumnView implements ListingKeeper {
     final siblings = listings[parent];
     final files = siblings?.files;
     if (siblings != null && files != null && parentOf(to) == parent) {
-      final next = [
+      final next = _order([
         for (final f in files)
           joinPath(parent, f.name) == from ? _called(f, leafOf(to), to) : f,
-      ]..sort(_compare);
+      ]);
       listings[parent] = siblings._with(
         files: next,
         rows: _rowsOf(parent, next),
@@ -953,10 +957,10 @@ class ColumnView implements ListingKeeper {
 
   // ── how it looks ───────────────────────────────────────────────────────────
 
-  /// Sort every column by [compare].
-  void setOrder(int Function(RcloneFile a, RcloneFile b) compare) {
-    _compare = compare;
-    _rebuild((l) => [...l.files!]..sort(compare));
+  /// Sort every column with [order].
+  void setOrder(FileSorter order) {
+    _order = order;
+    _rebuild((l) => order(l.files!));
   }
 
   /// Show only the files [shows] accepts, which is asked per folder: a filter

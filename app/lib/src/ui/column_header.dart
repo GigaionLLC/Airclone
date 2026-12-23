@@ -6,7 +6,14 @@ import 'package:airclone_rc/airclone_rc.dart';
 import 'theme/tokens.dart';
 
 /// Which column the file list is currently sorted by.
-enum SortKey { name, size, modified }
+enum SortKey {
+  name,
+  size,
+  modified,
+
+  /// By kind of file. Only where the layout says so; see `LayoutSpec.sortsByType`.
+  type,
+}
 
 /// Comparator for [RcloneFile] entries used to drive sortable columns.
 ///
@@ -32,7 +39,8 @@ int compareRcloneFiles(
 
   int primary;
   switch (key) {
-    case SortKey.name:
+    // The views that offer the type put the files in order themselves.
+    case SortKey.name || SortKey.type:
       primary = a.name.toLowerCase().compareTo(b.name.toLowerCase());
     case SortKey.size:
       primary = a.size.compareTo(b.size);

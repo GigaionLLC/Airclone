@@ -33,6 +33,7 @@ final macSpec = LayoutSpec(
   titleBar: macTitleBar,
   isSolid: true,
   newestFirst: true,
+  sortsByType: true,
   renamesInPlace: macRenamesInPlace,
   newFolder: macNewFolder,
   showInfo: showMacInfo,
@@ -48,4 +49,5 @@ final macSpec = LayoutSpec(
 final macTitleBar = TitleBarLook(
   height: (context) => scaledHeight(context, 52),
   color: (context) => MacStyle.of(context).toolbar,
+  holdsTabs: false,
 );

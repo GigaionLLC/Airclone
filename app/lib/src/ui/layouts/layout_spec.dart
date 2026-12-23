@@ -36,9 +36,16 @@ enum LayoutPart {
 /// How a layout draws the title bar of a Windows window while that is ours to
 /// draw (`state/title_bar.dart`). It must match the row that stands in it.
 class TitleBarLook {
-  const TitleBarLook({required this.height, required this.color});
+  const TitleBarLook({
+    required this.height,
+    required this.color,
+    this.holdsTabs = true,
+  });
   final double Function(BuildContext context) height;
   final Color Function(BuildContext context) color;
+
+  /// It is the row of the tabs that stands in it, and not the toolbar.
+  final bool holdsTabs;
 }
 
 /// Something done when the window is arranged for a layout, or for another one
@@ -61,6 +68,7 @@ class LayoutSpec {
     this.isSolid = false,
     this.explorerViews = false,
     this.newestFirst = false,
+    this.sortsByType = false,
     this.renamesInPlace,
     this.newFolder,
     this.showInfo,
@@ -106,6 +114,9 @@ class LayoutSpec {
 
   /// Sorting by date or size starts with the newest or largest.
   final bool newestFirst;
+
+  /// Its views can show files in the order `SortKey.type`.
+  final bool sortsByType;
 
   /// Whether its file area edits the name of the selected entry where it is,
   /// when asked with `askExplorerFiles`. Null: never.

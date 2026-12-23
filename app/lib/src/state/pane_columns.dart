@@ -88,7 +88,7 @@ extension PaneColumns on BrowserController {
       first: ses.state.path,
       known: known,
       inFront: identical(ses, (ses.pane ?? this)._s),
-      compare: _orderOf(ses),
+      order: _orderOf(ses),
       onChanged: (now) => _columnsChanged(ses, now),
     );
     ses.askedAt = ref.read(_changesProvider);
@@ -108,9 +108,12 @@ extension PaneColumns on BrowserController {
   }
 
   /// The order a tab is sorted in, whichever that is when it is asked.
-  static int Function(RcloneFile a, RcloneFile b) _orderOf(_Session ses) =>
-      (a, b) =>
-          compareRcloneFiles(a, b, ses.state.sortKey, ses.state.ascending);
+  static FileSorter _orderOf(_Session ses) =>
+      (files) => fileOrder(
+        files,
+        key: ses.state.sortKey,
+        ascending: ses.state.ascending,
+      );
 
   /// The one place where the pane learns what its columns are.
   void _columnsChanged(_Session ses, ColumnState now) {

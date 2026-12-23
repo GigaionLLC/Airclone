@@ -16,6 +16,7 @@ import 'column_view.dart';
 import 'console/console_controller.dart';
 import 'engine_controller.dart';
 import 'entry_selection.dart';
+import 'file_order.dart';
 import 'folder_preview.dart';
 import 'jobs_controller.dart';
 import 'listing_error.dart';
@@ -1273,9 +1274,22 @@ class BrowserController extends Notifier<BrowserState> {
   }
 
   /// Make [paths] the selection of the tree, less those that are not on screen.
-  /// The keyboard goes to [cursor], or stays.
+  /// The keyboard goes to [cursor], or stays. Columns select in one folder only:
+  /// that of the first one.
   void setTreeSelection(Set<String> paths, {String? cursor}) {
     if (!state.viewMode.byPath || state.search.inSubfolders) return;
+    if (_s.columns case final view?) {
+      if (paths.isEmpty) return view.deselect();
+      final folder = parentOf(cursor ?? paths.first);
+      return view.selectIn(
+        folder,
+        EntrySelection(
+          selected: paths.where((p) => parentOf(p) == folder),
+          anchor: cursor ?? paths.first,
+          focus: cursor ?? paths.first,
+        ),
+      );
+    }
     final tree = state.tree.copyWith(selected: paths, cursor: cursor);
     _set(_selectVisible(state.copyWith(tree: tree)));
   }
@@ -1409,7 +1423,14 @@ class BrowserController extends Notifier<BrowserState> {
         to,
       );
       if (mode != s.viewMode) _putMode(ses, mode);
-      if (view == null) continue;
+      if (view == null) {
+        // Not every layout has this order, or tiles that large.
+        if (s.sortKey == SortKey.type) {
+          ses.state = _sorted(ses.state, SortKey.name, true);
+        }
+        ses.state = ses.state.copyWith(gridSize: s.gridSize.clamp(80, 180));
+        continue;
+      }
       final key = _sortKeyFrom(view.sortKey);
       ses.state = ses.state.copyWith(gridSize: view.gridSize);
       if (key != s.sortKey || view.ascending != s.ascending) {
@@ -1428,8 +1449,10 @@ class BrowserController extends Notifier<BrowserState> {
   );
 
   /// Set the grid tile target width (density), clamped to a sane range.
-  void setGridSize(double px) {
-    _set(state.copyWith(gridSize: px.clamp(80, 180).toDouble()));
+  ///
+  /// [most] is for a layout whose tiles can be larger.
+  void setGridSize(double px, {double most = 180}) {
+    _set(state.copyWith(gridSize: px.clamp(80, most).toDouble()));
     _rememberView();
   }
 

@@ -515,7 +515,7 @@ extension _Drawing on _ExplorerFileAreaState {
       sorted: byType != null
           ? ExplorerColumn.type
           : switch (s.sortKey) {
-              SortKey.name => ExplorerColumn.name,
+              SortKey.name || SortKey.type => ExplorerColumn.name,
               SortKey.modified => ExplorerColumn.modified,
               SortKey.size => ExplorerColumn.size,
             },

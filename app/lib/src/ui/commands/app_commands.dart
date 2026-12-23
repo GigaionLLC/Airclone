@@ -683,13 +683,14 @@ abstract final class AppCommands {
 
   // -- Sort and view ----------------------------------------------------------
 
-  /// Without a [key], by type, which only the Explorer layout can do.
+  /// Without a [key], by type, which not every layout can do.
   static AppCommand _sortBy(SortKey? key, String id, String label) =>
       AppCommand(
         id: id,
         label: (_) => label,
         mark: CommandMark.radio,
-        applies: (s) => key != null || s.spec.explorerViews,
+        applies: (s) =>
+            key != null || s.spec.explorerViews || s.spec.sortsByType,
         isOn: (s) => _sortedBy(s) == key,
         run: (s) {
           if (_sortedBy(s) == key) return;
@@ -702,9 +703,9 @@ abstract final class AppCommands {
             return;
           }
           s.controller.setSort(
-            key!,
+            key ?? SortKey.type,
             ascending: s.spec.newestFirst
-                ? key == SortKey.name
+                ? key == SortKey.name || key == null
                 : s.state.ascending,
           );
         },

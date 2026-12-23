@@ -188,6 +188,7 @@ extension _Drawing on _MacFileAreaState {
               SortKey.name => MacListColumn.name,
               SortKey.modified => MacListColumn.modified,
               SortKey.size => MacListColumn.size,
+              SortKey.type => MacListColumn.kind,
             },
       ascending: results ? _resultsUp : s.ascending,
       onSort: results
@@ -202,8 +203,8 @@ extension _Drawing on _MacFileAreaState {
               MacListColumn.name => () => _sortBy(SortKey.name),
               MacListColumn.modified => () => _sortBy(SortKey.modified),
               MacListColumn.size => () => _sortBy(SortKey.size),
-              // The panes have no such order.
-              MacListColumn.kind || MacListColumn.where => null,
+              MacListColumn.kind => () => _sortBy(SortKey.type),
+              MacListColumn.where => null,
             },
       widest: _widest,
     );
@@ -214,7 +215,9 @@ extension _Drawing on _MacFileAreaState {
     final s = _state;
     _ctrl.setSort(
       key,
-      ascending: key == s.sortKey ? !s.ascending : key == SortKey.name,
+      ascending: key == s.sortKey
+          ? !s.ascending
+          : key == SortKey.name || key == SortKey.type,
     );
   }
 

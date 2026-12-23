@@ -8,9 +8,8 @@ import 'package:flutter/widgets.dart';
 
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
-import '../../state/explorer_view.dart' show explorerOrder;
+import '../../state/file_order.dart';
 import '../../state/name_order.dart';
-import '../column_header.dart' show SortKey;
 import 'mac_item.dart';
 
 /// The views that `MacFileArea` lays out itself.
@@ -32,19 +31,6 @@ enum MacView {
         };
 
   bool get isRows => this == list || this == results;
-}
-
-/// [files] as this layout shows them: folders first, and names the way people
-/// count. What is not known, a date or a size, comes last whichever way it runs.
-List<RcloneFile> macOrder(
-  List<RcloneFile> files, {
-  required SortKey key,
-  required bool ascending,
-}) {
-  final rows = explorerOrder(files, key: key, ascending: ascending);
-  if (key != SortKey.size) return rows;
-  bool unknown(RcloneFile f) => !f.isDir && f.size < 0;
-  return [...rows.where((f) => !unknown(f)), ...rows.where(unknown)];
 }
 
 /// What search results can be sorted by. They have no dates: the search does not
@@ -90,7 +76,7 @@ class MacRows {
       if (_sorted[files] case (final by, final rows) when by == order) {
         return rows;
       }
-      final rows = macOrder(files, key: s.sortKey, ascending: s.ascending);
+      final rows = fileOrder(files, key: s.sortKey, ascending: s.ascending);
       _sorted[files] = (order, rows);
       return rows;
     }
