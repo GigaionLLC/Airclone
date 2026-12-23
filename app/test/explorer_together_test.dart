@@ -239,7 +239,9 @@ void main() {
     }, variant: shellPlatform);
   });
 
-  testWidgets('a phone says how many hidden items it leaves out', (t) async {
+  testWidgets('a phone counts hidden items, keeps name ends and folds groups', (
+    t,
+  ) async {
     final s = await pumpShell(
       t,
       prefs: const {
@@ -282,6 +284,34 @@ void main() {
     await s.settle();
     await toOption('Hidden items (1 not shown)');
     expect(find.text('Hidden items (1 not shown)'), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await s.settle();
+
+    // A rename there keeps the end that is not shown.
+    await s.options((o) => o.copyWith(extensions: false));
+    s.pane(0).setSelection({'a.txt'});
+    await s.settle();
+    AppCommands.rename.call(s.scope);
+    await s.settle();
+    final box = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(TextField),
+    );
+    expect(t.widget<TextField>(box).controller!.text, 'a');
+    await t.enterText(box, 'z');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await s.settle();
+    expect(s.client.sent('operations/movefile').single['dstRemote'], 'z.txt');
+
+    // Groups, and what is folded away is not selected.
+    await s.show(ExplorerView.details, ExplorerGroupBy.modified);
+    s.pane(0).setSelection({'b.jpg', 'a.txt'});
+    await s.settle();
+    final today = find.widgetWithText(ExplorerGroupHeading, 'Today');
+    expect(today, findsOneWidget);
+    await t.tapAt(t.getBottomLeft(today) + const Offset(12, -12));
+    await s.settle();
+    expect(s.state(0).selected, {'b.jpg'});
   }, variant: shellPlatform);
 
   testWidgets('and so does a television', (t) async {
