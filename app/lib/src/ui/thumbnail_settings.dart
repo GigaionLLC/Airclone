@@ -123,30 +123,42 @@ class _FolderPicturesRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final here = 'On ${ref.watch(deviceFormProvider).thisOne}';
     final change = onChanged;
+    const titles = _Titles(
+      title: 'Pictures on folders',
+      help:
+          'On a remote, this lists each folder and downloads a picture from it.',
+    );
+    // Large text leaves the words no room beside the choice.
+    final large = MediaQuery.textScalerOf(context).scale(10) > 14;
+    final choice = DropdownButton<FolderPictures>(
+      value: value,
+      isDense: true,
+      isExpanded: large,
+      style: TextStyle(color: AircloneTheme.of(context).text, fontSize: 13),
+      items: [
+        for (final v in FolderPictures.values)
+          DropdownMenuItem(
+            value: v,
+            child: Text(v == FolderPictures.here ? here : v.label),
+          ),
+      ],
+      onChanged: change == null ? null : (v) => change(v!),
+    );
+    if (large) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          titles,
+          const SizedBox(height: Space.x2),
+          choice,
+        ],
+      );
+    }
     return Row(
       children: [
-        const Expanded(
-          child: _Titles(
-            title: 'Pictures on folders',
-            help:
-                'On a remote, this lists each folder and downloads a picture '
-                'from it.',
-          ),
-        ),
+        const Expanded(child: titles),
         const SizedBox(width: Space.x3),
-        DropdownButton<FolderPictures>(
-          value: value,
-          isDense: true,
-          style: TextStyle(color: AircloneTheme.of(context).text, fontSize: 13),
-          items: [
-            for (final v in FolderPictures.values)
-              DropdownMenuItem(
-                value: v,
-                child: Text(v == FolderPictures.here ? here : v.label),
-              ),
-          ],
-          onChanged: change == null ? null : (v) => change(v!),
-        ),
+        choice,
       ],
     );
   }

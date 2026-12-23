@@ -538,7 +538,6 @@ class _CacheSectionState extends ConsumerState<_CacheSection> {
 
   @override
   Widget build(BuildContext context) {
-    final c = AircloneTheme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -549,20 +548,15 @@ class _CacheSectionState extends ConsumerState<_CacheSection> {
               'trimmed on their own; Clear cache empties it now. Stored '
               'thumbnails are under Thumbnails and previews.',
         ),
-        Row(
-          children: [
-            Icon(Icons.image_outlined, size: 16, color: c.textMuted),
-            const SizedBox(width: Space.x2),
-            Text(
-              _size == null ? 'Calculating…' : 'On disk: ${humanSize(_size!)}',
-              style: TextStyle(color: c.textMuted, fontSize: 13),
-            ),
-            const Spacer(),
-            TextButton(
-              onPressed: _clearing ? null : _clear,
-              child: Text(_clearing ? 'Clearing…' : 'Clear cache'),
-            ),
-          ],
+        _LineAndButton(
+          icon: Icons.image_outlined,
+          line: _size == null
+              ? 'Calculating…'
+              : 'On disk: ${humanSize(_size!)}',
+          button: TextButton(
+            onPressed: _clearing ? null : _clear,
+            child: Text(_clearing ? 'Clearing…' : 'Clear cache'),
+          ),
         ),
       ],
     );
@@ -844,9 +838,11 @@ class _ConfigSectionState extends ConsumerState<_ConfigSection> {
               color: c.textFaint,
             ),
             const SizedBox(width: Space.x2),
-            Text(
-              '${encrypted ? 'Encrypted' : 'Not encrypted'}  ·  $countLabel',
-              style: TextStyle(color: c.textFaint, fontSize: 12),
+            Flexible(
+              child: Text(
+                '${encrypted ? 'Encrypted' : 'Not encrypted'}  ·  $countLabel',
+                style: TextStyle(color: c.textFaint, fontSize: 12),
+              ),
             ),
           ],
         ),
@@ -870,23 +866,27 @@ class _ConfigSectionState extends ConsumerState<_ConfigSection> {
           const SizedBox(height: Space.x3),
           Row(
             children: [
-              FilledButton.icon(
-                onPressed: _switching ? null : _useDifferentConfig,
-                icon: const Icon(Icons.folder_open_outlined, size: 16),
-                label: const Text('Use a different config file…'),
-                style: FilledButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  backgroundColor: c.primary,
+              Expanded(
+                child: Wrap(
+                  spacing: Space.x2,
+                  children: [
+                    FilledButton.icon(
+                      onPressed: _switching ? null : _useDifferentConfig,
+                      icon: const Icon(Icons.folder_open_outlined, size: 16),
+                      label: const Text('Use a different config file…'),
+                      style: FilledButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        backgroundColor: c.primary,
+                      ),
+                    ),
+                    if (hasOverride)
+                      TextButton(
+                        onPressed: _switching ? null : _backToDefault,
+                        child: const Text('Back to default'),
+                      ),
+                  ],
                 ),
               ),
-              if (hasOverride) ...[
-                const SizedBox(width: Space.x2),
-                TextButton(
-                  onPressed: _switching ? null : _backToDefault,
-                  child: const Text('Back to default'),
-                ),
-              ],
-              const Spacer(),
               if (_switching)
                 const SizedBox(
                   height: 14,
@@ -1153,9 +1153,11 @@ class _ConfigToolsHookState extends ConsumerState<_ConfigToolsHook> {
                   color: c.textMuted,
                 ),
                 const SizedBox(width: Space.x1),
-                Text(
-                  'Restore a backup…',
-                  style: TextStyle(color: c.textMuted, fontSize: 12),
+                Flexible(
+                  child: Text(
+                    'Restore a backup…',
+                    style: TextStyle(color: c.textMuted, fontSize: 12),
+                  ),
                 ),
                 if (_restoring) ...[
                   const SizedBox(width: Space.x2),
@@ -1296,6 +1298,48 @@ class _SectionLabel extends StatelessWidget {
         ],
         const SizedBox(height: Space.x2),
       ],
+    );
+  }
+}
+
+/// Something to read and its button, which goes below it where the two do not fit
+/// beside each other: on a phone with large text.
+class _LineAndButton extends StatelessWidget {
+  const _LineAndButton({
+    required this.icon,
+    required this.line,
+    required this.button,
+  });
+  final IconData icon;
+  final String line;
+  final Widget button;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AircloneTheme.of(context);
+    return SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: Space.x2,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 16, color: c.textMuted),
+              const SizedBox(width: Space.x2),
+              Flexible(
+                child: Text(
+                  line,
+                  style: TextStyle(color: c.textMuted, fontSize: 13),
+                ),
+              ),
+            ],
+          ),
+          button,
+        ],
+      ),
     );
   }
 }
@@ -2895,26 +2939,18 @@ class _UpdatesSectionState extends ConsumerState<_UpdatesSection> {
 
   @override
   Widget build(BuildContext context) {
-    final c = AircloneTheme.of(context);
     final version = ref.watch(appVersionProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const _SectionLabel('Updates'),
-        Row(
-          children: [
-            Icon(Icons.info_outline, size: 16, color: c.textMuted),
-            const SizedBox(width: Space.x2),
-            Text(
-              'Airclone ${version.valueOrNull ?? '…'}',
-              style: TextStyle(color: c.textMuted, fontSize: 13),
-            ),
-            const Spacer(),
-            TextButton(
-              onPressed: () => setState(() => _checking = true),
-              child: const Text('Check for updates'),
-            ),
-          ],
+        _LineAndButton(
+          icon: Icons.info_outline,
+          line: 'Airclone ${version.valueOrNull ?? '…'}',
+          button: TextButton(
+            onPressed: () => setState(() => _checking = true),
+            child: const Text('Check for updates'),
+          ),
         ),
         if (_checking) ...[const SizedBox(height: Space.x2), _UpdateResult()],
       ],
