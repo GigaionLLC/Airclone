@@ -4,11 +4,15 @@ library;
 
 import 'dart:async';
 
+import 'package:airclone/src/state/app_layout.dart';
 import 'package:airclone/src/state/browser_controller.dart';
+import 'package:airclone/src/state/device_form.dart';
 import 'package:airclone/src/state/explorer_view.dart';
 import 'package:airclone/src/ui/commands/entry_target.dart';
 import 'package:airclone/src/ui/commands/file_actions.dart';
+import 'package:airclone/src/ui/commands/side_panes.dart';
 import 'package:airclone/src/ui/explorer/explorer_file_area.dart';
+import 'package:airclone/src/ui/explorer/explorer_nav_pane.dart';
 import 'package:airclone/src/ui/explorer/explorer_regions.dart';
 import 'package:airclone/src/ui/home_screen.dart';
 import 'package:airclone/src/ui/theme/tokens.dart';
@@ -17,6 +21,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/shell_harness.dart';
 
@@ -170,6 +175,38 @@ void main() {
         await shell.key(LogicalKeyboardKey.escape);
       }
       expect(shell.picked, {'a.bin', 'c.bin'});
+    });
+  });
+
+  group('the navigation pane', () {
+    final pane = find.byType(ExplorerNavPane);
+
+    _test('hidden stays hidden after a restart', (t) async {
+      final (shell, _) = await _pump(t);
+      expect(pane, findsOneWidget);
+      shell.container
+          .read(sidePanesProvider.notifier)
+          .toggle(SidePane.navigation);
+      await t.pumpAndSettle();
+      expect(pane, findsNothing);
+      final p = await SharedPreferences.getInstance();
+      final stored = {for (final k in p.getKeys()) k: p.get(k)!};
+      await t.pumpWidget(const SizedBox());
+      await _pump(t, prefs: stored);
+      expect(pane, findsNothing);
+    });
+
+    _test('hidden here, the sidebar of the Airclone layout is not', (t) async {
+      final (shell, _) = await _pump(
+        t,
+        prefs: {..._explorer, 'explorer_nav': false},
+      );
+      expect(pane, findsNothing);
+      await shell.container
+          .read(savedLayoutsProvider.notifier)
+          .set(DeviceForm.desktop, AppLayout.airclone);
+      await t.pumpAndSettle();
+      expect(shell.container.read(sidebarVisibleProvider), isTrue);
     });
   });
 
