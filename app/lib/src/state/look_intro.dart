@@ -115,9 +115,9 @@ class LookRow {
   /// the layout is confirmed.
   final List<LookNews> news;
 
-  /// Deprecated: not on offer any more once [defaultLook] is another one. Whoever
-  /// has it keeps it until they choose. Its code stays for now, and other layouts
-  /// still stand on it where they are not finished.
+  /// Deprecated: once [defaultLook] is another one, only on offer to whoever has
+  /// it, who keeps it until they choose another. Its code stays for now, and other
+  /// layouts still stand on it where they are not finished.
   final bool isRetired;
 }
 
@@ -188,32 +188,36 @@ LayoutStatus _statusOn(AppLayout layout, DeviceForm form) =>
 final lookRowsProvider = Provider<List<LookRow>>((_) => kLookRows);
 final lookStatusProvider = Provider<LookStatus>((_) => _statusOn);
 
-/// The look for everybody no other one is meant for: the first with a finished
-/// layout of its own, so Windows Style, or else Airclone's. Pure - unit-tested.
+/// The look for everybody no other one is meant for: Windows Style, or Airclone's
+/// where that is not finished. Pure - unit-tested.
 LookRow defaultLook(
   DeviceForm form, {
   List<LookRow> rows = kLookRows,
   LookStatus statusOn = _statusOn,
 }) => rows.firstWhere(
   (row) =>
-      !row.isRetired &&
-      row.layout != AppLayout.airclone &&
+      row.layout == AppLayout.explorer &&
       statusOn(row.layout, form) == LayoutStatus.confirmed,
   orElse: () => kAircloneLook,
 );
 
 /// The looks to choose from on this device: those whose layout is confirmed, and
-/// unfinished ones for someone who asked to see those. Not a retired one, unless
-/// it is still the default here.
+/// unfinished ones for someone who asked to see those. A retired one only while
+/// it is the default here, or for who has it: they would not find it again, and
+/// the page would open on another look, and show it, before they touched it.
 final offeredLooksProvider = Provider<List<LookRow>>((ref) {
   final form = ref.watch(deviceFormProvider);
   final statusOn = ref.watch(lookStatusProvider);
   final experimental = ref.watch(showExperimentalLayoutsProvider);
   final rows = ref.watch(lookRowsProvider);
   final retires = !defaultLook(form, rows: rows, statusOn: statusOn).isRetired;
+  // A new user wears it only until they have answered.
+  final has = ref.watch(lookStartProvider)?.isNew ?? false
+      ? null
+      : ref.watch(currentLookProvider);
   return [
     for (final row in rows)
-      if (!(row.isRetired && retires) &&
+      if ((!row.isRetired || !retires || row.look == has) &&
           switch (statusOn(row.layout, form)) {
             LayoutStatus.confirmed => true,
             LayoutStatus.experimental => experimental,

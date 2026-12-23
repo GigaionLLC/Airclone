@@ -70,8 +70,8 @@ void main() {
         for (final system in LookSystem.values) {
           expect(
             suggestLook(system, form, statusOn: _allConfirmed).name,
-            // Its own design is made for a remote control.
-            form == DeviceForm.tv ? 'Airclone' : names[system],
+            // It has no system one knows a file manager from.
+            form == DeviceForm.tv ? 'Windows Style' : names[system],
             reason: '$system $form',
           );
         }
@@ -200,6 +200,65 @@ void main() {
     test('only that one', () {
       expect(kLookRows.where((r) => r.isRetired), [kAircloneLook]);
     });
+
+    test('no other finished layout takes its place', () {
+      LayoutStatus macFirst(AppLayout l, DeviceForm f) =>
+          l == AppLayout.mac ? LayoutStatus.confirmed : l.statusOn(f);
+      const rows = [
+        LookRow(
+          layout: AppLayout.mac,
+          skin: Skin.macos,
+          name: 'macOS Style',
+          sentence: '',
+          drawing: drawAircloneLayout,
+        ),
+        ...kLookRows,
+      ];
+      final look = defaultLook(
+        DeviceForm.desktop,
+        rows: rows,
+        statusOn: macFirst,
+      );
+      expect(look, same(kAircloneLook));
+    });
+
+    for (final (who, stored, isNew, offered) in [
+      ('nobody who has another', {'skin': 'macos'}, false, false),
+      (
+        'nobody new, before they have chosen',
+        {'skin': 'airclone'},
+        true,
+        false,
+      ),
+      ('whoever has it', {'skin': 'airclone'}, false, true),
+      (
+        'nobody with that skin in Explorer behind it',
+        {'skin': 'airclone', 'layout_desktop': 'explorer'},
+        false,
+        false,
+      ),
+    ]) {
+      test('offered to $who', () async {
+        final prefs = await _prefs({
+          ...stored,
+          'show_experimental_layouts': true,
+        });
+        final c = ProviderContainer(
+          overrides: [
+            layoutPreferencesProvider.overrideWithValue(prefs),
+            deviceFormProvider.overrideWith(_Desktop.new),
+            lookStatusProvider.overrideWithValue(confirmedOnDesktop),
+            lookStartProvider.overrideWithValue(
+              LookStart(isNew: isNew, seen: 0),
+            ),
+          ],
+        );
+        addTearDown(c.dispose);
+        c.listen(offeredLooksProvider, (_, _) {});
+        await pumpEventQueue();
+        expect(c.read(offeredLooksProvider).contains(kAircloneLook), offered);
+      });
+    }
   });
 
   group('the table', () {
