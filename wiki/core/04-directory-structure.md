@@ -61,7 +61,7 @@ Airclone/
 ├─ wiki/                    # architecture knowledge (source of truth)
 ├─ dev/                     # plans, backlog, logs, releases, platform + store runbooks
 ├─ docs/                    # published assets: brand, screenshots, store listing copy
-├─ Skills/                  # agentic dev/doc skill library
+├─ Skills/                  # GITIGNORED agentic dev/doc skill library, one copy per machine
 ├─ reference/               # GITIGNORED competitive research (never committed)
 ├─ tool/                    # dev helpers (flutter.ps1/.sh, scaffold.ps1,
 │                           #   install/run-windows.ps1) + the store-automation Python
@@ -95,6 +95,9 @@ platform-specific — see [08-core-architecture.md](08-core-architecture.md).
 This machine has **no native Flutter/Visual Studio** — we use **Docker (linux/amd64) for local
 checks** and **GitHub Actions for the OS-native binaries** (a Linux container cannot build a Windows
 or macOS desktop app).
+
+A native **desktop** build also needs a **Rust toolchain** on `PATH`: `super_native_extensions`
+compiles a crate through cargokit.
 
 ### Local (Docker) — analyze, test, codegen
 ```powershell

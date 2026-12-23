@@ -27,6 +27,9 @@ yourself.
 
 One purchase on the Apple App Store covers iPhone, iPad and Mac.
 
+Not sure which file to take, or whether your Linux system is supported? See
+[Which download to pick](installing.md).
+
 ## First launch: the engine
 
 Airclone needs the rclone engine before it can do anything. What you see on first launch depends on

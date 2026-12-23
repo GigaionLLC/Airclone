@@ -13,7 +13,8 @@ Xvfb "$DISPLAY" -screen 0 "${LAB_SCREEN}x24" -fbdir /tmp/fb -nolisten tcp >/tmp/
 # Copies, not the image's own files: a folder that comes from an image layer
 # cannot be renamed in place, which a real disk can always do.
 cp -a /work/bundle /tmp/app/
-cp -a /opt/lab/home/. "$HOME/"
+own="" # run.sh --sample: other sample data, which its setup.sh puts in place
+if [ -f /sample/setup.sh ]; then own=1; else cp -a /opt/lab/home/. "$HOME/"; fi
 mkdir -p "$XDG_CONFIG_HOME/rclone" "$XDG_DATA_HOME/com.gigaionllc.airclone"
 cat >"$XDG_CONFIG_HOME/user-dirs.dirs" <<END
 XDG_DESKTOP_DIR="\$HOME/Desktop"
@@ -25,6 +26,10 @@ XDG_VIDEOS_DIR="\$HOME/Videos"
 END
 
 rclone=/tmp/app/bundle/rclone
+serve() { "$rclone" --config "" serve "$@" >>/tmp/serve.log 2>&1 & }
+if [ -n "$own" ]; then
+source /sample/setup.sh
+else
 remotes="$HOME/remotes"
 cat >"$XDG_CONFIG_HOME/rclone/rclone.conf" <<END
 [Work]
@@ -57,12 +62,12 @@ user = lab
 pass = $("$rclone" obscure not-the-password)
 END
 
-serve() { "$rclone" --config "" serve webdav "$@" >>/tmp/serve.log 2>&1 & }
-serve "$remotes/slow" --addr 127.0.0.1:8101
+serve webdav "$remotes/slow" --addr 127.0.0.1:8101
 python3 /opt/lab/slow_link.py 8102 8101 >/tmp/slow.log 2>&1 &
-serve "$remotes/readonly" --addr 127.0.0.1:8103 --read-only
+serve webdav "$remotes/readonly" --addr 127.0.0.1:8103 --read-only
 # Failing: it wants another password than the remote has, so it answers 401.
-serve "$remotes/slow" --addr 127.0.0.1:8104 --user lab --pass the-password
+serve webdav "$remotes/slow" --addr 127.0.0.1:8104 --user lab --pass the-password
+fi
 
 python3 - "$XDG_DATA_HOME/com.gigaionllc.airclone/shared_preferences.json" <<'END'
 import json, os, sys

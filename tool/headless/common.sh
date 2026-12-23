@@ -3,8 +3,9 @@ set -euo pipefail
 export MSYS_NO_PATHCONV=1 # Git Bash must leave /work and the like alone
 
 LAB="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-IMAGE=airclone-headless
+IMAGE="${LAB_IMAGE:-airclone-headless}" # another tag keeps a changed lab away from a running one
 PREFIX=airclone-headless
+limit=(); [ -z "${LAB_CPUS:-}" ] || limit=(--cpus "$LAB_CPUS") # leaves the rest of the PC alone
 
 die() { echo "$*" >&2; exit 2; }
 # Docker Desktop wants D:/x where Git Bash says /d/x.

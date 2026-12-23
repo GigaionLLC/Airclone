@@ -62,5 +62,5 @@ RUN python3 /opt/lab/sample_data.py /opt/lab/home
 COPY inside/fonts.conf /etc/fonts/local.conf
 COPY --chown=lab:lab inside/ /opt/lab/
 
-# build.sh removes the image it replaces, and finds it by this.
+# Marks the image as the lab's own.
 LABEL airclone-headless=1

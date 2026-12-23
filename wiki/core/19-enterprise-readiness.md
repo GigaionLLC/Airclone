@@ -26,6 +26,12 @@ The out-of-box experience for an individual stays fully offline — no login, no
 encrypted config — and **must never regress.** Enterprise features *activate on top of it*; they never
 *replace* it.
 
+**What ships today** is the immovable part: no account, no telemetry, no Airclone-operated endpoint, and
+mount, serve, reveal-in-file-manager and archive each behind a single kill-switch provider
+(`mountEnabledProvider`, `serveEnabledProvider`, `revealEnabledProvider`, `archiveEnabledProvider`). That is
+the seam a policy source would flip, and the one the Mac App Store build already flips. The rest of this
+page is a specified, phased posture, **not shipped features**.
+
 **When to read this:** you are about to build or change anything that touches policy, secrets, audit,
 outbound network calls, or the free-vs-paid line — or a review asks "does this phone home?", "should
 this be behind the paywall?", or "how would an admin lock this down?" — and you need the settled
