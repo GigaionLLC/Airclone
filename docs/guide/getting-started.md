@@ -79,6 +79,10 @@ You can choose again at any time under **Settings → Appearance → Layout**, o
 `Airclone with Windows colors`, the setting shows it until you choose another. Light, dark or the same
 as your system is a separate setting, **Theme**, and works with every look.
 
+The **Airclone** look is being retired. Once Windows Style is finished on your kind of device, Airclone
+is no longer in the list there. If you use it, you keep it, and it stays in your list until you choose
+another.
+
 Airclone only asks by itself again when there is a new layout for your device. If you start Airclone in the tray,
 it waits until you open the window. In the Web UI, each browser is asked once.
 
@@ -181,7 +185,7 @@ Picking a type takes you to a form headed **Set up &lt;type&gt;**. It asks for:
   default as grey placeholder text.
 - **Advanced** — a collapsed section at the foot of the form holding the type's rarely-needed
   options. It is closed by default; open it only if you know you need something in it. This is a
-  per-type disclosure and is unrelated to Airclone's own Advanced mode, further down this page.
+  disclosure of the remote type, for settings most people leave as they are.
 
 Press **Create remote** when you are done.
 
@@ -283,41 +287,27 @@ on the way down; the underlying storage only ever holds ciphertext. Keep the pas
 if you set one. Nobody can reset them, and a wrong or extra salt makes the folder list as empty
 rather than as an error.
 
-## Advanced mode
+## Every feature is there
 
-Airclone opens in a deliberately small mode. **Advanced mode** is a switch pinned at the top of
-Settings, described there as *Power-user features: Sync, include/exclude/filter, dry-run, and saved
-+ scheduled tasks.* It is **off by default**, and the setting is per device.
-
-It is off by default because the features behind it can delete files. Sync makes a destination match
-a source, which means removing what the source no longer has. Mounting and serving expose your
-storage to the rest of the machine or to the local network. None of that belongs in front of someone
-who wants to drag a folder to a cloud drive.
-
-Turning it on reveals:
+There is nothing to turn on first. Older versions hid some features until you switched on a mode for
+them in Settings; now everybody has them, whatever that switch was set to:
 
 | Feature | Where it appears |
 | :--- | :--- |
-| **Saved tasks** | Desktop top-bar button. |
-| **Serve / Share on LAN** | Desktop top-bar button, where serving is available. See [mount and share](mount-and-share.md). |
-| **Mount as a drive** | Desktop top-bar button, where mounting is available. Desktop only. See [mount and share](mount-and-share.md). |
-| **The command console** | Tab strip, the desktop pane's address row, and the phone's `Airclone` header. Available on every platform. See [console](console.md). |
-| **Two-way sync** | The extra transfer mode in the Copy / Move / Sync dialog. |
+| **Saved tasks** | Desktop top-bar button, and Settings → Automation on every platform. See [scheduling](scheduling.md). |
+| **Serve / Share on LAN** | Desktop top-bar button, on computers. See [mount and share](mount-and-share.md). |
+| **Mount as a drive** | Desktop top-bar button, on computers. See [mount and share](mount-and-share.md). |
+| **The command console** | Tab strip, the desktop pane's address row, and the phone's `Airclone` header. See [console](console.md). |
+| **Two-way sync** | The fourth mode in the Copy / Move / Sync dialog. See [transferring](transferring.md#two-way-sync-and-its-baseline). |
 | **Set as sync source** and **Sync … into this folder…** | The file list's right-click menu. |
-| **Transfer concurrency**, **Engine flags**, **Recents** | Settings. |
+| **Transfer concurrency**, **Engine flags**, **Remember recent folders** | Settings. |
 
-Two things the description above gets wrong, and you should know about:
+You can leave all of them alone. Three deserve some care:
 
-- The **Copy / Move / Sync** dialog — including Sync, include/exclude filters and dry run — is
-  reachable **without** Advanced mode, from the desktop `Tools` menu and from the phone's **⋯**
-  sheet. Only **Two-way sync** is genuinely hidden. See [transferring](transferring.md).
-- **Settings → Automation** is not gated either, on any platform. **Back up a folder** and
-  **Saved tasks** are reachable there in the default mode. On a phone that is the only route to
-  them. See [backup](backup.md) and [scheduling](scheduling.md).
-
-Turn Advanced mode off again at any time. It hides features; it does not undo anything you set up
-while it was on. A saved task keeps running on its schedule whether or not the button that created
-it is visible.
+- **Sync** and **Two-way sync** can delete or overwrite files. Airclone asks before it runs either, and
+  offers a dry run that changes nothing.
+- **The console** runs rclone commands as you type them. It asks before one that deletes or overwrites.
+- **Serve** lets other devices on your network reach a remote, for as long as it runs.
 
 ## Opening Settings
 

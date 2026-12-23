@@ -113,15 +113,12 @@ things, and a few features are not built yet on every platform. The big ones:
 - ⏰ **Scheduled tasks run with Airclone closed only on Windows and Android.** On macOS and Linux they
   run while it is open, which includes sitting in the tray with the window closed. iOS runs them
   only when iOS allows.
-- 🔧 **Some features stay hidden until you turn on Advanced mode** in Settings: mounting, serving,
-  two-way sync and the command console among them.
 
 ### 👉 **[Open the full platform comparison →](docs/guide/platforms.md)**
 
 It is a checklist of every feature on every build: Windows, Microsoft Store, macOS, Mac App Store,
-Linux, Flatpak, Android (Google Play and APK), Android TV, iPhone and iPad. It marks which features
-need Advanced mode and explains why each missing feature is missing. **Check it before you choose
-which build to install.**
+Linux, Flatpak, Android (Google Play and APK), Android TV, iPhone and iPad. It explains why each
+missing feature is missing. **Check it before you choose which build to install.**
 
 ## 📸 A tour
 
@@ -202,7 +199,7 @@ This repo follows a structured documentation methodology. **Agents and contribut
 
 | You want to… | Read |
 | :--- | :--- |
-| **Check what works on your platform** | **[What works on each platform](docs/guide/platforms.md)**: every feature on every build and store, what needs Advanced mode, and why |
+| **Check what works on your platform** | **[What works on each platform](docs/guide/platforms.md)**: every feature on every build and store, and why some are missing |
 | **Use the app** | [User guide](docs/guide/README.md) — browsing, transferring, backup, scheduling, mounting, the console, and [the Web UI](docs/guide/web-ui.md) |
 | Understand the product | [Vision & North Star](wiki/core/01-vision-north-star.md) · [Product Context](wiki/core/02-product-context.md) |
 | Understand the architecture | [Core Architecture](wiki/core/08-core-architecture.md) *(framework choice + the `RcloneClient` seam)* |

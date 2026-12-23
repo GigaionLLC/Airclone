@@ -27,9 +27,6 @@ it, on any platform.
 | Android tablet, iPad, or any window 700px wide or more | a dialog, from the gear in the top bar | the same |
 | Android phone, iPhone, Android TV | a tab at the bottom of the screen (a side rail on TV) | Settings → Automation → **Back up a folder** |
 
-Automation is not hidden behind **Advanced mode**. You can create and run a backup
-with Advanced mode switched off, which is the default.
-
 ## The three questions
 
 The wizard is a single dialog with three numbered steps, a **Cancel** button and a
