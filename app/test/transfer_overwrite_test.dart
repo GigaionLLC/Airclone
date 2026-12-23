@@ -928,6 +928,10 @@ void main() {
             ..calls.clear();
           await app.send(['F'], type: type, toPath: 'in');
           await app.poll();
+          // It is looked for more than once.
+          for (var i = 0; i < 3; i++) {
+            await app.poll();
+          }
           expect(app.job.status, JobStatus.failed);
           expect(app.job.error, contains('could not be made'));
           expect(app.client.sent('operations/rmdir'), isEmpty);

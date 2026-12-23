@@ -146,7 +146,9 @@ void main() {
     await t.pumpAndSettle();
     await enter(t, 'Trips');
     expect(
-      find.text("Couldn't create Trips: gd can only be read, not changed."),
+      find.text(
+        "Couldn't create Trips: This place can only be read, not changed.",
+      ),
       findsOneWidget,
     );
   });
@@ -161,7 +163,9 @@ void main() {
     await t.pumpAndSettle();
     await enter(t, 'Trips');
     expect(
-      find.text("Couldn't create Trips: gd can only be read, not changed."),
+      find.text(
+        "Couldn't create Trips: This place can only be read, not changed.",
+      ),
       findsOneWidget,
     );
   });

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:airclone_rc/airclone_rc.dart';
 import '../rclone/models/remote.dart';
+import 'bucket_folders.dart';
 import 'engine_controller.dart';
 import 'set_aside.dart';
 import 'transfer_options.dart';
@@ -132,11 +133,34 @@ class FileOps {
 
   /// Creates a new folder named [name] under [parentPath] within [r].
   ///
-  /// Maps to `operations/mkdir {fs, remote}` where `remote` is the full
-  /// remote-relative path of the new folder.
+  /// Returning normally means that it is there: see [BucketFolders.make].
   Future<void> newFolder(Remote r, String parentPath, String name) async {
     final client = _clientFor('operations/mkdir');
-    await RcApi(client).operations.mkdir(r.fs, join(parentPath, name));
+    await BucketFolders(client).make((fs: r.fs, path: join(parentPath, name)));
+  }
+
+  /// What a new folder in [parentPath] would be to the service, `bucket` or
+  /// `container`, or null when it is a plain folder.
+  Future<String?> bucketIn(Remote r, String parentPath) async {
+    final client = _client;
+    // Only the first two folders can be the top of what is behind a remote.
+    if (client == null || r.isLocal || parentPath.contains('/')) return null;
+    try {
+      return await BucketFolders(client).bucketIn((fs: r.fs, path: parentPath));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// What to know before making a folder in [parentPath], in a line, or null.
+  Future<String?> newFolderNote(Remote r, String parentPath) async {
+    final client = _client;
+    if (client == null || r.isLocal) return null;
+    try {
+      return await BucketFolders(client).noteFor((fs: r.fs, path: parentPath));
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Whether there is anything called [name] in the folder [parentPath].
@@ -303,6 +327,12 @@ class FileOps {
       } while (names.contains(temp));
     }
     final candidates = [oldName, newName, ?temp];
+    // Object storage does not move folders, only the files in them.
+    final folders = BucketFolders(client);
+    final from = (fs: r.fs, path: join(parent, oldName));
+    final inside = await folders.needsKeeper(from)
+        ? ['', ...await folders.foldersIn(from)]
+        : null;
     try {
       if (temp == null) {
         await _moveFolder(client, at(oldName), at(newName));
@@ -335,6 +365,28 @@ class FileOps {
         method,
         '${_whereabouts(now, orElse: candidates)} ($why)',
       );
+    }
+    if (inside != null) {
+      final lost = await folders.keep((
+        fs: r.fs,
+        path: join(parent, newName),
+      ), inside);
+      if (lost.isNotEmpty) {
+        final now = await _present(client, r, parent, candidates);
+        if (now != null && !now.contains(newName)) {
+          throw RcloneException(
+            method,
+            '"$oldName" was not renamed, because "$newName" could not be made. '
+            'You may not have the right to write here.',
+          );
+        }
+        throw RcloneException(
+          method,
+          'The files are in "$newName" now, but the empty folders could not be '
+          'made there. They are still in "$oldName".',
+        );
+      }
+      await folders.removeEmpty(from);
     }
     // A move that skipped something still counts as a success for the engine.
     final now = await _present(client, r, parent, candidates);
@@ -599,6 +651,13 @@ class FileOps {
       return;
     }
     await _purge(client, r, remote, job);
+    // The engine leaves the markers of other tools, and the folder with them.
+    final folders = BucketFolders(client);
+    final at = (fs: r.fs, path: remote);
+    if (await folders.needsKeeper(at) &&
+        await RcApi(client).operations.stat(r.fs, remote) != null) {
+      await folders.removeEmpty(at);
+    }
   }
 
   Future<void> _purge(
@@ -729,6 +788,9 @@ class FileOps {
   /// One listing answers the cases that actually happen (the source was deleted,
   /// renamed, or emptied) at the cost of one round trip.
   ///
+  /// A file that only keeps the folder ([kFolderKeeper]) is nothing: a sync from
+  /// there deletes as much as one from an empty folder.
+  ///
   /// What it does NOT catch is a source that is a tree of empty directories: its
   /// root lists non-empty while it holds no files, so a one-way sync from it
   /// still deletes everything at the destination. That case is caught later, on
@@ -745,7 +807,7 @@ class FileOps {
         '',
         opt: const {'noModTime': true, 'showHash': false},
       );
-      return entries?.isEmpty;
+      return entries?.every((e) => e.name == kFolderKeeper && !e.isDir);
     } catch (_) {
       return null; // unreadable - the caller refuses rather than guesses
     }
@@ -753,10 +815,13 @@ class FileOps {
 
   /// File count + total byte size of [fs] (`operations/size`). [fs] is a full
   /// `remote:path` filesystem spec; `bytes` may be negative when unknown, and
-  /// leaves out the `sizeless` files, whose size the backend does not know.
+  /// leaves out the `sizeless` files, whose size the backend does not know. A
+  /// file that only keeps a folder ([kFolderKeeper]) does not count.
   Future<(int count, int bytes, {int sizeless})> folderSize(String fs) async {
     final client = _clientFor('operations/size');
-    final res = await RcApi(client).operations.size(fs);
+    final res = await RcApi(
+      client,
+    ).operations.size(fs, extra: const {'_filter': kNoFolderKeepers});
     int n(Object? v) => v is num ? v.toInt() : 0;
     return (n(res['count']), n(res['bytes']), sizeless: n(res['sizeless']));
   }

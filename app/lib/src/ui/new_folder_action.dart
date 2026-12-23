@@ -31,6 +31,7 @@ Future<void> createFolderIn(
     context,
     taken: {for (final e in there) e.name},
     hidden: hiddenAmong(state, folder, there),
+    note: ops.newFolderNote(remote, folder),
   );
   if (name == null || !context.mounted) return;
   final made = await runOrReport(

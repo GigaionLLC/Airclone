@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../rclone/models/job.dart';
 import '../rclone/models/remote.dart';
 import 'package:airclone_rc/airclone_rc.dart';
+import 'bucket_folders.dart';
 import 'disk_identity.dart';
 import 'engine_controller.dart';
 import 'file_ops.dart';
@@ -119,8 +120,20 @@ class TransferService {
         return;
       }
       if (isDir && isMove) await _lookAgain(client, srcRemote.fs, to);
+      final folders = BucketFolders(client);
       final keepsEmpty =
-          isDir && (isMove || await _holdsEmptyFolders(client, dstRemote));
+          isDir && (isMove || await folders.holdsEmpty(dstRemote.fs));
+      // Object storage gets the files alone. Read before: a move removes the empty
+      // folders as it goes.
+      List<String>? inside;
+      if (isDir && await folders.needsKeeper(to)) {
+        inside = [''];
+        try {
+          inside.addAll(await folders.foldersIn(from));
+        } catch (_) {
+          // The transfer will say what is wrong with it.
+        }
+      }
       final keepsOld =
           replaces &&
           isMove &&
@@ -189,6 +202,7 @@ class TransferService {
               error,
               isMove: isMove,
               replaces: replaces,
+              arrives: inside == null ? null : (to, inside),
               // One with files in it is there.
               mayBeMissing: keepsEmpty && (jobs.filesSent(job.id) ?? 0) == 0
                   ? (dstRemote, dstPath)
@@ -963,18 +977,6 @@ class TransferService {
   int _attemptOf(int id) => _job(id)?.attempts ?? 1;
   String _groupOf(int id) => _job(id)?.statsGroup ?? 'airclone/$id';
 
-  /// Whether [remote] says it can hold an empty folder. Object storage cannot,
-  /// and some of it fails when it is asked to make one.
-  Future<bool> _holdsEmptyFolders(RcloneClient client, Remote remote) async {
-    try {
-      final info = await RcApi(client).operations.fsInfo(remote.fs);
-      final features = info['Features'];
-      return features is Map && features['CanHaveEmptyDirectories'] == true;
-    } catch (_) {
-      return false;
-    }
-  }
-
   /// Whether the files show that a transfer the engine called a success did not
   /// happen: the source of a move is still there, or the two of a copy differ in
   /// size. False when that cannot be told.
@@ -1007,9 +1009,8 @@ class TransferService {
     final ops = RcApi(client).operations;
     try {
       if (await ops.stat(remote.fs, path) != null) return true;
-      await ops.mkdir(remote.fs, path);
-      // Object storage makes nothing, and calls that a success.
-      return await ops.stat(remote.fs, path) != null;
+      await BucketFolders(client).make((fs: remote.fs, path: path));
+      return true;
     } catch (_) {
       return false;
     }
@@ -1021,6 +1022,8 @@ class TransferService {
   /// The engine does not make the folder itself when there is nothing in it, and
   /// calls that a success. [mayBeMissing] is where to look for it, or null when
   /// it is there for sure or cannot be. The source of a move stays without it.
+  /// [arrives] has the folders that are to be in the new one, where the engine
+  /// does not make empty ones.
   Future<String?> _folderEnded(
     RcloneClient client,
     int jobId,
@@ -1030,6 +1033,7 @@ class TransferService {
     required bool isMove,
     required bool replaces,
     (Remote, String)? mayBeMissing,
+    (Place, List<String>)? arrives,
   }) async {
     if (error != null) {
       return error.contains('immutable file modified')
@@ -1037,20 +1041,33 @@ class TransferService {
                 'not replaced. Copy the folder again to choose what to do.'
           : await _orBoth(client, jobId, error);
     }
-    if (mayBeMissing case (
-      final remote,
-      final path,
-    ) when !await _folderIsThere(client, remote, path)) {
+    final folders = BucketFolders(client);
+    final lost = switch ((arrives, mayBeMissing)) {
+      ((final to, final all), _) => await folders.keep(to, all),
+      (_, (final remote, final path))
+          when !await _folderIsThere(client, remote, path) =>
+        const [''],
+      _ => const <String>[],
+    };
+    if (lost.contains('')) {
       return isMove
           ? 'The new folder could not be made. The old one was left where it is.'
           : 'The new folder could not be made.';
+    }
+    if (lost.isNotEmpty) {
+      final names = [for (final f in lost) f.split('/').last];
+      return 'The files are there, but these empty folders could not be made: '
+          '${_some(names)}.';
     }
     if (!isMove) return null;
     // Where rclone moves file by file, or into a folder that exists, it empties
     // the source folder and keeps it. This call removes only an empty one.
     final ops = RcApi(client).operations;
     try {
-      await ops.rmdir(srcRemote.fs, srcPath);
+      final from = (fs: srcRemote.fs, path: srcPath);
+      await folders.needsKeeper(from)
+          ? await folders.removeEmpty(from)
+          : await ops.rmdir(srcRemote.fs, srcPath);
       // Object storage calls it a success whatever is in there.
       final features = (await ops.fsInfo(srcRemote.fs))['Features'];
       if (features is! Map ||
