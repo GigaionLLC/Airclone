@@ -166,6 +166,7 @@ class LinuxTextButton extends StatelessWidget {
     this.action = LinuxAction.other,
     this.autofocus = false,
     this.height,
+    this.padding = LinuxSizes.dialogInset,
     required this.onPressed,
   });
 
@@ -175,6 +176,9 @@ class LinuxTextButton extends StatelessWidget {
 
   /// Null is as high as in a dialog.
   final double? height;
+
+  /// Beside the word.
+  final double padding;
   final VoidCallback? onPressed;
 
   @override
@@ -193,8 +197,8 @@ class LinuxTextButton extends StatelessWidget {
         minimumSize: WidgetStatePropertyAll(
           Size(64, height ?? s.size.dialogButton),
         ),
-        padding: const WidgetStatePropertyAll(
-          EdgeInsets.symmetric(horizontal: LinuxSizes.dialogInset),
+        padding: WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: padding),
         ),
         backgroundColor: WidgetStateProperty.resolveWith(
           (on) => on.contains(WidgetState.disabled) ? groundOff : ground,

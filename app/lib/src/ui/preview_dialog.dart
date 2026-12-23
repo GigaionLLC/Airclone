@@ -144,6 +144,9 @@ bool isImagePreview(RcloneFile file) => _kindFor(file) == _PreviewKind.image;
 bool isAudioPreview(RcloneFile file) => _kindFor(file) == _PreviewKind.audio;
 bool isVideoPreview(RcloneFile file) => _kindFor(file) == _PreviewKind.video;
 
+/// Whether [PreviewContent] has more to show for [file] than that it cannot.
+bool hasPreview(RcloneFile file) => _kindFor(file) != _PreviewKind.unsupported;
+
 IconData _iconFor(_PreviewKind kind) {
   switch (kind) {
     case _PreviewKind.image:

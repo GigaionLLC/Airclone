@@ -56,6 +56,8 @@ final linuxKeys = LayoutKeys({
   'editAddress': [
     const CommandKey(_K.keyL, primary: true),
     const CommandKey(_K.slash),
+    // Where it needs Shift, as on a German keyboard.
+    const CommandKey(_K.slash, shift: true),
     const CommandKey(_K.tilde, shift: true),
   ],
   'search': [const CommandKey(_K.keyF, primary: true)],
