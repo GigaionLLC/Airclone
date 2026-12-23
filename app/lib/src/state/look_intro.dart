@@ -62,6 +62,7 @@ class LookRow {
     required this.name,
     this.modelledOn,
     required this.sentence,
+    this.phoneSentence,
     this.tvSentence,
     required this.drawing,
     this.suggestedOn = const {},
@@ -84,10 +85,14 @@ class LookRow {
   /// have yet.
   final String sentence;
 
-  /// Instead of [sentence] on a television.
+  /// Instead of [sentence] where the arrangement is another one.
+  final String? phoneSentence;
   final String? tvSentence;
-  String sentenceOn(DeviceForm form) =>
-      form == DeviceForm.tv ? tvSentence ?? sentence : sentence;
+  String sentenceOn(DeviceForm form) => switch (form) {
+    DeviceForm.phone => phoneSentence ?? sentence,
+    DeviceForm.tv => tvSentence ?? sentence,
+    _ => sentence,
+  };
 
   final LookDrawing drawing;
 
@@ -130,6 +135,7 @@ const List<LookRow> kLookRows = [
     name: 'macOS Style',
     modelledOn: 'Finder',
     sentence: 'Arranged like it, with folders side by side in columns.',
+    phoneSentence: 'One page at a time, with large titles and a bar below.',
     tvSentence: 'The colors and shapes of macOS, made for a remote control.',
     drawing: drawMacLayout,
   ),
@@ -139,6 +145,7 @@ const List<LookRow> kLookRows = [
     name: 'Linux Style',
     modelledOn: 'Nautilus',
     sentence: 'Arranged like it, with one simple bar and large icons.',
+    phoneSentence: 'Arranged like it, with one simple bar and a plain list.',
     tvSentence: 'The colors and shapes of GNOME, made for a remote control.',
     drawing: drawLinuxLayout,
   ),

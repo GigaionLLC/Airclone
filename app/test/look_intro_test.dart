@@ -70,6 +70,16 @@ Future<SharedPreferences> _prefs(Map<String, Object> values) {
 }
 
 void main() {
+  test('a sentence promises only what the device has', () {
+    for (final row in kLookRows) {
+      for (final form in [DeviceForm.phone, DeviceForm.tv]) {
+        final said = row.sentenceOn(form);
+        expect(said, isNot(contains('columns')), reason: '${row.name} $form');
+        expect(said, isNot(contains('large icons')));
+      }
+    }
+  });
+
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('what is suggested', () {
