@@ -377,7 +377,8 @@ be restricted to Wi-Fi instead — see [scheduling](scheduling.md).
 - **Resuming a transfer you stopped.** Stopping is a stop, not a pause. Start it
   again (or use `Retry`) and rclone skips what already matches at the destination,
   so the second run is usually much shorter — but it is a new run.
-- **An undo.** Nothing Airclone deletes goes to a recycle bin. The protection
+- **An undo.** Nothing that a Sync or a Move deletes goes to a recycle bin; only what
+  you delete yourself on a disk of this computer does. The protection
   against a bad Sync is the confirmation, the dry run, the delete cap and
   `Keep replaced files`, applied before the run, not after.
 - **A transfer that survives the app on macOS, Linux or iOS.** Only Windows and

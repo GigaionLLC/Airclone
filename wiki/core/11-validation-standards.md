@@ -149,7 +149,8 @@ surfaced as `notes`, never silently dropped.
 
 | Action | Gate | Where |
 | :--- | :--- | :--- |
-| Delete a file or folder | `showDeleteConfirm` — folder copy states that contents go too | [file_op_dialogs.dart#L45](../../app/lib/src/ui/file_op_dialogs.dart#L45) |
+| Delete a file or folder for good | `showDeleteConfirm` — folder copy states that contents go too | [file_op_dialogs.dart#L45](../../app/lib/src/ui/file_op_dialogs.dart#L45) |
+| Delete on a disk of this computer | none when it goes to the bin of the system, because it can be brought back; the question above for whatever the bin does not take. Everything goes through `confirmAndDelete` | [delete_action.dart](../../app/lib/src/ui/delete_action.dart), [recycle_bin.dart](../../app/lib/src/state/recycle_bin.dart) |
 | Real (non-dry) one-way **Sync** | `_showSyncConfirm` — Cancel / **Dry run first** / Run. Fires only for run-now consumers; never at task-definition time, because persisting the dry-run choice would make every scheduled run a silent no-op | [transfer_options_dialog.dart#L160](../../app/lib/src/ui/transfer_options_dialog.dart#L160) |
 | First **bisync** (`--resync` baseline) | `showBisyncBaselineConfirm` — Cancel / Dry run first / Establish | [bisync_confirm.dart](../../app/lib/src/ui/bisync_confirm.dart) |
 | Changing a **`crypt`** remote's password | `_confirmCryptPasswordChange` — everything already uploaded becomes permanently undecryptable; **Cancel is autofocused** so a stray Enter cannot re-key | [add_remote_dialog.dart#L82](../../app/lib/src/ui/add_remote_dialog.dart#L82) |
