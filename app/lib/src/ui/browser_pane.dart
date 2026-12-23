@@ -1124,7 +1124,9 @@ class _PaneToolbar extends ConsumerWidget {
                 // Advanced, desktop-only: open the rclone command console. Also
                 // reachable from the tab strip + Ctrl+K, but the strip is hidden
                 // with a single tab — so surface it here where it's discoverable.
-                if ((HostPlatform.isWindows ||
+                // A narrow pane needs the room for its path.
+                if (cons.maxWidth >= 500 &&
+                    (HostPlatform.isWindows ||
                         HostPlatform.isMacOS ||
                         HostPlatform.isLinux) &&
                     ref.watch(advancedModeProvider))
