@@ -221,6 +221,61 @@ String _everythingIn(String folder) {
       : '\\\\?\\$p\\*';
 }
 
+/// The volume, the number and the time of making of the folder that
+/// [absolutePath] leads to, through links as well. Null off Windows and when it
+/// cannot be asked.
+String? windowsFolderIdentity(String absolutePath) {
+  if (!Platform.isWindows || absolutePath.isEmpty) return null;
+  Pointer<Utf16>? path;
+  Pointer<Uint32>? info;
+  try {
+    final kernel32 = DynamicLibrary.open('kernel32.dll');
+    final open = kernel32
+        .lookupFunction<
+          IntPtr Function(
+            Pointer<Utf16>,
+            Uint32,
+            Uint32,
+            Pointer<Void>,
+            Uint32,
+            Uint32,
+            IntPtr,
+          ),
+          int Function(Pointer<Utf16>, int, int, Pointer<Void>, int, int, int)
+        >('CreateFileW');
+    final ask = kernel32
+        .lookupFunction<
+          Int32 Function(IntPtr, Pointer<Uint32>),
+          int Function(int, Pointer<Uint32>)
+        >('GetFileInformationByHandle');
+    final close = kernel32
+        .lookupFunction<Int32 Function(IntPtr), int Function(int)>(
+          'CloseHandle',
+        );
+    path = absolutePath.replaceAll('/', r'\').toNativeUtf16();
+    // Reads nothing, keeps nobody out, opens what is there, and folders too.
+    final handle = open(path, 0, 7, nullptr, 3, 0x02000000, 0);
+    if (handle == -1) return null;
+    try {
+      // BY_HANDLE_FILE_INFORMATION: 13 numbers of 32 bits.
+      info = malloc<Uint32>(13);
+      if (ask(handle, info) == 0) return null;
+      return [
+        info[7], // The volume.
+        ...[info[11], info[12]], // The number.
+        ...[info[1], info[2]], // When it was made.
+      ].join(':');
+    } finally {
+      close(handle);
+    }
+  } catch (_) {
+    return null;
+  } finally {
+    if (path != null) malloc.free(path);
+    if (info != null) malloc.free(info);
+  }
+}
+
 /// The running ABI as rclone names architectures, e.g. `windows_x64`,
 /// `macos_arm64`. Used to pick the right engine download.
 String nativeAbiName() => Abi.current().toString();

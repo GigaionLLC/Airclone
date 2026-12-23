@@ -12,18 +12,24 @@ import 'package:airclone/src/state/archive_command.dart';
 import 'package:airclone/src/state/archive_service.dart';
 import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/delete_service.dart';
+import 'package:airclone/src/state/disk_identity.dart';
 import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/file_ops.dart';
 import 'package:airclone/src/state/jobs_controller.dart';
+import 'package:airclone/src/state/leftovers.dart';
 import 'package:airclone/src/state/name_conflict.dart';
+import 'package:airclone/src/state/places_apart.dart';
 import 'package:airclone/src/state/scheduler_controller.dart';
 import 'package:airclone/src/state/settings_controller.dart';
+import 'package:airclone/src/state/set_aside.dart';
+import 'package:airclone/src/state/task_run_gate.dart';
 import 'package:airclone/src/state/tasks_controller.dart';
 import 'package:airclone/src/state/transfer_options.dart';
 import 'package:airclone/src/state/transfer_service.dart';
 import 'package:airclone/src/ui/commands/archive_actions.dart';
 import 'package:airclone/src/ui/commands/entry_target.dart';
 import 'package:airclone/src/ui/delete_action.dart';
+import 'package:airclone/src/ui/leftovers_dialog.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter/material.dart';
@@ -63,6 +69,15 @@ class _Disk implements RcloneClient {
 
   /// The engine's own names for remotes, by fs.
   final names = <String, String>{};
+
+  /// What is set for a remote, by its name.
+  final configs = <String, Map<String, String>>{};
+
+  /// Which disk has the letter now. Null when that cannot be told.
+  String? volume = 'one';
+
+  /// What this engine has mounted, `drive: remote`.
+  final mounts = <String, String>{};
 
   /// Runs right before a call is carried out, by method.
   final before = <String, void Function()>{};
@@ -196,6 +211,19 @@ class _Disk implements RcloneClient {
             'CaseInsensitive': ignoresCase || caseless.contains('${p['fs']}'),
           },
         };
+      case 'config/listremotes':
+        return {
+          'remotes': [...configs.keys],
+        };
+      case 'config/get':
+        return configs[p['name']] ?? {};
+      case 'mount/listmounts':
+        return {
+          'mountPoints': [
+            for (final MapEntry(key: at, value: fs) in mounts.entries)
+              {'Fs': fs, 'MountPoint': at},
+          ],
+        };
       case 'core/transferred':
         return {
           'transferred': [
@@ -294,6 +322,7 @@ class _Engine extends EngineController {
 }
 
 const _gd = Remote(name: 'gd', type: 'drive', fs: 'gd:');
+const _pc = Remote(name: 'pc', type: 'local', fs: 'C:/', isLocal: true);
 const _box = Remote(name: 'box', type: 'box', fs: 'box:');
 
 ProviderContainer _container(
@@ -303,6 +332,11 @@ ProviderContainer _container(
   final c = ProviderContainer(
     overrides: [
       engineControllerProvider.overrideWith(() => _Engine(client)),
+      if (client is _Disk)
+        diskIdentityProvider.overrideWithValue(
+          (path) async =>
+              client.volume == null ? null : '${client.volume} $path',
+        ),
       ...overrides,
     ],
   );
@@ -340,6 +374,48 @@ Future<Job> _move(
         replaces: replaces,
       );
   return _over(c);
+}
+
+/// One run of the app, for what it writes down about its transfers.
+class _Run {
+  _Run(Directory own) : _locks = _Locks(own) {
+    store = LeftoverStore(baseDir: () async => own, locks: _locks);
+    all.add(this);
+  }
+  static final all = <_Run>[];
+  final _Locks _locks;
+  late final LeftoverStore store;
+
+  /// The system lets go of its locks then.
+  Future<void> dies() async {
+    for (final id in _locks.held) {
+      await _locks.release(id);
+    }
+    _locks.held.clear();
+  }
+}
+
+class _Found extends Leftovers {
+  _Found(super.ref, this.all);
+  final List<Leftover> all;
+  @override
+  Future<List<Leftover>> find() async => all;
+}
+
+class _NoNotes extends LeftoverStore {
+  @override
+  Future<void> end(String id) async {}
+}
+
+class _Locks extends TaskRunLocks {
+  _Locks(Directory own) : super(baseDir: () async => own);
+  final held = <String>[];
+  @override
+  Future<bool> tryAcquire(String taskId) async {
+    final mine = await super.tryAcquire(taskId);
+    if (mine) held.add(taskId);
+    return mine;
+  }
 }
 
 RcloneFile _file(String name, {bool dir = false}) =>
@@ -844,8 +920,9 @@ void main() {
       }
       for (final (mode, times) in [
         (TransferMode.copy, 1),
-        (TransferMode.move, 2),
+        (TransferMode.move, 1),
       ]) {
+        SharedPreferences.setMockInitialValues({});
         final disk = _Disk({'a/f': 'mine', 'far/a/f': 'same'})
           ..roots['box'] = 'far/';
         var asked = 0;
@@ -861,6 +938,444 @@ void main() {
         expect(disk.dirs, isEmpty);
       }
     });
+
+    /// A file from [src] to the same name on [_box], where there is another one.
+    /// Returns where folders were made to find out whether the two are one.
+    Future<List<Object?>> marks(
+      _Disk disk, {
+      Remote src = _pc,
+      JobType type = JobType.copy,
+    }) async {
+      final before = disk.sent('operations/mkdir').length;
+      // Another run of the app each time.
+      final job = await _move(
+        _container(disk),
+        'Documents/f',
+        'Documents/f',
+        src: src,
+        dst: _box,
+        type: type,
+      );
+      expect(job.status, JobStatus.success, reason: job.error);
+      expect(disk.dirs, isEmpty);
+      return [
+        for (final p in disk.sent('operations/mkdir').skip(before))
+          '${p['fs']}'.split(':').first,
+      ];
+    }
+
+    _Disk alike() =>
+        _Disk({'pc/Documents/f': 'mine', 'far/Documents/f': 'mine'})
+          ..roots.addAll({'C': 'pc/', 'gd': 'pc/', 'box': 'far/'});
+
+    test(
+      'nothing is made in a cloud when a disk is on the other side',
+      () async {
+        for (final type in [JobType.copy, JobType.move]) {
+          final disk = alike()..configs['box'] = {'type': 'onedrive'};
+          expect(await marks(disk, type: type), ['C']);
+        }
+        // A disk that is one with it is still found out.
+        final one = _Disk({'Documents/f': 'mine'})
+          ..configs['box'] = {'type': 'onedrive'};
+        final job = await _move(
+          _container(one),
+          'Documents/f',
+          'Documents/f',
+          src: _pc,
+          dst: _box,
+        );
+        expect(job.error, contains('under two names'));
+        expect(one.files, {'Documents/f': 'mine'});
+      },
+    );
+
+    test('a server is asked after the disk, until it is edited', () async {
+      final disk = alike()..configs['box'] = {'type': 'sftp', 'host': 'one'};
+      expect(await marks(disk), ['C', 'box']);
+      // It is always asked: that leaves no trace online.
+      expect(await marks(disk), ['C']);
+      for (final another in ['two', null, null]) {
+        disk.volume = another;
+        expect(await marks(disk), ['C', 'box'], reason: 'disk $another');
+      }
+      disk.volume = 'one';
+      expect(await marks(disk), ['C']);
+      disk.configs['box'] = {'type': 'sftp', 'host': 'two'};
+      expect(await marks(disk), ['C', 'box']);
+    });
+
+    test('between clouds one is asked once, two kinds never', () async {
+      final disk = alike()
+        ..configs.addAll({
+          'gd': {'type': 'drive', 'token': 'a'},
+          'box': {'type': 'onedrive'},
+        });
+      expect(await marks(disk, src: _gd), isEmpty);
+      disk.configs['box'] = {'type': 'drive'};
+      expect(await marks(disk, src: _gd), ['box']);
+      disk.configs['gd']!['token'] = 'the next hour';
+      expect(await marks(disk, src: _gd), isEmpty);
+    });
+
+    test('what a remote leads to is part of what is kept', () async {
+      // A move between them would send the files over themselves.
+      for (final wrap in [
+        {'type': 'chunker', 'remote': 'nas:Documents'},
+        {'type': 'union', 'upstreams': 'other:x "nas:My Documents:ro"'},
+        {'type': 'combine', 'upstreams': 'x=other: y=nas:'},
+        {'type': 'alias', 'remote': 'inner:'},
+      ]) {
+        final disk = alike()
+          ..configs.addAll({
+            'gd': wrap,
+            'inner': {'type': 'union', 'upstreams': 'nas:a other:b'},
+            'nas': {'type': 'sftp', 'host': 'one'},
+            'box': {'type': 'sftp', 'host': 'two'},
+          });
+        expect(await marks(disk, src: _gd), isNotEmpty);
+        expect(await marks(disk, src: _gd), isEmpty, reason: 'kept');
+        disk.configs['nas']!['host'] = 'two';
+        expect(await marks(disk, src: _gd), isNotEmpty, reason: '$wrap');
+      }
+    });
+
+    test('for a folder one mark online is enough', () async {
+      final disk = alike()
+        ..configs['box'] = {'type': 'webdav', 'vendor': 'nextcloud'};
+      final job = await _move(
+        _container(disk),
+        'Documents',
+        'Documents',
+        src: _pc,
+        dst: _box,
+        type: JobType.copy,
+      );
+      expect(job.status, JobStatus.success, reason: job.error);
+      expect(
+        [for (final p in disk.sent('operations/mkdir')) '${p['fs']}'],
+        ['C:/', 'box:'],
+      );
+    });
+
+    test('signing in to another account asks again', () async {
+      String token(String lasting, String hour) =>
+          jsonEncode({'access_token': hour, 'refresh_token': lasting});
+      final disk = alike()
+        ..configs.addAll({
+          'gd': {'type': 'drive', 'token': token('one', '1 pm')},
+          'box': {'type': 'drive', 'token': token('two', '1 pm')},
+        });
+      expect(await marks(disk, src: _gd), ['box']);
+      disk.configs['gd']!['token'] = token('one', '2 pm');
+      expect(await marks(disk, src: _gd), isEmpty);
+      disk.configs['gd']!['token'] = token('two', '3 pm');
+      expect(await marks(disk, src: _gd), ['box']);
+      // With some services the token does not tell.
+      expect(await marks(disk, src: _gd), isEmpty);
+      await PlacesApart.forget();
+      expect(await marks(disk, src: _gd), ['box']);
+    });
+
+    test('an edit counts at once, also within the same minute', () async {
+      final disk = alike()
+        ..configs.addAll({
+          'gd': {'type': 'sftp', 'host': 'one'},
+          'box': {'type': 'sftp', 'host': 'two'},
+        });
+      final c = _container(disk);
+      Future<Job> copy() =>
+          _move(c, 'Documents/f', 'Documents/f', dst: _box, type: JobType.copy);
+      expect((await copy()).status, JobStatus.success);
+      disk.configs['box']!['host'] = 'one';
+      disk.roots['box'] = 'pc/';
+      expect((await copy()).error, contains('under two names'));
+    });
+
+    test('a drive that is mounted here is what it was mounted from', () async {
+      final disk = alike()
+        ..configs.addAll({
+          'box': {'type': 'onedrive'},
+          'gd': {'type': 'drive'},
+        })
+        ..mounts['C:'] = 'gd:';
+      expect(await marks(disk), isEmpty);
+      final one = _Disk({'Documents/f': 'mine'})..mounts['C:'] = 'box:';
+      final job = await _move(
+        _container(one),
+        'Documents/f',
+        'Documents/f',
+        src: _pc,
+        dst: _box,
+      );
+      expect(job.error, contains('under two names'));
+      expect(one.sent('operations/mkdir'), isEmpty);
+    });
+  });
+
+  group('what a run that was cut off has left', () {
+    late Directory own;
+    setUp(() => own = Directory.systemTemp.createTempSync('airclone-left'));
+    tearDown(() async {
+      for (final run in _Run.all) {
+        await run.dies();
+      }
+      _Run.all.clear();
+      own.deleteSync(recursive: true);
+    });
+
+    (ProviderContainer, _Run) start(_Disk disk) {
+      final run = _Run(own);
+      return (
+        _container(disk, [leftoverStoreProvider.overrideWithValue(run.store)]),
+        run,
+      );
+    }
+
+    /// Moves `a/d` over `b/d`, and ends the app when the engine has set one old
+    /// file aside and moved another one.
+    Future<_Run> cutOff(_Disk disk, {bool asTask = false}) async {
+      final (c, run) = start(disk..holdJobs = true);
+      final service = c.read(transferServiceProvider);
+      if (asTask) {
+        await service.transferAdvancedRaw(
+          srcFs: 'gd:a/d',
+          dstFs: 'gd:b/d',
+          srcLabel: '',
+          dstLabel: '',
+          options: const TransferOptions(mode: TransferMode.move),
+        );
+      } else {
+        await service.transfer(
+          srcRemote: _gd,
+          srcPath: 'a/d',
+          dstRemote: _gd,
+          dstPath: 'b/d',
+          type: JobType.move,
+          replaces: true,
+        );
+      }
+      for (var i = 0; i < 100 && disk.sent('sync/move').isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      final dir = disk._at(
+        (disk.sent('sync/move').single['_config'] as Map)['BackupDir'],
+      );
+      disk.files
+        ..['$dir/1'] = disk.files.remove('b/d/1')!
+        ..['$dir/2'] = disk.files.remove('b/d/2')!
+        ..['b/d/2'] = disk.files.remove('a/d/2')!;
+      disk.holdJobs = false;
+      return run;
+    }
+
+    const files = {
+      'a/d/1': 'new 1',
+      'a/d/2': 'new 2',
+      'b/d/1': 'old 1',
+      'b/d/2': 'old 2',
+    };
+
+    test('is offered when that run is over, and not before', () async {
+      for (final asTask in [false, true]) {
+        final disk = _Disk(files);
+        final run = await cutOff(disk, asTask: asTask);
+        final before = {...disk.files};
+        final (c, _) = start(disk);
+        final left = c.read(leftoversProvider);
+        expect(await left.find(), isEmpty, reason: 'it may still be at work');
+        await run.dies();
+        final found = await left.find();
+        expect(found.single.place, 'gd:b/d');
+        expect(leftoverLabel(found.single.old!), 'Old files kept by Airclone');
+        expect(disk.files, before, reason: 'nothing happens by itself');
+        // A third one does not offer the same.
+        expect(await start(disk).$1.read(leftoversProvider).find(), isEmpty);
+
+        final rest = await left.putBack(found.single);
+        expect(disk.files, {
+          'a/d/1': 'new 1',
+          'b/d/1': 'old 1',
+          'b/d/2': 'new 2',
+          // It was replaced, and is not deleted without a word.
+          '${disk._at(rest!.fs, rest.old)}/2': 'old 2',
+        });
+        expect(await left.remove(rest), isNull);
+        expect(disk.files, {
+          'a/d/1': 'new 1',
+          'b/d/1': 'old 1',
+          'b/d/2': 'new 2',
+        });
+        expect(Directory('${own.path}/leftovers').listSync(), isEmpty);
+      }
+    });
+
+    test('a file, and an archive that is not complete', () async {
+      for (final (kind, there, after) in [
+        (LeftoverKind.file, null, {'b/f': 'old'}),
+        (LeftoverKind.file, 'new', {'b/f': 'new', 'b/f.x': 'old'}),
+        (LeftoverKind.archive, 'par', {'b/f': 'old'}),
+      ]) {
+        final old = SetAside(_Disk({}), 'gd:', 'b/f', SetAside.tagFor(1)).aside;
+        final disk = _Disk({old: 'old', 'b/f': ?there});
+        final run = _Run(own);
+        await run.store.begin(
+          't1',
+          kind: kind,
+          fs: 'gd:',
+          path: 'b/f',
+          old: old,
+        );
+        await run.dies();
+        final left = start(disk).$1.read(leftoversProvider);
+        final rest = await left.putBack((await left.find()).single);
+        expect(
+          disk.files.map((k, v) => MapEntry(k == old ? 'b/f.x' : k, v)),
+          after,
+        );
+        if (rest != null) await left.remove(rest);
+        expect(disk.files.keys, ['b/f']);
+      }
+    });
+
+    test(
+      'nothing is written down when it is over, or could be secret',
+      () async {
+        final disk = _Disk(files);
+        final (c, run) = start(disk);
+        expect((await _move(c, 'a/d', 'b/d')).status, JobStatus.success);
+        expect(Directory('${own.path}/leftovers').listSync(), isEmpty);
+        await run.store.begin(
+          't2',
+          kind: LeftoverKind.folder,
+          fs: ":sftp,pass='secret':",
+          path: 'b',
+          old: 'airclone-old-abcdefgh1',
+        );
+        expect(Directory('${own.path}/leftovers').listSync(), isEmpty);
+      },
+    );
+
+    test('what cannot be reached now is asked about another time', () async {
+      final disk = _Disk(files);
+      final run = await cutOff(disk);
+      await run.dies();
+      disk.stale = 'gd:';
+      final (c, later) = start(disk);
+      expect(await c.read(leftoversProvider).find(), isEmpty);
+      await later.dies();
+      disk.stale = null;
+      final again = start(disk).$1.read(leftoversProvider);
+      expect(await again.find(), hasLength(1));
+    });
+
+    test('a list that names other files is not followed', () async {
+      final run = _Run(own);
+      await run.store.begin(
+        't3',
+        kind: LeftoverKind.folder,
+        fs: 'gd:',
+        path: 'b',
+        old: 'a/d',
+      );
+      await run.dies();
+      final left = start(_Disk(files)).$1.read(leftoversProvider);
+      expect(await left.find(), isEmpty);
+    });
+
+    testWidgets('the question says what each button does', (tester) async {
+      const old = 'b/airclone-old-abcdefgh1';
+      final disk = _Disk({'$old/1': 'old', 'b/d/2': 'new'});
+      final l = Leftover(
+        id: 'x',
+        session: 's',
+        at: DateTime(2026, 12, 22, 9),
+        kind: LeftoverKind.folder,
+        fs: 'gd:',
+        path: 'b/d',
+        old: old,
+      );
+      final c = _container(disk, [
+        leftoverStoreProvider.overrideWithValue(_NoNotes()),
+      ]);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: c,
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            home: LeftoversDialog([l]),
+          ),
+        ),
+      );
+      expect(find.text('gd:b/d'), findsOneWidget);
+      expect(find.textContaining('deletes the old files for good'), findsOne);
+      expect(find.text('Remove the leftovers'), findsOne);
+      expect(disk.files, hasLength(2));
+      await tester.tap(find.text('Put the old files back'));
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+      expect(find.text('Done. The old files are back.'), findsOne);
+      expect(find.text('Close'), findsOne);
+      expect(disk.files, {'b/d/1': 'old', 'b/d/2': 'new'});
+    });
+  });
+
+  testWidgets('the question comes once, when the engine runs', (tester) async {
+    final l = Leftover(
+      id: 'x',
+      session: 's',
+      at: DateTime(2026, 12, 22, 9),
+      kind: LeftoverKind.extract,
+      fs: 'gd:b',
+      path: '',
+      unpacked: 'airclone-extract-abcdefgh1',
+    );
+    final c = _container(_Disk({}), [
+      leftoversProvider.overrideWith((ref) => _Found(ref, [l])),
+    ]);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: c,
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: const LeftoversGate(child: Scaffold()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('A transfer was cut off'), findsOne);
+    expect(find.text('Put the old files back'), findsNothing);
+    await tester.tap(find.text('Ask again at the next start'));
+    await tester.pumpAndSettle();
+    expect(find.text('A transfer was cut off'), findsNothing);
+  });
+
+  test('renames on one Windows drive are done one at a time', () async {
+    Future<Map<dynamic, dynamic>> config(
+      String to, [
+      TransferOptions options = const TransferOptions(mode: TransferMode.move),
+    ]) async {
+      final disk = _Disk({'a/f': 'new', 'b/f': 'old'});
+      final c = _container(disk);
+      await c
+          .read(transferServiceProvider)
+          .transferAdvancedRaw(
+            srcFs: 'C:/a',
+            dstFs: to,
+            srcLabel: '',
+            dstLabel: '',
+            options: options,
+          );
+      expect((await _over(c)).status, JobStatus.success);
+      return disk.sent('sync/move').first['_config'] as Map;
+    }
+
+    expect(await config('C:/b'), containsPair('Transfers', 1));
+    expect(await config('C:/b'), containsPair('Checkers', 1));
+    expect(await config('D:/b'), isNot(contains('Transfers')));
+    const own = TransferOptions(mode: TransferMode.move, transfers: 7);
+    expect(await config('C:/b', own), containsPair('Transfers', 7));
   });
 
   group('two transfers to one name', () {
@@ -1357,10 +1872,7 @@ void _realEngine() {
     late ProviderContainer c;
     late Remote disk;
 
-    setUp(() async {
-      home = Directory.systemTemp.createTempSync('airclone-safety');
-      root = home.path.replaceAll(r'\', '/');
-      final config = File('$root/empty.conf')..writeAsStringSync('');
+    Future<_Rcd> launch(File config) async {
       final socket = await ServerSocket.bind('127.0.0.1', 0);
       final port = socket.port;
       await socket.close();
@@ -1384,6 +1896,14 @@ void _realEngine() {
           await Future<void>.delayed(const Duration(milliseconds: 100));
         }
       }
+      return client;
+    }
+
+    setUp(() async {
+      home = Directory.systemTemp.createTempSync('airclone-safety');
+      root = home.path.replaceAll(r'\', '/');
+      final config = File('$root/empty.conf')..writeAsStringSync('');
+      final client = await launch(config);
       disk = Remote(name: 'd', type: 'local', fs: '$root/w/', isLocal: true);
       Directory('$root/w').createSync();
       c = _container(client, [
@@ -1743,6 +2263,237 @@ void _realEngine() {
         expect(big.existsSync() ? big.lengthSync() : 'gone', size, reason: d);
         expect(job.error, contains('under two names'));
       }
+    }, timeout: const Timeout.factor(3));
+
+    test(
+      'after the engine and the app were ended, all can be put back',
+      () async {
+        const n = 400;
+        final before = {
+          for (var i = 0; i < n; i++) ...{'a/$i': 'new $i', 'b/$i': 'old $i'},
+        };
+        final own = Directory('$root/own')..createSync();
+        _Run? last;
+        Future<ProviderContainer> start(RcloneClient client) async =>
+            _container(client, [
+              leftoverStoreProvider.overrideWithValue((last = _Run(own)).store),
+            ]);
+        for (final wait in [250, 600]) {
+          write(before);
+          final first = await start(c.read(engineControllerProvider).client!);
+          await first
+              .read(transferServiceProvider)
+              .transferAdvancedRaw(
+                srcFs: '${disk.fs}a',
+                dstFs: '${disk.fs}b',
+                srcLabel: '',
+                dstLabel: '',
+                options: const TransferOptions(mode: TransferMode.move),
+              );
+          await Future<void>.delayed(Duration(milliseconds: wait));
+          engine.kill();
+          await engine.exitCode;
+          await last!.dies();
+          c.dispose();
+          final client = await launch(File('$root/empty.conf'));
+          c = _container(client);
+          final left = (await start(client)).read(leftoversProvider);
+          final found = await left.find();
+          if (found.isNotEmpty) {
+            final rest = await left.putBack(found.single);
+            if (rest != null) expect(await left.remove(rest), isNull);
+          }
+          final now = read();
+          expect(
+            now,
+            hasLength(greaterThan(n)),
+            reason: 'cut off in the middle',
+          );
+          for (var i = 0; i < n; i++) {
+            final (from, to) = (now.remove('a/$i'), now.remove('b/$i'));
+            expect((
+              from,
+              to,
+            ), from == null ? (null, 'new $i') : ('new $i', 'old $i'));
+          }
+          expect(now, isEmpty);
+          Directory('$root/w').deleteSync(recursive: true);
+          Directory('$root/w').createSync();
+        }
+        for (final run in _Run.all) {
+          await run.dies();
+        }
+      },
+      timeout: const Timeout.factor(3),
+    );
+
+    test('a task that starts while old files are put back waits', () async {
+      const n = 800;
+      final own = Directory('$root/own')..createSync();
+      final run = _Run(own);
+      const kept = 'airclone-old-abcdefgh1';
+      write({
+        for (var i = 0; i < n; i++) ...{
+          'b/$kept/$i': 'old $i',
+          'a/$i': 'new $i',
+        },
+      });
+      await run.store.begin(
+        't1',
+        kind: LeftoverKind.folder,
+        fs: '${disk.fs}b',
+        path: '',
+        old: kept,
+      );
+      await run.dies();
+      final client = c.read(engineControllerProvider).client!;
+      c.dispose();
+      final later = _Run(own);
+      c = _container(client, [
+        leftoverStoreProvider.overrideWithValue(later.store),
+      ]);
+      final left = c.read(leftoversProvider);
+      final found = (await left.find()).single;
+      final back = left.putBack(found);
+      while (!File('$root/w/b/0').existsSync()) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      final job = await task('${disk.fs}a', '${disk.fs}b');
+      expect(job.status, JobStatus.success, reason: job.error);
+      final rest = await back;
+      expect(rest, isNull);
+      // Put back first, and then replaced as the task says.
+      final now = read()..removeWhere((p, _) => p.contains('own/'));
+      expect(now, {for (var i = 0; i < n; i++) 'b/$i': 'new $i'});
+      await later.dies();
+    }, timeout: const Timeout.factor(3));
+
+    test('old files that a server does not show yet are kept', () async {
+      const n = 300;
+      write({
+        for (final d in ['stop', 'free'])
+          for (var i = 0; i < n; i++) '$d/a/$i': 'new $i',
+      });
+      final dav = await webdav();
+      final ops = RcApi(c.read(engineControllerProvider).client!).operations;
+      Map<String, String> old(String d) => {
+        for (var i = 0; i < n; i++) '$d/b/$i': 'old $i',
+      };
+      for (final d in ['stop', 'free']) {
+        await ops.list(dav.fs, d);
+        write(old(d));
+      }
+      await c
+          .read(transferServiceProvider)
+          .transferAdvancedRaw(
+            srcFs: '${dav.fs}stop/a',
+            dstFs: '${dav.fs}stop/b',
+            srcLabel: '',
+            dstLabel: '',
+            options: const TransferOptions(mode: TransferMode.move),
+          );
+      while (c.read(jobsControllerProvider).last.jobid == null) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      await c
+          .read(jobsControllerProvider.notifier)
+          .stop(c.read(jobsControllerProvider).last.id);
+      await _over(c);
+      // The server went on by itself for some seconds.
+      await Future<void>.delayed(const Duration(seconds: 3));
+      final now = read()..removeWhere((p, _) => !p.startsWith('stop/'));
+      expect(now, hasLength(2 * n), reason: 'Stop has stopped it');
+      // Without Replace.
+      final job = await _move(
+        c,
+        'free/a',
+        'free/b',
+        src: dav,
+        dst: dav,
+        replaces: false,
+      );
+      expect(job.status, JobStatus.failed);
+      expect(
+        read()..removeWhere((p, _) => !p.startsWith('free/b/')),
+        old('free'),
+      );
+      // One that is really not there is still moved in one go.
+      final free = await _move(c, 'free/a', 'free/c', src: dav, dst: dav);
+      expect(free.status, JobStatus.success, reason: free.error);
+      expect(Directory('$root/w/free/c').listSync(), hasLength(n));
+      expect(Directory('$root/w/free/a').existsSync(), isFalse);
+    }, timeout: const Timeout.factor(3));
+
+    test('what was two places can be one later', () async {
+      Future<void> lead(String to) async {
+        final link = Directory('$root/disk');
+        if (link.existsSync()) link.deleteSync();
+        final made = Platform.isWindows
+            ? await Process.run('cmd', [
+                ...['/c', 'mklink', '/J'],
+                ...[
+                  '$root/disk',
+                  '$root/$to',
+                ].map((p) => p.replaceAll('/', r'\')),
+              ])
+            : await Process.run('ln', ['-s', '$root/$to', '$root/disk']);
+        expect(made.exitCode, 0, reason: '${made.stderr}');
+      }
+
+      for (final d in ['file', 'folder']) {
+        write({'$d/x': 'x'});
+        File('$root/far/$d/x')
+          ..createSync(recursive: true)
+          ..writeAsStringSync('x');
+      }
+      final dav = await webdav();
+      final ops = RcApi(c.read(engineControllerProvider).client!).operations;
+      final link = Remote(
+        name: 'l',
+        type: 'local',
+        fs: '$root/disk/',
+        isLocal: true,
+      );
+      await lead('far');
+      const copies = TransferOptions();
+      for (final d in ['file', 'folder']) {
+        final job = d == 'file'
+            ? await _move(
+                c,
+                'file/x',
+                'file/x',
+                src: link,
+                dst: dav,
+                type: JobType.copy,
+              )
+            : await task('${link.fs}$d', '${dav.fs}$d', copies);
+        expect(job.status, JobStatus.success, reason: job.error);
+      }
+      // Another disk under the same letter, or a link that leads elsewhere.
+      await lead('w');
+      final client = c.read(engineControllerProvider).client!;
+      c.dispose();
+      c = _container(client);
+      const size = 30 << 20;
+      for (final d in ['file', 'folder']) {
+        await ops.list(dav.fs, d);
+        final big = File('$root/w/$d/big')
+          ..writeAsBytesSync(List.filled(size, 65));
+        final job = d == 'file'
+            ? await _move(
+                c,
+                'file/big',
+                'file/big',
+                src: link,
+                dst: dav,
+                replaces: false,
+              )
+            : await task('${link.fs}$d', '${dav.fs}$d', copies);
+        expect(big.existsSync() ? big.lengthSync() : 'gone', size, reason: d);
+        expect(job.error, contains('under two names'));
+      }
+      Directory('$root/disk').deleteSync();
     }, timeout: const Timeout.factor(3));
 
     test('so are two names of one bucket, and an open crypt', () async {

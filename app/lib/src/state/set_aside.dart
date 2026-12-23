@@ -1,5 +1,37 @@
 import 'package:airclone_rc/airclone_rc.dart';
 
+import 'name_conflict.dart';
+
+/// Beginnings of the names that the app gives to what it needs for a moment.
+const _oldMark = 'airclone-old-';
+const unpackMark = 'airclone-extract-';
+
+/// What to call a file or folder [name] (or a path to it) that a transfer has
+/// set aside or not put in place yet, or null when it is not one of these.
+String? leftoverLabel(String name) {
+  final own = name.substring(name.lastIndexOf('/') + 1);
+  final tag = RegExp(r'^[a-z0-9]{8,}$');
+  final at = own.lastIndexOf(_oldMark);
+  if (at >= 0 && tag.hasMatch(own.substring(at + _oldMark.length))) {
+    if (at == 0) return 'Old files kept by Airclone';
+    if (own[at - 1] == '.') return 'Old file kept by Airclone';
+  }
+  return own.startsWith(unpackMark) &&
+          tag.hasMatch(own.substring(unpackMark.length))
+      ? 'Unfinished extraction by Airclone'
+      : null;
+}
+
+/// Goes with a move that renames within one Windows drive. Several renames from
+/// folder to folder at once hold each other up there: with the old files set
+/// aside, 1000 of them take 28 seconds eight at a time, and 2 one at a time.
+Map<String, Object?> oneByOne(String srcFs, String dstFs) {
+  final (from, to) = (placeOf(srcFs).first, placeOf(dstFs).first);
+  return from == to && RegExp(r'^[A-Za-z]:$').hasMatch(from)
+      ? const {'Transfers': 1, 'Checkers': 1}
+      : const {};
+}
+
 /// Keeps the file at [path] on [fs] while another one takes its place, so that
 /// it is not gone when the other one does not arrive.
 ///
@@ -8,6 +40,10 @@ import 'package:airclone_rc/airclone_rc.dart';
 /// under the name [aside].
 class SetAside {
   SetAside(this._client, this.fs, this.path, String tag) : suffix = _mark(tag);
+
+  /// For one that was set aside earlier, and is now at [aside].
+  SetAside.at(this._client, this.fs, this.path, String aside)
+    : suffix = aside.substring(path.length);
 
   final RcloneClient _client;
   final String fs;
@@ -18,14 +54,14 @@ class SetAside {
   final String suffix;
   String get aside => '$path$suffix';
 
-  static String _mark(String tag) => '.airclone-old-$tag';
+  static String _mark(String tag) => '.$_oldMark$tag';
 
   /// A folder next to the folder [path], for the engine's `BackupDir`.
   static String folderFor(String path, String tag) {
     final parent = path.contains('/')
         ? path.substring(0, path.lastIndexOf('/') + 1)
         : '';
-    return '${parent}airclone-old-$tag';
+    return '$parent$_oldMark$tag';
   }
 
   static String tagFor(int jobId) =>

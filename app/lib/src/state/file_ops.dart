@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import '../rclone/models/remote.dart';
 import 'engine_controller.dart';
+import 'set_aside.dart';
 import 'transfer_options.dart';
 
 /// Joins a remote-relative parent path with a leaf [name], avoiding a leading
@@ -423,6 +424,7 @@ class FileOps {
         r.fs,
         config: {
           'IgnoreTimes': true,
+          ...oneByOne(r.fs, r.fs),
           if (aside != null) 'BackupDir': folderFs(r, aside),
         },
         filter: filter,
@@ -441,17 +443,35 @@ class FileOps {
   /// Puts the files in folder [aside] back into [path] on [r], except those that
   /// have another one in their place, and removes [aside] with these. An empty
   /// [path] is the top of [r], where [aside] is then too.
-  Future<void> putFolderBack(Remote r, String aside, String path) async {
+  ///
+  /// With [keepsRest] those stay in [aside], and it goes only when it is empty.
+  Future<void> putFolderBack(
+    Remote r,
+    String aside,
+    String path, {
+    bool keepsRest = false,
+  }) async {
     final client = _clientFor('sync/move');
     final ops = RcApi(client).operations;
     if (await ops.stat(r.fs, aside) == null) return;
-    await _moveFolder(
-      client,
-      folderFs(r, aside),
-      path.isEmpty ? r.fs : folderFs(r, path),
-      filter: path.isEmpty ? filterLeavingOut(null, aside) : null,
-    );
-    await removeFolder(r, aside);
+    // A server may still be busy with a rename that was stopped, and put one
+    // more file there. So a remote is looked at again before the rest goes.
+    for (final _ in [1, if (!r.isLocal && !keepsRest) 2]) {
+      await _moveFolder(
+        client,
+        folderFs(r, aside),
+        path.isEmpty ? r.fs : folderFs(r, path),
+        config: {'IgnoreExisting': true, ...oneByOne(r.fs, r.fs)},
+        filter: path.isEmpty ? filterLeavingOut(null, aside) : null,
+      );
+      if (await ops.stat(r.fs, aside) == null) return;
+    }
+    if (!keepsRest) return removeFolder(r, aside);
+    try {
+      await ops.rmdir(r.fs, aside);
+    } on RcloneException {
+      // There is something in it.
+    }
   }
 
   /// Removes the folder [path] with everything in it, if there is one.

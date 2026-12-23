@@ -46,6 +46,21 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
 **Files Modified:** `app/lib/src/ui/mac/*`; `app/lib/src/state/`: `arranged_layout.dart`, `browser_controller.dart`, `explorer_view.dart`; `app/lib/src/ui/`: `commands/app_commands.dart`, `layouts/layout_spec.dart`, `layouts/layout_session.dart`, `layout_kit/menu_panel.dart`, `icons/command_glyphs.dart`, `shortcuts_dialog.dart`, `browser_pane.dart`, `mobile_home.dart`; `app/test/mac_{style,item,shell}_test.dart`, `app/test/support/mac_rig.dart`, `app/test/{layout_switch,app_commands}_test.dart`; wiki
 **Database/API Changes:** None. `ViewMode` has a sixth value, `gallery`, which can be stored in the view memory of macOS Style.
 **Summary:** macOS Style has a window of its own instead of Airclone's: side bar, toolbar, tabs, path bar, status bar and preview, with sizes and colors in one file and our own icons. The files in it are still drawn by Airclone's views. Its list folds folders open in place, a new sort by date or size starts with the newest or largest, and F6 goes round the window. It is still experimental; no other layout changes.
+## [2026-12-22] - Remembered answers that had become wrong, and tasks that start while files are put back
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/`: `disk_identity.dart` (new), `same_place.dart`, `remote_nature.dart`, `places_apart.dart`, `transfer_service.dart`, `leftovers.dart`, `add_remote_controller.dart`, `config_transfer_controller.dart`; `app/lib/src/native/native_probes_io.dart`, `native_probes_web.dart`; `write_safety_test.dart`, `reconnect_remote_test.dart`; `wiki/features/feat-file-browser.md`
+**Database/API Changes:** The hashes in `places_apart` hold more, so earlier answers are asked for once more.
+**Summary:** "These are two places" was kept for 30 days also when the path led to another disk by then, when a remote behind a chunker or union was edited, or after signing in to another account. With an old listing on the server, a move then destroyed the only copy.
+A folder needs one mark online, not two. A task that starts while old files are put back waits for that.
+
+## [2026-12-22] - Fewer marks online, leftovers offered at the start, faster local moves
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/`: `remote_nature.dart`, `places_apart.dart`, `leftovers.dart` (new), `same_place.dart`, `set_aside.dart`, `transfer_service.dart`, `file_ops.dart`, `archive_service.dart`, `file_type_label.dart`; `app/lib/src/ui/`: `leftovers_dialog.dart` (new), `app.dart`; `write_safety_test.dart`, `transfer_overwrite_test.dart`; `wiki/features/feat-file-browser.md`, `docs/guide/transferring.md`
+**Database/API Changes:** `places_apart` is used by every transfer, and its hashes include the settings of the remotes. New folder `leftovers/` in the app's own folder.
+**Summary:** The check for one place under two names asks a disk first and mostly leaves clouds alone. After a crash the app offers to put old files back or to remove them. A task move that replaces 1,000 local files takes about 6 seconds instead of 25 to 32.
+A folder moved within one file server that shows an old listing no longer goes over the files there without setting them aside.
 
 ## [2026-12-22] - The layout foundation joined, and columns act on the open folder
 

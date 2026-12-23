@@ -10,6 +10,7 @@ import 'package:airclone_rc/airclone_rc.dart';
 import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/add_remote_controller.dart';
 import 'package:airclone/src/state/engine_controller.dart';
+import 'package:airclone/src/state/places_apart.dart';
 import 'package:airclone/src/state/providers_provider.dart';
 import 'package:airclone/src/state/reconnect.dart';
 import 'package:airclone/src/ui/add_remote_dialog.dart';
@@ -18,6 +19,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 // flutter_test's binding also defines `EnginePhase`; hide it so ours wins.
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _Client implements RcloneClient {
   final calls = <({String method, Map<String, dynamic>? params})>[];
@@ -152,6 +154,20 @@ void main() {
       expect(s.reconnect, isTrue);
     },
   );
+
+  test('what was found out about the old account is forgotten', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({});
+    await PlacesApart.add(['gd:', 'box:']);
+    expect(await PlacesApart.has(['gd:', 'box:']), isTrue);
+    final ctrl = _container(
+      _Client(),
+    ).read(addRemoteControllerProvider.notifier);
+    await ctrl.startReconnect(_gd);
+    await ctrl.signIn(SignInMethod.thisDevice);
+    await pumpEventQueue();
+    expect(await PlacesApart.has(['gd:', 'box:']), isFalse);
+  });
 
   test(
     'a question after the sign-in continues as an update, refresh kept',

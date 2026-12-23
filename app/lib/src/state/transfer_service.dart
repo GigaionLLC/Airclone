@@ -1,16 +1,15 @@
 import 'dart:async';
-import 'dart:convert';
 
-import 'package:crypto/crypto.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../rclone/models/job.dart';
 import '../rclone/models/remote.dart';
 import 'package:airclone_rc/airclone_rc.dart';
+import 'disk_identity.dart';
 import 'engine_controller.dart';
 import 'file_ops.dart';
 import 'jobs_controller.dart';
+import 'leftovers.dart';
 import 'name_conflict.dart';
 import 'same_place.dart';
 import 'set_aside.dart';
@@ -118,6 +117,7 @@ class TransferService {
         jobs.markDone(job.id, JobStatus.failed, error: one);
         return;
       }
+      if (isDir && isMove) await _lookAgain(client, srcRemote.fs, to);
       final keepsEmpty =
           isDir && (isMove || await _holdsEmptyFolders(client, dstRemote));
       final keepsOld =
@@ -142,6 +142,7 @@ class TransferService {
         // Of an attempt that was cut off. Another one could go over it.
         if (attempt > 1 && !await _tidied(job.id, old)) return;
         jobs.sayWhenCut(job.id, _cut(old));
+        await old.begin(_ref.read(leftoverStoreProvider), tag);
       }
       // Where nothing is kept, a failed upload may have taken the old file along.
       final mayLose = replaces && old == null;
@@ -161,6 +162,7 @@ class TransferService {
         // the calls for one file take no notice of it.
         if (!replaces) isDir && !isMove ? 'Immutable' : 'IgnoreExisting': true,
         if (sendsAll) 'IgnoreTimes': true,
+        if (isDir && isMove) ...oneByOne(srcRemote.fs, dstRemote.fs),
         ...?old?.config,
       };
       if (isDir) {
@@ -274,7 +276,7 @@ class TransferService {
     final known = _known;
     return known != null && identical(known.client, client)
         ? known
-        : _known = SamePlace(client);
+        : _known = SamePlace(client, identity: _ref.read(diskIdentityProvider));
   }
 
   /// Why [from] cannot go to [to]: they are one thing under two names, or the
@@ -304,46 +306,6 @@ class TransferService {
         : null;
   }
 
-  static const _apartKey = 'places_apart';
-  static const _apartFor = Duration(days: 30);
-
-  /// The pairs of folders that were found to be two, and when. A copy that runs
-  /// every night would make and remove a folder on both sides each time.
-  Future<Map<String, dynamic>> _apart(SharedPreferences p) async {
-    final known = jsonDecode(p.getString(_apartKey) ?? '{}');
-    final since = DateTime.now().subtract(_apartFor).millisecondsSinceEpoch;
-    return {
-      if (known is Map)
-        for (final MapEntry(:key, :value) in known.entries)
-          if (value is int && value > since) '$key': value,
-    };
-  }
-
-  /// A fs can hold a password, so only a hash is written down.
-  static String _pair(Place a, Place b) => sha256
-      .convert(utf8.encode(jsonEncode([a.fs, a.path, b.fs, b.path])))
-      .toString();
-
-  Future<bool> _areApart(Place a, Place b) async {
-    try {
-      final known = await _apart(await SharedPreferences.getInstance());
-      return known.containsKey(_pair(a, b));
-    } catch (_) {
-      return false;
-    }
-  }
-
-  Future<void> _setApart(Place a, Place b) async {
-    try {
-      final p = await SharedPreferences.getInstance();
-      final now = DateTime.now().millisecondsSinceEpoch;
-      final known = {...await _apart(p), _pair(a, b): now};
-      await p.setString(_apartKey, jsonEncode(known));
-    } catch (_) {
-      // Asked again next time.
-    }
-  }
-
   /// The transfers at work or waiting for another one, in the order in which
   /// they began.
   final _writes = <_Write>[];
@@ -355,7 +317,21 @@ class TransferService {
     return write;
   }
 
+  /// Does [work] in the folder or file [at]. Transfers to the same place that
+  /// begin meanwhile wait until it is done.
+  Future<T> whileOthersWait<T>(Place at, Future<T> Function() work) async {
+    final write = _Write(-1, 0, [(from: at, to: at)])..isHeld = true;
+    _writes.add(write);
+    try {
+      return await work();
+    } finally {
+      write.isHeld = false;
+      _writes.remove(write);
+    }
+  }
+
   bool _isBusy(_Write w) {
+    if (w.jobId < 0) return w.isHeld;
     try {
       final jobs = _ref.read(jobsControllerProvider.notifier);
       return jobs.isUnderWay(w.jobId, w.attempt);
@@ -438,6 +414,45 @@ class TransferService {
         placeOf(from.fs).first == placeOf(to.fs).first ||
         await _isOneRemote(client, from, to);
     return same && await SetAside.neededOn(client, to.fs);
+  }
+
+  /// Makes a file server read the folder [to] again when it says that there is
+  /// none, before a folder from [srcFs] is moved there.
+  ///
+  /// It may not show yet what was put there on its disk. The engine then asks it
+  /// to rename the whole folder, and the server puts that over the files that are
+  /// there: none of them is set aside, and Stop does not reach it. A server reads
+  /// a folder that it was asked to make, so this makes it, and removes it again
+  /// when it is empty. With files in it, the engine moves one file at a time.
+  Future<void> _lookAgain(RcloneClient client, String srcFs, Place to) async {
+    final ops = RcApi(client).operations;
+    try {
+      if (!await _isOneRemote(client, _whole(srcFs), _whole(to.fs)) ||
+          !await _places(client).mayBeBehind(to.fs)) {
+        return;
+      }
+      if (await _namesAt(client, to) != null) return;
+      await ops.mkdir(to.fs, to.path);
+      if ((await _namesAt(client, to))?.isEmpty ?? false) {
+        // It refuses when there is something after all.
+        await ops.rmdir(to.fs, to.path);
+      }
+    } catch (_) {
+      // The move will not get there either.
+    }
+  }
+
+  /// What is in the folder [at], or null when there is none.
+  Future<List<String>?> _namesAt(RcloneClient client, Place at) async {
+    try {
+      final inside = await RcApi(
+        client,
+      ).operations.listOrNull(at.fs, at.path, opt: Remote.namesOpt);
+      return inside?.map((f) => f.name).toList();
+    } on RcloneException catch (e) {
+      if (e.message.contains('directory not found')) return null;
+      rethrow;
+    }
   }
 
   /// Whether two remotes are one to the engine: an alias is what it leads to.
@@ -1003,7 +1018,7 @@ class TransferService {
         ]);
         if (!await _turnComes(client, write)) return;
       }
-      if (!options.dryRun && (moves || !await _areApart(from, to))) {
+      if (!options.dryRun) {
         final one = await _isItself(
           client,
           from,
@@ -1017,11 +1032,14 @@ class TransferService {
           jobs.markDone(job.id, JobStatus.failed, error: one);
           return;
         }
-        if (!moves && await _places(client).wereApart(from, to)) {
-          await _setApart(from, to);
-        }
       }
       if (moves) {
+        // A rule makes the engine move file by file.
+        if (params['_filter'] == null) await _lookAgain(client, srcFs, to);
+        params = {
+          ...params,
+          '_config': {...oneByOne(srcFs, dstFs), ...?params['_config'] as Map?},
+        };
         if (replaces &&
             !options.keepReplaced &&
             await _movesByItself(client, _whole(srcFs), _whole(dstFs)) &&
@@ -1035,6 +1053,7 @@ class TransferService {
           );
           if (attempt > 1 && !await _tidied(job.id, old)) return;
           jobs.sayWhenCut(job.id, _cut(old));
+          await old.begin(_ref.read(leftoverStoreProvider), tag);
           params = {
             ...params,
             '_config': {...?params['_config'] as Map?, ...old.config},
@@ -1230,6 +1249,9 @@ class _Write {
 
   /// True as long as it is not known.
   bool isFolder = true;
+
+  /// For one that is no job (see [TransferService.whileOthersWait]).
+  bool isHeld = false;
 }
 
 /// What a move is about to replace, kept until the new one is there.
@@ -1243,9 +1265,27 @@ abstract class _Replacing {
   /// Set by Stop, and done when that has put things right.
   Completer<void>? stopping;
 
+  LeftoverStore? _notes;
+  String _tag = '';
+
+  /// Writes it down, so that it is offered at the next start when the app is
+  /// ended in the middle.
+  Future<void> begin(LeftoverStore notes, String tag) =>
+      note(_notes = notes, _tag = tag);
+
   /// Both return what is wrong, or null.
-  Future<String?> drop();
-  Future<String?> putBack();
+  Future<String?> drop() => _ended(dropNow());
+  Future<String?> putBack() => _ended(putBackNow());
+
+  Future<String?> _ended(Future<String?> left) async {
+    final what = await left;
+    if (what == null) await _notes?.end(_tag);
+    return what;
+  }
+
+  Future<void> note(LeftoverStore notes, String tag);
+  Future<String?> dropNow();
+  Future<String?> putBackNow();
 }
 
 class _ReplacingFile extends _Replacing {
@@ -1260,12 +1300,20 @@ class _ReplacingFile extends _Replacing {
   @override
   String get aside => _old.aside;
   @override
-  Future<String?> drop() => _old.drop();
+  Future<void> note(LeftoverStore notes, String tag) => notes.begin(
+    tag,
+    kind: LeftoverKind.file,
+    fs: _old.fs,
+    path: _old.path,
+    old: aside,
+  );
+  @override
+  Future<String?> dropNow() => _old.drop();
 
   /// The new one can be there after an error too, as when only its source could
   /// not be deleted.
   @override
-  Future<String?> putBack() => _old.putBack(
+  Future<String?> putBackNow() => _old.putBack(
     arrived: (now) async {
       final from = await RcApi(_client).operations.stat(_srcFs, _srcPath);
       return from == null || from.size >= 0 && from.size == now.size;
@@ -1285,7 +1333,16 @@ class _ReplacingFolder extends _Replacing {
   Map<String, dynamic> get config => {'BackupDir': folderFs(_remote, aside)};
 
   @override
-  Future<String?> drop() async {
+  Future<void> note(LeftoverStore notes, String tag) => notes.begin(
+    tag,
+    kind: LeftoverKind.folder,
+    fs: _remote.fs,
+    path: _path,
+    old: aside,
+  );
+
+  @override
+  Future<String?> dropNow() async {
     try {
       await _ops.removeFolder(_remote, aside);
       return null;
@@ -1296,7 +1353,7 @@ class _ReplacingFolder extends _Replacing {
   }
 
   @override
-  Future<String?> putBack() async {
+  Future<String?> putBackNow() async {
     try {
       await _ops.putFolderBack(_remote, aside, _path);
       return null;
