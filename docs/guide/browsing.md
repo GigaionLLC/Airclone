@@ -636,8 +636,9 @@ What works differently from the Airclone layout:
 - `Ctrl+Shift+1` to `Ctrl+Shift+8` choose the view, `Ctrl+D` and `Shift+Delete` delete (it always asks),
   `Ctrl+E` searches and `Ctrl+R` refreshes.
 - On a Mac, an iPad and in a browser on a Mac, `Cmd` takes the place of `Ctrl`, and `Ctrl` keeps working.
-  `Cmd+Backspace` deletes and `Cmd+D` does nothing. Tabs stay on `Ctrl+Tab`. While dragging, `Option`
-  copies and `Cmd` moves. In a browser, menus and `F1` leave out the keys the browser keeps for itself,
+  `Cmd+Backspace` deletes and `Cmd+D` does nothing. Tabs stay on `Ctrl+Tab`, and the views of
+  `Ctrl+Shift+3` to `6` keep `Ctrl`, because a Mac takes pictures of the screen with `Cmd`. While
+  dragging, `Option` copies and `Cmd` moves. In a browser, menus and `F1` leave out the keys the browser keeps for itself,
   such as `Ctrl+T`.
 - **Open** comes first in the menu of a file. A file on this computer opens in its own app, and `Preview`
   is the row below. A file on a remote opens in the preview.
