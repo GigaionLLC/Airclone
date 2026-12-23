@@ -33,6 +33,7 @@ final macSpec = LayoutSpec(
   isSolid: true,
   newestFirst: true,
   renamesInPlace: macRenamesInPlace,
+  newFolder: macNewFolder,
   showInfo: showMacInfo,
   goToFolder: macGoToFolder,
   quickLook: showMacQuickLook,

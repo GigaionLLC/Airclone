@@ -74,7 +74,9 @@ abstract final class AppCommands {
     label: (_) => 'Folder',
     icon: (_) => Icons.create_new_folder_outlined,
     blocked: _noFolder,
-    run: (s) => createFolderIn(s.context, s.ref, s.pane),
+    run: (s) => s.spec.newFolder != null
+        ? s.spec.newFolder!(s)
+        : createFolderIn(s.context, s.ref, s.pane),
   );
 
   static final uploadFile = AppCommand(

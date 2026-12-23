@@ -1272,6 +1272,14 @@ class BrowserController extends Notifier<BrowserState> {
     _set(_selectVisible(state.copyWith(selected: names)));
   }
 
+  /// Make [paths] the selection of the tree, less those that are not on screen.
+  /// The keyboard goes to [cursor], or stays.
+  void setTreeSelection(Set<String> paths, {String? cursor}) {
+    if (!state.viewMode.byPath || state.search.inSubfolders) return;
+    final tree = state.tree.copyWith(selected: paths, cursor: cursor);
+    _set(_selectVisible(state.copyWith(tree: tree)));
+  }
+
   /// Replace the selection with just [name] (used by type-to-navigate and the
   /// search dialog's reveal). Both hand over a root-level name, so in the tree
   /// this selects the top-level row and moves the cursor to it — type-to-jump

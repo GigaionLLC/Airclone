@@ -13,6 +13,7 @@ import 'package:airclone/src/ui/column_header.dart' show SortKey;
 import 'package:airclone/src/ui/commands/app_commands.dart';
 import 'package:airclone/src/ui/commands/thumbnail_commands.dart';
 import 'package:airclone/src/ui/icons/command_glyphs.dart';
+import 'package:airclone/src/ui/layout_kit/rename_field.dart';
 import 'package:airclone/src/ui/mac/mac_file_area.dart';
 import 'package:airclone/src/ui/mac/mac_menus.dart';
 import 'package:airclone/src/ui/mac/mac_path_bar.dart';
@@ -199,7 +200,7 @@ void main() {
     FocusManager.instance.primaryFocus?.unfocus();
     await t.pumpAndSettle();
     await shell.press(LogicalKeyboardKey.enter);
-    expect(find.text('Rename'), findsWidgets);
+    expect(find.byType(KitRenameField), findsOneWidget);
     expect(shell.client.writes, isEmpty);
   }, variant: shellPlatform);
 
