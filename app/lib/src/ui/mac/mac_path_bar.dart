@@ -172,7 +172,7 @@ class _Trail extends ConsumerWidget {
   static const double _arrow = 10;
   static const double _pad = 4;
 
-  /// The last one is not cut shorter than this. A longer path scrolls.
+  /// The last one and the remote are not cut shorter than this. A longer path scrolls.
   static const double _least = 72;
 
   @override
@@ -226,14 +226,16 @@ class _Trail extends ConsumerWidget {
           final widths = [for (final p in parts) p.full];
           double sum() =>
               widths.fold(last * _arrow, (all, width) => all + width);
-          // The middle gives way first, then the remote.
-          for (final i in [for (var i = 1; i < last; i++) i, if (last > 0) 0]) {
+          // The middle gives way first, then the end, and the remote only when
+          // nothing else is left.
+          for (var i = 1; i < last; i++) {
             if (sum() <= room) break;
             widths[i] = parts[i].small;
           }
-          final over = sum() - room;
-          if (over > 0) {
-            widths[last] = max(min(_least, widths[last]), widths[last] - over);
+          for (final i in {last, 0}) {
+            final over = sum() - room;
+            if (over <= 0) break;
+            widths[i] = max(min(_least, widths[i]), widths[i] - over);
           }
           return SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -334,13 +336,16 @@ class _Trail extends ConsumerWidget {
             if (named) ...[
               const SizedBox(width: _pad),
               Expanded(
-                child: Text(
-                  p.label,
-                  maxLines: 1,
-                  softWrap: false,
-                  overflow: TextOverflow.ellipsis,
-                  style: s.smallText,
-                ),
+                // The end of its name is what tells a remote from others.
+                child: p.folder.isEmpty && p.item == null
+                    ? MacName(p.label, style: s.smallText)
+                    : Text(
+                        p.label,
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
+                        style: s.smallText,
+                      ),
               ),
             ],
           ],
