@@ -26,11 +26,12 @@ import 'support/shell_harness.dart';
 
 class _Os extends OsIntegration {
   final opened = <String>[];
+  bool hasApp = true;
 
   @override
   Future<bool> openWithDefaultApp(String absPath) async {
     opened.add(absPath);
-    return true;
+    return hasApp;
   }
 }
 
@@ -200,6 +201,13 @@ void main() {
     AppCommands.openFile.call(s);
     await t.pumpAndSettle();
     expect(os.opened, ['X:/alpha.txt']);
+    expect(find.text('alpha.txt'), findsOneWidget);
+    os.hasApp = false;
+    AppCommands.openFile.call(s);
+    await t.pump(const Duration(milliseconds: 300));
+    await t.pump(const Duration(milliseconds: 300));
+    expect(os.opened, hasLength(2));
+    expect(find.text('alpha.txt'), findsNWidgets(2), reason: 'the preview');
   }, variant: _windows);
 
   testWidgets('a file on a remote opens in the preview', (t) async {

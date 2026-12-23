@@ -532,10 +532,11 @@ Future<void> checksumsOf(
 String? localOsPath(Remote? remote, String path) =>
     remote == null || !remote.isLocal ? null : '${remote.fs}$path';
 
-Future<void> openLocal(WidgetRef ref, BrowserState state, EntryLoc loc) async {
+/// False when nothing opened, such as when the system has no app for [loc].
+Future<bool> openLocal(WidgetRef ref, BrowserState state, EntryLoc loc) async {
   final p = localOsPath(state.remote, loc.path);
-  if (p == null) return;
-  await ref.read(osIntegrationProvider).openWithDefaultApp(p);
+  return p != null &&
+      await ref.read(osIntegrationProvider).openWithDefaultApp(p);
 }
 
 Future<void> revealLocal(

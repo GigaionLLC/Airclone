@@ -358,13 +358,18 @@ abstract final class AppCommands {
 
   /// Opens a file as Windows does: one on this computer in its own app, and any
   /// other in the preview, because opening it would download it and changes
-  /// would be lost. Where menus have it, [openWith] says nothing new.
+  /// would be lost. So does one that no app is there for. Where menus have it,
+  /// [openWith] says nothing new.
   static final openFile = AppCommand(
     id: 'openFile',
     label: (_) => 'Open',
     icon: (_) => Icons.open_in_new_outlined,
     applies: (s) => s.spec.explorerViews && s.oneFile != null,
-    run: (s) => openWith.applies(s) ? openWith.call(s) : preview.call(s),
+    run: (s) async {
+      final opened =
+          openWith.applies(s) && await openLocal(s.ref, s.state, s.oneFile!);
+      if (!opened && s.context.mounted) await preview.call(s);
+    },
   );
 
   static final preview = AppCommand(
