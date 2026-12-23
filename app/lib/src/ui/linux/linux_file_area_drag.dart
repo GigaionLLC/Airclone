@@ -1,0 +1,171 @@
+part of 'linux_file_area.dart';
+
+/// Dragging files out and in.
+extension _Dragging on _LinuxFileAreaState {
+  /// What a drag from the pressed item carries: what is selected in its own
+  /// folder. Items selected elsewhere are left out rather than sent from a
+  /// folder they are not in.
+  PaneDragData? _startDrag() {
+    final row = _rows.row(_press?.id);
+    _press = _click = null;
+    final remote = _state.remote;
+    if (row == null || remote == null) return null;
+    final picked = _selection.selected;
+    final files = [
+      for (final r in _rows.all)
+        if (r.file != null && r.folder == row.folder && picked.contains(r.id))
+          r.file!,
+    ];
+    return PaneDragData(
+      remote,
+      row.folder,
+      picked.contains(row.id) ? files : [row.file!],
+    );
+  }
+
+  /// A drag of [files], or of files from another app when null, is at [at].
+  void _dragOver(PaneDragData? files, Offset at) {
+    _dragged = files;
+    _dragSeen = true;
+    _edge.at(at, _areaBox?.size ?? Size.zero);
+    if (_openedAt case final from? when (at - from).distance > 8) {
+      _openedAt = null;
+    }
+    final target = _targetAt(files, at);
+    _lastDrop = target;
+    _holdOver(target);
+    if (target != _drop || at != _dropAt) {
+      _redraw(() {
+        _drop = target;
+        _dropAt = at;
+      });
+    }
+  }
+
+  void _dragLeft() {
+    _edge.stop();
+    _stopHolding();
+    _openedAt = null;
+    if (_drop == null && _dropAt == null) return;
+    _redraw(() => _drop = _dropAt = null);
+  }
+
+  KitDropTarget? _targetAt(PaneDragData? files, Offset at) {
+    final s = _state;
+    if (s.remote == null || _isMediaNow) return null;
+    // Until it moves, what came under the pointer was not aimed at.
+    final i = _openedAt == null ? _itemAt(at) : null;
+    final row = i == null || !_rows[i].isDir ? null : _rows[i];
+    // Results are from many folders: there is no "here" between them.
+    if (row == null && _results) return null;
+    return dropTargetFor(
+      files,
+      KitPlace(
+        kind: KitPlaceKind.folder,
+        remote: s.remote!,
+        path: row?.path ?? s.path,
+        label: '',
+      ),
+      item: row?.id,
+      movesItself: () =>
+          ref.read(remoteFeaturesProvider(s.remote!.fs)).valueOrNull?['Move'] ==
+          true,
+    );
+  }
+
+  /// A key changes what the drop would do, and the label says so at once.
+  bool _heldKeyChanged(KeyEvent _) {
+    if (_dropAt case final at?) _dragOver(_dragged, at);
+    return false;
+  }
+
+  // ---- Holding opens a folder ----
+
+  void _holdOver(KitDropTarget? target) {
+    final to = target?.item == null ? null : target!.path;
+    if (to == _holding) return;
+    _stopHolding();
+    if (to == null) return;
+    _holding = to;
+    _hold = Timer(_holdTime, () {
+      if (mounted && _holding == to) _openHeld(to);
+    });
+  }
+
+  Duration get _holdTime =>
+      LinuxStyle.hoverOpen(local: _state.remote?.isLocal ?? true);
+
+  void _stopHolding() {
+    _hold?.cancel();
+    _hold = null;
+    _holding = null;
+  }
+
+  void _openHeld(String path) {
+    final at = _dropAt;
+    _stopHolding();
+    if (at == null) return;
+    final from = _heldFrom?.step ?? _ctrl.placeIndex;
+    _openedAt = at;
+    unawaited(_ctrl.navigateTo(path));
+    _heldFrom = (step: from, now: _placeOf(_state));
+    _dragOver(_dragged, at);
+  }
+
+  /// The pointer does something of its own again, so no files hang on it. When
+  /// they were let go of elsewhere, the folders that opened under them close.
+  void _pointerAnywhere(PointerEvent e) {
+    if (!_dragSeen || e is PointerMoveEvent && e.down) return;
+    if (e is! PointerHoverEvent &&
+        e is! PointerUpEvent &&
+        e is! PointerDownEvent &&
+        e is! PointerMoveEvent) {
+      return;
+    }
+    _dragSeen = false;
+    _dragLeft();
+    final held = _heldFrom;
+    _heldFrom = null;
+    if (held == null || _placeOf(_state) != held.now) return;
+    unawaited(_ctrl.goToPlace(held.step));
+  }
+
+  // ---- Letting go ----
+
+  /// Files of this app were let go over the pane.
+  Future<void> _dropped(PaneDragData files) async {
+    final target = _lastDrop;
+    _heldFrom = null;
+    _dragSeen = false;
+    _dragLeft();
+    final s = _state;
+    // What the label said is what happens.
+    if (target == null || target.remote != s.remote) return;
+    final w = _window;
+    _activate();
+    _node.requestFocus();
+    final ctrl = _ctrl;
+    final tab = _place.$1;
+    final ran = await transferNamesIntoFolder(
+      w.context,
+      w.ref,
+      srcRemote: files.remote,
+      srcParentPath: files.parentPath,
+      names: [for (final f in files.files) f.name],
+      destRemote: target.remote,
+      destPath: target.path,
+      type: target.moves ? JobType.move : JobType.copy,
+      knownNames: s.knownNamesIn(target.path),
+    );
+    if (ran) await ctrl.reloadFolders([target.path], tab: tab);
+  }
+
+  /// Where files from another app go, or null for nowhere.
+  (Remote, String)? _uploadInto() {
+    _heldFrom = null;
+    return switch (_lastDrop) {
+      final t? when t.remote == _state.remote => (t.remote, t.path),
+      _ => _results ? null : (_state.remote!, _state.path),
+    };
+  }
+}

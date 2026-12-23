@@ -108,6 +108,9 @@ class LinuxSizes {
   static const double tileMoreWidth = 48;
   double get tileMoreHeight => _tall(36);
   double get tileNameLine => _tall(18);
+
+  /// From one line of a name to the next, at the normal text size.
+  static const double nameLine = 18;
   static const int tileNameLines = 3;
 
   /// Every row has room for this many, until rows are as high as their tiles.
@@ -129,6 +132,13 @@ class LinuxSizes {
   static const double listSizeColumn = 84;
   static const double listModifiedColumn = 188;
   static const double listTypeColumn = 140;
+
+  /// From the end of a row to its date, and to one in full, which is longer.
+  static const double listDateEnd = 54;
+  static const double listFullDateEnd = 12;
+
+  /// Below the last file, so that the pill covers none.
+  double get filesEnd => pill + 3 * pillInset;
 
   /// Below this width of the files Size and Modified stand under the name. Ours.
   static const double listNarrow = 560;

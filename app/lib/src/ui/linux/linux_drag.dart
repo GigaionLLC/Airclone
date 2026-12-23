@@ -1,0 +1,76 @@
+/// What goes along with the pointer while files are dragged.
+library;
+
+import 'package:flutter/material.dart';
+
+import '../layout_kit/drag.dart';
+import '../pane_drag.dart';
+import 'linux_icons.dart';
+import 'linux_style.dart';
+
+class LinuxDragPicture extends StatelessWidget {
+  const LinuxDragPicture(this.data, {super.key});
+  final PaneDragData data;
+
+  @override
+  Widget build(BuildContext context) => KitDragPicture(
+    count: data.files.length,
+    icon: LinuxFileIcon(file: data.files.first, size: 44),
+    badge: LinuxStyle.of(context).color.accentButton,
+    badgeText: Colors.white,
+    badgeRadius: LinuxSizes.radius,
+  );
+}
+
+/// What letting go would do and where, with a ring that fills while the files are
+/// held over a folder of a remote, which then opens.
+class LinuxDropLabel extends StatelessWidget {
+  const LinuxDropLabel(this.target, {super.key, this.opensIn});
+  final KitDropTarget target;
+  final Duration? opensIn;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = LinuxStyle.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: LinuxSizes.radius,
+        vertical: LinuxSizes.tabGap,
+      ),
+      decoration: BoxDecoration(
+        color: s.color.menu,
+        border: Border.all(color: s.lines ? s.color.text : s.color.menuLine),
+        borderRadius: BorderRadius.circular(LinuxSizes.radius),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox.square(
+            dimension: LinuxSizes.stripIcon,
+            child: opensIn == null
+                ? LinuxIcon(target.moves ? Glyph.moveTo : Glyph.copyTo)
+                : TweenAnimationBuilder<double>(
+                    key: ValueKey(target.path),
+                    tween: Tween(begin: 0, end: 1),
+                    duration: opensIn!,
+                    builder: (_, done, _) => CircularProgressIndicator(
+                      value: done,
+                      strokeWidth: 2,
+                      color: s.color.accent,
+                    ),
+                  ),
+          ),
+          const SizedBox(width: LinuxSizes.tabInset),
+          Flexible(
+            child: Text(
+              target.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: s.body,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
