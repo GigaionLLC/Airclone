@@ -110,6 +110,17 @@ class MacSizes {
   /// The room of the arrow, which files keep empty.
   static const double arrowRoom = 16;
 
+  // Its columns, which nobody has measured: ours.
+  static const double nameColumnLeast = 180;
+  static const double whereColumn = 200;
+  static const double dateColumn = 170;
+  static const double sizeColumn = 80;
+  static const double kindColumn = 130;
+  static const double listColumnLeast = 48;
+  static const double listColumnMost = 1200;
+  static const double listCellPadding = 6;
+  static const double sortIcon = 10;
+
   // Icons.
   static const double iconBox = 64;
   double get iconLabelLine => _tall(16);
@@ -120,6 +131,15 @@ class MacSizes {
   static const double pillRadius = 5;
   static const double pillPadding = 5;
   static const double pillGap = 2;
+
+  /// The picture at a tile width of the pane, whose normal one is [iconBox].
+  static double iconAt(double gridSize) => gridSize - 48;
+
+  /// From one icon of size [icon] to the next: [iconCell] at the normal size.
+  Size iconCellFor(double icon) => Size(
+    icon + 64,
+    icon + 2 * iconSquareMore + pillGap + 2 * iconLabelLine + 10,
+  );
 
   // Columns.
   double get columnRow => _by(22, 44, 56);
@@ -134,6 +154,7 @@ class MacSizes {
   static const double stripStep = 95;
   static const double stripSquare = 52;
   static const double stripRadius = 5;
+  static const double stripArt = 44;
   double get stripPill => _tall(17);
 
   // The preview pane.
