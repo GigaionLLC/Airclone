@@ -328,6 +328,15 @@ soft style from the same drawings. Lines are fitted to device pixels, and the ic
 clear at 16 and at 125% and 150%. A second pass redrew 33 glyphs and 2 pictures that were unclear when small or too close to
 another set's drawing. No screen uses them yet:
 `wiki/components/app-glyphs.md` lists which glyph replaces which icon. Contact sheets go to `app/build/icon_sheets`.
+## [2026-12-22] - A headless lab for the desktop app
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `tool/headless/` (new), `dev/headless-lab.md` (new), `dev/README.md`, this changelog.
+**Database/API Changes:** None
+**Summary:** `tool/headless/build.sh` builds the Linux release app from any checkout in a container, and `run.sh` runs it on a
+virtual display with sample files and remotes (one slow, one read only, one failing), without network. Scripts click, type and
+drag, save numbered pictures and a contact sheet, and check the files on disk. Several builds and runs side by side. Checked
+by copying between two remotes in the Explorer layout, with a name conflict, a rename and a delete, alone and six at once.
 
 ## [2026-12-22] - No transfer replaces a file without asking
 
