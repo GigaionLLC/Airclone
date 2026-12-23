@@ -39,13 +39,20 @@ extension _Pointing on _MacColumnsState {
     final path = row == null ? null : column.listing!.paths[row];
     final finger = touchesScreen(e.kind) && e.buttons & kSecondaryButton == 0;
     if (finger) {
-      // It may be about to scroll, so it selects when lifted.
+      if (_fingers && _halted) return;
+      // It may be about to scroll, so it selects when lifted. By then another
+      // tab may be in front, with a folder of that name too.
       _press = _Press(
         pointer: e.pointer,
         at: e.position,
         column: column,
-        onUp: () =>
-            path == null ? view.clickEmpty(folder) : _ctrl.clickInColumns(path),
+        path: path,
+        view: view,
+        onUp: () {
+          if (!identical(_view, view)) return;
+          if (_fingers) return _tapped(folder, path);
+          path == null ? view.clickEmpty(folder) : _ctrl.clickInColumns(path);
+        },
       );
       return;
     }
@@ -281,10 +288,12 @@ extension _Pointing on _MacColumnsState {
     }
   }
 
-  /// A finger rested on a row or beside them.
-  void _held(String folder, String? path, Offset at) {
+  /// A finger rested where it went down, on a row or beside them.
+  void _held(Offset at) {
+    final press = _press;
+    if (press == null || !identical(press.view, _view)) return;
     if (!_finishRename(at)) return;
     _press = null;
-    unawaited(_openMenu(folder, path, at));
+    unawaited(_openMenu(press.column.folder, press.path, at));
   }
 }

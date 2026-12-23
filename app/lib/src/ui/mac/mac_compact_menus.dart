@@ -13,6 +13,7 @@ import 'mac_icons.dart';
 import 'mac_menu.dart';
 import 'mac_menus.dart';
 import 'mac_style.dart';
+import 'mac_touch_form.dart';
 import 'mac_touch_select.dart';
 
 /// Settings on a page of their own: a dialog leaves too little of the width.
@@ -58,7 +59,7 @@ List<List<AppCommand>> macCompactMore(CommandScope s) => s.remote == null
       ]
     : [
         [
-          MacTouchCommands.select,
+          if (macIsTouch(s.ref)) MacTouchCommands.select,
           AppCommands.newFolder,
           AppCommands.uploadFile,
           if (s.ref.read(clipboardControllerProvider).isNotEmpty) ...[

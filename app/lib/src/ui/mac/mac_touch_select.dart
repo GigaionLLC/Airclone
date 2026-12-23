@@ -18,6 +18,7 @@ import 'mac_icons.dart';
 import 'mac_menu.dart';
 import 'mac_menus.dart';
 import 'mac_style.dart';
+import 'mac_touch_form.dart';
 
 /// One folder in one tab, which is where the mode was switched on.
 typedef MacPickPlace = (Object tab, String? fs, String path);
@@ -80,7 +81,9 @@ bool macPicks(BrowserState s, MacPickPlace? on) =>
         s.viewMode != ViewMode.columns &&
         s.viewMode != ViewMode.gallery;
 
+/// Never with a mouse, for which every click selects.
 bool watchMacPicks(WidgetRef ref, int pane) {
+  if (!ref.watch(macFitProvider.select((f) => f?.touch ?? false))) return false;
   final on = ref.watch(macSelectingProvider(pane));
   return ref.watch(paneProvider(pane).select((s) => macPicks(s, on)));
 }
@@ -110,10 +113,22 @@ abstract final class MacTouchCommands {
 
   /// [c] as it works under fingers.
   static AppCommand of(AppCommand c) => c == AppCommands.cut
-      ? _cut
+      ? _ending(_cut)
       : c == AppCommands.copy
-      ? _copy
+      ? _ending(_copy)
       : c;
+
+  /// [c], which is what the items were picked for.
+  static AppCommand _ending(AppCommand c) => AppCommand(
+    id: c.id,
+    label: c.label,
+    icon: c.icon,
+    blocked: c.blocked,
+    run: (s) {
+      s.ref.read(macSelectingProvider(s.pane).notifier).acted();
+      return c.run!(s);
+    },
+  );
 }
 
 /// How many are picked, for the title of a bar.

@@ -422,14 +422,16 @@ String macCommandLabel(AppCommand c, CommandScope s) {
   if (_shownOrHidden[c] case final part?) {
     return '${c.isOn!(s) ? 'Hide' : 'Show'} $part';
   }
-  if (c == AppCommands.copy || c == AppCommands.compress) {
-    final verb = c == AppCommands.copy ? 'Copy' : 'Compress';
+  // By their ids: under fingers they are commands of their own.
+  final copies = c.id == AppCommands.copy.id;
+  if (copies || c.id == AppCommands.compress.id) {
+    final verb = copies ? 'Copy' : 'Compress';
     final what = switch (s.files.length) {
       0 => '',
       1 => ' "${_short(s.files.single.name)}"',
       final n => ' $n Items',
     };
-    return '$verb$what${c == AppCommands.copy ? '' : '\u2026'}';
+    return '$verb$what${copies ? '' : '\u2026'}';
   }
   if (c == AppCommands.pin) {
     return macCommandGlyph(c, s) == Glyph.unpin

@@ -227,7 +227,18 @@ class _MacSearchFieldState extends ConsumerState<MacSearchField> {
                           cursorColor: s.accent,
                           autocorrect: false,
                           textInputAction: TextInputAction.search,
-                          decoration: null,
+                          textAlignVertical: TextAlignVertical.center,
+                          // As high as what a finger aims at.
+                          decoration: s.size.input != MacInput.touch
+                              ? null
+                              : InputDecoration(
+                                  border: InputBorder.none,
+                                  isDense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                  constraints: BoxConstraints(
+                                    minHeight: height - 2,
+                                  ),
+                                ),
                           onChanged: _ctrl.setFilter,
                           // Instead of the default, which drops the keyboard.
                           onEditingComplete: () => _leave(first: true),

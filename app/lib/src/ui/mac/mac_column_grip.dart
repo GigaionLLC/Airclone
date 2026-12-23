@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'mac_icons.dart';
 import 'mac_style.dart';
 
 /// The line at the end of a column, and the place around it where the column is
@@ -100,7 +101,15 @@ class _MacColumnGripState extends State<MacColumnGrip> {
             onSecondaryTapUp: (d) => widget.onMenu(d.globalPosition),
             child: SizedBox(
               width: s.size.grip,
-              child: _focused
+              child: s.size.input == MacInput.touch
+                  ? Center(
+                      child: MacIcon(
+                        Glyph.pause,
+                        size: 18,
+                        color: _focused ? s.accent : s.detail,
+                      ),
+                    )
+                  : _focused
                   ? Align(
                       alignment: AlignmentDirectional.centerEnd,
                       child: ColoredBox(

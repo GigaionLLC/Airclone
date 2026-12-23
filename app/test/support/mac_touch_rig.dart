@@ -45,6 +45,7 @@ Future<Shell> pumpMacTouch(
   Remote? open = kDrive,
   double textScale = 0.5,
   bool dual = false,
+  TextDirection direction = TextDirection.ltr,
   ShellClient? client,
   Map<String, Object> prefs = const {},
   List<Override> overrides = const [],
@@ -72,6 +73,7 @@ Future<Shell> pumpMacTouch(
     open: open,
     textScale: textScale,
     dual: dual,
+    direction: direction,
     client: client ?? FilesClient(),
     prefs: all,
     overrides: [

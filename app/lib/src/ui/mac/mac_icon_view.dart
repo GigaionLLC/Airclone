@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/browser_controller.dart';
 import '../layout_kit/item_layout.dart';
+import '../layout_kit/text_size.dart';
 import 'mac_entries.dart';
 import 'mac_item.dart';
 import 'mac_style.dart';
@@ -34,7 +35,7 @@ class MacIconView extends StatelessWidget {
     return KitItemLayout.cells(
       area,
       MacScope.of(context).compact
-          ? sizes.compactCellFor(icon)
+          ? sizes.compactCellFor(icon, textScale: textScaleOf(context))
           : sizes.iconCellFor(icon),
       fill: true,
       above: above,

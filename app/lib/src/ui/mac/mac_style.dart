@@ -254,8 +254,9 @@ class MacSizes {
   double get compactBar => _tall(finger);
 
   /// From one icon of size [icon] to the next, closer than [iconCellFor]: three
-  /// beside each other on a phone.
-  Size compactCellFor(double icon) => Size(icon + 40, iconCellFor(icon).height);
+  /// beside each other on a phone, and two with text of twice the size.
+  Size compactCellFor(double icon, {double textScale = 1}) =>
+      Size(icon + 40 * textScale, iconCellFor(icon).height);
 }
 
 /// Read it with [MacStyle.of], which follows light and dark, a high-contrast

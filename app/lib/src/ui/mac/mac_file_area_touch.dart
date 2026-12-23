@@ -132,6 +132,9 @@ extension _Touching on _MacFileAreaState {
       edgeOffset: above,
       color: MacStyle.of(context).accent,
       onRefresh: () => refreshPane(ref, _pane),
+      // A message scrolls by itself where it does not fit.
+      notificationPredicate: (n) =>
+          n.metrics.axis == Axis.vertical && (message || n.depth == 0),
       child: !message
           ? items
           : CustomScrollView(

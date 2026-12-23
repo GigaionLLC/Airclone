@@ -412,6 +412,8 @@ extension _Drawing on _MacFileAreaState {
             behavior: HitTestBehavior.opaque,
             supportedDevices: touchDevices,
             onLongPressStart: drags ? null : _touchMenu,
+            // To a screen reader each item has its own.
+            excludeFromSemantics: _fingers,
             child: Stack(
               fit: StackFit.expand,
               children: [
