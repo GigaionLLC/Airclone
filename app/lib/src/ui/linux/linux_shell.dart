@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/browser_controller.dart';
 import '../../state/device_form.dart';
+import '../../state/engine_controller.dart';
 import '../../state/explorer_view.dart' show ExplorerFileAsk, askExplorerFiles;
 import '../../state/shell_layout.dart';
 import '../../state/window_tabs.dart';
@@ -134,6 +135,8 @@ class _LinuxShellState extends ConsumerState<LinuxShell> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       // With a dialog open it stays in that.
       if (!mounted || !_window.hasFocus) return;
+      // There are none yet, and the engine may be asking for its password.
+      if (ref.read(engineControllerProvider).phase != EnginePhase.ready) return;
       final pane = ref.read(activePaneProvider);
       if (ref.read(paneProvider(pane)).activeIsConsole) return;
       linuxFocusFiles(ref, pane);
