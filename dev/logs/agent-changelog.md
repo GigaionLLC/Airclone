@@ -13,6 +13,14 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-23 08:55] - The crash while starting on a Mac
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/mac_start.dart` (new), `app/lib/main.dart`, `app/macos/Runner/SecurityScopedBookmarks.swift`, `app/test/mac_start_test.dart` (new), `.github/workflows/macos-runner.yml`, `dev/releases/v1.2.0-rc1.md`
+**Database/API Changes:** None. New method `pluginsReady` on the channel `airclone/native`, macOS only.
+**Summary:** `irondash_engine_context` 0.5.5, which is under drag and drop, notes the view of an engine with `dispatch_async` on the main queue. `+getFlutterView:` does not check that the note is there: asked too early it reads address 8 of nothing (`EXC_BAD_ACCESS` in `objc_loadWeakRetained`). There is no newer version. `main()` now asks `pluginsReady` first, which is answered through the same queue and so after the note, also in the window of a pop-out picture. On an Intel Mac of GitHub 7 of 8 launches crashed before and 0 of 8 after (runs 51368825754 and 51376332841). Not yet seen on an Apple silicon Mac: none was free.
+The Mac check can run on an Intel Mac now, and moves files to the Trash with `integration_test/recycle_bin_test.dart`; that passed.
+
 ## [2026-12-23 06:50] - What the tests found on Linux, and a Mac check that shows crashes
 
 **Agent:** Claude Code (Claude Opus 5.6)
