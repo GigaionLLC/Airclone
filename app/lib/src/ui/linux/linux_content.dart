@@ -31,6 +31,9 @@ class LinuxContent extends ConsumerWidget {
   /// A narrow window takes from the details first.
   static const double _leastFiles = 340;
 
+  /// But only down to this, which their buttons need with text at 200%.
+  static const double _leastDetails = 240;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final engine = ref.watch(engineControllerProvider);
@@ -63,7 +66,10 @@ class LinuxContent extends ConsumerWidget {
               SizedBox(
                 width: min(
                   ref.watch(detailsWidthProvider),
-                  max(box.maxWidth - _leastFiles, 150),
+                  max(
+                    box.maxWidth - _leastFiles,
+                    min(_leastDetails, box.maxWidth / 2),
+                  ),
                 ),
                 child: Stack(
                   children: [

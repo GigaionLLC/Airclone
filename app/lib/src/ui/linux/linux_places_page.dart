@@ -476,6 +476,8 @@ class _Card extends ConsumerWidget {
           label: [place.label, facts, ?left].join(', '),
           onTap: onOpen,
           child: GestureDetector(
+            // It would be a second button in this one, with no name.
+            excludeFromSemantics: true,
             onTertiaryTapUp: (_) => onNewTab(),
             onSecondaryTapUp: (d) => onMenu(d.globalPosition),
             onLongPressStart: (d) => onMenu(d.globalPosition),

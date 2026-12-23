@@ -145,6 +145,8 @@ class _BubbleHost extends StatelessWidget {
                 onTap: close,
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
+                  // Or there are two of them, one without a name.
+                  excludeFromSemantics: true,
                   onTap: close,
                   onSecondaryTap: close,
                 ),

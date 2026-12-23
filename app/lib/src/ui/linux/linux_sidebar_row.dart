@@ -72,6 +72,8 @@ class _LinuxSidebarRowState extends State<LinuxSidebarRow> {
       selected: widget.open,
       value: widget.state,
       child: GestureDetector(
+        // It would be a second button around the row, with no name.
+        excludeFromSemantics: true,
         onTertiaryTapUp: widget.onNewTab == null
             ? null
             : (_) => widget.onNewTab!(),
