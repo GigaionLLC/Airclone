@@ -116,6 +116,7 @@ class KitMenuStyle {
     this.backArt,
     this.radioRing = false,
     this.belowGap = 4,
+    this.arrow,
   });
 
   final Color background;
@@ -191,6 +192,10 @@ class KitMenuStyle {
 
   /// Between a button and the menu below it.
   final double belowGap;
+
+  /// Fills [belowGap] and points at the button, from the bottom of a menu that
+  /// opens up. A menu with one stands in the middle under its button.
+  final Widget Function(BuildContext context, {required bool up})? arrow;
 }
 
 /// An open menu or submenu, and which of its rows is highlighted.
@@ -296,13 +301,15 @@ class KitMenuPanel extends StatelessWidget {
     final items = list.whereType<KitMenuItem>();
     final marks = items.any((e) => e.mark != null);
     final icons = items.any((e) => e.icon != null || e.art != null);
-    return CustomSingleChildLayout(
+    final arrow = level.side == KitMenuSide.below ? s.arrow : null;
+    final panel = CustomSingleChildLayout(
       delegate: _MenuPlace(
         level.anchor,
         level.side,
         room,
         s.padding,
         s.belowGap,
+        centered: arrow != null,
       ),
       child: _FadeIn(
         child: Semantics(
@@ -366,6 +373,28 @@ class KitMenuPanel extends StatelessWidget {
           ),
         ),
       ),
+    );
+    if (arrow == null) return panel;
+    // Not at a round corner of a menu that the edge of the window holds back.
+    final corner = s.radius + s.belowGap;
+    final at = level.anchor.center.dx.clamp(
+      room.left + corner,
+      max(room.left + corner, room.right - corner),
+    );
+    return Stack(
+      children: [
+        panel,
+        Positioned(
+          left: at - s.belowGap,
+          // Over the line around the menu.
+          top: up ? level.anchor.top - s.belowGap - 1 : level.anchor.bottom + 1,
+          width: 2 * s.belowGap,
+          height: s.belowGap,
+          child: IgnorePointer(
+            child: _FadeIn(child: arrow(context, up: up)),
+          ),
+        ),
+      ],
     );
   }
 
@@ -684,7 +713,14 @@ bool _opensUp(
 
 /// Puts a menu by its anchor, turned round or nudged to stay in the window.
 class _MenuPlace extends SingleChildLayoutDelegate {
-  const _MenuPlace(this.anchor, this.side, this.room, this.padding, this.gap);
+  const _MenuPlace(
+    this.anchor,
+    this.side,
+    this.room,
+    this.padding,
+    this.gap, {
+    required this.centered,
+  });
   final Rect anchor;
   final KitMenuSide side;
   final Rect room;
@@ -694,6 +730,9 @@ class _MenuPlace extends SingleChildLayoutDelegate {
 
   /// Between the anchor and a menu below or above it.
   final double gap;
+
+  /// In the middle of the anchor, for a menu below or above it.
+  final bool centered;
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints box) {
@@ -724,7 +763,7 @@ class _MenuPlace extends SingleChildLayoutDelegate {
         up ? anchor.top - menu.height : anchor.top,
       ),
       KitMenuSide.below => (
-        anchor.left,
+        centered ? anchor.center.dx - menu.width / 2 : anchor.left,
         up ? anchor.top - gap - menu.height : anchor.bottom + gap,
       ),
       // Overlaps its parent a little; the first row lines up with the owner.
@@ -748,5 +787,6 @@ class _MenuPlace extends SingleChildLayoutDelegate {
       old.side != side ||
       old.room != room ||
       old.padding != padding ||
-      old.gap != gap;
+      old.gap != gap ||
+      old.centered != centered;
 }
