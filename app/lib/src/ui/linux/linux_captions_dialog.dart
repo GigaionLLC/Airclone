@@ -20,7 +20,6 @@ Future<void> showLinuxCaptions(CommandScope s) => showLinuxDialog<void>(
             LinuxSwitchRow(
               label: c.label,
               on: on.contains(c),
-              autofocus: c == LinuxCaption.values.first,
               onChanged: (show) => ref
                   .read(linuxOptionsProvider.notifier)
                   .change(

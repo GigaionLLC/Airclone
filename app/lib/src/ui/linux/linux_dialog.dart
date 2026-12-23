@@ -9,6 +9,7 @@ import '../../state/device_form.dart';
 import '../commands/command.dart';
 import '../layout_kit/text_size.dart';
 import '../theme/motion.dart';
+import 'linux_button.dart' show linuxFrame;
 import 'linux_fit.dart';
 import 'linux_icons.dart';
 import 'linux_style.dart';
@@ -54,7 +55,11 @@ Future<T?> showLinuxDialog<T>(
               namesRoute: true,
               explicitChildNodes: true,
               label: label,
-              child: Builder(builder: builder),
+              // Nothing above a page of its own gives it the font of the app.
+              child: DefaultTextStyle(
+                style: Theme.of(context).textTheme.bodyMedium!,
+                child: Builder(builder: builder),
+              ),
             ),
           ),
         ),
@@ -176,6 +181,7 @@ class LinuxCloseButton extends StatelessWidget {
           icon: Container(
             width: round,
             height: round,
+            alignment: Alignment.center,
             decoration: BoxDecoration(
               color: s.color.button,
               shape: BoxShape.circle,
@@ -232,14 +238,13 @@ class LinuxCard extends StatelessWidget {
 }
 
 /// A row of a [LinuxCard]. With [onTap] it is a button.
-class LinuxCardRow extends StatelessWidget {
+class LinuxCardRow extends StatefulWidget {
   const LinuxCardRow({
     super.key,
     required this.child,
     this.end,
     this.toggled,
     this.onTap,
-    this.autofocus = false,
   });
 
   final Widget child;
@@ -248,10 +253,17 @@ class LinuxCardRow extends StatelessWidget {
   /// For a row that is a switch.
   final bool? toggled;
   final VoidCallback? onTap;
-  final bool autofocus;
+
+  @override
+  State<LinuxCardRow> createState() => _LinuxCardRowState();
+}
+
+class _LinuxCardRowState extends State<LinuxCardRow> {
+  bool _keys = false;
 
   @override
   Widget build(BuildContext context) {
+    final LinuxCardRow(:child, :end, :toggled, :onTap) = widget;
     final s = LinuxStyle.of(context);
     final row = ConstrainedBox(
       constraints: BoxConstraints(minHeight: s.size.cardRow),
@@ -263,7 +275,7 @@ class LinuxCardRow extends StatelessWidget {
         child: Row(
           children: [
             Expanded(child: child),
-            if (end case final end?) ...[
+            if (end != null) ...[
               const SizedBox(width: LinuxSizes.cardRadius),
               end,
             ],
@@ -278,12 +290,23 @@ class LinuxCardRow extends StatelessWidget {
         toggled: toggled,
         child: InkWell(
           onTap: onTap,
-          autofocus: autofocus,
+          onFocusChange: (has) => setState(
+            () => _keys =
+                has &&
+                FocusManager.instance.highlightMode ==
+                    FocusHighlightMode.traditional,
+          ),
           hoverColor: s.color.hover,
           highlightColor: s.color.selected,
-          focusColor: s.color.selected,
+          focusColor: Colors.transparent,
           splashFactory: NoSplash.splashFactory,
-          child: row,
+          child: DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration:
+                linuxFrame(s, _keys, radius: LinuxSizes.cardRadius) ??
+                const BoxDecoration(),
+            child: row,
+          ),
         ),
       ),
     );
@@ -297,18 +320,15 @@ class LinuxSwitchRow extends StatelessWidget {
     required this.label,
     required this.on,
     required this.onChanged,
-    this.autofocus = false,
   });
 
   final String label;
   final bool on;
   final ValueChanged<bool> onChanged;
-  final bool autofocus;
 
   @override
   Widget build(BuildContext context) => LinuxCardRow(
     toggled: on,
-    autofocus: autofocus,
     onTap: () => onChanged(!on),
     end: _Switch(on: on),
     child: Text(label),

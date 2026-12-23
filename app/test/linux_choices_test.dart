@@ -30,7 +30,9 @@ void main() {
     await t.pumpAndSettle();
     expect(options().columns, LinuxColumn.values.toSet());
     expect(t.widget<LinuxSwitchRow>(_switch('Type')).on, isTrue);
-    // By keys too: the first switch has the focus.
+    // By keys too: past the button that closes it.
+    await shell.press(LogicalKeyboardKey.tab);
+    await shell.press(LogicalKeyboardKey.tab);
     await shell.press(LogicalKeyboardKey.space);
     expect(options().columns, {LinuxColumn.type, LinuxColumn.modified});
     await shell.press(LogicalKeyboardKey.escape);
