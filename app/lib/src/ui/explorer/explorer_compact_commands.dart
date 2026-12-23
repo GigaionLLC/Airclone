@@ -3,15 +3,13 @@
 library;
 
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
-import 'package:flutter/material.dart';
 
 import '../../state/clipboard_controller.dart';
 import '../commands/app_commands.dart';
 import '../commands/command_menus.dart';
 import '../commands/touch_commands.dart';
+import '../layout_kit/settings_page.dart';
 import '../scan_from_desktop_sheet.dart';
-import '../settings_screen.dart' show SettingsContent;
-import '../theme/tokens.dart';
 import 'explorer_menu_commands.dart' show explorerOpening;
 import 'explorer_style.dart';
 
@@ -44,9 +42,15 @@ abstract final class ExplorerCompactCommands {
     id: AppCommands.settings.id,
     label: AppCommands.settings.label,
     icon: AppCommands.settings.icon,
-    run: (s) => Navigator.of(
-      s.context,
-    ).push<void>(MaterialPageRoute(builder: (_) => const _SettingsPage())),
+    run: (s) {
+      final style = ExplorerStyle.of(s.context);
+      return showSettingsPage(
+        s.context,
+        background: style.content,
+        bar: style.chrome,
+        text: style.c.text,
+      );
+    },
   );
 
   /// Also says how many are left out here: a phone has no status bar for that.
@@ -228,28 +232,4 @@ abstract final class ExplorerCompactCommands {
           if (c != AppCommands.openOtherPane || s.split) c,
       ],
   ];
-}
-
-class _SettingsPage extends StatelessWidget {
-  const _SettingsPage();
-
-  @override
-  Widget build(BuildContext context) {
-    final s = ExplorerStyle.of(context);
-    return Scaffold(
-      backgroundColor: s.content,
-      appBar: AppBar(
-        // What is below has the title.
-        backgroundColor: s.chrome,
-        foregroundColor: s.c.text,
-        scrolledUnderElevation: 0,
-      ),
-      body: const SafeArea(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.all(Space.x4),
-          child: SettingsContent(embedded: true),
-        ),
-      ),
-    );
-  }
 }

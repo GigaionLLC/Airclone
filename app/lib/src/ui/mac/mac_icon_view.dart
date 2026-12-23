@@ -23,12 +23,23 @@ class MacIconView extends StatelessWidget {
   final Widget Function(BuildContext context, int index) tileAt;
 
   /// For pictures of size [icon] in a view of size [area].
-  static KitItemLayout layoutOf(BuildContext context, Size area, double icon) =>
-      KitItemLayout.cells(
-        area,
-        MacStyle.of(context).size.iconCellFor(icon),
-        fill: true,
-      );
+  /// [above] them stays blank.
+  static KitItemLayout layoutOf(
+    BuildContext context,
+    Size area,
+    double icon, {
+    double above = 0,
+  }) {
+    final sizes = MacStyle.of(context).size;
+    return KitItemLayout.cells(
+      area,
+      MacScope.of(context).compact
+          ? sizes.compactCellFor(icon)
+          : sizes.iconCellFor(icon),
+      fill: true,
+      above: above,
+    );
+  }
 
   @override
   Widget build(BuildContext context) => GridView.builder(

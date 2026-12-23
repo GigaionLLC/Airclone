@@ -6,6 +6,7 @@ extension _Drawing on _MacFileAreaState {
     final style = MacStyle.of(context);
     final remote = s.remote!;
     final results = view == MacView.results;
+    final shows = _place;
     final canMove =
         ref.watch(remoteFeaturesProvider(remote.fs)).valueOrNull?['Move'] ==
         true;
@@ -42,17 +43,9 @@ extension _Drawing on _MacFileAreaState {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (!results &&
-                        s.hiddenUndecryptable > 0 &&
-                        s.entries.isNotEmpty)
-                      hiddenNamesBanner(style.app, s.hiddenUndecryptable),
-                    if (!results && s.isStale)
-                      staleListingBar(context, ref, _pane, s),
-                    if (results &&
-                        s.search.status == SearchScanStatus.done &&
-                        s.search.hits.isNotEmpty)
-                      if (macSearchGaps(s.search) case final gaps?)
-                        MacSearchGaps(gaps),
+                    // The title of a phone is above the files, and these then
+                    // below them.
+                    if (!_compact) ..._notices(s, results),
                     Expanded(
                       key: const ValueKey('files'),
                       child: Semantics(
@@ -64,17 +57,25 @@ extension _Drawing on _MacFileAreaState {
                         focusable: true,
                         focused:
                             _node.hasPrimaryFocus && !_at.containsKey(_focus),
-                        child: LayoutBuilder(
-                          builder: (context, box) => switch (view) {
-                            null => _media(s),
-                            MacView.list ||
-                            MacView.results => _list(s, view, box.maxWidth),
-                            MacView.icons => _icons(s, box.biggest),
-                            MacView.gallery => _gallery(s, box.biggest),
-                          },
+                        // What is still drawn of another folder or tab was
+                        // not meant for this one.
+                        child: KitPressGate(
+                          open: () => shows == _placeOf(_state),
+                          child: LayoutBuilder(
+                            builder: (context, box) => switch (view) {
+                              null => _media(s),
+                              MacView.list || MacView.results when _compact =>
+                                _compactList(s, box.biggest),
+                              MacView.list ||
+                              MacView.results => _list(s, view, box.maxWidth),
+                              MacView.icons => _icons(s, box.biggest),
+                              MacView.gallery => _gallery(s, box.biggest),
+                            },
+                          ),
                         ),
                       ),
                     ),
+                    if (_compact) ..._notices(s, results),
                     ?googleSignInBar(context, ref, remote),
                     if (!results && s.filter.trim().isNotEmpty)
                       SearchSubfoldersRow(
@@ -108,6 +109,16 @@ extension _Drawing on _MacFileAreaState {
       ),
     );
   }
+
+  List<Widget> _notices(BrowserState s, bool results) => [
+    if (!results && s.hiddenUndecryptable > 0 && s.entries.isNotEmpty)
+      hiddenNamesBanner(MacStyle.of(context).app, s.hiddenUndecryptable),
+    if (!results && s.isStale) staleListingBar(context, ref, _pane, s),
+    if (results &&
+        s.search.status == SearchScanStatus.done &&
+        s.search.hits.isNotEmpty)
+      if (macSearchGaps(s.search) case final gaps?) MacSearchGaps(gaps),
+  ];
 
   // ---- The views ----
 
@@ -259,7 +270,12 @@ extension _Drawing on _MacFileAreaState {
   }
 
   Widget _icons(BrowserState s, Size area) {
-    final layout = MacIconView.layoutOf(context, area, _icon);
+    final layout = MacIconView.layoutOf(
+      context,
+      area,
+      _icon,
+      above: MacHead.of(context)?.height ?? 0,
+    );
     _setLayout(layout);
     return _bar(
       _scroll,
@@ -273,7 +289,11 @@ extension _Drawing on _MacFileAreaState {
           count: _rows.length,
           tileAt: (_, i) => _keyed(
             i,
-            MacIconTile(item: _item(s, i), icon: MacSizes.iconAt(s.gridSize)),
+            _ticked(
+              s,
+              i,
+              MacIconTile(item: _item(s, i), icon: MacSizes.iconAt(s.gridSize)),
+            ),
           ),
         ),
       ),
@@ -354,10 +374,13 @@ extension _Drawing on _MacFileAreaState {
       failed: folds && s.tree.errors.containsKey(path),
       editor: _renaming == id ? _editorOf(row) : null,
       onSelect: () {
+        // To a voice that reads the screen a tap is a tap.
+        if (_fingers) return _picks ? _pickToo(id) : _openTouched(id);
         _node.requestFocus();
         _select(EntrySelection.only(id));
       },
       onOpen: () => _open(id),
+      onMenu: _fingers ? (at) => _openMenu(id, at) : null,
       onFold: folds ? () => _fold(row) : null,
     );
   }
@@ -366,46 +389,68 @@ extension _Drawing on _MacFileAreaState {
   Widget _area(BrowserState s, Widget items) {
     final message = _message(s);
     final style = MacStyle.of(context);
+    final scrolling = ScrollConfiguration.of(context);
+    // Not on a phone, which shows one folder and nowhere else to go.
+    final drags = dragsInApp && _fingers && !_compact;
     return KitFilesDraggable(
       canStart: () => _press?.drags ?? false,
       start: _startDrag,
       picture: MacDragPicture.new,
-      child: Listener(
-        behavior: HitTestBehavior.opaque,
-        onPointerDown: _down,
-        onPointerMove: _move,
-        onPointerUp: _up,
-        onPointerCancel: _cancel,
-        child: GestureDetector(
-          key: _areaKey,
+      child: KitFingerDraggable(
+        enabled: drags,
+        onHold: _held,
+        onDrag: _draggedOn,
+        picture: MacDragPicture.new,
+        child: Listener(
           behavior: HitTestBehavior.opaque,
-          supportedDevices: touchDevices,
-          onLongPressStart: _touchMenu,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              ScrollConfiguration(
-                // Ours are around this, where they are not also a click on it.
-                behavior: ScrollConfiguration.of(
-                  context,
-                ).copyWith(scrollbars: false),
-                child: message ?? items,
-              ),
-              // Over the list, so it hears the wheel first.
-              Listener(
-                behavior: HitTestBehavior.translucent,
-                onPointerSignal: _wheelTurned,
-              ),
-              if (_box case final box?)
-                Positioned.fromRect(
-                  rect: box.shift(-_shifted),
-                  child: KitSelectionBox(
-                    key: const ValueKey('selection box'),
-                    color: style.detail,
-                    fill: .2,
+          onPointerDown: _down,
+          onPointerMove: _move,
+          onPointerUp: _up,
+          onPointerCancel: _cancel,
+          child: GestureDetector(
+            key: _areaKey,
+            behavior: HitTestBehavior.opaque,
+            supportedDevices: touchDevices,
+            onLongPressStart: drags ? null : _touchMenu,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                NotificationListener<ScrollNotification>(
+                  onNotification: _scrollEnded,
+                  child: ScrollConfiguration(
+                    // Ours are around this, where they are not also a click on it.
+                    behavior: scrolling.copyWith(
+                      scrollbars: false,
+                      // To be pulled down, also where all of it fits.
+                      physics: _fingers
+                          ? AlwaysScrollableScrollPhysics(
+                              parent: scrolling.getScrollPhysics(context),
+                            )
+                          : null,
+                    ),
+                    child: _pulling(
+                      s,
+                      message ?? items,
+                      message: message != null,
+                    ),
                   ),
                 ),
-            ],
+                // Over the list, so it hears the wheel first.
+                Listener(
+                  behavior: HitTestBehavior.translucent,
+                  onPointerSignal: _wheelTurned,
+                ),
+                if (_box case final box?)
+                  Positioned.fromRect(
+                    rect: box.shift(-_shifted),
+                    child: KitSelectionBox(
+                      key: const ValueKey('selection box'),
+                      color: style.detail,
+                      fill: .2,
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -458,40 +503,47 @@ extension _Drawing on _MacFileAreaState {
       child: GestureDetector(
         behavior: HitTestBehavior.translucent,
         onSecondaryTapUp: (d) => _openMenu(null, d.globalPosition),
-        child: MediaGallery(
-          entries: s.visibleEntries,
-          state: s,
-          remote: s.remote!,
-          gridSize: s.gridSize,
-          onOpen: _ctrl.enterDir,
-          onToggle: (f) =>
-              _toggle ? _ctrl.toggleSelect(f.name) : _ctrl.selectOnly(f.name),
-          onSwitchToList: () => _ctrl.setViewMode(ViewMode.list),
-          onPreview: (f) => AppCommands.openItem.call(scope(f)),
-          onContextMenu: (f, at) =>
-              unawaited(showMacMenu(context, MacMenu.item, scope(f), at: at)),
-          dragPicture: MacDragPicture.new,
-          onDropInto: (f, files) {
-            final w = _window;
-            unawaited(
-              dropOnto(
-                w.context,
-                w.ref,
-                _pane,
-                files,
-                s.remote!,
-                joinPath(s.path, f.name),
-              ),
-            );
-          },
-          thumbRequestFor: (f) => thumbs
-              ? buildThumbRequest(
-                  s,
-                  ref.read(engineControllerProvider).client,
-                  f,
-                  hydrationAllowed: ref.watch(thumbnailOptInProvider),
-                )
-              : null,
+        child: Padding(
+          padding: EdgeInsets.only(top: MacHead.of(context)?.height ?? 0),
+          child: MediaGallery(
+            entries: s.visibleEntries,
+            state: s,
+            remote: s.remote!,
+            gridSize: s.gridSize,
+            onOpen: _ctrl.enterDir,
+            onToggle: (f) => _fingers
+                ? _photoTapped(f, () => AppCommands.openItem.call(scope(f)))
+                : _toggle
+                ? _ctrl.toggleSelect(f.name)
+                : _ctrl.selectOnly(f.name),
+            onSwitchToList: () => _ctrl.setViewMode(ViewMode.list),
+            onPreview: (f) =>
+                _photoTapped(f, () => AppCommands.openItem.call(scope(f))),
+            onContextMenu: (f, at) =>
+                unawaited(showMacMenu(context, MacMenu.item, scope(f), at: at)),
+            dragPicture: MacDragPicture.new,
+            onDropInto: (f, files) {
+              final w = _window;
+              unawaited(
+                dropOnto(
+                  w.context,
+                  w.ref,
+                  _pane,
+                  files,
+                  s.remote!,
+                  joinPath(s.path, f.name),
+                ),
+              );
+            },
+            thumbRequestFor: (f) => thumbs
+                ? buildThumbRequest(
+                    s,
+                    ref.read(engineControllerProvider).client,
+                    f,
+                    hydrationAllowed: ref.watch(thumbnailOptInProvider),
+                  )
+                : null,
+          ),
         ),
       ),
     );

@@ -3,6 +3,7 @@ library;
 
 import '../../state/app_layout.dart';
 import '../../state/device_form.dart';
+import '../layout_kit/bottom_bar.dart';
 import '../layout_kit/text_size.dart';
 import '../layouts/layout_page.dart';
 import '../layouts/layout_session.dart';
@@ -20,8 +21,13 @@ import 'mac_style.dart';
 
 final macSpec = LayoutSpec(
   keys: macKeys,
-  shell: () => const LayoutPage(child: MacShell()),
-  forms: const {DeviceForm.desktop, DeviceForm.web},
+  shell: () => const KitMessages(child: LayoutPage(child: MacShell())),
+  forms: const {
+    DeviceForm.desktop,
+    DeviceForm.web,
+    DeviceForm.phone,
+    DeviceForm.tablet,
+  },
   windowTabs: true,
   // It does not obey these four yet.
   parts: LayoutPart.values.toSet().difference(const {
@@ -33,9 +39,12 @@ final macSpec = LayoutSpec(
   settings: const [TitleBarSettingsRow(), MacEnterSettingsRow()],
   enter: (ref, {required keepTabs}) =>
       ref.read(layoutSessionProvider(AppLayout.mac).notifier).enter(),
-  leave: (ref, {required keepTabs}) => ref
-      .read(layoutSessionProvider(AppLayout.mac).notifier)
-      .leave(keepTabs: keepTabs),
+  leave: (ref, {required keepTabs}) {
+    arrangeViews(ref, narrow: false);
+    ref
+        .read(layoutSessionProvider(AppLayout.mac).notifier)
+        .leave(keepTabs: keepTabs);
+  },
   titleBar: macTitleBar,
   isSolid: true,
   namesBin: true,

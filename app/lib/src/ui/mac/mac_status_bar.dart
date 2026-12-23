@@ -128,6 +128,8 @@ class MacStatusBar extends ConsumerWidget {
         builder: (context, box) {
           final slides =
               icons &&
+              // Too small for fingers, which have Icon Size in the View menu.
+              s.size.input == MacInput.mouse &&
               remote != null &&
               !console &&
               box.maxWidth >= 3 * MacSizes.iconSlider;

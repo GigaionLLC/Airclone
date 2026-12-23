@@ -175,6 +175,7 @@ class MacItem {
     this.editor,
     required this.onSelect,
     required this.onOpen,
+    this.onMenu,
     this.onFold,
   });
 
@@ -213,6 +214,9 @@ class MacItem {
   final Widget? editor;
   final VoidCallback onSelect;
   final VoidCallback onOpen;
+
+  /// Opens its menu at a point of the screen, for who cannot hold it.
+  final ValueChanged<Offset>? onMenu;
   final VoidCallback? onFold;
 
   RcloneFile get file => row.file;
@@ -242,6 +246,12 @@ class MacItemSemantics extends StatelessWidget {
         if (item.busy) 'loading',
       ].join(', '),
       onTap: item.onSelect,
+      onLongPress: item.onMenu == null
+          ? null
+          : () {
+              final box = context.findRenderObject()! as RenderBox;
+              item.onMenu!(box.localToGlobal(box.size.center(Offset.zero)));
+            },
       customSemanticsActions: {
         const CustomSemanticsAction(label: 'Open'): item.onOpen,
         CustomSemanticsAction(

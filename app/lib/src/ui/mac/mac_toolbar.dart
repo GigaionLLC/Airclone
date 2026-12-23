@@ -114,7 +114,7 @@ class MacToolbar extends ConsumerWidget {
       (remote ? 400 : 220) * textScaleOf(context),
     );
     void history(BuildContext context, Rect button) =>
-        _showHistory(context, ref, pane, button);
+        showMacHistory(context, ref, pane, button);
     return TitleBarRow(
       builder: (context, bar) => Container(
         height: s.size.toolbar,
@@ -183,7 +183,7 @@ class MacToolbar extends ConsumerWidget {
                           )
                         : bar.drag(child: name),
                   ),
-                  _Stop(key: ValueKey('stop-$pane'), pane: pane),
+                  MacStopButton(key: ValueKey('stop-$pane'), pane: pane),
                   if (fit.parts.contains(MacToolbarPart.views)) ...[
                     gap,
                     MacCapsule(
@@ -239,7 +239,12 @@ class MacToolbar extends ConsumerWidget {
 
 /// Where the tab in front has been, the newest on top and the one on screen
 /// marked. The nearest dozen each way.
-void _showHistory(BuildContext context, WidgetRef ref, int pane, Rect button) {
+void showMacHistory(
+  BuildContext context,
+  WidgetRef ref,
+  int pane,
+  Rect button,
+) {
   final ctrl = ref.read(paneProvider(pane).notifier);
   final tab = ctrl.currentTab;
   final places = ctrl.places;
@@ -269,15 +274,15 @@ void _showHistory(BuildContext context, WidgetRef ref, int pane, Rect button) {
 
 /// Stops the listing or the search, once it has taken a moment. It takes its
 /// room from the empty part, so nothing else moves.
-class _Stop extends ConsumerStatefulWidget {
-  const _Stop({super.key, required this.pane});
+class MacStopButton extends ConsumerStatefulWidget {
+  const MacStopButton({super.key, required this.pane});
   final int pane;
 
   @override
-  ConsumerState<_Stop> createState() => _StopState();
+  ConsumerState<MacStopButton> createState() => _MacStopButtonState();
 }
 
-class _StopState extends ConsumerState<_Stop> {
+class _MacStopButtonState extends ConsumerState<MacStopButton> {
   Timer? _wait;
   bool _shown = false;
 

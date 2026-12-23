@@ -145,7 +145,8 @@ class _MacSearchFieldState extends ConsumerState<MacSearchField> {
     final height = s.size.capsule;
     final round = widget.round;
     final hint = subfolders ? 'Search here and below' : 'Search';
-    final small = height * .66;
+    // As high as the field where a finger has to hit it.
+    final small = s.size.input == MacInput.touch ? height : height * .66;
     return Container(
       height: height,
       decoration: BoxDecoration(

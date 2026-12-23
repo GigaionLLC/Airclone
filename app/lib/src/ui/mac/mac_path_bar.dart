@@ -22,18 +22,18 @@ import 'mac_item.dart';
 import 'mac_menus.dart';
 import 'mac_place_drop.dart';
 import 'mac_region.dart';
-import 'mac_shell.dart' show MacShell;
 import 'mac_style.dart';
 import 'mac_toolbar.dart' show macHome;
+import 'mac_touch_form.dart';
 
 /// The pane whose path bar is a text field now, or null.
 final macPathEditingProvider = StateProvider<int?>((_) => null);
 
 /// Go to Folder, for `macSpec`: the path bar becomes a text field, and is shown
-/// for that long if it was hidden. A window too narrow for this layout has none,
-/// and asks in a dialog.
+/// for that long if it was hidden. A narrow window has none, and under fingers the
+/// keyboard on the screen would cover it: these ask in a dialog.
 void macGoToFolder(CommandScope s) {
-  if (MediaQuery.sizeOf(s.context).width < MacShell.narrowest) {
+  if (macIsCompact(s.ref) || macIsTouch(s.ref)) {
     unawaited(showGoToFolderDialog(s.context, s.ref, s.pane));
     return;
   }
