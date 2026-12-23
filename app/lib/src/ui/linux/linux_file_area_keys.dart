@@ -21,6 +21,9 @@ extension _Typing on _LinuxFileAreaState {
       return true;
     }
     if (_moves[key] case final move? when !keys.isAltPressed) {
+      // With Ctrl these two are about tabs.
+      final page = move == ListMove.pageUp || move == ListMove.pageDown;
+      if (page && (_toggle || keys.isControlPressed)) return false;
       return _moveBy(move);
     }
     if (key == LogicalKeyboardKey.space &&

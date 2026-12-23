@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/browser_controller.dart';
+import '../layout_kit/text_size.dart';
 import 'linux_item.dart';
 import 'linux_rows.dart';
 import 'linux_style.dart';
@@ -46,22 +47,26 @@ class _LinuxPillState extends ConsumerState<LinuxPill> {
 
   @override
   Widget build(BuildContext context) {
-    final text = ref.watch(
-      paneProvider(
-        widget.pane,
-      ).select((s) => linuxSelectionText(linuxPicked(s))),
+    final (text, one) = ref.watch(
+      paneProvider(widget.pane).select((s) {
+        final files = linuxPicked(s);
+        return (linuxSelectionText(files), files.length == 1);
+      }),
     );
     _sayLater(text);
     if (text.isEmpty) return const SizedBox.shrink();
     final s = LinuxStyle.of(context);
     return IgnorePointer(
       child: Semantics(
-        container: true,
-        liveRegion: true,
-        label: _said == text ? text : '',
+        container: _said == text,
+        liveRegion: _said == text,
+        label: _said == text ? text : null,
         excludeSemantics: true,
         child: Container(
-          constraints: BoxConstraints(minHeight: s.size.pill, maxWidth: 360),
+          constraints: BoxConstraints(
+            minHeight: s.size.pill,
+            maxWidth: one ? 360 * textScaleOf(context) : double.infinity,
+          ),
           padding: const EdgeInsets.symmetric(
             horizontal: LinuxSizes.pillPadding,
             vertical: 4,
@@ -72,7 +77,9 @@ class _LinuxPillState extends ConsumerState<LinuxPill> {
             border: s.lines ? Border.all(color: s.color.text) : null,
           ),
           // A long name loses its middle, and never the size behind it.
-          child: LinuxName(text, style: s.body),
+          child: one
+              ? LinuxName(text, style: s.body)
+              : Text(text, style: s.body),
         ),
       ),
     );
@@ -134,14 +141,13 @@ class _LinuxPillCornerState extends State<LinuxPillCorner> {
   }
 
   @override
-  Widget build(BuildContext context) => Stack(
-    children: [
-      PositionedDirectional(
-        start: _aside ? LinuxSizes.pillInset : null,
-        end: _aside ? null : LinuxSizes.pillInset,
-        bottom: LinuxSizes.pillInset,
-        child: LinuxPill(key: _pill, pane: widget.pane),
-      ),
-    ],
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(LinuxSizes.pillInset),
+    child: Align(
+      alignment: _aside
+          ? AlignmentDirectional.bottomStart
+          : AlignmentDirectional.bottomEnd,
+      child: LinuxPill(key: _pill, pane: widget.pane),
+    ),
   );
 }
