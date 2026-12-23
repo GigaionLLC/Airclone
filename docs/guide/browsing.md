@@ -615,16 +615,19 @@ the same files through the same engine, arranged like Windows Explorer:
   other: Back returns from it. While a folder loads, refresh becomes a stop button, and `Esc` stops it too.
 - **The command bar** has `New`, the clipboard, `Rename`, `Share`, `Delete`, `Sort`, `View` and
   `Transfer`. In split view it also has `Copy to` and `Move to` with the name of the other folder.
-  Everything without a button is under `...`, and a button that cannot be used says why when you point
-  at it.
+  Everything without a button is under `More` (`...`), and a button that cannot be used says why when you
+  point at it.
+- **Transfers** is a button of its own at the right, beside `Details`. It shows how far your transfers are
+  and what failed. When you start one, its list opens by itself, without taking the keyboard; a click on
+  the files closes it. The check box `Open this when a transfer starts` in that list turns this off, and so
+  does **Settings → Transfers**. `Show all` in the list opens the full transfers panel.
 - **The navigation pane** on the left has your pinned folders, This PC and your remotes. A folder is
   listed only when you open or expand it. Drag its edge to resize it.
 - **The preview pane** on the right shows the selected file itself: `Alt+P`, or **View → Show → Preview
   pane**. It takes the place of Details, needs a window at least 960 pixels wide, and is not there on a
   phone or a television. A file from a remote that is over 10 MB, or any file from one while you are on
   mobile data, is only downloaded after you press **Show preview**. Sound and video wait for **Play**.
-- **The status bar** shows running transfers. Click them for a list, and `Show all` there for the full
-  transfers panel.
+- **The status bar** counts items and what is selected, and has the bandwidth limit and two views.
 - **In a smaller window**, under 960 pixels wide, the navigation pane opens over the files from the
   button before Back, and Details opens over them too. Two panes need 840 pixels; a tab that is split
   shows one side at a time below that, with both names above to switch. In a very low window all the

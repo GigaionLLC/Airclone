@@ -773,6 +773,8 @@ void main() {
               .descendant(of: _sheet, matching: find.byType(Scrollable))
               .first,
         );
+        // The rows around it are only made in the next frame.
+        await t.pumpAndSettle();
         expect(found, findsOneWidget, reason: '$bar > $row');
       }
       await _back(t);

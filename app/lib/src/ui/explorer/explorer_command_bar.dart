@@ -152,7 +152,7 @@ class ExplorerCommandBar extends ConsumerWidget {
     }
 
     final newLabel = dense && room < 400 ? null : AppCommands.newMenu.label(s);
-    final detailsLabel = room > 780 ? 'Details' : null;
+    final detailsLabel = room > 860 ? 'Details' : null;
     // A bar of its own always has the name of these two in it.
     const transfers = ExplorerTransfersButton.label;
     final named = !dense || room > 520;
@@ -160,14 +160,11 @@ class ExplorerCommandBar extends ConsumerWidget {
       AppCommands.showTransfers,
       named ? transfers : null,
     );
-    final moreLabel = onlyMore || dense ? null : 'More';
     final fixed =
         2 * side +
         widthOf(AppCommands.newMenu, newLabel) +
         gap +
-        (moreLabel == null
-            ? sizing.commandWidth
-            : widthOf(AppCommands.newMenu, moreLabel)) +
+        sizing.commandWidth + // See more
         1 + // for a screen reader
         transfersWidth +
         (named && !dense
@@ -201,7 +198,7 @@ class ExplorerCommandBar extends ConsumerWidget {
         if (commands.contains(c)) c,
     ];
     assert(leaving.length == commands.length, 'each has to be able to leave');
-    bool fits(int gone, _Words words) {
+    double widthWith(int gone, _Words words) {
       final out = leaving.take(gone).toSet();
       var width = fixed;
       for (final g in groups) {
@@ -211,7 +208,7 @@ class ExplorerCommandBar extends ConsumerWidget {
           width += widthOf(c, labelOf(c, words)) + gap;
         }
       }
-      return width <= room;
+      return width;
     }
 
     final across = commands.any((c) => c.pointsLeft != null);
@@ -222,9 +219,16 @@ class ExplorerCommandBar extends ConsumerWidget {
             for (var n = 0; n <= _beforeWords; n++) (n, _Words.short),
           for (var n = 0; n < leaving.length; n++) (n, _Words.none),
         ].firstWhere(
-          (plan) => fits(plan.$1, plan.$2),
+          (plan) => widthWith(plan.$1, plan.$2) <= room,
           orElse: () => (leaving.length, _Words.none),
         );
+    // Its name takes no place from another button. Without it the outline shows
+    // that it is one.
+    final moreWidth = widthOf(AppCommands.newMenu, 'More');
+    final moreNamed =
+        !onlyMore &&
+        !dense &&
+        widthWith(gone, words) - sizing.commandWidth + moreWidth <= room;
     final out = (onlyMore ? leaving : leaving.take(gone)).toSet();
     final hidden = commands.where(out.contains).toList();
 
@@ -293,12 +297,10 @@ class ExplorerCommandBar extends ConsumerWidget {
             ],
           ExplorerCommandButton(
             key: const ValueKey('more'),
-            width: moreLabel == null
-                ? sizing.commandWidth
-                : widthOf(AppCommands.newMenu, moreLabel),
+            width: moreNamed ? moreWidth : sizing.commandWidth,
             height: sizing.commandButton,
             text: text,
-            label: moreLabel,
+            label: moreNamed ? 'More' : null,
             framed: true,
             icon: ExplorerCommandGlyph(
               FluentIcons.more_horizontal_20_regular,

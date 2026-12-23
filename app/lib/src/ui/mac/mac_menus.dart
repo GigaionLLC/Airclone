@@ -117,7 +117,11 @@ final _view = [
   [AppCommands.sort],
   [AppCommands.navPane, AppCommands.previewPane, AppCommands.details],
   [AppCommands.pathBar, AppCommands.statusBar],
-  [AppCommands.splitView, AppCommands.transfersPanel],
+  [
+    AppCommands.splitView,
+    AppCommands.showTransfers,
+    AppCommands.transfersPanel,
+  ],
   [AppCommands.thumbnails, ThumbnailCommands.never],
 ];
 
@@ -332,7 +336,6 @@ final _shownOrHidden = {
   AppCommands.pathBar: 'Path Bar',
   AppCommands.statusBar: 'Status Bar',
   AppCommands.splitView: 'Second Pane',
-  AppCommands.showTransfers: 'Show Transfers',
   AppCommands.transfersPanel: 'Transfers List',
 };
 
@@ -391,6 +394,7 @@ final _labels = {
   'delete': 'Delete\u2026',
   'newFolder': 'New Folder',
   'newTab': 'New Tab',
+  'showTransfers': 'Show Transfers',
   'uploadFile': 'Upload File\u2026',
   'uploadUrl': 'Upload from URL\u2026',
   'addRemote': 'Add Remote\u2026',

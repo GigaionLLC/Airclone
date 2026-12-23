@@ -284,6 +284,14 @@ Every transfer, however it was started, appears in the same list.
 |---|---|
 | Desktop shell | The dock across the bottom. Toggle it from the top bar (`Show transfers` / `Hide transfers`). It is open when the app starts. |
 | Phone shell and Android TV | The `Transfers` tab. |
+| Windows Style | The `Transfers` button in the command bar, beside `Details`. In a narrow window or on a phone it is in the bar at the bottom, on a television in the list on the left. |
+| macOS Style | The round `Transfers` button in the toolbar. |
+
+In Windows Style and macOS Style the list opens by itself when you start a transfer, once for everything
+you start together. In a narrow window it is a strip under the files, and on a television a line. It goes
+away again a few seconds after all is done, but not when something failed. A scheduled task never opens
+it. To turn this off, untick `Open this when a transfer starts` in the list, or use **Settings → Transfers
+→ Open the list when a transfer starts**.
 
 The header reads `Transfers` followed by counts — `N active · N queued · N done` —
 and holds the pause button and `Clear finished` (with a drop-down arrow for narrower

@@ -35,9 +35,9 @@ class ExplorerTransfersButton extends ConsumerStatefulWidget {
 
   static const label = 'Transfers';
 
-  /// The room to keep free beside it, for how many there are and how far.
+  /// The room to keep free beside it, for how far they are.
   static double noteWidth(BuildContext context, TextStyle text) =>
-      widthOf(context, '00 \u00b7 00%', text) + Space.x2;
+      widthOf(context, '00%', text) + Space.x2;
 
   static double widthOf(BuildContext context, String text, TextStyle style) {
     final p = TextPainter(
