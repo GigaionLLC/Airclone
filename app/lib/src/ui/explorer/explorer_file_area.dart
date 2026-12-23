@@ -21,16 +21,16 @@ import '../../state/explorer_view.dart';
 import '../../state/file_ops.dart';
 import '../../state/folder_outcome.dart';
 import '../../state/hidden_files.dart';
-import '../../state/host_platform.dart';
 import '../../state/layout_options.dart';
 import '../../state/list_navigation.dart';
-import '../../state/os_integration.dart';
+import '../../state/reconnect.dart' show remoteUsesSignInProvider;
 import '../../state/remote_features.dart';
 import '../../state/thumbnail_prefs.dart';
 import '../../state/type_to_find.dart';
 import '../../state/window_tabs.dart';
 import '../browser_pane.dart' show buildThumbRequest;
 import '../browser_transfer_actions.dart';
+import '../change_failure.dart';
 import '../column_header.dart' show SortKey;
 import '../commands/entry_target.dart';
 import '../commands/file_actions.dart';
@@ -40,6 +40,7 @@ import '../commands/window_scope.dart';
 import '../layout_kit/box_select.dart';
 import '../layout_kit/drag.dart';
 import '../layout_kit/item_layout.dart';
+import '../layout_kit/press_gate.dart';
 import '../layout_kit/rename_field.dart';
 import '../layout_kit/text_size.dart';
 import '../layout_kit/touch.dart';
@@ -212,11 +213,19 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
   final _offsets = <_Place, (ExplorerView, double)>{};
   KitItemLayout? _layout;
   _Place? _laidOut;
+
+  /// The rows on screen and their ids. [_files] can be a frame ahead of them,
+  /// and a press is about what was seen.
+  List<RcloneFile> _drawn = const [];
+  List<String> _drawnIds = const [];
+
+  /// The place and the view on screen. See [_seen].
+  (_Place, ExplorerView, bool)? _shows;
   bool _keepPicked = false;
   double _wheel = 0;
   double _width = 0;
 
-  Offset? _pointer; // the mouse, while it hovers
+  Offset? _pointer; // the mouse on the screen, while it hovers
   int? _hover;
   _Press? _press;
 
@@ -246,8 +255,8 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
   /// changes under it. A new one for every rename.
   GlobalKey _editor = GlobalKey();
 
-  /// New names on their way to the remote, by the old one.
-  final _renames = <String, String>{};
+  /// New names on their way to the remote, by the place and the old one.
+  final _renames = <(String?, String, String), String>{};
   (_Place, String)? _renamed;
 
   /// Names that were put here and are to be selected as they come in.
@@ -303,6 +312,14 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
   final _treeKey = GlobalKey<ExplorerTreeViewState>();
 
   _Place _placeOf(BrowserState s) => (_ctrl.currentTab, s.remote?.fs, s.path);
+
+  (_Place, ExplorerView, bool) _showing(BrowserState s) =>
+      (_placeOf(s), _views.viewOf(s), s.search.inSubfolders);
+
+  /// What is on screen is still what the pane has open. For a moment after
+  /// another tab, folder or view was chosen it is not, and what is pressed then
+  /// was meant for what is seen: a file of that name can be in both.
+  bool get _seen => _shows == _showing(_state);
 
   HardwareKeyboard get _keys => HardwareKeyboard.instance;
   bool get _toggle => primaryPressed();
@@ -388,6 +405,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
     final compact = ExplorerFormScope.of(context).form == ExplorerForm.compact;
     final s = ref.watch(paneProvider(_pane));
     final style = ExplorerStyle.of(context);
+    ref.watch(explorerColumnChoiceProvider);
     ref.read(explorerColumnsProvider(_pane)).textScale = textScaleOf(context);
     if (s.remote == null || s.activeIsConsole) {
       return ColoredBox(color: style.content, child: const SizedBox.expand());
@@ -398,6 +416,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
     final flat = view.isFlat && !inResults;
     final tree = view == ExplorerView.tree && !inResults;
     if (!flat) _layout = null;
+    _shows = _showing(s);
 
     return LayoutBuilder(
       builder: (context, box) {
@@ -435,6 +454,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
                         corners: _touch && !_compact,
                         denseRow: ExplorerSizing.of(context).denseRow,
                         tile: ExplorerSizing.of(context).tile,
+                        text: textScaleOf(context),
                       ),
               );
               return _flatArea(s, view);
@@ -446,7 +466,9 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
             onPointerDown: (_) => _node.requestFocus(),
             child: GestureDetector(
               behavior: HitTestBehavior.translucent,
-              onSecondaryTapUp: (d) => widget.onFolderMenu(d.globalPosition),
+              onSecondaryTapUp: (d) {
+                if (_seen) widget.onFolderMenu(d.globalPosition);
+              },
               child: inResults
                   ? _searchResults(s)
                   : tree
@@ -457,6 +479,9 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
         }
         final c = AircloneTheme.of(context);
         final searching = s.filter.trim().isNotEmpty;
+        // Of the files of one drop the last can come in minutes after the first,
+        // with another folder open or this view gone. Every drag draws this anew.
+        (WindowScope, Remote, String)? upload;
         return Listener(
           behavior: HitTestBehavior.translucent,
           onPointerDown: (_) => _activate(),
@@ -465,13 +490,11 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
             child: NativePaneDropRegion(
               onDrop: _dropped,
               onOsFiles: (paths) {
-                final (remote, path) = _uploadTo;
-                final w = _window;
+                final (w, remote, path) = upload ??= _uploadTo(s);
                 uploadLocal(w.context, w.ref, paths, remote, path);
               },
               onOsFileData: (file) {
-                final (remote, path) = _uploadTo;
-                final w = _window;
+                final (w, remote, path) = upload ??= _uploadTo(s);
                 return uploadDroppedBytes(w.context, w.ref, file, remote, path);
               },
               // The flat views show the target themselves, in detail.
@@ -508,9 +531,15 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
                             '${s.path.isEmpty ? s.remote!.name : s.path.split('/').last}',
                         focusable: true,
                         focused: _node.hasPrimaryFocus && !_onItem(s),
-                        child: _pulling(KeyedSubtree(key: _body, child: body)),
+                        child: _pulling(
+                          KeyedSubtree(
+                            key: _body,
+                            child: KitPressGate(open: () => _seen, child: body),
+                          ),
+                        ),
                       ),
                     ),
+                    ?googleSignInBar(context, ref, s.remote),
                     if (!inResults && searching)
                       SearchSubfoldersRow(
                         query: s.filter,

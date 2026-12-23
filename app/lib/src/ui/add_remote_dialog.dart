@@ -22,6 +22,7 @@ import 'add_remote/provider_picker.dart';
 import 'add_remote/sign_in_step.dart';
 import 'dialog_body.dart';
 import 'theme/tokens.dart';
+import 'overflow_name.dart';
 import 'tv.dart' show TvStep;
 
 Future<void> showAddRemoteDialog(BuildContext context) =>
@@ -206,14 +207,13 @@ class _AddRemoteDialogState extends ConsumerState<AddRemoteDialog> {
           ),
           const SizedBox(width: Space.x1),
           Expanded(
-            child: Text(
+            child: OverflowName(
               switch (state) {
                 AddRemoteState(reconnect: true) =>
                   'Sign in again · ${state.editName ?? state.providerLabel}',
                 AddRemoteState(isEdit: true) => 'Edit ${state.providerLabel}',
                 _ => state.providerLabel,
               },
-              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: c.text,
                 fontSize: 15,

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/browser_controller.dart';
 import '../../state/diagnostics.dart' show redactSensitive;
+import '../../state/google_sign_in.dart';
 import '../../state/listing_error.dart';
 import '../../state/reconnect.dart';
 import '../../state/sign_in_failure.dart';
@@ -21,6 +22,7 @@ String folderFailureReason(
   required bool isLocal,
   required bool atTop,
   bool usesSignIn = false,
+  bool sharesGoogle = false,
 }) {
   final e = error.toLowerCase();
   bool says(List<String> phrases) => phrases.any(e.contains);
@@ -31,6 +33,10 @@ String folderFailureReason(
   if (signInFailureReason(error, remote: remote, usesSignIn: usesSignIn)
       case final why?) {
     return why;
+  }
+  if (sharesGoogle && looksRateLimited(error)) {
+    return 'Google limits the sign-in that every rclone app shares. With a '
+        'sign-in of your own this goes away.';
   }
   if (looksLikeMissingFolder(error)) {
     return atTop && isLocal
@@ -157,7 +163,13 @@ class _KitFolderFailedState extends ConsumerState<KitFolderFailed> {
     final (remote, error) = (st.remote, st.error);
     if (remote == null || error == null) return const SizedBox();
     final usesSignIn = ref.watch(remoteUsesSignInProvider(remote.type));
-    final signIn = usesSignIn && looksLikeExpiredSignIn(error);
+    final sharesGoogle = ref
+        .watch(sharedGoogleRemotesProvider)
+        .contains(remote.name);
+    final signIn =
+        usesSignIn &&
+        (looksLikeExpiredSignIn(error) ||
+            sharesGoogle && looksRateLimited(error));
     final stopped = error == kListingStopped;
     final name = st.path.isEmpty ? remote.name : st.path.split('/').last;
     void again() => ref.read(paneProvider(widget.pane).notifier).refresh();
@@ -197,8 +209,6 @@ class _KitFolderFailedState extends ConsumerState<KitFolderFailed> {
                 Text(
                   stopped ? '$name was not loaded' : 'Cannot show $name',
                   textAlign: TextAlign.center,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: look.titleSize,
                     fontWeight: FontWeight.w600,
@@ -213,6 +223,7 @@ class _KitFolderFailedState extends ConsumerState<KitFolderFailed> {
                     isLocal: remote.isLocal,
                     atTop: st.path.isEmpty,
                     usesSignIn: usesSignIn,
+                    sharesGoogle: sharesGoogle,
                   ),
                   textAlign: TextAlign.center,
                   style: TextStyle(

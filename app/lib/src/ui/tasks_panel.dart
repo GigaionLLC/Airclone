@@ -33,6 +33,7 @@ import 'dialog_body.dart';
 import 'from_to_picker.dart';
 import 'theme/tokens.dart';
 import 'transfer_options_dialog.dart';
+import 'overflow_name.dart';
 
 /// Opens the saved-tasks dialog (list · run · delete · new).
 Future<void> showTasksDialog(BuildContext context) =>
@@ -384,7 +385,7 @@ Future<String?> promptTaskName(
 /// The always-visible face of scheduling, for Settings → Automation.
 ///
 /// Scheduling has existed for several releases and almost nobody could find it:
-/// it sits behind advanced mode (default off), behind a 700 dp shell, and behind
+/// it sat behind advanced mode (then off by default), behind a 700 dp shell, and behind
 /// an arranged two-pane layout. This widget is behind none of those. It states
 /// what a schedule means on THIS platform, lists what is already scheduled, and
 /// surfaces a tripped circuit breaker where a user will actually see it rather
@@ -533,8 +534,6 @@ class _AutomationRow extends StatelessWidget {
               children: [
                 Text(
                   task.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: c.text,
                     fontSize: 12,
@@ -683,16 +682,12 @@ class _TaskRow extends ConsumerWidget {
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 2),
                 Text(
                   '${task.options.mode.name} · '
                   '${task.srcLabel} → ${task.dstLabel}',
                   style: TextStyle(color: c.textFaint, fontSize: 11),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
                 if (task.options.mode == TransferMode.bisync &&
                     !task.options.baselineEstablished) ...[
@@ -1159,10 +1154,8 @@ Widget _pathRow(AircloneColors c, String label, String value) => Padding(
         ),
       ),
       Expanded(
-        child: Text(
+        child: OverflowName(
           value,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
           style: TextStyle(color: c.textMuted, fontSize: 12),
         ),
       ),

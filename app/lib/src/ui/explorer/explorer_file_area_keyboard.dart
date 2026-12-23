@@ -9,6 +9,22 @@ extension _Typing on _ExplorerFileAreaState {
     // A button in here handles its own keys.
     if (!node.hasPrimaryFocus) return KeyEventResult.ignored;
     if (_state.remote == null) return KeyEventResult.ignored;
+    // The name box is on its way. A Delete or a letter is meant for the name,
+    // and must not reach the files.
+    if (_renaming != null) {
+      if (e.logicalKey == LogicalKeyboardKey.escape) {
+        _redraw(() => _renaming = null);
+      }
+      return KeyEventResult.handled;
+    }
+    // So is a question or a preview, which gets the keys once it is drawn.
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) {
+      return KeyEventResult.handled;
+    }
+    // Arrows go from row to row as they are drawn.
+    if (!_seen && _moves.containsKey(e.logicalKey) && !_keys.isAltPressed) {
+      return KeyEventResult.handled;
+    }
     return _goByKey(e.logicalKey) || _handleKey(e)
         ? KeyEventResult.handled
         : KeyEventResult.ignored;
@@ -80,6 +96,8 @@ extension _Typing on _ExplorerFileAreaState {
       if (_box != null) {
         _endBox();
         _select(_boxFrom);
+      } else if (_state.isListing) {
+        _ctrl.stop();
       } else if (search.inSubfolders && search.selectedPath != null) {
         _ctrl.selectSearchHit(null);
       } else if (_state.hasSelection) {
@@ -159,7 +177,7 @@ extension _Typing on _ExplorerFileAreaState {
     _typing.reset();
     final layout = _layout;
     if (layout == null) return true;
-    if (layout is ExplorerGroupsLayout && _moveInGroups(move, layout)) {
+    if (_groups.isNotEmpty && _moveInGroups(move)) {
       return true;
     }
     if (_details && (move == ListMove.left || move == ListMove.right)) {
@@ -194,12 +212,26 @@ extension _Typing on _ExplorerFileAreaState {
 
   /// Left and Right fold and unfold. Up and Down stop at the heading of a folded
   /// group, and go over the others.
-  bool _moveInGroups(ListMove move, ExplorerGroupsLayout layout) {
+  bool _moveInGroups(ListMove move) {
     final at = _at[_focus];
     final on = _onHeading;
+    // Not those of the layout, which can be a frame behind: a group just
+    // folded has no rows to go to.
+    final counts = [
+      for (final g in _groups) _folded.contains(g.title) ? 0 : g.files.length,
+    ];
+    final firsts = <int>[];
+    var rows = 0;
+    for (final n in counts) {
+      firsts.add(rows);
+      rows += n;
+    }
     if (move == ListMove.left || move == ListMove.right) {
       final title =
-          on ?? (at == null ? null : _groups[layout.groupOf(at)].title);
+          on ??
+          (at == null
+              ? null
+              : _groups[firsts.lastIndexWhere((first) => first <= at)].title);
       if (title == null) return true;
       final folded = _folded.contains(title);
       if (move == ListMove.left) {
@@ -209,7 +241,8 @@ extension _Typing on _ExplorerFileAreaState {
         _fold(title, false);
         _goToHeading(title);
       } else if (on != null) {
-        _goToRow(layout.firstOf(_groups.indexWhere((g) => g.title == on)));
+        final g = _groups.indexWhere((g) => g.title == on);
+        if (g >= 0 && counts[g] > 0) _goToRow(firsts[g]);
       }
       return true;
     }
@@ -218,9 +251,8 @@ extension _Typing on _ExplorerFileAreaState {
     }
     final lines = <(String?, int)>[
       for (final (g, group) in _groups.indexed) ...[
-        if (layout.counts[g] == 0 || group.title == on) (group.title, -1),
-        for (var i = 0; i < layout.counts[g]; i++)
-          (null, layout.firstOf(g) + i),
+        if (counts[g] == 0 || group.title == on) (group.title, -1),
+        for (var i = 0; i < counts[g]; i++) (null, firsts[g] + i),
       ],
     ];
     final now = lines.indexWhere(
@@ -303,7 +335,7 @@ extension _Typing on _ExplorerFileAreaState {
     }
     // The gallery: files only.
     final file = s.selectedEntries.firstOrNull;
-    if (file != null) _preview(_galleryLoc(s, file));
+    if (file != null) _openFile(_galleryLoc(s, file));
   }
 
   void _openHit(SearchHit h) => h.entry.isDir

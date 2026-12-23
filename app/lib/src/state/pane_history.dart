@@ -6,7 +6,7 @@ const String kListingStopped = 'Stopped before the folder finished loading.';
 /// One step of a tab's history: where it was, and how it was left.
 @immutable
 class PanePlace {
-  PanePlace(this.remote, this.path, {this.focused, this.scroll = 0})
+  PanePlace(this.remote, this.path, {this.focused, this.scroll = 0, this.first})
     : visit = _visits++;
 
   /// The page of places, which belongs to no remote.
@@ -18,6 +18,7 @@ class PanePlace {
     this.path,
     this.focused,
     this.scroll,
+    this.first,
   );
 
   static int _visits = 0;
@@ -35,6 +36,10 @@ class PanePlace {
 
   /// How far the files were scrolled.
   final double scroll;
+
+  /// Where the columns began that [path] was the last of. Null for a place that
+  /// was not opened in columns: they begin there.
+  final String? first;
 
   bool get isHome => remote == null;
 }
@@ -56,19 +61,23 @@ extension PaneHistory on BrowserController {
   Future<void> goToPlace(int index) async {
     if (index < 0 || index >= _s.history.length || index == _s.idx) return;
     _s.idx = index;
-    final PanePlace(:remote, :path) = place;
+    final PanePlace(:remote, :path, :first) = place;
     if (remote == null) return _showHome();
-    if (remote != _s.state.remote) return _openAt(remote, path);
-    await _navigate(path, record: false);
+    if (remote != _s.state.remote) return _openAt(remote, path, first: first);
+    await _navigate(path, record: false, first: first ?? path);
   }
 
   /// Go to [path] on [remote] as one step, whatever remote is open now. The
   /// path is taken letter by letter, unlike in [BrowserController.navigateTo]:
   /// a remote may hold both `Photos` and `Photos `.
-  Future<void> goTo(Remote remote, String path) async {
-    if (remote == _s.state.remote) return _navigate(path);
-    _s.addStep(PanePlace(remote, path));
-    await _openAt(remote, path);
+  ///
+  /// Columns show all folders from the top of the remote, unless it is a [place]
+  /// such as a favorite: that is the first one.
+  Future<void> goTo(Remote remote, String path, {bool place = false}) async {
+    final first = place ? path : null;
+    if (remote == _s.state.remote) return _navigate(path, first: first);
+    _s.addStep(PanePlace(remote, path, first: first ?? ''));
+    await _openAt(remote, path, first: first ?? '');
   }
 
   /// Go to Home as a step, so Back returns to the folder.
@@ -79,7 +88,10 @@ extension PaneHistory on BrowserController {
   }
 
   /// The folder above, or Home from the top of a remote.
-  Future<void> upOrHome() async => _s.state.segments.isEmpty ? goHome() : up();
+  Future<void> upOrHome() async =>
+      (_inColumns(_s) ? _s.state.selectionFolder : _s.state.path).isEmpty
+      ? goHome()
+      : up();
 
   void _showHome() {
     _s.leaveRemote();
@@ -106,6 +118,7 @@ extension PaneHistory on BrowserController {
       p.path,
       focused ?? p.focused,
       scroll ?? p.scroll,
+      p.first,
     );
   }
 
@@ -113,6 +126,7 @@ extension PaneHistory on BrowserController {
   /// stay; a folder without any says [kListingStopped], as an error, so
   /// everything that offers to try again after one does here too.
   void stop() {
+    if (_s.columns case final view?) return view.stop();
     final tree = _s.state.tree;
     if (!_s.state.isListing) return;
     _s

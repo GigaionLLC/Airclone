@@ -13,6 +13,7 @@ import 'package:airclone/src/ui/column_header.dart' show SortKey;
 import 'package:airclone/src/ui/commands/app_commands.dart';
 import 'package:airclone/src/ui/commands/thumbnail_commands.dart';
 import 'package:airclone/src/ui/icons/command_glyphs.dart';
+import 'package:airclone/src/ui/layout_kit/rename_field.dart';
 import 'package:airclone/src/ui/mac/mac_file_area.dart';
 import 'package:airclone/src/ui/mac/mac_menus.dart';
 import 'package:airclone/src/ui/mac/mac_path_bar.dart';
@@ -49,7 +50,7 @@ void main() {
   if (!kMacLayoutInBuild) return;
 
   testWidgets('nothing the app can do is out of reach', (t) async {
-    final shell = await pumpMac(t, prefs: {'advanced_mode': true});
+    final shell = await pumpMac(t);
     shell.client.features = {'PublicLink': true, 'CleanUp': true, 'Move': true};
     shell.pane(0).selectOnly('alpha.txt');
     await t.pumpAndSettle();
@@ -79,14 +80,28 @@ void main() {
     for (final c in keys) {
       expect(s.spec.keys.of(c.id), isNotEmpty, reason: c.id);
     }
-    // Go to Folder does it here.
-    final elsewhere = {AppCommands.editAddress};
+    final elsewhere = {
+      // Go to Folder does it here.
+      AppCommands.editAddress,
+      // Their rows are in a View menu of this layout.
+      AppCommands.view,
+      AppCommands.show,
+    };
+    // For layouts with the views of Explorer.
+    final others = {
+      AppCommands.openFile,
+      AppCommands.groupBy,
+      AppCommands.viewContent,
+      ...AppCommands.groupings,
+    };
+    expect(others.where((c) => c.applies(s)), isEmpty);
     expect([
       for (final c in AppCommands.all)
         if (c.isIn(s.spec) &&
             !reached.contains(c) &&
             !keys.contains(c) &&
-            !elsewhere.contains(c))
+            !elsewhere.contains(c) &&
+            !others.contains(c))
           c.id,
     ], isEmpty);
     // And none without an icon, where one is asked for.
@@ -94,6 +109,7 @@ void main() {
       for (final c in AppCommands.all)
         if (c.isIn(s.spec) &&
             c.icon != null &&
+            !others.contains(c) &&
             !kCommandGlyphs.containsKey(c.id) &&
             !c.id.startsWith('sort'))
           c.id,
@@ -148,12 +164,12 @@ void main() {
         AppCommands.previewPane.call(shell.scope());
         shell.container.read(windowTabsProvider.notifier).openNew(remote: kBox);
         await t.pumpAndSettle();
-        for (final width in [1600.0, 1280.0, 960.0, 800.0, 700.0]) {
+        for (final width in [1600.0, 1280.0, 960.0, 800.0, 700.0, 600.0]) {
           await shell.resize(Size(width, 600));
           expect(find.byType(MacWideShell), findsOneWidget);
           expect(t.takeException(), isNull, reason: '$width at $text');
         }
-        await shell.resize(const Size(600, 800));
+        await shell.resize(const Size(590, 800));
         expect(find.byType(MacWideShell), findsNothing);
         expect(t.takeException(), isNull);
         await t.pumpWidget(const SizedBox());
@@ -199,7 +215,7 @@ void main() {
     FocusManager.instance.primaryFocus?.unfocus();
     await t.pumpAndSettle();
     await shell.press(LogicalKeyboardKey.enter);
-    expect(find.text('Rename'), findsWidgets);
+    expect(find.byType(KitRenameField), findsOneWidget);
     expect(shell.client.writes, isEmpty);
   }, variant: shellPlatform);
 
@@ -306,10 +322,10 @@ void main() {
         reason: '$part',
       );
     }
-    expect(find.text('1 selected in work'), findsOneWidget);
+    expect(find.textContaining('1 selected in work'), findsOneWidget);
     shell.pane(0).selectTreeOnly('Photos/two.txt');
     await t.pumpAndSettle();
-    expect(find.text('1 of 2 selected'), findsOneWidget);
+    expect(find.textContaining('1 of 2 selected'), findsOneWidget);
   }, variant: shellPlatform);
 
   testWidgets('every text has the font of the app', (t) async {

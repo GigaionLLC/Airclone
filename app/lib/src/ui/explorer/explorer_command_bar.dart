@@ -4,6 +4,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/shell_layout.dart';
 import '../commands/app_commands.dart';
 import '../commands/command_menus.dart';
 import '../layout_kit/home_pick.dart';
@@ -13,6 +14,7 @@ import 'explorer_form.dart';
 import 'explorer_menu.dart';
 import 'explorer_menu_commands.dart';
 import 'explorer_style.dart';
+import 'explorer_transfers.dart';
 
 /// New, the clipboard, sort, view and transfers of the active pane. What does
 /// not fit moves into "See more", which also has everything the app can do that
@@ -33,9 +35,9 @@ class ExplorerCommandBar extends ConsumerWidget {
 
   static const double _denseSide = 4;
 
-  /// The least a [dense] bar needs: New, "See more" and Details.
+  /// The least a [dense] bar needs: New, "See more", Transfers and Details.
   static double leastWidth(BuildContext context) =>
-      3 * ExplorerSizing.of(context).commandWidth + 2 * _denseSide + 16;
+      4 * ExplorerSizing.of(context).commandWidth + 2 * _denseSide + 16;
 
   /// What it needs with [onlyMore].
   static double moreWidth(BuildContext context) =>
@@ -59,9 +61,9 @@ class ExplorerCommandBar extends ConsumerWidget {
   static final _leaving = [
     AppCommands.share,
     AppCommands.rename,
-    AppCommands.view,
-    AppCommands.sort,
     AppCommands.transfer,
+    AppCommands.sort,
+    AppCommands.view,
     AppCommands.paste,
     AppCommands.pasteInto,
     AppCommands.cut,
@@ -93,7 +95,7 @@ class ExplorerCommandBar extends ConsumerWidget {
     icon: (_) => FluentIcons.checkbox_checked_20_regular,
     applies: (s) =>
         s.files.isNotEmpty && menuGroups(s, _selectedOnly).isNotEmpty,
-    children: (_) => _selectedOnly,
+    children: (s) => explorerOpening(s, _selectedOnly),
   );
 
   /// The same for a place selected on This PC.
@@ -150,12 +152,25 @@ class ExplorerCommandBar extends ConsumerWidget {
     }
 
     final newLabel = dense && room < 400 ? null : AppCommands.newMenu.label(s);
-    final detailsLabel = room > 680 ? 'Details' : null;
+    final detailsLabel = room > 860 ? 'Details' : null;
+    // A bar of its own always has the name of these two in it.
+    const transfers = ExplorerTransfersButton.label;
+    final named = !dense || room > 520;
+    final transfersWidth = widthOf(
+      AppCommands.showTransfers,
+      named ? transfers : null,
+    );
     final fixed =
         2 * side +
         widthOf(AppCommands.newMenu, newLabel) +
         gap +
         sizing.commandWidth + // See more
+        1 + // for a screen reader
+        transfersWidth +
+        (named && !dense
+            ? ExplorerTransfersButton.noteWidth(context, text)
+            : 0) +
+        gap +
         widthOf(AppCommands.details, detailsLabel);
     // With a place selected on This PC, Paste goes into it.
     final into = s.place != null && AppCommands.pasteInto.applies(s);
@@ -183,7 +198,7 @@ class ExplorerCommandBar extends ConsumerWidget {
         if (commands.contains(c)) c,
     ];
     assert(leaving.length == commands.length, 'each has to be able to leave');
-    bool fits(int gone, _Words words) {
+    double widthWith(int gone, _Words words) {
       final out = leaving.take(gone).toSet();
       var width = fixed;
       for (final g in groups) {
@@ -193,7 +208,7 @@ class ExplorerCommandBar extends ConsumerWidget {
           width += widthOf(c, labelOf(c, words)) + gap;
         }
       }
-      return width <= room;
+      return width;
     }
 
     final across = commands.any((c) => c.pointsLeft != null);
@@ -204,9 +219,16 @@ class ExplorerCommandBar extends ConsumerWidget {
             for (var n = 0; n <= _beforeWords; n++) (n, _Words.short),
           for (var n = 0; n < leaving.length; n++) (n, _Words.none),
         ].firstWhere(
-          (plan) => fits(plan.$1, plan.$2),
+          (plan) => widthWith(plan.$1, plan.$2) <= room,
           orElse: () => (leaving.length, _Words.none),
         );
+    // Its name takes no place from another button. Without it the outline shows
+    // that it is one.
+    final moreWidth = widthOf(AppCommands.newMenu, 'More');
+    final moreNamed =
+        !onlyMore &&
+        !dense &&
+        widthWith(gone, words) - sizing.commandWidth + moreWidth <= room;
     final out = (onlyMore ? leaving : leaving.take(gone)).toSet();
     final hidden = commands.where(out.contains).toList();
 
@@ -275,9 +297,11 @@ class ExplorerCommandBar extends ConsumerWidget {
             ],
           ExplorerCommandButton(
             key: const ValueKey('more'),
-            width: sizing.commandWidth,
+            width: moreNamed ? moreWidth : sizing.commandWidth,
             height: sizing.commandButton,
             text: text,
+            label: moreNamed ? 'More' : null,
+            framed: true,
             icon: ExplorerCommandGlyph(
               FluentIcons.more_horizontal_20_regular,
               color: style.c.text,
@@ -296,7 +320,21 @@ class ExplorerCommandBar extends ConsumerWidget {
             ),
           ),
           if (!onlyMore) ...[
-            const Spacer(),
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: ExplorerTransfersButton(
+                  key: const ValueKey('transfers-button'),
+                  width: transfersWidth,
+                  height: sizing.commandButton,
+                  text: text,
+                  named: named,
+                  onShowAll: () =>
+                      ref.read(jobsDockExpandedProvider.notifier).state = true,
+                ),
+              ),
+            ),
+            SizedBox(width: gap),
             button(AppCommands.details, label: detailsLabel),
           ],
         ],

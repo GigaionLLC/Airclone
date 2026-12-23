@@ -123,8 +123,6 @@ class ExplorerWindowStatus extends ConsumerWidget {
       ).select((st) => st.remote == null && !st.activeIsConsole),
     );
     return ExplorerStatusBar(
-      onShowAllTransfers: () =>
-          ref.read(jobsDockExpandedProvider.notifier).state = true,
       landing:
           !home || !ref.watch(engineControllerProvider.select((e) => e.isReady))
           ? null

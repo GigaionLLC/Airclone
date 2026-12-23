@@ -7,8 +7,12 @@ import 'theme/tokens.dart';
 
 /// Asks how to handle [collisions] of [total] pasted items that already exist
 /// at the destination. Those of them in [folders] are folders there: they are
-/// not replaced as a whole but merged, and the words say so. Returns the chosen
-/// [ConflictChoice] (or [ConflictChoice.cancel] if dismissed).
+/// not replaced as a whole but merged, and the words say so. Those in [unlike]
+/// are a file on one side and a folder on the other. They can only be left out
+/// or get another name, so with nothing else there is no Replace. Returns the
+/// chosen [ConflictChoice] (or [ConflictChoice.cancel] if dismissed).
+///
+/// [doing] says what is being done and where, such as "Copying to work:Photos".
 ///
 /// "Keep both" has the focus: of the answers that do something, it is the one
 /// that loses nothing.
@@ -17,11 +21,16 @@ Future<ConflictChoice> showCopyConflictDialog(
   required List<String> collisions,
   required int total,
   Set<String> folders = const {},
+  Set<String> unlike = const {},
+  String? doing,
 }) async {
   final c = AircloneTheme.of(context);
   final button = dialogButtonStyle(context);
   final n = collisions.length;
-  final merged = collisions.where(folders.contains).length;
+  final apart = collisions.where(unlike.contains).length;
+  final merged = collisions
+      .where((name) => folders.contains(name) && !unlike.contains(name))
+      .length;
   final choice = await showDialog<ConflictChoice>(
     context: context,
     builder: (_) => AlertDialog(
@@ -37,6 +46,10 @@ Future<ConflictChoice> showCopyConflictDialog(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (doing != null) ...[
+              Text(doing, style: TextStyle(color: c.text, fontSize: 13)),
+              const SizedBox(height: Space.x2),
+            ],
             Text(
               n == 1
                   ? 'This has the same name as something in the folder it '
@@ -69,11 +82,28 @@ Future<ConflictChoice> showCopyConflictDialog(
             if (merged > 0) ...[
               const SizedBox(height: Space.x3),
               Text(
-                merged == n
+                merged == n - apart
                     ? 'Merge puts both together: files with the same name are '
                           'replaced, and everything else stays.'
                     : 'Folders are merged: files in them with the same name '
                           'are replaced, and everything else stays.',
+                style: TextStyle(color: c.text, fontSize: 13),
+              ),
+            ],
+            if (apart > 0) ...[
+              const SizedBox(height: Space.x3),
+              Text(
+                apart < n
+                    ? 'A file and a folder cannot replace each other. Where one '
+                          'has the name of the other, both are kept.'
+                    : n > 1
+                    ? 'A file and a folder cannot replace each other. Keep '
+                          'both gives the new ones another name.'
+                    : folders.contains(collisions.single)
+                    ? 'There it is a folder, and a file cannot replace a '
+                          'folder. Keep both gives the file another name.'
+                    : 'There it is a file, and a folder cannot replace a '
+                          'file. Keep both gives the folder another name.',
                 style: TextStyle(color: c.text, fontSize: 13),
               ),
             ],
@@ -93,18 +123,20 @@ Future<ConflictChoice> showCopyConflictDialog(
           onPressed: () => Navigator.of(context).pop(ConflictChoice.skip),
           child: const Text('Skip these'),
         ),
-        TextButton(
-          style: button,
-          onPressed: () => Navigator.of(context).pop(ConflictChoice.overwrite),
-          child: Text(
-            merged == 0
-                ? 'Replace'
-                : merged == n
-                ? 'Merge'
-                : 'Replace and merge',
-            style: TextStyle(color: c.error),
+        if (apart < n)
+          TextButton(
+            style: button,
+            onPressed: () =>
+                Navigator.of(context).pop(ConflictChoice.overwrite),
+            child: Text(
+              merged == 0
+                  ? 'Replace'
+                  : merged == n - apart
+                  ? 'Merge'
+                  : 'Replace and merge',
+              style: TextStyle(color: c.error),
+            ),
           ),
-        ),
         FilledButton(
           style: button,
           autofocus: true,

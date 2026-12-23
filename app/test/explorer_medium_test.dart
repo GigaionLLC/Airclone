@@ -271,7 +271,7 @@ void main() {
   _test('two panes are not offered where they do not fit', (t) async {
     final shell = await _pump(
       t,
-      size: const Size(800, 700),
+      size: const Size(820, 700),
       device: DeviceForm.desktop,
     );
     expect(shell.container.read(sidePanesProvider).splits, isFalse);

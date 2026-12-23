@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/real_work.dart' show startCacheCrypto;
 import 'support/thumb_harness.dart';
 
 /// What a big folder on a cloud remote costs in network calls.
@@ -15,6 +16,7 @@ import 'support/thumb_harness.dart';
 /// list's look-ahead. Each remote call takes 100 ms and the scroll to the end
 /// takes 400 ms, so most tiles leave the screen before their turn comes.
 void main() {
+  setUpAll(startCacheCrypto);
   setUp(
     () => SharedPreferences.setMockInitialValues({
       'thumb_folder_pictures': 'everywhere',

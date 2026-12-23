@@ -18,7 +18,7 @@ description the app prints under each.
 | `Copy` | "Add source files to the destination." | Nothing. |
 | `Move` | "Copy, then delete from the source." | The **source** files, after they land. |
 | `Sync` | "Make destination match source (deletes extras)." | Anything on the **destination** that is not on the source. |
-| `Two-way sync` | "Keep both locations mirrored — changes flow both directions." | Either side, to match the other. Advanced mode only. |
+| `Two-way sync` | "Keep both locations mirrored — changes flow both directions." | Either side, to match the other. |
 
 The difference that matters:
 
@@ -86,10 +86,6 @@ Where to open it:
 With nothing selected it transfers the **whole current folder**. With a selection it
 transfers **the selected items**. The destination is the other pane when one has a
 location open; otherwise you are asked to pick one.
-
-You do **not** need Advanced mode to reach this dialog, or to use Sync, filters or
-dry runs in it. Advanced mode's own description says otherwise; the only thing it
-actually hides here is the `Two-way sync` mode.
 
 ### Settings tab
 
@@ -162,7 +158,7 @@ When nothing would change, the dialog says so and the run button is disabled.
 
 ## Syncing into a folder you are standing in
 
-In Advanced mode, right-click (long-press on a touch screen) a folder and choose
+Right-click (long-press on a touch screen) a folder and choose
 `Set as sync source`. Navigate anywhere else — another folder, another remote — and
 the right-click menu there offers `Sync <source> into this folder…`, or
 `Sync <source> to here…` on empty space. The item names the source, in red, because
@@ -201,9 +197,7 @@ and scheduled tasks have their own guards — see [scheduling](scheduling.md).
 
 ## Two-way sync and its baseline
 
-`Two-way sync` appears in the mode list only in Advanced mode.
-
-Its first run for a given pair of folders is not an ordinary sync. It establishes a
+The first run of a `Two-way sync` for a given pair of folders is not an ordinary sync. It establishes a
 baseline, and where the two sides differ, one side's file overwrites the other's.
 That cannot be undone. So an ad-hoc two-way sync started from the browser raises its
 own confirmation, `Establish two-way baseline`, naming `Path1` and `Path2` and
@@ -233,7 +227,8 @@ you, so later runs are ordinary two-way syncs.
 When you paste, drop or `Copy to…` something whose name already exists in the
 destination folder, Airclone stops and asks. The dialog is headed
 `N of M already exist in the destination` (`It already exists in the destination` for a
-single one) and lists the colliding names. `Keep both` has the focus, so Enter loses
+single one) and lists the colliding names. Windows Style also says whether it is a copy or a move, and
+where to. `Keep both` has the focus, so Enter loses
 nothing. Your choices:
 
 | Button | Result |
@@ -243,6 +238,10 @@ nothing. Your choices:
 | `Replace` | The existing files are overwritten. |
 | `Merge` (in place of `Replace` when what exists is a folder) | Both folders are put together: files with the same name are overwritten, and everything else in the folder stays. With files and folders at once the button says `Replace and merge`. |
 | `Keep both` | The incoming files are renamed — `report.pdf` becomes `report (2).pdf`. |
+
+A file and a folder cannot replace each other. When one has the name of the other
+there is no `Replace` or `Merge`: skip it, or keep both. Pasted together with files that
+can be replaced, `Replace` is for those, and the odd one gets a new name.
 
 Files that are still on their way count too: a name that a waiting or running
 transfer is about to write is taken. Names that differ only in upper and lower
@@ -260,8 +259,10 @@ replaced either: the transfer ends as `Failed` and says so, and you can send it
 again to be asked.
 
 A `Move` that replaces files on the same remote keeps the old ones until the new ones
-are there, and puts them back when it fails or when you stop it. If Airclone is closed in
-the middle, look for `airclone-old-` in the name of a file or folder at the destination.
+are there, and puts them back when it fails or when you stop it. If Airclone or the
+computer stops in the middle, Airclone asks at the next start whether to
+`Put the old files back` or to `Remove the leftovers`. Until you choose, the old files
+stay at the destination, with `airclone-old-` in the name.
 
 This prompt does **not** appear for a run started from the transfer dialog. There,
 reconciliation is the mode's job: Copy and Sync overwrite differing files unless you
@@ -277,6 +278,14 @@ Every transfer, however it was started, appears in the same list.
 |---|---|
 | Desktop shell | The dock across the bottom. Toggle it from the top bar (`Show transfers` / `Hide transfers`). It is open when the app starts. |
 | Phone shell and Android TV | The `Transfers` tab. |
+| Windows Style | The `Transfers` button in the command bar, beside `Details`. In a narrow window or on a phone it is in the bar at the bottom, on a television in the list on the left. |
+| macOS Style | The round `Transfers` button in the toolbar. |
+
+In Windows Style and macOS Style the list opens by itself when you start a transfer, once for everything
+you start together. In a narrow window it is a strip under the files, and on a television a line. It goes
+away again a few seconds after all is done, but not when something failed. A scheduled task never opens
+it. To turn this off, untick `Open this when a transfer starts` in the list, or use **Settings → Transfers
+→ Open the list when a transfer starts**.
 
 The header reads `Transfers` followed by counts — `N active · N queued · N done` —
 and holds the pause button and `Clear finished` (with a drop-down arrow for narrower
@@ -340,10 +349,6 @@ With `Unlimited`, pasting, dropping and `Copy to…` still send no more than 100
 at the same moment; the rest show as waiting and follow as soon as others are done.
 Saved tasks and transfers from the transfer dialog do not wait for those.
 
-This setting requires **Advanced mode**. On a phone the whole `Transfers` group in
-Settings only appears in Advanced mode; on the desktop the group is always there
-(for the downloads folder) but this row is not.
-
 Raising the limit immediately releases whatever is waiting. Console commands and
 archive operations do not occupy a transfer slot, so a long-running command cannot
 stall your copies.
@@ -372,7 +377,8 @@ be restricted to Wi-Fi instead — see [scheduling](scheduling.md).
 - **Resuming a transfer you stopped.** Stopping is a stop, not a pause. Start it
   again (or use `Retry`) and rclone skips what already matches at the destination,
   so the second run is usually much shorter — but it is a new run.
-- **An undo.** Nothing Airclone deletes goes to a recycle bin. The protection
+- **An undo.** Nothing that a Sync or a Move deletes goes to a recycle bin; only what
+  you delete yourself on a disk of this computer does. The protection
   against a bad Sync is the confirmation, the dry run, the delete cap and
   `Keep replaced files`, applied before the run, not after.
 - **A transfer that survives the app on macOS, Linux or iOS.** Only Windows and

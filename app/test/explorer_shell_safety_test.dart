@@ -15,6 +15,7 @@ import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/explorer_view.dart';
 import 'package:airclone/src/state/jobs_controller.dart';
 import 'package:airclone/src/state/remote_features.dart';
+import 'package:airclone/src/state/transfers_list.dart';
 import 'package:airclone/src/state/window_tabs.dart';
 import 'package:airclone/src/ui/explorer/explorer_command_bar.dart';
 import 'package:airclone/src/ui/explorer/explorer_file_area.dart';
@@ -450,8 +451,7 @@ void main() {
       await t.pump(const Duration(milliseconds: 400));
       await shell.settle();
       expect(shell.state(0).remote, kDrive);
-      over();
-      await t.pump();
+      // Held still: nothing tells of the files again.
       expect(find.text('Copy to work'), findsOneWidget);
       t
           .widget<NativePaneDropRegion>(
@@ -501,6 +501,8 @@ void main() {
       t,
     ) async {
       final shell = await _pump(t, dual: true);
+      // The list of transfers would turn its ring for ever.
+      await shell.container.read(openTransfersProvider.notifier).set(false);
       await shell.click(_in(_files.first, 'beta.txt'));
       await shell.click(_button('copyToOther'));
       expect(_dialog, findsOneWidget);
@@ -508,18 +510,25 @@ void main() {
       await shell.settle();
       shell.pane(0).selectOnly('one.txt');
       await shell.settle();
-      shell.engine.endless = true;
-      final before = shell.engine.listings;
+      shell.engine
+        ..endless = true
+        ..calls.clear();
       await shell.answer('Replace');
       expect(shell.state(0).selected, {'one.txt'});
       expect(shell.engine.copied, ['work:beta.txt > box:beta.txt']);
-      expect(shell.engine.listings, before);
+      expect(
+        [for (final p in shell.engine.sent('operations/list')) p['remote']],
+        everyElement(''),
+        reason: 'only the two folders of the copy are looked at',
+      );
     });
 
     _test('a cut pasted while another tab opens lists its own folder', (
       t,
     ) async {
       final shell = await _pump(t, dual: true);
+      // The list of transfers would turn its ring for ever.
+      await shell.container.read(openTransfersProvider.notifier).set(false);
       await shell.click(_in(_files.first, 'beta.txt'));
       await shell.key(LogicalKeyboardKey.keyX, ctrl: true);
       await shell.click(_in(_files.last, 'gamma.txt'));

@@ -13,6 +13,7 @@ import 'destination_picker.dart';
 import 'dialog_body.dart';
 import 'from_to_picker.dart';
 import 'theme/tokens.dart';
+import 'overflow_name.dart';
 
 /// "Back up a folder" — three answers, then done.
 ///
@@ -305,10 +306,8 @@ class _BackupWizardState extends ConsumerState<_BackupWizard> {
         child: Row(
           children: [
             Expanded(
-              child: Text(
+              child: OverflowName(
                 value == null ? 'Not chosen yet' : folderRefLabel(value),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: value == null ? c.textFaint : c.text,
                   fontSize: 12,

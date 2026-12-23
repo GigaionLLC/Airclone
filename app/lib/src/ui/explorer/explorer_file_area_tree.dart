@@ -78,6 +78,9 @@ class ExplorerTreeView extends StatefulWidget {
     required this.pane,
     required this.state,
     required this.rows,
+    this.place,
+    this.seen = _always,
+    this.now,
     required this.columns,
     required this.rowHeight,
     this.beside = 0,
@@ -98,6 +101,18 @@ class ExplorerTreeView extends StatefulWidget {
   final BrowserController pane;
   final BrowserState state;
   final List<TreeRow> rows;
+
+  /// The tab, remote and folder these are the rows of.
+  final Object? place;
+
+  /// Whether they still are. For a moment after another tab or folder was chosen
+  /// they are not, and the same paths can be over there.
+  final bool Function() seen;
+  static bool _always() => true;
+
+  /// The pane as it is, which can be a frame ahead of [state]. The second of two
+  /// quick keys goes on from where the first one went.
+  final BrowserState Function()? now;
   final Map<ExplorerColumn, double> columns;
   final double rowHeight;
 
@@ -149,7 +164,8 @@ class ExplorerTreeViewState extends State<ExplorerTreeView> {
   ({TreeRow row, Offset at, bool drags, VoidCallback? onUp})? _press;
   ({String path, Duration time})? _click;
 
-  TreeState get _tree => widget.state.tree;
+  BrowserState get _now => widget.now?.call() ?? widget.state;
+  TreeState get _tree => _now.tree;
   BrowserController get _pane => widget.pane;
 
   static bool get _toggles => primaryPressed();
@@ -175,6 +191,15 @@ class ExplorerTreeViewState extends State<ExplorerTreeView> {
   @override
   void didUpdateWidget(ExplorerTreeView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.place != widget.place) {
+      // The same path can be here too.
+      _press = null;
+      _click = null;
+      _anchor = null;
+      _onArrow = null;
+      _typing.reset();
+      _pickMode = _tree.selected.length > 1;
+    }
     if (_tree.selected.isEmpty) _pickMode = false;
     if (oldWidget.state.tree.cursor != _tree.cursor) {
       _reveal(_indexOf(_tree.cursor));
@@ -229,7 +254,7 @@ class ExplorerTreeViewState extends State<ExplorerTreeView> {
     final path = row.path;
     if (e.buttons == kSecondaryMouseButton) {
       _click = null;
-      if (!widget.state.isTreeSelected(path)) _selectOnly(path);
+      if (!_now.isTreeSelected(path)) _selectOnly(path);
       return;
     }
     if (e.buttons == kMiddleMouseButton) {
@@ -279,7 +304,7 @@ class ExplorerTreeViewState extends State<ExplorerTreeView> {
       return;
     }
     if (twice) return _open(row);
-    final selected = widget.state.isTreeSelected(path);
+    final selected = _now.isTreeSelected(path);
     void pick() {
       if (extend) return _selectTo(path);
       if (!toggle) return _selectOnly(path);
@@ -296,6 +321,7 @@ class ExplorerTreeViewState extends State<ExplorerTreeView> {
   void _up(TreeRow row, PointerUpEvent e) {
     final press = _press;
     _press = null;
+    if (!widget.seen()) return;
     if (press == null || press.row.path != row.path) return;
     press.onUp?.call();
   }
@@ -312,10 +338,11 @@ class ExplorerTreeViewState extends State<ExplorerTreeView> {
 
   void _held(TreeRow row, LongPressStartDetails d) {
     _press = _click = null;
+    if (!widget.seen()) return;
     if (widget.touch) {
       HapticFeedback.selectionClick();
       setState(() => _pickMode = true);
-      if (!widget.state.isTreeSelected(row.path)) _pick(row.path);
+      if (!_now.isTreeSelected(row.path)) _pick(row.path);
       return;
     }
     _menu(row, d.globalPosition);
@@ -327,7 +354,8 @@ class ExplorerTreeViewState extends State<ExplorerTreeView> {
   }
 
   void _menu(TreeRow row, Offset at) {
-    if (!widget.state.isTreeSelected(row.path)) _selectOnly(row.path);
+    if (!widget.seen()) return;
+    if (!_now.isTreeSelected(row.path)) _selectOnly(row.path);
     widget.onMenu(row, at);
   }
 
@@ -340,9 +368,9 @@ class ExplorerTreeViewState extends State<ExplorerTreeView> {
     final row = _press?.row;
     _press = _click = null;
     final remote = widget.state.remote;
-    if (row == null || remote == null) return null;
+    if (row == null || remote == null || !widget.seen()) return null;
     final files = [
-      for (final r in widget.state.selectedTreeRows)
+      for (final r in _now.selectedTreeRows)
         if (r.parentPath == row.parentPath) r.file,
     ];
     return PaneDragData(
@@ -421,7 +449,7 @@ class ExplorerTreeViewState extends State<ExplorerTreeView> {
       case LogicalKeyboardKey.space when row != null && !_typing.isActive:
         setState(() => _ring = true);
         _anchor = row.path;
-        if (_toggles || !widget.state.isTreeSelected(row.path)) {
+        if (_toggles || !_now.isTreeSelected(row.path)) {
           _pane.toggleTreeSelect(row.path);
         }
       case LogicalKeyboardKey.enter || LogicalKeyboardKey.numpadEnter
@@ -471,7 +499,7 @@ class ExplorerTreeViewState extends State<ExplorerTreeView> {
   /// The row the keyboard is on, for the menu key, and where it is.
   (TreeRow, Offset)? get cursorRow {
     final i = _indexOf(_tree.cursor);
-    if (i < 0 || !widget.state.isTreeSelected(widget.rows[i].path)) return null;
+    if (i < 0 || !_now.isTreeSelected(widget.rows[i].path)) return null;
     final box = context.findRenderObject()! as RenderBox;
     final y =
         ExplorerTreeView.top + i * widget.rowHeight - widget.scroll.offset;
@@ -552,7 +580,7 @@ class ExplorerTreeViewState extends State<ExplorerTreeView> {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           excludeFromSemantics: true,
-          onSecondaryTapUp: (d) => widget.onMenu(row, d.globalPosition),
+          onSecondaryTapUp: (d) => _menu(row, d.globalPosition),
           child: GestureDetector(
             excludeFromSemantics: true,
             supportedDevices: touchDevices,
@@ -602,10 +630,11 @@ class ExplorerTreeViewState extends State<ExplorerTreeView> {
               faded: widget.cut.contains(path),
               active: widget.active,
               onSelect: () {
+                if (!widget.seen()) return;
                 widget.onFocus();
                 _picking ? _pick(path) : _selectOnly(path);
               },
-              onOpen: () => _open(row),
+              onOpen: () => widget.seen() ? _open(row) : null,
             ),
           ),
         ),

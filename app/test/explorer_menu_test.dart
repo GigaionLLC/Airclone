@@ -13,7 +13,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/explorer_command_rig.dart';
 import 'support/explorer_names.dart';
 import 'support/explorer_shot.dart';
-import 'support/shell_harness.dart' show kBox, kDisk, kDrive, shellPlatform;
+import 'support/shell_harness.dart'
+    show kBox, kDisk, kLocation, kDrive, shellPlatform;
 
 void main() {
   setUpAll(loadExplorerFonts);
@@ -220,7 +221,8 @@ void main() {
     expect(
       file,
       containsAllInOrder([
-        'Preview',
+        'Open',
+        'Open in another app…',
         'Copy to box',
         'Move to box',
         'Transfer',
@@ -229,6 +231,7 @@ void main() {
         'Checksums…',
       ]),
     );
+    expect(file, isNot(contains('Preview')), reason: 'Open does that');
     expect(file, isNot(contains('Open in new tab')));
     await explorerShot(t, 'menu_item_light');
     await r.choose('Copy');
@@ -311,6 +314,16 @@ void main() {
       expect(rows, isNot(contains('Remove from navigation pane')));
       await r.key(LogicalKeyboardKey.escape);
     }
+    // The navigation pane has this one already.
+    final known = await place(
+      ExplorerPlace(
+        kind: ExplorerPlaceKind.location,
+        remote: kLocation.remote,
+        label: 'Projects',
+      ),
+    );
+    expect(known, isNot(contains('Pin to Quick access')));
+    await r.key(LogicalKeyboardKey.escape);
     await place(cloud.child('Photos'));
     await r.choose('Open in new tab');
     await t.pumpAndSettle();

@@ -21,6 +21,7 @@ import 'package:airclone/src/ui/inspector_panel.dart';
 import 'package:airclone/src/ui/layouts/layout_spec.dart';
 import 'package:airclone/src/ui/linux/linux_icons.dart';
 import 'package:airclone/src/ui/linux/linux_shell.dart';
+import 'package:airclone/src/ui/layout_kit/rename_field.dart';
 import 'package:airclone/src/ui/mac/mac_shell.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
@@ -175,7 +176,13 @@ void main() {
             : LogicalKeyboardKey.f2,
       );
       await t.pumpAndSettle();
-      expect(find.text('Rename'), findsWidgets);
+      // Where it stands, or in a dialog.
+      expect(
+        layout == AppLayout.mac
+            ? find.byType(KitRenameField)
+            : find.text('Rename'),
+        findsWidgets,
+      );
       await shell.resize(const Size(400, 800));
       expect(t.takeException(), isNull);
     }, variant: shellPlatform);

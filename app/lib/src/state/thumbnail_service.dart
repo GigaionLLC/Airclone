@@ -267,6 +267,17 @@ class ThumbnailService {
       }
     }
     if (await _refusalNow(req) != null) return null;
+    if (!force) {
+      // Another tile may have got this very file while this one looked on disk,
+      // and nothing else would stop it from being downloaded a second time.
+      final made =
+          _mem.get(req.cacheKey) ??
+          _ref.read(thumbDiskProvider).unsaved(thumbCacheDirName, req.cacheKey);
+      if (made != null) return made;
+      if (_undecodable.contains(req._job) || _gaveUp.contains(req._job)) {
+        return null;
+      }
+    }
 
     final queue = _ref.read(thumbQueueProvider);
     final made = await queue.run<Map<String, Uint8List>>(

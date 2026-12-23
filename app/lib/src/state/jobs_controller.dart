@@ -194,6 +194,10 @@ class JobsController extends Notifier<List<Job>> {
     update(jobId, settles: true);
   }
 
+  /// What to add when the engine goes away in the middle of job [jobId].
+  void sayWhenCut(int jobId, String what) => _whenCut[jobId] = what;
+  final _whenCut = <int, String>{};
+
   /// The closure job [jobId] was dispatched with, if it came through [enqueue].
   Future<void> Function()? runOf(int jobId) => _runs[jobId];
 
@@ -203,9 +207,10 @@ class JobsController extends Notifier<List<Job>> {
     _timer = Timer.periodic(const Duration(seconds: 1), (_) => _poll());
     ref.onDispose(() {
       _disposed = true;
-      for (final t in [_timer, _tellLater, _nextRound]) {
+      for (final t in [_timer, _tellLater, _nextRound, ..._resting]) {
         t?.cancel();
       }
+      _resting.clear();
       _timer = _tellLater = _nextRound = null;
     });
     ref.listen(engineControllerProvider.select((e) => e.client), (prev, next) {
@@ -233,7 +238,10 @@ class JobsController extends Notifier<List<Job>> {
         JobStatus.failed,
         error: j.isQueued
             ? 'The engine stopped before this was started.'
-            : 'The engine stopped before this was finished.',
+            : [
+                'The engine stopped before this was finished.',
+                ?_whenCut[j.id],
+              ].join(' '),
       );
     }
   }
@@ -248,6 +256,7 @@ class JobsController extends Notifier<List<Job>> {
     required String dest,
     int total = 0,
     JobStatus status = JobStatus.running,
+    bool inBackground = false,
   }) {
     final job = Job(
       id: _nextId++,
@@ -256,6 +265,7 @@ class JobsController extends Notifier<List<Job>> {
       dest: dest,
       total: total,
       status: status,
+      inBackground: inBackground,
     );
     _look();
     _at[job.id] = _jobs.length;
@@ -365,6 +375,7 @@ class JobsController extends Notifier<List<Job>> {
     final job = jobOf(id);
     if (job != null && job.isFinished) return;
     _cancels.remove(id);
+    _whenCut.remove(id);
     if (job != null) {
       _put(
         job.copyWith(
@@ -456,6 +467,50 @@ class JobsController extends Notifier<List<Job>> {
       }
     }
     markDone(id, JobStatus.canceled);
+  }
+
+  final _resting = <Timer>{};
+
+  /// Waits for [time]. Never ends once the window is closed.
+  Future<void> rest(Duration time) {
+    final over = Completer<void>();
+    late final Timer timer;
+    timer = Timer(time, () {
+      _resting.remove(timer);
+      over.complete();
+    });
+    _resting.add(timer);
+    return over.future;
+  }
+
+  /// Attempt [attempt] of job [id] was stopped, but the engine had done all of it
+  /// by then. The job ends as if nobody had pressed Stop.
+  Future<void> wasDone(int id, int attempt) async {
+    final job = jobOf(id);
+    if (job == null || job.attempts != attempt) return;
+    // Its last numbers are from the middle of it.
+    _sent[id] = (files: null, seen: wasSending(id));
+    if (job.isRunning) {
+      if (!_asked.add(id)) return; // It is being ended already.
+      try {
+        await _end(job, true, '');
+      } finally {
+        _asked.remove(id);
+      }
+      return;
+    }
+    if (job.status != JobStatus.canceled) return;
+    final error = await _finishing.remove(id)?.call(null);
+    final now = jobOf(id);
+    if (now == null || now.attempts != attempt) return;
+    if (now.status != JobStatus.canceled) return;
+    _put(
+      now.copyWith(
+        status: error == null ? JobStatus.success : JobStatus.failed,
+        error: error,
+        bytes: error == null && now.total > 0 ? now.total : null,
+      ),
+    );
   }
 
   /// Whether attempt number [attempt] of job [id] is still under way: not

@@ -31,14 +31,27 @@ enum LayoutPart {
 
   /// Keys that go from one part of the window to the next.
   regions,
+
+  // The switches of `state/layout_options.dart` that its files obey.
+  hiddenItems,
+  extensions,
+  checkBoxes,
+  compact,
 }
 
 /// How a layout draws the title bar of a Windows window while that is ours to
 /// draw (`state/title_bar.dart`). It must match the row that stands in it.
 class TitleBarLook {
-  const TitleBarLook({required this.height, required this.color});
+  const TitleBarLook({
+    required this.height,
+    required this.color,
+    this.holdsTabs = true,
+  });
   final double Function(BuildContext context) height;
   final Color Function(BuildContext context) color;
+
+  /// It is the row of the tabs that stands in it, and not the toolbar.
+  final bool holdsTabs;
 }
 
 /// The sizes a view steps through, smallest first.
@@ -71,9 +84,12 @@ class LayoutSpec {
     this.theme,
     this.titleBar,
     this.isSolid = false,
+    this.namesBin = false,
     this.explorerViews = false,
     this.newestFirst = false,
+    this.sortsByType = false,
     this.renamesInPlace,
+    this.newFolder,
     this.showInfo,
     this.goToFolder,
     this.quickLook,
@@ -122,6 +138,10 @@ class LayoutSpec {
   /// Nothing behind the window shows through it.
   final bool isSolid;
 
+  /// Its menus say "Move to Trash" where that is what a delete does. Otherwise
+  /// they say "Delete" everywhere, as Windows does.
+  final bool namesBin;
+
   /// It shows files in the views of `state/explorer_view.dart`, which can also
   /// sort by type.
   final bool explorerViews;
@@ -129,9 +149,15 @@ class LayoutSpec {
   /// Sorting by date or size starts with the newest or largest.
   final bool newestFirst;
 
+  /// Its views can show files in the order `SortKey.type`.
+  final bool sortsByType;
+
   /// Whether its file area edits the name of the selected entry where it is,
   /// when asked with `askExplorerFiles`. Null: never.
   final bool Function(CommandScope s)? renamesInPlace;
+
+  /// Makes a folder in the open one. Null asks for its name first.
+  final void Function(CommandScope s)? newFolder;
 
   /// Get info. Null opens the details pane.
   final void Function(CommandScope s)? showInfo;

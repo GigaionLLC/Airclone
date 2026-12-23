@@ -17,6 +17,7 @@ import 'build_flavor.dart';
 import 'engine_controller.dart';
 import 'host_platform.dart';
 import 'jobs_controller.dart';
+import 'places_apart.dart';
 import 'remotes_provider.dart';
 import 'settings_controller.dart';
 
@@ -188,6 +189,7 @@ Future<MergeReport> mergeRemotes({
       failed.add((name: target, error: '$e'));
     }
   }
+  await PlacesApart.forget();
   return MergeReport(created: created, replaced: replaced, failed: failed);
 }
 
@@ -297,6 +299,7 @@ Future<MergeReport> replaceViaRcd({
       failed.add((name: name, error: 'delete failed: $e'));
     }
   }
+  await PlacesApart.forget();
   return MergeReport(created: created, failed: failed);
 }
 
@@ -317,6 +320,7 @@ Future<void> replaceConfigFile({
 }) async {
   await backups.backupActiveConfig(active);
   await active.writeAsBytes(newBytes, flush: true);
+  await PlacesApart.forget();
   await restart();
 }
 

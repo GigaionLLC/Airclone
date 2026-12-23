@@ -138,7 +138,9 @@ typedef KitPlaceDrop =
 /// Shows [place] in the active pane, or the start page when it is null.
 void openPlace(WidgetRef ref, KitPlace? place) {
   final pane = ref.read(paneProvider(ref.read(activePaneProvider)).notifier);
-  place == null ? pane.goHome() : pane.goTo(place.remote, place.path);
+  place == null
+      ? pane.goHome()
+      : pane.goTo(place.remote, place.path, place: true);
 }
 
 /// Opens [place] (the start page when it is null) in a new tab of the window.
@@ -151,10 +153,11 @@ void openPlaceInTab(WidgetRef ref, KitPlace? place) {
 }
 
 /// Whether dropping [files] on [to] would do anything: not onto the folder they
-/// are in, and not a folder into itself.
-bool canDropOn(PaneDragData files, KitPlace to) {
+/// are in, unless the user asks for a copy with a key ([copies]), and not a folder
+/// into itself.
+bool canDropOn(PaneDragData files, KitPlace to, {bool copies = false}) {
   if (placeKey(files.remote, files.parentPath) == to.address) {
-    return false;
+    return copies;
   }
   return !files.files.any(
     (f) =>

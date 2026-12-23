@@ -18,7 +18,8 @@ import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter/foundation.dart';
 
 import '../rclone/models/remote.dart';
-import '../ui/column_header.dart' show SortKey, compareRcloneFiles;
+import '../ui/column_header.dart' show SortKey;
+import 'file_order.dart';
 import '../ui/pane_drag.dart' show joinPath;
 import 'browser_controller.dart' show kListingStopped;
 import 'column_lister.dart';
@@ -31,13 +32,17 @@ import 'tree_state.dart';
 /// holding Down does not ask the remote for every folder on the way.
 const Duration kKeyboardListWait = Duration(milliseconds: 200);
 
-/// The folders the columns show, first to last, when [open] is the last one.
-List<String> columnFolders(String open) {
-  final out = [''];
-  for (var i = open.indexOf('/'); i >= 0; i = open.indexOf('/', i + 1)) {
+/// The folders the columns show, from [first] to [open], which is the last one.
+/// From the remote's top when [open] is not in [first].
+List<String> columnFolders(String open, [String first = '']) {
+  if (open == first) return [open];
+  final from = isUnder(open, first) ? first : '';
+  final out = [from];
+  final start = from.isEmpty ? 0 : from.length + 1;
+  for (var i = open.indexOf('/', start); i >= 0; i = open.indexOf('/', i + 1)) {
     out.add(open.substring(0, i));
   }
-  if (open.isNotEmpty) out.add(open);
+  out.add(open);
   return out;
 }
 
@@ -93,8 +98,25 @@ class ColumnListing {
     for (final f in rows ?? const <RcloneFile>[]) joinPath(folder, f.name),
   ];
 
-  bool _hasFolder(String path) =>
-      files?.any((f) => f.isDir && joinPath(folder, f.name) == path) ?? false;
+  /// Where each path is in [rows], the first time it occurs.
+  late final Map<String, int> _at = () {
+    final at = <String, int>{};
+    for (var i = 0; i < paths.length; i++) {
+      at.putIfAbsent(paths[i], () => i);
+    }
+    return at;
+  }();
+
+  /// The row of [path], or null when the column does not show it.
+  int? rowOf(String path) => _at[path];
+
+  /// Whether the folder [path] is in here, shown or not.
+  bool hasFolder(String path) {
+    // The usual case, without looking through all of a large folder.
+    if (_at[path] case final i? when rows![i].isDir) return true;
+    return files?.any((f) => f.isDir && joinPath(folder, f.name) == path) ??
+        false;
+  }
 
   ColumnListing _with({
     List<RcloneFile>? files,
@@ -114,12 +136,21 @@ class ColumnListing {
 @immutable
 class ColumnState {
   ColumnState({
+    String first = '',
     this.openFolder = '',
     EntrySelection? selection,
     this.listings = const {},
     this.loading = const {},
     this.entering,
-  }) : selection = selection ?? EntrySelection.empty;
+  }) : selection = selection ?? EntrySelection.empty,
+       folders = List.unmodifiable(columnFolders(openFolder, first));
+
+  /// The columns, left to right.
+  final List<String> folders;
+
+  /// The folder of the first column: where the user started, which need not be
+  /// the top of the remote.
+  String get first => folders.first;
 
   /// The folder of the last column: where New Folder, Paste and Upload go.
   final String openFolder;
@@ -136,9 +167,6 @@ class ColumnState {
   /// The folder that Right was pressed on while it was still loading: its
   /// first row gets selected once it is there.
   final String? entering;
-
-  /// The columns, left to right.
-  late final List<String> folders = columnFolders(openFolder);
 
   /// The column the selection is in and the arrow keys work in.
   String get activeFolder =>
@@ -182,12 +210,14 @@ class ColumnState {
   }
 
   ColumnState _with({
+    String? first,
     String? openFolder,
     EntrySelection? selection,
     Map<String, ColumnListing>? listings,
     Set<String>? loading,
     String? Function()? entering,
   }) => ColumnState(
+    first: first ?? this.first,
     openFolder: openFolder ?? this.openFolder,
     selection: selection ?? this.selection,
     listings: listings ?? this.listings,
@@ -196,22 +226,33 @@ class ColumnState {
   );
 }
 
+/// Puts the files of a folder in order. It leaves the list it is given alone.
+typedef FileSorter = List<RcloneFile> Function(List<RcloneFile> files);
+
 /// The folders-first name order every other view starts with.
-int _byName(RcloneFile a, RcloneFile b) =>
-    compareRcloneFiles(a, b, SortKey.name, true);
+List<RcloneFile> _byName(List<RcloneFile> files) =>
+    fileOrder(files, key: SortKey.name, ascending: true);
 
 /// The column view of one tab, on one remote.
 class ColumnView implements ListingKeeper {
-  /// Starts at the top of [remote]; call [openAt] to begin.
+  /// Starts at [first] on [remote]; call [openAt] or [start] to begin. [known]
+  /// are listings the caller has already.
   ColumnView(
     this._lister, {
     required this.remote,
+    String first = '',
+    Iterable<ColumnListing> known = const [],
     this.onChanged,
-    int Function(RcloneFile a, RcloneFile b)? compare,
+    FileSorter? order,
     bool Function(String folder, RcloneFile file)? shows,
     this._inFront = true,
-  }) : _compare = compare ?? _byName,
-       _shows = shows ?? _showAll {
+  }) : _order = order ?? _byName,
+       _shows = shows ?? _showAll,
+       _state = ColumnState(
+         first: first,
+         openFolder: first,
+         listings: {for (final l in known) l.folder: l},
+       ) {
     _lister.addKeeper(this);
   }
 
@@ -221,13 +262,13 @@ class ColumnView implements ListingKeeper {
   /// Called after every change of [state].
   final void Function(ColumnState state)? onChanged;
 
-  int Function(RcloneFile a, RcloneFile b) _compare;
+  FileSorter _order;
   bool Function(String folder, RcloneFile file) _shows;
   bool _inFront;
 
   static bool _showAll(String folder, RcloneFile file) => true;
 
-  ColumnState _state = ColumnState();
+  ColumnState _state;
   ColumnState get state => _state;
 
   final _tickets = <String, ListTicket>{};
@@ -240,8 +281,8 @@ class ColumnView implements ListingKeeper {
   String? _settling;
   Timer? _settle;
 
-  /// A row to select once its folder is listed. See [openAt].
-  String? _reveal;
+  /// Rows of one folder to select once it is listed. See [selectAllWhenListed].
+  Set<String> _reveal = const {};
 
   final _used = <String, int>{};
   final _keys = ListNavigator();
@@ -260,27 +301,26 @@ class ColumnView implements ListingKeeper {
 
   /// A click on the row [path]. [toggle] is Ctrl or Command, [extend] is Shift;
   /// both stay within the column the selection is in. [keyboard] when keys led
-  /// here, such as typing the first letters of a name.
+  /// here, such as typing the first letters of a name. Without [relist], a folder
+  /// whose rows are remembered is not asked for again.
   void click(
     String path, {
     bool toggle = false,
     bool extend = false,
     bool keyboard = false,
+    bool relist = true,
   }) {
     final folder = parentOf(path);
-    final order = _state.listings[folder]?.paths ?? const <String>[];
-    if (!order.contains(path)) return;
+    final listing = _state.listings[folder];
+    if (listing?.rowOf(path) == null) return;
     selectIn(
       folder,
-      _selectionIn(folder).click(order, path, toggle: toggle, extend: extend),
+      _selectionIn(
+        folder,
+      ).click(listing!.paths, path, toggle: toggle, extend: extend),
       keyboard: keyboard,
+      relist: relist,
     );
-  }
-
-  /// A right click on the row [path]. The menu works on what is selected
-  /// afterwards.
-  void menuOn(String path) {
-    if (!_state.isSelected(path)) click(path);
   }
 
   /// A click on the empty part of a column: nothing is selected, and that
@@ -295,20 +335,24 @@ class ColumnView implements ListingKeeper {
     String folder,
     EntrySelection selection, {
     bool keyboard = false,
+    bool relist = true,
   }) {
     final listing = _state.listings[folder];
     if (listing == null || !_state.folders.contains(folder)) return;
-    final next = selection.retain(listing.paths);
+    bool there(String? path) => path == null || listing.rowOf(path) != null;
+    final next =
+        selection.selected.every(there) &&
+            there(selection.focus) &&
+            there(selection.anchor)
+        ? selection
+        : selection.retain(listing.paths);
     final focus = next.focus;
     if (focus != null) _row = _rowOf(focus, listing.paths);
     final only = next.length == 1 ? next.selected.first : null;
     var open = folder;
-    if (only != null) {
-      for (var i = 0; i < listing.paths.length; i++) {
-        if (listing.paths[i] == only && listing.rows![i].isDir) open = only;
-      }
-    }
-    _go(next, open, keyboard: keyboard);
+    // An object store may have a file and a folder with one name.
+    if (only != null && listing.hasFolder(only)) open = only;
+    _go(next, open, keyboard: keyboard, relist: relist);
   }
 
   void selectAll() {
@@ -317,7 +361,24 @@ class ColumnView implements ListingKeeper {
     selectIn(folder, _selectionIn(folder).selectAll(order));
   }
 
-  void clearSelection() => clickEmpty(_state.activeFolder);
+  /// Select what was not selected, in the same column, and let the rest go.
+  void invertSelection() {
+    final folder = _state.activeFolder;
+    final was = _state.selection;
+    selectIn(
+      folder,
+      EntrySelection(
+        selected: [
+          for (final path in _state.listings[folder]?.paths ?? const <String>[])
+            if (!was.contains(path)) path,
+        ],
+        focus: was.focus,
+      ),
+    );
+  }
+
+  /// Nothing is selected any more, and all columns stay.
+  void deselect() => _go(EntrySelection.empty, _state.openFolder);
 
   /// An arrow, Home, End or Page key. [rightToLeft] swaps Left and Right.
   void move(
@@ -354,7 +415,7 @@ class ColumnView implements ListingKeeper {
     if (_state.selection.length > 1) return;
     final only = _state.selection.selected.firstOrNull;
     if (only != null && only != _state.openFolder) {
-      if (!(_state.listings[parentOf(only)]?._hasFolder(only) ?? false)) return;
+      if (!(_state.listings[parentOf(only)]?.hasFolder(only) ?? false)) return;
       // It became the only one because the others went away.
       _go(_state.selection, only, keyboard: true);
     }
@@ -375,7 +436,7 @@ class ColumnView implements ListingKeeper {
   void leave() {
     if (cancelEntering()) return;
     final folder = _state.activeFolder;
-    if (folder.isEmpty) return;
+    if (folder == _state.first) return;
     final parent = parentOf(folder);
     final siblings = _state.listings[parent];
     // The column before may not have a row for it: a folder reached by its
@@ -388,6 +449,16 @@ class ColumnView implements ListingKeeper {
       _ask(parent, ListRank.parent);
       _publish();
     }
+  }
+
+  /// To the folder around the active column, as [leave] does. From the first
+  /// column its parent is put in front.
+  void up() {
+    cancelEntering();
+    final folder = _state.activeFolder;
+    if (folder.isEmpty) return;
+    if (folder == _state.first) _state = _state._with(first: parentOf(folder));
+    leave();
   }
 
   /// Forget a remembered Right. False when there was none.
@@ -403,34 +474,86 @@ class ColumnView implements ListingKeeper {
   EntrySelection _selectionIn(String folder) =>
       folder == _state.activeFolder ? _state.selection : EntrySelection.empty;
 
+  /// The row the keyboard is on in the column [folder], or null.
+  int? focusedRow(String folder) {
+    final focus = _state.selection.focus;
+    if (focus == null || parentOf(focus) != folder) return null;
+    final order = _state.listings[folder]?.paths ?? const <String>[];
+    final row = _rowOf(focus, order);
+    return row < 0 ? null : row;
+  }
+
   // ── going somewhere ────────────────────────────────────────────────────────
 
-  /// Show [folder] with all the columns that lead to it, and list it. Nothing is
-  /// selected, so that Delete cannot take the folder just gone to; [select] is
-  /// the full path of a row in it to select, now or when it is listed.
-  void openAt(String folder, {String? select}) {
-    _go(EntrySelection.empty, folder);
+  /// Show [folder] with all the columns that lead to it from [first] (as it is
+  /// when null), and list it. Nothing is selected, so that Delete cannot take the
+  /// folder just gone to; [select] is the full path of a row in it to select, now
+  /// or when it is listed.
+  void openAt(String folder, {String? first, String? select}) {
+    _go(EntrySelection.empty, folder, first: first);
     _ask(folder, ListRank.clicked);
     _publish();
     if (select != null) selectWhenListed(select);
   }
 
-  /// Select the row [path], such as a folder just made, as soon as it is in a
-  /// listing. Not if the user does anything else first.
-  void selectWhenListed(String path) {
-    final folder = parentOf(path);
-    if (_state.listings[folder]?.paths.contains(path) ?? false) {
-      click(path);
-    } else if (_state.folders.contains(folder)) {
-      _reveal = path;
-    }
+  /// Begin with [selection] in the column [folder], from what is known.
+  void start(String folder, EntrySelection selection) {
+    _go(EntrySelection.empty, folder);
+    if (selection.isNotEmpty) selectIn(folder, selection);
   }
 
-  /// The one way to another selection or open folder.
-  void _go(EntrySelection selection, String open, {bool keyboard = false}) {
-    _reveal = null;
-    final isNew = !_state.folders.contains(open);
+  /// Make [folder] the last column. What is selected stays so only in a column
+  /// before it. Rows that are remembered are not asked for again.
+  void showColumn(String folder) => _go(
+    _state.selection.isNotEmpty && isUnder(folder, _state.activeFolder)
+        ? _state.selection
+        : EntrySelection.empty,
+    folder,
+    relist: false,
+  );
+
+  /// Select the row [path], such as a folder just made, as soon as it is in a
+  /// listing. Not if the user does anything else first.
+  void selectWhenListed(String path) => selectAllWhenListed([path]);
+
+  /// As [selectWhenListed] for the rows [paths] of one folder, which may come in
+  /// one after the other.
+  void selectAllWhenListed(Iterable<String> paths) {
+    final wanted = paths.toSet();
+    if (wanted.isEmpty) return;
+    final folder = parentOf(wanted.first);
+    if (!_state.folders.contains(folder)) return;
+    final order = _state.listings[folder]?.paths ?? const <String>[];
+    final there = [
+      for (final path in order)
+        if (wanted.contains(path)) path,
+    ];
+    if (there.isNotEmpty) {
+      selectIn(
+        folder,
+        EntrySelection(
+          selected: there,
+          anchor: there.first,
+          focus: there.first,
+        ),
+      );
+    }
+    // Those that are in already stay selected beside the others.
+    if (there.length < wanted.length) _reveal = wanted;
+  }
+
+  /// The one way to another selection or open folder: both change together.
+  void _go(
+    EntrySelection selection,
+    String open, {
+    String? first,
+    bool keyboard = false,
+    bool relist = true,
+  }) {
+    _reveal = const {};
+    final isNew = relist && !_state.folders.contains(open);
     _state = _state._with(
+      first: first,
       selection: selection,
       openFolder: open,
       entering: () => null,
@@ -559,7 +682,7 @@ class ColumnView implements ListingKeeper {
   void _landed(String folder, List<RcloneFile> files, int hidden) {
     _tickets.remove(folder);
     final again = _again.remove(folder);
-    final sorted = [...files]..sort(_compare);
+    final sorted = _order(files);
     final before = _state.listings[folder];
     final now = ColumnListing(
       folder: folder,
@@ -575,8 +698,8 @@ class ColumnView implements ListingKeeper {
     final gone =
         child != null &&
         before != null &&
-        before._hasFolder(child) &&
-        !now._hasFolder(child);
+        before.hasFolder(child) &&
+        !now.hasFolder(child);
     final open = gone ? folder : _state.openFolder;
 
     final here = {
@@ -607,12 +730,12 @@ class ColumnView implements ListingKeeper {
       enter();
     }
     final reveal = _reveal;
-    if (reveal != null && parentOf(reveal) == folder) {
-      if (now.paths.contains(reveal)) {
-        click(reveal);
-      } else if (!again) {
-        _reveal = null;
-      }
+    if (reveal.isNotEmpty && parentOf(reveal.first) == folder) {
+      final had = _state.selection.length;
+      selectAllWhenListed(reveal);
+      // A transfer brings them one by one, and each time the folder is listed.
+      // Without any news it is over.
+      if (!again && _state.selection.length == had) _reveal = const {};
     }
   }
 
@@ -649,6 +772,25 @@ class ColumnView implements ListingKeeper {
     // only old.
     final missing = looksLikeMissingFolder(message);
     final wasThere = before?.files != null;
+    if (missing && wasThere && folder != _state.first) {
+      // Its column closes: nothing may be put into it or deleted from it.
+      final parent = parentOf(folder);
+      final selection = _state.selection;
+      _state = _state._with(
+        listings: {
+          for (final MapEntry(:key, :value) in _state.listings.entries)
+            if (key != folder && !isUnder(key, folder)) key: value,
+        },
+      );
+      final kept =
+          selection.isNotEmpty &&
+          _state.activeFolder != folder &&
+          !isUnder(_state.activeFolder, folder) &&
+          !selection.contains(folder);
+      _go(kept ? selection : EntrySelection.empty, parent);
+      _ask(parent, ListRank.refresh);
+      return _publish();
+    }
     _state = _state._with(
       openFolder: missing && wasThere ? folder : null,
       entering: _state.entering == folder ? () => null : null,
@@ -729,10 +871,10 @@ class ColumnView implements ListingKeeper {
     final siblings = listings[parent];
     final files = siblings?.files;
     if (siblings != null && files != null && parentOf(to) == parent) {
-      final next = [
+      final next = _order([
         for (final f in files)
           joinPath(parent, f.name) == from ? _called(f, leafOf(to), to) : f,
-      ]..sort(_compare);
+      ]);
       listings[parent] = siblings._with(
         files: next,
         rows: _rowsOf(parent, next),
@@ -741,9 +883,10 @@ class ColumnView implements ListingKeeper {
     }
     final EntrySelection(:selected, :anchor, :focus) = _state.selection;
     if (_settling != null) _settling = moved(_settling!);
-    _reveal = _reveal == null ? null : moved(_reveal!);
+    _reveal = {for (final path in _reveal) moved(path)};
     _inView = {for (final f in _inView) moved(f)};
     _state = _state._with(
+      first: moved(_state.first),
       openFolder: moved(_state.openFolder),
       listings: listings,
       selection: EntrySelection(
@@ -814,10 +957,10 @@ class ColumnView implements ListingKeeper {
 
   // ── how it looks ───────────────────────────────────────────────────────────
 
-  /// Sort every column by [compare].
-  void setOrder(int Function(RcloneFile a, RcloneFile b) compare) {
-    _compare = compare;
-    _rebuild((l) => [...l.files!]..sort(compare));
+  /// Sort every column with [order].
+  void setOrder(FileSorter order) {
+    _order = order;
+    _rebuild((l) => order(l.files!));
   }
 
   /// Show only the files [shows] accepts, which is asked per folder: a filter

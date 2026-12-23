@@ -39,6 +39,7 @@ final linuxSpec = LayoutSpec(
     LayoutPart.regions,
   },
   extras: MoreCommands.allIds,
+  namesBin: true,
   settings: const [TitleBarSettingsRow()],
   enter: (ref, {required keepTabs}) =>
       ref.read(layoutSessionProvider(AppLayout.linux).notifier).enter(),

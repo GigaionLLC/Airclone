@@ -176,6 +176,9 @@ class MediaGallery extends ConsumerWidget {
             gridDelegate: gridDelegate,
             delegate: SliverChildBuilderDelegate(
               (context, i) => _MediaTile(
+                // A press on one file must not end on another that takes its
+                // place meanwhile.
+                key: ValueKey(files[i].name),
                 file: files[i],
                 c: c,
                 state: state,
@@ -244,6 +247,7 @@ class _DateHeaderDelegate extends SliverPersistentHeaderDelegate {
 /// One square media tile (all files — no DragTarget needed).
 class _MediaTile extends StatelessWidget {
   const _MediaTile({
+    super.key,
     required this.file,
     required this.c,
     required this.state,

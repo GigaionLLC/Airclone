@@ -77,7 +77,9 @@ class TreeView extends ConsumerStatefulWidget {
   final void Function(TreeRow row) onPreview;
   final void Function(TreeRow row, Offset globalPosition) onContextMenu;
   final void Function(TreeRow row, PaneDragData data) onDropInto;
-  final VoidCallback onDeleteKey;
+
+  /// With Shift it is `forGood`, past the bin.
+  final void Function({required bool forGood}) onDeleteKey;
   final VoidCallback onRenameKey;
   final void Function({required bool cut}) onClipKey;
   final ScrollPhysics? physics;
@@ -163,10 +165,18 @@ class _TreeViewState extends ConsumerState<TreeView> {
       }
       return KeyEventResult.ignored;
     }
-    if (!plain) return KeyEventResult.ignored;
-
     final i = _cursorIndex;
     final row = i >= 0 ? widget.rows[i] : null;
+    if (key == LogicalKeyboardKey.delete && !ctrl && !hk.isAltPressed) {
+      if (row == null) return KeyEventResult.ignored;
+      // Not while it is held: a bin asks nothing that would stop it.
+      if (event is KeyDownEvent) {
+        widget.onDeleteKey(forGood: hk.isShiftPressed);
+      }
+      return KeyEventResult.handled;
+    }
+    if (!plain) return KeyEventResult.ignored;
+
     if (key == LogicalKeyboardKey.arrowDown) {
       _moveTo(i < 0 ? _firstEntry() : _step(i, 1));
       return KeyEventResult.handled;
@@ -218,10 +228,6 @@ class _TreeViewState extends ConsumerState<TreeView> {
       } else {
         widget.onPreview(row);
       }
-      return KeyEventResult.handled;
-    }
-    if (key == LogicalKeyboardKey.delete) {
-      widget.onDeleteKey();
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.f2) {

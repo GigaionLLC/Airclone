@@ -9,12 +9,14 @@ String failureReason(Object error) =>
     redactSensitive(error is RcloneException ? error.message : '$error');
 
 /// Runs [action]. When it fails, says "[couldNot]: reason" on the page and
-/// returns false, so a caller cannot let a failure pass for success.
+/// returns false, so a caller cannot let a failure pass for success. [reason] can
+/// put a failure it knows in better words.
 Future<bool> runOrReport(
   BuildContext context,
   String couldNot,
-  Future<void> Function() action,
-) async {
+  Future<void> Function() action, {
+  String? Function(Object error)? reason,
+}) async {
   // Taken now: the widget may be gone by the time a slow remote answers.
   final messenger = ScaffoldMessenger.maybeOf(context);
   try {
@@ -27,7 +29,7 @@ Future<bool> runOrReport(
         ..showSnackBar(
           SnackBar(
             content: Text(
-              '$couldNot: ${failureReason(e)}',
+              '$couldNot: ${reason?.call(e) ?? failureReason(e)}',
               maxLines: 5,
               overflow: TextOverflow.ellipsis,
             ),

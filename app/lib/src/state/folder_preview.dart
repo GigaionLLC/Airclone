@@ -188,6 +188,10 @@ class FolderPreviewService {
           req.remote.name,
           gone: want == null ? null : () => want.released,
         );
+    // A check that finished meanwhile knows better than the disk did, and saves
+    // listing the folder a second time.
+    final newer = _mem[key];
+    if (newer != null) return newer;
     if (data == null) return null;
     try {
       final cover = FolderCover._decode(data);

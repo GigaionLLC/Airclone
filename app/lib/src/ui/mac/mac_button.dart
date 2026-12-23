@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../commands/app_commands.dart';
@@ -47,24 +48,44 @@ class MacCapsule extends StatelessWidget {
 /// A button of the toolbar for [command]: grey when it cannot run now, and its
 /// tooltip then says why.
 class MacCommandButton extends ConsumerWidget {
-  const MacCommandButton(this.command, {super.key});
+  const MacCommandButton(
+    this.command, {
+    super.key,
+    this.glyph,
+    this.name,
+    this.marks = true,
+    this.onMenu,
+  });
   final AppCommand command;
+
+  /// Instead of the label of [command].
+  final String Function(CommandScope s)? name;
+
+  /// It shows whether [command] is on.
+  final bool marks;
+
+  /// Instead of the one of [command].
+  final Glyph? glyph;
+
+  /// See [MacToolbarButton.onMenu].
+  final void Function(BuildContext context, Rect button)? onMenu;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     watchCommands(ref);
     final scope = CommandScope(context, ref);
     final why = command.blocked(scope);
-    final name = command.label(scope);
+    final name = (this.name ?? command.label)(scope);
     final keys = scope.shortcutOf(command);
     return MacToolbarButton(
-      glyph: macCommandGlyph(command, scope) ?? Glyph.more,
+      glyph: glyph ?? macCommandGlyph(command, scope) ?? Glyph.more,
       label: name,
       tooltip: why ?? (keys == null ? name : '$name ($keys)'),
-      on: command.isOn?.call(scope),
+      on: marks ? command.isOn?.call(scope) : null,
       onPressed: why == null
           ? () => command.call(CommandScope(context, ref))
           : null,
+      onMenu: onMenu,
     );
   }
 }
@@ -78,6 +99,8 @@ class MacToolbarButton extends StatelessWidget {
     String? tooltip,
     this.on,
     required this.onPressed,
+    this.onMenu,
+    this.size,
   }) : tooltip = tooltip ?? label;
 
   final Glyph glyph;
@@ -86,42 +109,160 @@ class MacToolbarButton extends StatelessWidget {
   final bool? on;
   final VoidCallback? onPressed;
 
+  /// Right-click, a long press or the menu key, with where the button is on the
+  /// screen. Also while the button itself is grey.
+  final void Function(BuildContext context, Rect button)? onMenu;
+
+  /// Of a smaller, round button inside something else, such as a tab.
+  final double? size;
+
   @override
   Widget build(BuildContext context) {
     final s = MacStyle.of(context);
-    final height = s.size.selectedView;
-    return Tooltip(
-      message: tooltip,
-      excludeFromSemantics: true,
-      child: Semantics(
-        button: true,
-        enabled: onPressed != null,
-        selected: on,
-        label: label,
-        hint: tooltip == label ? null : tooltip,
-        child: InkWell(
-          onTap: onPressed,
-          customBorder: const StadiumBorder(),
-          child: Container(
-            constraints: const BoxConstraints(
-              minWidth: MacSizes.selectedViewWidth,
-            ),
-            height: height,
-            decoration: BoxDecoration(
-              color: on ?? false ? s.selectedView : null,
-              borderRadius: BorderRadius.circular(height / 2),
-            ),
-            child: Center(
-              widthFactor: 1,
-              child: MacIcon(
-                glyph,
-                size: MacSizes.toolbarIcon,
-                color: onPressed == null ? s.glyphOff : s.glyph,
-              ),
-            ),
+    final height = size ?? s.size.selectedView;
+    return MacPressable(
+      label: label,
+      tooltip: tooltip,
+      selected: on,
+      onPressed: onPressed,
+      onMenu: onMenu,
+      radius: height / 2,
+      child: Container(
+        constraints: BoxConstraints(
+          minWidth: size ?? MacSizes.selectedViewWidth,
+        ),
+        height: height,
+        decoration: BoxDecoration(
+          color: on ?? false ? s.selectedView : null,
+          borderRadius: BorderRadius.circular(height / 2),
+        ),
+        child: Center(
+          widthFactor: 1,
+          child: MacIcon(
+            glyph,
+            size: size == null ? MacSizes.toolbarIcon : size! * .6,
+            color: onPressed == null ? s.glyphOff : s.glyph,
           ),
         ),
       ),
     );
   }
 }
+
+/// Something in the bars that can be pressed: with the mouse, a finger or the
+/// keyboard, which is shown by a ring. A press does not take the keyboard along.
+class MacPressable extends StatefulWidget {
+  const MacPressable({
+    super.key,
+    required this.label,
+    this.tooltip,
+    this.selected,
+    required this.onPressed,
+    this.onMenu,
+    this.radius = MacSizes.pillRadius,
+    required this.child,
+  });
+
+  /// For screen readers, which do not hear [child].
+  final String label;
+  final String? tooltip;
+  final bool? selected;
+  final VoidCallback? onPressed;
+  final void Function(BuildContext context, Rect button)? onMenu;
+  final double radius;
+  final Widget child;
+
+  @override
+  State<MacPressable> createState() => _MacPressableState();
+}
+
+class _MacPressableState extends State<MacPressable> {
+  bool _hover = false;
+  bool _ring = false;
+
+  void _menu() {
+    final box = context.findRenderObject()! as RenderBox;
+    widget.onMenu!(context, box.localToGlobal(Offset.zero) & box.size);
+  }
+
+  KeyEventResult _key(FocusNode _, KeyEvent e) {
+    if (e is! KeyDownEvent || widget.onMenu == null || !macIsMenuKey(e)) {
+      return KeyEventResult.ignored;
+    }
+    _menu();
+    return KeyEventResult.handled;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = MacStyle.of(context);
+    final can = widget.onPressed != null;
+    final corner = BorderRadius.circular(widget.radius);
+    final button = Semantics(
+      container: true,
+      button: true,
+      enabled: can,
+      selected: widget.selected,
+      label: widget.label,
+      hint: widget.tooltip == widget.label ? null : widget.tooltip,
+      onTap: widget.onPressed,
+      onLongPress: widget.onMenu == null ? null : _menu,
+      excludeSemantics: true,
+      child: Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onKeyEvent: _key,
+        child: FocusableActionDetector(
+          enabled: can,
+          onShowFocusHighlight: (on) => setState(() => _ring = on),
+          onShowHoverHighlight: (on) => setState(() => _hover = on),
+          actions: {
+            ActivateIntent: CallbackAction<ActivateIntent>(
+              onInvoke: (_) => widget.onPressed?.call(),
+            ),
+          },
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: widget.onPressed,
+            onSecondaryTap: widget.onMenu == null ? null : _menu,
+            onLongPress: widget.onMenu == null ? null : _menu,
+            child: Container(
+              foregroundDecoration: BoxDecoration(
+                borderRadius: corner,
+                border: _ring
+                    ? Border.all(color: s.accent, width: MacSizes.ring)
+                    : null,
+              ),
+              decoration: BoxDecoration(
+                borderRadius: corner,
+                color: _hover && can
+                    ? s.selectedView.withValues(alpha: .6)
+                    : null,
+              ),
+              child: widget.child,
+            ),
+          ),
+        ),
+      ),
+    );
+    final said = widget.tooltip;
+    return said == null
+        ? button
+        : Tooltip(
+            message: said,
+            excludeFromSemantics: true,
+            waitDuration: const Duration(milliseconds: 500),
+            // A long press opens the menu instead.
+            triggerMode: widget.onMenu == null
+                ? null
+                : TooltipTriggerMode.manual,
+            child: button,
+          );
+  }
+}
+
+/// The menu key, or Shift+F10 on a keyboard without one.
+bool macIsMenuKey(KeyEvent e) =>
+    e.logicalKey == LogicalKeyboardKey.contextMenu ||
+    e.logicalKey == LogicalKeyboardKey.f10 &&
+        HardwareKeyboard.instance.isShiftPressed;

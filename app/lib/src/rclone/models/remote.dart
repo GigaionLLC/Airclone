@@ -13,6 +13,7 @@ class Remote {
     required this.type,
     required this.fs,
     this.isLocal = false,
+    this.sharesGoogleSignIn = false,
   });
 
   /// Config name (no trailing colon), or a label for local disks.
@@ -27,9 +28,21 @@ class Remote {
   /// True for synthetic local-disk peers (not in `rclone.conf`).
   final bool isLocal;
 
+  /// Signed in to Google with rclone's shared client id. Known only of a remote
+  /// from `remotesProvider`, and no part of what makes two of them equal.
+  final bool sharesGoogleSignIn;
+
   /// The `fs` to LIST this remote with, which is not always [fs] — see
   /// [listFsFor] for why a local listing needs a different one.
   String get listFs => listFsFor(fs: fs, type: type, isLocal: isLocal);
+
+  /// Whether this is a folder of the disk as it is, set up or not. Its listing
+  /// shows links as what they lead to.
+  bool get isDisk => isLocal || type == 'local';
+
+  /// The `fs` of a disk in which a link is a link, whatever the engine was
+  /// started with.
+  String get unlinkedFs => listFs.replaceFirst(_copyLinks, 'copy_links=false');
 
   /// The listing options a browse uses: modtimes yes (the browser shows them),
   /// hashes no (they cost a round trip per file on most backends).

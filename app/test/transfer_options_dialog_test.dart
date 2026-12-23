@@ -59,6 +59,8 @@ void main() {
     await _open(tester);
     // Skip rules carry their flag in the help line.
     expect(find.textContaining('--update'), findsOneWidget);
+    await tester.drag(find.byType(ListView).first, const Offset(0, -150));
+    await tester.pumpAndSettle();
     expect(find.textContaining('--ignore-existing'), findsOneWidget);
     // Dry run is a first-class footer button next to Run.
     expect(find.widgetWithText(OutlinedButton, 'Dry run'), findsOneWidget);
@@ -73,7 +75,7 @@ void main() {
     await tester.tap(find.text('Move'));
     await tester.pumpAndSettle();
     expect(find.textContaining('stays in the source'), findsOneWidget);
-    await tester.drag(find.byType(ListView).first, const Offset(0, -250));
+    await tester.drag(find.byType(ListView).first, const Offset(0, -350));
     await tester.pumpAndSettle();
     expect(find.textContaining('A move sends every file'), findsOneWidget);
     expect(

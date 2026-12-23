@@ -10,12 +10,16 @@ import '../../state/browser_controller.dart';
 import '../../state/engine_controller.dart';
 import '../../state/explorer_view.dart';
 import '../../state/remotes_provider.dart';
+import '../../state/type_to_find.dart';
 import '../add_remote_dialog.dart';
+import '../commands/primary_key.dart';
 import '../layout_kit/home_pick.dart';
 import '../layout_kit/places.dart';
 import '../layout_kit/text_size.dart';
+import '../overflow_name.dart';
 import '../theme/tokens.dart';
 import '../touch.dart' show textEditingHasFocus;
+import 'explorer_file_area_touch.dart' show ExplorerItemCorner;
 import 'explorer_form.dart';
 import 'explorer_nav_pane_row.dart';
 import 'explorer_style.dart';
@@ -87,9 +91,11 @@ class _ExplorerThisPcState extends ConsumerState<ExplorerThisPc> {
   late final _focus = FocusNode(debugLabel: 'This PC')
     ..addListener(_focusMoved);
   final _scroll = ScrollController();
+  final _typing = TypeToFind();
   bool _keyboard = false;
   bool _hadFocus = false;
   List<_Spot> _spots = const [];
+  late final _names = OverflowNameSizer(onFonts: () => setState(() {}));
 
   /// The tile clicked a moment ago; a second click on it opens it.
   KitPlace? _clicked;
@@ -118,6 +124,7 @@ class _ExplorerThisPcState extends ConsumerState<ExplorerThisPc> {
   @override
   void dispose() {
     _clickTimer?.cancel();
+    _names.dispose();
     _focus.dispose();
     _scroll.dispose();
     super.dispose();
@@ -184,7 +191,7 @@ class _ExplorerThisPcState extends ConsumerState<ExplorerThisPc> {
     if (e is KeyUpEvent ||
         !node.hasPrimaryFocus ||
         keys.isAltPressed ||
-        keys.isMetaPressed ||
+        keys.isMetaPressed && !isAppleKeys ||
         _spots.isEmpty) {
       return KeyEventResult.ignored;
     }
@@ -195,11 +202,11 @@ class _ExplorerThisPcState extends ConsumerState<ExplorerThisPc> {
       if (at < 0) return KeyEventResult.ignored;
       final p = _spots[at].place;
       if (e is KeyDownEvent) {
-        keys.isControlPressed ? openPlaceInTab(ref, p) : _open(p);
+        primaryOrCtrlPressed() ? openPlaceInTab(ref, p) : _open(p);
       }
       return KeyEventResult.handled;
     }
-    if (keys.isControlPressed) return KeyEventResult.ignored;
+    if (primaryOrCtrlPressed()) return KeyEventResult.ignored;
 
     // Same column one row away, or the last tile of a shorter row.
     int vertical(int by) {
@@ -233,10 +240,40 @@ class _ExplorerThisPcState extends ConsumerState<ExplorerThisPc> {
       _menu(_spots[at].place, box.localToGlobal(center));
       return KeyEventResult.handled;
     } else {
-      return KeyEventResult.ignored;
+      return _type(e, at);
     }
+    _typing.reset();
     setState(() => _keyboard = true);
     if (to >= 0 && to < _spots.length) {
+      _selected = _spots[to].place;
+      _reveal(_spots[to]);
+    }
+    return KeyEventResult.handled;
+  }
+
+  /// Goes to the next place whose name starts with what is typed.
+  KeyEventResult _type(KeyEvent e, int at) {
+    final current = at < 0 ? null : at;
+    String nameAt(int i) => _spots[i].place.label;
+    final TypeToFindResult? found;
+    if (e.logicalKey == LogicalKeyboardKey.backspace) {
+      if (!_typing.isActive) return KeyEventResult.ignored;
+      found = _typing.backspace(
+        count: _spots.length,
+        nameAt: nameAt,
+        current: current,
+      );
+    } else {
+      found = _typing.type(
+        e.character ?? '',
+        count: _spots.length,
+        nameAt: nameAt,
+        current: current,
+      );
+      if (found == null) return KeyEventResult.ignored;
+    }
+    if (found?.index case final to?) {
+      setState(() => _keyboard = true);
       _selected = _spots[to].place;
       _reveal(_spots[to]);
     }
@@ -292,8 +329,7 @@ class _ExplorerThisPcState extends ConsumerState<ExplorerThisPc> {
           List<KitPlace> places, {
           List<Widget> extra = const [],
         }) {
-          final count = places.length + extra.length;
-          if (count == 0) return;
+          if (places.isEmpty && extra.isEmpty) return;
           final open = !folded.contains(group);
           slivers.add(
             SliverToBoxAdapter(
@@ -312,6 +348,16 @@ class _ExplorerThisPcState extends ConsumerState<ExplorerThisPc> {
           if (!open) return;
           // Remotes have one more line of text than disks.
           final height = (group == ExplorerPcGroup.cloud ? 76.0 : 62.0) * scale;
+          final tiles = ExplorerTileRows(
+            context,
+            _names,
+            places: places,
+            extra: extra,
+            columns: columns,
+            width: width,
+            height: height,
+            beside: sizing.touch ? ExplorerItemCorner.width : 0,
+          );
           for (var i = 0; i < places.length; i++) {
             spots.add((
               place: places[i],
@@ -319,30 +365,21 @@ class _ExplorerThisPcState extends ConsumerState<ExplorerThisPc> {
               column: i % columns,
               at: Rect.fromLTWH(
                 _inset.left + i % columns * width,
-                y + i ~/ columns * height,
+                y + tiles.topOf(i),
                 width,
-                height,
+                tiles.heightOf(i),
               ),
             ));
           }
           if (places.isNotEmpty) row += (places.length - 1) ~/ columns + 1;
-          y += ((count - 1) ~/ columns + 1) * height + _gap;
+          y += tiles.height + _gap;
           slivers.add(
             SliverPadding(
               padding: EdgeInsets.only(
                 right: room - columns * width,
                 bottom: _gap,
               ),
-              sliver: SliverGrid.builder(
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: columns,
-                  mainAxisExtent: height,
-                ),
-                itemCount: count,
-                itemBuilder: (context, i) => i < places.length
-                    ? _tile(places[i], selected, active)
-                    : extra[i - places.length],
-              ),
+              sliver: tiles.sliver((p) => _tile(p, selected, active)),
             ),
           );
         }
@@ -370,10 +407,12 @@ class _ExplorerThisPcState extends ConsumerState<ExplorerThisPc> {
           ],
         );
         _spots = spots;
+        _names.sweep();
 
         return Listener(
           onPointerDown: (_) {
             _keyboard = false;
+            _typing.reset();
             _focus.requestFocus();
             _activate();
           },

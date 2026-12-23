@@ -6,11 +6,12 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
+import 'real_work.dart';
 import 'thumb_harness.dart' show kTinyPng;
 
 /// A remote whose files arrive bit by bit, and which notices when a download is
 /// stopped. What it lists and what was asked of it are recorded.
-class SlowCloud implements RcloneClient {
+class SlowCloud implements RcloneClient, PretendRemote {
   /// Folder path to what is in it; see [entry].
   final folders = <String, List<Map<String, dynamic>>>{};
 
@@ -22,6 +23,7 @@ class SlowCloud implements RcloneClient {
   final listed = <String>[];
   final fetched = <String>[];
   final stopped = <String>[];
+  @override
   int now = 0;
   int peak = 0;
 

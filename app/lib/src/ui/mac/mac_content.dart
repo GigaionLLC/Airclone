@@ -12,6 +12,7 @@ import '../layouts/layout_session.dart';
 import '../pane_split.dart';
 import '../shell/with_jobs_dock.dart';
 import 'mac_file_area.dart';
+import 'mac_path_bar.dart';
 import 'mac_region.dart';
 import 'mac_start_page.dart';
 import 'mac_style.dart';
@@ -65,6 +66,11 @@ class _Pane extends ConsumerWidget {
     }
 
     final scope = MacScope.of(context);
+    void entered(bool has) => has ? activate() : null;
+    final path =
+        !ref.watch(singlePaneProvider) &&
+        (ref.watch(pathBarVisibleProvider) ||
+            ref.watch(macPathEditingProvider) == pane);
     return MacScope(
       windowActive: scope.windowActive,
       listActive: ref.watch(activePaneProvider) == pane,
@@ -72,13 +78,25 @@ class _Pane extends ConsumerWidget {
       child: Listener(
         behavior: HitTestBehavior.translucent,
         onPointerDown: (_) => activate(),
-        child: MacRegion(
-          onFocusChange: (has) => has ? activate() : null,
-          child: console != null
-              ? ConsolePane(key: ValueKey(console), consoleId: console)
-              : home
-              ? MacStartPage(pane: pane)
-              : MacFileArea(pane: pane),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: MacRegion(
+                onFocusChange: entered,
+                child: console != null
+                    ? ConsolePane(key: ValueKey(console), consoleId: console)
+                    : home
+                    ? MacStartPage(pane: pane)
+                    : MacFileArea(pane: pane),
+              ),
+            ),
+            if (path)
+              MacRegion(
+                onFocusChange: entered,
+                child: MacPathBar(pane: pane),
+              ),
+          ],
         ),
       ),
     );

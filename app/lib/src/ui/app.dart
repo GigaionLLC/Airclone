@@ -33,6 +33,7 @@ import 'close_to_tray_dialog.dart';
 import 'close_with_mounts_dialog.dart';
 import 'layouts/layout_spec.dart';
 import 'home_screen.dart';
+import 'leftovers_dialog.dart';
 import 'look_intro.dart';
 import 'quit_dialog.dart';
 import 'theme/app_theme.dart';
@@ -456,7 +457,7 @@ class _AircloneAppState extends ConsumerState<AircloneApp> {
         );
         return androidIsTelevision ? TvShell(child: scaled) : scaled;
       },
-      home: const LookIntroGate(child: HomeScreen()),
+      home: const LookIntroGate(child: LeftoversGate(child: HomeScreen())),
     );
   }
 }

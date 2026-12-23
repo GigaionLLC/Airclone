@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../rclone/models/remote.dart';
 import 'destination_picker.dart';
 import 'dialog_body.dart';
+import 'overflow_name.dart';
 import 'theme/tokens.dart';
 
 /// One end of a transfer: a remote plus a path inside it.
@@ -190,10 +191,8 @@ class _EndRow extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 2),
-                Text(
+                OverflowName(
                   chosen ? folderRefLabel(value!) : 'Not chosen yet',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: chosen ? c.text : c.textFaint,
                     fontSize: 12,

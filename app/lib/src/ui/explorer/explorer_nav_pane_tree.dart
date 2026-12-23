@@ -8,6 +8,7 @@ import '../../rclone/models/job.dart';
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
 import '../../state/engine_controller.dart';
+import '../../state/hidden_files.dart';
 import '../../state/jobs_controller.dart';
 import '../../state/listing_error.dart';
 import '../../state/name_order.dart';
@@ -20,6 +21,8 @@ class ExplorerNavTree {
   const ExplorerNavTree({
     this.open = const {pcHead, cloudHead},
     this.folders = const {},
+    this.hidden = const {},
+    this.leavesOut = false,
     this.loading = const {},
     this.failed = const {},
   });
@@ -34,6 +37,24 @@ class ExplorerNavTree {
   /// The names of the folders in a folder, by [placeKey].
   final Map<String, List<String>> folders;
 
+  /// Those of [folders] that are hidden items.
+  final Map<String, Set<String>> hidden;
+
+  /// Hidden items are not listed.
+  final bool leavesOut;
+
+  /// The folders in the one at [address] that have a row, or null when they are
+  /// not known.
+  List<String>? shownIn(String address) {
+    final names = folders[address];
+    final not = hidden[address] ?? const {};
+    if (names == null || !leavesOut || not.isEmpty) return names;
+    return [
+      for (final n in names)
+        if (!not.contains(n)) n,
+    ];
+  }
+
   /// Being listed, or waiting for its turn.
   final Set<String> loading;
 
@@ -43,11 +64,15 @@ class ExplorerNavTree {
   ExplorerNavTree copyWith({
     Set<String>? open,
     Map<String, List<String>>? folders,
+    Map<String, Set<String>>? hidden,
+    bool? leavesOut,
     Set<String>? loading,
     Map<String, String>? failed,
   }) => ExplorerNavTree(
     open: open ?? this.open,
     folders: folders ?? this.folders,
+    hidden: hidden ?? this.hidden,
+    leavesOut: leavesOut ?? this.leavesOut,
     loading: loading ?? this.loading,
     failed: failed ?? this.failed,
   );
@@ -69,11 +94,24 @@ class ExplorerNavTreeController extends Notifier<ExplorerNavTree> {
   /// Folders that running transfers write to.
   final _coming = <(Remote, String)>{};
 
+  /// Folders that were listed by a layout that does not ask Windows what is
+  /// hidden in them.
+  final _unasked = <String, (Remote, String)>{};
+
   @override
   ExplorerNavTree build() {
     ref.onDispose(() {
       _queues.clear();
       _busy.clear();
+    });
+    ref.listen(hiddenModeProvider, (_, mode) {
+      state = state.copyWith(leavesOut: mode == HiddenMode.leaveOut);
+      if (mode == HiddenMode.ignore) return;
+      final again = _unasked.values.toList();
+      _unasked.clear();
+      for (final (remote, path) in again) {
+        folderChanged(remote, path);
+      }
     });
     ref.listen(browserAProvider, _paneChanged);
     ref.listen(browserBProvider, _paneChanged);
@@ -85,7 +123,9 @@ class ExplorerNavTreeController extends Notifier<ExplorerNavTree> {
     ref.listen(remotesProvider, (_, next) {
       if (next.hasValue && !next.isLoading) _remotesChanged(next.requireValue);
     });
-    return const ExplorerNavTree();
+    return ExplorerNavTree(
+      leavesOut: ref.read(hiddenModeProvider) == HiddenMode.leaveOut,
+    );
   }
 
   // ── folding ────────────────────────────────────────────────────────────────
@@ -167,14 +207,18 @@ class ExplorerNavTreeController extends Notifier<ExplorerNavTree> {
       }
       return;
     }
-    if (identical(before?.entries, now.entries)) return;
+    final flags = now.hidden.flagged[now.path];
+    if (identical(before?.entries, now.entries) &&
+        identical(before?.hidden.flagged[now.path], flags)) {
+      return;
+    }
     // A tab that has not been listed yet looks empty too.
     final here = before?.remote == remote && before?.path == now.path;
     if (now.entries.isEmpty &&
         !(here && (before!.loading || before.entries.isNotEmpty))) {
       return;
     }
-    _keep(placeKey(remote, now.path), now.entries);
+    _keep(remote, now.path, now.entries, flags);
   }
 
   void _engineChanged() {
@@ -241,10 +285,16 @@ class ExplorerNavTreeController extends Notifier<ExplorerNavTree> {
     if (_busy.containsKey(fs) || queue == null || queue.isEmpty) return;
     final ask = _busy[fs] = queue.removeAt(0);
     List<RcloneFile>? found;
+    Set<String>? flags;
     var problem = 'Engine not ready';
     try {
       final client = ref.read(engineControllerProvider).client;
       if (client != null) {
+        final hidden = ref.read(hiddenModeProvider) == HiddenMode.ignore
+            ? null
+            : readHiddenFlags(ref.read(hiddenFlagsProvider), ask.remote, [
+                ask.path,
+              ]);
         found = await RcApi(client).operations
             .list(
               ask.remote.listFs,
@@ -256,6 +306,10 @@ class ExplorerNavTreeController extends Notifier<ExplorerNavTree> {
               },
             )
             .timeout(patience);
+        flags = (await hidden?.timeout(
+          patience,
+          onTimeout: () => const {},
+        ))?[ask.path];
       }
     } catch (e) {
       problem = '$e';
@@ -267,21 +321,38 @@ class ExplorerNavTreeController extends Notifier<ExplorerNavTree> {
       loading: {...state.loading}..remove(ask.address),
       failed: found != null ? null : {...state.failed, ask.address: problem},
     );
-    if (found != null) _keep(ask.address, found);
+    if (found != null) _keep(ask.remote, ask.path, found, flags);
     unawaited(_next(fs));
   }
 
-  void _keep(String address, List<RcloneFile> entries) {
+  /// [flags]: what Windows hides in there, when it was asked.
+  void _keep(
+    Remote remote,
+    String path,
+    List<RcloneFile> entries,
+    Set<String>? flags,
+  ) {
+    final address = placeKey(remote, path);
     final names = sortedByName([
       for (final e in entries)
         if (e.isDir) e.name,
     ], (n) => n);
+    final unasked = flags == null && isWindowsDisk(remote);
+    unasked ? _unasked[address] = (remote, path) : _unasked.remove(address);
+    final known = HiddenItems(mode: HiddenMode.show, flagged: {path: ?flags});
+    final before = state.hidden[address] ?? const <String>{};
+    final hidden = {
+      for (final n in names)
+        if (known.holds(remote, path, n) || unasked && before.contains(n)) n,
+    };
     if (listEquals(names, state.folders[address]) &&
+        setEquals(hidden, before) &&
         !state.failed.containsKey(address)) {
       return;
     }
     state = state.copyWith(
       folders: {...state.folders, address: names},
+      hidden: {...state.hidden, address: hidden},
       failed: {...state.failed}..remove(address),
     );
   }
@@ -317,6 +388,7 @@ class ExplorerNavItem {
     this.canExpand = false,
     this.expanded = false,
     this.loading = false,
+    this.whole = false,
   });
 
   final ExplorerNavKind kind;
@@ -334,6 +406,10 @@ class ExplorerNavItem {
   final bool expanded;
   final bool loading;
 
+  /// The name goes on below instead of losing its middle: a remote, a disk or a
+  /// pin, and not the folders in them.
+  final bool whole;
+
   bool get isDivider => kind == ExplorerNavKind.divider;
 }
 
@@ -346,10 +422,10 @@ List<ExplorerNavItem> explorerNavItems({
 }) {
   final rows = <ExplorerNavItem>[];
 
-  void add(String under, KitPlace place, int depth) {
+  void add(String under, KitPlace place, int depth, {bool whole = true}) {
     final address = place.address;
     final id = '$under|$address';
-    final names = tree.folders[address];
+    final names = tree.shownIn(address);
     final failed = tree.failed[address];
     final waiting = tree.loading.contains(address);
     // Until it is listed a folder may have others in it.
@@ -367,6 +443,7 @@ List<ExplorerNavItem> explorerNavItems({
         expanded: expanded,
         // Known names stay on screen while they are checked again.
         loading: open && waiting && names == null,
+        whole: whole,
       ),
     );
     if (!expanded) return;
@@ -384,7 +461,7 @@ List<ExplorerNavItem> explorerNavItems({
       return;
     }
     for (final name in names) {
-      add(under, place.child(name), depth + 1);
+      add(under, place.child(name), depth + 1, whole: false);
     }
   }
 

@@ -29,6 +29,17 @@ class ThumbDisk {
   /// Sealed under this name but maybe not on disk yet.
   final _pending = <String, Uint8List>{};
 
+  int _lookups = 0;
+
+  /// Whether somebody is waiting for what is on disk right now.
+  @visibleForTesting
+  bool get isReading => _lookups > 0;
+
+  /// Whether something is still to be written.
+  @visibleForTesting
+  bool get isWriting => _writing > 0;
+  int _writing = 0;
+
   bool get _off => _ref.read(cacheMemoryOnlyProvider);
 
   Future<File> _file(String folder, String name) async =>
@@ -37,6 +48,7 @@ class ThumbDisk {
   /// The names of all there are in [folder].
   Future<Set<String>> names(String folder) async {
     if (_off) return const {};
+    _lookups++;
     final out = {
       for (final key in _pending.keys)
         if (key.startsWith('$folder/')) key.substring(folder.length + 1),
@@ -50,9 +62,15 @@ class ThumbDisk {
       }
     } catch (_) {
       // No folder to keep anything in, as in a browser.
+    } finally {
+      _lookups--;
     }
     return out;
   }
+
+  /// What [read] would find without looking on disk: bytes still being written.
+  Uint8List? unsaved(String folder, String name) =>
+      _off ? null : _pending['$folder/$name'];
 
   /// The decrypted bytes, or null when there are none or they cannot be read.
   /// [gone] is asked before the decrypt: those run one after another, so one
@@ -64,8 +82,9 @@ class ThumbDisk {
     bool Function()? gone,
   }) async {
     if (_off) return null;
-    final pending = _pending['$folder/$name'];
+    final pending = unsaved(folder, name);
     if (pending != null) return pending;
+    _lookups++;
     try {
       final file = await _file(folder, name);
       final stat = await file.stat();
@@ -79,6 +98,8 @@ class ThumbDisk {
       return await _ref.read(cacheCryptoProvider).open(blob, secret);
     } catch (_) {
       return null;
+    } finally {
+      _lookups--;
     }
   }
 
@@ -92,6 +113,7 @@ class ThumbDisk {
     if (_off) return Future.value();
     final key = '$folder/$name';
     _pending[key] = bytes;
+    _writing++;
     return _writes = _writes.then((_) async {
       try {
         final blob = await _ref.read(cacheCryptoProvider).seal(bytes, secret);
@@ -104,6 +126,7 @@ class ThumbDisk {
       } catch (_) {
         // Kept in memory only.
       } finally {
+        _writing--;
         if (identical(_pending[key], bytes)) _pending.remove(key);
       }
     });

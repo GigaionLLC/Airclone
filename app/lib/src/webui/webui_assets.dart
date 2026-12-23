@@ -110,6 +110,21 @@ String _canonical(String path) {
   }
 }
 
+/// Where a build has the fonts for other scripts and emoji. tool/web_fonts.dart
+/// puts them there.
+const String kWebUiFontsDirName = 'fallback-fonts';
+
+/// Whether [file], from [resolveStaticFile], is one of those fonts. Their paths
+/// carry a version and never get other content, so a browser may keep them;
+/// nothing else in the bundle has that.
+bool isBundledWebFont(Directory root, File file) {
+  final sep = Platform.pathSeparator;
+  return file.path.startsWith(
+        '${_canonical(root.path)}$sep$kWebUiFontsDirName$sep',
+      ) &&
+      file.path.endsWith('.woff2');
+}
+
 /// Content type for a bundle file, by extension.
 ///
 /// `application/wasm` is not optional: a browser refuses to stream-compile a

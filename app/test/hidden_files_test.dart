@@ -376,18 +376,16 @@ void main() {
   test('reading the flags of real files', () async {
     final dir = Directory.systemTemp.createTempSync('airclone_hidden_');
     addTearDown(() => dir.deleteSync(recursive: true));
-    for (final n in ['plain.txt', 'secret.txt', 'système.txt', '.dot']) {
+    for (final n in ['plain.txt', 'secrèt.txt', 'system.txt', '.dot']) {
       File('${dir.path}/$n').writeAsStringSync('x');
     }
-    Process.runSync('attrib', ['+h', '${dir.path}\\secret.txt']);
-    Process.runSync('attrib', ['+s', '${dir.path}\\système.txt']);
+    Process.runSync('attrib', ['+h', '${dir.path}\\secrèt.txt']);
+    // Windows lists this one too, as it does folders with an icon of their own.
+    Process.runSync('attrib', ['+s', '${dir.path}\\system.txt']);
     final path = dir.path.replaceAll(r'\', '/');
     final found = windowsHiddenNames([path, '$path/none', '$path/']);
     expect(found.keys, [path, '$path/']);
-    expect(
-      found[path]!.where((n) => n != '.' && n != '..'),
-      unorderedEquals(['secret.txt', 'système.txt']),
-    );
+    expect(found[path]!.where((n) => n != '.' && n != '..'), ['secrèt.txt']);
     // As the app asks, off the main thread.
     expect(await compute(windowsHiddenNames, [path]), {path: found[path]});
   }, skip: !Platform.isWindows);

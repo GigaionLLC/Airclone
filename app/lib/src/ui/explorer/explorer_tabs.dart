@@ -13,8 +13,10 @@ import '../layout_kit/text_size.dart';
 import '../theme/motion.dart';
 import '../theme/tokens.dart';
 import 'explorer_form.dart';
+import 'explorer_keys.dart';
 import 'explorer_nav_row_button.dart';
 import 'explorer_place_drop.dart';
+import 'explorer_regions.dart';
 import 'explorer_style.dart';
 import 'explorer_tabs_tab.dart';
 
@@ -205,30 +207,33 @@ class _ExplorerTabStripState extends ConsumerState<ExplorerTabStrip> {
         borderRadius: const BorderRadius.vertical(
           top: Radius.circular(Radii.md),
         ),
-        child: ExplorerTabChip(
-          tab: tab,
-          width: _tabWidth,
-          current: i == state.current,
-          // Closing the last tab leaves one on Home, so there it does nothing.
-          closable: tabs.length > 1 || !tab.sides.every((s) => s.isHome),
-          hovered: tab.id == _hover,
-          lifted: dragged,
-          separator: !stands(i) && !stands(i + 1),
-          onSelect: () => _win.select(tab.id),
-          onClose: () => _win.close(tab.id),
-          onMenu: widget.onMenu == null
-              ? null
-              : (position) => widget.onMenu!(tab.id, position),
-          onHover: (on) => setState(() {
-            if (on) {
-              _hover = tab.id;
-            } else if (_hover == tab.id) {
-              _hover = null;
-            }
-          }),
-          onDragStart: (d) => _dragStart(tab.id, d),
-          onDragUpdate: (d) => _follow(d.globalPosition),
-          onDragEnd: _dragEnd,
+        child: ExplorerRegionStart(
+          on: i == state.current,
+          child: ExplorerTabChip(
+            tab: tab,
+            width: _tabWidth,
+            current: i == state.current,
+            // Closing the last tab leaves one on Home, so there it does nothing.
+            closable: tabs.length > 1 || !tab.sides.every((s) => s.isHome),
+            hovered: tab.id == _hover,
+            lifted: dragged,
+            separator: !stands(i) && !stands(i + 1),
+            onSelect: () => _win.select(tab.id),
+            onClose: () => _win.close(tab.id),
+            onMenu: widget.onMenu == null
+                ? null
+                : (position) => widget.onMenu!(tab.id, position),
+            onHover: (on) => setState(() {
+              if (on) {
+                _hover = tab.id;
+              } else if (_hover == tab.id) {
+                _hover = null;
+              }
+            }),
+            onDragStart: (d) => _dragStart(tab.id, d),
+            onDragUpdate: (d) => _follow(d.globalPosition),
+            onDragEnd: _dragEnd,
+          ),
         ),
       ),
     );
@@ -289,7 +294,10 @@ class _ExplorerTabStripState extends ConsumerState<ExplorerTabStrip> {
                   sizing.narrowestTab,
                   max(1.0, room - flares),
                 );
-                final widest = max(_widest, narrowest);
+                final widest = state.tabs.fold(
+                  max(_widest, narrowest),
+                  (w, tab) => max(w, explorerTabWish(context, tab)),
+                );
                 final fits = count * narrowest + flares <= room;
                 final width = ((room - flares) / count)
                     .clamp(narrowest, widest)
@@ -354,7 +362,7 @@ class _ExplorerTabStripState extends ConsumerState<ExplorerTabStrip> {
                     _level(
                       ExplorerChromeButton(
                         icon: FluentIcons.add_20_regular,
-                        tooltip: 'New tab (Ctrl+T)',
+                        tooltip: explorerTip('New tab', 'newTab'),
                         height: sizing.touch ? button + 4 : button,
                         onPressed: _win.openNew,
                       ),

@@ -10,6 +10,7 @@ import '../rclone/models/remote.dart';
 import '../ui/connection_test_dialog.dart' show testRemoteConnection;
 import 'diagnostics.dart';
 import 'engine_controller.dart';
+import 'places_apart.dart';
 import 'providers_provider.dart';
 import 'reconnect.dart';
 import 'remote_setup_recipes.dart';
@@ -613,6 +614,8 @@ class AddRemoteController extends Notifier<AddRemoteState> {
     } finally {
       _authSub?.cancel();
       _authSub = null;
+      // It may be another account from now on.
+      unawaited(PlacesApart.forget());
     }
   }
 

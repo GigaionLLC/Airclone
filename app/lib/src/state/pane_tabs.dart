@@ -64,6 +64,9 @@ extension type PaneTab._(_Session _ses) {
             listSize: s.listSize,
             sortKey: s.sortKey,
             ascending: s.ascending,
+            columns: s.columns == null
+                ? null
+                : ColumnState(first: s.path, openFolder: s.openFolder),
           ),
         )
         ..history = [..._ses.history]

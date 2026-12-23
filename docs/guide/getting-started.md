@@ -40,8 +40,9 @@ your platform.
 | macOS (direct download) | Airclone looks for an rclone on your machine. If it does not find one, it shows a card headed **Set up the rclone engine** with a **Download rclone engine** button. Press it once; there is nothing else to install. |
 | iPhone, iPad, Mac App Store | The engine runs inside the app itself. Nothing to download. |
 
-If the engine fails to start, the card is headed **Engine error** and offers **Retry download** and
-**Re-check for a local rclone**. See [troubleshooting](troubleshooting.md).
+If the engine stops by itself while you work, Airclone starts it again. If it cannot be started, the
+card is headed **Engine error** and offers **Start again**, and where Airclone can download the
+engine, **Download a new rclone engine**. See [troubleshooting](troubleshooting.md).
 
 If you already have an rclone config that is password-protected, you get a card headed **Unlock your
 config** with a **Config password** field. Type the password and press **Unlock**. The password is
@@ -58,19 +59,19 @@ Once the engine is up, the desktop status bar along the bottom reads `engine ok 
 ## Choosing how Airclone looks
 
 The first time you open Airclone it asks how it should look. If you already had Airclone, it asks once
-after the update. On Windows and Android (not Android TV) it does not ask yet, because the look meant for
-them is still being tested; you can choose in Settings there. There is one choice to make, with a picture
+after the update. It does not ask yet, because Windows Style, the one it suggests, is still being tested;
+you can choose in Settings meanwhile. There is one choice to make, with a picture
 of each, and the window behind the page changes as you try them:
 
-| Look | What it is | Suggested on |
-|---|---|---|
-| **Windows Style** (like Windows Explorer) | The [Explorer layout](#the-explorer-layout-experimental). It is experimental, so it is only on the page once you have turned those on. | Windows, Android |
-| **macOS Style** (like Finder) | Airclone's own arrangement in the colors and shapes of macOS | macOS, iPhone, iPad |
-| **Linux Style** (like Nautilus) | Airclone's own arrangement in the colors and shapes of GNOME | Linux |
-| **Airclone** | Airclone's own arrangement, colors and shapes | Android TV |
+| Look | What it is |
+|---|---|
+| **Windows Style** (like Windows Explorer) | The [Windows Style layout](#windows-style-experimental). It is experimental, so it is only on the page once you have turned those on. |
+| **macOS Style** (like Finder) | Airclone's own arrangement in the colors and shapes of macOS |
+| **Linux Style** (like Nautilus) | Airclone's own arrangement in the colors and shapes of GNOME |
+| **Airclone** | Airclone's own arrangement, colors and shapes |
 
-The suggested look is already selected, or the one you picked yourself before; where the suggested one is
-not finished yet, it is Airclone. Nothing changes until
+**Windows Style** is already selected, on every system, or the look you picked yourself before; where
+Windows Style is not finished yet, it is Airclone. Pick another one if you like it better. Nothing changes until
 you press **Use this look**. If you had Airclone before, **Keep what I have now** leaves everything as
 it is, and so does closing the page with **✕**, `Esc` or Back, including your tabs.
 
@@ -78,6 +79,10 @@ You can choose again at any time under **Settings → Appearance → Layout**, o
 **Choose with pictures…** below it. If you still have a combination from before that is not in the list, such as
 `Airclone with Windows colors`, the setting shows it until you choose another. Light, dark or the same
 as your system is a separate setting, **Theme**, and works with every look.
+
+The **Airclone** look is being retired. Once Windows Style is finished on your kind of device, Airclone
+is no longer in the list there. If you use it, you keep it, and it stays in your list until you choose
+another.
 
 Airclone only asks by itself again when there is a new layout for your device. If you start Airclone in the tray,
 it waits until you open the window. In the Web UI, each browser is asked once.
@@ -98,7 +103,7 @@ the three tabs shown as a side rail on the left instead of along the bottom.
 
 This guide says "on the desktop" to mean the wide layout and "on the phone" to mean the narrow one.
 
-### The Explorer layout (experimental)
+### Windows Style (experimental)
 
 There is a second arrangement, built like Windows Explorer. It is still being tested, so it
 is off until you ask for it: turn on **Settings → Appearance → Show experimental layouts**, then pick
@@ -108,7 +113,7 @@ selections stay open either way, and nothing is listed again.
 It can be tried on every kind of device and arranges itself for the size of the window. Phones and
 televisions have only a first, simple version so far.
 On a foldable phone it is chosen separately for the folded and the open screen, unlike the other looks.
-[Browsing your files](browsing.md#the-explorer-layout) describes what is different in it.
+[Browsing your files](browsing.md#windows-style) describes what is different in it.
 
 ### Making everything bigger or smaller
 
@@ -181,7 +186,7 @@ Picking a type takes you to a form headed **Set up &lt;type&gt;**. It asks for:
   default as grey placeholder text.
 - **Advanced** — a collapsed section at the foot of the form holding the type's rarely-needed
   options. It is closed by default; open it only if you know you need something in it. This is a
-  per-type disclosure and is unrelated to Airclone's own Advanced mode, further down this page.
+  disclosure of the remote type, for settings most people leave as they are.
 
 Press **Create remote** when you are done.
 
@@ -199,6 +204,10 @@ Providers that sign you in through a web browser, and providers that ask which d
 use, arrive this way. Airclone runs the sign-in step for you as part of this flow. There is no
 separate command to run: the console deliberately blocks rclone's `authorize` and `config` commands
 and points you back at this dialog, because those commands handle your secrets in the open.
+
+**Google Drive and Google Photos** ask one more thing: whether to use a sign-in of your own or the one
+that every app with rclone shares. Google limits the shared one from April 1, 2027.
+[Your own Google sign-in](google-drive.md) explains why, and shows the steps.
 
 ### If it fails
 
@@ -283,41 +292,27 @@ on the way down; the underlying storage only ever holds ciphertext. Keep the pas
 if you set one. Nobody can reset them, and a wrong or extra salt makes the folder list as empty
 rather than as an error.
 
-## Advanced mode
+## Every feature is there
 
-Airclone opens in a deliberately small mode. **Advanced mode** is a switch pinned at the top of
-Settings, described there as *Power-user features: Sync, include/exclude/filter, dry-run, and saved
-+ scheduled tasks.* It is **off by default**, and the setting is per device.
-
-It is off by default because the features behind it can delete files. Sync makes a destination match
-a source, which means removing what the source no longer has. Mounting and serving expose your
-storage to the rest of the machine or to the local network. None of that belongs in front of someone
-who wants to drag a folder to a cloud drive.
-
-Turning it on reveals:
+There is nothing to turn on first. Older versions hid some features until you switched on a mode for
+them in Settings; now everybody has them, whatever that switch was set to:
 
 | Feature | Where it appears |
 | :--- | :--- |
-| **Saved tasks** | Desktop top-bar button. |
-| **Serve / Share on LAN** | Desktop top-bar button, where serving is available. See [mount and share](mount-and-share.md). |
-| **Mount as a drive** | Desktop top-bar button, where mounting is available. Desktop only. See [mount and share](mount-and-share.md). |
-| **The command console** | Tab strip, the desktop pane's address row, and the phone's `Airclone` header. Available on every platform. See [console](console.md). |
-| **Two-way sync** | The extra transfer mode in the Copy / Move / Sync dialog. |
+| **Saved tasks** | Desktop top-bar button, and Settings → Automation on every platform. See [scheduling](scheduling.md). |
+| **Serve / Share on LAN** | Desktop top-bar button, on computers. See [mount and share](mount-and-share.md). |
+| **Mount as a drive** | Desktop top-bar button, on computers. See [mount and share](mount-and-share.md). |
+| **The command console** | Tab strip, the desktop pane's address row, and the phone's `Airclone` header. See [console](console.md). |
+| **Two-way sync** | The fourth mode in the Copy / Move / Sync dialog. See [transferring](transferring.md#two-way-sync-and-its-baseline). |
 | **Set as sync source** and **Sync … into this folder…** | The file list's right-click menu. |
-| **Transfer concurrency**, **Engine flags**, **Recents** | Settings. |
+| **Transfer concurrency**, **Engine flags**, **Remember recent folders** | Settings. |
 
-Two things the description above gets wrong, and you should know about:
+You can leave all of them alone. Three deserve some care:
 
-- The **Copy / Move / Sync** dialog — including Sync, include/exclude filters and dry run — is
-  reachable **without** Advanced mode, from the desktop `Tools` menu and from the phone's **⋯**
-  sheet. Only **Two-way sync** is genuinely hidden. See [transferring](transferring.md).
-- **Settings → Automation** is not gated either, on any platform. **Back up a folder** and
-  **Saved tasks** are reachable there in the default mode. On a phone that is the only route to
-  them. See [backup](backup.md) and [scheduling](scheduling.md).
-
-Turn Advanced mode off again at any time. It hides features; it does not undo anything you set up
-while it was on. A saved task keeps running on its schedule whether or not the button that created
-it is visible.
+- **Sync** and **Two-way sync** can delete or overwrite files. Airclone asks before it runs either, and
+  offers a dry run that changes nothing.
+- **The console** runs rclone commands as you type them. It asks before one that deletes or overwrites.
+- **Serve** lets other devices on your network reach a remote, for as long as it runs.
 
 ## Opening Settings
 

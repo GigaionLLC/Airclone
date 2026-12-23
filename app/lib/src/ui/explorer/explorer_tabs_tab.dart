@@ -1,13 +1,19 @@
+import 'dart:math';
+
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../../state/browser_controller.dart' show PaneKind;
 import '../../state/window_tabs.dart';
+import '../layout_kit/text_size.dart';
 import '../theme/motion.dart';
 import '../theme/tokens.dart';
 import 'explorer_form.dart';
+import 'explorer_keys.dart';
+import 'explorer_nav_pane_label.dart';
 import 'explorer_nav_row_button.dart';
+import 'explorer_nav_row_menu.dart' show ExplorerLocalIcon;
 import 'explorer_style.dart';
 
 /// How far the current tab's foot curves out on each side.
@@ -16,6 +22,39 @@ const double explorerTabFlare = 6;
 /// Bare strip above a tab. It belongs to the tab, so in a maximized window the
 /// very edge of the screen still hits one.
 const double explorerTabTop = 8;
+
+/// The tab is at the top of a remote, whose name must not lose its end.
+bool _isRemote(WindowTab tab) =>
+    tab.kind != PaneKind.console && tab.location == '${tab.label}:';
+
+/// How wide [tab] has to be to show the whole name of a remote, within reason. 0
+/// for any other tab.
+double explorerTabWish(BuildContext context, WindowTab tab) {
+  if (!_isRemote(tab)) return 0;
+  final name = TextPainter(
+    text: TextSpan(
+      text: tab.label,
+      style: DefaultTextStyle.of(
+        context,
+      ).style.merge(const TextStyle(fontSize: 12)),
+    ),
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+    maxLines: 1,
+  )..layout();
+  // Beside it are the icon, the button that closes the tab and maybe the mark of
+  // a split.
+  final beside =
+      10 +
+      16 +
+      Space.x2 +
+      (tab.split ? 14 + Space.x1 : 0) +
+      ExplorerSizing.of(context).smallButton +
+      8;
+  final width = min(name.width + beside + 1, 360 * textScaleOf(context));
+  name.dispose();
+  return width;
+}
 
 /// One tab of the strip.
 class ExplorerTabChip extends StatefulWidget {
@@ -86,7 +125,7 @@ class _ExplorerTabChipState extends State<ExplorerTabChip> {
       return icon(FluentIcons.cloud_20_filled, s.c.info);
     }
     return side.location.endsWith('/')
-        ? icon(FluentIcons.hard_drive_20_regular, s.c.textMuted)
+        ? ExplorerLocalIcon(side.location)
         : icon(FluentIcons.folder_20_filled, s.folder);
   }
 
@@ -103,6 +142,10 @@ class _ExplorerTabChipState extends State<ExplorerTabChip> {
         widget.closable &&
         (current || ((widget.hovered || _focused) && widget.width >= 120));
 
+    final style = TextStyle(
+      fontSize: 12,
+      color: current || widget.hovered ? s.c.text : s.c.textMuted,
+    );
     final body = Listener(
       // On press, as people expect of tabs, rather than on release.
       onPointerDown: (e) {
@@ -151,18 +194,15 @@ class _ExplorerTabChipState extends State<ExplorerTabChip> {
                   ),
                   const SizedBox(width: Space.x2),
                   Expanded(
-                    child: Text(
-                      tab.label,
-                      maxLines: 1,
-                      softWrap: false,
-                      overflow: TextOverflow.fade,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: current || widget.hovered
-                            ? s.c.text
-                            : s.c.textMuted,
-                      ),
-                    ),
+                    child: _isRemote(tab)
+                        ? ExplorerPlaceLabel(tab.label, style: style)
+                        : Text(
+                            tab.label,
+                            maxLines: 1,
+                            softWrap: false,
+                            overflow: TextOverflow.fade,
+                            style: style,
+                          ),
                   ),
                   if (tab.split)
                     Padding(
@@ -248,7 +288,7 @@ class _ExplorerTabChipState extends State<ExplorerTabChip> {
                       child: Center(
                         child: ExplorerChromeButton(
                           icon: FluentIcons.dismiss_12_regular,
-                          tooltip: 'Close tab (Ctrl+W)',
+                          tooltip: explorerTip('Close tab', 'closeTab'),
                           width: close,
                           height: close,
                           iconSize: 12,

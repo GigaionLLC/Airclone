@@ -7,246 +7,246 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../rclone/models/job.dart';
 import '../../state/jobs_controller.dart';
-import '../layout_kit/back.dart';
-import '../layout_kit/text_size.dart';
 import '../layout_kit/transfers.dart';
+import '../layout_kit/transfers_open.dart';
 import '../theme/tokens.dart';
+import 'explorer_command_bar_button.dart';
 import 'explorer_form.dart';
 import 'explorer_style.dart';
 import 'explorer_transfers_parts.dart';
 
 export '../layout_kit/transfers.dart';
 
-/// "2 transfers, 45%" with a thin bar. Opens [_TransferPanel] above it.
+/// "Transfers" in the command bar, with a ring that fills and how many there are.
+/// [_TransferPanel] opens below it: when it is pressed, and by itself when a
+/// transfer starts.
 ///
-/// It never leaves the bar: with nothing to tell it is a plain icon, so the
-/// finished transfers stay one click away.
-class ExplorerTransferChip extends ConsumerStatefulWidget {
-  const ExplorerTransferChip({
+/// It never leaves the bar and always has its name where there is room for one,
+/// so the transfers are in the same place all the time.
+class ExplorerTransfersButton extends ConsumerStatefulWidget {
+  const ExplorerTransfersButton({
     super.key,
-    required this.summary,
-    required this.barWidth,
-    this.short = false,
+    required this.width,
+    required this.height,
+    required this.text,
+    this.named = true,
     this.onShowAll,
   });
 
-  final TransferSummary summary;
+  static const label = 'Transfers';
 
-  /// Shows [TransferSummary.short].
-  final bool short;
+  /// The room to keep free beside it, for how far they are.
+  static double noteWidth(BuildContext context, TextStyle text) =>
+      widthOf(context, '00%', text) + Space.x2;
 
-  /// Width of the whole status bar, which the panel stays within.
-  final double barWidth;
+  static double widthOf(BuildContext context, String text, TextStyle style) {
+    final p = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final width = p.width.ceilToDouble() + 1;
+    p.dispose();
+    return width;
+  }
+
+  /// Of the button without a note. It gets wider for one where there is room.
+  final double width;
+  final double height;
+  final TextStyle text;
+
+  /// Shows [label], and not only the icon.
+  final bool named;
 
   /// Opens the full transfers list and the recent activity.
   final VoidCallback? onShowAll;
 
-  static const _line = 48.0;
-
-  /// Its width apart from the text.
-  static double frameOf(TransferSummary s) =>
-      Space.x2 * 2 +
-      (_iconOf(s.mood) == null ? 0 : 16) +
-      (s.text.isEmpty || _iconOf(s.mood) == null ? 0 : Space.x1) +
-      (s.progress == null ? 0 : _line + Space.x2);
-
-  static IconData? _iconOf(TransferMood mood) => switch (mood) {
-    TransferMood.quiet => FluentIcons.arrow_swap_20_regular,
-    TransferMood.busy => null,
-    TransferMood.paused => FluentIcons.pause_20_regular,
-    TransferMood.done => FluentIcons.checkmark_circle_20_regular,
-    TransferMood.canceled => FluentIcons.dismiss_circle_20_regular,
-    TransferMood.failed => FluentIcons.warning_20_filled,
-  };
-
   @override
-  ConsumerState<ExplorerTransferChip> createState() =>
-      _ExplorerTransferChipState();
+  ConsumerState<ExplorerTransfersButton> createState() =>
+      _ExplorerTransfersButtonState();
 }
 
-class _ExplorerTransferChipState extends ConsumerState<ExplorerTransferChip> {
-  final _portal = OverlayPortalController();
-  final _chipFocus = FocusNode(debugLabel: 'Transfers');
+class _ExplorerTransfersButtonState
+    extends ConsumerState<ExplorerTransfersButton>
+    with KitTransfersAnchor {
+  final _button = FocusNode(debugLabel: 'Transfers');
   final _panelFocus = FocusScopeNode(debugLabel: 'Transfers panel');
 
   @override
   void dispose() {
-    KitFloats.instance.remove(_close);
-    _chipFocus.dispose();
+    _button.dispose();
     _panelFocus.dispose();
     super.dispose();
   }
 
-  void _toggle() {
-    if (_portal.isShowing) return _close();
-    setState(_portal.show);
-    KitFloats.instance.add(_close);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _portal.isShowing) _panelFocus.requestFocus();
-    });
-  }
+  @override
+  void transfersAsked() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted && transfersPortal.isShowing) _panelFocus.requestFocus();
+  });
 
-  void _close({bool refocus = false}) {
-    if (!_portal.isShowing) return;
-    setState(_portal.hide);
-    KitFloats.instance.remove(_close);
-    // On closing, not on opening: what finishes while the panel is open was
-    // seen as well.
-    ref.read(seenTransfersProvider.notifier).markAll();
-    if (refocus) _chipFocus.requestFocus();
-  }
+  void _toggle() => transfersPortal.isShowing
+      ? closeTransfers()
+      : ref.read(transfersListProvider.notifier).open();
 
   @override
   Widget build(BuildContext context) {
+    followTransfersList();
     final s = ExplorerStyle.of(context);
-    final sum = widget.summary;
-    final icon = ExplorerTransferChip._iconOf(sum.mood);
-    final color = switch (sum.mood) {
-      TransferMood.quiet || TransferMood.canceled => s.c.textMuted,
-      TransferMood.busy => s.c.primary,
-      TransferMood.paused => s.c.warning,
-      TransferMood.done => s.c.success,
-      TransferMood.failed => s.c.error,
+    final sum = ref.watch(transferSummaryProvider);
+    final (icon, color) = switch (sum.mood) {
+      TransferMood.failed => (FluentIcons.warning_20_filled, s.c.error),
+      TransferMood.paused => (FluentIcons.pause_20_regular, s.c.warning),
+      TransferMood.done => (
+        FluentIcons.checkmark_circle_20_regular,
+        s.c.success,
+      ),
+      TransferMood.busy => (
+        FluentIcons.arrow_bidirectional_up_down_20_regular,
+        s.c.primary,
+      ),
+      _ => (FluentIcons.arrow_bidirectional_up_down_20_regular, s.c.text),
     };
-    final open = _portal.isShowing;
-    final text = widget.short ? sum.short : sum.text;
-    return TapRegion(
-      groupId: this,
-      child: OverlayPortal.overlayChildLayoutBuilder(
-        controller: _portal,
-        overlayChildBuilder: _panel,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _Announcer(summary: sum),
-            Tooltip(
-              message: open ? 'Hide transfers' : 'Show transfers',
-              excludeFromSemantics: true,
-              child: MergeSemantics(
-                child: Semantics(
+    final open = transfersPortal.isShowing;
+    final style = widget.text.copyWith(
+      color: sum.mood == TransferMood.failed ? s.c.error : s.c.textMuted,
+    );
+    return LayoutBuilder(
+      builder: (context, box) {
+        // The first of them that fits.
+        var note = '';
+        var noteWidth = 0.0;
+        if (widget.named) {
+          for (final text in {sum.note, sum.short}) {
+            if (sum.note.isEmpty) break;
+            final width =
+                ExplorerTransfersButton.widthOf(context, text, style) +
+                Space.x2;
+            if (widget.width + width > box.maxWidth) continue;
+            (note, noteWidth) = (text, width);
+            break;
+          }
+        }
+        return TapRegion(
+          groupId: this,
+          child: OverlayPortal.overlayChildLayoutBuilder(
+            controller: transfersPortal,
+            overlayChildBuilder: _panel,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _Announcer(summary: sum),
+                Semantics(
                   expanded: open,
-                  label: 'Transfers',
-                  child: SizedBox(
-                    height: scaledHeight(
-                      context,
-                      ExplorerSizing.of(context).statusButton,
+                  child: ExplorerCommandButton(
+                    width: widget.width + noteWidth,
+                    height: widget.height,
+                    text: widget.text,
+                    focusNode: _button,
+                    icon: _Ring(
+                      icon: icon,
+                      color: color,
+                      progress: sum.progress,
+                      track: s.c.borderStrong,
                     ),
-                    child: TextButton(
-                      focusNode: _chipFocus,
-                      onPressed: _toggle,
-                      style: statusButtonStyle(
-                        context,
-                        s,
-                        on: open,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: Space.x2,
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (icon != null) Icon(icon, size: 16, color: color),
-                          if (text.isNotEmpty) ...[
-                            if (icon != null) const SizedBox(width: Space.x1),
-                            Text(
-                              text,
-                              maxLines: 1,
-                              softWrap: false,
-                              style: sum.mood == TransferMood.failed
-                                  ? TextStyle(color: s.c.error)
-                                  : null,
-                            ),
-                          ],
-                          if (sum.progress case final v?) ...[
-                            const SizedBox(width: Space.x2),
-                            SizedBox(
-                              width: ExplorerTransferChip._line,
-                              child: TransferLine(value: v, color: color),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
+                    name: sum.text.isEmpty
+                        ? ExplorerTransfersButton.label
+                        : '${ExplorerTransfersButton.label}: ${sum.text}',
+                    detail: open ? 'Hide transfers' : 'Show transfers',
+                    label: widget.named ? ExplorerTransfersButton.label : null,
+                    note: note.isEmpty
+                        ? null
+                        : Text(note, maxLines: 1, style: style),
+                    on: open,
+                    press: _toggle,
                   ),
                 ),
-              ),
+              ],
             ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 
   Widget _panel(BuildContext context, OverlayChildLayoutInfo at) {
     final s = ExplorerStyle.of(context);
-    // The chip can sit left of the middle of a narrow window, so the panel
-    // lines up with it only as far as it stays on screen.
-    final width = (widget.barWidth - Space.x4).clamp(0.0, 380.0);
-    final corner = MatrixUtils.transformPoint(
+    final button = MatrixUtils.transformRect(
       at.childPaintTransform,
-      Offset(at.childSize.width, 0),
+      Offset.zero & at.childSize,
     );
-    final right = at.overlaySize.width - max(corner.dx, width + Space.x2);
+    final width = (at.overlaySize.width - Space.x4).clamp(0.0, 380.0);
+    final left = (button.right - width).clamp(
+      Space.x2,
+      max(Space.x2, at.overlaySize.width - width - Space.x2),
+    );
+    final top = button.bottom + Space.x1;
     // Placed, not a follower of a layer: the tooltips in here have to work out
     // where they are, and Flutter cannot do that through a follower.
-    return Align(
-      alignment: Alignment.bottomRight,
-      child: Padding(
-        padding: EdgeInsets.only(
-          right: max(0.0, right),
-          bottom: max(0.0, at.overlaySize.height - corner.dy + Space.x2),
-        ),
-        child: TapRegion(
-          groupId: this,
-          onTapOutside: (_) => _close(),
-          // The panel floats, but the shell is still its parent for keys.
-          // Nothing pressed in here may reach it, or Delete would act on the
-          // files behind the panel.
-          child: Focus(
-            canRequestFocus: false,
-            skipTraversal: true,
-            onKeyEvent: (_, _) => KeyEventResult.skipRemainingHandlers,
-            child: Shortcuts(
-              shortcuts: WidgetsApp.defaultShortcuts,
-              child: CallbackShortcuts(
-                bindings: {
-                  const SingleActivator(LogicalKeyboardKey.escape): () =>
-                      _close(refocus: true),
-                },
-                child: FocusScope(
-                  node: _panelFocus,
-                  child: Container(
-                    width: width,
-                    constraints: BoxConstraints(
-                      maxHeight: (MediaQuery.sizeOf(context).height - 200)
-                          .clamp(140.0, 440.0),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    decoration: BoxDecoration(
-                      color: s.flyout,
-                      borderRadius: BorderRadius.circular(Radii.md),
-                      border: Border.all(color: s.c.borderStrong),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x38000000),
-                          blurRadius: 24,
-                          offset: Offset(0, 8),
+    return Stack(
+      children: [
+        Positioned(
+          left: left.toDouble(),
+          top: top,
+          width: width,
+          child: TapRegion(
+            groupId: this,
+            onTapOutside: (_) => closeTransfers(),
+            child: KitTransfersLeave(
+              onUse: () {
+                if (!_panelFocus.hasFocus) _panelFocus.requestFocus();
+              },
+              // The panel floats, but the shell is still its parent for keys.
+              // Nothing pressed in here may reach it, or Delete would act on the
+              // files behind the panel.
+              child: Focus(
+                canRequestFocus: false,
+                skipTraversal: true,
+                onKeyEvent: (_, _) => KeyEventResult.skipRemainingHandlers,
+                child: Shortcuts(
+                  shortcuts: WidgetsApp.defaultShortcuts,
+                  child: CallbackShortcuts(
+                    bindings: {
+                      const SingleActivator(LogicalKeyboardKey.escape): () {
+                        closeTransfers();
+                        _button.requestFocus();
+                      },
+                    },
+                    child: FocusScope(
+                      node: _panelFocus,
+                      child: Container(
+                        constraints: BoxConstraints(
+                          maxHeight: (at.overlaySize.height - top - Space.x5)
+                              .clamp(140.0, 440.0),
                         ),
-                      ],
-                    ),
-                    child: Material(
-                      type: MaterialType.transparency,
-                      child: Semantics(
-                        scopesRoute: true,
-                        explicitChildNodes: true,
-                        label: 'Transfers',
-                        child: _TransferPanel(
-                          onShowAll: widget.onShowAll == null
-                              ? null
-                              : () {
-                                  _close();
-                                  widget.onShowAll!();
-                                },
+                        clipBehavior: Clip.antiAlias,
+                        decoration: BoxDecoration(
+                          color: s.flyout,
+                          borderRadius: BorderRadius.circular(Radii.md),
+                          border: Border.all(color: s.c.borderStrong),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x38000000),
+                              blurRadius: 24,
+                              offset: Offset(0, 8),
+                            ),
+                          ],
+                        ),
+                        child: Material(
+                          type: MaterialType.transparency,
+                          child: Semantics(
+                            scopesRoute: true,
+                            explicitChildNodes: true,
+                            label: 'Transfers',
+                            child: _TransferPanel(
+                              onShowAll: widget.onShowAll == null
+                                  ? null
+                                  : () {
+                                      closeTransfers();
+                                      widget.onShowAll!();
+                                    },
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -256,9 +256,44 @@ class _ExplorerTransferChipState extends ConsumerState<ExplorerTransferChip> {
             ),
           ),
         ),
-      ),
+      ],
     );
   }
+}
+
+/// The icon, inside a ring that fills while there is [progress].
+class _Ring extends StatelessWidget {
+  const _Ring({
+    required this.icon,
+    required this.color,
+    required this.progress,
+    required this.track,
+  });
+  final IconData icon;
+  final Color color;
+  final double? progress;
+  final Color track;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: 18,
+    child: progress == null
+        ? Icon(icon, size: 18, color: color)
+        : Stack(
+            alignment: Alignment.center,
+            children: [
+              Icon(icon, size: 11, color: color),
+              Positioned.fill(
+                child: CircularProgressIndicator(
+                  value: progress,
+                  strokeWidth: 2,
+                  color: color,
+                  backgroundColor: track,
+                ),
+              ),
+            ],
+          ),
+  );
 }
 
 /// The transfers, newest first, one row per user action.
@@ -393,6 +428,13 @@ class _TransferPanelState extends ConsumerState<_TransferPanel> {
               },
             ),
           ),
+        line,
+        KitOpenTransfersSwitch(
+          style: TextStyle(fontSize: 12, color: s.c.text),
+          accent: s.c.primary,
+          height: ExplorerSizing.of(context).touch ? 48 : 34,
+          padding: const EdgeInsets.symmetric(horizontal: Space.x3),
+        ),
         if (widget.onShowAll != null) ...[
           line,
           Padding(

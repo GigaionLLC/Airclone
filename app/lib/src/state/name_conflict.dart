@@ -56,6 +56,7 @@ List<String> collidingNames(
 /// - [ConflictChoice.overwrite]: every name kept as-is (rclone replaces). Only
 ///   what is in the folder is replaced: of two incoming files that would land
 ///   on each other, the second gets a name of its own.
+///   So does one of [unlike]: a file and a folder cannot replace each other.
 /// - [ConflictChoice.keepBoth]: a colliding name gets one that nothing has,
 ///   neither in the folder nor among [names].
 /// [ConflictChoice.cancel] is handled by the caller and yields an empty plan.
@@ -64,6 +65,7 @@ List<PastePlan> planPaste(
   Set<String> destNames,
   ConflictChoice choice, {
   bool ignoreCase = false,
+  Set<String> unlike = const {},
 }) {
   if (choice == ConflictChoice.cancel) return const [];
   final key = ignoreCase ? _folded : _exact;
@@ -77,7 +79,7 @@ List<PastePlan> planPaste(
     var dst = name;
     if (inFolder || twice) {
       if (choice == ConflictChoice.skip) continue;
-      if (twice || choice == ConflictChoice.keepBoth) {
+      if (twice || choice == ConflictChoice.keepBoth || unlike.contains(name)) {
         dst = _free(name, used);
         used.add(_folded(dst));
       }
@@ -126,7 +128,7 @@ List<String> placeOf(String fs, [String path = '']) {
     full = full.replaceAll(r'\', '/');
     full = full[0].toUpperCase() + full.substring(1);
   }
-  final colon = _remoteEnd(full);
+  final colon = remoteEnd(full);
   var root = full.substring(0, colon);
   // `sftp:/x` starts at the top of the server, `sftp:x` in the home folder.
   if (full.startsWith('/', colon) && !_windowsPath.hasMatch(full)) root += '/';
@@ -141,7 +143,7 @@ List<String> placeOf(String fs, [String path = '']) {
 /// `b.zip` for `gd:a/b.zip`. The name is empty for the top of a remote.
 ({String folder, String name}) splitPlace(String full) {
   if (_windowsPath.hasMatch(full)) full = full.replaceAll(r'\', '/');
-  final start = _remoteEnd(full);
+  final start = remoteEnd(full);
   while (full.endsWith('/') && full.length > start + 1) {
     full = full.substring(0, full.length - 1);
   }
@@ -152,7 +154,7 @@ List<String> placeOf(String fs, [String path = '']) {
 
 /// The end of the `remote:` in front of a path, 0 when there is none. A remote
 /// written out with its options can hold a colon between quotes.
-int _remoteEnd(String full) {
+int remoteEnd(String full) {
   if (full.startsWith('/')) return 0;
   String? quote;
   for (var i = 1; i < full.length; i++) {

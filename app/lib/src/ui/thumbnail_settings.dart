@@ -170,11 +170,15 @@ class _StoredRowState extends ConsumerState<_StoredRow> {
 
   Future<void> _clear() async {
     setState(() => _clearing = true);
+    // Taken now: Settings may be closed before the files are deleted.
+    final disk = ref.read(thumbDiskProvider);
+    final files = ref.read(thumbnailServiceProvider);
+    final folders = ref.read(folderPreviewServiceProvider);
     await clearThumbCache();
-    ref.read(thumbDiskProvider).forget();
+    disk.forget();
     // The ones in RAM too, or the thumbnails just deleted keep showing.
-    ref.read(thumbnailServiceProvider).clearMemoryCache();
-    ref.read(folderPreviewServiceProvider).clearMemoryCache();
+    files.clearMemoryCache();
+    folders.clearMemoryCache();
     if (!mounted) return;
     setState(() => _clearing = false);
     await _measure();

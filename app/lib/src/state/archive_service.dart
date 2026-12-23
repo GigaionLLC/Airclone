@@ -12,8 +12,10 @@ import 'cache_crypto.dart';
 import 'engine_controller.dart';
 import 'file_ops.dart';
 import 'jobs_controller.dart';
+import 'leftovers.dart';
 import 'name_conflict.dart';
 import '../rclone/models/remote.dart';
+import 'same_place.dart';
 import 'set_aside.dart';
 import 'settings_controller.dart';
 import 'build_flavor.dart';
@@ -173,9 +175,26 @@ class ArchiveService {
     }
     SetAside? old;
     _Unpacking? unpacking;
+    final tag = SetAside.tagFor(job.id);
     if (extracts && replaces) {
-      unpacking = await _unpackingIn(cmd.destLabel, job.id);
+      unpacking = await _unpackingIn(cmd.destLabel, tag);
+      if (unpacking case final u?) {
+        await _notes.begin(
+          tag,
+          kind: LeftoverKind.extract,
+          fs: u.into.fs,
+          path: '',
+          old: u.aside,
+          unpacked: u.name,
+        );
+      }
     }
+    // What was written down is struck out when nothing of it is there any more.
+    Future<void> tidied() => _tidied(tag, [
+      if (old case final o?) (fs: o.fs, path: o.aside),
+      if (unpacking case final u?)
+        for (final name in [u.name, ?u.aside]) (fs: u.into.fs, path: name),
+    ]);
     if (!replaces) {
       final why = await _inTheWay(cmd.destLabel, isFolder: extracts);
       if (why != null) {
@@ -184,7 +203,7 @@ class ArchiveService {
       }
     } else if (!extracts) {
       try {
-        old = await _setAside(cmd.destLabel, job.id);
+        old = await _setAside(cmd.destLabel, tag);
       } catch (e) {
         jobs.markDone(
           job.id,
@@ -196,6 +215,7 @@ class ArchiveService {
     }
     if (stopped) {
       await old?.putBack();
+      await tidied();
       return job.id;
     }
     // --stats-one-line gives a periodic single line we scrape a percentage from.
@@ -221,6 +241,7 @@ class ArchiveService {
       );
     } catch (e) {
       final left = await old?.putBack();
+      await tidied();
       jobs.markDone(job.id, JobStatus.failed, error: ['$e', ?left].join(' '));
       return job.id;
     }
@@ -237,6 +258,7 @@ class ArchiveService {
       if (unpacking case final u?) {
         await proc.exitCode;
         final why = 'Stopped. ${await _discard(u)}';
+        await tidied();
         jobs.markDone(job.id, JobStatus.canceled, error: why);
         return;
       }
@@ -244,6 +266,7 @@ class ArchiveService {
       if (kept != null) {
         await proc.exitCode;
         left = await kept.putBack(discard: true);
+        await tidied();
       }
       jobs.markDone(
         job.id,
@@ -303,7 +326,7 @@ class ArchiveService {
       String? error;
       if (code == 0) {
         final u = unpacking;
-        if (u != null && !await _putInPlace(u, job.id)) return;
+        if (u != null && !await _putInPlace(u, job.id)) return await tidied();
         error = await old?.drop() ?? await _lost(names, cmd.destLabel);
       } else {
         // Stop is of no use any more, and would say something else.
@@ -317,6 +340,7 @@ class ArchiveService {
           ?await old?.putBack(discard: true),
         ].join(' ');
       }
+      await tidied();
       jobs.markDone(
         job.id,
         error == null ? JobStatus.success : JobStatus.failed,
@@ -324,6 +348,21 @@ class ArchiveService {
       );
     }());
     return job.id;
+  }
+
+  LeftoverStore get _notes => _ref.read(leftoverStoreProvider);
+
+  Future<void> _tidied(String tag, List<Place> places) async {
+    final client = _ref.read(engineControllerProvider).client;
+    if (client == null || places.isEmpty) return;
+    try {
+      for (final p in places) {
+        if (await RcApi(client).operations.stat(p.fs, p.path) != null) return;
+      }
+      await _notes.end(tag);
+    } catch (_) {
+      // Looked at again at the next start.
+    }
   }
 
   /// What to say when extracting right into place was cut short.
@@ -337,7 +376,7 @@ class ArchiveService {
 
   /// Where to extract to before anything in [dest] is replaced, or null when
   /// that would send everything twice.
-  Future<_Unpacking?> _unpackingIn(String dest, int jobId) async {
+  Future<_Unpacking?> _unpackingIn(String dest, String tag) async {
     final client = _ref.read(engineControllerProvider).client;
     if (client == null) return null;
     try {
@@ -346,10 +385,9 @@ class ArchiveService {
       if (features is! Map) return null;
       final moves = features['Move'] == true;
       if (!moves && features['Copy'] != true) return null;
-      final tag = SetAside.tagFor(jobId);
       return _Unpacking(
         Remote(name: dest, type: '', fs: dest),
-        'airclone-extract-$tag',
+        '$unpackMark$tag',
         moves ? SetAside.folderFor('', tag) : null,
       );
     } catch (_) {
@@ -437,14 +475,21 @@ class ArchiveService {
 
   /// Keeps the old archive at [dest] until the new one is complete, where the
   /// engine would write into it.
-  Future<SetAside?> _setAside(String dest, int jobId) async {
+  Future<SetAside?> _setAside(String dest, String tag) async {
     final client = _ref.read(engineControllerProvider).client;
     if (client == null) {
       throw RcloneException('operations/movefile', 'Engine not ready');
     }
     final (:folder, :name) = splitPlace(dest);
     if (!await SetAside.neededOn(client, folder)) return null;
-    final old = SetAside(client, folder, name, SetAside.tagFor(jobId));
+    final old = SetAside(client, folder, name, tag);
+    await _notes.begin(
+      tag,
+      kind: LeftoverKind.archive,
+      fs: folder,
+      path: name,
+      old: old.aside,
+    );
     await old.take();
     return old;
   }

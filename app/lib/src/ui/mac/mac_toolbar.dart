@@ -1,12 +1,22 @@
+import 'dart:async';
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
 import '../commands/app_commands.dart';
+import '../layout_kit/menu.dart';
+import '../layout_kit/text_size.dart';
+import '../layout_kit/transfers.dart';
 import '../title_bar_row.dart';
 import 'mac_button.dart';
 import 'mac_icons.dart';
+import 'mac_item.dart' show MacName, macTextWidth;
+import 'mac_menu.dart';
 import 'mac_menus.dart';
+import 'mac_region.dart';
 import 'mac_search_field.dart';
 import 'mac_style.dart';
 import 'mac_transfers.dart';
@@ -15,27 +25,96 @@ import 'mac_transfers.dart';
 /// name of the remote at its top, and [macHome] on the start page.
 String macTitle(BrowserState s) => s.activeIsConsole
     ? 'Console'
-    : s.remote == null
+    : macFolderName(s.remote, s.remote == null ? '' : s.openFolder);
+
+String macFolderName(Remote? remote, String path) => remote == null
     ? macHome
-    : s.openFolder.isEmpty
-    ? s.remote!.name
-    : s.openFolder.split('/').last;
+    : path.isEmpty
+    ? remote.name
+    : path.split('/').last;
 
 /// What the start page is called here, whatever the computer is.
 const macHome = 'Computer';
 
+/// What leaves the toolbar for the (...) menu when there is no room, in this
+/// order. The transfers stay longest: people look for them where they were.
+/// Back, the title and the search never leave.
+enum MacToolbarPart { share, views, transfers }
+
+/// What fits in [room], the search included: [round] is the width of its button,
+/// which is all of it that shows when it has no room either. [before] is what
+/// stands before Back.
+({Set<MacToolbarPart> parts, double search}) macToolbarFit(
+  double room, {
+  required double title,
+  required double round,
+  required bool searching,
+  double before = 0,
+}) {
+  const gap = MacSizes.toolbarGap;
+  final widths = {
+    MacToolbarPart.transfers: round + 2 + gap,
+    MacToolbarPart.share: MacSizes.selectedViewWidth,
+    MacToolbarPart.views: MacSizes.viewsWidth + gap,
+  };
+  const more = MacSizes.selectedViewWidth + 2;
+  final fixed =
+      before +
+      gap +
+      MacSizes.backForwardWidth +
+      MacSizes.titleGap +
+      title +
+      gap +
+      more +
+      gap +
+      gap;
+  final least = searching ? 180.0 : round;
+  final parts = {...MacToolbarPart.values};
+  double left() => room - fixed - parts.fold(0.0, (w, p) => w + widths[p]!);
+  for (final p in MacToolbarPart.values) {
+    if (left() >= least) break;
+    parts.remove(p);
+  }
+  // Beyond a comfortable width it shares with the empty part, which moves the
+  // window.
+  final spare = left();
+  final free = spare <= 200 ? spare : 200 + (spare - 200) / 2;
+  return (
+    parts: parts,
+    search: searching || free >= 130
+        ? free.clamp(min(round, 110), MacSizes.searchWidth).toDouble()
+        : round,
+  );
+}
+
 /// The row on top, which on Windows is the title bar.
-///
-/// Stand-in: what does not fit is left out, and stays in the (...) menu.
 class MacToolbar extends ConsumerWidget {
-  const MacToolbar({super.key});
+  const MacToolbar({super.key, this.besidesSidebar = true});
+
+  /// The side bar stands beside it. Without that it has a button for it.
+  final bool besidesSidebar;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = MacStyle.of(context);
     final pane = ref.watch(activePaneProvider);
     final title = ref.watch(paneProvider(pane).select(macTitle));
+    final searches = ref.watch(paneProvider(pane).select(macSearching));
+    final focus = ref.watch(paneFilterFocusProvider(pane));
+    final besides = besidesSidebar && ref.watch(macSideMovesWindowProvider);
     const gap = SizedBox(width: MacSizes.toolbarGap);
+    final round = s.size.capsule;
+    // Some of it always stays empty, to move the window by.
+    // The name of a remote gets more room than that of a folder.
+    final remote = ref.watch(
+      paneProvider(pane).select((p) => p.openFolder.isEmpty),
+    );
+    final titleWidth = (macTextWidth(context, title, s.titleText) + 32).clamp(
+      72.0,
+      (remote ? 400 : 220) * textScaleOf(context),
+    );
+    void history(BuildContext context, Rect button) =>
+        _showHistory(context, ref, pane, button);
     return TitleBarRow(
       builder: (context, bar) => Container(
         height: s.size.toolbar,
@@ -44,84 +123,266 @@ class MacToolbar extends ConsumerWidget {
           border: Border(bottom: BorderSide(color: s.line)),
         ),
         child: LayoutBuilder(
-          builder: (context, box) {
-            final room = box.maxWidth - bar.buttons;
-            return Row(
-              children: [
-                gap,
-                MacCapsule(
-                  width: MacSizes.backForwardWidth,
-                  children: [
-                    MacCommandButton(AppCommands.back),
-                    MacCommandButton(AppCommands.forward),
-                  ],
+          builder: (context, box) => ListenableBuilder(
+            listenable: focus,
+            builder: (context, _) {
+              final fit = macToolbarFit(
+                box.maxWidth - bar.buttons,
+                title: titleWidth,
+                round: round,
+                searching: focus.hasFocus || searches,
+                before: besidesSidebar
+                    ? 0
+                    : MacSizes.toolbarGap + MacSizes.selectedViewWidth,
+              );
+              final name = Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Semantics(
+                  header: true,
+                  child: MacName(title, style: s.titleText),
                 ),
-                const SizedBox(width: MacSizes.titleGap),
-                Expanded(
-                  child: bar.drag(
-                    child: Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: s.titleText,
-                      ),
+              );
+              return Row(
+                children: [
+                  if (!besidesSidebar) ...[
+                    gap,
+                    MacCommandButton(
+                      AppCommands.navPane,
+                      name: (s) => macCommandLabel(AppCommands.navPane, s),
+                      marks: false,
                     ),
-                  ),
-                ),
-                if (room >= 620) ...[
+                  ],
                   gap,
                   MacCapsule(
-                    width: MacSizes.viewsWidth,
+                    width: MacSizes.backForwardWidth,
                     children: [
-                      MacCommandButton(AppCommands.viewIcons),
-                      MacCommandButton(AppCommands.viewFolders),
-                      MacCommandButton(AppCommands.viewColumns),
-                      MacCommandButton(AppCommands.viewOneLarge),
+                      MacCommandButton(
+                        AppCommands.back,
+                        glyph: Glyph.chevronLeft,
+                        onMenu: history,
+                      ),
+                      MacCommandButton(
+                        AppCommands.forward,
+                        glyph: Glyph.chevronRight,
+                        onMenu: history,
+                      ),
                     ],
                   ),
-                ],
-                gap,
-                MacCapsule(
-                  children: [
-                    if (room >= 700) MacCommandButton(AppCommands.share),
-                    const _More(),
+                  const SizedBox(width: MacSizes.titleGap),
+                  Expanded(
+                    child: besides
+                        ? MouseRegion(
+                            onEnter: (_) =>
+                                ref
+                                        .read(
+                                          macSideMovesWindowProvider.notifier,
+                                        )
+                                        .state =
+                                    false,
+                            child: SizedBox.expand(child: name),
+                          )
+                        : bar.drag(child: name),
+                  ),
+                  _Stop(key: ValueKey('stop-$pane'), pane: pane),
+                  if (fit.parts.contains(MacToolbarPart.views)) ...[
+                    gap,
+                    MacCapsule(
+                      width: MacSizes.viewsWidth,
+                      children: [
+                        MacCommandButton(AppCommands.viewIcons),
+                        MacCommandButton(AppCommands.viewFolders),
+                        MacCommandButton(AppCommands.viewColumns),
+                        MacCommandButton(AppCommands.viewOneLarge),
+                      ],
+                    ),
                   ],
-                ),
-                gap,
-                const MacTransfersButton(),
-                gap,
-                SizedBox(
-                  width: (room * .3).clamp(110, MacSizes.searchWidth),
-                  child: MacSearchField(key: ValueKey(pane), pane: pane),
-                ),
-                gap,
-                SizedBox(width: bar.buttons),
-              ],
-            );
-          },
+                  gap,
+                  MacCapsule(
+                    children: [
+                      if (fit.parts.contains(MacToolbarPart.share))
+                        MacCommandButton(AppCommands.share),
+                      MacMoreButton(
+                        key: macMoreKey,
+                        gone: {
+                          for (final p in MacToolbarPart.values)
+                            if (!fit.parts.contains(p)) p,
+                        },
+                      ),
+                    ],
+                  ),
+                  if (fit.parts.contains(MacToolbarPart.transfers)) gap,
+                  // Also without room: its list then opens from the (...) menu.
+                  MacTransfersButton(
+                    key: const ValueKey('transfers'),
+                    shown: fit.parts.contains(MacToolbarPart.transfers),
+                  ),
+                  gap,
+                  SizedBox(
+                    width: fit.search,
+                    child: MacSearchField(
+                      key: ValueKey(pane),
+                      pane: pane,
+                      round: fit.search <= round,
+                    ),
+                  ),
+                  gap,
+                  SizedBox(width: bar.buttons),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
   }
 }
 
-class _More extends ConsumerWidget {
-  const _More();
+/// Where the tab in front has been, the newest on top and the one on screen
+/// marked. The nearest dozen each way.
+void _showHistory(BuildContext context, WidgetRef ref, int pane, Rect button) {
+  final ctrl = ref.read(paneProvider(pane).notifier);
+  final tab = ctrl.currentTab;
+  final places = ctrl.places;
+  final now = ctrl.placeIndex;
+  showMacMenuRows(context, [
+    for (var i = min(places.length - 1, now + 12); i >= max(0, now - 12); i--)
+      KitMenuItem(
+        label: macFolderName(places[i].remote, places[i].path),
+        art: MacIcon(
+          places[i].remote == null
+              ? Glyph.computer
+              : macFolderGlyph(places[i].remote!, places[i].path),
+        ),
+        mark: CommandMark.radio,
+        on: i == now,
+        onSelected: () {
+          // Keys work while a menu is open, so the step may have moved.
+          if (!identical(ctrl.currentTab, tab)) return;
+          final visit = places[i].visit;
+          unawaited(
+            ctrl.goToPlace(ctrl.places.indexWhere((p) => p.visit == visit)),
+          );
+        },
+      ),
+  ], below: button);
+}
+
+/// Stops the listing or the search, once it has taken a moment. It takes its
+/// room from the empty part, so nothing else moves.
+class _Stop extends ConsumerStatefulWidget {
+  const _Stop({super.key, required this.pane});
+  final int pane;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => MacToolbarButton(
-    glyph: Glyph.more,
-    label: 'More',
-    onPressed: () {
-      final box = context.findRenderObject()! as RenderBox;
-      showMacMenu(
-        context,
-        MacMenu.more,
-        CommandScope(context, ref),
-        below: box.localToGlobal(Offset.zero) & box.size,
-      );
+  ConsumerState<_Stop> createState() => _StopState();
+}
+
+class _StopState extends ConsumerState<_Stop> {
+  Timer? _wait;
+  bool _shown = false;
+
+  @override
+  void dispose() {
+    _wait?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = paneProvider(widget.pane);
+    final (busy, scanning, title) = ref.watch(
+      provider.select(
+        (s) => (
+          s.isListing || s.search.status == SearchScanStatus.scanning,
+          s.search.status == SearchScanStatus.scanning,
+          macTitle(s),
+        ),
+      ),
+    );
+    if (!busy) {
+      _wait?.cancel();
+      _wait = null;
+      _shown = false;
+      return const SizedBox.shrink();
+    }
+    _wait ??= Timer(const Duration(milliseconds: 500), () {
+      if (mounted) setState(() => _shown = true);
+    });
+    if (!_shown) return const SizedBox.shrink();
+    return MacToolbarButton(
+      glyph: Glyph.close,
+      label: 'Stop',
+      tooltip: scanning ? 'Stop searching $title' : 'Stop loading $title',
+      onPressed: () {
+        final ctrl = ref.read(provider.notifier);
+        ctrl.cancelSearch();
+        ctrl.stop();
+      },
+    );
+  }
+}
+
+/// For the key that opens the menu of the (...) button.
+final macMoreKey = GlobalKey<MacMoreButtonState>(debugLabel: 'more button');
+
+/// Everything else, below what had to leave the toolbar.
+class MacMoreButton extends ConsumerStatefulWidget {
+  const MacMoreButton({super.key, required this.gone});
+  final Set<MacToolbarPart> gone;
+
+  @override
+  ConsumerState<MacMoreButton> createState() => MacMoreButtonState();
+}
+
+class MacMoreButtonState extends ConsumerState<MacMoreButton> {
+  static final _views = [
+    AppCommands.viewIcons,
+    AppCommands.viewFolders,
+    AppCommands.viewColumns,
+    AppCommands.viewOneLarge,
+  ];
+
+  /// The list under the button that is not there.
+  static final _transfers = AppCommand(
+    id: 'mac.transfers',
+    label: (s) {
+      final now = s.ref.read(transferSummaryProvider).text;
+      return now.isEmpty ? 'Transfers' : 'Transfers: $now';
     },
+    run: (s) => s.ref.read(transfersListProvider.notifier).open(),
   );
+
+  void open() {
+    final box = context.findRenderObject()! as RenderBox;
+    final gone = widget.gone;
+    showMacMenuRows(
+      context,
+      macMenuRows(CommandScope(context, ref), [
+        if (gone.contains(MacToolbarPart.views)) _views,
+        if (gone.isNotEmpty)
+          [
+            if (gone.contains(MacToolbarPart.share)) AppCommands.share,
+            if (gone.contains(MacToolbarPart.transfers)) _transfers,
+          ],
+        ...macMenuGroups(MacMenu.more),
+      ]),
+      below: box.localToGlobal(Offset.zero) & box.size,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final failed =
+        widget.gone.contains(MacToolbarPart.transfers) &&
+        ref.watch(
+          transferSummaryProvider.select((t) => t.mood == TransferMood.failed),
+        );
+    return MacToolbarButton(
+      glyph: failed ? Glyph.warning : Glyph.more,
+      label: 'More',
+      tooltip: failed ? 'More. Some transfers failed' : null,
+      onPressed: open,
+      onMenu: (_, _) => open(),
+    );
+  }
 }

@@ -751,7 +751,8 @@ void main() {
       });
 
       /// Every shape the app itself sends. `listFsFor` puts copy_links on
-      /// local listings, in both of these forms.
+      /// local listings, in both of these forms, and removing a folder on object
+      /// storage asks for the markers of other tools.
       for (final good in [
         'gdrive:',
         'gdrive:Photos/2024',
@@ -764,6 +765,7 @@ void main() {
         ':local,copy_links=true:/',
         ':local:/home',
         'mylocal,copy_links=true:docs',
+        's3,directory_markers=true:bucket',
       ]) {
         test('"$good" passes', () {
           expect(fsValueViolation(good), isNull);

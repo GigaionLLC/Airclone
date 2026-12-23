@@ -2,7 +2,9 @@
 /// "See more" menu, the right-click menus and the keyboard all read it.
 library;
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RendererBinding;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -13,9 +15,11 @@ import '../../state/bookmarks_controller.dart';
 import '../../state/browser_controller.dart';
 import '../../state/build_flavor.dart';
 import '../../state/clipboard_controller.dart';
+import '../../state/device_form.dart';
 import '../../state/explorer_view.dart';
 import '../../state/archive_command.dart';
 import '../../state/host_platform.dart';
+import '../../state/layout_options.dart';
 import '../../state/local_locations.dart';
 import '../../state/mount_policy.dart';
 import '../../state/open_external.dart';
@@ -25,6 +29,7 @@ import '../../state/remotes_provider.dart';
 import '../../state/serve_policy.dart';
 import '../../state/shell_layout.dart';
 import '../../state/sync_source.dart';
+import '../../state/transfers_list.dart';
 import '../../state/window_tabs.dart';
 import '../add_remote_dialog.dart';
 import '../archive_dialogs.dart';
@@ -53,6 +58,7 @@ import '../sync_here_action.dart';
 import '../tasks_panel.dart';
 import '../theme/tokens.dart';
 import '../touch.dart' show textEditingHasFocus;
+import '../layout_kit/places.dart' show placeKey;
 import 'archive_actions.dart';
 import 'command.dart';
 import 'entry_target.dart';
@@ -76,7 +82,9 @@ abstract final class AppCommands {
     label: (_) => 'Folder',
     icon: (_) => Icons.create_new_folder_outlined,
     blocked: _noFolder,
-    run: (s) => createFolderIn(s.context, s.ref, s.pane),
+    run: (s) => s.spec.newFolder != null
+        ? s.spec.newFolder!(s)
+        : createFolderIn(s.context, s.ref, s.pane),
   );
 
   static final uploadFile = AppCommand(
@@ -251,7 +259,16 @@ abstract final class AppCommands {
     blocked: (s) => s.one == null ? 'Select one item to rename' : null,
     run: (s) => s.spec.renamesInPlace?.call(s) ?? false
         ? askExplorerFiles(s.ref, s.pane, ExplorerFileAsk.rename)
-        : renameEntry(s.context, s.ref, s.pane, s.remote!, s.one!),
+        : renameEntry(
+            s.context,
+            s.ref,
+            s.pane,
+            s.remote!,
+            s.one!,
+            endOf: s.spec.parts.contains(LayoutPart.extensions)
+                ? (f) => hiddenEnd(f, s.ref.read(layoutOptionsProvider))
+                : null,
+          ),
   );
 
   /// The one button for passing something on: the share sheet of a phone, and
@@ -288,21 +305,38 @@ abstract final class AppCommands {
 
   static final delete = AppCommand(
     id: 'delete',
-    label: (_) => 'Delete',
+    label: (s) => s.spec.namesBin && s.binName != null
+        ? 'Move to ${s.binName}'
+        : 'Delete',
     icon: (_) => Icons.delete_outline,
     danger: true,
     blocked: (s) => _nothing(s, 'delete'),
-    run: (s) => deleteGroups(
-      s.context,
-      s.ref,
-      s.pane,
-      s.remote!,
-      s.groups,
-      listing: (folder) => s.one?.parentPath == folder
-          ? s.one!.siblings
-          : s.state.childrenOf(folder),
-    ),
+    run: _delete,
   );
+
+  /// Past the bin, and always with the question. Where there is no bin, the same
+  /// as [delete].
+  static final deleteForGood = AppCommand(
+    id: 'deleteForGood',
+    label: (_) => 'Delete permanently',
+    icon: (_) => Icons.delete_forever_outlined,
+    danger: true,
+    blocked: (s) => _nothing(s, 'delete'),
+    run: (s) => _delete(s, forGood: true),
+  );
+
+  static Future<void> _delete(CommandScope s, {bool forGood = false}) =>
+      deleteGroups(
+        s.context,
+        s.ref,
+        s.pane,
+        s.remote!,
+        s.groups,
+        listing: (folder) => s.one?.parentPath == folder
+            ? s.one!.siblings
+            : s.state.childrenOf(folder),
+        forGood: forGood,
+      );
 
   static final selectAll = AppCommand(
     id: 'selectAll',
@@ -356,6 +390,22 @@ abstract final class AppCommands {
         : s.spec.opensArchives && listArchive.applies(s)
         ? listArchive.call(s)
         : preview.call(s),
+  );
+
+  /// Opens a file as Windows does, see [openFileEntry]. Where menus have it,
+  /// [openWith] says nothing new.
+  static final openFile = AppCommand(
+    id: 'openFile',
+    label: (_) => 'Open',
+    icon: (_) => Icons.open_in_new_outlined,
+    applies: (s) => s.spec.explorerViews && s.oneFile != null,
+    run: (s) => openFileEntry(
+      s.context,
+      s.state,
+      s.oneFile!,
+      ref: s.ref,
+      index: s.pane,
+    ),
   );
 
   static final preview = AppCommand(
@@ -457,7 +507,7 @@ abstract final class AppCommands {
 
   static final reveal = AppCommand(
     id: 'reveal',
-    label: (_) => 'Show in File Explorer',
+    label: (_) => revealLabel(defaultTargetPlatform),
     icon: (_) => Icons.folder_open_outlined,
     applies: (s) =>
         s.one != null &&
@@ -527,7 +577,7 @@ abstract final class AppCommands {
         ? 'Unpin from ${s.spec.favoritesName}'
         : 'Pin to ${s.spec.favoritesName}',
     icon: (s) => _pinned(s) ? Icons.push_pin : Icons.push_pin_outlined,
-    applies: (s) => s.folder != null,
+    applies: (s) => s.folder != null && (_pinned(s) || !_isKnownFolder(s)),
     run: (s) => toggleFavorite(s.ref, s.folder!.remote, s.folder!.path),
     // The open folder, whatever is selected in it. A second press leaves it.
     byKey: (s) {
@@ -696,15 +746,37 @@ abstract final class AppCommands {
 
   // -- Sort and view ----------------------------------------------------------
 
-  /// Without a [key], by type, which only the Explorer layout can do.
+  static HitColumn? _hitColumn(SortKey? key) => switch (key) {
+    SortKey.name => HitColumn.name,
+    SortKey.size => HitColumn.size,
+    SortKey.type || null => HitColumn.type,
+    SortKey.modified => null,
+  };
+
+  /// Without a [key], by type, which not every layout can do.
   static AppCommand _sortBy(SortKey? key, String id, String label) =>
       AppCommand(
         id: id,
         label: (_) => label,
         mark: CommandMark.radio,
-        applies: (s) => key != null || s.spec.explorerViews,
-        isOn: (s) => _sortedBy(s) == key,
+        applies: (s) =>
+            key != null || s.spec.explorerViews || s.spec.sortsByType,
+        blocked: (s) => key == SortKey.modified && s.state.search.inSubfolders
+            ? 'A search does not read the dates'
+            : null,
+        isOn: (s) => s.state.search.inSubfolders
+            ? s.state.search.order?.by == _hitColumn(key)
+            : _sortedBy(s) == key,
         run: (s) {
+          if (s.state.search case PaneSearch(
+            inSubfolders: true,
+            :final order,
+          )) {
+            if (_hitColumn(key) case final by?) {
+              s.controller.sortSearch(by, up: order?.up ?? true);
+            }
+            return;
+          }
           if (_sortedBy(s) == key) return;
           if (s.spec.explorerViews) {
             final up = _sortsUp(s);
@@ -715,9 +787,9 @@ abstract final class AppCommands {
             return;
           }
           s.controller.setSort(
-            key!,
+            key ?? SortKey.type,
             ascending: s.spec.newestFirst
-                ? key == SortKey.name
+                ? key == SortKey.name || key == null
                 : s.state.ascending,
           );
         },
@@ -727,8 +799,14 @@ abstract final class AppCommands {
     id: up ? 'sortAscending' : 'sortDescending',
     label: (_) => up ? 'Ascending' : 'Descending',
     mark: CommandMark.radio,
-    isOn: (s) => _sortsUp(s) == up,
+    isOn: (s) => s.state.search.inSubfolders
+        ? s.state.search.order?.up == up
+        : _sortsUp(s) == up,
     run: (s) {
+      if (s.state.search case PaneSearch(inSubfolders: true, :final order)) {
+        s.controller.sortSearch(order?.by ?? HitColumn.name, up: up);
+        return;
+      }
       if (_sortsUp(s) == up) return;
       s.spec.explorerViews
           ? s.ref
@@ -754,11 +832,44 @@ abstract final class AppCommands {
     label: (s) => s.background ? 'Sort by' : 'Sort',
     icon: (_) => Icons.swap_vert,
     blocked: (s) => s.remote == null ? 'Open a folder to sort it' : null,
-    children: (_) => [
+    children: (s) => [
       [sortName, sortModified, sortType, sortSize],
       [sortAscending, sortDescending],
+      // The menu of the folder has it beside this one.
+      if (s.spec.explorerViews && !s.background) [groupBy],
     ],
   );
+
+  static final AppCommand groupBy = AppCommand(
+    id: 'groupBy',
+    label: (_) => 'Group by',
+    icon: (_) => Icons.segment,
+    applies: (s) => s.spec.explorerViews,
+    blocked: (s) {
+      if (s.remote == null) return 'Open a folder to group it';
+      final view = s.ref.read(explorerViewProvider.notifier).viewOf(s.state);
+      return s.state.search.inSubfolders ||
+              view != ExplorerView.details && view != ExplorerView.content
+          ? 'Groups work in Details and Content'
+          : null;
+    },
+    children: (_) => [groupings],
+  );
+
+  static final List<AppCommand> groupings = [
+    for (final by in ExplorerGroupBy.values)
+      AppCommand(
+        id: 'group.${by.name}',
+        label: (_) => by.label,
+        mark: CommandMark.radio,
+        applies: (s) => s.spec.explorerViews,
+        isOn: (s) =>
+            s.ref.read(explorerViewProvider.notifier).groupByIn(s.state) == by,
+        blocked: (s) => groupBy.blocked(s),
+        run: (s) =>
+            s.ref.read(explorerViewProvider.notifier).groupBy(s.pane, by),
+      ),
+  ];
 
   static AppCommand _view(ViewMode mode, ExplorerView own, IconData icon) =>
       AppCommand(
@@ -840,6 +951,11 @@ abstract final class AppCommands {
     'tiles',
     Icons.view_module_outlined,
   );
+  static final viewContent = _explorerView(
+    ExplorerView.content,
+    'content',
+    Icons.view_agenda_outlined,
+  );
 
   /// Views of the layouts that have them, on the pane's own view modes.
   static AppCommand _partView(
@@ -898,6 +1014,7 @@ abstract final class AppCommands {
     viewList,
     viewDetails,
     viewTiles,
+    viewContent,
     viewGallery,
     viewTree,
     viewIcons,
@@ -914,8 +1031,9 @@ abstract final class AppCommands {
           s,
         ) ??
         Icons.grid_view,
-    children: (_) => [
+    children: (s) => [
       views,
+      if (s.spec.explorerViews) [details, previewPane],
       [thumbnails, show, splitView],
     ],
   );
@@ -926,11 +1044,73 @@ abstract final class AppCommands {
     id: 'show',
     label: (_) => 'Show',
     icon: (_) => Icons.visibility_outlined,
-    children: (_) => [
-      [navPane, details, previewPane, transfersPanel],
+    children: (s) => [
+      if (s.spec.explorerViews)
+        [navPane]
+      else
+        [navPane, details, previewPane, transfersPanel],
       [pathBar, statusBar],
+      [compactView, checkBoxes, extensions, hiddenItems],
+      if (s.spec.explorerViews) [transfersPanel],
       [ThumbnailCommands.never],
     ],
+  );
+
+  /// A switch of `state/layout_options.dart`. [mouse]: only for one.
+  static AppCommand _option(
+    String id,
+    String label,
+    IconData icon,
+    LayoutPart part, {
+    bool mouse = false,
+    required bool Function(LayoutOptions now) isOn,
+    required LayoutOptions Function(LayoutOptions now, bool on) turn,
+  }) => AppCommand(
+    id: id,
+    label: (_) => label,
+    icon: (_) => icon,
+    mark: CommandMark.check,
+    part: part,
+    applies: (s) => s.spec.parts.contains(part) && (!mouse || _hasMouse(s)),
+    isOn: (s) => isOn(s.ref.read(layoutOptionsProvider)),
+    run: (s) => s.ref
+        .read(layoutOptionsProvider.notifier)
+        .change((now) => turn(now, !isOn(now))),
+  );
+
+  static final compactView = _option(
+    'compactView',
+    'Compact view',
+    Icons.density_small,
+    LayoutPart.compact,
+    mouse: true,
+    isOn: (o) => o.compact,
+    turn: (o, on) => o.copyWith(compact: on),
+  );
+  static final checkBoxes = _option(
+    'checkBoxes',
+    'Item check boxes',
+    Icons.check_box_outlined,
+    LayoutPart.checkBoxes,
+    mouse: true,
+    isOn: (o) => o.checkBoxes,
+    turn: (o, on) => o.copyWith(checkBoxes: on),
+  );
+  static final extensions = _option(
+    'extensions',
+    'File name extensions',
+    Icons.short_text,
+    LayoutPart.extensions,
+    isOn: (o) => o.extensions,
+    turn: (o, on) => o.copyWith(extensions: on),
+  );
+  static final hiddenItems = _option(
+    'hiddenItems',
+    'Hidden items',
+    Icons.visibility_off_outlined,
+    LayoutPart.hiddenItems,
+    isOn: (o) => o.hiddenItems,
+    turn: (o, on) => o.copyWith(hiddenItems: on),
   );
 
   static final navPane = AppCommand(
@@ -959,7 +1139,9 @@ abstract final class AppCommands {
     whileTyping: true,
     mark: CommandMark.check,
     part: LayoutPart.previewPane,
-    applies: (s) => s.spec.parts.contains(LayoutPart.previewPane),
+    applies: (s) =>
+        s.spec.parts.contains(LayoutPart.previewPane) &&
+        s.ref.read(sidePanesProvider).previews,
     isOn: (s) => _sidePanes(s).isShown(SidePane.preview),
     run: (s) => _sidePanes(s).toggle(SidePane.preview),
   );
@@ -1111,6 +1293,7 @@ abstract final class AppCommands {
     label: (_) => 'Transfer',
     icon: (_) => Icons.swap_horiz,
     children: (_) => [
+      [showTransfers],
       [copyTo, moveTo],
       [sync, setSyncSource, syncToHere],
       [compare],
@@ -1282,6 +1465,14 @@ abstract final class AppCommands {
     run: (s) => s.ref.read(jobsDockExpandedProvider.notifier).update((v) => !v),
   );
 
+  /// The list of what is on its way, where the layout has it.
+  static final showTransfers = AppCommand(
+    id: 'showTransfers',
+    label: (_) => 'Show transfers',
+    icon: (_) => Icons.swap_vert,
+    run: (s) => s.ref.read(transfersListProvider.notifier).open(),
+  );
+
   static final palette = AppCommand(
     id: 'palette',
     label: (_) => 'Command palette',
@@ -1406,11 +1597,12 @@ abstract final class AppCommands {
     ...[newMenu, newFolder, uploadFile, uploadUrl],
     ...[addRemote, encryptRemote, addLocation],
     ...[cut, copy, paste, moveHere, pasteInto],
-    ...[duplicate, rename, share, delete],
+    ...[duplicate, rename, share, delete, deleteForGood],
     ...[selectAll, selectNone, invertSelection],
     ...[
       open,
       openItem,
+      openFile,
       preview,
       openWith,
       openExternal,
@@ -1424,15 +1616,17 @@ abstract final class AppCommands {
     ...[testRemote, editRemote, signInAgain, duplicateRemote, deleteRemote],
     removeLocation,
     ...[sort, sortName, sortModified, sortType, sortSize],
-    ...[sortAscending, sortDescending],
+    ...[sortAscending, sortDescending, groupBy, ...groupings],
     ...[view, ...views, ...ThumbnailCommands.all],
     ...[show, navPane, details, previewPane, pathBar, statusBar, splitView],
+    ...[compactView, checkBoxes, extensions, hiddenItems],
     ...[transfer, copyTo, moveTo, copyToOther, moveToOther],
     ...[sync, setSyncSource, syncToHere, compare, download],
     ...[compress, extractHere, extractTo, listArchive],
     ...[folderSize, storageBreakdown, findDuplicates, emptyTrash],
     ...[networkStream, console, mount, serve, savedTasks, backupWizard],
-    ...[bandwidth, transfersPanel, palette, keyboardHelp, settings],
+    ...[bandwidth, showTransfers, transfersPanel],
+    ...[palette, keyboardHelp, settings],
     ...[newTab, duplicateTab, closeTab, closeOtherTabs, closeTabsRight],
     ...[reopenTab, nextTab, previousTab],
     ...MoreCommands.all,
@@ -1519,6 +1713,15 @@ bool _sortsUp(CommandScope s) =>
 bool? _byType(CommandScope s) =>
     s.ref.read(explorerViewProvider.notifier).byTypeIn(s.state);
 
+/// Whether the side bar has the folder anyway, as Documents: a pin would only
+/// take its icon and its place away.
+bool _isKnownFolder(CommandScope s) {
+  final at = placeKey(s.folder!.remote, s.folder!.path);
+  return s.ref
+      .read(userLocationsProvider)
+      .any((l) => placeKey(l.remote, '') == at);
+}
+
 /// Whether [view] is the one on screen, or null where there are no such views.
 bool? _shows(CommandScope s, ExplorerView view) => s.spec.explorerViews
     ? s.ref.read(explorerViewProvider.notifier).viewOf(s.state) == view
@@ -1538,6 +1741,21 @@ bool explorerRenamesInPlace(CommandScope s) =>
     s.state.selected.single == s.one?.file.name;
 
 SidePanes _sidePanes(CommandScope s) => s.ref.read(sidePanesProvider.notifier);
+
+/// What the program of the system for files is called there.
+String revealLabel(TargetPlatform system) => switch (system) {
+  TargetPlatform.macOS => 'Show in Finder',
+  TargetPlatform.linux => 'Show in file manager',
+  _ => 'Show in File Explorer',
+};
+
+/// Whether there is, or can be, a mouse.
+bool _hasMouse(CommandScope s) => switch (s.ref.read(deviceFormProvider)) {
+  DeviceForm.desktop || DeviceForm.web => true,
+  DeviceForm.phone ||
+  DeviceForm.tablet => RendererBinding.instance.mouseTracker.mouseIsConnected,
+  DeviceForm.tv => false,
+};
 
 /// Two panes of files need room. A tab that is split already can still be put
 /// back together.

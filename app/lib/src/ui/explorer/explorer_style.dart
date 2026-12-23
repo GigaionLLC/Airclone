@@ -75,7 +75,7 @@ class ExplorerStyle {
           )
         : ExplorerStyle._(
             c: c,
-            strip: const Color(0xFFE8EBF0),
+            strip: const Color(0xFFF3F3F3),
             chrome: const Color(0xFFF9F9F9),
             content: const Color(0xFFFFFFFF),
             nav: const Color(0xFFFAFAFA),

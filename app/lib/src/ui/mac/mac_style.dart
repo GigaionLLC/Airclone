@@ -83,8 +83,14 @@ class MacSizes {
   /// Remotes have longer names than folders, so wider than measured (160).
   static const double sidebarWidth = 200;
   static const double sidebarMinWidth = 160;
+
+  /// The widest it gets without being dragged.
+  static const double sidebarMostByItself = 300;
   static const double sidebarMaxWidth = 460;
   static const double sidebarInset = 10;
+
+  /// What it always leaves in sight of the files while it is over them.
+  static const double beside = 56;
   static const double sidebarRadius = 8;
   static const double sidebarIcon = 18;
 
@@ -110,6 +116,17 @@ class MacSizes {
   /// The room of the arrow, which files keep empty.
   static const double arrowRoom = 16;
 
+  // Its columns, which nobody has measured: ours.
+  static const double nameColumnLeast = 180;
+  static const double whereColumn = 200;
+  static const double dateColumn = 182;
+  static const double sizeColumn = 80;
+  static const double kindColumn = 130;
+  static const double listColumnLeast = 48;
+  static const double listColumnMost = 1200;
+  static const double listCellPadding = 6;
+  static const double sortIcon = 10;
+
   // Icons.
   static const double iconBox = 64;
   double get iconLabelLine => _tall(16);
@@ -120,6 +137,15 @@ class MacSizes {
   static const double pillRadius = 5;
   static const double pillPadding = 5;
   static const double pillGap = 2;
+
+  /// The picture at a tile width of the pane, whose normal one is [iconBox].
+  static double iconAt(double gridSize) => gridSize - 48;
+
+  /// From one icon of size [icon] to the next: [iconCell] at the normal size.
+  Size iconCellFor(double icon) => Size(
+    icon + 64,
+    icon + 2 * iconSquareMore + pillGap + 2 * iconLabelLine + 10,
+  );
 
   // Columns.
   double get columnRow => _by(22, 44, 56);
@@ -134,16 +160,23 @@ class MacSizes {
   static const double stripStep = 95;
   static const double stripSquare = 52;
   static const double stripRadius = 5;
+  static const double stripArt = 44;
   double get stripPill => _tall(17);
 
   // The preview pane.
   static const double preview = 240;
   static const double previewMinWidth = 240;
+
+  /// The facts spread no wider where the preview is the last column.
+  static const double previewFacts = 420;
   double get fact => _tall(23);
   double get previewActions => _tall(70);
 
   // The rest.
   double get bar => _by(28, 36, 48);
+
+  /// The slider for the size of the icons, at the end of the status bar.
+  static const double iconSlider = 110;
   double get tabTrack => _by(28, 44, 48);
   double get tabPill => _by(22, 36, 40);
   double get menuRow => _by(24, 44, 56);
@@ -159,7 +192,28 @@ class MacSizes {
   // Get Info, which nobody has measured: ours.
   static const double info = 270;
   static const double infoIcon = 48;
+
+  /// Where the first panel is, from the right and the top, and how far the next
+  /// is from it.
+  static const Offset infoPlace = Offset(40, 64);
+  static const double infoStep = 24;
+  static const double infoLeast = 160;
   double get infoRow => _tall(17);
+
+  // Quick Look and the transfers under their button: ours too.
+  /// The row on top of Quick Look and Get Info, which moves them.
+  double get panelBar => _by(36, 48, 56);
+  static const double quickLookMost = .8;
+  static const Size quickLookLeast = Size(320, 260);
+
+  /// Around a card, and until the size of a film is known.
+  static const Size quickLookCard = Size(460, 340);
+  static const double quickLookFilm = 960;
+  static const double lookIcon = 128;
+  static const double factLabel = 84;
+  static const Size transfers = Size(340, 460);
+  static const double transferRing = 27;
+  static const double transferBar = 4;
 
   /// How wide the place is where an edge can be dragged.
   double get grip => input == MacInput.mouse ? 8 : 24;
@@ -183,6 +237,8 @@ class MacStyle {
     required this.capsuleEdge,
     required this.capsuleFloats,
     required this.selectedView,
+    required this.tabTrack,
+    required this.tabPill,
     required this.glyph,
     required this.glyphOff,
     required this.title,
@@ -220,6 +276,9 @@ class MacStyle {
   /// How long the keyboard rests on something before it is listed or loaded.
   static const keyWait = Duration(milliseconds: 200);
 
+  /// How long columns take to slide into view. An estimate.
+  static const slide = Duration(milliseconds: 220);
+
   final MacSizes size;
 
   /// The app's own colors, for errors and warnings.
@@ -237,6 +296,10 @@ class MacStyle {
   /// The capsules have a soft shadow. They lie flat in a window behind another.
   final bool capsuleFloats;
   final Color selectedView;
+
+  /// Behind the tabs, and the one in front.
+  final Color tabTrack;
+  final Color tabPill;
   final Color glyph;
   final Color glyphOff;
   final Color title;
@@ -356,6 +419,9 @@ class MacStyle {
       capsuleEdge: pick(0xFFDCDCDC, 0xFFD7D6D5, 0xFF5C5F68, 0xFF2F2F2F),
       capsuleFloats: on,
       selectedView: pick(0xFFE5E5E6, 0xFFDCDCDD, 0xFF49494A, 0xFF3F3F3F),
+      // The tabs are unseen here, only in another program and by eye.
+      tabTrack: pick(0xFFE9E9EA, 0xFFF0F0F0, 0xFF303031, 0xFF2A2A2A),
+      tabPill: pick(0xFFFFFFFF, 0xFFFFFFFF, 0xFF535355, 0xFF3F3F3F),
       // The glyphs in dark are unseen: the colors of the texts there.
       glyph: readable(
         pick(0xFF000000, 0xFFA3A4A6, 0xFFE4E4E5, 0xFF949598),

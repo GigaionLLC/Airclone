@@ -3,13 +3,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:airclone_rc/airclone_rc.dart';
-import '../state/file_type_label.dart';
 import 'theme/tokens.dart';
 
 /// Which column the file list is currently sorted by.
-///
-/// [type] is for the layouts of `sortsByTypeIn` (`state/arranged_layout.dart`).
-enum SortKey { name, size, modified, type }
+enum SortKey {
+  name,
+  size,
+  modified,
+
+  /// By kind of file. Only where the layout says so; see `LayoutSpec.sortsByType`.
+  type,
+}
 
 /// Comparator for [RcloneFile] entries used to drive sortable columns.
 ///
@@ -36,7 +40,8 @@ int compareRcloneFiles(
 
   int primary;
   switch (key) {
-    case SortKey.name:
+    // The views that offer the type put the files in order themselves.
+    case SortKey.name || SortKey.type:
       primary = a.name.toLowerCase().compareTo(b.name.toLowerCase());
     case SortKey.size:
       primary = a.size.compareTo(b.size);
@@ -53,8 +58,6 @@ int compareRcloneFiles(
       } else {
         primary = am.compareTo(bm);
       }
-    case SortKey.type:
-      primary = fileTypeLabel(a).compareTo(fileTypeLabel(b));
   }
 
   if (!ascending) primary = -primary;

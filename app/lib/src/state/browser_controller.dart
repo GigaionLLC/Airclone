@@ -1,4 +1,4 @@
-import 'dart:async' show Timer, unawaited;
+import 'dart:async' show Completer, Timer, unawaited;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,13 +6,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import '../rclone/models/job.dart';
 import '../rclone/models/remote.dart';
-import '../ui/column_header.dart' show SortKey;
+import '../ui/column_header.dart' show SortKey, compareRcloneFiles;
 import '../ui/file_icon.dart' show isGalleryMedia;
 import '../ui/pane_drag.dart' show joinPath;
 import '../ui/touch.dart' show isTouchPrimary;
 import 'arranged_layout.dart';
+import 'column_lister.dart';
+import 'column_view.dart';
 import 'console/console_controller.dart';
 import 'engine_controller.dart';
+import 'entry_selection.dart';
+import 'file_order.dart';
 import 'folder_preview.dart';
 import 'hidden_files.dart';
 import 'jobs_controller.dart';
@@ -28,6 +32,7 @@ export 'hidden_files.dart' show HiddenItems, HiddenMode;
 export 'pane_search.dart';
 export 'tree_state.dart';
 
+part 'pane_columns.dart';
 part 'pane_history.dart';
 part 'pane_tabs.dart';
 
@@ -41,9 +46,9 @@ const Duration kJobRefreshGap = Duration(seconds: 1);
 /// enters it there).
 ///
 /// [columns] shows the pane's folder and each folder opened in it side by side.
-/// It is the tree drawn another way: the same cached listings, a selection of
-/// full paths, and rows that carry the folder they came from. The open columns
-/// are [BrowserState.columnPaths].
+/// A [ColumnView] keeps them, and [BrowserState] has a copy in the form of the
+/// tree: a selection of full paths, and rows that carry the folder they came
+/// from. The open columns are [BrowserState.columnPaths].
 ///
 /// [gallery] is one folder with one entry shown large and all of them in a strip:
 /// every kind of file, unlike [media]. Its selection is that of the [grid].
@@ -107,6 +112,7 @@ class BrowserState {
     this.activeTab = 0,
     this.hiddenUndecryptable = 0,
     this.tree = TreeState.empty,
+    this.columns,
     this.search = const PaneSearch(),
     this.hidden = const HiddenItems(),
     this.order = const ListingOrder.classic(),
@@ -116,7 +122,8 @@ class BrowserState {
 
   /// The pane's folder. In [ViewMode.tree] this is the folder the tree is
   /// ROOTED at — the address bar, breadcrumb and tab label all describe it —
-  /// and NOT the folder any given row lives in. A row's folder is its own
+  /// and NOT the folder any given row lives in. In [ViewMode.columns] it is the
+  /// first column, which need not be the remote's top. A row's folder is its own
   /// [TreeRow.parentPath]; nothing may build a deep row's path from here.
   final String path;
 
@@ -129,6 +136,10 @@ class BrowserState {
   /// navigation (keys are full paths, so they stay valid); cleared when the
   /// remote changes.
   final TreeState tree;
+
+  /// All there is to know of the column view, for its widgets. Null in every
+  /// other view, and in a tab that has not been in front yet.
+  final ColumnState? columns;
   final bool loading;
 
   /// Why the last listing of [path] failed, or null. With [entries] on screen
@@ -217,6 +228,7 @@ class BrowserState {
   /// file this pane does not know about. That includes a tree listing that is
   /// only cached: a refresh keeps nothing current but the open folders.
   Iterable<String>? knownNamesIn(String folder) {
+    if (columns case final now?) return now.knownNamesIn(folder);
     final untrusted = folder == path
         ? error != null || (loading && entries.isEmpty)
         : !viewMode.byPath ||
@@ -290,11 +302,13 @@ class BrowserState {
 
   /// The folders of the open columns, left to right; the first is [path]. Only
   /// that one in any other view.
-  List<String> get columnPaths => [
-    path,
-    if (viewMode.byPath)
-      for (String? at = _openIn(path); at != null; at = _openIn(at)) at,
-  ];
+  List<String> get columnPaths =>
+      columns?.folders ??
+      [
+        path,
+        if (viewMode.byPath)
+          for (String? at = _openIn(path); at != null; at = _openIn(at)) at,
+      ];
 
   String? _openIn(String folder) => tree.expanded
       .where((p) => p.isNotEmpty && parentOf(p) == folder)
@@ -304,7 +318,8 @@ class BrowserState {
   /// last column, and [path] in every other view. The selection is usually in
   /// another one: see [selectedTreeRows].
   String get openFolder =>
-      viewMode == ViewMode.columns ? columnPaths.last : path;
+      columns?.openFolder ??
+      (viewMode == ViewMode.columns ? columnPaths.last : path);
 
   /// What is known of [openFolder]: its rows, whether it is being listed, and
   /// why it could not be.
@@ -326,6 +341,7 @@ class BrowserState {
   /// guessed at — an operation must never run on an entry it cannot see.
   List<TreeRow> get selectedTreeRows {
     if (!viewMode.byPath) return const [];
+    if (columns case final now?) return now.selectedRows;
     final rootDepth = segments.length;
     final out = <TreeRow>[];
     for (final p in tree.selected) {
@@ -376,6 +392,7 @@ class BrowserState {
     int? activeTab,
     int? hiddenUndecryptable,
     TreeState? tree,
+    ColumnState? columns,
     PaneSearch? search,
     HiddenItems? hidden,
     ListingOrder? order,
@@ -396,6 +413,9 @@ class BrowserState {
     activeTab: activeTab ?? this.activeTab,
     hiddenUndecryptable: hiddenUndecryptable ?? this.hiddenUndecryptable,
     tree: tree ?? this.tree,
+    columns: (viewMode ?? this.viewMode) == ViewMode.columns
+        ? columns ?? this.columns
+        : null,
     search: search ?? this.search,
     hidden: hidden ?? this.hidden,
     order: order ?? this.order,
@@ -431,6 +451,40 @@ class _Session {
   /// [viewScopeOf].
   final Map<String, ViewPref> views = {};
 
+  /// The engine of the column view, while that is the view and once this tab was
+  /// in front. It has the say: see [PaneColumns].
+  ColumnView? columns;
+
+  /// The column the filter text is for.
+  String? filterIn;
+
+  /// What [_changesProvider] said when the columns were asked for.
+  int? askedAt;
+
+  /// Who waits for a folder of the columns, or for all of them when null.
+  final List<(String?, Completer<void>)> waits = [];
+
+  bool isWaitingFor(String? folder) {
+    final loading = columns?.state.loading ?? const <String>{};
+    return folder == null ? loading.isNotEmpty : loading.contains(folder);
+  }
+
+  void finishWaits() {
+    for (final wait in [...waits]) {
+      if (isWaitingFor(wait.$1)) continue;
+      waits.remove(wait);
+      wait.$2.complete();
+    }
+  }
+
+  void dropColumns() {
+    final view = columns;
+    columns = null;
+    filterIn = null;
+    view?.dispose();
+    finishWaits();
+  }
+
   /// Order guard for the folder listing: each load takes the next number.
   int loadGen = 0;
 
@@ -450,6 +504,7 @@ class _Session {
   /// paths on ONE remote, and forgetting their generations strands any listing
   /// still in flight for it.
   void leaveRemote() {
+    dropColumns();
     treeGen.clear();
     dropLoads();
     cancelScan();
@@ -503,6 +558,11 @@ class _Session {
   }
 }
 
+/// The last engine the panes have listed with.
+final _engineProvider = StateProvider<RcloneClient?>(
+  (ref) => ref.read(engineControllerProvider).client,
+);
+
 /// How often something in either pane was listed again because it was, or may
 /// have been, changed. Tabs that were listed before that may be out of date.
 final _changesProvider = StateProvider<int>((_) => 0);
@@ -527,9 +587,21 @@ class BrowserController extends Notifier<BrowserState> {
     ref.listen(
       engineControllerProvider.select((e) => e.isReady ? e.client : null),
       (_, client) {
-        if (client != null) _retryUnfinished();
+        if (client == null) return;
+        // The one before may have ended in the middle of a transfer, and the
+        // folders on screen are from before that.
+        // Once for all panes: each would find the others' listings out of date.
+        final last = ref.read(_engineProvider.notifier);
+        if (last.state != null && last.state != client) {
+          ref.read(_changesProvider.notifier).state++;
+        }
+        last.state = client;
+        _retryUnfinished();
+        unawaited(catchUp());
       },
     );
+
+    ref.read(_engineProvider); // Remembers the one there is now.
     ref.listen(hiddenModeProvider, (_, _) {
       for (final ses in _sessions) {
         _fitHidden(ses);
@@ -556,15 +628,20 @@ class BrowserController extends Notifier<BrowserState> {
       for (final ses in _sessions) {
         ses.jobTimer?.cancel();
         ses.jobTimer = null;
+        ses.dropColumns();
       }
     });
     return _emit();
   }
 
   /// List again, once each, the tabs that are showing an error or still
-  /// waiting. Tabs with a good listing are left alone.
+  /// waiting.
   void _retryUnfinished() {
     for (final ses in [..._sessions]) {
+      if (ses.columns case final view?) {
+        view.engineChanged();
+        continue;
+      }
       final s = ses.state;
       final treeUnfinished =
           s.viewMode.byPath &&
@@ -582,6 +659,9 @@ class BrowserController extends Notifier<BrowserState> {
   BrowserState _emit() {
     _fitHidden(_s);
     _fitOrder(_s);
+    for (final ses in _sessions) {
+      ses.columns?.inFront = identical(ses, _s);
+    }
     return _s.state.copyWith(
       tabs: [for (final ses in _sessions) _tabInfo(ses)],
       activeTab: _active,
@@ -614,14 +694,14 @@ class BrowserController extends Notifier<BrowserState> {
     final search = s.search;
     if (!search.inSubfolders ||
         cache == null ||
-        ses.searchCacheKey != _scanKey(s.remote!, s.path)) {
+        ses.searchCacheKey != _scanKey(s.remote!, s.openFolder)) {
       return search;
     }
     final all = matchHits(cache, s.filter);
-    final hits = [
+    final hits = orderHits([
       for (final h in all)
-        if (!s.hidden.leavesOutHit(s.remote, s.path, h)) h,
-    ];
+        if (!s.hidden.leavesOutHit(s.remote, s.openFolder, h)) h,
+    ], search.order);
     final selected = search.selectedPath;
     return search.copyWith(
       hits: hits,
@@ -691,7 +771,7 @@ class BrowserController extends Notifier<BrowserState> {
   static String _labelFor(BrowserState s) {
     final r = s.remote;
     if (r == null) return 'New tab';
-    return s.path.isEmpty ? r.name : s.path.split('/').last;
+    return s.openFolder.isEmpty ? r.name : s.openFolder.split('/').last;
   }
 
   /// Commit a new active-session state and re-emit with tab metadata.
@@ -730,6 +810,8 @@ class BrowserController extends Notifier<BrowserState> {
   /// the selection, so a row hidden by a filter, by the gallery, or gone from
   /// the listing must not stay in it.
   static BrowserState _selectVisible(BrowserState s) {
+    // Columns see to it themselves.
+    if (s.columns != null) return s;
     if (s.viewMode.byPath) {
       if (s.tree.selected.isEmpty) return s;
       final shown = {
@@ -801,6 +883,7 @@ class BrowserController extends Notifier<BrowserState> {
   /// running command.
   void _release(_Session closing) {
     closing.cancelScan();
+    closing.dropColumns();
     closing.jobTimer?.cancel();
     closing.jobTimer = null;
     if (closing.kind == PaneKind.console && closing.consoleId.isNotEmpty) {
@@ -843,8 +926,9 @@ class BrowserController extends Notifier<BrowserState> {
   }
 
   /// Show [at] on [remote], which is another remote than the one shown now or
-  /// starts afresh. The history is the caller's.
-  Future<void> _openAt(Remote remote, String at) async {
+  /// starts afresh. The history is the caller's. [first] is where columns start,
+  /// if not there.
+  Future<void> _openAt(Remote remote, String at, {String? first}) async {
     _s.leaveRemote();
     // Restore how this remote was last viewed; otherwise keep the pane's
     // current view preference (list/grid + density + sort) across remotes.
@@ -863,6 +947,11 @@ class BrowserController extends Notifier<BrowserState> {
         ascending: saved?.ascending ?? state.ascending,
       ),
     );
+    if (_inColumns(_s)) {
+      _s.state = _s.state.copyWith(path: first ?? at);
+      _startColumns(_s, at: at);
+      return _settled(_s, at);
+    }
     await _load();
   }
 
@@ -926,6 +1015,10 @@ class BrowserController extends Notifier<BrowserState> {
   }
 
   Future<void> up() async {
+    if (_inColumns(_s)) {
+      _upInColumns();
+      return _settled(_s, _s.state.openFolder);
+    }
     if (state.segments.isEmpty) return;
     await goToSegment(state.segments.length - 2);
   }
@@ -952,6 +1045,7 @@ class BrowserController extends Notifier<BrowserState> {
   /// selection of their own. Selecting then would put a file they did not pick
   /// under the Delete key.
   Future<int> showEntry(String folder, String name) async {
+    if (_inColumns(_s)) return _showInColumns(folder, name);
     final ses = _s;
     final going = navigateTo(folder);
     final moves = ses.moves;
@@ -968,9 +1062,15 @@ class BrowserController extends Notifier<BrowserState> {
   }
 
   /// Core navigation: optionally records history, resets selection + filter, loads.
-  Future<void> _navigate(String path, {bool record = true}) async {
+  /// [first] is where columns start; see [PaneColumns].
+  Future<void> _navigate(
+    String path, {
+    bool record = true,
+    String? first,
+  }) async {
     // A tab on Home has no folders to go to (its remote was closed meanwhile).
     if (state.remote == null) return;
+    if (_inColumns(_s)) return _goInColumns(path, record: record, first: first);
     if (record && path != state.path) {
       // Going up lands on the folder that was left.
       final below = path.isEmpty ? '' : '$path/';
@@ -1049,6 +1149,12 @@ class BrowserController extends Notifier<BrowserState> {
     // changed the tree a scan describes. Showing results: scan again.
     ses.dropSearchCache();
     if (ses.state.search.inSubfolders) unawaited(_startScan(ses));
+    if (_inColumns(ses)) {
+      final view = _columnsOf(ses);
+      ses.askedAt = ref.read(_changesProvider);
+      view.refresh();
+      return _settled(ses);
+    }
     // Over rows that stay on screen, a failure stays too until the new answer
     // is in: they are no less out of date while it is being asked for.
     _commit(
@@ -1083,17 +1189,18 @@ class BrowserController extends Notifier<BrowserState> {
     await _load(ses);
   }
 
-  /// The successful jobs the last [_jobsFinished] saw. A job succeeds once.
-  Set<int> _doneJobs = const {};
+  /// The ends of jobs that the last [_jobsFinished] saw.
+  Set<(int, int, JobStatus)> _doneJobs = const {};
 
-  /// Whether a job has succeeded since this was last asked.
+  /// Whether a job has ended since this was last asked, however it did: one that
+  /// failed or was stopped has done a part of it.
   bool _jobsFinished() {
     // Reading it would start its polling.
     if (!ref.exists(jobsControllerProvider)) return false;
     final before = _doneJobs;
     _doneJobs = {
       for (final j in ref.read(jobsControllerProvider))
-        if (j.status == JobStatus.success) j.id,
+        if (j.isFinished) (j.id, j.attempts, j.status),
     };
     return !before.containsAll(_doneJobs);
   }
@@ -1120,6 +1227,8 @@ class BrowserController extends Notifier<BrowserState> {
   Future<void> reloadFolders(Iterable<String> folders, {Object? tab}) async {
     final ses = tab is _Session ? tab : _s;
     if (!ses.state.viewMode.byPath) return refresh(tab: ses);
+    if (!_isOpen(ses)) return;
+    if (_inColumns(ses)) return _reloadColumns(ses, folders);
     for (final f in folders.toSet()) {
       await reloadTreeFolder(f, tab: ses);
     }
@@ -1133,6 +1242,7 @@ class BrowserController extends Notifier<BrowserState> {
         search: found ? _matches(_s, next).copyWith(clearSelected: true) : null,
       ),
     );
+    _filterColumns(_s);
   }
 
   // ── search ─────────────────────────────────────────────────────────────────
@@ -1145,6 +1255,7 @@ class BrowserController extends Notifier<BrowserState> {
   void closeSearch() {
     _s.cancelScan();
     _set(state.copyWith(filter: '', search: const PaneSearch()));
+    _filterColumns(_s);
   }
 
   /// One step out of the search, for Esc and the system Back button: results
@@ -1175,6 +1286,7 @@ class BrowserController extends Notifier<BrowserState> {
     if (scope == SearchScope.folder) {
       _s.cancelScan();
       _set(state.copyWith(search: PaneSearch(open: search.open)));
+      _filterColumns(_s);
       return;
     }
     final remote = state.remote;
@@ -1186,11 +1298,13 @@ class BrowserController extends Notifier<BrowserState> {
         search: search.copyWith(scope: SearchScope.subfolders),
       ),
     );
+    _filterColumns(_s);
+    _s.columns?.deselect();
     final cache = _s.searchCache;
     final at = _s.searchCacheAt;
     if (cache != null &&
         at != null &&
-        _s.searchCacheKey == _scanKey(remote, state.path) &&
+        _s.searchCacheKey == _scanKey(remote, state.openFolder) &&
         DateTime.now().difference(at) < kSearchCacheTtl) {
       _set(
         state.copyWith(
@@ -1221,6 +1335,16 @@ class BrowserController extends Notifier<BrowserState> {
     if (!state.search.inSubfolders) return;
     _s.dropSearchCache();
     unawaited(_startScan());
+  }
+
+  /// Sort the results by a column. The one they are sorted by already turns
+  /// round, unless [up] says which way.
+  void sortSearch(HitColumn by, {bool? up}) {
+    final old = state.search.order;
+    final search = state.search.copyWith(
+      order: (by: by, up: up ?? !(old?.by == by && old!.up)),
+    );
+    _set(state.copyWith(search: _matches(_s, state.copyWith(search: search))));
   }
 
   /// Highlight one result (full path), or none.
@@ -1254,7 +1378,7 @@ class BrowserController extends Notifier<BrowserState> {
   Future<void> _startScan([_Session? of]) async {
     final ses = of ?? _s;
     final remote = ses.state.remote;
-    final base = ses.state.path;
+    final base = ses.state.openFolder;
     if (remote == null) return;
     final client = ref.read(engineControllerProvider).client;
     ses.cancelScan();
@@ -1283,7 +1407,7 @@ class BrowserController extends Notifier<BrowserState> {
     bool superseded() =>
         ses.searchGen != gen ||
         ses.state.remote != remote ||
-        ses.state.path != base ||
+        ses.state.openFolder != base ||
         !ses.state.search.inSubfolders;
     // Sampled across the scan, as _load does around a listing: a crypt remote
     // with the wrong key skips names silently and still answers 200.
@@ -1353,18 +1477,42 @@ class BrowserController extends Notifier<BrowserState> {
     _set(state.copyWith(selected: next));
   }
 
-  void clearSelection() => _set(
-    state.copyWith(
-      selected: const {},
-      tree: state.tree.copyWith(selected: const {}),
-    ),
-  );
+  void clearSelection() {
+    if (_s.columns case final view?) return view.deselect();
+    _set(
+      state.copyWith(
+        selected: const {},
+        tree: state.tree.copyWith(selected: const {}),
+      ),
+    );
+  }
 
   /// Make [names] the selection, less those the view does not show. The tree has
   /// a selection of its own and is left alone.
   void setSelection(Set<String> names) {
     if (state.viewMode.byPath || state.search.inSubfolders) return;
     _set(_selectVisible(state.copyWith(selected: names)));
+  }
+
+  /// Make [paths] the selection of the tree, less those that are not on screen.
+  /// The keyboard goes to [cursor], or stays. Columns select in one folder only:
+  /// that of the first one.
+  void setTreeSelection(Set<String> paths, {String? cursor}) {
+    if (!state.viewMode.byPath || state.search.inSubfolders) return;
+    if (_s.columns case final view?) {
+      if (paths.isEmpty) return view.deselect();
+      final folder = parentOf(cursor ?? paths.first);
+      return view.selectIn(
+        folder,
+        EntrySelection(
+          selected: paths.where((p) => parentOf(p) == folder),
+          anchor: cursor ?? paths.first,
+          focus: cursor ?? paths.first,
+        ),
+      );
+    }
+    final tree = state.tree.copyWith(selected: paths, cursor: cursor);
+    _set(_selectVisible(state.copyWith(tree: tree)));
   }
 
   /// Replace the selection with just [name] (used by type-to-navigate and the
@@ -1389,25 +1537,8 @@ class BrowserController extends Notifier<BrowserState> {
     // Results are single-selection for now (plan Phase B); select-all must
     // never reach rows that live in other folders.
     if (state.search.inSubfolders) return;
-    if (state.viewMode == ViewMode.columns) {
-      // One column, and none after it: Delete never takes a second one.
-      final folder = state.selectionFolder;
-      final all = {
-        for (final f in state.shownIn(
-          folder,
-          state.childrenOf(folder) ?? const [],
-        ))
-          if (matchesName(f.name, state.filter)) joinPath(folder, f.name),
-      };
-      _setTree(
-        _s,
-        (t) => t.copyWith(
-          expanded: columnChain(state.path, folder),
-          selected: all,
-        ),
-      );
-      return;
-    }
+    // One column, and none after it: Delete never takes a second one.
+    if (_s.columns case final view?) return view.selectAll();
     if (state.viewMode.byPath) {
       _set(
         state.copyWith(
@@ -1431,6 +1562,7 @@ class BrowserController extends Notifier<BrowserState> {
   /// rows as [selectAll], for the same reasons.
   void invertSelection() {
     if (state.search.inSubfolders) return;
+    if (_s.columns case final view?) return view.invertSelection();
     final was = (state.selected, state.tree.selected);
     selectAll();
     _set(
@@ -1455,57 +1587,33 @@ class BrowserController extends Notifier<BrowserState> {
   }
 
   void _putMode(_Session ses, ViewMode mode) {
-    final was = ses.state.viewMode;
-    if (was == ViewMode.columns && !mode.byPath) _leaveColumns(ses);
+    final was = ses.state;
+    if (was.viewMode == mode) return;
+    if (mode == ViewMode.columns) {
+      ses.state = was.copyWith(viewMode: mode, selected: const {});
+      return _enterColumns(ses, was);
+    }
+    final ask = was.viewMode == ViewMode.columns && _leaveColumns(ses);
     final s = ses.state;
     var next = s.copyWith(viewMode: mode);
-    if (mode.byPath && !was.byPath) {
+    if (mode.byPath && !was.viewMode.byPath) {
       next = next.copyWith(
         selected: const {},
         tree: s.tree.copyWith(
           selected: {for (final n in s.selected) joinPath(s.path, n)},
-          // Folders left open in the tree are not open columns.
-          expanded: mode == ViewMode.columns ? const {} : null,
         ),
       );
-    } else if (!mode.byPath && was.byPath) {
+    } else if (!mode.byPath && was.viewMode.byPath) {
       next = next.copyWith(
         selected: {
           for (final p in s.tree.selected)
             if (parentOf(p) == s.path) leafOf(p),
         },
-        tree: s.tree.copyWith(
-          selected: const {},
-          clearCursor: true,
-          expanded: was == ViewMode.columns ? const {} : null,
-        ),
+        tree: s.tree.copyWith(selected: const {}, clearCursor: true),
       );
-    } else if (mode == ViewMode.columns && was == ViewMode.tree) {
-      final chain = next.columnPaths.skip(1).toSet();
-      next = next.copyWith(tree: s.tree.copyWith(expanded: chain));
     }
     ses.state = _selectVisible(next);
-  }
-
-  /// The flat views show one folder: the one the selection is in, or the last
-  /// column when nothing is selected. Its listing is known, so nothing is asked
-  /// of the remote.
-  void _leaveColumns(_Session ses) {
-    final s = ses.state;
-    final to = s.selectionFolder;
-    final entries = to == s.path ? null : s.tree.children[to];
-    if (entries == null) return;
-    ses
-      ..dropLoads()
-      ..addStep(PanePlace(s.remote, to));
-    ses.state = s.copyWith(
-      path: to,
-      entries: entries,
-      loading: false,
-      clearError: true,
-      error: s.tree.errors[to],
-      filter: '',
-    );
+    if (ask) unawaited(_load(ses));
   }
 
   /// Give every tab the view that layouts sharing [to] remember, and note the
@@ -1516,33 +1624,32 @@ class BrowserController extends Notifier<BrowserState> {
     for (final ses in _sessions) {
       final s = ses.state;
       ses.views[from] = _viewOf(s);
+      final own = memory[viewKey(to, s.remote?.name ?? '')] ?? ses.views[to];
       final view =
-          memory[viewKey(to, s.remote?.name ?? '')] ??
-          ses.views[to] ??
+          own ??
           // These belong to the layout that is going away.
           (s.viewMode == ViewMode.columns ||
                   s.viewMode == ViewMode.gallery ||
                   s.viewMode == ViewMode.tree && _foldsIn(from) != null
               ? _viewOf(s.copyWith(viewMode: ViewMode.list))
-              : null);
-      final mode = _allowedHere(
-        view == null ? s.viewMode : _viewModeFrom(view.viewMode),
-        to,
-      );
+              : _viewOf(s));
+      final mode = _allowedHere(_viewModeFrom(view.viewMode), to);
       if (mode != s.viewMode) _putMode(ses, mode);
-      // Without a view to go to, what only the old layout has goes away.
       final (least, most) = gridSizesIn(to);
-      final noType = s.sortKey == SortKey.type && !sortsByTypeIn(to);
-      final key = view != null
-          ? _sortKeyFrom(view.sortKey)
-          : (noType ? SortKey.name : s.sortKey);
-      final up = view?.ascending ?? (noType || s.ascending);
-      ses.state = ses.state.copyWith(
-        gridSize: view?.gridSize ?? s.gridSize.clamp(least, most).toDouble(),
-        listSize: view?.listSize,
-      );
+      var key = _sortKeyFrom(view.sortKey);
+      var up = view.ascending;
+      var size = view.gridSize;
+      if (own == null) {
+        // Not every layout has this order, or tiles that small or large.
+        if (key == SortKey.type && !sortsByTypeIn(to)) {
+          (key, up) = (SortKey.name, true);
+        }
+        size = size.clamp(least, most).toDouble();
+      }
+      ses.state = ses.state.copyWith(gridSize: size, listSize: view.listSize);
       if (key != s.sortKey || up != s.ascending) {
         ses.state = _sorted(ses.state, key, up);
+        ses.columns?.setOrder(PaneColumns._orderOf(ses));
       }
     }
     _publish();
@@ -1557,12 +1664,12 @@ class BrowserController extends Notifier<BrowserState> {
   );
 
   /// Set the grid tile target width (density), clamped to what the layout in use
-  /// has.
-  void setGridSize(double px) {
-    final (least, most) = gridSizesIn(
+  /// has, or to [most] where its tiles can be larger.
+  void setGridSize(double px, {double? most}) {
+    final (least, top) = gridSizesIn(
       viewScopeOf(ref.read(arrangedLayoutProvider)),
     );
-    _set(state.copyWith(gridSize: px.clamp(least, most).toDouble()));
+    _set(state.copyWith(gridSize: px.clamp(least, most ?? top).toDouble()));
     _rememberView();
   }
 
@@ -1580,11 +1687,14 @@ class BrowserController extends Notifier<BrowserState> {
   void setSort(SortKey key, {bool? ascending}) {
     final asc = ascending ?? (key != state.sortKey || !state.ascending);
     _set(_sorted(state, key, asc));
+    _s.columns?.setOrder(PaneColumns._orderOf(_s));
     _rememberView();
   }
 
   static BrowserState _sorted(BrowserState s, SortKey key, bool asc) {
     final next = s.copyWith(sortKey: key, ascending: asc);
+    // The columns put their files in order themselves.
+    if (s.columns != null) return next;
     final tree = s.tree;
     return next.copyWith(
       entries: next.ordered(s.path, s.entries),
@@ -1602,42 +1712,13 @@ class BrowserController extends Notifier<BrowserState> {
   static BrowserState _sortedAgain(BrowserState s) =>
       _sorted(s, s.sortKey, s.ascending);
 
-  // ── columns ────────────────────────────────────────────────────────────────
-
-  /// Show [folder], a row of an open column, as the last column and select it.
-  /// Columns to the right of its own go away. With [select] false only the
-  /// column opens, for a selection that is still being moved by keys.
-  Future<void> openColumn(String folder, {bool select = true}) async {
-    if (state.viewMode != ViewMode.columns) return;
-    if (!isUnder(folder, state.path)) return;
-    _setTree(
-      _s,
-      (t) => t.copyWith(
-        expanded: {...columnChain(state.path, parentOf(folder)), folder},
-        selected: select ? {folder} : null,
-        cursor: select ? folder : null,
-      ),
-    );
-    if (!select) _set(_selectVisible(state));
-    if (state.tree.children[folder] == null &&
-        !state.tree.loading.contains(folder)) {
-      await _loadTreeFolder(folder);
-    }
-  }
-
-  /// Make [folder] the last column: those to the right of it go away, with what
-  /// is selected in them.
-  void closeColumnsAfter(String folder) {
-    if (state.viewMode != ViewMode.columns) return;
-    _setTree(_s, (t) => t.copyWith(expanded: columnChain(state.path, folder)));
-    _set(_selectVisible(state));
-  }
-
   // ── tree view ──────────────────────────────────────────────────────────────
 
   /// Open [folder] (a full path). Lists it on its FIRST expand only; a folder
-  /// whose listing is cached or already in flight costs nothing.
+  /// whose listing is cached or already in flight costs nothing. In columns it
+  /// becomes the last one.
   Future<void> expandNode(String folder) async {
+    if (_inColumns(_s)) return openColumn(folder, select: false);
     final tree = state.tree;
     if (!tree.expanded.contains(folder)) {
       _setTree(_s, (t) => t.copyWith(expanded: {...t.expanded, folder}));
@@ -1651,6 +1732,7 @@ class BrowserController extends Notifier<BrowserState> {
   /// the selection — they are no longer on screen, and a later bulk Delete
   /// must not purge what the user cannot see; the cursor climbs to the folder.
   void collapseNode(String folder) {
+    if (_inColumns(_s)) return closeColumnsAfter(parentOf(folder));
     _setTree(_s, (t) {
       final cursor = t.cursor;
       return t.copyWith(
@@ -1679,6 +1761,7 @@ class BrowserController extends Notifier<BrowserState> {
   Future<void> reloadTreeFolder(String folder, {Object? tab}) async {
     final ses = tab is _Session ? tab : _s;
     if (!_isOpen(ses)) return;
+    if (_inColumns(ses)) return _reloadColumns(ses, [folder]);
     if (folder == ses.state.path) {
       await refresh(tab: ses);
       return;
@@ -1697,6 +1780,7 @@ class BrowserController extends Notifier<BrowserState> {
   }
 
   void toggleTreeSelect(String fullPath) {
+    if (_s.columns case final view?) return view.click(fullPath, toggle: true);
     _setTree(_s, (t) {
       final next = Set<String>.from(t.selected);
       next.contains(fullPath) ? next.remove(fullPath) : next.add(fullPath);
@@ -1705,28 +1789,20 @@ class BrowserController extends Notifier<BrowserState> {
   }
 
   /// Replace the tree selection with [fullPath] and put the cursor on it.
-  void selectTreeOnly(String fullPath) =>
-      _setTree(_s, (t) => t.copyWith(selected: {fullPath}, cursor: fullPath));
+  void selectTreeOnly(String fullPath) => _inColumns(_s)
+      ? _selectInColumns(fullPath)
+      : _setTree(_s, (t) => t.copyWith(selected: {fullPath}, cursor: fullPath));
 
-  /// Make [paths] the tree selection, less those that are not on screen, with
-  /// the cursor on [cursor] or where it was.
-  void setTreeSelection(Set<String> paths, {String? cursor}) {
-    if (!state.viewMode.byPath || state.search.inSubfolders) return;
-    _set(
-      _selectVisible(
-        state.copyWith(
-          tree: state.tree.copyWith(selected: paths, cursor: cursor),
-        ),
-      ),
+  void setTreeCursor(String? fullPath) {
+    // In columns the keyboard is where the selection is.
+    if (_inColumns(_s)) return;
+    _setTree(
+      _s,
+      (t) => fullPath == null
+          ? t.copyWith(clearCursor: true)
+          : t.copyWith(cursor: fullPath),
     );
   }
-
-  void setTreeCursor(String? fullPath) => _setTree(
-    _s,
-    (t) => fullPath == null
-        ? t.copyWith(clearCursor: true)
-        : t.copyWith(cursor: fullPath),
-  );
 
   /// Commit a tree change to [ses] — which may no longer be the active tab by
   /// the time an async listing lands, so the emit is conditional.
@@ -1734,24 +1810,6 @@ class BrowserController extends Notifier<BrowserState> {
     final s = ses.state;
     ses.state = s.copyWith(tree: fn(s.tree));
     _changed(ses);
-  }
-
-  /// The tree of [s] once a listing of [folder] holds only [names]. The columns
-  /// of a folder that was listed there and is gone go away: it would still be
-  /// the open folder, and Paste or New folder would make it again.
-  static TreeState _without(BrowserState s, String folder, Set<String> names) {
-    final tree = withoutGone(s.tree, folder, names);
-    if (s.viewMode != ViewMode.columns) return tree;
-    final closed = {
-      for (final f in s.childrenOf(folder) ?? const <RcloneFile>[])
-        if (!names.contains(f.name)) joinPath(folder, f.name),
-    };
-    return tree.copyWith(
-      expanded: {
-        for (final p in tree.expanded)
-          if (!closed.any((gone) => p == gone || isUnder(p, gone))) p,
-      },
-    );
   }
 
   /// One `operations/list` for [folder], committed to the tab that asked for
@@ -1798,7 +1856,7 @@ class BrowserController extends Notifier<BrowserState> {
             hidden: flagged == null
                 ? null
                 : ses.state.hidden.withFlags(flagged),
-            tree: _without(ses.state, folder, {for (final f in list) f.name})
+            tree: withoutGone(t, folder, {for (final f in list) f.name})
                 .copyWith(
                   children: {...t.children, folder: list},
                   loading: {...t.loading}..remove(folder),
@@ -1813,16 +1871,6 @@ class BrowserController extends Notifier<BrowserState> {
       _setTree(
         ses,
         (t) => (missing ? withoutGone(t, folder, const {}) : t).copyWith(
-          // A column that was there and now is not closes, see [_without].
-          expanded:
-              missing &&
-                  ses.state.viewMode == ViewMode.columns &&
-                  t.children[folder] != null
-              ? {
-                  for (final p in t.expanded)
-                    if (p != folder && !isUnder(p, folder)) p,
-                }
-              : null,
           children: missing ? ({...t.children}..remove(folder)) : null,
           errors: {...t.errors, folder: '$e'},
           loading: {...t.loading}..remove(folder),
@@ -1903,7 +1951,7 @@ class BrowserController extends Notifier<BrowserState> {
                 ? null
                 : ses.state.hidden.withFlags(flagged),
             // For the cursor, which [_selectVisible] leaves alone.
-            tree: _without(ses.state, path, names),
+            tree: withoutGone(ses.state.tree, path, names),
             loading: false,
             clearError: true,
             hiddenUndecryptable: hiddenForBackend(

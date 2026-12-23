@@ -123,10 +123,19 @@ class OsIntegration {
   }
 
   /// Opens [path] with its default OS application. Returns false if the file is
-  /// missing or the OS rejected the request.
+  /// missing, the OS rejected the request, or there is no application for it.
   Future<bool> openWithDefaultApp(String path) async {
     final f = File(path);
     if (!f.existsSync()) return false;
+    // The launcher says yes on Linux whether there is an application or not. A
+    // desktop without this command gets the launcher.
+    if (_os == TargetPlatform.linux && subprocessAllowedHere) {
+      try {
+        return (await _run('gio', ['open', f.absolute.path])).exitCode == 0;
+      } catch (_) {
+        // Below.
+      }
+    }
     try {
       return await _launch(Uri.file(f.absolute.path));
     } catch (_) {

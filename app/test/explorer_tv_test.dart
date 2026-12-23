@@ -158,7 +158,7 @@ void main() {
     for (final open in [r.menu, r.holdOk, r.right]) {
       await open();
       expect(find.byType(ExplorerTvMenuPanel), findsOneWidget);
-      expect(r.at, 'Preview', reason: 'the held key must not go on');
+      expect(r.at, 'Open', reason: 'the held key must not go on');
       expect(find.text('Budget 2026.xlsx'), findsNWidgets(2));
       open == r.right ? await r.left() : await r.back();
       expect(find.byType(ExplorerTvMenuPanel), findsNothing);
@@ -321,6 +321,37 @@ void main() {
     }
     expect(r.at, startsWith('Budget'));
     expect(r.client.writes, isEmpty);
+  });
+
+  tvTest('a transfer that starts says so in a line without the focus', (
+    r,
+  ) async {
+    await _openWork(r);
+    final line = find.byKey(const ValueKey('tv-transfer-line'));
+    expect(line, findsNothing);
+    final at = r.at;
+    final jobs = r.container.read(jobsControllerProvider.notifier);
+    final id = jobs
+        .add(type: JobType.copy, source: 'work:a.mkv', dest: 'box:a.mkv')
+        .id;
+    jobs.update(id, bytes: 45, total: 100);
+    await r.settle();
+    expect(line, findsOneWidget);
+    expect(find.text('Copying a.mkv, 45%'), findsOneWidget);
+    expect(r.at, at);
+    r.expectFocus('with the line');
+    await r.shot('transfer_line');
+    await r.down();
+    expect(r.at, startsWith('Holiday photos'));
+    await r.left();
+    await r.goTo('Transfers, 45%');
+    await r.ok();
+    expect(find.byType(ExplorerTvTransfers), findsOneWidget);
+    expect(line, findsNothing);
+    await r.back();
+    expect(line, findsNothing, reason: 'it was seen');
+    jobs.markDone(id, JobStatus.success);
+    await r.settle();
   });
 
   tvTest('a running transfer is cancelled from its menu', (r) async {

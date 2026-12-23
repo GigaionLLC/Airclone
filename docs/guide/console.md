@@ -15,14 +15,6 @@ refuses everything else. The refusals are listed below, with the reason for each
 If you only want to copy, move or sync files, use the transfer dialogs described in
 [Transferring files](transferring.md). The console is for the things those dialogs do not cover.
 
-## Turning it on
-
-Every route to the console is hidden until **Advanced mode** is on. It is off by default, and it is
-a per-device setting.
-
-Turn it on in **Settings → Advanced mode** (the card at the top of Settings — a dialog on desktop, the
-`Settings` tab on a phone).
-
 ## Opening a console tab
 
 A console is a tab in a pane, alongside browser tabs. Its tab is labelled `Console`.
@@ -35,7 +27,8 @@ A console is a tab in a pane, alongside browser tabs. Its tab is labelled `Conso
 | The phone's `Files` tab | Terminal icon in the `Airclone` header, tooltip `Open console` | The phone shell |
 
 The tab strip only appears when a pane has more than one tab (or when its only tab is a console), so
-on a fresh single-tab pane the address-row button is the one you will find first.
+on a fresh single-tab pane the address-row button is the one you will find first. A narrow pane leaves
+that button out to keep room for the path; use the command palette there.
 
 To close a console: the `✕` on its tab on desktop, or the header button on a phone, whose tooltip
 reads `Close console`. On the phone, the system Back button closes a console tab too. Closing a
@@ -262,7 +255,7 @@ while it runs.
 
 ## See also
 
-- [Getting started](getting-started.md) — installing, adding your first remote, Advanced mode
+- [Getting started](getting-started.md) — installing and adding your first remote
 - [Transferring files](transferring.md) — copy, move and sync through the dialogs
 - [Mounting and sharing](mount-and-share.md) — the supported replacements for `mount` and `serve`
 - [Config and devices](config-and-devices.md) — where your remotes actually live

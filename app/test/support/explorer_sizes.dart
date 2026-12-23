@@ -94,7 +94,6 @@ Future<void> _walk(
   final prefs = <String, Object>{
     'layout_${device.name}': 'explorer',
     'show_experimental_layouts': true,
-    'advanced_mode': true,
   };
   SharedPreferences.setMockInitialValues(prefs);
   final loaded = await loadLayoutPreferences();
@@ -304,7 +303,7 @@ Future<void> _expectCommands(WidgetTester t, Size window) async {
   final wanted = menuGroups(s, [
     ...CommandMenus.bar,
     ...CommandMenus.overflow,
-    ...CommandMenus.item,
+    ...explorerOpening(s, CommandMenus.item),
     ...AppCommands.newMenu.children!(s),
     ...AppCommands.view.children!(s),
     ...AppCommands.show.children!(s),

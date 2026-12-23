@@ -12,7 +12,6 @@ import 'package:airclone/src/state/view_memory.dart';
 import 'package:airclone/src/ui/column_header.dart' show SortKey;
 import 'package:airclone/src/ui/commands/entry_target.dart';
 import 'package:airclone/src/ui/explorer/explorer_file_area.dart';
-import 'package:airclone/src/ui/explorer/explorer_file_area_details.dart';
 import 'package:airclone/src/ui/explorer/explorer_file_area_drag.dart';
 import 'package:airclone/src/ui/explorer/explorer_file_area_tile.dart';
 import 'package:airclone/src/ui/explorer/explorer_file_area_tree.dart';
@@ -830,6 +829,20 @@ void main() {
         expect(find.byType(SegmentedButton<SearchScope>), findsNothing);
         expect(t.getSize(a.item('one')).height, 32, reason: 'as in Details');
 
+        // By size and back: folders stay first, and the folder behind the
+        // results keeps its order.
+        a.client.folders['Photos']!.add(_entry('Photos/a one.txt', size: 9));
+        a.pane.retrySearch();
+        await t.pumpAndSettle();
+        final behind = (a.state.sortKey, a.state.ascending);
+        await t.tap(find.text('Name'));
+        await t.pumpAndSettle();
+        expect(a.order, ['one', 'a one.txt', 'one.txt']);
+        await t.tap(find.text('Name'));
+        await t.pumpAndSettle();
+        expect(a.order, ['one', 'one.txt', 'a one.txt']);
+        expect((a.state.sortKey, a.state.ascending), behind);
+
         await a.click('one.txt');
         expect(a.lit, {'one.txt'});
         await a.click('one', button: kSecondaryButton);
@@ -1092,13 +1105,6 @@ void main() {
     expect(find.semantics.byLabel('Files in Photos'), findsOne);
     semantics.dispose();
   }, variant: _windows);
-
-  test('dates have no zeros in front, unless the year is', () {
-    expect(explorerShortDate('01/05/2026'), '1/5/2026');
-    expect(explorerShortDate('12/10/2026'), '12/10/2026');
-    expect(explorerShortDate('05.01.2026'), '5.1.2026');
-    expect(explorerShortDate('2026-01-05'), '2026-01-05');
-  });
 
   testWidgets('hours follow the setting of the system', (t) async {
     t.platformDispatcher.alwaysUse24HourFormatTestValue = true;

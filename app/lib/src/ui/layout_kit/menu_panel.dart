@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../commands/command.dart' show CommandMark;
+import '../overflow_name.dart';
 import '../theme/motion.dart';
 import '../theme/tokens.dart';
 
@@ -567,7 +568,7 @@ class KitMenuPanel extends StatelessWidget {
         horizontal: s.rowInset,
         vertical: s.rowGap / 2,
       ),
-      constraints: BoxConstraints.tightFor(height: s.rowHeight),
+      constraints: BoxConstraints(minHeight: s.rowHeight),
       padding: EdgeInsets.symmetric(horizontal: s.rowPadding),
       child: Row(
         children: [
@@ -609,10 +610,9 @@ class KitMenuPanel extends StatelessWidget {
             SizedBox(width: s.iconGap),
           ],
           Expanded(
-            child: Text(
+            child: OverflowName(
               item.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+              rowHeight: s.rowHeight,
               style: TextStyle(fontSize: s.fontSize, color: color),
             ),
           ),

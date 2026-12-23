@@ -120,13 +120,13 @@ void main() {
     expect(_strip(t).topLeft, Offset.zero);
     final end = _strip(t).right.round();
     expect(end, lessThan(320));
-    expect(runner.region('drag'), [end, 0, 1280 - 138, 40]);
-    expect(runner.region('max'), [1280 - 92, 0, 1280 - 46, 40]);
+    expect(runner.region('drag'), [end, 0, 1280 - 138, 42]);
+    expect(runner.region('max'), [1280 - 92, 0, 1280 - 46, 42]);
 
     // The same window on a monitor at 150%, in its own pixels.
     t.view.devicePixelRatio = 1.25;
     await _settle(t);
-    expect(runner.region('max'), [1165, 0, 1223, 50]);
+    expect(runner.region('max'), [1165, 0, 1223, 53]);
     t.view.devicePixelRatio = 1;
     await _settle(t);
 
@@ -246,7 +246,7 @@ void main() {
     final card = t.getRect(
       find.descendant(of: dialog, matching: find.byType(Material)).first,
     );
-    expect(card.top, greaterThanOrEqualTo(40));
+    expect(card.top, greaterThanOrEqualTo(42));
     expect(runner.region('drag'), drag);
     for (final (label, method) in [
       ('Minimize', 'minimize'),
@@ -289,9 +289,9 @@ void main() {
       await _settle(t);
       expect(runner.asked.last, true);
       expect(_button('Close'), findsOneWidget);
-      expect(t.getRect(find.byType(BackButton)).top, greaterThanOrEqualTo(40));
-      expect(runner.region('drag'), [0, 0, width - 138, 40]);
-      expect(runner.region('max'), [width - 92, 0, width - 46, 40]);
+      expect(t.getRect(find.byType(BackButton)).top, greaterThanOrEqualTo(42));
+      expect(runner.region('drag'), [0, 0, width - 138, 42]);
+      expect(runner.region('max'), [width - 92, 0, width - 46, 42]);
     }
     // A menu of the page still gets its own clicks.
     showMenu<void>(
@@ -315,14 +315,14 @@ void main() {
     showLookIntro(_home(t), LookIntroReason.settings);
     await _settle(t);
     expect(find.byType(LookIntroPage), findsOneWidget);
-    expect(runner.region('drag')[3], 40);
+    expect(runner.region('drag')[3], 42);
   }, size: const Size(690, 800));
 
   _test('clicks for a menu over the bar do not go to Windows', (
     t,
     runner,
   ) async {
-    expect(runner.region('drag')[3], 40);
+    expect(runner.region('drag')[3], 42);
     showExplorerMenu(
       t.element(find.byType(ExplorerTabStrip)),
       const Offset(500, 10),
@@ -334,7 +334,7 @@ void main() {
     await t.tapAt(const Offset(700, 20));
     await _settle(t);
     expect(find.text('Anything'), findsNothing);
-    expect(runner.region('drag')[3], 40);
+    expect(runner.region('drag')[3], 42);
   });
 
   _test('Quick Look stays below the bar', (t, runner) async {
@@ -345,9 +345,9 @@ void main() {
     showQuickLook(_home(t), kDrive, '', files, 1);
     await _settle(t);
     final name = find.text('alpha.txt').last;
-    expect(t.getRect(name).top, greaterThan(40));
+    expect(t.getRect(name).top, greaterThan(42));
     // The dark behind it is not something to click.
-    expect(runner.region('drag')[3], 40);
+    expect(runner.region('drag')[3], 42);
   });
 
   _test('shows what the window says about itself', (t, runner) async {
@@ -383,7 +383,7 @@ void main() {
   });
 
   test('the buttons can be read, however dark a dialog makes the bar', () {
-    for (final strip in const [Color(0xFFE8EBF0), Color(0xFF202020)]) {
+    for (final strip in const [Color(0xFFF3F3F3), Color(0xFF202020)]) {
       for (final shade in [0.0, .38, .54, .94]) {
         final behind = Color.alphaBlend(
           Colors.black.withValues(alpha: shade),
@@ -418,10 +418,10 @@ void main() {
     final app = ProviderScope.containerOf(t.element(find.byType(SizedBox)));
     app.read(titleBarProvider.notifier).hold(routes);
     await _settle(t);
-    expect(t.getRect(_button('Close')), const Rect.fromLTWH(0, 0, 46, 40));
+    expect(t.getRect(_button('Close')), const Rect.fromLTWH(0, 0, 46, 42));
     expect(t.getRect(_button('Minimize')).left, 92);
     expect(runner.region('max'), [
-      for (final v in [46, 0, 92, 40]) v * t.view.devicePixelRatio.round(),
+      for (final v in [46, 0, 92, 42]) v * t.view.devicePixelRatio.round(),
     ]);
     await t.pumpWidget(const SizedBox());
     routes.dispose();

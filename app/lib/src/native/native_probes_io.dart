@@ -155,11 +155,12 @@ typedef _FindCloseDart = int Function(Pointer<Void>);
 const int _findDataBytes = 592;
 const int _findDataName = 44;
 
-/// FILE_ATTRIBUTE_HIDDEN and FILE_ATTRIBUTE_SYSTEM.
-const int _hiddenOrSystem = 0x2 | 0x4;
+/// FILE_ATTRIBUTE_HIDDEN. Not FILE_ATTRIBUTE_SYSTEM, which folders with an icon
+/// of their own have too: Windows lists a file that is only that.
+const int _hiddenFlag = 0x2;
 
-/// The names in each of [folders] (absolute paths) that Windows marks as hidden
-/// or as its own. A folder that cannot be read is left out of the answer.
+/// The names in each of [folders] (absolute paths) that Windows marks as hidden.
+/// A folder that cannot be read is left out of the answer.
 ///
 /// One listing per folder, never a question per file, which on a network drive
 /// would be a round trip each. It still waits for the disk: not for the main
@@ -189,7 +190,7 @@ Map<String, Set<String>> windowsHiddenNames(List<String> folders) {
         final names = <String>{};
         try {
           do {
-            if (found.cast<Uint32>().value & _hiddenOrSystem != 0) {
+            if (found.cast<Uint32>().value & _hiddenFlag != 0) {
               names.add((found + _findDataName).cast<Utf16>().toDartString());
             }
           } while (next(handle, found) != 0);
@@ -218,6 +219,61 @@ String _everythingIn(String folder) {
   return p.startsWith(r'\\')
       ? '\\\\?\\UNC\\${p.substring(2)}\\*'
       : '\\\\?\\$p\\*';
+}
+
+/// The volume, the number and the time of making of the folder that
+/// [absolutePath] leads to, through links as well. Null off Windows and when it
+/// cannot be asked.
+String? windowsFolderIdentity(String absolutePath) {
+  if (!Platform.isWindows || absolutePath.isEmpty) return null;
+  Pointer<Utf16>? path;
+  Pointer<Uint32>? info;
+  try {
+    final kernel32 = DynamicLibrary.open('kernel32.dll');
+    final open = kernel32
+        .lookupFunction<
+          IntPtr Function(
+            Pointer<Utf16>,
+            Uint32,
+            Uint32,
+            Pointer<Void>,
+            Uint32,
+            Uint32,
+            IntPtr,
+          ),
+          int Function(Pointer<Utf16>, int, int, Pointer<Void>, int, int, int)
+        >('CreateFileW');
+    final ask = kernel32
+        .lookupFunction<
+          Int32 Function(IntPtr, Pointer<Uint32>),
+          int Function(int, Pointer<Uint32>)
+        >('GetFileInformationByHandle');
+    final close = kernel32
+        .lookupFunction<Int32 Function(IntPtr), int Function(int)>(
+          'CloseHandle',
+        );
+    path = absolutePath.replaceAll('/', r'\').toNativeUtf16();
+    // Reads nothing, keeps nobody out, opens what is there, and folders too.
+    final handle = open(path, 0, 7, nullptr, 3, 0x02000000, 0);
+    if (handle == -1) return null;
+    try {
+      // BY_HANDLE_FILE_INFORMATION: 13 numbers of 32 bits.
+      info = malloc<Uint32>(13);
+      if (ask(handle, info) == 0) return null;
+      return [
+        info[7], // The volume.
+        ...[info[11], info[12]], // The number.
+        ...[info[1], info[2]], // When it was made.
+      ].join(':');
+    } finally {
+      close(handle);
+    }
+  } catch (_) {
+    return null;
+  } finally {
+    if (path != null) malloc.free(path);
+    if (info != null) malloc.free(info);
+  }
 }
 
 /// The running ABI as rclone names architectures, e.g. `windows_x64`,

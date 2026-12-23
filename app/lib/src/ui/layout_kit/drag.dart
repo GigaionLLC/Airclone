@@ -6,6 +6,7 @@ import 'package:super_drag_and_drop/super_drag_and_drop.dart';
 import '../../rclone/models/remote.dart';
 import '../../state/host_platform.dart';
 import '../native_drag.dart';
+import '../overflow_name.dart';
 import '../pane_drag.dart';
 import '../theme/tokens.dart';
 import '../touch.dart';
@@ -14,7 +15,8 @@ import 'places.dart';
 
 /// Whether dropping [files] on [to] moves them: only within one remote that can
 /// move on its own side ([movesItself]), because any other move is a download,
-/// an upload and a delete. Ctrl always copies and Shift always moves.
+/// an upload and a delete. Ctrl always copies and Shift always moves; on a Mac
+/// Option and Command do.
 bool dropMoves(
   PaneDragData files,
   Remote to, {
@@ -64,7 +66,8 @@ KitDropTarget? dropTargetFor(
   required bool Function() movesItself,
   String? item,
 }) {
-  if (files != null && !canDropOn(files, to)) return null;
+  final keys = dragModifiers();
+  if (files != null && !canDropOn(files, to, copies: keys.ctrl)) return null;
   return KitDropTarget(
     remote: to.remote,
     path: to.path,
@@ -75,7 +78,7 @@ KitDropTarget? dropTargetFor(
           files,
           to.remote,
           movesItself: files.remote == to.remote && movesItself(),
-          keys: dragModifiers(),
+          keys: keys,
         ),
   );
 }
@@ -409,10 +412,8 @@ class KitDropLabel extends StatelessWidget {
         Icon(target.moves ? moveIcon : copyIcon, size: 12, color: accent),
         const SizedBox(width: 5),
         Flexible(
-          child: Text(
+          child: OverflowName(
             target.label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
             style: TextStyle(fontSize: fontSize, color: text),
           ),
         ),

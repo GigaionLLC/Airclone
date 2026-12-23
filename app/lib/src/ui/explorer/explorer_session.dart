@@ -16,19 +16,36 @@ import 'explorer_nav_pane.dart';
 /// Whether the window is arranged for the Explorer layout, and the switch
 /// between that and the arrangement every other layout has.
 ///
-/// The details pane and the transfers dock are the same switches in both, but
+/// The side panes and the transfers dock are the same switches in both, but
 /// each layout has its own idea of whether they are open. So this one's are
 /// remembered here, and the other's put back on leaving.
 class ExplorerSession extends Notifier<bool> {
   static const _widthKey = 'explorer_nav_width';
-  static const _detailsKey = 'explorer_details';
   static const _detailsWidthKey = 'explorer_details_width';
 
   final _subs = <ProviderSubscription<Object?>>[];
   bool _loaded = false;
-  bool _details = false;
-  bool _dock = false;
-  ({bool details, bool dock})? _elsewhere;
+
+  /// Kept as `explorer_<name>`. The transfers only for this run of the app.
+  static final _switches = {
+    'nav': sidebarVisibleProvider,
+    'details': inspectorVisibleProvider,
+    'preview': previewPaneVisibleProvider,
+    _dock: jobsDockExpandedProvider,
+  };
+  static const _dock = 'dock';
+
+  /// This layout's, until and while it is in use.
+  final _on = <String, bool>{
+    'nav': true,
+    'details': false,
+    'preview': false,
+    _dock: false,
+  };
+
+  /// Changed in this run, so what was stored no longer counts.
+  final _changed = <String>{};
+  Map<String, bool>? _elsewhere;
 
   @override
   bool build() {
@@ -39,24 +56,23 @@ class ExplorerSession extends Notifier<bool> {
   /// Not during a build: it changes providers.
   void enter() {
     if (state) return;
-    _elsewhere = (
-      details: ref.read(inspectorVisibleProvider),
-      dock: ref.read(jobsDockExpandedProvider),
-    );
+    _elsewhere = {for (final e in _switches.entries) e.key: ref.read(e.value)};
     if (!_loaded) {
       _loaded = true;
       final p = ref.read(layoutPreferencesProvider);
       p != null ? _read(p) : unawaited(_load());
     }
     ref.read(windowTabsProvider.notifier).enter();
-    _arrange(details: _details, dock: _dock);
+    _put(_on);
     _subs.addAll([
-      ref.listen<bool>(inspectorVisibleProvider, (_, on) {
-        if (on == _details) return;
-        _details = on;
-        unawaited(_save((p) => p.setBool(_detailsKey, on)));
-      }),
-      ref.listen<bool>(jobsDockExpandedProvider, (_, on) => _dock = on),
+      for (final MapEntry(key: name, value: provider) in _switches.entries)
+        ref.listen<bool>(provider, (_, on) {
+          if (_on[name] == on) return;
+          _on[name] = on;
+          _changed.add(name);
+          if (name == _dock) return;
+          unawaited(_save((p) => p.setBool('explorer_$name', on)));
+        }),
       ref.listen<double>(
         explorerNavWidthProvider,
         (_, width) => unawaited(_save((p) => p.setDouble(_widthKey, width))),
@@ -84,19 +100,23 @@ class ExplorerSession extends Notifier<bool> {
     for (final pane in const [0, 1]) {
       views.restoreClassic(pane);
     }
-    if (_elsewhere case final was?) {
-      _arrange(details: was.details, dock: was.dock);
-    }
+    if (_elsewhere case final was?) _put(was);
     state = false;
   }
 
-  void _arrange({required bool details, required bool dock}) {
-    ref.read(inspectorVisibleProvider.notifier).state = details;
-    ref.read(jobsDockExpandedProvider.notifier).state = dock;
+  void _put(Map<String, bool> on) {
+    for (final e in on.entries) {
+      ref.read(_switches[e.key]!.notifier).state = e.value;
+    }
   }
 
   void _read(SharedPreferences p) {
-    if (p.get(_detailsKey) case final bool on) _details = on;
+    for (final name in _switches.keys) {
+      if (name == _dock || _changed.contains(name)) continue;
+      if (p.get('explorer_$name') case final bool on) _on[name] = on;
+    }
+    // They share one place.
+    if (_on['details']!) _on['preview'] = false;
     if (p.get(_widthKey) case final double width when width.isFinite) {
       ref.read(explorerNavWidthProvider.notifier).state = width.clamp(
         ExplorerNavPane.minWidth,
@@ -115,11 +135,8 @@ class ExplorerSession extends Notifier<bool> {
   Future<void> _load() async {
     try {
       final p = await SharedPreferences.getInstance();
-      final before = _details;
       _read(p);
-      if (state && ref.read(inspectorVisibleProvider) == before) {
-        ref.read(inspectorVisibleProvider.notifier).state = _details;
-      }
+      if (state) _put({..._on});
     } catch (_) {
       // Without them it starts as it does the first time.
     }

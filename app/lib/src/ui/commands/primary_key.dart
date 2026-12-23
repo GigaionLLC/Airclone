@@ -18,6 +18,14 @@ bool primaryPressed() => isAppleKeys
     ? HardwareKeyboard.instance.isMetaPressed
     : HardwareKeyboard.instance.isControlPressed;
 
+/// [primaryPressed], or Ctrl itself: for a layout that keeps Ctrl working beside
+/// Command.
+bool primaryOrCtrlPressed() =>
+    primaryPressed() || HardwareKeyboard.instance.isControlPressed;
+
+/// What the main modifier is called.
+String get primaryName => isAppleKeys ? 'Cmd' : 'Ctrl';
+
 /// Which keyboards a [CommandKey] is for.
 enum KeyboardKind { any, apple, other }
 
@@ -58,9 +66,11 @@ class CommandKey {
   /// No modifier at all.
   bool get isBare => !primary && !control && !alt && !shift;
 
-  /// Whether a browser takes it before the page can.
-  bool get isBrowsers =>
-      HostPlatform.isWeb &&
+  /// Whether this is a browser that takes it before the page can.
+  bool get isBrowsers => HostPlatform.isWeb && browsersKeep;
+
+  /// Whether browsers take it before the page can.
+  bool get browsersKeep =>
       !alt &&
       (primary && (_browserKeys.contains(trigger) || !shift && _isDigit) ||
           control && trigger == LogicalKeyboardKey.tab);
@@ -88,7 +98,7 @@ class CommandKey {
   /// the web page has none.
   String get words => [
     if (control) 'Ctrl',
-    if (primary) isAppleKeys ? 'Cmd' : 'Ctrl',
+    if (primary) primaryName,
     if (alt) isAppleKeys ? 'Option' : 'Alt',
     if (shift) 'Shift',
     _names[trigger] ?? trigger.keyLabel,

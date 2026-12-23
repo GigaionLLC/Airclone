@@ -5,6 +5,7 @@ import '../../state/browser_controller.dart';
 import '../../state/engine_controller.dart';
 import '../../state/pane_layout.dart';
 import '../../state/shell_layout.dart';
+import '../../state/transfers_list.dart';
 import '../browser_pane.dart';
 import '../theme/tokens.dart';
 import 'sidebar.dart';
@@ -16,17 +17,25 @@ import 'work_area.dart';
 /// The Airclone layout on a desktop-sized window: top bar · [ locations sidebar |
 /// explorer | inspector ] · jobs dock · status bar. The explorer is single-pane
 /// by default with a dual-pane toggle.
-class ClassicShell extends StatelessWidget {
+class ClassicShell extends ConsumerWidget {
   const ClassicShell({super.key});
 
   @override
-  Widget build(BuildContext context) => const Column(
-    children: [
-      ShellTopBar(),
-      Expanded(child: SidebarAndWorkArea()),
-      ShellStatusBar(),
-    ],
-  );
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Its list of transfers is the dock.
+    ref.listen(transfersListProvider, (_, shown) {
+      if (!shown.isOpen) return;
+      ref.read(jobsDockExpandedProvider.notifier).state = true;
+      ref.read(transfersListProvider.notifier).close();
+    });
+    return const Column(
+      children: [
+        ShellTopBar(),
+        Expanded(child: SidebarAndWorkArea()),
+        ShellStatusBar(),
+      ],
+    );
+  }
 }
 
 /// The sidebar + work area. For the OS skins in single-pane mode the active

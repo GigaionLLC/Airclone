@@ -3,8 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/app_layout.dart';
 import '../state/arranged_layout.dart';
+import '../state/host_platform.dart';
 import 'commands/app_commands.dart';
+import 'commands/primary_key.dart';
 import 'dialog_body.dart';
+import 'layout_kit/text_size.dart';
 import 'theme/tokens.dart';
 
 const _groups = <(String, List<(String, String)>)>[
@@ -42,6 +45,7 @@ const _groups = <(String, List<(String, String)>)>[
     [
       ('F2', 'Rename'),
       ('Del', 'Delete'),
+      ('Shift + Del', 'Delete permanently'),
       ('Ctrl + C', 'Copy'),
       ('Ctrl + X', 'Cut'),
       ('Ctrl + V', 'Paste'),
@@ -51,22 +55,41 @@ const _groups = <(String, List<(String, String)>)>[
 
 /// A line of the list for a layout that takes its keys from the commands: a
 /// command with all of its keys, or a key of some layouts that no command has.
+/// That is asked for when the list is made, and is null on a keyboard without it.
 typedef _Line = ({
   AppCommand? command,
-  String? keys,
+  String? Function()? keys,
   String? label,
   Set<AppLayout> layouts,
 });
 
+const _explorer = {AppLayout.explorer};
+const _both = {AppLayout.explorer, AppLayout.linux};
+
 _Line _of(AppCommand c, [String? label]) =>
     (command: c, keys: null, label: label, layouts: const {});
-_Line _key(
+_Line _key(String keys, String label, {Set<AppLayout> layouts = _explorer}) =>
+    (command: null, keys: () => keys, label: label, layouts: layouts);
+
+/// [keys] with the main modifier.
+_Line _withPrimary(
   String keys,
   String label, {
-  Set<AppLayout> layouts = const {AppLayout.explorer},
-}) => (command: null, keys: keys, label: label, layouts: layouts);
+  Set<AppLayout> layouts = _explorer,
+}) => (
+  command: null,
+  keys: () => '$primaryName+$keys',
+  label: label,
+  layouts: layouts,
+);
 
-const _both = {AppLayout.explorer, AppLayout.linux};
+/// Browsers change their own tabs with these.
+_Line _notInBrowser(_Line line) => (
+  command: null,
+  keys: () => HostPlatform.isWeb ? null : line.keys!(),
+  label: line.label,
+  layouts: line.layouts,
+);
 
 /// Every layout but Airclone's takes its keys from the commands, and so does
 /// this list: it cannot say anything else than the menus do. A command without a
@@ -102,10 +125,10 @@ final _commandGroups = <(String, List<_Line>)>[
       _of(MoreCommands.moveTabLeft),
       _of(MoreCommands.moveTabRight),
       _of(MoreCommands.tabOverview),
-      _key('Ctrl+Tab', 'Next tab'),
-      _key('Ctrl+Shift+Tab', 'Previous tab'),
-      _key('Ctrl+1 to 8', 'Go to a tab'),
-      _key('Ctrl+9', 'Go to the last tab'),
+      _notInBrowser(_key('Ctrl+Tab', 'Next tab')),
+      _notInBrowser(_key('Ctrl+Shift+Tab', 'Previous tab')),
+      _notInBrowser(_withPrimary('1 to 8', 'Go to a tab')),
+      _notInBrowser(_withPrimary('9', 'Go to the last tab')),
       _key('F6', 'Next part of the window'),
       _of(AppCommands.nextRegion),
       _of(AppCommands.previousRegion),
@@ -125,7 +148,13 @@ final _commandGroups = <(String, List<_Line>)>[
       _of(AppCommands.preview),
       _key('Enter', 'Open'),
       _key('Shift+Arrows', 'Select more', layouts: _both),
-      _key('Ctrl+Space', 'Select or deselect', layouts: _both),
+      (
+        command: null,
+        // The system has both on a Mac.
+        keys: () => isAppleKeys ? null : 'Ctrl+Space',
+        label: 'Select or deselect',
+        layouts: _both,
+      ),
       _of(AppCommands.selectAll),
       _of(AppCommands.selectNone),
       _of(AppCommands.invertSelection),
@@ -134,7 +163,7 @@ final _commandGroups = <(String, List<_Line>)>[
       _key('Esc', 'Select none'),
       _key('Esc', 'End the search', layouts: {AppLayout.linux}),
       _key('Shift+F10', 'Open the menu', layouts: _both),
-      _key('Ctrl+Wheel', 'Larger or smaller icons', layouts: _both),
+      _withPrimary('Wheel', 'Larger or smaller icons', layouts: _both),
     ],
   ),
   (
@@ -142,6 +171,7 @@ final _commandGroups = <(String, List<_Line>)>[
     [
       _of(AppCommands.rename),
       _of(AppCommands.delete),
+      _of(AppCommands.deleteForGood),
       _of(AppCommands.cut),
       _of(AppCommands.copy),
       _of(AppCommands.paste),
@@ -177,7 +207,7 @@ List<(String, List<(String, String)>)> layoutShortcuts(CommandScope s) => [
                 for (final keys in s.spec.keys.wordsOf(c.id))
                   (keys, line.label ?? c.label(s)),
             ] else if (line.layouts.contains(s.layout))
-              (line.keys!, line.label!),
+              if (line.keys!() case final keys?) (keys, line.label!),
         ]
         case final rows when rows.isNotEmpty)
       (title, rows),
@@ -202,7 +232,7 @@ class _ShortcutsDialog extends ConsumerWidget {
         borderRadius: BorderRadius.circular(Radii.lg),
       ),
       child: DialogBody(
-        width: 520,
+        width: 520 * textScaleOf(context),
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(Space.x5),
           child: Column(
@@ -213,15 +243,16 @@ class _ShortcutsDialog extends ConsumerWidget {
                 children: [
                   Icon(Icons.keyboard_outlined, size: 20, color: c.primary),
                   const SizedBox(width: Space.x2),
-                  Text(
-                    'Keyboard shortcuts',
-                    style: TextStyle(
-                      color: c.text,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
+                  Expanded(
+                    child: Text(
+                      'Keyboard shortcuts',
+                      style: TextStyle(
+                        color: c.text,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
-                  const Spacer(),
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(),
                     icon: const Icon(Icons.close, size: 18),
@@ -238,7 +269,10 @@ class _ShortcutsDialog extends ConsumerWidget {
                       in layout == AppLayout.airclone
                           ? _groups
                           : layoutShortcuts(CommandScope(context, ref)))
-                    SizedBox(width: 220, child: _group(c, title, rows)),
+                    SizedBox(
+                      width: 220 * textScaleOf(context),
+                      child: _group(c, title, rows),
+                    ),
                 ],
               ),
             ],

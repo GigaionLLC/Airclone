@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
 import '../../state/diagnostics.dart' show redactSensitive;
+import '../../state/google_sign_in.dart';
 import '../../state/reconnect.dart';
 import '../add_remote_dialog.dart';
 import '../commands/window_scope.dart';
@@ -55,7 +56,9 @@ class MacFolderMessage extends ConsumerWidget {
       case MacFolderState.notAsked || MacFolderState.loading:
         return MacMessage.loading(name: name);
       case MacFolderState.empty:
-        final hidden = at == s.path ? s.hiddenUndecryptable : 0;
+        final hidden =
+            s.columns?.listings[at]?.hiddenNames ??
+            (at == s.path ? s.hiddenUndecryptable : 0);
         return MacMessage(
           glyph: hidden > 0 ? Glyph.encrypt : Glyph.folder,
           title: hidden > 0 ? 'Names cannot be read' : 'Empty folder',
@@ -81,6 +84,9 @@ class MacFolderMessage extends ConsumerWidget {
     final s = ref.watch(paneProvider(pane));
     final error = (at == s.path ? s.error : s.tree.errors[at])!;
     final usesSignIn = ref.watch(remoteUsesSignInProvider(remote.type));
+    final sharesGoogle = ref
+        .watch(sharedGoogleRemotesProvider)
+        .contains(remote.name);
     final stopped = error == kListingStopped;
     final tab = ctrl.currentTab;
     // The folder of this message, whatever is open by then.
@@ -100,10 +106,13 @@ class MacFolderMessage extends ConsumerWidget {
         isLocal: remote.isLocal,
         atTop: at.isEmpty,
         usesSignIn: usesSignIn,
+        sharesGoogle: sharesGoogle,
       ),
       details: stopped ? null : redactSensitive(error),
       actions: [
-        if (usesSignIn && looksLikeExpiredSignIn(error))
+        if (usesSignIn &&
+            (looksLikeExpiredSignIn(error) ||
+                sharesGoogle && looksRateLimited(error)))
           (
             'Sign in again',
             () async {

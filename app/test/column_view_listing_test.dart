@@ -538,7 +538,8 @@ void main() {
     final view = await opened(tester);
     view.click('A');
     await tester.pump(_s);
-    int byNameOnly(RcloneFile a, RcloneFile b) => b.name.compareTo(a.name);
+    List<RcloneFile> byNameOnly(List<RcloneFile> files) =>
+        [...files]..sort((a, b) => b.name.compareTo(a.name));
     view.setOrder(byNameOnly);
     expect(view.state.rowsIn('')!.first.name, 'z.txt');
     expect(view.state.rowsIn('A')!.first.name, 'a.txt');

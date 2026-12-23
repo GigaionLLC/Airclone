@@ -8,6 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../rclone/models/job.dart';
 import '../rclone/models/remote.dart';
+import '../state/app_layout.dart';
+import '../state/arranged_layout.dart';
 import '../state/browser_controller.dart';
 import '../state/clipboard_controller.dart';
 import '../state/engine_controller.dart';
@@ -17,6 +19,7 @@ import '../state/name_conflict.dart';
 import '../state/transfer_service.dart';
 import 'commands/window_scope.dart';
 import 'copy_conflict_dialog.dart';
+import 'layout_kit/address.dart' show addressOf;
 import 'pane_drag.dart' show joinPath;
 
 /// Completes when the transfer that is being prepared (its question included)
@@ -152,6 +155,10 @@ Future<bool> transferSourcesInto(
     (knownNames ?? const []).forEach(dest.take);
     final svc = w.ref.read(transferServiceProvider);
     final move = type == JobType.move;
+    // Two folders side by side can have one name.
+    final doing = w.ref.read(arrangedLayoutProvider) == AppLayout.airclone
+        ? null
+        : '${move ? 'Moving' : 'Copying'} to ${addressOf(destRemote, destPath)}';
     var ran = false;
     final sent = <String>{};
     var steps = 0;
@@ -176,7 +183,13 @@ Future<bool> transferSourcesInto(
         }
       }
       if (!w.context.mounted) return ran;
-      final plan = await dest.plan(w.context, names, keepBoth: sameFolder);
+      final plan = await dest.plan(
+        w.context,
+        names,
+        keepBoth: sameFolder,
+        doing: doing,
+        kindsOf: (names) => _kindsOf(w, s, names),
+      );
       if (!w.context.mounted) return ran;
       for (final step in plan) {
         // Gone from there since, or it would have another name.
@@ -246,7 +259,11 @@ Future<void> uploadNamesIntoFolder(
   await _whileBusy(w, () async {
     final dest = await _Destination.read(w, remote, folderPath);
     if (dest == null || !w.context.mounted) return;
-    for (final step in await dest.plan(w.context, names)) {
+    for (final step in await dest.plan(
+      w.context,
+      names,
+      kindsOf: (taken) async => {for (final n in taken) n: false},
+    )) {
       sending.add((step, [...dest.place, step.dst]));
     }
     uploads.addAll(sending.map((s) => s.$2));
@@ -362,6 +379,41 @@ Future<({String dest, bool replaces})?> askWhereToWrite(
   });
 }
 
+/// For each of [names] in [source] whether it is a folder. Without those it does
+/// not say it of.
+Future<Map<String, bool>> _kindsOf(
+  WindowScope w,
+  TransferSource source,
+  List<String> names,
+) async {
+  final client = w.ref.read(engineControllerProvider).client;
+  if (client == null) return const {};
+  final ops = RcApi(client).operations;
+  final wanted = names.toSet();
+  try {
+    if (wanted.length > 4) {
+      final all = await ops.listOrNull(
+        source.remote.listFs,
+        source.parentPath,
+        opt: Remote.namesOpt,
+      );
+      return {
+        for (final f in all ?? const <RcloneFile>[])
+          if (wanted.contains(f.name)) f.name: f.isDir,
+      };
+    }
+    return {
+      for (final n in wanted)
+        // As it is listed: otherwise a linked folder on this computer is not there.
+        if (await ops.stat(source.remote.listFs, joinPath(source.parentPath, n))
+            case final f?)
+          n: f.isDir,
+    };
+  } catch (_) {
+    return const {};
+  }
+}
+
 Future<T> _whileBusy<T>(WindowScope w, Future<T> Function() prepare) async {
   final latch = w.ref.read(_transferInFlightProvider.notifier);
   final done = Completer<void>();
@@ -394,8 +446,10 @@ class _Destination {
     _folded.add(name.toLowerCase());
   }
 
-  /// Those of [taken] that are known to be folders.
+  /// Those of [taken] that are known to be folders, and known to be files. A
+  /// remote that allows a name twice can have it in both.
   final folders = <String>{};
+  final files = <String>{};
 
   /// Whether `A.txt` and `a.txt` are one file there. Asked at most once, and
   /// only when it matters.
@@ -446,6 +500,10 @@ class _Destination {
             ..folders.addAll([
               for (final f in entries)
                 if (f.isDir) f.name,
+            ])
+            ..files.addAll([
+              for (final f in entries)
+                if (!f.isDir) f.name,
             ]);
         }
       } catch (_) {
@@ -473,11 +531,14 @@ class _Destination {
 
   /// What to send of [names] and under which names, once the user has been asked
   /// about those that are taken. Empty when they cancel. [keepBoth] is the answer
-  /// when there is nothing to ask: a file cannot replace itself.
+  /// when there is nothing to ask: a file cannot replace itself. [kindsOf] says
+  /// which of the taken names are folders where they come from.
   Future<List<PastePlan>> plan(
     BuildContext context,
     List<String> names, {
     bool keepBoth = false,
+    String? doing,
+    required Future<Map<String, bool>> Function(List<String> names) kindsOf,
   }) async {
     var collisions = collidingNames(names, taken);
     var byCase = false;
@@ -487,24 +548,42 @@ class _Destination {
       collisions = alike;
     }
     if (!context.mounted) return const [];
+    var unlike = const <String>{};
     var choice = ConflictChoice.overwrite; // no collisions ⇒ plain copy/move
     if (keepBoth) {
       choice = ConflictChoice.keepBoth;
     } else if (collisions.isNotEmpty) {
-      final folded = {for (final f in folders) f.toLowerCase()};
+      Set<String> among(Set<String> known) {
+        final folded = {for (final f in known) f.toLowerCase()};
+        return {
+          for (final n in collisions)
+            if (known.contains(n) || byCase && folded.contains(n.toLowerCase()))
+              n,
+        };
+      }
+
+      final there = among(folders);
+      final filesThere = among(files);
+      final here = await kindsOf(collisions);
+      if (!context.mounted) return const [];
+      // The engine would fail at it, after the question was answered.
+      unlike = {
+        for (final n in collisions)
+          if (here[n] case final isFolder?
+              when (isFolder ? filesThere : there).contains(n) &&
+                  !(isFolder ? there : filesThere).contains(n))
+            n,
+      };
       choice = await showCopyConflictDialog(
         context,
         collisions: collisions,
         total: names.length,
-        folders: {
-          for (final n in collisions)
-            if (folders.contains(n) ||
-                byCase && folded.contains(n.toLowerCase()))
-              n,
-        },
+        folders: there,
+        unlike: unlike,
+        doing: doing,
       );
       if (!context.mounted) return const [];
     }
-    return planPaste(names, taken, choice, ignoreCase: byCase);
+    return planPaste(names, taken, choice, ignoreCase: byCase, unlike: unlike);
   }
 }

@@ -13,9 +13,11 @@ import 'serve_policy.dart';
 /// truncated docs example).
 const _curatedServeTypes = ['http', 'webdav', 'ftp', 'sftp', 'dlna'];
 
-/// The serve types the running engine supports (curated ∩ `serve/types`).
+/// The serve types the running engine supports (curated ∩ `serve/types`). None
+/// while it is not running, or when it is too old to say. Asked again of the next
+/// engine.
 final serveTypesProvider = FutureProvider<List<String>>((ref) async {
-  final client = ref.read(engineControllerProvider).client;
+  final client = ref.watch(engineControllerProvider.select((e) => e.client));
   if (client == null) return const [];
   try {
     final types = (await RcApi(client).serve.types()).toSet();
