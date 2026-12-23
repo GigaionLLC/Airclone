@@ -100,7 +100,7 @@ Retry-safe: all read-only. Write what you found into the state file before you s
    then `--diff-file /tmp/pr.diff`). Exit 0: go on. Exit 3: SECURITY or SIGNING stops here for a written review
    (brief: PR number, the files, what to check); merge only after "no high findings". No reviewer available: it waits,
    note it as an open item. MONEY: Jake only. The tool is a floor, not a review: the carve-out list above still applies.
-10. **Merge.** `gh pr merge <n> --squash --delete-branch`. Success: `gh pr view <n> --json state` says `MERGED`.
+10. **Merge.** Our own pull request: `git push origin <sha>:main`, the commit whose checks passed ([AGENT.md](../AGENT.md) rule 21 says why), then delete the branch. Somebody else's: `gh pr merge <n> --squash --delete-branch`. Success: `gh pr view <n> --json state` says `MERGED`.
 11. **Clean up.** `git -C ~/git/Airclone worktree remove ../Airclone-wt-<slug>`. If it says "not a working tree",
     `--delete-branch` already removed it: check `git -C ~/git/Airclone worktree list`. Then
     `git -C ~/git/Airclone pull --ff-only`.

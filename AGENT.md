@@ -250,8 +250,11 @@ Store shapes, contexts, and data models.
     - The git hooks in [`.githooks/`](.githooks/) can: they compare a commit and its message with a
       private list outside git. Turn them on once per clone:
       `git config core.hooksPath .githooks`.
-    - GitHub writes the account's own email address into a squash merge. Give the public one:
-      `gh pr merge <n> --squash --author-email <id>+<login>@users.noreply.github.com`.
+    - GitHub's squash merge writes the account's own email address into `main`, and refuses the
+      public one (`--author-email` ends in "Invalid email address"). While the account does not
+      hide its address (GitHub, Settings, Emails), put the branch straight on top of `main`, let
+      every check pass, and push that same commit: `git push origin <sha>:main`. That is no force
+      push, and the pull request then shows as merged.
 
 ## ✅ Mandatory Wrap-Up Protocol
 Whenever a task or feature is complete — including when the user says "wrap up", "we're done", "ship
