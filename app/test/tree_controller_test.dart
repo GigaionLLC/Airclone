@@ -265,8 +265,9 @@ void main() {
     expect(ctrl.state.tree.selected, {'A', 'A/B', 'A/x.txt', 'b.txt'});
     ctrl.setFilter('x.t');
     ctrl.selectAll();
-    // A stays because x.txt beneath it matches; A/B and b.txt do not.
-    expect(ctrl.state.tree.selected, {'A', 'A/x.txt'});
+    // A is on screen only because x.txt beneath it matches. Selected, it would
+    // take along all that the filter leaves out.
+    expect(ctrl.state.tree.selected, {'A/x.txt'});
   });
 
   test(

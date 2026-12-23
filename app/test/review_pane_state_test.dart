@@ -131,7 +131,7 @@ void main() {
     );
 
     test(
-      'waiting and failed tabs are listed again, good ones are not',
+      'waiting tabs are listed again, and the one in front over its rows',
       () async {
         final old = _HeldClient();
         final (container, ctrl, engine) = _setUp(old);
@@ -146,7 +146,11 @@ void main() {
         final client = _HeldClient();
         engine.up(client);
         await _settle();
-        expect([for (final a in client.asked) a.fs], ['one:']);
+        // The engine before may have ended in the middle of a transfer.
+        expect([for (final a in client.asked) a.fs], ['one:', 'two:']);
+        expect(pane().entries.single.name, 'good.txt');
+        client.answer(1, ['good.txt']);
+        await _settle();
         expect(pane().entries.single.name, 'good.txt');
         expect(pane().loading, isFalse);
 

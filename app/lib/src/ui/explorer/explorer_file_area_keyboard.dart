@@ -298,16 +298,13 @@ extension _Typing on _ExplorerFileAreaState {
 
   SearchHit? get _hit {
     final search = _state.search;
-    if (!search.inSubfolders || search.selectedPath == null) return null;
-    return search.hits
-        .where((h) => h.absPath == search.selectedPath)
-        .firstOrNull;
+    return search.inSubfolders ? search.selectedHit : null;
   }
 
   bool _moveInResults(ListMove move) {
     final hits = _state.search.hits;
     final row = _rowHeight;
-    final now = hits.indexWhere((h) => h.absPath == _state.search.selectedPath);
+    final now = hits.indexWhere(_state.search.isSelected);
     final to = _navigator.move(
       move,
       current: now < 0 ? null : now,
@@ -317,7 +314,7 @@ extension _Typing on _ExplorerFileAreaState {
           : 1,
     );
     if (to == null) return true;
-    _ctrl.selectSearchHit(hits[to].absPath);
+    _ctrl.selectHit(hits[to]);
     revealRow(context, _results, index: to, rowHeight: row);
     return true;
   }

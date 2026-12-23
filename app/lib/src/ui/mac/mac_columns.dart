@@ -545,6 +545,9 @@ class _MacColumnsState extends ConsumerState<MacColumns> {
       },
     );
 
+    // Taken now: see _uploadTo.
+    final (to, path) = _uploadTo;
+    final w = _window;
     return Listener(
       behavior: HitTestBehavior.translucent,
       onPointerDown: (_) => _activate(),
@@ -552,16 +555,9 @@ class _MacColumnsState extends ConsumerState<MacColumns> {
         color: style.content,
         child: NativePaneDropRegion(
           onDrop: _dropped,
-          onOsFiles: (paths) {
-            final (to, path) = _uploadTo;
-            final w = _window;
-            uploadLocal(w.context, w.ref, paths, to, path);
-          },
-          onOsFileData: (file) {
-            final (to, path) = _uploadTo;
-            final w = _window;
-            return uploadDroppedBytes(w.context, w.ref, file, to, path);
-          },
+          onOsFiles: (paths) => uploadLocal(w.context, w.ref, paths, to, path),
+          onOsFileData: (file) =>
+              uploadDroppedBytes(w.context, w.ref, file, to, path),
           highlightColor: Colors.transparent,
           child: Focus(
             focusNode: _node,

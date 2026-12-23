@@ -714,12 +714,11 @@ class BrowserController extends Notifier<BrowserState> {
       for (final h in all)
         if (!s.hidden.leavesOutHit(s.remote, s.openFolder, h)) h,
     ], search.order);
-    final selected = search.selectedPath;
     return search.copyWith(
       hits: hits,
       leftOut: all.length - hits.length,
       clearSelected:
-          selected != null && !hits.any((h) => h.absPath == selected),
+          search.selectedPath != null && !hits.any(search.isSelected),
     );
   }
 
@@ -1396,14 +1395,18 @@ class BrowserController extends Notifier<BrowserState> {
     _set(state.copyWith(search: _matches(_s, state.copyWith(search: search))));
   }
 
-  /// Highlight one result (full path), or none.
-  void selectSearchHit(String? fullPath) => _set(
+  /// Highlight one result (full path), or none. Say with [isDir] which one is
+  /// meant, or use [selectHit]: a file and a folder can have one path.
+  void selectSearchHit(String? fullPath, {bool? isDir}) => _set(
     state.copyWith(
       search: fullPath == null
           ? state.search.copyWith(clearSelected: true)
-          : state.search.copyWith(selectedPath: fullPath),
+          : state.search.copyWith(selectedPath: fullPath, selectedIsDir: isDir),
     ),
   );
+
+  void selectHit(SearchHit? hit) =>
+      selectSearchHit(hit?.absPath, isDir: hit?.entry.isDir);
 
   /// The finished scan's entries in [folder] - a result's folder-mates.
   List<RcloneFile> searchSiblingsOf(String folder) {

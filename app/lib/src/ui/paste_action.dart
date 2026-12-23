@@ -186,11 +186,21 @@ Future<bool> transferSourcesInto(
     final todo = <({TransferSource from, PastePlan step, bool replaces})>[];
     var alreadyThere = false;
     var insideItself = false;
+    final fromHere = <TransferSource>{};
     for (final s in sources) {
       final from = placeOf(s.remote.fs, s.parentPath);
-      final sameFolder =
-          from.length == dest.place.length &&
-          await isWithin(from, dest.place, dest.ignoresCase);
+      if (from.length != dest.place.length ||
+          !await isWithin(from, dest.place, dest.ignoresCase)) {
+        continue;
+      }
+      fromHere.add(s);
+      // They were picked too, so nothing that comes along may replace them.
+      for (final n in s.names) {
+        if (await dest.has(n)) dest.takeForThis(n);
+      }
+    }
+    for (final s in sources) {
+      final sameFolder = fromHere.contains(s);
       if (sameFolder && move) {
         alreadyThere = true;
         continue;
@@ -577,12 +587,17 @@ class _Destination {
     var collisions = collidingNames(names, taken);
     var byCase = false;
     final alike = collidingNames(names, taken, ignoreCase: true);
-    if (alike.length > collisions.length && await ignoresCase()) {
+    // A name can be taken as it is, and be one of ours but for its case.
+    final oursFolded = {for (final n in _ours) n.toLowerCase()};
+    final likeOurs = names.any(
+      (n) => !_ours.contains(n) && oursFolded.contains(n.toLowerCase()),
+    );
+    if ((alike.length > collisions.length || likeOurs) && await ignoresCase()) {
       byCase = true;
       collisions = alike;
     }
     // Those get a name of their own, so there is nothing to ask about them.
-    final ours = byCase ? {for (final n in _ours) n.toLowerCase()} : _ours;
+    final ours = byCase ? oursFolded : _ours;
     collisions = [
       for (final n in collisions)
         if (!ours.contains(byCase ? n.toLowerCase() : n)) n,

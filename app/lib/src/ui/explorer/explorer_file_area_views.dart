@@ -390,15 +390,8 @@ extension _Drawing on _ExplorerFileAreaState {
         ),
       ),
     );
-    return _dropArea(
-      s,
-      folderAt: (at) {
-        final i = _itemAt(at);
-        return i == null || !_files[i].isDir
-            ? null
-            : (id: _ids[i], path: joinPath(s.path, _files[i].name));
-      },
-      child: _scrollbars(
+    return _dropFrame(
+      _scrollbars(
         rows: rows,
         wide: rows && view == ExplorerView.details && !_compact,
         child: KitFilesDraggable(
@@ -429,13 +422,48 @@ extension _Drawing on _ExplorerFileAreaState {
     ),
   );
 
-  /// Says over [child] where a drop would go and what it would do.
+  /// Around the files when a drop would go into the open folder.
+  Widget _dropFrame(Widget files) => Stack(
+    fit: StackFit.expand,
+    children: [
+      files,
+      if (_drop case final drop? when _dropAt != null && drop.item == null)
+        IgnorePointer(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border.all(
+                color: AircloneTheme.of(context).primary,
+                width: 2,
+              ),
+            ),
+          ),
+        ),
+    ],
+  );
+
+  /// The folder at [at] of the pane, which is more than its files: over the
+  /// titles and notices there is none.
+  ({String id, String path})? _folderAt(Offset at) {
+    final to = _inFiles(at);
+    if (to == null) return null;
+    if (_inTree) {
+      final row = _treeKey.currentState?.folderAt(to.dy);
+      return row == null ? null : (id: row.path, path: row.path);
+    }
+    final i = _itemAt(to);
+    return i == null || !_files[i].isDir
+        ? null
+        : (id: _ids[i], path: joinPath(_state.path, _files[i].name));
+  }
+
+  /// Says over [child] where a drop would go and what it would do. That is all
+  /// that takes a drop, so there is none without a label. The gallery and search
+  /// results do it their own way, and [says] is false.
   Widget _dropArea(
     BrowserState s, {
-    required ({String id, String path})? Function(Offset at) folderAt,
+    required bool says,
     required Widget child,
   }) {
-    final c = AircloneTheme.of(context);
     final canMove =
         ref.watch(remoteFeaturesProvider(s.remote!.fs)).valueOrNull?['Move'] ==
         true;
@@ -444,26 +472,20 @@ extension _Drawing on _ExplorerFileAreaState {
       remote: s.remote!,
       path: s.path,
       movesItself: canMove,
-      folderAt: folderAt,
-      onOver: _dragOver,
+      folderAt: says ? _folderAt : (_) => null,
+      onOver: says ? _dragOver : (_, _) {},
       child: Stack(
-        fit: StackFit.expand,
+        key: _paneKey,
+        fit: StackFit.passthrough,
         children: [
           child,
-          if (_drop case final drop? when at != null) ...[
-            if (drop.item == null)
-              IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    border: Border.all(color: c.primary, width: 2),
-                  ),
-                ),
+          if (_drop case final drop? when says && at != null)
+            Positioned.fill(
+              child: CustomSingleChildLayout(
+                delegate: KitNearPointer(at),
+                child: IgnorePointer(child: ExplorerDropLabel(drop)),
               ),
-            CustomSingleChildLayout(
-              delegate: KitNearPointer(at),
-              child: IgnorePointer(child: ExplorerDropLabel(drop)),
             ),
-          ],
         ],
       ),
     );
@@ -517,13 +539,8 @@ extension _Drawing on _ExplorerFileAreaState {
   Widget _tree(BrowserState s, List<TreeRow> rows) {
     final message = _message(s, empty: rows.isEmpty);
     final clip = ref.watch(clipboardControllerProvider);
-    return _dropArea(
-      s,
-      folderAt: (at) => switch (_treeKey.currentState?.folderAt(at.dy)) {
-        final row? => (id: row.path, path: row.path),
-        null => null,
-      },
-      child: _scrollbars(
+    return _dropFrame(
+      _scrollbars(
         rows: message == null,
         wide: message == null,
         child:
@@ -614,14 +631,14 @@ extension _Drawing on _ExplorerFileAreaState {
           onSelect: (h) {
             if (!_seen) return;
             _takeKeys();
-            _ctrl.selectSearchHit(h.absPath);
+            _ctrl.selectHit(h);
           },
           onOpen: (h) => _seen ? _openHit(h) : null,
           onOpenBehind: (h) => _openBehind(h.absPath),
           onSort: _ctrl.sortSearch,
           onMenu: (h, at) {
             if (!_seen) return;
-            _ctrl.selectSearchHit(h.absPath);
+            _ctrl.selectHit(h);
             _itemMenu(searchHitLoc(ref, _pane, h), at);
           },
           // One narrow column has these in the strip under its search.

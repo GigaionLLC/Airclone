@@ -363,10 +363,8 @@ class BrowserPane extends ConsumerWidget {
                 ref: ref,
                 index: index,
               ),
-        onSelect: (h) => ctrl.selectSearchHit(
-          search.selectedPath == h.absPath ? null : h.absPath,
-        ),
-        onRestoreSelected: ctrl.selectSearchHit,
+        onSelect: (h) => ctrl.selectHit(search.isSelected(h) ? null : h),
+        onRestoreSelected: ctrl.selectHit,
         onContextMenu: (h, pos) => _showFileMenu(
           context,
           ref,
@@ -764,9 +762,7 @@ class BrowserPane extends ConsumerWidget {
             ref,
             index,
             srcRemote: state.remote!,
-            groups: [
-              EntryGroup(loc.parentPath, [loc.file]),
-            ],
+            groups: groups,
             move: false,
           );
         }
@@ -777,9 +773,7 @@ class BrowserPane extends ConsumerWidget {
             ref,
             index,
             srcRemote: state.remote!,
-            groups: [
-              EntryGroup(loc.parentPath, [loc.file]),
-            ],
+            groups: groups,
             move: true,
           );
         }
@@ -793,7 +787,7 @@ class BrowserPane extends ConsumerWidget {
       case FileMenuAction.rename:
         if (context.mounted) await _rename(context, ref, state, loc);
       case FileMenuAction.delete:
-        if (context.mounted) await _delete(context, ref, state, loc);
+        if (context.mounted) await _delete(context, ref, state, loc, groups);
       case FileMenuAction.publicLink:
         if (context.mounted) await publicLinkFor(context, ref, state, loc);
       case FileMenuAction.compress:
@@ -906,11 +900,18 @@ class BrowserPane extends ConsumerWidget {
     WidgetRef ref,
     BrowserState state,
     EntryLoc loc,
+    List<EntryGroup> groups,
   ) async {
     if (state.remote == null) return;
-    await deleteGroups(context, ref, index, state.remote!, [
-      EntryGroup(loc.parentPath, [loc.file]),
-    ], listing: (_) => loc.siblings);
+    await deleteGroups(
+      context,
+      ref,
+      index,
+      state.remote!,
+      groups,
+      listing: (folder) =>
+          folder == loc.parentPath ? loc.siblings : state.childrenOf(folder),
+    );
   }
 }
 
@@ -1127,7 +1128,7 @@ class _PaneToolbar extends ConsumerWidget {
                 // reachable from the tab strip + Ctrl+K, but the strip is hidden
                 // with a single tab — so surface it here where it's discoverable.
                 // A narrow pane needs the room for its path.
-                if (cons.maxWidth >= 500 &&
+                if (cons.maxWidth >= 640 &&
                     (HostPlatform.isWindows ||
                         HostPlatform.isMacOS ||
                         HostPlatform.isLinux) &&

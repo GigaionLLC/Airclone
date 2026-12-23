@@ -89,7 +89,9 @@ Future<void> previewEntry(
   if (_selectedPaths(now).any((p) => p != loc.path)) return;
   final to = joinPath(loc.parentPath, last!.name);
   if (now.search.inSubfolders) {
-    if (now.search.hits.any((h) => h.absPath == to)) ctrl.selectSearchHit(to);
+    if (now.search.hits.any((h) => h.absPath == to && !h.entry.isDir)) {
+      ctrl.selectSearchHit(to, isDir: false);
+    }
   } else if (now.viewMode.byPath) {
     // The tree takes any path. One that is gone must not stay selected.
     final there = now.childrenOf(loc.parentPath) ?? const [];

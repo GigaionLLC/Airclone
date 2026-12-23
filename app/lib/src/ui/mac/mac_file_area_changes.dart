@@ -242,16 +242,13 @@ extension _Changing on _MacFileAreaState {
     if (ran) await ctrl.reloadFolders([target.path], tab: tab);
   }
 
-  /// Where files from another app go.
-  /// What the label said, even if another tab is in front by the time the files
-  /// have been read.
-  (Remote, String) get _uploadTo {
-    _forgetHeld();
-    return switch (_lastDrop) {
-      final t? => (t.remote, t.path),
-      null => (_state.remote!, _state.path),
-    };
-  }
+  /// Where files from another app go: where the label said. Taken when the view
+  /// is drawn, which every drag does, so one drop goes to one folder also when
+  /// its last file is read minutes later.
+  (Remote, String) get _uploadTo => switch (_lastDrop) {
+    final t? => (t.remote, t.path),
+    null => (_state.remote!, _state.path),
+  };
 }
 
 /// Under the pointer while files are dragged.

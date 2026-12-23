@@ -246,20 +246,21 @@ class KitPlaceDropAreaState extends ConsumerState<KitPlaceDropArea> {
     // Asked only when files come over this, which may be before there is a place.
     final takes = widget.place != null || widget.onHold != null;
     // Of the files of one drop the last can come in minutes after the first.
-    final place = widget.place;
+    // Taken now, because every drag draws this anew: they all go to one folder.
+    final place = _shown(widget.place);
     return NativePaneDropRegion(
       onDrop: takes ? _dropped : null,
       onOsFiles: !takes
           ? null
           : (paths) => _upload(
-              _shown(place),
+              place,
               (w, to) =>
                   uploadLocal(w.context, w.ref, paths, to.remote, to.path),
             ),
       onOsFileData: !takes
           ? null
           : (file) => _upload(
-              _shown(place),
+              place,
               (w, to) => uploadDroppedBytes(
                 w.context,
                 w.ref,
