@@ -101,6 +101,9 @@ Documentation: https://github.com/GigaionLLC/Airclone
 
 /// What `--version` prints. The engine gets a line only when it is a [beta]:
 /// one that is stable came with this version of Airclone, or can be asked.
+///
+/// Windows only for now: on Linux and macOS the native runner answers
+/// `--version` before Dart starts, and knows nothing of betas.
 String versionText(String version, {String? beta}) => [
   'Airclone $version',
   if (beta != null) 'Engine: rclone $beta',

@@ -321,6 +321,26 @@ void main() {
     );
   }, variant: desktop);
 
+  testWidgets('and once outside Settings, but not again', (t) async {
+    const text =
+        'rclone 1.77.0 beta 10947 did not work, so Airclone went back to the '
+        'stable engine.';
+    for (final told in [false, true]) {
+      await t.pumpWidget(const SizedBox());
+      await pumpShell(
+        t,
+        overrides: [
+          betaEngineAllowedProvider.overrideWithValue(true),
+          betaChoiceProvider.overrideWith(
+            (_) async => BetaChoice(left: kBeta, why: 'x', told: told),
+          ),
+        ],
+      );
+      await t.pump();
+      expect(find.text(text), told ? findsNothing : findsOneWidget);
+    }
+  }, variant: desktop);
+
   testWidgets('a test release says that its engine is a beta', (t) async {
     await open(t, version: kBeta);
     expect(
