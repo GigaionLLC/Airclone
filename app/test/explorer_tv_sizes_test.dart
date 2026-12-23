@@ -131,7 +131,7 @@ void main() {
   }
 
   testWidgets('everything the app can do has a place', (t) async {
-    final r = await TvRemote.start(t, prefs: {'advanced_mode': true});
+    final r = await TvRemote.start(t);
     r.client.features = {'PublicLink': true, 'CleanUp': true, 'Move': true};
     final reached = <String>{};
     void take(List<ExplorerMenuEntry> rows) {

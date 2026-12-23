@@ -50,7 +50,6 @@ Future<Shell> _pump(
   WidgetTester t, {
   Size size = const Size(360, 800),
   DeviceForm device = DeviceForm.phone,
-  bool advanced = false,
   List<Job> jobs = const [],
 }) => pumpShell(
   t,
@@ -59,7 +58,6 @@ Future<Shell> _pump(
   prefs: {
     'layout_${device.name}': 'explorer',
     'show_experimental_layouts': true,
-    'advanced_mode': advanced,
   },
   client: _Client()
     ..features = {'PublicLink': true, 'CleanUp': true}
@@ -110,6 +108,12 @@ Future<bool> _back(WidgetTester t) async {
 
 /// Presses a row of the open sheet, wherever it has to be scrolled to.
 Future<void> _choose(WidgetTester t, String label) async {
+  await _show(t, label);
+  await _tap(t, _in(_sheet, label));
+}
+
+/// Scrolls the sheet to the row.
+Future<void> _show(WidgetTester t, String label) async {
   final row = _in(_sheet, label);
   await t.scrollUntilVisible(
     row,
@@ -119,7 +123,6 @@ Future<void> _choose(WidgetTester t, String label) async {
         .first,
   );
   await t.pumpAndSettle();
-  await _tap(t, row);
 }
 
 void main() {
@@ -462,13 +465,10 @@ void main() {
     await t.pumpAndSettle();
     final home = find.byType(ExplorerCompactHome);
     await _tap(t, find.byTooltip('Menu of box'));
-    for (final row in [
-      'Test connection',
-      'Edit connection…',
-      'Delete remote',
-    ]) {
+    for (final row in ['Test connection', 'Edit connection…']) {
       expect(_in(_sheet, row), findsOneWidget, reason: row);
     }
+    await _show(t, 'Delete remote');
     await _back(t);
     await t.longPress(_in(home, 'box'));
     await t.pumpAndSettle();
@@ -760,7 +760,7 @@ void main() {
   });
 
   _test('everything the phone shell of the Airclone layout can do', (t) async {
-    final shell = await _pump(t, advanced: true);
+    final shell = await _pump(t);
     // Each of its controls, and where that is now.
     Future<void> inSheet(String bar, List<String> rows) async {
       await _tap(t, _in(_bar, bar));
