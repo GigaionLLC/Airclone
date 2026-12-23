@@ -153,6 +153,26 @@ void main() {
     });
   }
 
+  _test('the menu button can be seen on a dark picture', (t) async {
+    final shell = await _pump(t);
+    Finder plate() => find.descendant(
+      of: _menuOf('beta.txt'),
+      matching: find.byWidgetPredicate(
+        (w) =>
+            w is DecoratedBox &&
+            w.decoration is BoxDecoration &&
+            (w.decoration as BoxDecoration).shape == BoxShape.circle &&
+            (w.decoration as BoxDecoration).color!.a == 1,
+      ),
+    );
+    shell.pane(0).setViewMode(ViewMode.grid);
+    await t.pumpAndSettle();
+    expect(plate(), findsOneWidget);
+    shell.pane(0).setViewMode(ViewMode.list);
+    await t.pumpAndSettle();
+    expect(plate(), findsNothing);
+  });
+
   _test('a place on This PC has a button for its menu', (t) async {
     final shell = await _pump(t);
     shell.pane(0).goHome();

@@ -118,6 +118,12 @@ class ExplorerFileItem extends StatelessWidget {
   /// it then.
   final Widget? corner;
 
+  /// Whether the picture is above the name, with the corner over it.
+  static bool isAbove(ExplorerView view) =>
+      view == ExplorerView.extraLarge ||
+      view == ExplorerView.large ||
+      view == ExplorerView.medium;
+
   /// What a screen reader does with it. The mouse is the file area's.
   final VoidCallback? onSelect;
   final VoidCallback? onOpen;
@@ -167,10 +173,7 @@ class ExplorerFileItem extends StatelessWidget {
       ExplorerView.list => _iconBeside(context, s, picture),
       _ => _row(context, s, picture),
     };
-    final above =
-        view == ExplorerView.extraLarge ||
-        view == ExplorerView.large ||
-        view == ExplorerView.medium;
+    final above = isAbove(view);
     final body = switch (ticked) {
       _ when corner != null =>
         above

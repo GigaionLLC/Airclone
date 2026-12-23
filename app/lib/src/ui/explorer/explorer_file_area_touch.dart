@@ -14,6 +14,7 @@ class ExplorerItemCorner extends StatelessWidget {
     required this.ticked,
     required this.onDown,
     required this.onMenu,
+    this.onPicture = false,
   });
 
   final String name;
@@ -24,6 +25,9 @@ class ExplorerItemCorner extends StatelessWidget {
   /// A press here is not one on the item, which hears of it later.
   final ValueChanged<PointerDownEvent> onDown;
   final ValueChanged<Offset> onMenu;
+
+  /// It lies over the picture of a file, which can have any color.
+  final bool onPicture;
 
   static const width = ExplorerSizing.touching;
 
@@ -40,6 +44,12 @@ class ExplorerItemCorner extends StatelessWidget {
       onMenu(box.localToGlobal(box.size.center(Offset.zero)));
     }
 
+    final s = ExplorerStyle.of(context);
+    final Widget dots = Icon(
+      FluentIcons.more_vertical_20_regular,
+      size: 20,
+      color: s.c.textMuted,
+    );
     return Semantics(
       container: true,
       button: true,
@@ -53,11 +63,20 @@ class ExplorerItemCorner extends StatelessWidget {
             onTap: open,
             child: SizedBox.square(
               dimension: width,
-              child: Icon(
-                FluentIcons.more_vertical_20_regular,
-                size: 20,
-                color: ExplorerStyle.of(context).c.textMuted,
-              ),
+              child: !onPicture
+                  ? dots
+                  : Center(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: s.content,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(2),
+                          child: dots,
+                        ),
+                      ),
+                    ),
             ),
           ),
         ),

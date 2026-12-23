@@ -44,6 +44,7 @@ extension _Drawing on _ExplorerFileAreaState {
               ticked: picking ? s.isSelected(f.name) : null,
               onDown: (e) => _onCorner = e.pointer,
               onMenu: (at) => _cornerMenu(id, at),
+              onPicture: ExplorerFileItem.isAbove(view),
             ),
       art: _art(
         s,
