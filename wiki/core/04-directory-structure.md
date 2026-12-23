@@ -38,6 +38,8 @@ Airclone/
 │  │     ├─ rclone/         # what the APP keeps of the engine layer; the
 │  │     │  │                #   rest is the airclone_rc package above
 │  │     │  ├─ rclone_engine.dart        # locate / download+verify the rclone binary
+│  │     │  ├─ beta_engine.dart          # a beta of rclone, chosen in Settings
+│  │     │  ├─ rclone_version.dart       # order and names of rclone's versions
 │  │     │  ├─ web_rclone_client.dart    # the Web UI client, talks to OUR server
 │  │     │  └─ models/                   # the app's own: Remote, Job, MountOptions
 │  │     ├─ state/          # Riverpod controllers (engine, remotes, browser) + pure modules

@@ -351,6 +351,20 @@ install a file it cannot prove came from this project. When it is on, it will:
 Until then, and for any package that cannot replace itself, the answer stays what it is today: a
 link to the release page.
 
+### Trying a beta of rclone
+
+When a problem is already fixed in a beta of rclone, you can use that beta before the release: **Settings → Engine**,
+**Beta**, then `Use the newest beta`, or type the version that somebody gave you, such as
+`1.77.0-beta.10947.8c7410122`. Settings then shows which one runs and when it was built.
+
+A beta can have faults of its own. rclone publishes no checksums for betas, so Airclone can only check that the file
+comes from rclone.org over a secure connection, and that it is the version you asked for. The stable engine stays
+installed: `Back to stable` works at any time, also without the internet. If a beta does not start, Airclone goes back
+to stable by itself and tells you.
+
+This is only in the Windows, macOS and Linux downloads, not in store versions, the Flatpak or on phones. The
+In-process engine has no betas.
+
 ## Finding your way around
 
 On the desktop, two keys are worth learning now:

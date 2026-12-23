@@ -75,6 +75,7 @@ Placeholders: `{TAG}` = `v0.29.1`, `{VERSION}` = `0.29.1`, `{BUILD}` = `162` (th
 - **Never run `ios-release.yml` with `signing=ephemeral` or `signing=automatic`.** Use `signing=secrets` only. Ephemeral creates a certificate on every run, and Apple caps how many a team may have.
 - **Never revoke a certificate** while a submitted build that is not yet live still depends on it.
 - **Never change pricing**, and never set an Apple `release_type` other than MANUAL by hand unless Jake asked. The ship path's AFTER_APPROVAL is Jake's standing choice (2026-11-08).
+- **Never a beta of rclone in a final tag or a store.** Only a test release can carry one ([beta-engine.md](beta-engine.md)); `release.yml`, `ship.yml` and `submit-msstore.yml` refuse it otherwise.
 - **Never push a final `vX.Y.Z` tag that Jake has not asked to release.** It ships to every store. For artifacts only, use a pre-release tag (`v0.32.0-rc1`).
 - **Never print secrets.** Never `cat` a secret, `.env` or vault file. Never paste store IDs, submission IDs or account emails into a public issue, PR or doc. The repo is public.
 - **Never edit `.github/workflows/` during a release.** A broken lane is a separate fix. Stop and report.
