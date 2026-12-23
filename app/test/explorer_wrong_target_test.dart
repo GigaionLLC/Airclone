@@ -8,6 +8,7 @@ import 'package:airclone/src/state/device_form.dart';
 import 'package:airclone/src/state/explorer_view.dart';
 import 'package:airclone/src/ui/commands/side_panes.dart';
 import 'package:airclone/src/ui/explorer/explorer_file_area.dart';
+import 'package:airclone/src/ui/explorer/explorer_file_area_tile.dart';
 import 'package:airclone/src/ui/explorer/explorer_tabs.dart';
 import 'package:airclone/src/ui/layout_kit/drag.dart';
 import 'package:airclone/src/ui/layout_kit/menu_panel.dart';
@@ -191,6 +192,33 @@ void main() {
       expect(shell.picked(), two);
       expect(find.text('Delete "${two.single}"?'), findsOneWidget);
     });
+  });
+
+  check('keys right after a group was folded stay out of it', (t) async {
+    final shell = await pumpExplorerFiles(t);
+    await shell.show(ExplorerView.details);
+    final views = shell.container.read(explorerViewProvider.notifier);
+    for (final by in [ExplorerGroupBy.type, ExplorerGroupBy.modified]) {
+      views.groupBy(0, by);
+      await t.pumpAndSettle();
+      await t.tapAt(shell.on('beta.txt'), kind: PointerDeviceKind.mouse);
+      await t.pumpAndSettle();
+      final before = {
+        for (final e in find.byType(ExplorerFileItem).evaluate())
+          (e.widget as ExplorerFileItem).file.name,
+      };
+      await t.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await t.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await t.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await t.pumpAndSettle();
+      final left = {
+        for (final e in find.byType(ExplorerFileItem).evaluate())
+          (e.widget as ExplorerFileItem).file.name,
+      };
+      expect(left.length, lessThan(before.length));
+      expect(shell.picked().difference(left), isEmpty);
+    }
   });
 
   group('a question that is not drawn yet has the keys already', () {
