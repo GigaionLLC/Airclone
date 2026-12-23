@@ -144,6 +144,12 @@ void main() {
     expect(caution, findsNothing);
     await t.tap(find.widgetWithText(FilledButton, 'Delete'));
     await t.pumpAndSettle();
+    // Deleting several is a job, and those are polled.
+    final container = ProviderScope.containerOf(
+      t.element(find.byType(BrowserPane)),
+    );
+    await t.pumpWidget(const SizedBox());
+    container.dispose();
     expect(client.calls.where((c) => c.contains('delete')), [
       'operations/deletefile a.txt',
       'operations/deletefile a.txt',
