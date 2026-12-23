@@ -220,7 +220,8 @@ void main() {
     expect(
       file,
       containsAllInOrder([
-        'Preview',
+        'Open',
+        'Open in another app…',
         'Copy to box',
         'Move to box',
         'Transfer',
@@ -229,6 +230,7 @@ void main() {
         'Checksums…',
       ]),
     );
+    expect(file, isNot(contains('Preview')), reason: 'Open does that');
     expect(file, isNot(contains('Open in new tab')));
     await explorerShot(t, 'menu_item_light');
     await r.choose('Copy');

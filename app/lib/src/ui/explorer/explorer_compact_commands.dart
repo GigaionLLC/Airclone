@@ -15,6 +15,7 @@ import '../commands/command_menus.dart';
 import '../scan_from_desktop_sheet.dart';
 import '../settings_screen.dart' show SettingsContent;
 import '../theme/tokens.dart';
+import 'explorer_menu_commands.dart' show explorerOpening;
 import 'explorer_style.dart';
 
 typedef ExplorerCommandGroups = List<List<AppCommand>>;
@@ -49,6 +50,22 @@ abstract final class ExplorerCompactCommands {
     run: (s) => Navigator.of(
       s.context,
     ).push<void>(MaterialPageRoute(builder: (_) => const _SettingsPage())),
+  );
+
+  /// Also says how many are left out here: a phone has no status bar for that.
+  static final hiddenItems = AppCommand(
+    id: AppCommands.hiddenItems.id,
+    label: (s) {
+      final n = s.state.leftOutIn(s.state.path);
+      final name = AppCommands.hiddenItems.label(s);
+      return n == 0 ? name : '$name ($n not shown)';
+    },
+    icon: AppCommands.hiddenItems.icon,
+    mark: AppCommands.hiddenItems.mark,
+    part: AppCommands.hiddenItems.part,
+    applies: AppCommands.hiddenItems.applies,
+    isOn: AppCommands.hiddenItems.isOn,
+    run: AppCommands.hiddenItems.run,
   );
 
   static final cut = _staging(AppCommands.cut, 'Cut');
@@ -152,6 +169,7 @@ abstract final class ExplorerCompactCommands {
       AppCommands.sortSize,
     ],
     [AppCommands.sortAscending, AppCommands.sortDescending],
+    [AppCommands.groupBy],
   ];
 
   static ExplorerCommandGroups view(CommandScope s, {required bool touch}) => [
@@ -161,6 +179,11 @@ abstract final class ExplorerCompactCommands {
         if (v != AppCommands.viewTree || !touch) v,
     ],
     [for (final group in AppCommands.thumbnails.children!(s)) ...group],
+    [
+      AppCommands.extensions,
+      hiddenItems,
+      if (!touch) ...[AppCommands.compactView, AppCommands.checkBoxes],
+    ],
     // Only to undo one that was made in a larger window.
     if (s.split) [AppCommands.splitView],
   ];
@@ -244,7 +267,7 @@ abstract final class ExplorerCompactCommands {
 
   /// The menu of an entry without what the command bar has already.
   static ExplorerCommandGroups _item(CommandScope s) => _alone(s, [
-    for (final group in CommandMenus.item)
+    for (final group in explorerOpening(s, CommandMenus.item))
       [
         for (final c in group)
           if (c == AppCommands.transfer) ...[

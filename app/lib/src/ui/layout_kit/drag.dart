@@ -14,7 +14,8 @@ import 'places.dart';
 
 /// Whether dropping [files] on [to] moves them: only within one remote that can
 /// move on its own side ([movesItself]), because any other move is a download,
-/// an upload and a delete. Ctrl always copies and Shift always moves.
+/// an upload and a delete. Ctrl always copies and Shift always moves; on a Mac
+/// Option and Command do.
 bool dropMoves(
   PaneDragData files,
   Remote to, {

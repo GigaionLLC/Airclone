@@ -17,7 +17,19 @@ import '../linux/linux_spec.dart';
 import '../mac/mac_spec.dart';
 
 /// Parts not every layout has. The commands for them exist only where they are.
-enum LayoutPart { previewPane, pathBar, statusBar, columnView, iconView }
+enum LayoutPart {
+  previewPane,
+  pathBar,
+  statusBar,
+  columnView,
+  iconView,
+
+  // The switches of `state/layout_options.dart` that its files obey.
+  hiddenItems,
+  extensions,
+  checkBoxes,
+  compact,
+}
 
 /// How a layout draws the title bar of a Windows window while that is ours to
 /// draw (`state/title_bar.dart`). It must match the row that stands in it.

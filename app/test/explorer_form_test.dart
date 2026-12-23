@@ -115,6 +115,15 @@ void main() {
     expect(_fit(0, 0, last: fit), same(fit));
   });
 
+  test('the bars are as high as in Windows, in the compact view too', () {
+    for (final s in [ExplorerSizing.mouse, ExplorerSizing.compactMouse]) {
+      expect(
+        [s.tabStrip, s.navRow, s.commandBar, s.statusBar],
+        [42, 48, 48, 30],
+      );
+    }
+  });
+
   test('nothing to press by finger is smaller than 48', () {
     const s = ExplorerSizing.finger;
     for (final size in [

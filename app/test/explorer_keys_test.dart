@@ -72,7 +72,7 @@ void main() {
         keys++;
       }
     }
-    expect(keys, 7);
+    expect(keys, 8);
   }, variant: _both);
 
   testWidgets('every Delete key asks, and deletes nothing by itself', (

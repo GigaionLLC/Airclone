@@ -13,6 +13,7 @@ import '../layout_kit/text_size.dart';
 import '../theme/motion.dart';
 import '../theme/tokens.dart';
 import 'explorer_form.dart';
+import 'explorer_keys.dart';
 import 'explorer_nav_row_button.dart';
 import 'explorer_place_drop.dart';
 import 'explorer_style.dart';
@@ -354,7 +355,7 @@ class _ExplorerTabStripState extends ConsumerState<ExplorerTabStrip> {
                     _level(
                       ExplorerChromeButton(
                         icon: FluentIcons.add_20_regular,
-                        tooltip: 'New tab (Ctrl+T)',
+                        tooltip: explorerTip('New tab', 'newTab'),
                         height: sizing.touch ? button + 4 : button,
                         onPressed: _win.openNew,
                       ),

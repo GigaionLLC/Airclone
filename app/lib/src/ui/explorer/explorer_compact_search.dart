@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/browser_controller.dart';
+import '../../state/layout_options.dart';
 import '../layout_kit/text_size.dart';
 import '../theme/tokens.dart';
 import 'explorer_compact_bars.dart';
@@ -266,12 +267,14 @@ class ExplorerCompactResults extends StatelessWidget {
     super.key,
     required this.state,
     required this.controller,
+    this.options = const LayoutOptions(),
     required this.artOf,
     required this.onOpen,
     required this.onMenu,
   });
   final BrowserState state;
   final ScrollController controller;
+  final LayoutOptions options;
   final Widget Function(SearchHit hit) artOf;
   final void Function(SearchHit hit) onOpen;
   final void Function(SearchHit hit, Offset at) onMenu;
@@ -302,8 +305,10 @@ class ExplorerCompactResults extends StatelessWidget {
                       padding: const EdgeInsets.only(left: Space.x3),
                       child: ExplorerCompactRow(
                         file: file,
-                        name: file.name,
-                        art: artOf(hit),
+                        name: shownName(file, options),
+                        art: state.isHidden(hit.parentPath, file)
+                            ? Opacity(opacity: .5, child: artOf(hit))
+                            : artOf(hit),
                         where: hit.relParent.isEmpty ? here : hit.relParent,
                       ),
                     ),
@@ -314,7 +319,7 @@ class ExplorerCompactResults extends StatelessWidget {
             Builder(
               builder: (context) => ExplorerChromeButton(
                 icon: FluentIcons.more_vertical_20_regular,
-                tooltip: 'Menu of ${file.name}',
+                tooltip: 'Menu of ${shownName(file, options)}',
                 iconSize: 20,
                 muted: true,
                 onPressed: () {

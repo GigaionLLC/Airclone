@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
+import '../../state/hidden_files.dart';
 import '../layout_kit/address.dart';
 import '../layout_kit/known_folders.dart';
 import '../layout_kit/places.dart';
@@ -17,6 +18,7 @@ import 'explorer_form.dart';
 import 'explorer_nav_row_button.dart';
 import 'explorer_nav_row_menu.dart';
 import 'explorer_nav_row_path.dart';
+import 'explorer_place_drop.dart';
 import 'explorer_style.dart';
 
 /// Blank space always left after the trail, to click for typing.
@@ -62,7 +64,7 @@ class ExplorerCrumbs extends ConsumerWidget {
       }
 
       final style = DefaultTextStyle.of(context).style.copyWith(
-        fontSize: 12,
+        fontSize: explorerAddressText,
         fontWeight: FontWeight.w400,
         color: s.c.text,
       );
@@ -125,22 +127,34 @@ class ExplorerCrumbs extends ConsumerWidget {
       for (var i = hidden; i < titles.length; i++) {
         final width = max(0.0, min(widths[i], left) - chevron);
         left -= width + chevron;
+        final crumb = ExplorerChromeButton(
+          key: ValueKey('crumb-$i'),
+          tooltip: explorerAddress(i == 0 ? null : remote, pathOf(i)),
+          width: width,
+          height: height,
+          onPressed: () => go(i),
+          child: Text(
+            titles[i],
+            style: style,
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
+          ),
+        );
         children
           ..add(
-            ExplorerChromeButton(
-              key: ValueKey('crumb-$i'),
-              tooltip: explorerAddress(i == 0 ? null : remote, pathOf(i)),
-              width: width,
-              height: height,
-              onPressed: () => go(i),
-              child: Text(
-                titles[i],
-                style: style,
-                maxLines: 1,
-                softWrap: false,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
+            i == 0
+                ? crumb
+                : ExplorerPlaceDropArea(
+                    place: KitPlace(
+                      kind: KitPlaceKind.folder,
+                      remote: remote!,
+                      path: pathOf(i),
+                      label: titles[i],
+                    ),
+                    borderRadius: BorderRadius.circular(Radii.sm),
+                    child: crumb,
+                  ),
           )
           ..add(
             _Chevron(
@@ -230,6 +244,8 @@ class _ChevronState extends ConsumerState<_Chevron> {
           : () async => folders(await cache.list(at, path)),
       empty: at == null
           ? 'There are no places yet.'
+          : ref.read(hiddenModeProvider) == HiddenMode.leaveOut
+          ? 'There are no folders to show in here.'
           : 'There are no folders in here.',
     );
     if (!mounted) return;

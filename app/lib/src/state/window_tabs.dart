@@ -317,6 +317,60 @@ class WindowTabs extends Notifier<WindowTabsState> {
     return (reopened: reopened, missing: missing.toList());
   }
 
+  /// The places that are open, for [restore] in a later run of the app.
+  OpenTabs get openTabs {
+    final kept = [
+      for (final w in _wins)
+        if (!w.isConsole) w,
+    ];
+    ({Remote remote, String path})? place(PaneTab t) => switch (_placeOf(t)) {
+      final p? => (remote: p.remote, path: p.path),
+      null => null,
+    };
+    final before = _wins.take(_wins.indexOf(_current));
+    return (
+      tabs: [
+        for (final w in kept)
+          (
+            a: place(w.a),
+            b: w.split ? place(w.b) : null,
+            split: w.split,
+            side: w.side,
+          ),
+      ],
+      current: before.where((w) => !w.isConsole).length,
+    );
+  }
+
+  /// Open [saved] in place of the one empty tab the app starts with. Does
+  /// nothing once anything else is open. Only what is in front is listed. A
+  /// place on a remote that is no longer set up is left out.
+  void restore(OpenTabs saved) => _edit(() {
+    final empty = _current;
+    if (_wins.length > 1 || empty.split || !empty.a.isHome) return;
+    PaneTab? open(({Remote remote, String path})? place) {
+      if (place == null) return _home();
+      final remote = _stillThere(place.remote);
+      return remote == null ? null : _tabAt(remote, place.path);
+    }
+
+    _Win? front;
+    for (final (i, t) in saved.tabs.indexed) {
+      final a = open(t.a);
+      final b = t.split ? open(t.b) : null;
+      if (a == null && b == null) continue;
+      final w = a != null && b != null
+          ? _Win(a, b, split: true, side: t.side == 1 ? 1 : 0)
+          : _Win(a ?? b!, _home());
+      _wins.add(w);
+      // The one that was in front, or else the last before it.
+      if (i <= saved.current || front == null) front = w;
+    }
+    if (front == null) return;
+    _close(empty);
+    _current = front;
+  });
+
   /// Show the current tab as two panes, or as one. Two starts with the same
   /// place on both sides, or with what the second side showed when it was last
   /// put away. One keeps the active side. A console is never split.
@@ -579,6 +633,20 @@ class WindowTabs extends Notifier<WindowTabsState> {
 const int kMaxClosedTabs = 20;
 
 typedef ReopenResult = ({bool reopened, List<String> missing});
+
+/// See [WindowTabs.openTabs]. A side without a place is on Home.
+typedef OpenTabs = ({
+  List<
+    ({
+      ({Remote remote, String path})? a,
+      ({Remote remote, String path})? b,
+      bool split,
+      int side,
+    })
+  >
+  tabs,
+  int current,
+});
 
 final windowTabsProvider = NotifierProvider<WindowTabs, WindowTabsState>(
   WindowTabs.new,

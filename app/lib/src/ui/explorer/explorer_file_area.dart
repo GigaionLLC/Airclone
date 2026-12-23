@@ -16,18 +16,25 @@ import '../../state/clipboard_controller.dart';
 import '../../state/cloud_placeholder.dart';
 import '../../state/engine_controller.dart';
 import '../../state/entry_selection.dart';
+import '../../state/explorer_groups.dart';
 import '../../state/explorer_view.dart';
 import '../../state/file_ops.dart';
 import '../../state/folder_outcome.dart';
+import '../../state/hidden_files.dart';
+import '../../state/layout_options.dart';
 import '../../state/list_navigation.dart';
+import '../../state/reconnect.dart' show remoteUsesSignInProvider;
 import '../../state/remote_features.dart';
 import '../../state/thumbnail_prefs.dart';
 import '../../state/type_to_find.dart';
+import '../../state/window_tabs.dart';
 import '../browser_pane.dart' show buildThumbRequest;
 import '../browser_transfer_actions.dart';
+import '../change_failure.dart';
 import '../column_header.dart' show SortKey;
 import '../commands/entry_target.dart';
 import '../commands/file_actions.dart';
+import '../commands/primary_key.dart';
 import '../commands/thumbnail_commands.dart' show refreshPane;
 import '../commands/window_scope.dart';
 import '../layout_kit/box_select.dart';
@@ -98,11 +105,13 @@ class ExplorerFileArea extends ConsumerStatefulWidget {
   /// How long a folder may take to list before that is mentioned.
   static const quiet = Duration(milliseconds: 300);
 
+  /// The clock that groups by date go by.
+  @visibleForTesting
+  static DateTime Function() now = DateTime.now;
+
   @override
   ConsumerState<ExplorerFileArea> createState() => _ExplorerFileAreaState();
 }
-
-bool get _isMac => defaultTargetPlatform == TargetPlatform.macOS;
 
 /// One tab at one folder.
 typedef _Place = (Object tab, String? fs, String path);
@@ -172,6 +181,17 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
   Object? _rowsKey;
   List<RcloneFile>? _listing;
 
+  /// The headings between the rows, when there are any. The rows of a folded
+  /// one are not among [_files], so nothing here can get at them.
+  List<ExplorerGroup> _groups = const [];
+  Set<String> _folded = const {};
+  ExplorerGroupBy _groupedBy = ExplorerGroupBy.none;
+  int _firstWeekday = 0;
+
+  /// The heading the keyboard is on, instead of [_focus].
+  String? _onHeading;
+  int? _hoverHeading;
+
   late _Place _place = _placeOf(_state);
 
   /// The folder just left for one above it, to put the keyboard on.
@@ -196,7 +216,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
   double _wheel = 0;
   double _width = 0;
 
-  Offset? _pointer; // the mouse, while it hovers
+  Offset? _pointer; // the mouse on the screen, while it hovers
   int? _hover;
   _Press? _press;
 
@@ -219,6 +239,9 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
 
   String? _renaming;
 
+  /// What is not shown of the name being edited, and put back behind it.
+  String _renamingEnd = '';
+
   /// Of the name box, which goes on in another kind of row when the form
   /// changes under it. A new one for every rename.
   GlobalKey _editor = GlobalKey();
@@ -229,6 +252,9 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
 
   /// Names that were put here and are to be selected as they come in.
   Set<String> _added = const {};
+
+  /// The keyboard is to go to the first result once the search has found some.
+  bool _toFirstHit = false;
 
   /// Files were deleted, so the next one is to be selected.
   bool _deleted = false;
@@ -243,6 +269,10 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
   ExplorerViews get _views => ref.read(explorerViewProvider.notifier);
   ExplorerView get _view => _views.viewOf(_state);
   bool get _details => _view == ExplorerView.details;
+  LayoutOptions get _options => ref.read(layoutOptionsProvider);
+
+  /// Items have a box to tick, for a mouse.
+  bool get _boxes => _options.checkBoxes && !_touch;
 
   /// One narrow column: Details has two lines instead of columns.
   bool get _compact =>
@@ -261,8 +291,9 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
   bool get _picking => _touch && _state.hasSelection && (_compact || _pickMode);
   bool _pickMode = false;
 
-  /// The pointer that went down on the menu button of an item.
+  /// The pointer that went down on the menu button of an item, and on its box.
   int? _onCorner;
+  int? _onBox;
 
   /// The view with items this class lays out itself is on screen.
   bool get _flat => _view.isFlat && !_state.search.inSubfolders;
@@ -274,7 +305,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
   _Place _placeOf(BrowserState s) => (_ctrl.currentTab, s.remote?.fs, s.path);
 
   HardwareKeyboard get _keys => HardwareKeyboard.instance;
-  bool get _toggle => _isMac ? _keys.isMetaPressed : _keys.isControlPressed;
+  bool get _toggle => primaryPressed();
   bool get _shift => _keys.isShiftPressed;
 
   @override
@@ -299,6 +330,12 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
     _afterFrame(_takeFocus);
     // Over from "This PC" in another tab: these rows may be old.
     _afterFrame(() => unawaited(_ctrl.catchUp()));
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _firstWeekday = MaterialLocalizations.of(context).firstDayOfWeekIndex;
   }
 
   @override
@@ -347,9 +384,11 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
       });
     });
     ref.watch(explorerViewProvider);
+    ref.watch(layoutOptionsProvider);
     final compact = ExplorerFormScope.of(context).form == ExplorerForm.compact;
     final s = ref.watch(paneProvider(_pane));
     final style = ExplorerStyle.of(context);
+    ref.watch(explorerColumnChoiceProvider);
     ref.read(explorerColumnsProvider(_pane)).textScale = textScaleOf(context);
     if (s.remote == null || s.activeIsConsole) {
       return ColoredBox(color: style.content, child: const SizedBox.expand());
@@ -372,8 +411,24 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
           body = LayoutBuilder(
             builder: (context, area) {
               _setLayout(
-                view == ExplorerView.details
-                    ? explorerRowsLayout(_rowWidth, _rowHeight)
+                _groups.isNotEmpty
+                    ? ExplorerGroupsLayout(
+                        _lineWidth(view),
+                        _lineHeight(view),
+                        head: ExplorerGroupHeading.heightOf(
+                          context,
+                          compact: identical(
+                            ExplorerSizing.of(context),
+                            ExplorerSizing.compactMouse,
+                          ),
+                        ),
+                        counts: [
+                          for (final g in _groups)
+                            _folded.contains(g.title) ? 0 : g.files.length,
+                        ],
+                      )
+                    : view.canGroup
+                    ? explorerRowsLayout(_lineWidth(view), _lineHeight(view))
                     : explorerCellsLayout(
                         view,
                         area.biggest,

@@ -13,6 +13,7 @@ class PaletteAction {
     required this.run,
     this.hint,
     this.keywords = '',
+    this.isPlace = false,
   });
 
   final String label;
@@ -24,6 +25,9 @@ class PaletteAction {
 
   /// Extra words folded into the search text but not shown.
   final String keywords;
+
+  /// Goes somewhere, rather than doing something.
+  final bool isPlace;
 
   bool matches(List<String> tokens) {
     if (tokens.isEmpty) return true;

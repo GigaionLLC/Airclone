@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -5,12 +7,14 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../state/browser_controller.dart' show activePaneProvider;
+import '../../state/browser_controller.dart'
+    show PaneHistory, activePaneProvider, paneProvider;
 import '../../state/device_form.dart';
 import '../../state/explorer_view.dart';
 import '../../state/layout_options.dart';
 import '../../state/window_tabs.dart';
 import '../commands/app_commands.dart';
+import '../commands/primary_key.dart';
 import '../commands/side_panes.dart';
 import '../layout_kit/back.dart';
 import 'explorer_compact_shell.dart';
@@ -72,10 +76,13 @@ class _ExplorerShellState extends ConsumerState<ExplorerShell> {
     _window.addListener(_focusMoved);
     _tracker.addListener(_trackerChanged);
     GestureBinding.instance.pointerRouter.addGlobalRoute(_pointer);
+    // Or the browser puts its own menu over the one of this layout.
+    if (kIsWeb) unawaited(BrowserContextMenu.disableContextMenu());
   }
 
   @override
   void dispose() {
+    if (kIsWeb) unawaited(BrowserContextMenu.enableContextMenu());
     _window.dispose();
     _tracker.removeListener(_trackerChanged);
     GestureBinding.instance.pointerRouter.removeGlobalRoute(_pointer);
@@ -160,6 +167,7 @@ class _ExplorerShellState extends ConsumerState<ExplorerShell> {
               if (fit.form != ExplorerForm.wide) SidePane.details,
             },
             splits: fit.splits,
+            previews: fit.form == ExplorerForm.wide,
           );
     });
     return _fit = fit;
@@ -176,9 +184,14 @@ class _ExplorerShellState extends ConsumerState<ExplorerShell> {
       ExplorerRegion.go(_window, back: keys.isShiftPressed);
       return KeyEventResult.handled;
     }
-    if (keys.isControlPressed && !keys.isAltPressed && !keys.isMetaPressed) {
+    // One of them, and on a Mac either.
+    final primary = isAppleKeys
+        ? keys.isControlPressed != keys.isMetaPressed
+        : keys.isControlPressed && !keys.isMetaPressed;
+    if (primary && !keys.isAltPressed) {
       final win = ref.read(windowTabsProvider.notifier);
-      if (e.logicalKey == LogicalKeyboardKey.tab) {
+      // The system has Command and Tab.
+      if (e.logicalKey == LogicalKeyboardKey.tab && keys.isControlPressed) {
         keys.isShiftPressed ? win.previous() : win.next();
         return KeyEventResult.handled;
       }
@@ -190,6 +203,13 @@ class _ExplorerShellState extends ConsumerState<ExplorerShell> {
         if (to != null) win.select(to.id);
         return KeyEventResult.handled;
       }
+    }
+    // Wherever the keyboard is, as the button in the address row does.
+    if (e.logicalKey == LogicalKeyboardKey.escape) {
+      final pane = paneProvider(ref.read(activePaneProvider));
+      if (!ref.read(pane).isListing) return KeyEventResult.ignored;
+      ref.read(pane.notifier).stop();
+      return KeyEventResult.handled;
     }
     // With the keyboard on a folder of the navigation pane, these would take the
     // files highlighted elsewhere.

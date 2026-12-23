@@ -13,6 +13,20 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22] - Explorer: the files, the preview pane and restored tabs, joined with the menus
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/` (new `hidden_files`, `explorer_groups`; `browser_controller`, `pane_search`, `name_conflict`, `window_tabs`); `app/lib/src/ui/explorer/` (file area, navigation pane, address menus, preview pane, status bar, sheets); `ui/layout_kit/known_folders`, `facts`; `ui/commands/`, `paste_action`, `copy_conflict_dialog`, `quick_look`, `restore_tabs_row`; `native/native_probes*`; tests, new `explorer_together_test`; guide and wiki
+**Database/API Changes:** New preferences for restored tabs, the preview pane and a hidden navigation pane
+**Summary:** Explorer can leave out hidden items (never selected, deleted or copied unseen, and always counted) and name ends, tick items with boxes, group files, and has the Content view and a preview pane that asks before a large download. A double-click opens a file of this computer in its app. Tabs can come back after a restart. A file and a folder of one name are never offered to replace each other, and outside the Airclone layout the question about a name that exists says copy or move, and where to.
+
+## [2026-12-22] - Explorer: menus, column titles, dates, and the words of a Mac and a browser
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/commands/` (`app_commands`, `command`, `command_menus`, `layout_keys`, `primary_key`, new `palette_commands`); `app/lib/src/ui/explorer/` (new `explorer_columns`; menus, keys, shell, This PC, navigation pane, tabs, address, captions, file area); new `app/lib/src/state/system_dates*.dart`, `app/lib/src/ui/change_failure.dart`, `ui/layout_kit/drag_keys_held.dart`; `layout_spec`, `place_drop`, `op_failure`, `home_screen`, `shortcuts_dialog`; tests; guide
+**Database/API Changes:** New preference `explorer_columns_v1` (widths and hidden columns)
+**Summary:** Explorer's menus have Open, Group by, Content and the four switches of Show, its column titles have a menu and are remembered, dates follow the system, and tooltips and F1 name the keys of a Mac and leave out those a browser keeps. The palette has the menus' commands in every layout with its own shell; Airclone's stays as it was.
+
 ## [2026-12-22] - The layout foundation joined, and columns act on the open folder
 
 **Agent:** Claude Code (Claude Opus 5.6)

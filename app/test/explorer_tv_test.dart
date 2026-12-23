@@ -158,7 +158,7 @@ void main() {
     for (final open in [r.menu, r.holdOk, r.right]) {
       await open();
       expect(find.byType(ExplorerTvMenuPanel), findsOneWidget);
-      expect(r.at, 'Preview', reason: 'the held key must not go on');
+      expect(r.at, 'Open', reason: 'the held key must not go on');
       expect(find.text('Budget 2026.xlsx'), findsNWidgets(2));
       open == r.right ? await r.left() : await r.back();
       expect(find.byType(ExplorerTvMenuPanel), findsNothing);

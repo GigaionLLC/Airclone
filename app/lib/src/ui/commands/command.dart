@@ -17,6 +17,7 @@ import '../../state/bookmarks_controller.dart';
 import '../../state/browser_controller.dart';
 import '../../state/clipboard_controller.dart';
 import '../../state/explorer_view.dart';
+import '../../state/layout_options.dart';
 import '../../state/pane_layout.dart';
 import '../../state/remote_features.dart';
 import '../../state/shell_layout.dart';
@@ -149,7 +150,9 @@ class CommandScope {
       parentPath: folder,
       file: files.single,
       siblings: siblings,
-      visibleSiblings: state.viewMode.byPath ? siblings : state.visibleEntries,
+      visibleSiblings: state.viewMode.byPath
+          ? state.shownIn(folder, siblings)
+          : state.visibleEntries,
     );
   }();
 
@@ -209,6 +212,7 @@ void watchCommands(WidgetRef ref) {
     ..watch(syncSourceProvider)
     ..watch(bookmarksProvider)
     ..watch(advancedModeProvider)
+    ..watch(layoutOptionsProvider)
     ..watch(thumbRuleProvider)
     ..watch(thumbnailOptInProvider)
     ..watch(inspectorVisibleProvider)

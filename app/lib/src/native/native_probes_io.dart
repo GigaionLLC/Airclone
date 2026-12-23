@@ -125,6 +125,102 @@ int? windowsFileAttributes(String absolutePath) {
   }
 }
 
+// ── Hidden files on a Windows disk ──────────────────────────────────────────
+
+typedef _FindFirstC =
+    Pointer<Void> Function(
+      Pointer<Utf16>,
+      Int32,
+      Pointer<Uint8>,
+      Int32,
+      Pointer<Void>,
+      Uint32,
+    );
+typedef _FindFirstDart =
+    Pointer<Void> Function(
+      Pointer<Utf16>,
+      int,
+      Pointer<Uint8>,
+      int,
+      Pointer<Void>,
+      int,
+    );
+typedef _FindNextC = Int32 Function(Pointer<Void>, Pointer<Uint8>);
+typedef _FindNextDart = int Function(Pointer<Void>, Pointer<Uint8>);
+typedef _FindCloseC = Int32 Function(Pointer<Void>);
+typedef _FindCloseDart = int Function(Pointer<Void>);
+
+/// Size of WIN32_FIND_DATAW, and where the name in it begins. The attributes
+/// come first.
+const int _findDataBytes = 592;
+const int _findDataName = 44;
+
+/// FILE_ATTRIBUTE_HIDDEN. Not FILE_ATTRIBUTE_SYSTEM, which folders with an icon
+/// of their own have too: Windows lists a file that is only that.
+const int _hiddenFlag = 0x2;
+
+/// The names in each of [folders] (absolute paths) that Windows marks as hidden.
+/// A folder that cannot be read is left out of the answer.
+///
+/// One listing per folder, never a question per file, which on a network drive
+/// would be a round trip each. It still waits for the disk: not for the main
+/// thread.
+Map<String, Set<String>> windowsHiddenNames(List<String> folders) {
+  if (!Platform.isWindows) return const {};
+  final out = <String, Set<String>>{};
+  Pointer<Uint8>? data;
+  try {
+    final kernel = DynamicLibrary.open('kernel32.dll');
+    final first = kernel.lookupFunction<_FindFirstC, _FindFirstDart>(
+      'FindFirstFileExW',
+    );
+    final next = kernel.lookupFunction<_FindNextC, _FindNextDart>(
+      'FindNextFileW',
+    );
+    final close = kernel.lookupFunction<_FindCloseC, _FindCloseDart>(
+      'FindClose',
+    );
+    final found = data = malloc<Uint8>(_findDataBytes);
+    for (final folder in folders) {
+      final pattern = _everythingIn(folder).toNativeUtf16();
+      try {
+        // Basic: without the short names. Large fetch: fewer round trips.
+        final handle = first(pattern, 1, found, 0, nullptr, 2);
+        if (handle.address == -1) continue;
+        final names = <String>{};
+        try {
+          do {
+            if (found.cast<Uint32>().value & _hiddenFlag != 0) {
+              names.add((found + _findDataName).cast<Utf16>().toDartString());
+            }
+          } while (next(handle, found) != 0);
+        } finally {
+          close(handle);
+        }
+        out[folder] = names;
+      } finally {
+        malloc.free(pattern);
+      }
+    }
+  } catch (_) {
+    // What was read so far is right.
+  } finally {
+    if (data != null) malloc.free(data);
+  }
+  return out;
+}
+
+/// The pattern for all of [folder], in the form that has no limit on length.
+String _everythingIn(String folder) {
+  var p = folder.replaceAll('/', r'\');
+  while (p.length > 1 && p.endsWith(r'\')) {
+    p = p.substring(0, p.length - 1);
+  }
+  return p.startsWith(r'\\')
+      ? '\\\\?\\UNC\\${p.substring(2)}\\*'
+      : '\\\\?\\$p\\*';
+}
+
 /// The running ABI as rclone names architectures, e.g. `windows_x64`,
 /// `macos_arm64`. Used to pick the right engine download.
 String nativeAbiName() => Abi.current().toString();

@@ -21,6 +21,8 @@ import 'shell_harness.dart';
 
 /// Not in any sheet of this form, and why.
 final _elsewhere = {
+  // On a remote that is what Open does.
+  AppCommands.preview: null,
   // The button beside the folder's name.
   AppCommands.navPane: 'nav-button',
   // Properties opens them.

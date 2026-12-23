@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/app_layout.dart';
 import '../state/arranged_layout.dart';
+import '../state/host_platform.dart';
 import 'commands/app_commands.dart';
+import 'commands/primary_key.dart';
 import 'dialog_body.dart';
 import 'theme/tokens.dart';
 
@@ -50,13 +52,29 @@ const _groups = <(String, List<(String, String)>)>[
 ];
 
 /// A line of the list for a layout that takes its keys from the commands: a
-/// command with all of its keys, or a key of Explorer that no command has.
-typedef _Line = ({AppCommand? command, String? keys, String? label});
+/// command with all of its keys, or a key of Explorer that no command has. That
+/// is asked for when the list is made, and is null on a keyboard without it.
+typedef _Line = ({
+  AppCommand? command,
+  String? Function()? keys,
+  String? label,
+});
 
 _Line _of(AppCommand c, [String? label]) =>
     (command: c, keys: null, label: label);
 _Line _key(String keys, String label) =>
-    (command: null, keys: keys, label: label);
+    (command: null, keys: () => keys, label: label);
+
+/// [keys] with the main modifier.
+_Line _withPrimary(String keys, String label) =>
+    (command: null, keys: () => '$primaryName+$keys', label: label);
+
+/// Browsers change their own tabs with these.
+_Line _notInBrowser(_Line line) => (
+  command: null,
+  keys: () => HostPlatform.isWeb ? null : line.keys!(),
+  label: line.label,
+);
 
 /// Every layout but Airclone's takes its keys from the commands, and so does
 /// this list: it cannot say anything else than the menus do. A command without a
@@ -86,10 +104,10 @@ final _commandGroups = <(String, List<_Line>)>[
       _of(AppCommands.reopenTab),
       _of(AppCommands.nextTab),
       _of(AppCommands.previousTab),
-      _key('Ctrl+Tab', 'Next tab'),
-      _key('Ctrl+Shift+Tab', 'Previous tab'),
-      _key('Ctrl+1 to 8', 'Go to a tab'),
-      _key('Ctrl+9', 'Go to the last tab'),
+      _notInBrowser(_key('Ctrl+Tab', 'Next tab')),
+      _notInBrowser(_key('Ctrl+Shift+Tab', 'Previous tab')),
+      _notInBrowser(_withPrimary('1 to 8', 'Go to a tab')),
+      _notInBrowser(_withPrimary('9', 'Go to the last tab')),
       _key('F6', 'Next part of the window'),
       _of(AppCommands.details),
       _of(AppCommands.navPane),
@@ -105,14 +123,19 @@ final _commandGroups = <(String, List<_Line>)>[
     [
       _of(AppCommands.openItem),
       _of(AppCommands.preview),
-      _key('Enter', 'Open folder / preview file'),
+      _key('Enter', 'Open'),
       _key('Shift+Arrows', 'Select more'),
-      _key('Ctrl+Space', 'Select or deselect'),
+      (
+        command: null,
+        // The system has both on a Mac.
+        keys: () => isAppleKeys ? null : 'Ctrl+Space',
+        label: 'Select or deselect',
+      ),
       _of(AppCommands.selectAll),
       _of(AppCommands.selectNone),
       _key('Esc', 'Select none'),
       _key('Shift+F10', 'Open the menu'),
-      _key('Ctrl+Wheel', 'Larger or smaller icons'),
+      _withPrimary('Wheel', 'Larger or smaller icons'),
     ],
   ),
   (
@@ -145,7 +168,7 @@ List<(String, List<(String, String)>)> layoutShortcuts(CommandScope s) => [
                 for (final keys in s.spec.keys.wordsOf(c.id))
                   (keys, line.label ?? c.label(s)),
             ] else if (s.layout == AppLayout.explorer)
-              (line.keys!, line.label!),
+              if (line.keys!() case final keys?) (keys, line.label!),
         ]
         case final rows when rows.isNotEmpty)
       (title, rows),

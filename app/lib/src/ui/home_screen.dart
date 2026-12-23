@@ -34,8 +34,9 @@ import '../state/settings_file.dart';
 import '../state/window_tabs.dart';
 import 'add_remote_dialog.dart';
 import 'command_palette.dart';
-import 'commands/command.dart' show paletteRequestProvider;
+import 'commands/command.dart' show CommandScope, paletteRequestProvider;
 import 'commands/file_actions.dart' show findDuplicates, toggleFavorite;
+import 'commands/palette_commands.dart';
 import 'commands/side_panes.dart';
 import 'commands/thumbnail_commands.dart' show refreshPane;
 import 'external_backup_dialogs.dart';
@@ -415,7 +416,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         .where((l) => l.key != currentKey && !pinnedKeys.contains(l.key))
         .take(8);
 
-    return [
+    final actions = [
       // Advanced: open the rclone command console in a new tab of the active
       // pane (a text console instead of the folder view).
       if (advanced)
@@ -464,6 +465,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           icon: Icons.star,
           hint: 'Favorite',
           keywords: 'bookmark favourite pinned ${bm.type}',
+          isPlace: true,
           run: () => go(bm.remote, bm.path),
         ),
       for (final loc in recents)
@@ -472,6 +474,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           icon: Icons.history,
           hint: 'Recent',
           keywords: 'recent history visited ${loc.remote.type}',
+          isPlace: true,
           run: () => go(loc.remote, loc.path),
         ),
       PaletteAction(
@@ -555,9 +558,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           icon: r.isLocal ? Icons.computer : Icons.cloud_outlined,
           hint: r.type,
           keywords: 'open browse remote location ${r.type}',
+          isPlace: true,
           run: () => go(r, ''),
         ),
     ];
+    final scope = CommandScope(context, ref);
+    return scope.spec.shell == null
+        ? actions
+        : [...paletteCommands(scope), ...actions.where((a) => a.isPlace)];
   }
 
   AppLayout? _followed;

@@ -140,6 +140,8 @@ void main() {
       ...{'search', 'searchSubfolders', 'pasteInto'},
       ...{'newTab', 'duplicateTab', 'closeTab', 'closeOtherTabs'},
       ...{'closeTabsRight', 'reopenTab'},
+      // On a remote that is what Open does.
+      'preview',
       ..._otherLayouts,
     };
     expect([

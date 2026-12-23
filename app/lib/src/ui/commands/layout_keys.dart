@@ -9,6 +9,7 @@ library;
 
 import 'package:flutter/services.dart';
 
+import '../../state/host_platform.dart';
 import 'primary_key.dart';
 
 /// The keys of one layout, by command id. The first key of a command that this
@@ -35,9 +36,9 @@ class LayoutKeys {
   ];
 
   /// [of], as far as they are worth telling.
-  List<String> wordsOf(String id) => [
+  List<String> wordsOf(String id, {bool inBrowser = HostPlatform.isWeb}) => [
     for (final k in of(id))
-      if (!hidesBrowserKeys || !k.isBrowsers) k.words,
+      if (!(hidesBrowserKeys && inBrowser && k.browsersKeep)) k.words,
   ];
 }
 

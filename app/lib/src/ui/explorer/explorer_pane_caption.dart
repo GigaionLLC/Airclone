@@ -33,11 +33,10 @@ class ExplorerPaneCaption extends ConsumerWidget {
     final (remote, path) = ref.watch(
       paneProvider(pane).select((st) => (st.remote, st.path)),
     );
-    final title = remote == null
-        ? kExplorerHome
-        : path.isEmpty
-        ? remote.name
-        : path.split('/').last;
+    final title = explorerNameBeside((
+      remote,
+      path,
+    ), ref.watch(paneProvider(1 - pane).select((st) => (st.remote, st.path))));
     final caption = Semantics(
       container: true,
       header: onTap == null,

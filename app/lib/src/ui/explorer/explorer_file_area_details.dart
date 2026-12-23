@@ -4,47 +4,23 @@ import 'package:airclone_rc/airclone_rc.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../state/file_type_label.dart';
+import '../../state/system_dates.dart';
+import '../commands/app_commands.dart' show CommandMark;
+import '../layout_kit/menu_panel.dart';
 import '../layout_kit/text_size.dart';
+import '../layout_kit/touch.dart';
+import 'explorer_columns.dart';
 import 'explorer_file_area_layout.dart';
 import 'explorer_form.dart';
+import 'explorer_menu.dart';
 import 'explorer_style.dart';
+
+export 'explorer_columns.dart';
 
 const _pad = 8.0; // inside each cell
 const _icon = 16.0;
 const _iconGap = 8.0;
-
-/// The columns of the Details view.
-enum ExplorerColumn {
-  name('Name', least: 140),
-  modified('Date modified', normal: 160, tight: 140, least: 80),
-  type('Type', normal: 130, tight: 110, least: 70),
-  size('Size', normal: 96, tight: 84, least: 60);
-
-  const ExplorerColumn(
-    this.title, {
-    this.normal = 0,
-    this.tight = 0,
-    required this.least,
-  });
-
-  final String title;
-
-  /// Until the user sizes a column: its width, and its width in a pane too
-  /// narrow for that, where a whole date, type or size still fits.
-  final double normal;
-  final double tight;
-  final double least;
-
-  String textOf(BuildContext context, RcloneFile f) => switch (this) {
-    name => f.name,
-    modified => explorerDate(context, f.modTime),
-    type => fileTypeLabel(f),
-    size => f.isDir || f.size < 0 ? '' : explorerKb(f.size),
-  };
-}
 
 /// The Size column: whole KB, rounded up.
 String explorerKb(int bytes) {
@@ -52,25 +28,14 @@ String explorerKb(int bytes) {
   return '${kb.replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => ',')} KB';
 }
 
-/// A date and time the way the system writes them, as far as Flutter knows: the
-/// order of the date comes from the app's [MaterialLocalizations], and whether
-/// hours go to 12 or 24 from the system's own setting.
-String explorerDate(BuildContext context, DateTime? time) {
-  if (time == null) return '';
-  final at = time.toLocal();
-  final words = MaterialLocalizations.of(context);
-  final clock = words.formatTimeOfDay(
-    TimeOfDay.fromDateTime(at),
-    alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
-  );
-  return '${explorerShortDate(words.formatCompactDate(at))} $clock';
-}
-
-/// [date] without the zeros in front of its day and month: 1/5/2026. A date that
-/// starts with the year keeps them, as in 2026-01-05.
-String explorerShortDate(String date) => RegExp(r'^\d{4}').hasMatch(date)
-    ? date
-    : date.replaceAllMapped(RegExp(r'\b0(\d)\b'), (m) => m[1]!);
+/// [time] as the system writes a short date and time.
+String explorerDate(BuildContext context, DateTime? time) => time == null
+    ? ''
+    : systemDateTime(
+        time.toLocal(),
+        locale: View.of(context).platformDispatcher.locale,
+        use24: MediaQuery.alwaysUse24HourFormatOf(context),
+      );
 
 double explorerTextWidth(BuildContext context, String text) {
   final p = TextPainter(
@@ -97,82 +62,8 @@ double explorerNameEnd(BuildContext context, String name, double column) =>
       _pad + _icon + _iconGap + explorerTextWidth(context, name) + 6,
     );
 
-/// Column widths of one pane. All columns always show; when they need more than
-/// the pane is wide, the view scrolls sideways.
-class ExplorerColumns {
-  static const _most = 1600.0;
-
-  /// Until someone sizes a column, Name takes the room up to here, and the
-  /// others give way before Name gets narrower than [_easyName].
-  static const _mostName = 420.0;
-  static const _easyName = 180.0;
-
-  final Map<ExplorerColumn, double> _set = {};
-
-  /// How much larger than normal the text is. Until someone sizes a column, all
-  /// of them grow with it as far as the pane has room.
-  double textScale = 1;
-
-  static double _scaled(double width, double by) =>
-      width == 0 ? 0 : 2 * _pad + (width - 2 * _pad) * by;
-
-  static double _sum(Iterable<double> widths) =>
-      widths.fold(0, (a, b) => a + b);
-
-  /// Widths in order, for a pane with [room] for them.
-  Map<ExplorerColumn, double> fit(double room) {
-    const columns = ExplorerColumn.values;
-    if (_set.isNotEmpty) return {for (final c in columns) c: _set[c]!};
-    if (textScale > 1) {
-      final words = columns.where((c) => c.normal > 0);
-      final grows = _sum(words.map((c) => c.normal - 2 * _pad));
-      final spare = room - _easyName - _sum(words.map((c) => c.normal));
-      final by = (1 + spare / grows).clamp(1.0, textScale);
-      if (by > 1) {
-        final widths = {for (final c in columns) c: _scaled(c.normal, by)};
-        widths[ExplorerColumn.name] = (room - _sum(widths.values)).clamp(
-          _easyName,
-          _mostName * by,
-        );
-        return widths;
-      }
-    }
-    final normal = _sum(columns.map((c) => c.normal));
-    final spare = normal - _sum(columns.map((c) => c.tight));
-    final squeeze = ((_easyName + normal - room) / spare).clamp(0.0, 1.0);
-    final widths = {
-      for (final c in columns) c: c.normal - (c.normal - c.tight) * squeeze,
-    };
-    final rest = _sum(widths.values);
-    const name = ExplorerColumn.name;
-    widths[name] = (room - rest).clamp(name.least, _mostName);
-    return widths;
-  }
-
-  void resize(ExplorerColumn column, double width, double room) {
-    // From the first resize on every width is exact, so an edge stays under
-    // the pointer.
-    if (_set.isEmpty) _set.addAll(fit(room));
-    _set[column] = width.clamp(column.least, _most);
-  }
-
-  static double roomIn(double width) =>
-      math.max(0, width - 2 * explorerDetailsInset);
-
-  /// How wide the rows are, blank edges included, in a pane [width] wide.
-  double rowsWidth(double width) => math.max(
-    width,
-    _sum(fit(roomIn(width)).values) + 2 * explorerDetailsInset,
-  );
-}
-
-/// Kept while a pane shows another tab or view.
-final explorerColumnsProvider = Provider.family<ExplorerColumns, int>(
-  (ref, pane) => ExplorerColumns(),
-);
-
 /// Column titles: click to sort, drag an edge to size, double-click an edge to
-/// fit the contents. [scroll] moves them along with the rows.
+/// fit the contents, right-click for a menu. [scroll] moves them along with the rows.
 class ExplorerDetailsHeader extends StatefulWidget {
   const ExplorerDetailsHeader({
     super.key,
@@ -185,6 +76,7 @@ class ExplorerDetailsHeader extends StatefulWidget {
     required this.onSort,
     required this.onResized,
     this.indentOf,
+    this.nameOf,
     this.allChecked = false,
     this.onCheckAll,
   });
@@ -193,6 +85,9 @@ class ExplorerDetailsHeader extends StatefulWidget {
 
   /// What comes before the icon of file [i] in Name: in a tree, its level.
   final double Function(int i)? indentOf;
+
+  /// What the rows show of a name; all of it when null.
+  final String Function(RcloneFile file)? nameOf;
   final ExplorerColumns columns;
 
   /// Of the pane, not of the columns.
@@ -226,20 +121,70 @@ class _ExplorerDetailsHeaderState extends State<ExplorerDetailsHeader> {
     widget.onResized();
   }
 
-  void _fit(ExplorerColumn c) {
+  void _fit(List<ExplorerColumn> columns) {
+    for (final c in columns) {
+      _resize(c, _widthFor(c));
+    }
+    widget.columns.save();
+  }
+
+  double _widthFor(ExplorerColumn c) {
     var widest = explorerTextWidth(context, c.title);
     // Enough rows to be right in practice, few enough to stay instant.
     for (final (i, f) in widget.files.take(2000).indexed) {
-      final before = c == ExplorerColumn.name
-          ? widget.indentOf?.call(i) ?? 0.0
-          : 0.0;
-      widest = math.max(
-        widest,
-        before + explorerTextWidth(context, c.textOf(context, f)),
-      );
+      final (before, text) = c == ExplorerColumn.name
+          ? (widget.indentOf?.call(i) ?? 0.0, widget.nameOf?.call(f) ?? f.name)
+          : (0.0, c.textOf(context, f));
+      widest = math.max(widest, before + explorerTextWidth(context, text));
     }
     final extra = c == ExplorerColumn.name ? _icon + _iconGap : 0;
-    _resize(c, (widest + extra + 2 * _pad + 6).ceilToDouble());
+    return (widest + extra + 2 * _pad + 6).ceilToDouble();
+  }
+
+  /// The column at [x] of the titles as they are on screen, or null beside them.
+  ExplorerColumn? _columnAt(double x) {
+    var edge =
+        explorerDetailsInset -
+        (widget.scroll.hasClients ? widget.scroll.offset : 0);
+    if (x < edge) return null;
+    for (final MapEntry(:key, :value) in widget.columns.fit(_room).entries) {
+      if (x < (edge += value)) return key;
+    }
+    return null;
+  }
+
+  void _menu(Offset local, Offset global) {
+    final here = _columnAt(local.dx);
+    final columns = widget.columns;
+    // The titles can be gone while the menu is open.
+    void run(VoidCallback act) => mounted ? act() : null;
+    showExplorerMenu(context, global, [
+      if (here != null)
+        KitMenuItem(
+          label: 'Size column to fit',
+          onSelected: () => run(() => _fit([here])),
+        ),
+      KitMenuItem(
+        label: 'Size all columns to fit',
+        onSelected: () => run(
+          () => _fit(ExplorerColumn.values.where(columns.isShown).toList()),
+        ),
+      ),
+      const KitMenuSeparator(),
+      for (final c in ExplorerColumn.values)
+        KitMenuItem(
+          label: c.title,
+          mark: CommandMark.check,
+          on: columns.isShown(c),
+          blocked: c == ExplorerColumn.name ? 'Names always show' : null,
+          onSelected: () => run(() {
+            columns
+              ..show(c, !columns.isShown(c))
+              ..save();
+            widget.onResized();
+          }),
+        ),
+    ]);
   }
 
   Widget _title(ExplorerStyle s, ExplorerColumn c, double width) {
@@ -337,16 +282,19 @@ class _ExplorerDetailsHeaderState extends State<ExplorerDetailsHeader> {
           key: ValueKey('explorer column edge ${c.name}'),
           behavior: HitTestBehavior.opaque,
           dragStartBehavior: DragStartBehavior.down,
-          onDoubleTap: () => _fit(c),
+          onDoubleTap: () => _fit([c]),
           onHorizontalDragStart: (_) {
             _sizing = true;
             _width = width;
           },
           onHorizontalDragUpdate: (d) => _resize(c, _width += d.delta.dx),
-          onHorizontalDragEnd: (_) => setState(() {
-            _sizing = false;
-            _hotEdge = null;
-          }),
+          onHorizontalDragEnd: (_) {
+            widget.columns.save();
+            setState(() {
+              _sizing = false;
+              _hotEdge = null;
+            });
+          },
           child: Center(
             child: Container(
               width: hot ? 2 : 1,
@@ -362,6 +310,20 @@ class _ExplorerDetailsHeaderState extends State<ExplorerDetailsHeader> {
   Widget build(BuildContext context) {
     final s = ExplorerStyle.of(context);
     final shown = widget.columns.fit(_room);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      onSecondaryTapUp: (d) => _menu(d.localPosition, d.globalPosition),
+      child: GestureDetector(
+        supportedDevices: touchDevices,
+        excludeFromSemantics: true,
+        onLongPressStart: (d) => _menu(d.localPosition, d.globalPosition),
+        child: _titles(s, shown),
+      ),
+    );
+  }
+
+  Widget _titles(ExplorerStyle s, Map<ExplorerColumn, double> shown) {
     var at = explorerDetailsInset;
     return Container(
       height: scaledHeight(context, ExplorerSizing.of(context).columnTitles),

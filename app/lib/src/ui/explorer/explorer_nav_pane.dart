@@ -9,6 +9,7 @@ import '../../state/browser_controller.dart';
 import '../../state/engine_controller.dart';
 import '../../state/remotes_provider.dart';
 import '../add_remote_dialog.dart';
+import '../commands/primary_key.dart';
 import '../layout_kit/places.dart';
 import '../layout_kit/text_size.dart';
 import '../theme/tokens.dart';
@@ -232,7 +233,9 @@ class _NavListState extends ConsumerState<_NavList> {
 
   KeyEventResult _onKey(FocusNode node, KeyEvent e) {
     final keys = HardwareKeyboard.instance;
-    if (e is KeyUpEvent || keys.isAltPressed || keys.isMetaPressed) {
+    if (e is KeyUpEvent ||
+        keys.isAltPressed ||
+        keys.isMetaPressed && !isAppleKeys) {
       return KeyEventResult.ignored;
     }
     final at = _cursorIndex;
@@ -241,7 +244,7 @@ class _NavListState extends ConsumerState<_NavList> {
     final enter =
         key == LogicalKeyboardKey.enter ||
         key == LogicalKeyboardKey.numpadEnter;
-    if (keys.isControlPressed) {
+    if (primaryOrCtrlPressed()) {
       if (!enter) return KeyEventResult.ignored;
       _openInTab(item);
       return KeyEventResult.handled;
@@ -321,9 +324,7 @@ class _NavListState extends ConsumerState<_NavList> {
           ? null
           : () {
               _cursor = item.id;
-              HardwareKeyboard.instance.isControlPressed
-                  ? _openInTab(item)
-                  : action();
+              primaryPressed() ? _openInTab(item) : action();
             },
       onNewTab: () => _openInTab(item),
       onToggle: () => _toggle(item),

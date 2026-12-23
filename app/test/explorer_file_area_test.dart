@@ -12,7 +12,6 @@ import 'package:airclone/src/state/view_memory.dart';
 import 'package:airclone/src/ui/column_header.dart' show SortKey;
 import 'package:airclone/src/ui/commands/entry_target.dart';
 import 'package:airclone/src/ui/explorer/explorer_file_area.dart';
-import 'package:airclone/src/ui/explorer/explorer_file_area_details.dart';
 import 'package:airclone/src/ui/explorer/explorer_file_area_drag.dart';
 import 'package:airclone/src/ui/explorer/explorer_file_area_tile.dart';
 import 'package:airclone/src/ui/explorer/explorer_file_area_tree.dart';
@@ -438,7 +437,8 @@ void main() {
       await roll(100);
       expect(a.views.viewOf(a.state), ExplorerView.tiles);
       await roll(100);
-      expect(a.views.viewOf(a.state), ExplorerView.tiles, reason: 'the end');
+      await roll(100);
+      expect(a.views.viewOf(a.state), ExplorerView.content, reason: 'the end');
     }, variant: _windows);
 
     testWidgets('columns resize, and scroll sideways when narrow', (t) async {
@@ -1091,13 +1091,6 @@ void main() {
     expect(find.semantics.byLabel('Files in Photos'), findsOne);
     semantics.dispose();
   }, variant: _windows);
-
-  test('dates have no zeros in front, unless the year is', () {
-    expect(explorerShortDate('01/05/2026'), '1/5/2026');
-    expect(explorerShortDate('12/10/2026'), '12/10/2026');
-    expect(explorerShortDate('05.01.2026'), '5.1.2026');
-    expect(explorerShortDate('2026-01-05'), '2026-01-05');
-  });
 
   testWidgets('hours follow the setting of the system', (t) async {
     t.platformDispatcher.alwaysUse24HourFormatTestValue = true;

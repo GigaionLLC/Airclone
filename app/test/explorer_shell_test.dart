@@ -383,9 +383,8 @@ void main() {
       // Backspace belongs to the text.
       await shell.key(LogicalKeyboardKey.backspace);
       expect(shell.at(0), (kDrive, ''));
-      await t.testTextInput.receiveAction(TextInputAction.done);
-      await shell.settle();
-      expect(shell.picked, {'gamma.txt'}, reason: 'Enter goes to the files');
+      await shell.key(LogicalKeyboardKey.arrowDown);
+      expect(shell.picked, {'gamma.txt'}, reason: 'Down goes to the files');
       await shell.key(LogicalKeyboardKey.escape);
       await shell.key(LogicalKeyboardKey.escape);
       expect(shell.state(0).filter, '');
@@ -760,7 +759,7 @@ void main() {
     await menu(
       () => shell.click(_in(left, 'alpha.txt'), button: kSecondaryButton),
       [
-        'Preview',
+        'Open',
         'Download',
         'Compress',
         'Copy as path',

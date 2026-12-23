@@ -2,6 +2,18 @@ import 'package:airclone/src/state/name_conflict.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('what is a file here and a folder there gets another name', () {
+    expect(
+      planPaste(
+        ['one', 'a.txt'],
+        {'one', 'a.txt'},
+        ConflictChoice.overwrite,
+        unlike: {'one'},
+      ),
+      [(src: 'one', dst: 'one (2)'), (src: 'a.txt', dst: 'a.txt')],
+    );
+  });
+
   group('uniqueName', () {
     test('returns the name unchanged when free', () {
       expect(uniqueName('a.txt', {'b.txt'}), 'a.txt');

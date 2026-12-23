@@ -163,6 +163,7 @@ KitDetails homeDetails(
 ///
 /// [date] writes a date, [onlineOnly] says whether the content of an entry is not
 /// on this device, and [about] is how full the remote is, for its top level.
+/// [name] is what the layout shows of a name, which is all of it when null.
 KitDetails folderDetails(
   BrowserState s,
   List<EntryLoc> picked, {
@@ -171,12 +172,13 @@ KitDetails folderDetails(
   required AsyncValue<RemoteAbout?>? about,
   required String home,
   KitPlace? place,
+  String Function(RcloneFile file)? name,
 }) {
   final remote = s.remote!;
   if (picked case [final one]) {
     final f = one.file;
     return KitDetails(
-      title: f.name,
+      title: name?.call(f) ?? f.name,
       art: picked,
       measures: f.isDir ? (remote: remote, path: one.path) : null,
       facts: [
@@ -205,8 +207,10 @@ KitDetails folderDetails(
       : s.openError != null
       ? 'Not loaded'
       : null;
-  final folders = s.openEntries.where((e) => e.isDir).length;
-  final all = s.openEntries.length;
+  final shown = s.shownIn(at, s.openEntries);
+  final hidden = s.leftOutIn(at);
+  final folders = shown.where((e) => e.isDir).length;
+  final all = shown.length;
   return KitDetails(
     title: top ? remote.name : at.split('/').last,
     place: top ? place : null,
@@ -222,7 +226,10 @@ KitDetails folderDetails(
       ),
       KitFact(
         'Items',
-        waiting ?? groupDigits(all),
+        waiting ??
+            (hidden == 0
+                ? groupDigits(all)
+                : '${groupDigits(all)} (${groupDigits(hidden)} hidden)'),
         note: s.hiddenUndecryptable > 0 && at == s.path
             ? 'Not counting ${countOf(s.hiddenUndecryptable, 'name')} '
                   'that could not be decrypted'

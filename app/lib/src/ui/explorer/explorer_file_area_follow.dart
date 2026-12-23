@@ -15,7 +15,21 @@ extension _Following on _ExplorerFileAreaState {
       _rowsChanged(now);
       _selectionChanged(was, now);
     }
+    _checkFolded();
+    _hitsCameIn(now.search);
     _watchLoading(now);
+  }
+
+  void _hitsCameIn(PaneSearch search) {
+    if (!_toFirstHit || search.status == SearchScanStatus.scanning) return;
+    _toFirstHit = false;
+    // Not when the keyboard has gone somewhere else meanwhile.
+    _afterFrame(() {
+      final now = _state.search;
+      if (!now.inSubfolders || now.hits.isEmpty) return;
+      if (now.selectedPath != null || !_node.hasPrimaryFocus) return;
+      _moveInResults(ListMove.home);
+    });
   }
 
   /// The other side of a split was listed again. When it shows this folder too
@@ -56,6 +70,8 @@ extension _Following on _ExplorerFileAreaState {
     _hover = null;
     _renaming = null;
     _pickMode = now.selected.length > 1;
+    _folded = const {};
+    _onHeading = null;
     _slow = false;
     _quietTimer?.cancel();
     _quietTimer = null;
@@ -170,6 +186,7 @@ extension _Following on _ExplorerFileAreaState {
     final place = _place;
     scheduleMicrotask(() {
       if (!mounted || place != _place || _renaming != null) return;
+      _unfoldWith(_added);
       final there = [
         for (var i = 0; i < _ids.length; i++)
           if (_added.contains(_files[i].name)) _ids[i],
@@ -200,6 +217,7 @@ extension _Following on _ExplorerFileAreaState {
   /// Something else changed the selection: a menu, "Show in folder", a filter.
   void _selectionChanged(BrowserState? was, BrowserState now) {
     if (identical(was?.selected, now.selected) || now.selected.isEmpty) return;
+    _onHeading = null;
     // A listing only takes away. The user picked something else.
     if (!(was?.selected.containsAll(now.selected) ?? false)) _added = const {};
     if (now.selected.length > 1) _pickMode = true;
@@ -226,6 +244,15 @@ extension _Following on _ExplorerFileAreaState {
 
   void _readRows(BrowserState s) {
     final byType = _views.byTypeIn(s);
+    final by = _views.viewOf(s).canGroup && !s.search.inSubfolders
+        ? _views.groupByIn(s)
+        : ExplorerGroupBy.none;
+    if (by != _groupedBy) {
+      _groupedBy = by;
+      _folded = const {};
+      _onHeading = null;
+    }
+    final now = ExplorerFileArea.now();
     final key = (
       // Compared by identity: a listing is replaced, never changed.
       identityHashCode(s.entries),
@@ -234,6 +261,13 @@ extension _Following on _ExplorerFileAreaState {
       s.sortKey,
       s.ascending,
       byType,
+      // Hidden items left out or not: the same list as long as nothing changed.
+      identityHashCode(s.shownIn(s.path, s.entries)),
+      by,
+      identityHashCode(_folded),
+      _firstWeekday,
+      // "Today" is over at midnight.
+      by == ExplorerGroupBy.modified ? now.day : 0,
     );
     if (_rowsKey == key && identical(_listing, s.entries)) return;
     _rowsKey = key;
@@ -244,6 +278,13 @@ extension _Following on _ExplorerFileAreaState {
       ascending: s.ascending,
       byType: byType,
     );
+    _groups = explorerGroups(_files, by, now: now, firstWeekday: _firstWeekday);
+    if (_groups.isNotEmpty) {
+      _files = [
+        for (final g in _groups)
+          if (!_folded.contains(g.title)) ...g.files,
+      ];
+    }
     final at = <String, int>{};
     for (var i = 0; i < _files.length; i++) {
       final name = _files[i].name;
@@ -256,6 +297,97 @@ extension _Following on _ExplorerFileAreaState {
     }
     _at = at;
     _ids = at.keys.toList();
+    // Rows can change groups without a word from the pane: at midnight.
+    _checkFolded();
+  }
+
+  // ---- Groups ----
+
+  /// Folds a group, or unfolds it. What is folded away is no longer selected, so
+  /// that Delete never takes what is not on screen.
+  void _fold(String title, bool fold) {
+    if (_folded.contains(title) == fold) return;
+    final group = _groups.where((g) => g.title == title).firstOrNull;
+    if (group == null) return;
+    if (fold) {
+      final names = {for (final f in group.files) f.name};
+      _selecting = true;
+      try {
+        selectExactly(
+          _ctrl,
+          _state.selected,
+          _state.selected.difference(names),
+        );
+      } finally {
+        _selecting = false;
+      }
+      if (_at[_focus] case final i? when names.contains(_files[i].name)) {
+        _focus = _anchor = null;
+      }
+      if (!_state.hasSelection) _pickMode = false;
+    }
+    _redraw(() {
+      _folded = {..._folded, if (fold) title}..removeAll([if (!fold) title]);
+      _readRows(_state);
+    });
+  }
+
+  /// Something outside this view selected files: "Select all" also takes those in
+  /// a folded group, which are let go of again. One file that is to be shown
+  /// unfolds its group.
+  void _checkFolded() {
+    if (_folded.isEmpty || !_state.hasSelection || _inTree) return;
+    if (_inFolded(_state.selected).isEmpty) return;
+    final place = _place;
+    scheduleMicrotask(() {
+      if (!mounted || place != _place) return;
+      final all = _state.selected;
+      final gone = _inFolded(all);
+      if (gone.isEmpty) return;
+      all.length == 1
+          ? _unfoldWith(all)
+          : _ctrl.setSelection(all.difference(gone));
+    });
+  }
+
+  Set<String> _inFolded(Set<String> names) => {
+    for (final g in _groups)
+      if (_folded.contains(g.title))
+        for (final f in g.files)
+          if (names.contains(f.name)) f.name,
+  };
+
+  void _unfoldWith(Set<String> names) {
+    for (final g in _groups) {
+      if (g.files.any((f) => names.contains(f.name))) _fold(g.title, false);
+    }
+  }
+
+  /// A click on a heading beside its arrow selects what is under it, which
+  /// unfolds first.
+  void _selectGroup(String title, {bool toggle = false, bool extend = false}) {
+    _fold(title, false);
+    final layoutAt = _groups.indexWhere((g) => g.title == title);
+    if (layoutAt < 0) return;
+    var first = 0;
+    for (final g in _groups.take(layoutAt)) {
+      if (!_folded.contains(g.title)) first += g.files.length;
+    }
+    final ids = _ids.sublist(first, first + _groups[layoutAt].files.length);
+    final before = _selection.selected;
+    final lets = toggle && ids.every(before.contains);
+    _select(
+      EntrySelection(
+        selected: [
+          if (toggle || extend)
+            for (final id in before)
+              if (!lets || !ids.contains(id)) id,
+          if (!lets) ...ids,
+        ],
+        anchor: ids.first,
+        focus: ids.first,
+      ),
+    );
   }
 
   // ---- Focus ----
@@ -288,7 +420,9 @@ extension _Following on _ExplorerFileAreaState {
       case ExplorerFileAsk.focusFirst:
         _node.requestFocus();
         if (_state.search.inSubfolders) {
-          if (_state.search.selectedPath == null) _moveInResults(ListMove.home);
+          if (_state.search.selectedPath != null) return;
+          _toFirstHit = _state.search.status == SearchScanStatus.scanning;
+          _moveInResults(ListMove.home);
         } else if (_flat && _ids.isNotEmpty && !_state.hasSelection) {
           _showRing();
           _select(EntrySelection.only(_ids.first));
@@ -335,7 +469,9 @@ extension _Following on _ExplorerFileAreaState {
     _redraw(() {
       _anchor = next.anchor;
       _focus = next.focus;
+      _onHeading = null;
     });
+    _checkFolded();
     _ctrl.rememberPlace(_ctrl.place.visit, focused: _focus);
   }
 }

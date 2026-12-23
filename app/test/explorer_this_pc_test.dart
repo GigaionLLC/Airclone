@@ -220,6 +220,28 @@ void main() {
     expect(asked, isFalse);
   });
 
+  testWidgets('typing goes to a place by its name, and Enter opens that', (
+    t,
+  ) async {
+    final (box, _) = await _pump(t);
+    String? selected() => box.read(explorerPcSelectedProvider(0))?.label;
+    await t.tap(find.text('Archive'));
+    await t.pump(const Duration(seconds: 1));
+    await t.sendKeyEvent(LogicalKeyboardKey.keyP, character: 'p');
+    expect(selected(), 'Personal', reason: 'the next one from here');
+    await t.sendKeyEvent(LogicalKeyboardKey.keyH, character: 'h');
+    expect(selected(), 'Photos');
+    // A name nothing starts with changes nothing, and Backspace takes it back.
+    await t.sendKeyEvent(LogicalKeyboardKey.keyX, character: 'x');
+    expect(selected(), 'Photos');
+    await t.sendKeyEvent(LogicalKeyboardKey.backspace);
+    expect(selected(), 'Photos');
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await t.pump();
+    expect(box.read(browserAProvider).remote?.name, 'Photos');
+    await t.pumpAndSettle();
+  }, variant: windows);
+
   testWidgets('one click selects, two open, in this pane', (t) async {
     final (box, _) = await _pump(t);
     ExplorerPlace? selected() => box.read(explorerPcSelectedProvider(0));

@@ -2,7 +2,9 @@
 /// "See more" menu, the right-click menus and the keyboard all read it.
 library;
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RendererBinding;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -13,9 +15,11 @@ import '../../state/bookmarks_controller.dart';
 import '../../state/browser_controller.dart';
 import '../../state/build_flavor.dart';
 import '../../state/clipboard_controller.dart';
+import '../../state/device_form.dart';
 import '../../state/explorer_view.dart';
 import '../../state/archive_command.dart';
 import '../../state/host_platform.dart';
+import '../../state/layout_options.dart';
 import '../../state/local_locations.dart';
 import '../../state/mount_policy.dart';
 import '../../state/open_external.dart';
@@ -249,7 +253,16 @@ abstract final class AppCommands {
     blocked: (s) => s.one == null ? 'Select one item to rename' : null,
     run: (s) => s.spec.renamesInPlace?.call(s) ?? false
         ? askExplorerFiles(s.ref, s.pane, ExplorerFileAsk.rename)
-        : renameEntry(s.context, s.ref, s.pane, s.remote!, s.one!),
+        : renameEntry(
+            s.context,
+            s.ref,
+            s.pane,
+            s.remote!,
+            s.one!,
+            endOf: s.spec.parts.contains(LayoutPart.extensions)
+                ? (f) => hiddenEnd(f, s.ref.read(layoutOptionsProvider))
+                : null,
+          ),
   );
 
   /// The one button for passing something on: the share sheet of a phone, and
@@ -352,6 +365,22 @@ abstract final class AppCommands {
     run: (s) => open.applies(s) ? open.call(s) : preview.call(s),
   );
 
+  /// Opens a file as Windows does, see [openFileEntry]. Where menus have it,
+  /// [openWith] says nothing new.
+  static final openFile = AppCommand(
+    id: 'openFile',
+    label: (_) => 'Open',
+    icon: (_) => Icons.open_in_new_outlined,
+    applies: (s) => s.spec.explorerViews && s.oneFile != null,
+    run: (s) => openFileEntry(
+      s.context,
+      s.state,
+      s.oneFile!,
+      ref: s.ref,
+      index: s.pane,
+    ),
+  );
+
   static final preview = AppCommand(
     id: 'preview',
     label: (_) => 'Preview',
@@ -439,7 +468,7 @@ abstract final class AppCommands {
 
   static final reveal = AppCommand(
     id: 'reveal',
-    label: (_) => 'Show in File Explorer',
+    label: (_) => revealLabel(defaultTargetPlatform),
     icon: (_) => Icons.folder_open_outlined,
     applies: (s) =>
         s.one != null &&
@@ -710,11 +739,44 @@ abstract final class AppCommands {
     label: (s) => s.background ? 'Sort by' : 'Sort',
     icon: (_) => Icons.swap_vert,
     blocked: (s) => s.remote == null ? 'Open a folder to sort it' : null,
-    children: (_) => [
+    children: (s) => [
       [sortName, sortModified, sortType, sortSize],
       [sortAscending, sortDescending],
+      // The menu of the folder has it beside this one.
+      if (s.spec.explorerViews && !s.background) [groupBy],
     ],
   );
+
+  static final AppCommand groupBy = AppCommand(
+    id: 'groupBy',
+    label: (_) => 'Group by',
+    icon: (_) => Icons.segment,
+    applies: (s) => s.spec.explorerViews,
+    blocked: (s) {
+      if (s.remote == null) return 'Open a folder to group it';
+      final view = s.ref.read(explorerViewProvider.notifier).viewOf(s.state);
+      return s.state.search.inSubfolders ||
+              view != ExplorerView.details && view != ExplorerView.content
+          ? 'Groups work in Details and Content'
+          : null;
+    },
+    children: (_) => [groupings],
+  );
+
+  static final List<AppCommand> groupings = [
+    for (final by in ExplorerGroupBy.values)
+      AppCommand(
+        id: 'group.${by.name}',
+        label: (_) => by.label,
+        mark: CommandMark.radio,
+        applies: (s) => s.spec.explorerViews,
+        isOn: (s) =>
+            s.ref.read(explorerViewProvider.notifier).groupByIn(s.state) == by,
+        blocked: (s) => groupBy.blocked(s),
+        run: (s) =>
+            s.ref.read(explorerViewProvider.notifier).groupBy(s.pane, by),
+      ),
+  ];
 
   static AppCommand _view(ViewMode mode, ExplorerView own, IconData icon) =>
       AppCommand(
@@ -792,6 +854,11 @@ abstract final class AppCommands {
     'tiles',
     Icons.view_module_outlined,
   );
+  static final viewContent = _explorerView(
+    ExplorerView.content,
+    'content',
+    Icons.view_agenda_outlined,
+  );
 
   /// Views of the layouts that have them, on the pane's own view modes.
   static AppCommand _partView(
@@ -832,6 +899,7 @@ abstract final class AppCommands {
     viewList,
     viewDetails,
     viewTiles,
+    viewContent,
     viewGallery,
     viewTree,
     viewIcons,
@@ -846,8 +914,9 @@ abstract final class AppCommands {
           s,
         ) ??
         Icons.grid_view,
-    children: (_) => [
+    children: (s) => [
       views,
+      if (s.spec.explorerViews) [details, previewPane],
       [thumbnails, show, splitView],
     ],
   );
@@ -858,11 +927,73 @@ abstract final class AppCommands {
     id: 'show',
     label: (_) => 'Show',
     icon: (_) => Icons.visibility_outlined,
-    children: (_) => [
-      [navPane, details, previewPane, transfersPanel],
+    children: (s) => [
+      if (s.spec.explorerViews)
+        [navPane]
+      else
+        [navPane, details, previewPane, transfersPanel],
       [pathBar, statusBar],
+      [compactView, checkBoxes, extensions, hiddenItems],
+      if (s.spec.explorerViews) [transfersPanel],
       [ThumbnailCommands.never],
     ],
+  );
+
+  /// A switch of `state/layout_options.dart`. [mouse]: only for one.
+  static AppCommand _option(
+    String id,
+    String label,
+    IconData icon,
+    LayoutPart part, {
+    bool mouse = false,
+    required bool Function(LayoutOptions now) isOn,
+    required LayoutOptions Function(LayoutOptions now, bool on) turn,
+  }) => AppCommand(
+    id: id,
+    label: (_) => label,
+    icon: (_) => icon,
+    mark: CommandMark.check,
+    part: part,
+    applies: (s) => s.spec.parts.contains(part) && (!mouse || _hasMouse(s)),
+    isOn: (s) => isOn(s.ref.read(layoutOptionsProvider)),
+    run: (s) => s.ref
+        .read(layoutOptionsProvider.notifier)
+        .change((now) => turn(now, !isOn(now))),
+  );
+
+  static final compactView = _option(
+    'compactView',
+    'Compact view',
+    Icons.density_small,
+    LayoutPart.compact,
+    mouse: true,
+    isOn: (o) => o.compact,
+    turn: (o, on) => o.copyWith(compact: on),
+  );
+  static final checkBoxes = _option(
+    'checkBoxes',
+    'Item check boxes',
+    Icons.check_box_outlined,
+    LayoutPart.checkBoxes,
+    mouse: true,
+    isOn: (o) => o.checkBoxes,
+    turn: (o, on) => o.copyWith(checkBoxes: on),
+  );
+  static final extensions = _option(
+    'extensions',
+    'File name extensions',
+    Icons.short_text,
+    LayoutPart.extensions,
+    isOn: (o) => o.extensions,
+    turn: (o, on) => o.copyWith(extensions: on),
+  );
+  static final hiddenItems = _option(
+    'hiddenItems',
+    'Hidden items',
+    Icons.visibility_off_outlined,
+    LayoutPart.hiddenItems,
+    isOn: (o) => o.hiddenItems,
+    turn: (o, on) => o.copyWith(hiddenItems: on),
   );
 
   static final navPane = AppCommand(
@@ -891,7 +1022,9 @@ abstract final class AppCommands {
     whileTyping: true,
     mark: CommandMark.check,
     part: LayoutPart.previewPane,
-    applies: (s) => s.spec.parts.contains(LayoutPart.previewPane),
+    applies: (s) =>
+        s.spec.parts.contains(LayoutPart.previewPane) &&
+        s.ref.read(sidePanesProvider).previews,
     isOn: (s) => _sidePanes(s).isShown(SidePane.preview),
     run: (s) => _sidePanes(s).toggle(SidePane.preview),
   );
@@ -1338,6 +1471,7 @@ abstract final class AppCommands {
     ...[
       open,
       openItem,
+      openFile,
       preview,
       openWith,
       openExternal,
@@ -1351,9 +1485,10 @@ abstract final class AppCommands {
     ...[testRemote, editRemote, signInAgain, duplicateRemote, deleteRemote],
     removeLocation,
     ...[sort, sortName, sortModified, sortType, sortSize],
-    ...[sortAscending, sortDescending],
+    ...[sortAscending, sortDescending, groupBy, ...groupings],
     ...[view, ...views, ...ThumbnailCommands.all],
     ...[show, navPane, details, previewPane, pathBar, statusBar, splitView],
+    ...[compactView, checkBoxes, extensions, hiddenItems],
     ...[transfer, copyTo, moveTo, copyToOther, moveToOther],
     ...[sync, setSyncSource, syncToHere, compare, download],
     ...[compress, extractHere, extractTo, listArchive],
@@ -1456,6 +1591,21 @@ bool explorerRenamesInPlace(CommandScope s) =>
 
 SidePanes _sidePanes(CommandScope s) => s.ref.read(sidePanesProvider.notifier);
 
+/// What the program of the system for files is called there.
+String revealLabel(TargetPlatform system) => switch (system) {
+  TargetPlatform.macOS => 'Show in Finder',
+  TargetPlatform.linux => 'Show in file manager',
+  _ => 'Show in File Explorer',
+};
+
+/// Whether there is, or can be, a mouse.
+bool _hasMouse(CommandScope s) => switch (s.ref.read(deviceFormProvider)) {
+  DeviceForm.desktop || DeviceForm.web => true,
+  DeviceForm.phone ||
+  DeviceForm.tablet => RendererBinding.instance.mouseTracker.mouseIsConnected,
+  DeviceForm.tv => false,
+};
+
 /// Two panes of files need room. A tab that is split already can still be put
 /// back together.
 String? _noRoomToSplit(CommandScope s) =>
@@ -1504,9 +1654,12 @@ String? _nothingToSelect(CommandScope s) {
   if (s.state.search.inSubfolders) return 'Not available in search results';
   final st = s.state;
   final none = st.viewMode == ViewMode.columns
-      ? !(st.childrenOf(st.selectionFolder) ?? const []).any(
-          (f) => matchesName(f.name, st.filter),
-        )
+      ? !st
+            .shownIn(
+              st.selectionFolder,
+              st.childrenOf(st.selectionFolder) ?? const [],
+            )
+            .any((f) => matchesName(f.name, st.filter))
       : st.visibleEntries.isEmpty;
   return none ? 'There is nothing here to select' : null;
 }

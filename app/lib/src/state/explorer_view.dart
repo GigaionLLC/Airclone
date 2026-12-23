@@ -33,8 +33,6 @@ enum ExplorerView {
   list('List', ViewMode.list),
   details('Details', ViewMode.list),
   tiles('Tiles', ViewMode.list),
-
-  /// Looks like [tiles] until it has a look of its own.
   content('Content', ViewMode.list),
   gallery('Media gallery', ViewMode.media),
   tree('Tree', ViewMode.tree);
@@ -50,6 +48,10 @@ enum ExplorerView {
   /// Whether the Explorer file area draws it itself. The gallery and the tree
   /// are the same widgets in every layout.
   bool get isFlat => this != gallery && this != tree;
+
+  /// Whether rows can have the headings of groups between them: the views with
+  /// one row under the other.
+  bool get canGroup => this == details || this == content;
 
   /// The view that matches what the pane itself is set to.
   static ExplorerView of(BrowserState s) => switch (s.viewMode) {
@@ -67,9 +69,7 @@ enum ExplorerView {
   /// The next larger (-1) or smaller (1) view, or null at the end.
   ExplorerView? step(int by) {
     final to = index + by;
-    // Content is not offered before it is more than a second Tiles.
-    final there = isFlat && to >= 0 && values[to].isFlat && to != content.index;
-    return there ? values[to] : null;
+    return isFlat && to >= 0 && values[to].isFlat ? values[to] : null;
   }
 }
 

@@ -8,6 +8,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/layout_options.dart';
 import '../commands/app_commands.dart';
 import '../commands/entry_target.dart';
 import '../commands/window_scope.dart';
@@ -126,7 +127,7 @@ Future<void> showExplorerCompactItemMenu(
 }) => showExplorerCompactCommands(
   context,
   ref,
-  title: item.file.name,
+  title: shownName(item.file, ref.read(layoutOptionsProvider)),
   scope: (w) => CommandScope(w.context, w.ref, pane: pane, clicked: item),
   groups: ExplorerCompactCommands.item,
   strip: (_) => ExplorerCompactCommands.itemStrip,

@@ -2,11 +2,15 @@
 /// pane's toolbar and menus and the command list (`app_commands.dart`).
 library;
 
+import 'package:airclone_rc/airclone_rc.dart' show RcloneFile;
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../rclone/models/job.dart';
 import '../../rclone/models/remote.dart';
+import '../../state/app_layout.dart';
+import '../../state/arranged_layout.dart';
 import '../../state/bookmarks_controller.dart';
 import '../../state/browser_controller.dart';
 import '../../state/clipboard_controller.dart';
@@ -17,12 +21,14 @@ import '../../state/folder_outcome.dart';
 import '../../state/host_platform.dart';
 import '../../state/name_conflict.dart';
 import '../../state/os_integration.dart';
+import '../../state/reconnect.dart' show remoteUsesSignInProvider;
 import '../../state/sync_source.dart';
 import '../../state/transfer_options.dart';
 import '../../state/transfer_service.dart';
 import '../../state/window_tabs.dart';
 import '../bisync_confirm.dart';
 import '../browser_transfer_actions.dart';
+import '../change_failure.dart';
 import '../checksum_dialog.dart';
 import '../dedupe_dialog.dart';
 import '../delete_action.dart';
@@ -42,20 +48,27 @@ import 'window_scope.dart';
 /// [ref] and [index] are here only so a delete made INSIDE the overlay re-lists
 /// the pane behind it. Without that the file stays on screen until something
 /// else happens to refresh, which reads as the delete having failed.
+///
+/// A file that was selected when it opened hands that on to the one it closes
+/// on. Not in Airclone's own layout, where a selection is a list one collects.
 Future<void> previewEntry(
   BuildContext context,
   BrowserState state,
   EntryLoc loc, {
   required WidgetRef ref,
   required int index,
-}) {
+}) async {
   final remote = state.remote;
-  if (remote == null) return Future<void>.value();
+  if (remote == null) return;
   // Taken now: a delete can finish after the pane, its `ref` or the overlay
   // are gone, or with another tab in front.
   final ctrl = ref.read(paneProvider(index).notifier);
   final tab = ctrl.currentTab;
-  return showQuickLook(
+  final follows =
+      ref.read(arrangedLayoutProvider) != AppLayout.airclone &&
+      setEquals(_selectedPaths(ref.read(paneProvider(index))), {loc.path});
+  RcloneFile? last;
+  await showQuickLook(
     context,
     remote,
     loc.parentPath,
@@ -64,8 +77,52 @@ Future<void> previewEntry(
     // The unfiltered listing, for the subtitle files beside a video.
     allSiblings: loc.siblings,
     onChanged: () => ctrl.reloadFolders([loc.parentPath], tab: tab),
+    onShows: (f) => last = f,
   );
+  if (!follows || last == null || !context.mounted) return;
+  if (!identical(ctrl.currentTab, tab)) return;
+  final now = ref.read(paneProvider(index));
+  // Picked or gone elsewhere meanwhile, such as with "Show in folder".
+  if (now.path != state.path || now.remote != remote) return;
+  if (_selectedPaths(now).any((p) => p != loc.path)) return;
+  final to = joinPath(loc.parentPath, last!.name);
+  if (now.search.inSubfolders) {
+    if (now.search.hits.any((h) => h.absPath == to)) ctrl.selectSearchHit(to);
+  } else if (now.viewMode.byPath) {
+    // The tree takes any path. One that is gone must not stay selected.
+    final there = now.childrenOf(loc.parentPath) ?? const [];
+    if (there.any((f) => f.name == last!.name)) ctrl.selectTreeOnly(to);
+  } else {
+    ctrl.setSelection({last!.name});
+  }
 }
+
+/// What a double-click on a file does in a layout that opens files as the system
+/// does: one on this computer opens in the app the system has for it, and any
+/// other in the preview, because the app would get a copy and lose what is
+/// changed in it. So does one that no app is there for.
+Future<void> openFileEntry(
+  BuildContext context,
+  BrowserState state,
+  EntryLoc loc, {
+  required WidgetRef ref,
+  required int index,
+}) async {
+  if (HostPlatform.isDesktop && (state.remote?.isLocal ?? false)) {
+    if (await openLocal(ref, state, loc)) return;
+    if (!context.mounted) return;
+    // Gone elsewhere while the system looked for an app.
+    final now = ref.read(paneProvider(index));
+    if (now.remote != state.remote || now.path != state.path) return;
+  }
+  await previewEntry(context, state, loc, ref: ref, index: index);
+}
+
+Set<String> _selectedPaths(BrowserState s) => s.search.inSubfolders
+    ? {?s.search.selectedPath}
+    : s.viewMode.byPath
+    ? s.tree.selected
+    : {for (final n in s.selected) joinPath(s.path, n)};
 
 /// Leave the results for [loc]'s folder with [loc] selected and on screen —
 /// what the old Search dialog did when a result was clicked.
@@ -179,15 +236,34 @@ Future<void> deleteGroups(
   await ctrl.reloadFolders(groups.map((g) => g.parentPath), tab: tab);
 }
 
-/// Rename [loc] in place, then re-list its folder.
+/// Those of [files] in [folder] that are not on screen because they are hidden.
+List<RcloneFile> hiddenAmong(
+  BrowserState state,
+  String folder,
+  List<RcloneFile> files,
+) {
+  final shown = state.shownIn(folder, files);
+  if (identical(shown, files)) return const [];
+  final there = Set.of(shown);
+  return [
+    for (final f in files)
+      if (!there.contains(f)) f,
+  ];
+}
+
+/// Rename [loc] in place, then re-list its folder. [endOf] is the part of a name
+/// that the layout does not show, which is not up for a change; see
+/// `hiddenEnd`.
 Future<void> renameEntry(
   BuildContext context,
   WidgetRef ref,
   int index,
   Remote remote,
-  EntryLoc loc,
-) async {
+  EntryLoc loc, {
+  String Function(RcloneFile file)? endOf,
+}) async {
   final f = loc.file;
+  final state = ref.read(paneProvider(index));
   // Taken now: another tab may be in front before the remote has answered.
   final ctrl = ref.read(paneProvider(index).notifier);
   final tab = ctrl.currentTab;
@@ -199,14 +275,29 @@ Future<void> renameEntry(
       for (final e in loc.siblings)
         if (e.name != f.name) e.name,
     },
+    hidden: hiddenAmong(state, loc.parentPath, loc.siblings),
+    end: endOf?.call(f) ?? '',
   );
   if (name == null || name == f.name || !context.mounted) return;
+  final plain = ref.read(arrangedLayoutProvider) != AppLayout.airclone;
+  final usesSignIn = ref.read(remoteUsesSignInProvider(remote.type));
   await runOrReport(
     context,
     "Couldn't rename ${f.name}",
     () => ref
         .read(fileOpsProvider)
         .rename(remote, loc.path, name, isDir: f.isDir),
+    reason: !plain
+        ? null
+        : (e) => name.contains('/')
+              ? 'A name cannot contain "/".'
+              : changeFailureReason(
+                  '$e',
+                  remote: remote.name,
+                  isLocal: remote.isLocal,
+                  usesSignIn: usesSignIn,
+                  names: [f.name, name, ...loc.parentPath.split('/')],
+                ),
   );
   // Also after a failure: what was in the way may not be on screen yet.
   await ctrl.reloadFolders([loc.parentPath], tab: tab);
@@ -233,8 +324,9 @@ Future<void> deleteSelection(
 Future<void> renameSelection(
   BuildContext context,
   WidgetRef ref,
-  int index,
-) async {
+  int index, {
+  String Function(RcloneFile file)? endOf,
+}) async {
   final state = ref.read(paneProvider(index));
   if (state.remote == null) return;
   final groups = selectionGroups(state);
@@ -247,7 +339,7 @@ Future<void> renameSelection(
     siblings: state.childrenOf(g.parentPath) ?? const [],
     visibleSiblings: const [],
   );
-  await renameEntry(context, ref, index, state.remote!, loc);
+  await renameEntry(context, ref, index, state.remote!, loc, endOf: endOf);
 }
 
 void stageSelection(
@@ -532,10 +624,11 @@ Future<void> checksumsOf(
 String? localOsPath(Remote? remote, String path) =>
     remote == null || !remote.isLocal ? null : '${remote.fs}$path';
 
-Future<void> openLocal(WidgetRef ref, BrowserState state, EntryLoc loc) async {
+/// False when nothing opened, such as when the system has no app for [loc].
+Future<bool> openLocal(WidgetRef ref, BrowserState state, EntryLoc loc) async {
   final p = localOsPath(state.remote, loc.path);
-  if (p == null) return;
-  await ref.read(osIntegrationProvider).openWithDefaultApp(p);
+  return p != null &&
+      await ref.read(osIntegrationProvider).openWithDefaultApp(p);
 }
 
 Future<void> revealLocal(

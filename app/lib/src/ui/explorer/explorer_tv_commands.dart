@@ -7,7 +7,9 @@
 ///  * the command palette and the list of keyboard shortcuts;
 ///  * starting a split view, for which there is no room. One that came from
 ///    elsewhere can still be put together again;
-///  * the seven views that look like one of the two there are here.
+///  * the views that look like one of the two there are here;
+///  * grouping, compact view and check boxes, which are for rows under a mouse,
+///    and file name extensions, which only a rename would need.
 library;
 
 import 'package:airclone_rc/airclone_rc.dart' show RcloneFile;
@@ -128,6 +130,10 @@ List<KitMenuEntry> _viewRows(CommandScope s) {
       ),
     _line,
     ...explorerMenuRows(s, AppCommands.thumbnails.children!(s)),
+    _line,
+    ...explorerMenuRows(s, [
+      [AppCommands.hiddenItems],
+    ]),
   ];
 }
 
@@ -169,8 +175,7 @@ Future<void> showExplorerTvItemMenu(
       ...explorerMenuRows(s, [
         [
           AppCommands.open,
-          AppCommands.preview,
-          AppCommands.openWith,
+          AppCommands.openFile,
           AppCommands.openExternal,
           AppCommands.showInFolder,
         ],

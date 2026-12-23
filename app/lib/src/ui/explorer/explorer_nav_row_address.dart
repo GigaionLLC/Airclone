@@ -149,7 +149,7 @@ class _ExplorerAddressBarState extends ConsumerState<ExplorerAddressBar> {
             child: TextField(
               controller: _text,
               focusNode: _focus,
-              style: TextStyle(fontSize: 12, color: s.c.text),
+              style: TextStyle(fontSize: explorerAddressText, color: s.c.text),
               cursorColor: s.c.text,
               cursorWidth: 1,
               autocorrect: false,
@@ -234,7 +234,10 @@ class _ExplorerAddressBarState extends ConsumerState<ExplorerAddressBar> {
       const SizedBox(width: Space.x3),
       Icon(FluentIcons.window_console_20_regular, size: 16, color: s.c.text),
       const SizedBox(width: Space.x3),
-      Text('Console', style: TextStyle(fontSize: 12, color: s.c.text)),
+      Text(
+        'Console',
+        style: TextStyle(fontSize: explorerAddressText, color: s.c.text),
+      ),
     ],
   );
 

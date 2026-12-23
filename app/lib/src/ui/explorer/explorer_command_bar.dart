@@ -93,7 +93,7 @@ class ExplorerCommandBar extends ConsumerWidget {
     icon: (_) => FluentIcons.checkbox_checked_20_regular,
     applies: (s) =>
         s.files.isNotEmpty && menuGroups(s, _selectedOnly).isNotEmpty,
-    children: (_) => _selectedOnly,
+    children: (s) => explorerOpening(s, _selectedOnly),
   );
 
   /// The same for a place selected on This PC.

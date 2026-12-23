@@ -14,12 +14,21 @@ extension _Changing on _ExplorerFileAreaState {
         _pane,
         s.remote!,
         searchHitLoc(ref, _pane, hit),
+        endOf: _endOf,
       );
+      return;
+    }
+    if (selectionGroups(s).fold(0, (n, g) => n + g.files.length) > 1) {
+      ScaffoldMessenger.maybeOf(context)
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Select one item to rename.')),
+        );
       return;
     }
     // In a dialog the on-screen keyboard cannot cover the name.
     if (!_flat || _fingers) {
-      renameSelection(w.context, w.ref, _pane);
+      renameSelection(w.context, w.ref, _pane, endOf: _endOf);
       return;
     }
     if (s.selectedEntries.length != 1) return;
@@ -27,10 +36,14 @@ extension _Changing on _ExplorerFileAreaState {
     if (i < 0 || _renames.containsKey(_files[i].name)) return;
     _activate();
     _editor = GlobalKey(debugLabel: 'name');
+    // Taken now: the option may change while the name is being typed.
+    _renamingEnd = _endOf(_files[i]);
     _redraw(() => _renaming = _focus = _ids[i]);
     _reveal(i);
     _afterFrame(_focusName);
   }
+
+  String _endOf(RcloneFile f) => hiddenEnd(f, _options);
 
   /// Puts the cursor in the name box, which gives way to whatever has the focus
   /// already. A name that was out of view gets its box a frame after scrolling.
@@ -53,12 +66,18 @@ extension _Changing on _ExplorerFileAreaState {
   /// need nothing from the remote.
   String? _problemWith(RcloneFile file, String name) {
     if (name == file.name) return null;
-    if (name == '.' || name == '..' || name.contains('/')) {
+    if (name.contains('/')) return 'A name cannot contain "/".';
+    if (name == '.' || name == '..') {
       return '"$name" cannot be used as a name.';
     }
-    return _state.entries.any((e) => e.name == name)
-        ? 'A file or folder named "$name" already exists here.'
-        : null;
+    final s = _state;
+    final there = s.entries.where((e) => e.name == name).firstOrNull;
+    return there == null
+        ? null
+        : takenNameText(
+            name,
+            s.shownIn(s.path, [there]).isEmpty ? there : null,
+          );
   }
 
   Future<void> _rename(RcloneFile file, String? name) async {
@@ -70,15 +89,24 @@ extension _Changing on _ExplorerFileAreaState {
     final ctrl = _ctrl;
     final place = _place;
     final ops = ref.read(fileOpsProvider);
+    final remote = s.remote!;
+    final usesSignIn = ref.read(remoteUsesSignInProvider(remote.type));
     _redraw(() => _renames[file.name] = name);
     final done = await runOrReport(
       _window.context,
       "Couldn't rename ${file.name}",
       () => ops.rename(
-        s.remote!,
+        remote,
         joinPath(s.path, file.name),
         name,
         isDir: file.isDir,
+      ),
+      reason: (e) => changeFailureReason(
+        '$e',
+        remote: remote.name,
+        isLocal: remote.isLocal,
+        usesSignIn: usesSignIn,
+        names: [file.name, name, ...s.segments],
       ),
     );
     if (done) _renamed = (place, name);

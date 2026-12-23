@@ -241,7 +241,7 @@ kind icon. So the first thing worth doing is waiting a moment. A remote that sen
 nothing at all for 20 seconds is not tried again until you refresh the folder.
 
 After that there are three different actions, and picking the wrong one wastes
-time. In the Explorer layout they are under `View` → `Thumbnails` and called
+time. In Windows Style they are under `View` → `Thumbnails` and called
 `Load missing thumbnails`, `Load all in this folder` and `Make thumbnails again`.
 
 | Action | Desktop location | Phone location | What it does |
@@ -379,7 +379,9 @@ inside one, and they still do.
 
 Two things this is **not**, if a folder is still missing after updating:
 
-- **A hidden file setting.** Airclone has none; it shows what the engine reports.
+- **A hidden file setting**, unless you use Windows Style: there, look at **View → Show → Hidden
+  items**. The status bar says how many are not shown. The Airclone layout has no such setting; it
+  shows what the engine reports.
 - **A permission problem.** The legacy compatibility junctions in your home
   folder (`Application Data`, `Cookies`, `My Documents` and friends) are now
   visible too, and Windows genuinely refuses to open them. They are a quirk of

@@ -67,6 +67,7 @@ abstract final class CommandMenus {
     [
       AppCommands.showInFolder,
       AppCommands.open,
+      AppCommands.openFile,
       AppCommands.preview,
       AppCommands.openWith,
       AppCommands.openExternal,
@@ -98,7 +99,12 @@ abstract final class CommandMenus {
 
   /// Right-click on empty space in a folder.
   static final folder = [
-    [AppCommands.view, AppCommands.sort, AppCommands.refresh],
+    [
+      AppCommands.view,
+      AppCommands.sort,
+      AppCommands.groupBy,
+      AppCommands.refresh,
+    ],
     [AppCommands.paste],
     [AppCommands.newMenu],
     [AppCommands.transfer],

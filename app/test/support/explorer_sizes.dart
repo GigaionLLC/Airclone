@@ -304,7 +304,7 @@ Future<void> _expectCommands(WidgetTester t, Size window) async {
   final wanted = menuGroups(s, [
     ...CommandMenus.bar,
     ...CommandMenus.overflow,
-    ...CommandMenus.item,
+    ...explorerOpening(s, CommandMenus.item),
     ...AppCommands.newMenu.children!(s),
     ...AppCommands.view.children!(s),
     ...AppCommands.show.children!(s),

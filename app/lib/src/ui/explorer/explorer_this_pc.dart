@@ -10,7 +10,9 @@ import '../../state/browser_controller.dart';
 import '../../state/engine_controller.dart';
 import '../../state/explorer_view.dart';
 import '../../state/remotes_provider.dart';
+import '../../state/type_to_find.dart';
 import '../add_remote_dialog.dart';
+import '../commands/primary_key.dart';
 import '../layout_kit/home_pick.dart';
 import '../layout_kit/places.dart';
 import '../layout_kit/text_size.dart';
@@ -87,6 +89,7 @@ class _ExplorerThisPcState extends ConsumerState<ExplorerThisPc> {
   late final _focus = FocusNode(debugLabel: 'This PC')
     ..addListener(_focusMoved);
   final _scroll = ScrollController();
+  final _typing = TypeToFind();
   bool _keyboard = false;
   bool _hadFocus = false;
   List<_Spot> _spots = const [];
@@ -184,7 +187,7 @@ class _ExplorerThisPcState extends ConsumerState<ExplorerThisPc> {
     if (e is KeyUpEvent ||
         !node.hasPrimaryFocus ||
         keys.isAltPressed ||
-        keys.isMetaPressed ||
+        keys.isMetaPressed && !isAppleKeys ||
         _spots.isEmpty) {
       return KeyEventResult.ignored;
     }
@@ -195,11 +198,11 @@ class _ExplorerThisPcState extends ConsumerState<ExplorerThisPc> {
       if (at < 0) return KeyEventResult.ignored;
       final p = _spots[at].place;
       if (e is KeyDownEvent) {
-        keys.isControlPressed ? openPlaceInTab(ref, p) : _open(p);
+        primaryOrCtrlPressed() ? openPlaceInTab(ref, p) : _open(p);
       }
       return KeyEventResult.handled;
     }
-    if (keys.isControlPressed) return KeyEventResult.ignored;
+    if (primaryOrCtrlPressed()) return KeyEventResult.ignored;
 
     // Same column one row away, or the last tile of a shorter row.
     int vertical(int by) {
@@ -233,10 +236,40 @@ class _ExplorerThisPcState extends ConsumerState<ExplorerThisPc> {
       _menu(_spots[at].place, box.localToGlobal(center));
       return KeyEventResult.handled;
     } else {
-      return KeyEventResult.ignored;
+      return _type(e, at);
     }
+    _typing.reset();
     setState(() => _keyboard = true);
     if (to >= 0 && to < _spots.length) {
+      _selected = _spots[to].place;
+      _reveal(_spots[to]);
+    }
+    return KeyEventResult.handled;
+  }
+
+  /// Goes to the next place whose name starts with what is typed.
+  KeyEventResult _type(KeyEvent e, int at) {
+    final current = at < 0 ? null : at;
+    String nameAt(int i) => _spots[i].place.label;
+    final TypeToFindResult? found;
+    if (e.logicalKey == LogicalKeyboardKey.backspace) {
+      if (!_typing.isActive) return KeyEventResult.ignored;
+      found = _typing.backspace(
+        count: _spots.length,
+        nameAt: nameAt,
+        current: current,
+      );
+    } else {
+      found = _typing.type(
+        e.character ?? '',
+        count: _spots.length,
+        nameAt: nameAt,
+        current: current,
+      );
+      if (found == null) return KeyEventResult.ignored;
+    }
+    if (found?.index case final to?) {
+      setState(() => _keyboard = true);
       _selected = _spots[to].place;
       _reveal(_spots[to]);
     }
@@ -374,6 +407,7 @@ class _ExplorerThisPcState extends ConsumerState<ExplorerThisPc> {
         return Listener(
           onPointerDown: (_) {
             _keyboard = false;
+            _typing.reset();
             _focus.requestFocus();
             _activate();
           },

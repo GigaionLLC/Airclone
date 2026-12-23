@@ -18,6 +18,7 @@ import '../layout_kit/menu_panel.dart';
 import '../layout_kit/places.dart';
 import 'explorer_command_icons.dart';
 import 'explorer_menu.dart';
+import 'explorer_nav_row_path.dart' show explorerNameBeside;
 
 /// What [c] is called here. The two that send across name the folder they send
 /// to, since there is room for it and "other pane" makes one look for it.
@@ -25,12 +26,33 @@ String explorerCommandLabel(AppCommand c, CommandScope s) {
   if (c.pointsLeft == null || c.short == null) return c.label(s);
   final remote = s.other.remote;
   if (remote == null) return c.label(s);
-  final all = (s.other.segments.lastOrNull ?? remote.name).characters;
+  final all = explorerNameBeside(
+    (remote, s.other.openFolder),
+    (s.remote, s.state.openFolder),
+  ).characters;
   // The middle goes: folders often differ only at the end.
   final name = all.length <= 24
       ? '$all'
       : '${all.take(12)}\u2026${all.takeLast(11)}';
   return '${c.short} to $name';
+}
+
+/// The menu of an entry as Windows has it: Open comes first and does what a
+/// double-click does. A second row that does the same is left out.
+List<List<AppCommand>> explorerOpening(
+  CommandScope s,
+  List<List<AppCommand>> groups,
+) {
+  final inItsApp = AppCommands.openWith.applies(s);
+  return [
+    for (final g in groups)
+      [
+        for (final c in g)
+          if (c != AppCommands.openWith &&
+              (c != AppCommands.preview || inItsApp))
+            c,
+      ],
+  ];
 }
 
 /// What the commands call [place].
@@ -108,7 +130,7 @@ Future<void> showExplorerItemMenu(
   return showExplorerMenu(
     context,
     at,
-    explorerMenuRows(s, CommandMenus.item),
+    explorerMenuRows(s, explorerOpening(s, CommandMenus.item)),
     strip: [
       for (final c in menuGroups(s, CommandMenus.itemStrip).expand((g) => g))
         _row(s, c),

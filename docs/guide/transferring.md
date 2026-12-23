@@ -233,7 +233,8 @@ you, so later runs are ordinary two-way syncs.
 When you paste, drop or `Copy to…` something whose name already exists in the
 destination folder, Airclone stops and asks. The dialog is headed
 `N of M already exist in the destination` (`It already exists in the destination` for a
-single one) and lists the colliding names. `Keep both` has the focus, so Enter loses
+single one) and lists the colliding names. Windows Style also says whether it is a copy or a move, and
+where to. `Keep both` has the focus, so Enter loses
 nothing. Your choices:
 
 | Button | Result |
@@ -243,6 +244,10 @@ nothing. Your choices:
 | `Replace` | The existing files are overwritten. |
 | `Merge` (in place of `Replace` when what exists is a folder) | Both folders are put together: files with the same name are overwritten, and everything else in the folder stays. With files and folders at once the button says `Replace and merge`. |
 | `Keep both` | The incoming files are renamed — `report.pdf` becomes `report (2).pdf`. |
+
+A file and a folder cannot replace each other. When one has the name of the other
+there is no `Replace` or `Merge`: skip it, or keep both. Pasted together with files that
+can be replaced, `Replace` is for those, and the odd one gets a new name.
 
 Files that are still on their way count too: a name that a waiting or running
 transfer is about to write is taken. Names that differ only in upper and lower

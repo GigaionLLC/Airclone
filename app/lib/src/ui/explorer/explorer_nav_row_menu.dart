@@ -1,10 +1,13 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../rclone/models/remote.dart';
+import '../../state/local_locations.dart';
 import '../theme/motion.dart';
 import '../theme/tokens.dart';
 import 'explorer_form.dart';
+import 'explorer_icons.dart';
 import 'explorer_style.dart';
 
 /// The icon of a place: This PC, a remote or disk, or a folder in one.
@@ -14,8 +17,36 @@ Widget explorerPlaceIcon(ExplorerStyle s, Remote? remote, String path) =>
     : path.isNotEmpty
     ? Icon(FluentIcons.folder_20_filled, size: 16, color: s.folder)
     : remote.isLocal
-    ? Icon(FluentIcons.hard_drive_20_regular, size: 16, color: s.c.textMuted)
+    ? ExplorerLocalIcon(remote.fs)
     : Icon(FluentIcons.cloud_20_filled, size: 16, color: s.c.info);
+
+/// The icon of the place on this computer at [fs]: a disk, or what the
+/// navigation pane shows for one of the user's folders, such as Music.
+class ExplorerLocalIcon extends ConsumerWidget {
+  const ExplorerLocalIcon(this.fs, {super.key});
+  final String fs;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final place = ref
+        .watch(userLocationsProvider)
+        .followedBy(ref.watch(drivesProvider))
+        .where((l) => l.remote.fs == fs)
+        .firstOrNull;
+    return switch (place?.kind) {
+      null || LocalKind.drive || LocalKind.root => Icon(
+        FluentIcons.hard_drive_20_regular,
+        size: 16,
+        color: ExplorerStyle.of(context).c.textMuted,
+      ),
+      final kind => ExplorerPlaceIcon(
+        remote: place!.remote,
+        kind: kind,
+        size: 16,
+      ),
+    };
+  }
+}
 
 class ExplorerJump<T> {
   const ExplorerJump(this.value, this.label, this.icon, {this.current = false});
