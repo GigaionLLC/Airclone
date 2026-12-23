@@ -11,6 +11,7 @@ import 'package:airclone/src/state/hidden_files.dart';
 import 'package:airclone/src/state/layout_options.dart';
 import 'package:airclone/src/ui/commands/entry_target.dart';
 import 'package:airclone_rc/airclone_rc.dart';
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -325,7 +326,7 @@ void main() {
     expect(c.read(browserAProvider).selected, {'a.txt'});
   });
 
-  test('reading the flags of real files', () {
+  test('reading the flags of real files', () async {
     final dir = Directory.systemTemp.createTempSync('airclone_hidden_');
     addTearDown(() => dir.deleteSync(recursive: true));
     for (final n in ['plain.txt', 'secret.txt', 'système.txt', '.dot']) {
@@ -340,5 +341,7 @@ void main() {
       found[path]!.where((n) => n != '.' && n != '..'),
       unorderedEquals(['secret.txt', 'système.txt']),
     );
+    // As the app asks, off the main thread.
+    expect(await compute(windowsHiddenNames, [path]), {path: found[path]});
   }, skip: !Platform.isWindows);
 }

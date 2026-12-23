@@ -12,6 +12,7 @@ import 'package:airclone/src/state/window_tabs.dart';
 import 'package:airclone/src/ui/explorer/explorer_file_area.dart';
 import 'package:airclone/src/ui/explorer/explorer_file_area_tile.dart';
 import 'package:airclone/src/ui/explorer/explorer_nav_row_search.dart';
+import 'package:airclone/src/ui/inspector_panel.dart';
 import 'package:airclone/src/ui/preview_dialog.dart';
 import 'package:airclone/src/ui/theme/tokens.dart';
 import 'package:flutter/gestures.dart';
@@ -19,6 +20,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 
+import 'support/explorer_shot.dart';
 import 'support/shell_harness.dart';
 
 const _on = <String, Object>{
@@ -162,11 +164,16 @@ Future<Shell> _pump(
   ShellClient? client,
   _Os? os,
   HiddenFlagsReader? flags,
+  Size size = const Size(1400, 900),
+  double textScale = .5,
+  Brightness brightness = Brightness.light,
 }) => pumpShell(
   t,
+  brightness: brightness,
+  textScale: textScale,
   prefs: _on,
   skin: Skin.windows,
-  size: const Size(1400, 900),
+  size: size,
   client: client ?? _client(),
   open: open,
   overrides: [
@@ -193,6 +200,13 @@ void main() {
       expect(s.rows, ['Docs', 'a.txt', 'b.txt', 'c.pdf']);
       expect(s.picked, {'Docs', 'a.txt', 'b.txt', 'c.pdf'});
       expect(find.text('4 items (2 hidden)'), findsOneWidget);
+      s.set(inspectorVisibleProvider, true);
+      s.pane(0).clearSelection();
+      await s.settle();
+      expect(find.text('4 (2 hidden)'), findsOneWidget);
+      s.set(inspectorVisibleProvider, false);
+      await s.settle();
+      await s.click(s.at('a.txt'));
 
       await s.key(LogicalKeyboardKey.escape);
       await s.key(LogicalKeyboardKey.keyA, ctrl: true);
@@ -582,6 +596,48 @@ void main() {
       }
     }, variant: shellPlatform);
   });
+
+  testWidgets('fits in small windows and with large text', (t) async {
+    for (final (size, text) in [
+      (const Size(1400, 900), 1.0),
+      (const Size(620, 500), .5),
+      (const Size(420, 700), .5),
+      (const Size(420, 700), 1.0),
+    ]) {
+      final s = await _pump(t, size: size, textScale: text);
+      await s.options((o) => o.copyWith(checkBoxes: true, compact: text == .5));
+      for (final v in [ExplorerView.details, ExplorerView.content]) {
+        await s.show(v, ExplorerGroupBy.modified);
+        expect(s.headings, hasLength(2));
+        await s.click(s.at('a.txt'));
+        await s.key(LogicalKeyboardKey.keyA, ctrl: true);
+        expect(s.picked, hasLength(6));
+        await s.click(s.arrow('Today'));
+        expect(s.picked, hasLength(3));
+        await s.click(s.arrow('Today'));
+      }
+      expect(t.takeException(), isNull, reason: '$size at $text');
+      await t.pumpWidget(const SizedBox());
+    }
+  }, variant: shellPlatform);
+
+  for (final b in Brightness.values) {
+    testWidgets('pictures, ${b.name}', (t) async {
+      await t.runAsync(loadExplorerFonts);
+      final s = await _pump(t, textScale: 1, brightness: b);
+      await s.options((o) => o.copyWith(checkBoxes: true, extensions: false));
+      await s.show(ExplorerView.details, ExplorerGroupBy.modified);
+      await s.click(t.getCenter(find.byType(ExplorerFileItem).at(2)));
+      await explorerShot(t, 'files_details_${b.name}', whole: true);
+      await s.show(ExplorerView.content);
+      await s.click(s.arrow('Today'));
+      await s.options((o) => o.copyWith(hiddenItems: false));
+      await explorerShot(t, 'files_content_${b.name}', whole: true);
+      await s.show(ExplorerView.tiles);
+      await s.click(t.getCenter(find.byType(ExplorerFileItem).first));
+      await explorerShot(t, 'files_tiles_${b.name}', whole: true);
+    }, variant: shellPlatform);
+  }
 
   testWidgets('Enter in the search box looks in the subfolders', (t) async {
     final s = await _pump(t);
