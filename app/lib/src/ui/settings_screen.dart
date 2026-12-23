@@ -1450,6 +1450,9 @@ class _ThemeSection extends ConsumerWidget {
     final mode = ref.watch(
       settingsControllerProvider.select((s) => s.themeMode),
     );
+    // The words alone fit then. On the smallest phones they shrink a little
+    // rather than break in two.
+    final large = hasLargeText(context);
     final ctrl = ref.read(settingsControllerProvider.notifier);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1459,21 +1462,36 @@ class _ThemeSection extends ConsumerWidget {
           help: 'Light, dark, or the same as your system.',
         ),
         SegmentedButton<ThemeMode>(
-          segments: const [
+          segments: [
             ButtonSegment(
               value: ThemeMode.system,
-              icon: Icon(Icons.brightness_auto_outlined, size: 16),
-              label: Text('System'),
+              icon: large
+                  ? null
+                  : const Icon(Icons.brightness_auto_outlined, size: 16),
+              label: const FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text('System'),
+              ),
             ),
             ButtonSegment(
               value: ThemeMode.light,
-              icon: Icon(Icons.light_mode_outlined, size: 16),
-              label: Text('Light'),
+              icon: large
+                  ? null
+                  : const Icon(Icons.light_mode_outlined, size: 16),
+              label: const FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text('Light'),
+              ),
             ),
             ButtonSegment(
               value: ThemeMode.dark,
-              icon: Icon(Icons.dark_mode_outlined, size: 16),
-              label: Text('Dark'),
+              icon: large
+                  ? null
+                  : const Icon(Icons.dark_mode_outlined, size: 16),
+              label: const FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text('Dark'),
+              ),
             ),
           ],
           selected: {mode},
@@ -2228,44 +2246,50 @@ class _ConcurrencySection extends ConsumerWidget {
     final value = ref.watch(transferConcurrencyProvider);
     // Guard against a persisted value that isn't in the preset list.
     final current = _options.contains(value) ? value : 0;
-    return Row(
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Concurrent transfers',
-                style: TextStyle(
-                  color: c.text,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              Text(
-                'Run a limited number of transfers at once; the rest wait in '
-                'the queue.',
-                style: TextStyle(color: c.textFaint, fontSize: 11),
-              ),
-            ],
+        Text(
+          'Concurrent transfers',
+          style: TextStyle(
+            color: c.text,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
           ),
         ),
-        const SizedBox(width: Space.x3),
-        DropdownButton<int>(
-          value: current,
-          dropdownColor: c.surfaceRaised,
-          underline: const SizedBox.shrink(),
-          borderRadius: BorderRadius.circular(Radii.md),
-          items: [
-            for (final v in _options)
-              DropdownMenuItem(value: v, child: Text(_label(v))),
-          ],
-          onChanged: (v) {
-            if (v != null) {
-              ref.read(transferConcurrencyProvider.notifier).set(v);
-            }
-          },
+        Text(
+          'Run a limited number of transfers at once; the rest wait in '
+          'the queue.',
+          style: TextStyle(color: c.textFaint, fontSize: 11),
         ),
+      ],
+    );
+    final choice = DropdownButton<int>(
+      value: current,
+      dropdownColor: c.surfaceRaised,
+      underline: const SizedBox.shrink(),
+      borderRadius: BorderRadius.circular(Radii.md),
+      items: [
+        for (final v in _options)
+          DropdownMenuItem(value: v, child: Text(_label(v))),
+      ],
+      onChanged: (v) {
+        if (v != null) {
+          ref.read(transferConcurrencyProvider.notifier).set(v);
+        }
+      },
+    );
+    if (hasLargeText(context)) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [words, choice],
+      );
+    }
+    return Row(
+      children: [
+        Expanded(child: words),
+        const SizedBox(width: Space.x3),
+        choice,
       ],
     );
   }

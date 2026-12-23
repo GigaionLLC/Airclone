@@ -7,9 +7,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/browser_controller.dart';
+import '../../state/device_form.dart';
 import '../commands/app_commands.dart';
 import '../commands/touch_commands.dart';
 import '../layout_kit/back.dart';
+import '../layout_kit/settings_page.dart';
 import 'linux_button.dart';
 import 'linux_icons.dart';
 import 'linux_jobs_row.dart';
@@ -105,7 +107,28 @@ abstract final class LinuxTouchCommands {
       ? _cut
       : c == AppCommands.copy
       ? _copy
+      : c == AppCommands.settings
+      ? _settings
       : c;
+
+  /// On a phone a page of its own: a dialog leaves too little of its width.
+  static final _settings = AppCommand(
+    id: AppCommands.settings.id,
+    label: AppCommands.settings.label,
+    icon: AppCommands.settings.icon,
+    run: (s) {
+      if (s.ref.read(deviceFormProvider) != DeviceForm.phone) {
+        return AppCommands.settings.run!(s);
+      }
+      final color = LinuxStyle.of(s.context).color;
+      return showSettingsPage(
+        s.context,
+        background: color.content,
+        bar: color.content,
+        text: color.text,
+      );
+    },
+  );
 
   /// While taps select, no folder can be opened to paste in.
   static AppCommand _ending(AppCommand base, String did) {

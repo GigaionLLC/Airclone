@@ -7,6 +7,11 @@ import '../../state/host_platform.dart';
 /// Design tokens — the single source of truth for spacing, radius, and color.
 /// Mirrors `wiki/core/06-design-system.md`. UI must reference these, never raw hex.
 
+/// Whether the system's text size is so large that a line of words has no room
+/// beside a control on a phone.
+bool hasLargeText(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(10) > 14;
+
 /// 4px-base spacing scale.
 abstract final class Space {
   static const double x1 = 4;

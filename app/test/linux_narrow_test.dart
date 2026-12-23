@@ -23,6 +23,7 @@ import 'package:airclone/src/ui/linux/linux_sidebar.dart';
 import 'package:airclone/src/ui/linux/linux_sidebar_overlay.dart';
 import 'package:airclone/src/ui/linux/linux_style.dart';
 import 'package:airclone/src/ui/linux/linux_tab_overview.dart';
+import 'package:airclone/src/ui/settings_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -263,6 +264,33 @@ void main() {
     await _back(t);
     expect(find.byType(LinuxProperties), findsNothing);
     expect(shell.state(0).remote, kDrive);
+  }, variant: shellPlatform);
+
+  testWidgets('Settings is a page of its own on a phone, until Back', (
+    t,
+  ) async {
+    await _phone(t);
+    await t.tap(find.bySemanticsLabel('Main menu'));
+    await t.pumpAndSettle();
+    await t.scrollUntilVisible(
+      find.text('Settings'),
+      100,
+      scrollable: find
+          .descendant(
+            of: find.byType(LinuxMenuSheet),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.text('Settings'));
+    await t.pumpAndSettle();
+    expect(find.byType(SettingsDialog), findsNothing);
+    final page = find.byType(SettingsContent);
+    expect(page, findsOneWidget);
+    expect(t.getSize(page).width, greaterThan(320));
+    await _back(t);
+    expect(page, findsNothing);
   }, variant: shellPlatform);
 
   testWidgets('the details pane is the properties here', (t) async {

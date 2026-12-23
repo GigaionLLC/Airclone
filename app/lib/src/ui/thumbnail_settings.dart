@@ -129,7 +129,7 @@ class _FolderPicturesRow extends ConsumerWidget {
           'On a remote, this lists each folder and downloads a picture from it.',
     );
     // Large text leaves the words no room beside the choice.
-    final large = MediaQuery.textScalerOf(context).scale(10) > 14;
+    final large = hasLargeText(context);
     final choice = DropdownButton<FolderPictures>(
       value: value,
       isDense: true,

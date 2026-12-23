@@ -100,6 +100,15 @@ void main() {
           }
           FlutterError.onError = before;
           expect(said, isEmpty);
+          // A word is not broken in two for want of room.
+          for (final word in ['System', 'Unlimited', 'Concurrent transfers']) {
+            final line = find.text(word, skipOffstage: false).first;
+            expect(
+              t.getSize(line).height,
+              lessThan(16 * text * 1.6 * word.split(' ').length),
+              reason: word,
+            );
+          }
           await t.pumpWidget(const SizedBox());
           await t.pump(const Duration(seconds: 1));
         },
