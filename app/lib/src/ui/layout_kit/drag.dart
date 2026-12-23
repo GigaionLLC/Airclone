@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:super_drag_and_drop/super_drag_and_drop.dart';
 
 import '../../rclone/models/remote.dart';
-import '../../state/host_platform.dart';
+import '../drag_out.dart';
 import '../native_drag.dart';
 import '../overflow_name.dart';
 import '../pane_drag.dart';
@@ -92,10 +92,7 @@ class KitDragReader {
   PaneDragData? read(DropSession session) {
     if (!identical(_session, session)) {
       _session = session;
-      final own = session.items.firstOrNull?.localData;
-      _files = own is Map
-          ? PaneDragData.fromJson(Map<String, dynamic>.from(own))
-          : null;
+      _files = ownDragIn(session);
     }
     return _files;
   }
@@ -240,8 +237,8 @@ class KitNearPointer extends SingleChildLayoutDelegate {
 
 /// One drag source around the whole view, so thousands of items need none of
 /// their own. The drag is the one every pane makes (`NativePaneDraggable`): the
-/// app's own payload, and for a local file a real file for other apps.
-class KitFilesDraggable extends StatefulWidget {
+/// app's own payload, and for local files the real files for other apps.
+class KitFilesDraggable extends StatelessWidget {
   const KitFilesDraggable({
     super.key,
     required this.canStart,
@@ -261,63 +258,20 @@ class KitFilesDraggable extends StatefulWidget {
   final Widget child;
 
   @override
-  State<KitFilesDraggable> createState() => _FilesDraggableState();
-}
-
-class _FilesDraggableState extends State<KitFilesDraggable> {
-  /// What the drag going on now carries.
-  PaneDragData? _data;
-
-  @override
-  Widget build(BuildContext context) {
-    if (dragsInApp) {
-      return InAppDraggable(
-        canStart: widget.canStart,
-        start: widget.start,
-        picture: widget.picture,
-        child: widget.child,
-      );
-    }
-    return DragItemWidget(
-      // Copy only, though a drop inside the app may move: another app offered a
-      // move would take the files out of this folder unasked.
-      allowedOperations: () => const [DropOperation.copy],
-      dragItemProvider: (_) {
-        final files = _data = widget.start();
-        return files == null || files.files.isEmpty ? null : _itemFor(files);
-      },
-      dragBuilder: (context, _) => SnapshotSettings(
-        constraintsTransform: (_) => const BoxConstraints(maxWidth: 260),
-        translation: (_, at) => at + const Offset(8, 8),
-        child: _data == null ? const SizedBox() : widget.picture(_data!),
-      ),
-      child: DraggableWidget(
-        hitTestBehavior: HitTestBehavior.opaque,
-        isLocationDraggable: (_) => widget.canStart(),
-        child: widget.child,
-      ),
-    );
-  }
-
-  static DragItem _itemFor(PaneDragData data) {
-    final first = data.files.first;
-    final item = DragItem(
-      localData: data.toJson(),
-      suggestedName: data.files.length == 1 ? first.name : null,
-    );
-    // Marks the drag as the app's own; see NativePaneDropRegion.
-    item.add(Formats.plainText(data.files.map((f) => f.name).join('\n')));
-    if (data.remote.isLocal) {
-      final os = '${data.remote.fs}${joinPath(data.parentPath, first.name)}';
-      final windows = HostPlatform.isWindows;
-      item.add(
-        Formats.fileUri(
-          Uri.file(windows ? os.replaceAll('/', r'\') : os, windows: windows),
-        ),
-      );
-    }
-    return item;
-  }
+  Widget build(BuildContext context) => dragsInApp
+      ? InAppDraggable(
+          canStart: canStart,
+          start: start,
+          picture: picture,
+          child: child,
+        )
+      : SystemFilesDraggable(
+          canStart: canStart,
+          start: start,
+          picture: picture,
+          hitTestBehavior: HitTestBehavior.opaque,
+          child: child,
+        );
 }
 
 /// Under the pointer while dragging: the [icon] of the first item, 44 wide, and

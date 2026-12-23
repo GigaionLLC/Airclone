@@ -43,10 +43,7 @@ String exactPath(
       } catch (_) {
         throw const BinFailed('Its folder cannot be read.');
       }
-      final fits = [
-        for (final n in all)
-          if (_fold(n) == fold) n,
-      ];
+      final fits = _alikeIn(all)[fold] ?? const [];
       if (fits.length != 1) {
         throw BinFailed(
           fits.isEmpty
@@ -114,6 +111,18 @@ String _fold(String name) => String.fromCharCodes([
     else
       c,
 ]);
+
+/// Names by their [_fold]. For a caller that asks about many files of a folder,
+/// and gives the same list each time, it is gone through once.
+Map<String, List<String>> _alikeIn(Iterable<String> names) =>
+    _alike[names] ??= () {
+      final alike = <String, List<String>>{};
+      for (final n in names) {
+        (alike[_fold(n)] ??= []).add(n);
+      }
+      return alike;
+    }();
+final _alike = Expando<Map<String, List<String>>>();
 
 /// Folders that nobody deletes on purpose, by the environment of the system.
 List<String> protectedFolders(
