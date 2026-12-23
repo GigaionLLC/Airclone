@@ -8,6 +8,7 @@ import '../layouts/layout_page.dart';
 import '../layouts/layout_session.dart';
 import '../layouts/layout_spec.dart';
 import '../settings_screen.dart' show TitleBarSettingsRow;
+import 'mac_enter_hint.dart';
 import 'mac_file_area.dart';
 import 'mac_info.dart';
 import 'mac_keys.dart';
@@ -23,7 +24,7 @@ final macSpec = LayoutSpec(
   forms: const {DeviceForm.desktop, DeviceForm.web},
   windowTabs: true,
   parts: LayoutPart.values.toSet(),
-  settings: const [TitleBarSettingsRow()],
+  settings: const [TitleBarSettingsRow(), MacEnterSettingsRow()],
   enter: (ref, {required keepTabs}) =>
       ref.read(layoutSessionProvider(AppLayout.mac).notifier).enter(),
   leave: (ref, {required keepTabs}) => ref

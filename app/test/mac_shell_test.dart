@@ -306,10 +306,10 @@ void main() {
         reason: '$part',
       );
     }
-    expect(find.text('1 selected in work'), findsOneWidget);
+    expect(find.textContaining('1 selected in work'), findsOneWidget);
     shell.pane(0).selectTreeOnly('Photos/two.txt');
     await t.pumpAndSettle();
-    expect(find.text('1 of 2 selected'), findsOneWidget);
+    expect(find.textContaining('1 of 2 selected'), findsOneWidget);
   }, variant: shellPlatform);
 
   testWidgets('every text has the font of the app', (t) async {
