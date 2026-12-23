@@ -175,6 +175,33 @@ void main() {
     });
   });
 
+  group('the Airclone design is retired', () {
+    test('where Windows Style is finished, and that is the default there', () {
+      for (final form in DeviceForm.values) {
+        final windows = form == DeviceForm.desktop;
+        final look = defaultLook(form, statusOn: confirmedOnDesktop);
+        expect(look.name, windows ? 'Windows Style' : 'Airclone');
+      }
+      expect(defaultLook(DeviceForm.desktop).name, 'Airclone');
+    });
+
+    test('a television gets the default too', () {
+      LayoutStatus everywhere(AppLayout l, DeviceForm f) =>
+          l == AppLayout.explorer ? LayoutStatus.confirmed : l.statusOn(f);
+      for (final system in LookSystem.values) {
+        expect(
+          suggestLook(system, DeviceForm.tv, statusOn: everywhere).name,
+          'Windows Style',
+        );
+        expect(suggestLook(system, DeviceForm.tv).name, 'Airclone');
+      }
+    });
+
+    test('only that one', () {
+      expect(kLookRows.where((r) => r.isRetired), [kAircloneLook]);
+    });
+  });
+
   group('the table', () {
     test('is in the order everybody sees', () {
       expect(kLookRows.map((r) => r.fullName), [

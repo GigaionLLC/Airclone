@@ -83,6 +83,7 @@ class LookRow {
     required this.drawing,
     this.suggestedOn = const {},
     this.news = const [],
+    this.isRetired = false,
   });
 
   final AppLayout layout;
@@ -113,6 +114,11 @@ class LookRow {
   /// When to ask people about it who have answered before. It counts only where
   /// the layout is confirmed.
   final List<LookNews> news;
+
+  /// Deprecated: not on offer any more once [defaultLook] is another one. Whoever
+  /// has it keeps it until they choose. Its code stays for now, and other layouts
+  /// still stand on it where they are not finished.
+  final bool isRetired;
 }
 
 /// The looks, in the order they are always shown, and the only list of them.
@@ -157,8 +163,8 @@ const List<LookRow> kLookRows = [
   kAircloneLook,
 ];
 
-/// Suggested on a television, and selected where the look meant for the device is
-/// not ready.
+/// Airclone's own design, which came before the others. Only the default while no
+/// other look with a layout of its own is finished on the device.
 const kAircloneLook = LookRow(
   layout: AppLayout.airclone,
   skin: Skin.airclone,
@@ -168,6 +174,7 @@ const kAircloneLook = LookRow(
   drawing: drawAircloneLayout,
   // The page itself: everybody, once.
   news: [LookNews(1)],
+  isRetired: true,
 );
 
 /// How far a layout is proven on a form: [AppLayout.statusOn].
@@ -181,32 +188,66 @@ LayoutStatus _statusOn(AppLayout layout, DeviceForm form) =>
 final lookRowsProvider = Provider<List<LookRow>>((_) => kLookRows);
 final lookStatusProvider = Provider<LookStatus>((_) => _statusOn);
 
+/// The look for everybody no other one is meant for: the first with a finished
+/// layout of its own, so Windows Style, or else Airclone's. Pure - unit-tested.
+LookRow defaultLook(
+  DeviceForm form, {
+  List<LookRow> rows = kLookRows,
+  LookStatus statusOn = _statusOn,
+}) => rows.firstWhere(
+  (row) =>
+      !row.isRetired &&
+      row.layout != AppLayout.airclone &&
+      statusOn(row.layout, form) == LayoutStatus.confirmed,
+  orElse: () => kAircloneLook,
+);
+
 /// The looks to choose from on this device: those whose layout is confirmed, and
-/// unfinished ones for someone who asked to see those.
+/// unfinished ones for someone who asked to see those. Not a retired one, unless
+/// it is still the default here.
 final offeredLooksProvider = Provider<List<LookRow>>((ref) {
   final form = ref.watch(deviceFormProvider);
   final statusOn = ref.watch(lookStatusProvider);
   final experimental = ref.watch(showExperimentalLayoutsProvider);
+  final rows = ref.watch(lookRowsProvider);
+  final retires = !defaultLook(form, rows: rows, statusOn: statusOn).isRetired;
   return [
-    for (final row in ref.watch(lookRowsProvider))
-      if (switch (statusOn(row.layout, form)) {
-        LayoutStatus.confirmed => true,
-        LayoutStatus.experimental => experimental,
-        LayoutStatus.unsupported => false,
-      })
+    for (final row in rows)
+      if (!(row.isRetired && retires) &&
+          switch (statusOn(row.layout, form)) {
+            LayoutStatus.confirmed => true,
+            LayoutStatus.experimental => experimental,
+            LayoutStatus.unsupported => false,
+          })
         row,
   ];
 });
 
-/// The look meant for this device, finished or not. A television has none: the
-/// Airclone design for it is made for a remote control.
+/// What a new user has who closes the page without choosing, or null for what the
+/// app wears without a choice, which is the Airclone design.
+final newUserLookProvider = Provider<Look?>((ref) {
+  final form = ref.watch(deviceFormProvider);
+  final rows = ref.watch(lookRowsProvider);
+  final statusOn = ref.watch(lookStatusProvider);
+  if (defaultLook(form, rows: rows, statusOn: statusOn).isRetired) return null;
+  return suggestLook(
+    ref.watch(lookSystemProvider),
+    form,
+    rows: rows,
+    statusOn: statusOn,
+  ).look;
+});
+
+/// The look meant for this device, finished or not. A television has none of its
+/// own and gets the default.
 LookRow lookMeantFor(
   LookSystem system,
   DeviceForm form, {
   List<LookRow> rows = kLookRows,
+  LookStatus statusOn = _statusOn,
 }) => rows.firstWhere(
   (row) => form != DeviceForm.tv && row.suggestedOn.contains(system),
-  orElse: () => kAircloneLook,
+  orElse: () => defaultLook(form, rows: rows, statusOn: statusOn),
 );
 
 /// Whether the look meant for this device is finished on it.
@@ -220,7 +261,10 @@ bool lookIsReady(
   List<LookRow> rows = kLookRows,
   LookStatus statusOn = _statusOn,
 }) =>
-    statusOn(lookMeantFor(system, form, rows: rows).layout, form) ==
+    statusOn(
+      lookMeantFor(system, form, rows: rows, statusOn: statusOn).layout,
+      form,
+    ) ==
     LayoutStatus.confirmed;
 
 /// The look to suggest on this device. Pure - unit-tested.
@@ -230,8 +274,8 @@ LookRow suggestLook(
   List<LookRow> rows = kLookRows,
   LookStatus statusOn = _statusOn,
 }) => lookIsReady(system, form, rows: rows, statusOn: statusOn)
-    ? lookMeantFor(system, form, rows: rows)
-    : kAircloneLook;
+    ? lookMeantFor(system, form, rows: rows, statusOn: statusOn)
+    : defaultLook(form, rows: rows, statusOn: statusOn);
 
 /// The look someone picked before, or null. Pure - unit-tested.
 ///

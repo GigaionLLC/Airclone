@@ -60,7 +60,13 @@ Future<void> showLookIntro(BuildContext context, LookIntroReason reason) async {
     ),
   );
   final preview = container.read(lookPreviewProvider.notifier);
-  chosen == null ? preview.undo() : unawaited(preview.use(chosen));
+  // Nobody new ends up in a look that is not on offer.
+  final look =
+      chosen ??
+      (reason == LookIntroReason.newInstall
+          ? container.read(newUserLookProvider)
+          : null);
+  look == null ? preview.undo() : unawaited(preview.use(look));
   unawaited(container.read(lookIntroProvider.notifier).answered());
 }
 
@@ -253,7 +259,7 @@ class _LookIntroPageState extends ConsumerState<LookIntroPage> {
     final rows = ref.watch(lookRowsProvider);
     final statusOn = ref.watch(lookStatusProvider);
     final offered = ref.watch(offeredLooksProvider);
-    final meant = lookMeantFor(system, form, rows: rows);
+    final meant = lookMeantFor(system, form, rows: rows, statusOn: statusOn);
     final suggested = suggestLook(system, form, rows: rows, statusOn: statusOn);
     // Unfolding a phone can change what is on offer.
     final selected = offered.contains(_picked)
@@ -504,7 +510,9 @@ class _LookIntroPageState extends ConsumerState<LookIntroPage> {
           onPressed: _close,
           icon: const Icon(Icons.close, size: 20),
           color: c.textMuted,
-          tooltip: 'Close without changing anything',
+          tooltip: _isNew && ref.watch(newUserLookProvider) != null
+              ? 'Close'
+              : 'Close without changing anything',
           constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
         ),
     ],
