@@ -150,6 +150,12 @@ void main() {
 
         final listed = await RcApi(client).operations.list(here.listFs, '');
         expect({for (final f in listed) f.name}, contains('link'));
+        // What tidies up after a folder was replaced.
+        link('$root/disk/tidied', '$root/disk/target');
+        await ops.removeFolder(here, 'tidied');
+        expect(File('$root/disk/target/precious.txt').existsSync(), isTrue);
+        final left = Link('$root/disk/tidied');
+        if (left.existsSync()) left.deleteSync();
         await ops.deleteEntry(here, _entry('link'), '');
         await ops.deleteEntry(here, _entry('full'), '');
         // The engine leaves the link in it, and says that it could not finish.

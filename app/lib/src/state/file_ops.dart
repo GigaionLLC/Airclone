@@ -538,6 +538,7 @@ class FileOps {
     if (path.isEmpty) return;
     final client = _clientFor('operations/purge');
     if (await RcApi(client).operations.stat(r.fs, path) == null) return;
+    if (r.isDisk) return _deleteDiskFolder(client, r, path, null);
     await _purge(client, r.fs, path, null);
   }
 
