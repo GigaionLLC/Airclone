@@ -64,43 +64,76 @@ kill "$app" 2>/dev/null || true
 wait "$app" 2>/dev/null || true
 echo "  --webui: $webui_windows window(s)"
 
-"$BIN" >"$work/gui.log" 2>&1 &
-gui=$!
-gui_windows=0
-for _ in $(seq 1 90); do
-  gui_windows="$(count_windows)"
-  [ "${gui_windows:-0}" -gt 0 ] && break
-  kill -0 "$gui" 2>/dev/null || break
+# What macOS wrote about a crash since $work/launch: the thread at fault. The
+# report comes some seconds after the crash.
+show_crash() {
+  local report=""
+  for _ in $(seq 1 40); do
+    report="$(find "$HOME/Library/Logs/DiagnosticReports" -name 'Airclone*.ips' -newer "$work/launch" 2>/dev/null | head -1)"
+    [ -n "$report" ] && break
+    sleep 1
+  done
+  [ -n "$report" ] || { echo "macOS wrote no crash report" >&2; return; }
   sleep 1
-done
-kill "$gui" 2>/dev/null || true
-wait "$gui" 2>/dev/null || true
-echo "  plain launch: $gui_windows window(s)"
-
-if [ "${gui_windows:-0}" -eq 0 ]; then
-  echo "a plain launch showed no window either - this runner cannot see windows," >&2
-  echo "so the --webui result above proves nothing" >&2
-  sed -n '1,20p' "$work/gui.log" >&2
-  # A crash says more than "no window": show the faulting thread's frames.
-  sleep 3
-  report="$(ls -t "$HOME"/Library/Logs/DiagnosticReports/Airclone*.ips 2>/dev/null | head -1)"
-  if [ -n "$report" ]; then
-    echo "crash report $report:" >&2
-    /usr/bin/python3 - "$report" >&2 <<'PY' || sed -n '1,120p' "$report" >&2
+  echo "crash report $report:" >&2
+  /usr/bin/python3 - "$report" >&2 <<'PY' || sed -n '1,120p' "$report" >&2
 import json, sys
 text = open(sys.argv[1]).read()
 head, _, body = text.partition("\n")
 r = json.loads(body)
-print(r.get("exception"), r.get("termination", {}).get("indicator"))
+print(r.get("exception"), r.get("termination", {}).get("indicator"), r.get("asi"))
 images = r.get("usedImages", [])
 for t in r.get("threads", []):
     if not t.get("triggered"):
         continue
-    for f in t.get("frames", [])[:40]:
+    print("thread", t.get("name"), t.get("queue"))
+    for f in t.get("frames", [])[:60]:
         img = images[f["imageIndex"]].get("name", "?") if f.get("imageIndex", -1) < len(images) else "?"
-        print(" ", img, f.get("symbol", hex(f.get("imageOffset", 0))))
+        print(" ", img, f.get("symbol", hex(f.get("imageOffset", 0))), f.get("symbolLocation", ""))
 PY
+}
+
+# A crash while starting can depend on timing, so one start that went well proves
+# little. After a crash macOS may ask whether to open the windows again: not here.
+launches="${AIRCLONE_LAUNCHES:-8}"
+id="$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Contents/Info.plist")"
+defaults write "$id" ApplePersistenceIgnoreState -bool YES
+crashed=0
+gui_windows=0
+for n in $(seq 1 "$launches"); do
+  touch "$work/launch"
+  sleep 1
+  "$BIN" >"$work/gui.log" 2>&1 &
+  gui=$!
+  seen=0
+  for _ in $(seq 1 90); do
+    seen="$(count_windows)"
+    [ "${seen:-0}" -gt 0 ] && break
+    kill -0 "$gui" 2>/dev/null || break
+    sleep 1
+  done
+  [ "${seen:-0}" -gt 0 ] && { gui_windows="$seen"; sleep 6; }
+  if kill -0 "$gui" 2>/dev/null; then
+    kill "$gui" 2>/dev/null || true
+    wait "$gui" 2>/dev/null || true
+    echo "  plain launch $n: $seen window(s)"
+  else
+    wait "$gui" 2>/dev/null
+    echo "  plain launch $n: $seen window(s), then it ended by itself with code $?"
+    crashed=$((crashed + 1))
+    sed -n '1,40p' "$work/gui.log" >&2
+    show_crash
   fi
+done
+
+if [ "$crashed" -ne 0 ]; then
+  echo "$crashed of $launches plain launches crashed" >&2
+  exit 1
+fi
+if [ "${gui_windows:-0}" -eq 0 ]; then
+  echo "a plain launch showed no window either - this runner cannot see windows," >&2
+  echo "so the --webui result above proves nothing" >&2
+  sed -n '1,20p' "$work/gui.log" >&2
   exit 2
 fi
 if [ "${webui_windows:-0}" -ne 0 ]; then
