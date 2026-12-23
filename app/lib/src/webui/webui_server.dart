@@ -757,11 +757,18 @@ class WebUiServer {
 
     final response = request.response;
     response.headers.contentType = ContentType.parse(contentTypeFor(file.path));
+    final font = isBundledWebFont(root, file);
     // The bundle is versioned by the build, not by URL, so a stale cached
     // main.dart.js after an upgrade would be a very confusing bug. Let the
-    // browser revalidate instead.
-    response.headers.set(HttpHeaders.cacheControlHeader, 'no-cache');
+    // browser revalidate instead. The fonts are the exception: kept for a year,
+    // but by that browser only, since all of this is behind the sign-in.
+    response.headers.set(
+      HttpHeaders.cacheControlHeader,
+      font ? 'private, max-age=31536000, immutable' : 'no-cache',
+    );
     try {
+      // A known length also keeps autoCompress off: woff2 is compressed already.
+      if (font) response.contentLength = await file.length();
       await response.addStream(file.openRead());
     } on FileSystemException catch (e) {
       log(

@@ -464,6 +464,81 @@ void main() {
       final body = await res.transform(utf8.decoder).join();
       expect(body, contains('flutter build web'));
     });
+
+    test('fonts are kept by the browser, everything else is asked for again, '
+        'and both only after signing in', () async {
+      final root = Directory.systemTemp.createTempSync('acl_webui_bundle');
+      addTearDown(() => root.deleteSync(recursive: true));
+      void write(String path, String text) => File('${root.path}/$path')
+        ..createSync(recursive: true)
+        ..writeAsStringSync(text);
+      final font = 'wOF2${'x' * 400}';
+      write('index.html', '<title>Airclone</title>');
+      write('main.dart.js', '//');
+      write('other.woff2', font);
+      write('fallback-fonts/OFL.txt', 'license');
+      write('fallback-fonts/notosansthai/v25/a-B_c.woff2', font);
+
+      await server.stop();
+      server = WebUiServer(
+        options: const WebUiOptions(enabled: true, port: 0),
+        credentials: creds,
+        engineClient: () => engine,
+        tlsDir: tlsDir.path,
+        log: (_, _, {detail}) {},
+        bundle: root,
+      );
+      await server.start();
+      origin = 'https://127.0.0.1:${server.boundPort}';
+
+      const path = '/fallback-fonts/notosansthai/v25/a-B_c.woff2';
+      final closed = await send('GET', path);
+      expect(closed.statusCode, HttpStatus.found);
+      expect(closed.headers.value('location'), kLoginPath);
+      expect(await closed.transform(utf8.decoder).join(), isEmpty);
+      expect(closed.headers.value('cache-control'), isNot(contains('max-age')));
+
+      final cookie = await signIn();
+      http.autoUncompress = false;
+      final res = await send('GET', path, cookie: cookie);
+      expect(res.statusCode, HttpStatus.ok);
+      expect(res.headers.contentType.toString(), 'font/woff2');
+      expect(
+        res.headers.value('cache-control'),
+        'private, max-age=31536000, immutable',
+      );
+      expect(res.headers.value('content-encoding'), isNull);
+      expect(res.contentLength, font.length);
+      expect(await res.transform(utf8.decoder).join(), font);
+      final csp = res.headers.value('content-security-policy')!;
+      expect(csp, contains("font-src 'self' data:;"));
+      expect(csp, contains("connect-src 'self';"));
+      expect(csp, isNot(contains('http')));
+
+      for (final other in [
+        '/',
+        '/main.dart.js',
+        '/other.woff2',
+        '/fallback-fonts/OFL.txt',
+        // Gets out of the fonts, not out of the bundle.
+        '/fallback-fonts/..%2Fother.woff2',
+      ]) {
+        final res = await send('GET', other, cookie: cookie);
+        expect(res.statusCode, HttpStatus.ok, reason: other);
+        expect(res.headers.value('cache-control'), 'no-cache', reason: other);
+        await res.drain<void>();
+      }
+
+      for (final gone in [
+        '/fallback-fonts/notosansthai/v25/none.woff2',
+        '/fallback-fonts/..%2F..%2Fsecret.woff2',
+      ]) {
+        final res = await send('GET', gone, cookie: cookie);
+        expect(res.statusCode, HttpStatus.notFound, reason: gone);
+        expect(res.headers.value('cache-control'), isNull, reason: gone);
+        await res.drain<void>();
+      }
+    });
   });
   group('upload', () {
     // The engine seam decides HOW bytes land; these cover what the endpoint
