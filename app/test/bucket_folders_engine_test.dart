@@ -47,7 +47,8 @@ class _S3 {
 
   Future<void> _answer(HttpRequest r) async {
     final body = await r.fold(<int>[], (all, part) => all..addAll(part));
-    final out = r.response..headers.contentType = ContentType('text', 'xml');
+    final out = r.response
+      ..headers.contentType = ContentType('text', 'xml', charset: 'utf-8');
     final way = r.uri.path.split('/').skip(1).map(Uri.decodeComponent).toList();
     final name = way.first;
     final key = way.skip(1).join('/');
@@ -396,6 +397,18 @@ void main() {
         ops.newFolder(_remote('plain:'), 'photos', 'New'),
         failsWith('You do not have the right to write here.'),
       );
+      s3.photos['mark/'] = [];
+      await expectLater(
+        ops.rename(_remote('plain:'), 'photos/mark', 'new', isDir: true),
+        failsWith('"mark" was not renamed'),
+      );
+      expect(s3.photos.keys, ['mark/']);
+      File('$root/disk/name').writeAsStringSync('a');
+      await expectLater(
+        ops.newFolder(disk, '', 'name'),
+        failsWith('There is a file with this name already.'),
+      );
+      expect(File('$root/disk/name').readAsStringSync(), 'a');
       // The engine calls this one a success.
       await expectLater(
         ops.newFolder(_remote('dav:'), '', 'New'),

@@ -47,6 +47,9 @@ class _Engine implements RcloneClient, ObjectUploader {
   late HttpServer server;
   int _transfers = 0;
 
+  /// Whether a file and a folder can have the same name.
+  bool twins = false;
+
   List<Map<String, dynamic>> sent(String method) => [
     for (final (m, p) in calls)
       if (m == method) p,
@@ -171,9 +174,17 @@ class _Engine implements RcloneClient, ObjectUploader {
         ];
         return {'list': list};
       case 'operations/stat':
-        return {'item': _stat(at)};
+        final item = _stat(at);
+        if ((p['opt'] as Map?)?['dirsOnly'] == true &&
+            item?['IsDir'] == false) {
+          return {
+            'item': twins ? {...item!, 'IsDir': true} : null,
+          };
+        }
+        return {'item': item};
       case 'operations/mkdir':
         if (readOnly.contains(fs)) return {};
+        if (files.containsKey(at) && !twins) return {};
         if (marked) files['$at/'] = '';
         // A bucket itself is made, a folder in it is not.
         if (!_isBucket(at) || !at.contains('/')) folders.add(at);
@@ -332,6 +343,41 @@ void main() {
       expect(engine.files, isEmpty);
     });
 
+    test('is no success where a file has the name', () async {
+      // This server calls it one, as rclone does for WebDAV.
+      engine.files['dav:notes'] = 'text';
+      await expectLater(
+        ops.newFolder(_remote('dav:'), '', 'notes'),
+        failsWith('There is a file with this name already.'),
+      );
+      // Another says something about paths.
+      engine.fails['operations/mkdir'] =
+          r'mkdir \\?\C:\notes: The system cannot find the path specified.';
+      await expectLater(
+        ops.newFolder(_remote('dav:'), '', 'notes'),
+        failsWith('There is a file with this name already.'),
+      );
+      expect(engine.files, {'dav:notes': 'text'});
+    });
+
+    test('is one where a file and a folder can share a name', () async {
+      engine.files['gd:notes'] = 'text';
+      engine.twins = true;
+      await ops.newFolder(_gd, '', 'notes');
+      expect(engine.folders, contains('gd:notes'));
+    });
+
+    test('is right after its remote was replaced by another', () async {
+      engine.config['new'] = {'type': 'alias', 'remote': 'gd:x'};
+      final r = _remote('new:');
+      await ops.newFolder(r, '', 'one');
+      expect(await ops.newFolderNote(r, ''), isNull);
+      engine.config['new'] = {'type': 'alias', 'remote': 's3:bk'};
+      expect(await ops.newFolderNote(r, ''), kFolderKeeperNote);
+      await ops.newFolder(r, '', 'two');
+      expect(engine.files.keys, ['s3:bk/two/.airclone']);
+    });
+
     test('leaves a file of that name alone', () async {
       engine.files['s3:bk/a/.airclone'] = 'mine';
       await ops.newFolder(_s3, 'bk', 'a');
@@ -394,6 +440,21 @@ void main() {
       ),
       (r'mkdir C:\Permissions\x: no route', r'Permissions/x', 'no route'),
       ('api error SlowDown: Please wait', 'x', 'Please wait'),
+      (
+        r'mkdir \\?\Q:\ab: The system cannot find the path specified.',
+        'ab',
+        'is not there',
+      ),
+      (
+        'Propfind "http://nas/x": dial tcp: lookup nas: no such host',
+        'x',
+        'could not be reached',
+      ),
+      (
+        'upload failed: {"error":"The upload did not complete."}',
+        'x',
+        'could not be written',
+      ),
     ]) {
       expect(BucketFolders.plainReason(said, path), contains(plain));
     }
@@ -432,6 +493,16 @@ void main() {
       final job = await send(_gd, 't', _s3, 'bk/t', move: true);
       expect(job.error, contains('could not be made'));
       expect(engine.folders, contains('gd:t'));
+    });
+
+    test('that cannot be renamed is not said to be elsewhere', () async {
+      engine.files['s3:bk/m/'] = '';
+      engine.fails['put'] = 'api error AccessDenied: Access Denied.';
+      await expectLater(
+        ops.rename(_s3, 'bk/m', 'n', isDir: true),
+        failsWith('"m" was not renamed'),
+      );
+      expect(engine.files, {'s3:bk/m/': ''});
     });
 
     test('with a rename, also those that another tool has made', () async {

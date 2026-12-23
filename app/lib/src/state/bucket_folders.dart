@@ -42,14 +42,14 @@ class BucketFolders {
   final RcloneClient _client;
   RcOperations get _ops => RcApi(_client).operations;
 
-  static final _features = Expando<Map<String, Map<Object?, Object?>>>();
+  /// For this one operation: by the next, another remote can have the name.
+  final _features = <String, Map<Object?, Object?>>{};
 
   Future<Map<Object?, Object?>> _featuresOf(String fs) async {
-    final known = _features[_client] ??= {};
-    if (known[fs] case final f?) return f;
+    if (_features[fs] case final f?) return f;
     try {
       final f = (await _ops.fsInfo(fs))['Features'];
-      return known[fs] = f is Map ? f : const {};
+      return _features[fs] = f is Map ? f : const {};
     } catch (_) {
       // Asked again the next time.
     }
@@ -208,9 +208,27 @@ class BucketFolders {
     return await needsKeeper(folder) ? kFolderKeeperNote : null;
   }
 
-  /// Whether there is nothing at [at]. A server can need a moment to show what
-  /// was made. False when the engine does not say.
-  Future<bool> _isMissing(Place at) async {
+  static const _isFile = 'There is a file with this name already.';
+
+  /// Whether there is a file at [at], and no folder with the same name.
+  Future<bool> _hasFile(Place at) async {
+    try {
+      if ((await _ops.stat(at.fs, at.path))?.isDir ?? true) return false;
+      // Some remotes can have both, and show the file.
+      final said = await _ops.send('operations/stat', {
+        'fs': at.fs,
+        'remote': at.path,
+        'opt': {'dirsOnly': true},
+      });
+      return said.containsKey('item') && said['item'] == null;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Whether what is at [at] is a folder, or null when nothing is there. A server
+  /// can need a moment to show what was made. True when the engine does not say.
+  Future<bool?> _isFolder(Place at) async {
     const waits = [Duration(milliseconds: 400), Duration(milliseconds: 1200)];
     for (var i = 0; ; i++) {
       try {
@@ -218,11 +236,12 @@ class BucketFolders {
           'fs': at.fs,
           'remote': at.path,
         });
-        if (!said.containsKey('item') || said['item'] != null) return false;
+        if (!said.containsKey('item')) return true;
+        if (said['item'] case final Map item) return item['IsDir'] != false;
       } catch (_) {
-        return false;
+        return true;
       }
-      if (i == waits.length) return true;
+      if (i == waits.length) return null;
       await Future<void>.delayed(waits[i]);
     }
   }
@@ -243,13 +262,20 @@ class BucketFolders {
         await _ops.mkdir(at.fs, at.path);
       }
     } on RcloneException catch (e) {
+      if (bucket == null && !_isUnreachable(e.message) && await _hasFile(at)) {
+        throw _failed(_isFile);
+      }
       throw _failed(
         bucket == null
             ? plainReason(e.message, at.path)
             : bucketTrouble(bucket, e.message),
       );
     }
-    if (!await _isMissing(at)) return;
+    if (await _isFolder(at) case final isFolder?) {
+      // A server can call it a success where a file has the name.
+      if (!isFolder && await _hasFile(at)) throw _failed(_isFile);
+      return;
+    }
     throw _failed(
       // The engine is content when somebody else has a bucket of that name.
       bucket == null
@@ -264,7 +290,7 @@ class BucketFolders {
     final there = await _ops.stat(at.fs, at.path);
     if (there != null) {
       if (there.isDir) return;
-      throw _failed('There is a file with this name already.');
+      throw _failed(_isFile);
     }
     final client = _client;
     if (client is! ObjectUploader) {
@@ -440,6 +466,9 @@ class BucketFolders {
     r'StatusCode: 40[13]|\b405 Method',
   );
 
+  static bool _isUnreachable(String said) =>
+      _has(said, r'\bdial (tcp|udp)|no such host|i/o timeout|TLS handshake');
+
   /// Why the folder [path] could not be made, from what the engine [said].
   static String plainReason(String said, [String path = '']) {
     // A folder can have any of these words in its name.
@@ -460,6 +489,20 @@ class BucketFolders {
       r'(invalid|illegal|malformed|disallowed).{0,20}(name|path|character)',
     )) {
       return 'This name is not allowed here.';
+    }
+    if (_isUnreachable(why)) return 'The server could not be reached.';
+    if (_has(
+      why,
+      r'cannot find the (path|file|drive)|no such file or directory|'
+      r'device is not ready|network (path|name)',
+    )) {
+      return 'The place for it is not there. It may have been renamed, deleted '
+          'or disconnected.';
+    }
+    // All that the Web UI is told.
+    if (_has(why, 'upload did not complete')) {
+      return 'The small $kFolderKeeper file could not be written. You may not '
+          'have the right to write here.';
     }
     // The service's own words, without the numbers around them.
     return RegExp(r'api error \w+: (.+)$').firstMatch(said)?[1] ?? said;

@@ -365,6 +365,14 @@ class FileOps {
         path: join(parent, newName),
       ), inside);
       if (lost.isNotEmpty) {
+        final now = await _present(client, r, parent, candidates);
+        if (now != null && !now.contains(newName)) {
+          throw RcloneException(
+            method,
+            '"$oldName" was not renamed, because "$newName" could not be made. '
+            'You may not have the right to write here.',
+          );
+        }
         throw RcloneException(
           method,
           'The files are in "$newName" now, but the empty folders could not be '
