@@ -10,6 +10,7 @@ import '../ui/column_header.dart' show SortKey, compareRcloneFiles;
 import '../ui/file_icon.dart' show isGalleryMedia;
 import '../ui/pane_drag.dart' show joinPath;
 import '../ui/touch.dart' show isTouchPrimary;
+import 'android_native.dart' show androidIsTelevision;
 import 'arranged_layout.dart';
 import 'column_lister.dart';
 import 'column_view.dart';
@@ -916,7 +917,7 @@ class BrowserController extends Notifier<BrowserState> {
   ViewMode _allowedHere(ViewMode mode, [String? scope]) =>
       (mode == ViewMode.list || mode == ViewMode.tree) &&
           listFoldsIn(scope ?? viewScopeOf(ref.read(arrangedLayoutProvider)))
-      ? (isTouchPrimary ? ViewMode.list : ViewMode.tree)
+      ? (isTouchPrimary || androidIsTelevision ? ViewMode.list : ViewMode.tree)
       : mode;
 
   static SortKey _sortKeyFrom(String name) => SortKey.values.firstWhere(

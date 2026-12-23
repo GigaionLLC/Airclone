@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -29,6 +30,33 @@ const EdgeInsets tvOverscan = EdgeInsets.symmetric(
   horizontal: 48,
   vertical: 27,
 );
+
+/// The letters of a page or a question made for a desk, large enough for a couch:
+/// [user] is what the system asks for, and [by] what they grow to at least.
+///
+/// `AircloneApp` puts it around everything for a layout that says so
+/// (`LayoutSpec.tvText`). A form whose sizes are for a television already takes
+/// [user] instead.
+@immutable
+class TvTextScaler extends TextScaler {
+  const TvTextScaler(this.user, this.by);
+  final TextScaler user;
+  final double by;
+
+  @override
+  double scale(double fontSize) => max(user.scale(fontSize), fontSize * by);
+
+  @override
+  // ignore: deprecated_member_use
+  double get textScaleFactor => max(user.textScaleFactor, by);
+
+  @override
+  bool operator ==(Object other) =>
+      other is TvTextScaler && other.user == user && other.by == by;
+
+  @override
+  int get hashCode => Object.hash(user, by);
+}
 
 /// The tab bar, moved to the side for a remote.
 ///
