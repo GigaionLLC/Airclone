@@ -105,7 +105,7 @@ final _commandGroups = <(String, List<_Line>)>[
     [
       _of(AppCommands.openItem),
       _of(AppCommands.preview),
-      _key('Enter', 'Open folder / preview file'),
+      _key('Enter', 'Open'),
       _key('Shift+Arrows', 'Select more'),
       _key('Ctrl+Space', 'Select or deselect'),
       _of(AppCommands.selectAll),

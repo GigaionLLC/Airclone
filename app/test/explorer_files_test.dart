@@ -635,6 +635,13 @@ void main() {
       );
     }, variant: shellPlatform);
 
+    testWidgets('the list of keys does not promise a preview', (t) async {
+      final s = await _pump(t);
+      await s.key(LogicalKeyboardKey.f1);
+      expect(find.text('SELECT AND OPEN'), findsOneWidget);
+      expect(find.textContaining('preview file'), findsNothing);
+    }, variant: shellPlatform);
+
     testWidgets('one on a remote opens in the preview', (t) async {
       final os = _Os();
       final s = await _pump(t, os: os);
