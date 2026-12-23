@@ -1194,14 +1194,18 @@ abstract final class AppCommands {
     label: (_) => 'Empty trash…',
     icon: (_) => Icons.delete_sweep_outlined,
     danger: true,
+    // Of the remote that was right-clicked, which need not be the open one.
+    applies: (s) => s.place == null || _onCloud(s),
     blocked: (s) {
-      if (s.remote == null) return _noFolder(s);
-      final can = s.featuresOf(s.remote!);
+      final remote = s.place?.remote ?? s.remote;
+      if (remote == null) return _noFolder(s);
+      final can = s.featuresOf(remote);
       return can != null && can['CleanUp'] != true
           ? 'This remote has no trash to empty'
           : null;
     },
-    run: (s) => confirmEmptyTrash(s.context, s.ref, s.pane),
+    run: (s) =>
+        confirmEmptyTrash(s.context, s.ref, s.pane, of: s.place?.remote),
   );
 
   // -- The app ----------------------------------------------------------------
