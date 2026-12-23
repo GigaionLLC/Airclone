@@ -53,6 +53,7 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 | Browse every remote, previews, thumbnails, video and audio | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Save mobile data: only small thumbnails load | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ❌ | ⏳ |
 | Search, find duplicates, get a public link | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Deleting on this computer's disk goes to the Recycle Bin or Trash | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | Desktop layout (sidebar, two panes, top bar) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ | ⚠️ | ⚠️ |
 | Windows Style layout (experimental, turned on in Settings) | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ |
 | macOS Style and Linux Style layouts | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
@@ -71,6 +72,10 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 - **Save mobile data** matters on phones and tablets only (❌ is "not needed"). The iPhone app cannot
   tell yet whether it is on mobile data, so it loads thumbnails as usual. See
   [Thumbnails](browsing.md#thumbnails).
+- **The Recycle Bin or Trash** is that of the system. Phones, tablets and televisions have none that an app
+  could use for this, so there a delete is permanent and says so. In the Web UI it is the bin of the
+  computer that runs the Airclone app; a server without a desktop has none. See
+  [The item menu](browsing.md#the-item-menu).
 - **Tablets** (⚠️) get these only in the desktop layout, which needs a window at least 700 pixels
   wide. Android TV always uses the phone layout, with the tabs as a side rail, and you drive it with
   the remote.

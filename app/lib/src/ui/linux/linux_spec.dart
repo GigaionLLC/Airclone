@@ -15,6 +15,7 @@ final linuxSpec = LayoutSpec(
   forms: const {DeviceForm.desktop, DeviceForm.web},
   windowTabs: true,
   parts: const {LayoutPart.iconView},
+  namesBin: true,
   enter: (ref, {required keepTabs}) =>
       ref.read(layoutSessionProvider(AppLayout.linux).notifier).enter(),
   leave: (ref, {required keepTabs}) => ref

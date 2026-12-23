@@ -31,6 +31,10 @@ const _table = {
   'back': (['Ctrl+[', 'Alt+Left'], ['Cmd+[']),
   'forward': (['Ctrl+]', 'Alt+Right'], ['Cmd+]']),
   'delete': (['Ctrl+Del', 'Del'], ['Cmd+Backspace']),
+  'deleteForGood': (
+    ['Shift+Del', 'Ctrl+Alt+Backspace'],
+    ['Cmd+Option+Backspace'],
+  ),
   'copy': (['Ctrl+C'], ['Cmd+C']),
   'cut': (['Ctrl+X'], <String>[]),
   'paste': (['Ctrl+V'], ['Cmd+V']),

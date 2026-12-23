@@ -172,6 +172,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       return KeyEventResult.ignored;
     }
 
+    // Past the bin. The tree view has this key itself.
+    if (event.logicalKey == LogicalKeyboardKey.delete &&
+        hk.isShiftPressed &&
+        !ctrl &&
+        !hk.isAltPressed &&
+        !hk.isMetaPressed) {
+      _deleteActiveSelection(forGood: true);
+      return KeyEventResult.handled;
+    }
+
     if (noMods) {
       switch (event.logicalKey) {
         case LogicalKeyboardKey.space:
@@ -345,10 +355,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
-  /// Delete on the active pane: confirm, then delete every selected entry.
-  /// (The tree view handles its own Delete key; its selection spans folders.)
-  Future<void> _deleteActiveSelection() async {
-    await selectionDelete(context, ref, ref.read(activePaneProvider));
+  /// Delete on the active pane: every selected entry. (The tree view handles its
+  /// own Delete key; its selection spans folders.)
+  Future<void> _deleteActiveSelection({bool forGood = false}) async {
+    await selectionDelete(
+      context,
+      ref,
+      ref.read(activePaneProvider),
+      forGood: forGood,
+    );
   }
 
   /// Ctrl+Shift+F: the active pane's search box, reaching into subfolders.

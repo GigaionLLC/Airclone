@@ -380,6 +380,7 @@ String macCommandLabel(AppCommand c, CommandScope s) {
     return s.folders.length > 1 ? 'Open in New Tabs' : 'Open in New Tab';
   }
   if (c == AppCommands.sort) return 'Sort By';
+  if (c == AppCommands.delete && s.binName != null) return c.label(s);
   return _labels[c.id] ?? c.label(s);
 }
 
@@ -390,8 +391,9 @@ String _short(String name) {
 
 /// By command id: only where the shared words are others.
 final _labels = {
-  // It never goes to a trash without saying so: the dots are for the question.
+  // Where there is a bin it says "Move to Trash". The dots are for the question.
   'delete': 'Delete\u2026',
+  'deleteForGood': 'Delete Immediately\u2026',
   'newFolder': 'New Folder',
   'newTab': 'New Tab',
   'showTransfers': 'Show Transfers',

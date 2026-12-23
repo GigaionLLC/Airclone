@@ -34,8 +34,9 @@ void selectionClip(WidgetRef ref, int index, {required bool cut}) {
 Future<bool> selectionDelete(
   BuildContext context,
   WidgetRef ref,
-  int index,
-) async {
+  int index, {
+  bool forGood = false,
+}) async {
   // Capture the notifier up front: it outlives the widget, so the trailing
   // refresh is safe even if the caller unmounts (e.g. a bottom-nav tab switch)
   // during the multi-item delete.
@@ -45,9 +46,14 @@ Future<bool> selectionDelete(
   final remote = state.remote;
   final files = state.selectedEntries;
   if (remote == null || files.isEmpty) return false;
-  final result = await confirmAndDelete(context, ref, remote, [
-    for (final f in files) (parentPath: state.path, file: f),
-  ], listing: state.childrenOf);
+  final result = await confirmAndDelete(
+    context,
+    ref,
+    remote,
+    [for (final f in files) (parentPath: state.path, file: f)],
+    listing: state.childrenOf,
+    forGood: forGood,
+  );
   if (!result.ran) return false;
   await ctrl.refresh(tab: tab);
   return true;

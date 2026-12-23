@@ -13,6 +13,13 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22] - Deleting on this computer goes to the Recycle Bin or Trash
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** new `app/lib/src/state/recycle_bin.dart`, `native/recycle_bin{,_io,_web,_paths,_windows,_linux}.dart`, `webui/webui_bin{,_client}.dart`, `macos/Runner/RecycleBinChannel.swift`; `state/` (`delete_service`, `file_ops`), `ui/` (`delete_action`, `file_op_dialogs`, `quick_look`, `dedupe_dialog`, `tree_view`, commands and keys of all layouts), `webui_server`; tests, new `recycle_bin_test`, `webui_bin_test`, `delete_links_test`, `recycle_bin_host_test` (opt-in, real bin), `integration_test/recycle_bin_test` (for a Mac); guide, wiki
+**Database/API Changes:** New Web UI path `/api/bin`
+**Summary:** A delete on a disk of this computer goes to the bin of the system without a question; Shift+Delete, or Option+Cmd+Backspace, deletes for good after one. Whatever has no bin or does not fit asks first, and says that it is permanent. Fixed with it: deleting a link to a folder for good emptied the folder it led to. Open: a folder that contains links cannot be deleted for good completely, because the engine leaves the links; the macOS side has not run yet.
+
 ## [2026-12-22] - Long names of remotes, compact
 
 **Agent:** Claude Code (Claude Opus 5.6)

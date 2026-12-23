@@ -5,6 +5,8 @@ import '../rclone/models/remote.dart';
 import '../state/cloud_placeholder.dart';
 import '../state/dedupe.dart';
 import '../state/pane_search.dart' show pathBelow;
+import '../state/tree_state.dart' show leafOf, parentOf;
+import 'delete_action.dart' show DeleteDone, DeleteItem;
 import 'dialog_body.dart';
 import 'format.dart';
 import 'op_failure.dart';
@@ -12,11 +14,18 @@ import 'size_total.dart';
 import 'theme/tokens.dart';
 import 'overflow_name.dart';
 
+/// Deletes copies on a disk of this computer. Null when the user said no.
+typedef DedupeDelete =
+    Future<DeleteDone?> Function(BuildContext context, List<DeleteItem> copies);
+
 /// Finds content-identical files (same size + hash) under [basePath] and lets
 /// the user keep one copy per group and delete the rest. Deletion targets each
 /// copy by its path via `operations/deletefile`, so files that share one path
 /// (Google Drive allows it) are left out, and counted. [onChanged] is
 /// called after any deletion so the caller can refresh the pane.
+///
+/// [deleteLocal] does the deleting instead, questions included, on a disk of this
+/// computer, where copies go to the bin.
 Future<void> showDedupeDialog(
   BuildContext context, {
   required RcloneClient client,
@@ -25,6 +34,7 @@ Future<void> showDedupeDialog(
   required String label,
   required String basePath,
   required Future<void> Function() onChanged,
+  DedupeDelete? deleteLocal,
 }) => showDialog<void>(
   context: context,
   // Closed only via the (busy-guarded) X — never scrim-tap mid-delete.
@@ -36,6 +46,7 @@ Future<void> showDedupeDialog(
     label: label,
     basePath: basePath,
     onChanged: onChanged,
+    deleteLocal: deleteLocal,
   ),
 );
 
@@ -47,6 +58,7 @@ class _DedupeDialog extends StatefulWidget {
     required this.label,
     required this.basePath,
     required this.onChanged,
+    this.deleteLocal,
   });
   final RcloneClient client;
   final Remote remote;
@@ -54,6 +66,7 @@ class _DedupeDialog extends StatefulWidget {
   final String label;
   final String basePath;
   final Future<void> Function() onChanged;
+  final DedupeDelete? deleteLocal;
 
   @override
   State<_DedupeDialog> createState() => _DedupeDialogState();
@@ -308,9 +321,49 @@ class _DedupeDialogState extends State<_DedupeDialog> {
     return out;
   }
 
+  /// The copies through [_DedupeDialog.deleteLocal].
+  Future<void> _deleteLocal(DedupeDelete delete, List<DupFile> targets) async {
+    setState(() {
+      _deleting = true;
+      _error = null;
+      _status = null;
+    });
+    DeleteDone? done;
+    try {
+      done = await delete(context, [
+        for (final t in targets)
+          (
+            parentPath: parentOf(t.path),
+            file: RcloneFile(
+              name: leafOf(t.path),
+              path: t.path,
+              isDir: false,
+              size: t.size,
+            ),
+          ),
+      ]);
+      if (done?.report != null) await widget.onChanged();
+    } catch (_) {
+      // Refreshing the pane must not leave this dialog busy.
+    }
+    if (!mounted) return;
+    setState(() => _deleting = false);
+    if (done == null) return;
+    final deleted = done.report?.deleted ?? 0;
+    await _scan(
+      status:
+          done.said ??
+          'Deleted $deleted duplicate ${deleted == 1 ? 'copy' : 'copies'}.',
+      failed: done.problem != null,
+    );
+  }
+
   Future<void> _delete() async {
     final targets = _targets();
     if (targets.isEmpty) return;
+    if (widget.deleteLocal case final delete?) {
+      return _deleteLocal(delete, targets);
+    }
     final ok = await _confirm(targets.length);
     if (!ok || !mounted) return;
     setState(() {

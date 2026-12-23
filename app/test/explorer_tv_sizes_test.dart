@@ -214,6 +214,7 @@ void main() {
       AppCommands.nextTab: 'Tabs',
       AppCommands.previousTab: 'Tabs',
       AppCommands.preview: 'Open',
+      AppCommands.deleteForGood: 'Delete, which has no bin there',
       AppCommands.groupBy: 'for rows under a mouse',
       for (final g in AppCommands.groupings) g: 'for rows under a mouse',
       AppCommands.compactView: 'for a mouse',

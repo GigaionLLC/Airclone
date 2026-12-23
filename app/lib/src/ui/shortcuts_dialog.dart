@@ -45,6 +45,7 @@ const _groups = <(String, List<(String, String)>)>[
     [
       ('F2', 'Rename'),
       ('Del', 'Delete'),
+      ('Shift + Del', 'Delete permanently'),
       ('Ctrl + C', 'Copy'),
       ('Ctrl + X', 'Cut'),
       ('Ctrl + V', 'Paste'),
@@ -146,6 +147,7 @@ final _commandGroups = <(String, List<_Line>)>[
     [
       _of(AppCommands.rename),
       _of(AppCommands.delete),
+      _of(AppCommands.deleteForGood),
       _of(AppCommands.cut),
       _of(AppCommands.copy),
       _of(AppCommands.paste),

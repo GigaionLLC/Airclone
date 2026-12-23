@@ -303,21 +303,38 @@ abstract final class AppCommands {
 
   static final delete = AppCommand(
     id: 'delete',
-    label: (_) => 'Delete',
+    label: (s) => s.spec.namesBin && s.binName != null
+        ? 'Move to ${s.binName}'
+        : 'Delete',
     icon: (_) => Icons.delete_outline,
     danger: true,
     blocked: (s) => _nothing(s, 'delete'),
-    run: (s) => deleteGroups(
-      s.context,
-      s.ref,
-      s.pane,
-      s.remote!,
-      s.groups,
-      listing: (folder) => s.one?.parentPath == folder
-          ? s.one!.siblings
-          : s.state.childrenOf(folder),
-    ),
+    run: _delete,
   );
+
+  /// Past the bin, and always with the question. Where there is no bin, the same
+  /// as [delete].
+  static final deleteForGood = AppCommand(
+    id: 'deleteForGood',
+    label: (_) => 'Delete permanently',
+    icon: (_) => Icons.delete_forever_outlined,
+    danger: true,
+    blocked: (s) => _nothing(s, 'delete'),
+    run: (s) => _delete(s, forGood: true),
+  );
+
+  static Future<void> _delete(CommandScope s, {bool forGood = false}) =>
+      deleteGroups(
+        s.context,
+        s.ref,
+        s.pane,
+        s.remote!,
+        s.groups,
+        listing: (folder) => s.one?.parentPath == folder
+            ? s.one!.siblings
+            : s.state.childrenOf(folder),
+        forGood: forGood,
+      );
 
   static final selectAll = AppCommand(
     id: 'selectAll',
@@ -1560,7 +1577,7 @@ abstract final class AppCommands {
     ...[newMenu, newFolder, uploadFile, uploadUrl],
     ...[addRemote, encryptRemote, addLocation],
     ...[cut, copy, paste, moveHere, pasteInto],
-    ...[duplicate, rename, share, delete],
+    ...[duplicate, rename, share, delete, deleteForGood],
     ...[selectAll, selectNone, invertSelection],
     ...[
       open,

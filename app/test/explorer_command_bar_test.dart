@@ -143,6 +143,8 @@ void main() {
       ...{'closeTabsRight', 'reopenTab'},
       // On a remote that is what Open does.
       'preview',
+      // Shift+Del, beside Delete.
+      'deleteForGood',
       ..._otherLayouts,
     };
     expect([

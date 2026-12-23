@@ -145,12 +145,15 @@ String deletePlace(Remote remote, Iterable<String> folders) {
 /// [deletePlace]): two files in different folders can have the same name.
 /// Resolves to `true` on confirm. "Cancel" has the focus, so Enter is the safe
 /// answer.
-/// [sharedNames] are those of them that [sharedNameWarning] is about.
+/// [sharedNames] are those of them that [sharedNameWarning] is about. [why] says
+/// why they do not go to the bin of the system, and [alsoBinned] what does.
 Future<bool> showDeleteConfirm(
   BuildContext context,
   List<RcloneFile> files, {
   required String place,
   required List<RcloneFile> sharedNames,
+  String? why,
+  String? alsoBinned,
 }) async {
   final (:title, :warning) = deleteWarning(files);
   final result = await showDialog<bool>(
@@ -177,7 +180,18 @@ Future<bool> showDeleteConfirm(
           children: [
             Text('In $place', style: TextStyle(color: c.text, fontSize: 13)),
             const SizedBox(height: Space.x2),
+            if (why != null) ...[
+              Text(why, style: TextStyle(color: c.text, fontSize: 13)),
+              const SizedBox(height: Space.x2),
+            ],
             Text(warning, style: TextStyle(color: c.textMuted, fontSize: 13)),
+            if (alsoBinned != null) ...[
+              const SizedBox(height: Space.x2),
+              Text(
+                alsoBinned,
+                style: TextStyle(color: c.textMuted, fontSize: 13),
+              ),
+            ],
             if (sharedNames.isNotEmpty) ...[
               const SizedBox(height: Space.x3),
               Text(

@@ -101,7 +101,12 @@ void main() {
       expect(first(explorerKeys, 'back'), 'Alt+Left');
       expect(first(explorerKeys, 'delete'), 'Del');
       expect(first(explorerKeys, 'view.list'), 'Ctrl+Shift+6');
-      expect(explorerKeys.wordsOf('delete'), ['Del', 'Shift+Del', 'Ctrl+D']);
+      expect(explorerKeys.wordsOf('delete'), ['Del', 'Ctrl+D']);
+      // Past the bin, in every layout.
+      for (final layout in layoutSpecs.values) {
+        expect(first(layout.keys, 'deleteForGood'), 'Shift+Del');
+      }
+      expect(linuxKeys.wordsOf('delete'), ['Del'], reason: 'not Ctrl+D');
       expect(first(macKeys, 'rename'), 'Enter');
       expect(first(macKeys, 'delete'), 'Ctrl+Del');
       expect(first(macKeys, 'navPane'), 'Ctrl+Alt+S');
@@ -113,6 +118,9 @@ void main() {
       expect(first(explorerKeys, 'copy'), 'Cmd+C');
       expect(first(explorerKeys, 'back'), 'Option+Left');
       expect(first(explorerKeys, 'delete'), 'Cmd+Backspace');
+      for (final keys in [explorerKeys, macKeys, linuxKeys]) {
+        expect(first(keys, 'deleteForGood'), 'Cmd+Option+Backspace');
+      }
       expect(explorerKeys.wordsOf('delete'), isNot(contains('Cmd+D')));
       expect(first(explorerKeys, 'rename'), 'F2');
       expect(first(macKeys, 'rename'), 'Enter');
