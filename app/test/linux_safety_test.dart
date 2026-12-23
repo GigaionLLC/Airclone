@@ -147,14 +147,18 @@ void main() {
     final both = shell.item('Sub/same');
     expect(both, findsNWidgets(2));
     Offset at(int i) => t.getTopLeft(both.at(i)) + const Offset(60, 12);
-    for (final i in [0, 1]) {
-      // The pane remembers a path, which is that of both.
+    for (final (i, method) in const [(1, 'deletefile'), (0, 'purge')]) {
+      client.calls.clear();
       await shell.clickAt(at(i));
-      expect(find.textContaining('Right-click the one'), findsOneWidget);
+      expect(shell.state(0).search.selectedHit!.entry.isDir, i == 0);
+      // Still that one after the folders were looked through again.
+      await shell.press(_K.f5);
+      expect(shell.state(0).search.selectedHit!.entry.isDir, i == 0);
       await shell.press(_K.delete);
-      expect(find.text('Delete'), findsNothing);
+      await shell.sayYes();
+      expect(shell.deleted, ['$method Sub/same'], reason: 'result $i');
     }
-    // Nor when something else picks one of them.
+    // Something picked the path, and did not say which of them.
     shell.pane(0).selectSearchHit('Sub/same');
     await t.pumpAndSettle();
     await shell.press(_K.delete);
