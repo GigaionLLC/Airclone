@@ -1,5 +1,5 @@
-/// Tries claimed faults of a paste from several folders. A remote in memory does
-/// what it is told, so the tests read what is left.
+/// A paste from several folders: of what comes along nothing is replaced. A remote
+/// in memory does what it is told, so the tests read what is left.
 library;
 
 import 'package:airclone/src/rclone/models/job.dart';

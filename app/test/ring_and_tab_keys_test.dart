@@ -1,6 +1,5 @@
-/// Review: tries claimed faults of Ctrl+V in the navigation pane of Windows
-/// Style, and of the keys of a classic tree. A failing test is a proven fault;
-/// those named "control" have to pass.
+/// Ctrl+V in the navigation pane of Windows Style, and the keys of a classic tree
+/// that was reached with Tab.
 library;
 
 import 'package:airclone/src/state/browser_controller.dart';

@@ -1,6 +1,4 @@
-/// Review: attempts to prove faults in Windows Style that lose files, or put
-/// them where the screen did not say. A failing test is a proven fault; those
-/// named "control" have to pass.
+/// Windows Style: a drop, a key and a command are about what the screen says.
 library;
 
 import 'dart:async';

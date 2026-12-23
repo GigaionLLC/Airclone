@@ -1,5 +1,5 @@
-/// Tries claimed faults of the classic panes and of macOS Style: which files an
-/// action takes, and where they go.
+/// The classic panes and macOS Style: which files an action takes, and where they
+/// go.
 library;
 
 import 'dart:async';

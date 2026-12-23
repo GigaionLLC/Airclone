@@ -1,6 +1,5 @@
-/// Review: does a drag that is held still scroll the tree away, and can files
-/// from another app go where an earlier drag was? A failing test is a proven
-/// fault; those named "control" have to pass.
+/// A folder stands still under a drag, and files from another app go where this
+/// drag was, not the one before.
 library;
 
 import 'package:airclone/src/state/browser_controller.dart';
