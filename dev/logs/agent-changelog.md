@@ -13,12 +13,12 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
-## [2026-12-22] - The README pictures, taken by one command
+## [2026-12-22] - A README for people who never heard of rclone, with the three styles
 
 **Agent:** Claude Code (Claude Opus 5.6)
-**Files Modified:** `tool/headless/` (new `readme.sh` and `readme/`; `run.sh`, `common.sh`, `inside/start.sh`), `dev/headless-lab.md`, `docs/screenshots/` (new `style-*`, `copy-*`, `split-*`, `narrow-*`)
+**Files Modified:** `README.md`, `docs/guide/` (new `installing.md`; pictures and details moved to the pages they belong to), `docs/screenshots/` (new `style-*`, `two-folders-*`, `transfers-*`; six old ones removed), `tool/headless/` (new `readme.sh` and `readme/`; `LAB_CPUS`), `dev/headless-lab.md`, `dev/backlog/feature-backlog.md`
 **Database/API Changes:** None
-**Summary:** `tool/headless/readme.sh BUILD` takes the pictures of the three styles again from any build, with invented clouds and photos it draws itself; the pictures here are drafts, to be taken again from the final 1.2.0.
+**Summary:** The README says in plain words what Airclone is, shows Windows, macOS and Linux Style and links the details, and `tool/headless/readme.sh BUILD` takes its pictures again from any build with invented clouds and photos; the pictures here are drafts, and the text describes 1.2.0, so both go public only with it.
 
 ## [2026-12-22] - Deleting on this computer goes to the Recycle Bin or Trash
 

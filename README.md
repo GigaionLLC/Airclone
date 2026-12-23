@@ -2,8 +2,7 @@
 
 <p align="center">
   <b>All your clouds in one file manager.</b><br>
-  Open Google Drive, OneDrive, Dropbox and many others next to the files on your own computer,<br>
-  and copy between them as if they were ordinary folders.
+  Open Google Drive, OneDrive, Dropbox and many others next to your own files, and copy from one to another.
 </p>
 
 <p align="center">
@@ -15,118 +14,118 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/two-folders-dark.png">
-    <img alt="Airclone with folders of two clouds side by side" src="docs/screenshots/two-folders-light.png" width="860">
+    <img alt="Two folders from two clouds, side by side in one window" src="docs/screenshots/two-folders-light.png" width="860">
   </picture>
 </p>
 
-Airclone is free and open source. There is no Airclone account, and your files never pass through us:
-they go directly between your device and the clouds you use.
-
-The work underneath is done by [rclone](https://rclone.org/), a well-known free program that is normally
-used by typing commands. With Airclone you don't need to know any of them.
+Airclone is free and open source. There is no Airclone account, and your files never pass through us: they go
+directly between your device and the clouds you use. The work underneath is done by [rclone](https://rclone.org/),
+a well-known free program that is normally used by typing commands. With Airclone you don't need to know any of them.
 
 ## Pick the style you know
 
-Airclone can look and work like the file manager you are used to. You pick a style the first time you
-open it. Any style runs on any computer, and you can change it any time in **Settings → Appearance**.
+Airclone can look and work like the file manager you are used to. You pick a style the first time you open it. Any style
+runs on any computer, and you can change it any time in **Settings → Appearance**. Here is the same folder in all three.
 
 ### Windows Style, like Windows Explorer
 
-<picture>
+Tabs at the top, the usual buttons below them, and your folders and clouds on the left.
+
+<p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/style-windows-dark.png">
-  <img alt="A folder in Windows Style: tabs on top, a command bar, and a navigation pane on the left" src="docs/screenshots/style-windows-light.png" width="860">
-</picture>
+  <img alt="A folder with photos in Windows Style: tabs, a row of buttons, and a list of places on the left" src="docs/screenshots/style-windows-light.png" width="860">
+</picture></p>
 
 ### macOS Style, like Finder
 
-<picture>
+A side bar, round buttons, and views as icons, list, columns or gallery. Enter renames a file, as it does in Finder.
+
+<p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/style-macos-dark.png">
-  <img alt="The same folder in macOS Style: a toolbar on top and a side bar on the left" src="docs/screenshots/style-macos-light.png" width="860">
-</picture>
+  <img alt="The same folder in macOS Style: a gray side bar and one bar with round buttons" src="docs/screenshots/style-macos-light.png" width="860">
+</picture></p>
 
-### Linux Style, like Nautilus
+### Linux Style, like Nautilus (GNOME Files)
 
-<picture>
+One slim bar with the path in the middle, and little else in the way.
+
+<p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/style-linux-dark.png">
-  <img alt="The same folder in Linux Style: one header bar and a side bar on the left" src="docs/screenshots/style-linux-light.png" width="860">
-</picture>
+  <img alt="The same folder in Linux Style: one slim bar with the path, and a plain side bar" src="docs/screenshots/style-linux-light.png" width="860">
+</picture></p>
 
-Every style has a light and a dark version, and follows your system by default. See both: Windows [light](docs/screenshots/style-windows-light.png) and
-[dark](docs/screenshots/style-windows-dark.png), macOS [light](docs/screenshots/style-macos-light.png) and
-[dark](docs/screenshots/style-macos-dark.png), Linux [light](docs/screenshots/style-linux-light.png) and
-[dark](docs/screenshots/style-linux-dark.png).
-
-The Windows, macOS and Linux [downloads from this page](#downloads-and-price) have all three styles. For
-the store versions, see [what works on each platform](docs/guide/platforms.md#browsing-and-files).
+Every style has a light and a dark version, and follows your system unless you choose one. See both:
+Windows [light](docs/screenshots/style-windows-light.png), [dark](docs/screenshots/style-windows-dark.png) · macOS [light](docs/screenshots/style-macos-light.png), [dark](docs/screenshots/style-macos-dark.png) · Linux [light](docs/screenshots/style-linux-light.png), [dark](docs/screenshots/style-linux-dark.png).
+The free [downloads](#downloads-and-price) for Windows, Mac and Linux have all three styles. For the store versions, see
+[what works on each platform](docs/guide/platforms.md#browsing-and-files).
 
 <sub>Airclone is made by Gigaion, LLC. It is not made by, or connected with, Microsoft, Apple or the GNOME project.</sub>
 
 ## What you can do with it
 
 - **See everything in one place.** Google Drive, OneDrive, Dropbox, Amazon S3, your own server, the disks of your
-  computer: [rclone](https://rclone.org/) knows more than 70 kinds of storage.
+  computer, and [more than 70 kinds of storage](https://rclone.org/overview/) in all.
 - **Copy from one cloud to another.** Drag files across, or copy and paste them.
 - **Look before you download.** Pictures, PDFs, videos and music open inside Airclone.
 - **Back up a folder.** Choose what, where and how often. Older versions of changed files are kept.
-- **Keep two folders the same.** This is called *sync*. You can do a trial run first, which changes nothing.
-- **Save your phone's photos** to a cloud by themselves (Android).
-- **Use a cloud like a drive** on your computer, so that other programs can open its files. This is
-  called *mounting*, and it needs [a small extra driver](docs/guide/mount-and-share.md#where-mounting-works).
+- **Save your phone's photos** to a cloud automatically (Android).
+- **Keep two folders the same.** This is called *sync*.
+- **Use a cloud like a drive**, so that other programs on your computer can open its files. This is called *mounting*.
+  It needs [a small extra driver](docs/guide/mount-and-share.md#where-mounting-works), and on a Mac it is not fully tested yet.
 - **Encrypt your files** and their names before they are uploaded, so that they can't be read without your password.
 
 ## A small tour
 
-<picture>
+<p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/transfers-dark.png">
   <img alt="The list of transfers, with progress and speed" src="docs/screenshots/transfers-light.png" width="860">
-</picture>
+</picture></p>
 
-**You see what is happening.** Every copy is in the list of transfers, with its progress, speed and time
-left. You can stop it there.
+**You see what is happening.** The list of transfers shows progress, speed and time left. You can stop a copy there.
 
 **It asks before it replaces.** When you paste or drop a file and one with that name is already there, you
 choose: skip it, replace it, or keep both. [More about copying](docs/guide/transferring.md#when-a-name-already-exists)
 
 **It warns you about sync.** Sync makes one folder match another, so it also deletes what the other one
-doesn't have. Airclone says so when you start one, and offers a trial run. [How sync works](docs/guide/transferring.md#the-four-modes)
+doesn't have. Airclone says so before it starts, and offers a *dry run*: a trial that changes nothing.
+[How sync works](docs/guide/transferring.md#the-four-modes)
 
-**It can work on a schedule.** On Windows and Android, that also works while Airclone is closed. On
-macOS and Linux, Airclone has to be open, but it can stay out of the way
-[in the tray](docs/guide/tray.md). [More about schedules](docs/guide/scheduling.md)
+**It uses the bin.** Files you delete on your computer go to the Recycle Bin or Trash. In a cloud or on a phone
+they are deleted for good, so there Airclone asks first. [More about deleting](docs/guide/browsing.md#the-item-menu)
+
+**It can work on a schedule.** On Windows and Android, that also works while Airclone is closed. On a Mac and on Linux
+Airclone has to be running, but it can do that [without a window](docs/guide/tray.md). [More about schedules](docs/guide/scheduling.md)
 
 ## On a phone, tablet or TV
 
 <p align="center">
-  <img src="docs/screenshots/android-files.png" alt="Airclone on an Android phone: folders on the phone, and clouds" width="230">
-  &nbsp;&nbsp;
-  <img src="docs/screenshots/android-browser.png" alt="Airclone on an Android phone: photos in a cloud" width="230">
-  &nbsp;&nbsp;
-  <img src="docs/screenshots/android-automation.png" alt="Airclone on an Android phone: a backup on a schedule" width="230">
+  <img src="docs/screenshots/android-files.png" alt="Airclone on an Android phone: folders on the phone, and clouds" width="230"> &nbsp;&nbsp;
+  <img src="docs/screenshots/android-browser.png" alt="Airclone on an Android phone: photos in a cloud" width="230"> &nbsp;&nbsp;
+  <img src="docs/screenshots/android-backup-wizard.png" alt="Airclone on an Android phone: setting up a daily backup" width="230">
 </p>
 
-Airclone runs on Android phones and tablets, iPhone, iPad and Android TV. A tablet has room for the larger
-layout, and on a TV you use the remote control. On Android, transfers continue
-while you use other apps. An iPhone or iPad gives them about 30 seconds, then they wait until you come back.
+Airclone runs on Android phones and tablets, iPhone, iPad and Android TV. On Android, transfers continue while you
+use other apps. An iPhone or iPad gives them about 30 seconds, then they wait until you come back.
 
 ## In a browser
 
 A computer or home server that runs Airclone can show it in the browser of any other device. Turn this on in
-**Settings → Remote access**. It always asks for a password, and other devices can only reach it
-if you allow that. The work is done by the computer Airclone runs on, so a long copy goes on after you close
-the browser. See the [Web UI guide](docs/guide/web-ui.md), or [run it with Docker](docs/guide/docker.md).
+**Settings → Remote access**. It always asks for a password, and other devices can only reach it if you allow that.
+The computer does the work, so a long copy goes on after you close the browser. The fonts for Chinese, Arabic, Hindi
+and many other scripts are included; nothing is fetched from Google. See the [Web UI guide](docs/guide/web-ui.md), or
+[run it with Docker](docs/guide/docker.md).
 
 ## What works on each platform
 
 Most features are everywhere. These are the big differences:
 
 - **Phones, tablets and TVs** can't use a cloud as a drive, and can't show Airclone to other browsers.
-- **The Mac App Store version** can't use a cloud as a drive, and can't pack or unpack archives
-  such as `.zip`. The download from this page can.
+- **The Mac App Store version** can't use a cloud as a drive, and can't pack or unpack archives such as `.zip`.
 - **iPhone and iPad** run schedules in the background only when iOS allows it.
 
 The [full comparison](docs/guide/platforms.md) lists every feature on every version, with the reasons.
 
-<a id="-downloads"></a><a id="-pricing"></a>
+<a id="-downloads"></a><a id="-pricing"></a><a id="-on-linux"></a><a id="-where-its-known-to-work"></a>
 
 ## Downloads and price
 
@@ -151,29 +150,31 @@ Older versions, release notes and checksums are on the [Releases](https://github
 
 1. **Install and open Airclone.** On a Mac, the free download may ask to fetch rclone. Press **Download rclone engine**.
 2. **Pick a style.** You can change it later.
-3. **Add your first cloud.** Choose **Add a remote**, pick your service and sign in. *Remote* is
-   rclone's word for a storage place you have connected.
+3. **Add your first cloud.** Choose **Add a remote**, pick your service and sign in. (*Remote* is rclone's word for a
+   storage place you have connected.)
 4. **Open it and copy something.** Use copy and paste, or drag a file to another folder.
 
 [Getting started](docs/guide/getting-started.md) goes through this in detail.
+
+**Do you use Google Drive or Google Photos?** From April 1, 2027, Google will strongly limit the sign-in that all apps
+with rclone share, so it will be slow and often fail. Airclone can't change that, but
+[a sign-in of your own](docs/guide/google-drive.md) avoids it. Making one takes about ten minutes, once.
 
 ## Help and questions
 
 - **How do I…?** Look in the [user guide](docs/guide/README.md) or ask in [Discussions](https://github.com/GigaionLLC/Airclone/discussions).
 - **Something is broken?** See [When something goes wrong](docs/guide/troubleshooting.md), then
-  [open an issue](https://github.com/GigaionLLC/Airclone/issues). It helps to attach the report from
-  **Settings → Diagnostics → Problem report**. Passwords and keys are removed from it.
-- **Found a security problem?** Please don't open an issue. Use **Report a vulnerability** on the
-  [Security page](https://github.com/GigaionLLC/Airclone/security).
+  [open an issue](https://github.com/GigaionLLC/Airclone/issues). It helps to attach the report from **Settings →
+  Diagnostics → Problem report**. Passwords and keys are removed from it.
+- **Found a security problem?** Please use **Report a vulnerability** on the
+  [Security page](https://github.com/GigaionLLC/Airclone/security), not an issue.
 - **What about my data?** Airclone collects nothing. See [Privacy](PRIVACY.md).
 
 ## 🤖 Built by AI
 
 Airclone is AI-authored under Gigaion, LLC's direction. Review it with the same judgment you would
-apply to any production tool you trust with your files.
-
-The name can be read two ways: **(AI)rclone**, a companion to rclone built by AI, and **air + clone**,
-copying your files through the air from cloud to cloud.
+apply to any production tool you trust with your files. The name can be read two ways: **(AI)rclone**, a companion
+to rclone built by AI, and **air + clone**, copying your files through the air from cloud to cloud.
 
 ## Contributing
 
@@ -182,20 +183,18 @@ Everyone who contributes code signs the [Contributor Agreement](CLA.md) once. It
 contribution to Gigaion, LLC, and gives you a license back to use your own work however you like.
 
 For developers: [how the code is organized and built](wiki/core/04-directory-structure.md),
-[architecture](wiki/core/08-core-architecture.md), [all technical pages](wiki/core/00-system-index.md),
-[roadmap](dev/backlog/feature-backlog.md). For IT departments:
-[enterprise readiness](wiki/core/19-enterprise-readiness.md) and [security](wiki/core/15-security.md).
-AI agents start at [AGENT.md](AGENT.md).
+[architecture](wiki/core/08-core-architecture.md), [all technical pages](wiki/core/00-system-index.md) and the
+[roadmap](dev/backlog/feature-backlog.md). For IT departments: [enterprise readiness](wiki/core/19-enterprise-readiness.md)
+and [security](wiki/core/15-security.md). AI agents start at [AGENT.md](AGENT.md).
 
 If Airclone is useful to you, a star helps other people find it.
 
-<a href="https://star-history.com/#GigaionLLC/Airclone&Date">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=GigaionLLC/Airclone&type=Date&theme=dark">
-    <img alt="Airclone star history" src="https://api.star-history.com/svg?repos=GigaionLLC/Airclone&type=Date" width="480">
-  </picture>
-</a>
+<a href="https://star-history.com/#GigaionLLC/Airclone&Date"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=GigaionLLC/Airclone&type=Date&theme=dark">
+  <img alt="Airclone star history" src="https://api.star-history.com/svg?repos=GigaionLLC/Airclone&type=Date" width="480">
+</picture></a>
 
 ## License
 
 [GNU Affero General Public License v3.0](LICENSE) (AGPLv3). Copyright © 2026 Gigaion, LLC. Built on rclone.
+The licenses of everything inside Airclone are in the app, under **Settings → About → Licenses**.
