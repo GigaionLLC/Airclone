@@ -3,7 +3,6 @@
 library;
 
 import 'package:airclone/src/ui/linux/linux_file_area.dart';
-import 'package:airclone/src/ui/linux/linux_style.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -105,6 +104,13 @@ void main() {
       await t.pumpAndSettle();
       await shot('grid_rename');
       await shell.press(_K.escape);
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await t.pumpAndSettle();
+      await shot('grid_not_in_front');
+      // Only the strips turn pale.
+      expect(shell.look(at('Photo 2.jpg')).selected, isTrue);
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await t.pumpAndSettle();
       final box = await t.startGesture(
         t.getBottomRight(find.byType(LinuxFileArea)) - const Offset(300, 60),
         kind: PointerDeviceKind.mouse,
@@ -135,7 +141,7 @@ void main() {
       await shell.pane(0).navigateTo('Projects/Empty folder');
       await t.pumpAndSettle();
       await shot('empty');
-      expect(LinuxSizes.gridTop, 18);
+      expect(t.takeException(), isNull);
     }, variant: shellPlatform);
   }
 }

@@ -4,6 +4,9 @@ library;
 
 import 'dart:async';
 
+import 'package:airclone/src/state/browser_controller.dart';
+import 'package:airclone/src/ui/commands/app_commands.dart';
+import 'package:airclone/src/ui/commands/entry_target.dart';
 import 'package:airclone/src/ui/linux/linux_bubble.dart';
 import 'package:airclone/src/ui/linux/linux_rename_bubble.dart';
 import 'package:airclone/src/ui/linux/linux_style.dart';
@@ -257,15 +260,60 @@ void main() {
     expect(find.textContaining('Not renamed: coast.jpg.'), findsOneWidget);
   }, variant: shellPlatform);
 
-  testWidgets('one that was only right-clicked is asked for in a dialog', (
-    t,
-  ) async {
+  testWidgets('not of two at once', (t) async {
     final (shell, _) = await pump(t);
     await shell.click('coast.jpg');
     await shell.click('dune.txt', hold: _K.controlLeft);
     await shell.press(_K.f2);
-    // Not of two at once.
     expect(find.byType(LinuxBubble), findsNothing);
     expect(find.byType(AlertDialog), findsNothing);
+  }, variant: shellPlatform);
+
+  testWidgets('where no bubble can open, a dialog asks', (t) async {
+    final (shell, client) = await pump(t);
+    await shell.click('coast.jpg');
+    final names = <String>[
+      for (final f in shell.state(0).entries)
+        if (f.name == 'dune.txt') f.name,
+    ];
+    // Clicked, and not selected.
+    final other = shell.state(0).entries.firstWhere((f) => f.name == names[0]);
+    AppCommands.rename.call(
+      shell.scope(
+        clicked: EntryLoc(
+          parentPath: '',
+          file: other,
+          siblings: shell.state(0).entries,
+          visibleSiblings: shell.state(0).entries,
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.byType(LinuxBubble), findsNothing);
+    expect(find.widgetWithText(TextField, 'dune.txt'), findsOneWidget);
+    await shell.press(_K.escape);
+
+    // Photos by date.
+    shell.pane(0).setViewMode(ViewMode.media);
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    shell.pane(0).selectOnly('coast.jpg');
+    await t.pumpAndSettle();
+    await shell.press(_K.f2);
+    expect(find.byType(LinuxBubble), findsNothing);
+    expect(find.widgetWithText(TextField, 'coast.jpg'), findsOneWidget);
+    await shell.press(_K.escape);
+    await shell.grid();
+
+    // A narrow window, whose files another layout draws.
+    await shell.resize(const Size(600, 800));
+    await t.pumpAndSettle();
+    shell.pane(0).selectOnly('coast.jpg');
+    await t.pumpAndSettle();
+    AppCommands.rename.call(shell.scope());
+    await t.pumpAndSettle();
+    expect(find.byType(LinuxBubble), findsNothing);
+    expect(find.widgetWithText(TextField, 'coast.jpg'), findsOneWidget);
+    expect(client.writes, isEmpty);
   }, variant: shellPlatform);
 }
