@@ -63,11 +63,12 @@ class _RenameFieldState extends State<KitRenameField> {
   final _balloon = OverlayPortalController();
   String? _message;
   bool _done = false;
+  late final String _before = widget.text ?? widget.file.name;
 
   @override
   void initState() {
     super.initState();
-    final name = widget.text ?? widget.file.name;
+    final name = _before;
     final dot = widget.file.isDir || widget.text != null
         ? -1
         : name.lastIndexOf('.');
@@ -104,7 +105,8 @@ class _RenameFieldState extends State<KitRenameField> {
     // Committing rebuilds the list, which can take the focus away and land here
     // again.
     _done = true;
-    final name = _text.text.trim();
+    // Spaces around a name are cut off, but only from one that was typed.
+    final name = _text.text == _before ? _before : _text.text.trim();
     final message = name.isEmpty ? null : widget.problemWith(name);
     if (message == null) return widget.onDone(name.isEmpty ? null : name);
     if (left || !mounted) {
