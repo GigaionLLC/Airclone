@@ -205,6 +205,7 @@ class MainFlutterWindow: NSWindow {
     // Hand-written, so it is NOT in GeneratedPluginRegistrant and has to be
     // registered here explicitly.
     SecurityScopedBookmarks.register(with: flutterViewController.engine.binaryMessenger)
+    RecycleBinChannel.register(with: flutterViewController.engine.binaryMessenger)
 
     // Every window desktop_multi_window creates (each pop-out image viewer)
     // gets the generated plugins registered on its own engine. The bookmark
