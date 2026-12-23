@@ -65,6 +65,23 @@ void main() {
     expect(find.widgetWithText(FilledButton, 'Run'), findsOneWidget);
   });
 
+  testWidgets('Move says that it sends everything and skips what is there', (
+    tester,
+  ) async {
+    await _open(tester);
+    expect(find.textContaining('A move sends every file'), findsNothing);
+    await tester.tap(find.text('Move'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('stays in the source'), findsOneWidget);
+    await tester.drag(find.byType(ListView).first, const Offset(0, -250));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('A move sends every file'), findsOneWidget);
+    expect(
+      find.text('(default) — size + mod-time', skipOffstage: false),
+      findsNothing,
+    );
+  });
+
   testWidgets('Sync mode reveals the --max-delete cap field', (tester) async {
     await _open(tester);
     // Copy is the default mode — the sync-only cap is hidden.

@@ -189,8 +189,10 @@ class JobsController extends Notifier<List<Job>> {
 
   /// Runs [finish] when the engine has ended job [jobId]. It gets the engine's
   /// error, null after a success, and returns the one the job ends with.
-  void onEnded(int jobId, Future<String?> Function(String? error) finish) =>
-      _finishing[jobId] = finish;
+  void onEnded(int jobId, Future<String?> Function(String? error) finish) {
+    _finishing[jobId] = finish;
+    update(jobId, settles: true);
+  }
 
   /// The closure job [jobId] was dispatched with, if it came through [enqueue].
   Future<void> Function()? runOf(int jobId) => _runs[jobId];
@@ -332,6 +334,7 @@ class JobsController extends Notifier<List<Job>> {
     Map<String, dynamic>? rcParams,
     List<TransferItem>? transferring,
     int? work,
+    bool? settles,
   }) {
     final job = jobOf(id);
     if (job == null) return;
@@ -347,6 +350,7 @@ class JobsController extends Notifier<List<Job>> {
         rcParams: rcParams,
         transferring: transferring,
         work: work,
+        settles: settles,
       ),
     );
   }

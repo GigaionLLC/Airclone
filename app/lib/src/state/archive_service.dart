@@ -54,9 +54,13 @@ class ExtractedNames {
   final twice = <String>{};
   final alike = <String>{};
 
+  /// The one it was busy with last.
+  String? last;
+
   void read(String line) {
     final name = _line.firstMatch(line)?.group(1);
     if (name == null || _start.hasMatch(name)) return;
+    last = name;
     final again = !_seen.add(name);
     if (!_folded.add(name.toLowerCase())) (again ? twice : alike).add(name);
   }
@@ -111,6 +115,12 @@ class ArchiveService {
   /// Only with [replaces] may it write over what is there already. The archive
   /// commands take no notice of `--ignore-existing` and `--immutable`, so this
   /// looks right before it starts them.
+  ///
+  /// An archive that is extracted over a folder goes into a new folder in it
+  /// first, and is put in place when it is complete. Without that, a Stop or a
+  /// full disk would leave a file cut off where a whole one was. Only where the
+  /// remote can neither move nor copy by itself, everything would be sent twice,
+  /// and it is written over directly.
   Future<int> runJob(ArchiveCommand cmd, {bool replaces = false}) async {
     // Belt-and-braces with archiveEnabledProvider, which hides the menu items: a
     // store build must not be able to reach a spawn even if a future caller
@@ -162,6 +172,10 @@ class ArchiveService {
       return job.id;
     }
     SetAside? old;
+    _Unpacking? unpacking;
+    if (extracts && replaces) {
+      unpacking = await _unpackingIn(cmd.destLabel, job.id);
+    }
     if (!replaces) {
       final why = await _inTheWay(cmd.destLabel, isFolder: extracts);
       if (why != null) {
@@ -186,7 +200,8 @@ class ArchiveService {
     }
     // --stats-one-line gives a periodic single line we scrape a percentage from.
     final args = <String>[
-      ...cmd.args,
+      for (final (i, arg) in cmd.args.indexed)
+        i == 3 && unpacking != null ? unpacking.fs : arg,
       '--stats',
       '2s',
       '--stats-one-line',
@@ -219,6 +234,12 @@ class ArchiveService {
     Future<void> stop() async {
       terminal = true;
       proc.kill();
+      if (unpacking case final u?) {
+        await proc.exitCode;
+        final why = 'Stopped. ${await _discard(u)}';
+        jobs.markDone(job.id, JobStatus.canceled, error: why);
+        return;
+      }
       String? left;
       if (kept != null) {
         await proc.exitCode;
@@ -230,8 +251,7 @@ class ArchiveService {
         error: left != null
             ? 'Stopped. $left'
             : extracts
-            ? 'Stopped. What was extracted is still there, and the last file '
-                  'may not be complete.'
+            ? 'Stopped. ${_cutOff(names, replaces: replaces)}'
             // Some remotes keep an old one until the new one is whole.
             : replaces
             ? null
@@ -282,10 +302,18 @@ class ArchiveService {
       if (terminal) return; // Stop already marked it canceled.
       String? error;
       if (code == 0) {
+        final u = unpacking;
+        if (u != null && !await _putInPlace(u, job.id)) return;
         error = await old?.drop() ?? await _lost(names, cmd.destLabel);
       } else {
+        // Stop is of no use any more, and would say something else.
+        terminal = true;
         error = [
           errTail.isNotEmpty ? errTail.last : 'rclone exited with code $code',
+          if (unpacking case final u?)
+            await _discard(u)
+          else if (extracts)
+            _cutOff(names, replaces: replaces),
           ?await old?.putBack(discard: true),
         ].join(' ');
       }
@@ -296,6 +324,86 @@ class ArchiveService {
       );
     }());
     return job.id;
+  }
+
+  /// What to say when extracting right into place was cut short.
+  String _cutOff(ExtractedNames? names, {required bool replaces}) {
+    final last = names?.last;
+    final file = last == null ? 'the last file' : '"$last"';
+    return 'What was extracted is still there. '
+        '${file[0].toUpperCase()}${file.substring(1)} may be cut off'
+        '${replaces ? ', and an old file of that name is gone' : ''}.';
+  }
+
+  /// Where to extract to before anything in [dest] is replaced, or null when
+  /// that would send everything twice.
+  Future<_Unpacking?> _unpackingIn(String dest, int jobId) async {
+    final client = _ref.read(engineControllerProvider).client;
+    if (client == null) return null;
+    try {
+      final about = await RcApi(client).operations.fsInfo(dest);
+      final features = about['Features'];
+      if (features is! Map) return null;
+      final moves = features['Move'] == true;
+      if (!moves && features['Copy'] != true) return null;
+      final tag = SetAside.tagFor(jobId);
+      return _Unpacking(
+        Remote(name: dest, type: '', fs: dest),
+        'airclone-extract-$tag',
+        moves ? SetAside.folderFor('', tag) : null,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Removes what was extracted and not put in place yet.
+  Future<String> _discard(_Unpacking u) async {
+    try {
+      await _ref.read(fileOpsProvider).removeFolder(u.into, u.name);
+      return 'No file in the folder was changed.';
+    } catch (_) {
+      return 'No file in the folder was changed, but what was extracted could '
+          'not be deleted. It is in "${u.name}" there.';
+    }
+  }
+
+  /// Moves what was extracted over what is there. False when that did not work;
+  /// the job is over then, and says so.
+  Future<bool> _putInPlace(_Unpacking u, int jobId) async {
+    final jobs = _ref.read(jobsControllerProvider.notifier);
+    final ops = _ref.read(fileOpsProvider);
+    final moving = CompareJob();
+    jobs.registerCancel(jobId, moving.cancel);
+    try {
+      if (moving.cancelled) throw const ArchiveError('Stopped.');
+      await ops.moveUp(u.into, u.name, aside: u.aside, stop: moving);
+      return true;
+    } catch (e) {
+      final why = moving.cancelled
+          ? 'Stopped.'
+          : e is RcloneException
+          ? e.message
+          : '$e';
+      String? left;
+      try {
+        await ops.removeFolder(u.into, u.name);
+      } catch (_) {
+        left = 'The rest is in "${u.name}" there.';
+      }
+      jobs.markDone(
+        jobId,
+        moving.cancelled ? JobStatus.canceled : JobStatus.failed,
+        error: [
+          why,
+          'The archive was extracted, but not every file was put in place. Each '
+              'is either the new one or the old one, and complete. The archive '
+              'still has them all.',
+          ?left,
+        ].join(' '),
+      );
+      return false;
+    }
   }
 
   static final _chatter = RegExp(r'^\S+ \S+ (DEBUG|INFO) +: ');
@@ -419,6 +527,19 @@ class ArchiveService {
     final out = lines.join('\n');
     return truncated ? '$out\n… (truncated at $_listCap entries)' : out;
   }
+}
+
+/// A new folder [name] in the folder [into], for what is extracted.
+class _Unpacking {
+  const _Unpacking(this.into, this.name, this.aside);
+  final Remote into;
+  final String name;
+
+  /// Where what is replaced goes meanwhile. Null where the engine writes over
+  /// it instead of deleting it first.
+  final String? aside;
+
+  String get fs => folderFs(into, name);
 }
 
 final archiveServiceProvider = Provider<ArchiveService>(

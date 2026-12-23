@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import '../rclone/models/remote.dart';
 import 'engine_controller.dart';
+import 'transfer_options.dart';
 
 /// Joins a remote-relative parent path with a leaf [name], avoiding a leading
 /// slash when [parent] is empty (the remote root).
@@ -374,8 +375,11 @@ class FileOps {
   Future<void> _moveFolder(
     RcloneClient client,
     String srcFs,
-    String dstFs,
-  ) async {
+    String dstFs, {
+    Map<String, Object?> config = const {'IgnoreExisting': true},
+    Map<String, Object?>? filter,
+    CompareJob? stop,
+  }) async {
     const method = 'sync/move';
     final int jobid;
     try {
@@ -384,7 +388,7 @@ class FileOps {
         dstFs: dstFs,
         // Both, or a backend that moves file by file drops the empty ones.
         extra: const {'createEmptySrcDirs': true, 'deleteEmptySrcDirs': true},
-        options: const RcOptions(async: true, config: {'IgnoreExisting': true}),
+        options: RcOptions(async: true, config: config, filter: filter),
       );
       jobid = job.id;
     } catch (e) {
@@ -394,16 +398,59 @@ class FileOps {
       if (status != null && status <= 500) rethrow;
       throw _LostJob(method, 'The engine did not answer (${_reason(e)}).');
     }
+    stop?._attach(client, jobid);
+    if (stop?.cancelled ?? false) await stop!.cancel();
     await _finished(client, method, jobid, patience: 10);
   }
 
+  /// Moves what is in the folder [from] at the top of [r] to the top itself,
+  /// over what has the same names there. With [aside], what it replaces is kept
+  /// in the folder of that name meanwhile, and what did not get its new one is
+  /// put back when this fails. Neither folder is left when it works.
+  Future<void> moveUp(
+    Remote r,
+    String from, {
+    String? aside,
+    CompareJob? stop,
+  }) async {
+    final client = _clientFor('sync/move');
+    var filter = filterLeavingOut(null, from);
+    if (aside != null) filter = filterLeavingOut(filter, aside);
+    try {
+      await _moveFolder(
+        client,
+        folderFs(r, from),
+        r.fs,
+        config: {
+          'IgnoreTimes': true,
+          if (aside != null) 'BackupDir': folderFs(r, aside),
+        },
+        filter: filter,
+        stop: stop,
+      );
+    } on _LostJob {
+      rethrow; // It may still be busy with it.
+    } catch (_) {
+      if (aside != null) await putFolderBack(r, aside, '');
+      rethrow;
+    }
+    if (aside != null) await removeFolder(r, aside);
+    await removeFolder(r, from);
+  }
+
   /// Puts the files in folder [aside] back into [path] on [r], except those that
-  /// have another one in their place, and removes [aside] with these.
+  /// have another one in their place, and removes [aside] with these. An empty
+  /// [path] is the top of [r], where [aside] is then too.
   Future<void> putFolderBack(Remote r, String aside, String path) async {
     final client = _clientFor('sync/move');
     final ops = RcApi(client).operations;
     if (await ops.stat(r.fs, aside) == null) return;
-    await _moveFolder(client, folderFs(r, aside), folderFs(r, path));
+    await _moveFolder(
+      client,
+      folderFs(r, aside),
+      path.isEmpty ? r.fs : folderFs(r, path),
+      filter: path.isEmpty ? filterLeavingOut(null, aside) : null,
+    );
     await removeFolder(r, aside);
   }
 

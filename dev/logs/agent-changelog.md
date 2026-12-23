@@ -13,6 +13,14 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22] - Moves with options, one place under two names, two transfers to one name
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/`: `same_place.dart` (new), `transfer_service.dart`, `transfer_options.dart`, `file_ops.dart`, `archive_service.dart`, `jobs_controller.dart`, `scheduler_controller.dart`, `name_conflict.dart`; `app/lib/src/rclone/models/job.dart`; `app/lib/src/ui/transfer_options_dialog.dart`; `write_safety_test.dart`, `transfer_overwrite_test.dart`, `transfer_options_dialog_test.dart`; `wiki/features/feat-file-browser.md`, `docs/guide/transferring.md`
+**Database/API Changes:** None
+**Summary:** Saved, scheduled and headless moves keep what they replace and send everything. A file or folder is not moved onto itself through a second remote. The second of two transfers to one name waits.
+A failed or stopped upload says which old files went with it. Extracting over a folder changes nothing until the archive is complete. Names that differ in case only are told when one was not copied.
+
 ## [2026-12-22] - Replace no longer loses a new file that looks like the old one
 
 **Agent:** Claude Code (Claude Opus 5.6)

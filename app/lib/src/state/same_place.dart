@@ -1,0 +1,249 @@
+import 'package:airclone_rc/airclone_rc.dart';
+
+import '../rclone/models/remote.dart';
+import 'name_conflict.dart';
+
+/// Something at [path] on [fs]; an empty path is the top of it.
+typedef Place = ({String fs, String path});
+
+Place _in(Place folder, String inside) => (
+  fs: folder.fs,
+  path: [folder.path, inside].where((p) => p.isNotEmpty).join('/'),
+);
+
+/// The folder [place] is in, and its own name there.
+({Place folder, String name}) splitOff(Place place) {
+  if (place.path.isEmpty) {
+    final (:folder, :name) = splitPlace(place.fs);
+    return (folder: (fs: folder, path: ''), name: name);
+  }
+  final at = place.path.lastIndexOf('/');
+  return (
+    folder: (fs: place.fs, path: at < 0 ? '' : place.path.substring(0, at)),
+    name: place.path.substring(at + 1),
+  );
+}
+
+/// Finds out whether two names lead to one and the same place, as a disk and a
+/// WebDAV server on it do, or a remote and a drive it is mounted as.
+///
+/// The engine takes them for two remotes. It would send a file over itself and
+/// then delete it as the source of the move.
+///
+/// Nothing in a listing proves it. So when the two look alike, an empty folder
+/// with a new name is made on one side and looked for on the other, for a
+/// moment. That is tried both ways, because a server or a mount may show for
+/// minutes what it has read before, but always passes on what is made through
+/// it.
+class SamePlace {
+  SamePlace(this.client);
+
+  final RcloneClient client;
+
+  /// What was found, for as long as pasting many files into one folder takes.
+  final _found = <(Place, Place), ({DateTime at, Future<bool?> one})>{};
+  final _seeming = <(Place, Place), ({DateTime at, Future<bool> one})>{};
+  static const _keep = Duration(minutes: 1);
+  static int _count = 0;
+
+  RcOperations get _ops => RcApi(client).operations;
+
+  /// Whether [from] and [to] are the same file.
+  ///
+  /// With [compare] the two are looked at: what differs in size is not one. When
+  /// it cannot be found out, two that are alike in name, size and time are.
+  /// With [trusts] false, what a server says about [to] is not taken for the
+  /// truth, not even that there is nothing: it may be minutes old.
+  Future<bool> isOneFile(
+    Place from,
+    Place to, {
+    bool compare = true,
+    bool trusts = true,
+  }) async {
+    final (a, b) = (splitOff(from), splitOff(to));
+    if (_isTold(from, to) || !_alike(a.name, b.name)) return false;
+    Future<bool> sameName() async =>
+        a.name == b.name || await _ignoresCase(to.fs);
+    if (compare) {
+      RcloneFile? one, other;
+      try {
+        one = await _ops.stat(from.fs, from.path);
+        other = await _ops.stat(to.fs, to.path);
+      } catch (_) {
+        // The engine will not get at it either.
+      }
+      if (one != null && other != null && _sizesFit(one.size, other.size)) {
+        return switch (await _isOne(a.folder, b.folder)) {
+          false => false,
+          true => await sameName(),
+          null =>
+            one.size == other.size && _timesFit(one.modTime, other.modTime),
+        };
+      }
+    }
+    return !trusts && await areOne(a.folder, b.folder) && await sameName();
+  }
+
+  /// Whether [a] and [b] are the same folder. An empty one is nobody's loss, and
+  /// is not asked about. For [trusts] see [isOneFile].
+  Future<bool> isOneFolder(Place a, Place b, {bool trusts = true}) async {
+    if (_isTold(a, b)) return false;
+    if (await _share(a, b) && await _isOne(a, b) == true) return true;
+    if (trusts) return false;
+    final (x, y) = (splitOff(a), splitOff(b));
+    return x.name.isNotEmpty &&
+        _alike(x.name, y.name) &&
+        await areOne(x.folder, y.folder) &&
+        (x.name == y.name || await _ignoresCase(b.fs));
+  }
+
+  /// Whether two folders, which may be empty or not be listed yet, are one. They
+  /// are not asked about when nothing suggests it, neither their names nor what
+  /// is in them.
+  Future<bool> areOne(Place a, Place b) {
+    final now = DateTime.now();
+    _seeming.removeWhere((_, f) => now.difference(f.at) > _keep);
+    return _seeming.putIfAbsent((a, b), () {
+      Future<bool> ask() async {
+        if (_isTold(a, b)) return false;
+        final (x, y) = (_ownName(a), _ownName(b));
+        // The top of a remote has no name.
+        final seems = x == null || y == null
+            ? await _share(a, b)
+            : _alike(x, y);
+        return seems && await _isOne(a, b) == true;
+      }
+
+      return (at: now, one: ask());
+    }).one;
+  }
+
+  static String? _ownName(Place p) => placeOf(p.fs, p.path).skip(1).lastOrNull;
+
+  /// Whether [target], which may not be there yet, is somewhere in [folder].
+  Future<bool> isInside(Place target, Place folder) async {
+    if (_isTold(target, folder)) return false;
+    final parent = splitOff(target).folder;
+    final way = placeOf(parent.fs, parent.path).skip(1).toList();
+    final own = _ownName(folder);
+    final onDisk = _drive.hasMatch(placeOf(parent.fs).first);
+    // The other remote may begin at the folder, or somewhere above it.
+    for (var i = 0; i <= way.length; i++) {
+      if (i == 0 ? own != null && onDisk : own == null) continue;
+      if (i > 0 && !_alike(way[i - 1], own!)) continue;
+      final same = _in(folder, way.skip(i).join('/'));
+      if (await isOneFolder(same, parent)) return true;
+    }
+    return false;
+  }
+
+  /// Whether the names themselves tell where the two are. Those of a disk do
+  /// not: it can be mounted, shared or linked under another one.
+  static bool _isTold(Place a, Place b) {
+    final (root, other) = (placeOf(a.fs).first, placeOf(b.fs).first);
+    return root == other && root.contains(':') && !_drive.hasMatch(root);
+  }
+
+  static final _drive = RegExp(r'^[A-Za-z]:$');
+
+  static bool _alike(String a, String b) => a.toLowerCase() == b.toLowerCase();
+
+  /// Whether one file could have both sizes: a crypt shows less than is stored.
+  static bool _sizesFit(int a, int b) {
+    int stored(int n) => 32 + n + 16 * ((n + 0xffff) >> 16);
+    return a < 0 || b < 0 || a == b || stored(a) == b || stored(b) == a;
+  }
+
+  static bool _timesFit(DateTime? a, DateTime? b) =>
+      a != null && b != null && a.difference(b).inSeconds.abs() <= 2;
+
+  /// Whether both are there and have something in common.
+  Future<bool> _share(Place a, Place b) async {
+    try {
+      final one = await _ops.listOrNull(b.fs, b.path, opt: Remote.namesOpt);
+      final other = await _ops.listOrNull(a.fs, a.path, opt: Remote.namesOpt);
+      if (one == null || other == null) return false;
+      final there = {for (final f in one) f.name: f};
+      return other.any((f) {
+        final twin = there[f.name];
+        return twin != null &&
+            twin.isDir == f.isDir &&
+            (f.isDir || _sizesFit(f.size, twin.size));
+      });
+    } catch (_) {
+      return false; // Mostly because one is not there.
+    }
+  }
+
+  /// Whether two folders that are there are one, or null when neither can be
+  /// written to.
+  Future<bool?> _isOne(Place a, Place b) {
+    final now = DateTime.now();
+    _found.removeWhere((_, f) => now.difference(f.at) > _keep);
+    return _found.putIfAbsent((
+      a,
+      b,
+    ), () => (at: now, one: _tryBothWays(a, b))).one;
+  }
+
+  Future<bool?> _tryBothWays(Place a, Place b) async {
+    final seen = await _shows(a, b);
+    return seen == true ? true : await _shows(b, a) ?? seen;
+  }
+
+  /// Whether what is made in [there] can be seen in [here].
+  Future<bool?> _shows(Place here, Place there) async {
+    final name =
+        'airclone-check-'
+        '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}${_count++}';
+    final mark = _in(there, name);
+    final seen = _in(here, name);
+    final up = client;
+    var asFolder = true;
+    var made = false;
+    try {
+      made = await _ops.stat(there.fs, there.path) == null;
+      // Some servers have an answer for every name.
+      if (await _ops.stat(seen.fs, seen.path) != null) return null;
+      final features = (await _ops.fsInfo(there.fs))['Features'];
+      // Object storage has no empty folders, and calls making one a success.
+      if (features is Map && features['CanHaveEmptyDirectories'] == false) {
+        if (up is! ObjectUploader) return null;
+        asFolder = false;
+        final bytes = List.filled(64, 0x20);
+        await (up as ObjectUploader).putObject(
+          mark.fs,
+          mark.path,
+          Stream.value(bytes),
+          length: bytes.length,
+        );
+      } else {
+        await _ops.mkdir(mark.fs, mark.path);
+      }
+      return await _ops.stat(seen.fs, seen.path) != null;
+    } catch (_) {
+      return null;
+    } finally {
+      try {
+        await (asFolder
+            ? _ops.rmdir(mark.fs, mark.path)
+            : _ops.deleteFile(mark.fs, mark.path));
+        // It may have made the folder around it as well. Removes no full one.
+        if (made && asFolder && there.path.isNotEmpty) {
+          await _ops.rmdir(there.fs, there.path);
+        }
+      } catch (_) {
+        // It was not made.
+      }
+    }
+  }
+
+  Future<bool> _ignoresCase(String fs) async {
+    try {
+      final features = (await _ops.fsInfo(fs))['Features'];
+      return !(features is Map && features['CaseInsensitive'] == false);
+    } catch (_) {
+      return true;
+    }
+  }
+}
