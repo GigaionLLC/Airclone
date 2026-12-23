@@ -6,12 +6,13 @@ import 'window_buttons.dart';
 
 /// What a row in the title bar needs to know. [buttons] is the room to leave at
 /// its end for minimize, maximize and close, 0 while the bar is not ours. Put
-/// [drag] around the one empty part of the row that moves the window; it fills the
-/// height of the row.
+/// [drag] around an empty part of the row that moves the window; it fills the
+/// height of the row. Where there are several, each has a [part] of its own,
+/// from 0.
 typedef TitleBarRoom = ({
   bool shown,
   double buttons,
-  Widget Function({Widget? child}) drag,
+  Widget Function({Widget? child, int part}) drag,
 });
 
 /// The top row of a layout. On Windows it IS the title bar while it is on
@@ -48,8 +49,8 @@ class _TitleBarRowState extends ConsumerState<TitleBarRow> {
     return widget.builder(context, (
       shown: shown,
       buttons: shown ? WindowButtons.width : 0,
-      drag: ({child}) => Listener(
-        key: _bar.dragArea,
+      drag: ({child, part = 0}) => Listener(
+        key: _bar.dragAreaOf(part),
         behavior: HitTestBehavior.opaque,
         child: SizedBox.expand(child: child),
       ),

@@ -81,6 +81,11 @@ class ShellClient implements RcloneClient {
     'Size': dir ? -1 : 2048,
   };
 
+  /// Names a place for the bytes of a file, where nothing answers.
+  @override
+  ObjectRef objectRef(String fs, String remote) =>
+      ObjectRef('http://127.0.0.1:1/x', const {});
+
   /// Every call of [method], as its parameters.
   List<Map<String, dynamic>> sent(String method) => [
     for (final (m, p) in calls)
@@ -247,6 +252,7 @@ Future<Shell> pumpShell(
   // Half-size text takes the room real text does; without it rows that fit on a
   // user's screen overflow here.
   double textScale = 0.5,
+  TextDirection direction = TextDirection.ltr,
 }) async {
   leaveDropTargetsUnanswered();
   SharedPreferences.setMockInitialValues(prefs);
@@ -266,7 +272,7 @@ Future<Shell> pumpShell(
           data: MediaQuery.of(
             context,
           ).copyWith(textScaler: TextScaler.linear(textScale)),
-          child: child!,
+          child: Directionality(textDirection: direction, child: child!),
         ),
         home: const HomeScreen(),
       ),

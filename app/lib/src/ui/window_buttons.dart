@@ -150,11 +150,11 @@ class _WindowButtonsState extends ConsumerState<WindowButtons> {
     );
   }
 
-  /// Where the window can be taken now, in physical pixels: beside the tabs, or
+  /// Where the window can be taken now, in physical pixels: the empty parts, or
   /// the whole bar while a page is over them. A dialog or a page keeps out of the
   /// bar, so it never stands in the way; a menu may be over the bar, and its
   /// clicks must not go to Windows.
-  Rect _drag() {
+  List<Rect> _drag() {
     final top = widget.routes.top;
     final route = top is ModalRoute<Object?> && !top.isFirst ? top : null;
     final shade = (route?.barrierColor?.a ?? 0) > 0;
@@ -164,14 +164,12 @@ class _WindowButtonsState extends ConsumerState<WindowButtons> {
         ? route?.subtreeContext?.findRenderObject()
         : null;
 
-    final RenderBox? box;
-    final Rect area;
+    final parts = <(RenderBox, Rect)>[];
     if (page) {
       final whole = context.findRenderObject();
-      box = whole is RenderBox && whole.hasSize ? whole : null;
-      if (box == null) return Rect.zero;
-      final width = max(0.0, box.size.width - WindowButtons.width);
-      area = Rect.fromLTWH(
+      if (whole is! RenderBox || !whole.hasSize) return const [Rect.zero];
+      final width = max(0.0, whole.size.width - WindowButtons.width);
+      final area = Rect.fromLTWH(
         Directionality.of(context) == TextDirection.rtl
             ? WindowButtons.width
             : 0,
@@ -179,16 +177,17 @@ class _WindowButtonsState extends ConsumerState<WindowButtons> {
         width,
         WindowButtons.height(context),
       );
+      parts.add((whole, area));
     } else {
-      box = _box(_bar.dragArea);
-      if (box == null) return Rect.zero;
-      area = Offset.zero & box.size;
+      for (final key in _bar.dragAreas) {
+        if (_box(key) case final box?) parts.add((box, Offset.zero & box.size));
+      }
     }
 
     final id = View.of(context).viewId;
-    bool free(Offset at) {
+    bool free(RenderBox box, Offset at) {
       final hits = HitTestResult();
-      RendererBinding.instance.hitTestInView(hits, box!.localToGlobal(at), id);
+      RendererBinding.instance.hitTestInView(hits, box.localToGlobal(at), id);
       // The first is the topmost. Being hit at all is not enough: a menu lets a
       // click through to what is below it.
       RenderObject? o = hits.path
@@ -202,13 +201,16 @@ class _WindowButtonsState extends ConsumerState<WindowButtons> {
       return shade;
     }
 
-    return [
+    final now = [
+      for (final (box, area) in parts)
+        if ([
           Offset(area.left + 1, area.center.dy),
           area.center,
           Offset(area.right - 1, area.center.dy),
-        ].every(free)
-        ? _physical(box, area)
-        : Rect.zero;
+        ].every((at) => free(box, at)))
+          _physical(box, area),
+    ];
+    return now.isEmpty ? const [Rect.zero] : now;
   }
 
   @override

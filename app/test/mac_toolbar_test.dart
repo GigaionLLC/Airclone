@@ -44,7 +44,7 @@ class _OwnBar extends TitleBar {
   @override
   void release(Object holder) {}
   @override
-  void setRegions({required Rect drag, required Rect maximize}) {}
+  void setRegions({required List<Rect> drag, required Rect maximize}) {}
 }
 
 void main() {

@@ -496,8 +496,11 @@ void main() {
       ]) {
         await shell.use(other);
         expect(t.takeException(), isNull, reason: other.name);
-        // That order is not one of theirs.
-        expect(shell.state(0).sortKey, isNot(SortKey.type));
+        // That order is not one of theirs, except in Linux Style.
+        expect(
+          shell.state(0).sortKey == SortKey.type,
+          other == AppLayout.linux,
+        );
         await shell.resize(const Size(1280, 800));
         await shell.use(AppLayout.mac);
         expect(find.byType(MacSidebar), findsOneWidget, reason: other.name);

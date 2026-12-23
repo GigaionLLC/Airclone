@@ -54,34 +54,46 @@ const _groups = <(String, List<(String, String)>)>[
 ];
 
 /// A line of the list for a layout that takes its keys from the commands: a
-/// command with all of its keys, or a key of Explorer that no command has. That
-/// is asked for when the list is made, and is null on a keyboard without it.
+/// command with all of its keys, or a key of some layouts that no command has.
+/// That is asked for when the list is made, and is null on a keyboard without it.
 typedef _Line = ({
   AppCommand? command,
   String? Function()? keys,
   String? label,
+  Set<AppLayout> layouts,
 });
 
+const _explorer = {AppLayout.explorer};
+const _both = {AppLayout.explorer, AppLayout.linux};
+
 _Line _of(AppCommand c, [String? label]) =>
-    (command: c, keys: null, label: label);
-_Line _key(String keys, String label) =>
-    (command: null, keys: () => keys, label: label);
+    (command: c, keys: null, label: label, layouts: const {});
+_Line _key(String keys, String label, {Set<AppLayout> layouts = _explorer}) =>
+    (command: null, keys: () => keys, label: label, layouts: layouts);
 
 /// [keys] with the main modifier.
-_Line _withPrimary(String keys, String label) =>
-    (command: null, keys: () => '$primaryName+$keys', label: label);
+_Line _withPrimary(
+  String keys,
+  String label, {
+  Set<AppLayout> layouts = _explorer,
+}) => (
+  command: null,
+  keys: () => '$primaryName+$keys',
+  label: label,
+  layouts: layouts,
+);
 
 /// Browsers change their own tabs with these.
 _Line _notInBrowser(_Line line) => (
   command: null,
   keys: () => HostPlatform.isWeb ? null : line.keys!(),
   label: line.label,
+  layouts: line.layouts,
 );
 
 /// Every layout but Airclone's takes its keys from the commands, and so does
 /// this list: it cannot say anything else than the menus do. A command without a
-/// key in the layout is left out. The rest are keys of Explorer's file area and
-/// tabs.
+/// key in the layout is left out. The rest are keys of a file area or of tabs.
 final _commandGroups = <(String, List<_Line>)>[
   (
     'Navigate',
@@ -90,12 +102,15 @@ final _commandGroups = <(String, List<_Line>)>[
       _of(AppCommands.forward),
       _of(AppCommands.up),
       _of(AppCommands.refresh),
+      _of(MoreCommands.goHome),
+      _of(MoreCommands.folderMenu),
       _of(AppCommands.editAddress),
       _of(AppCommands.goToFolder),
       _of(AppCommands.search),
       _of(AppCommands.searchSubfolders),
       _of(AppCommands.palette),
       _key('Type a name', 'Go to it'),
+      _key('Type a letter', 'Search this folder', layouts: {AppLayout.linux}),
     ],
   ),
   (
@@ -106,6 +121,10 @@ final _commandGroups = <(String, List<_Line>)>[
       _of(AppCommands.reopenTab),
       _of(AppCommands.nextTab),
       _of(AppCommands.previousTab),
+      for (final c in MoreCommands.numberedTabs) _of(c),
+      _of(MoreCommands.moveTabLeft),
+      _of(MoreCommands.moveTabRight),
+      _of(MoreCommands.tabOverview),
       _notInBrowser(_key('Ctrl+Tab', 'Next tab')),
       _notInBrowser(_key('Ctrl+Shift+Tab', 'Previous tab')),
       _notInBrowser(_withPrimary('1 to 8', 'Go to a tab')),
@@ -128,18 +147,23 @@ final _commandGroups = <(String, List<_Line>)>[
       _of(AppCommands.openItem),
       _of(AppCommands.preview),
       _key('Enter', 'Open'),
-      _key('Shift+Arrows', 'Select more'),
+      _key('Shift+Arrows', 'Select more', layouts: _both),
       (
         command: null,
         // The system has both on a Mac.
         keys: () => isAppleKeys ? null : 'Ctrl+Space',
         label: 'Select or deselect',
+        layouts: _both,
       ),
       _of(AppCommands.selectAll),
       _of(AppCommands.selectNone),
+      _of(AppCommands.invertSelection),
+      _of(MoreCommands.selectPattern),
+      _of(AppCommands.openNewTab, 'Open in new tab'),
       _key('Esc', 'Select none'),
-      _key('Shift+F10', 'Open the menu'),
-      _withPrimary('Wheel', 'Larger or smaller icons'),
+      _key('Esc', 'End the search', layouts: {AppLayout.linux}),
+      _key('Shift+F10', 'Open the menu', layouts: _both),
+      _withPrimary('Wheel', 'Larger or smaller icons', layouts: _both),
     ],
   ),
   (
@@ -154,12 +178,22 @@ final _commandGroups = <(String, List<_Line>)>[
       _of(AppCommands.moveHere),
       _of(AppCommands.duplicate),
       _of(AppCommands.copyPath),
+      _of(AppCommands.pin),
       _of(AppCommands.newFolder, 'New folder'),
       _of(AppCommands.settings),
       _of(AppCommands.keyboardHelp),
     ],
   ),
-  ('View', [for (final v in AppCommands.views) _of(v)]),
+  (
+    'View',
+    [
+      for (final v in AppCommands.views) _of(v),
+      _of(MoreCommands.iconsLarger),
+      _of(MoreCommands.iconsSmaller),
+      _of(MoreCommands.iconsNormal),
+      _of(MoreCommands.hiddenItems, 'Show hidden files'),
+    ],
+  ),
 ];
 
 /// [_commandGroups] as text for the layout in use: every key of every command, in
@@ -172,7 +206,7 @@ List<(String, List<(String, String)>)> layoutShortcuts(CommandScope s) => [
               if (c.isIn(s.spec))
                 for (final keys in s.spec.keys.wordsOf(c.id))
                   (keys, line.label ?? c.label(s)),
-            ] else if (s.layout == AppLayout.explorer)
+            ] else if (line.layouts.contains(s.layout))
               if (line.keys!() case final keys?) (keys, line.label!),
         ]
         case final rows when rows.isNotEmpty)

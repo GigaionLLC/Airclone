@@ -21,7 +21,9 @@ import 'file_order.dart';
 import 'folder_preview.dart';
 import 'hidden_files.dart';
 import 'jobs_controller.dart';
+import 'linux_options.dart';
 import 'listing_error.dart';
+import 'listing_order.dart';
 import 'pane_search.dart';
 import 'tree_state.dart';
 import 'undecryptable_names.dart';
@@ -106,6 +108,7 @@ class BrowserState {
     this.ascending = true,
     this.viewMode = ViewMode.list,
     this.gridSize = kDefaultGridSize,
+    this.listSize = kDefaultListSize,
     this.tabs = const [],
     this.activeTab = 0,
     this.hiddenUndecryptable = 0,
@@ -113,6 +116,7 @@ class BrowserState {
     this.columns,
     this.search = const PaneSearch(),
     this.hidden = const HiddenItems(),
+    this.order = const ListingOrder.classic(),
   });
 
   final Remote? remote;
@@ -151,6 +155,9 @@ class BrowserState {
   /// Per-pane grid tile target width in px.
   final double gridSize;
 
+  /// The size of the icons in the list, in a layout that has several.
+  final double listSize;
+
   /// Names (within the current folder) that are multi-selected.
   final Set<String> selected;
 
@@ -181,6 +188,17 @@ class BrowserState {
 
   /// Which items are hidden here, and whether they are listed; see [shownIn].
   final HiddenItems hidden;
+
+  /// How the layout in use orders [entries] and the listings in [tree].
+  final ListingOrder order;
+
+  /// [files] of [folder] in the order of this pane.
+  List<RcloneFile> ordered(String folder, List<RcloneFile> files) => order.of(
+    files,
+    key: sortKey,
+    ascending: ascending,
+    isHidden: (f) => isHidden(folder, f),
+  );
 
   List<String> get segments => path.isEmpty
       ? const []
@@ -370,6 +388,7 @@ class BrowserState {
     bool? ascending,
     ViewMode? viewMode,
     double? gridSize,
+    double? listSize,
     List<TabInfo>? tabs,
     int? activeTab,
     int? hiddenUndecryptable,
@@ -377,6 +396,7 @@ class BrowserState {
     ColumnState? columns,
     PaneSearch? search,
     HiddenItems? hidden,
+    ListingOrder? order,
   }) => BrowserState(
     remote: remote ?? this.remote,
     path: path ?? this.path,
@@ -389,6 +409,7 @@ class BrowserState {
     ascending: ascending ?? this.ascending,
     viewMode: viewMode ?? this.viewMode,
     gridSize: gridSize ?? this.gridSize,
+    listSize: listSize ?? this.listSize,
     tabs: tabs ?? this.tabs,
     activeTab: activeTab ?? this.activeTab,
     hiddenUndecryptable: hiddenUndecryptable ?? this.hiddenUndecryptable,
@@ -398,6 +419,7 @@ class BrowserState {
         : null,
     search: search ?? this.search,
     hidden: hidden ?? this.hidden,
+    order: order ?? this.order,
   );
 }
 
@@ -588,6 +610,21 @@ class BrowserController extends Notifier<BrowserState> {
       }
       _publish();
     });
+    ref.listen(listingOrderProvider, (_, _) {
+      for (final ses in _sessions) {
+        // Whichever of the two is heard first.
+        _fitHidden(ses);
+        _fitOrder(ses);
+      }
+      _publish();
+    });
+    ref.listen(linuxOptionsProvider.select((o) => o.foldersOpen), (_, _) {
+      for (final ses in _sessions) {
+        final mode = _allowedHere(ses.state.viewMode);
+        if (mode != ses.state.viewMode) _putMode(ses, mode);
+      }
+      _publish();
+    });
     ref.onDispose(() {
       for (final ses in _sessions) {
         ses.jobTimer?.cancel();
@@ -618,9 +655,11 @@ class BrowserController extends Notifier<BrowserState> {
   }
 
   /// Public snapshot: the active session's state + the tab metadata. Whatever
-  /// made the tab, it goes by the layout's choice for hidden items from here on.
+  /// made the tab, it goes by the layout's order and by its choice for hidden
+  /// items from here on.
   BrowserState _emit() {
     _fitHidden(_s);
+    _fitOrder(_s);
     for (final ses in _sessions) {
       ses.columns?.inFront = identical(ses, _s);
     }
@@ -640,6 +679,14 @@ class BrowserController extends Notifier<BrowserState> {
     if (s.hidden.mode == mode) return;
     final next = _selectVisible(s.copyWith(hidden: s.hidden.withMode(mode)));
     ses.state = next.copyWith(search: _matches(ses, next));
+  }
+
+  /// Puts the files of [ses] in the order of the layout in use. That can depend
+  /// on what is hidden, so [_fitHidden] comes first.
+  void _fitOrder(_Session ses) {
+    final order = ref.read(listingOrderProvider);
+    if (ses.state.order == order) return;
+    ses.state = _sortedAgain(ses.state.copyWith(order: order));
   }
 
   /// The search of [s] with the matches of its text in what [ses] has scanned.
@@ -675,6 +722,15 @@ class BrowserController extends Notifier<BrowserState> {
       ? null
       : readHiddenFlags(ref.read(hiddenFlagsProvider), remote, folders);
 
+  /// The state of [ses] with what Windows just said is hidden, to order a new
+  /// listing by.
+  static BrowserState _knowing(
+    _Session ses,
+    Map<String, Set<String>>? flagged,
+  ) => flagged == null
+      ? ses.state
+      : ses.state.copyWith(hidden: ses.state.hidden.withFlags(flagged));
+
   /// Catches up on what is on screen in [ses] and was listed by a layout that
   /// did not ask.
   Future<void> _askHidden(_Session ses) async {
@@ -691,7 +747,9 @@ class BrowserController extends Notifier<BrowserState> {
       final s = ses.state;
       _commit(
         ses,
-        _selectVisible(s.copyWith(hidden: s.hidden.withFlags(found))),
+        _selectVisible(
+          _sortedAgain(s.copyWith(hidden: s.hidden.withFlags(found))),
+        ),
       );
     }
     // A scan asks only while hidden items are left out.
@@ -885,6 +943,7 @@ class BrowserController extends Notifier<BrowserState> {
           saved != null ? _viewModeFrom(saved.viewMode) : state.viewMode,
         ),
         gridSize: saved?.gridSize ?? state.gridSize,
+        listSize: saved?.listSize ?? state.listSize,
         sortKey: saved != null ? _sortKeyFrom(saved.sortKey) : state.sortKey,
         ascending: saved?.ascending ?? state.ascending,
       ),
@@ -914,11 +973,20 @@ class BrowserController extends Notifier<BrowserState> {
   /// made one such assumption wrong.
   ///
   /// What does differ is what a list is: see [listFoldsIn].
-  ViewMode _allowedHere(ViewMode mode, [String? scope]) =>
-      (mode == ViewMode.list || mode == ViewMode.tree) &&
-          listFoldsIn(scope ?? viewScopeOf(ref.read(arrangedLayoutProvider)))
-      ? (isTouchPrimary || androidIsTelevision ? ViewMode.list : ViewMode.tree)
-      : mode;
+  ViewMode _allowedHere(ViewMode mode, [String? scope]) {
+    if (mode != ViewMode.list && mode != ViewMode.tree) return mode;
+    return switch (_foldsIn(
+      scope ?? viewScopeOf(ref.read(arrangedLayoutProvider)),
+    )) {
+      true =>
+        isTouchPrimary || androidIsTelevision ? ViewMode.list : ViewMode.tree,
+      false => ViewMode.list,
+      null => mode,
+    };
+  }
+
+  bool? _foldsIn(String scope) =>
+      listFoldsIn(scope, ref.read(linuxOptionsProvider));
 
   static SortKey _sortKeyFrom(String name) => SortKey.values.firstWhere(
     (v) => v.name == name,
@@ -1564,20 +1632,23 @@ class BrowserController extends Notifier<BrowserState> {
           // These belong to the layout that is going away.
           (s.viewMode == ViewMode.columns ||
                   s.viewMode == ViewMode.gallery ||
-                  s.viewMode == ViewMode.tree && listFoldsIn(from)
+                  s.viewMode == ViewMode.tree && _foldsIn(from) != null
               ? _viewOf(s.copyWith(viewMode: ViewMode.list))
               : _viewOf(s));
       final mode = _allowedHere(_viewModeFrom(view.viewMode), to);
       if (mode != s.viewMode) _putMode(ses, mode);
+      final (least, most) = gridSizesIn(to);
       var key = _sortKeyFrom(view.sortKey);
       var up = view.ascending;
       var size = view.gridSize;
       if (own == null) {
-        // Not every layout has this order, or tiles that large.
-        if (key == SortKey.type) (key, up) = (SortKey.name, true);
-        size = size.clamp(80, 180);
+        // Not every layout has this order, or tiles that small or large.
+        if (key == SortKey.type && !sortsByTypeIn(to)) {
+          (key, up) = (SortKey.name, true);
+        }
+        size = size.clamp(least, most).toDouble();
       }
-      ses.state = ses.state.copyWith(gridSize: size);
+      ses.state = ses.state.copyWith(gridSize: size, listSize: view.listSize);
       if (key != s.sortKey || up != s.ascending) {
         ses.state = _sorted(ses.state, key, up);
         ses.columns?.setOrder(PaneColumns._orderOf(ses));
@@ -1591,13 +1662,22 @@ class BrowserController extends Notifier<BrowserState> {
     sortKey: s.sortKey.name,
     ascending: s.ascending,
     gridSize: s.gridSize,
+    listSize: s.listSize,
   );
 
-  /// Set the grid tile target width (density), clamped to a sane range.
-  ///
-  /// [most] is for a layout whose tiles can be larger.
-  void setGridSize(double px, {double most = 180}) {
-    _set(state.copyWith(gridSize: px.clamp(80, most).toDouble()));
+  /// Set the grid tile target width (density), clamped to what the layout in use
+  /// has, or to [most] where its tiles can be larger.
+  void setGridSize(double px, {double? most}) {
+    final (least, top) = gridSizesIn(
+      viewScopeOf(ref.read(arrangedLayoutProvider)),
+    );
+    _set(state.copyWith(gridSize: px.clamp(least, most ?? top).toDouble()));
+    _rememberView();
+  }
+
+  /// The same for the icons of the list: [BrowserState.listSize].
+  void setListSize(double px) {
+    _set(state.copyWith(listSize: px.clamp(16, 64).toDouble()));
     _rememberView();
   }
 
@@ -1614,23 +1694,25 @@ class BrowserController extends Notifier<BrowserState> {
   }
 
   static BrowserState _sorted(BrowserState s, SortKey key, bool asc) {
-    if (s.columns != null) return s.copyWith(sortKey: key, ascending: asc);
-    int cmp(RcloneFile a, RcloneFile b) => compareRcloneFiles(a, b, key, asc);
+    final next = s.copyWith(sortKey: key, ascending: asc);
+    // The columns put their files in order themselves.
+    if (s.columns != null) return next;
     final tree = s.tree;
-    return s.copyWith(
-      sortKey: key,
-      ascending: asc,
-      entries: [...s.entries]..sort(cmp),
+    return next.copyWith(
+      entries: next.ordered(s.path, s.entries),
       tree: tree.children.isEmpty
           ? tree
           : tree.copyWith(
               children: {
                 for (final e in tree.children.entries)
-                  e.key: [...e.value]..sort(cmp),
+                  e.key: next.ordered(e.key, e.value),
               },
             ),
     );
   }
+
+  static BrowserState _sortedAgain(BrowserState s) =>
+      _sorted(s, s.sortKey, s.ascending);
 
   // ── tree view ──────────────────────────────────────────────────────────────
 
@@ -1767,10 +1849,7 @@ class BrowserController extends Notifier<BrowserState> {
       ).operations.list(remote.listFs, folder, opt: Remote.listOpt);
       final flagged = flags == null ? null : await flags;
       if (superseded()) return;
-      final sortKey = ses.state.sortKey;
-      final asc = ses.state.ascending;
-      final list = [...entries]
-        ..sort((a, b) => compareRcloneFiles(a, b, sortKey, asc));
+      final list = _knowing(ses, flagged).ordered(folder, entries);
       final t = ses.state.tree;
       _commit(
         ses,
@@ -1864,11 +1943,7 @@ class BrowserController extends Notifier<BrowserState> {
       ref
           .read(folderPreviewServiceProvider)
           .folderListed(remote, path, entries);
-      final list = [...entries]
-        ..sort(
-          (a, b) =>
-              compareRcloneFiles(a, b, ses.state.sortKey, ses.state.ascending),
-        );
+      final list = _knowing(ses, flagged).ordered(path, entries);
       final names = {for (final f in list) f.name};
       commit(
         _selectVisible(

@@ -348,6 +348,32 @@ counts, transfers, bandwidth, engine        ExplorerStatusBar
 
 ---
 
+## 🐧 The Linux Style layout (experimental)
+
+[`ui/linux/`](../../app/lib/src/ui/linux/), one region per file, put together in `linux_shell.dart`. Which form a window
+gets says `linux_fit.dart`: up to 682 wide, and always on a phone, it is `linux_narrow_shell.dart` (path on top, a strip
+at the bottom, the side bar over the files, sheets for a finger). A tablet has the wide form with larger parts. A television has `PlainShell`. Every color and size is in `linux_style.dart`.
+
+- **Who takes a key**: the files first (`linux_file_area_keys.dart`: arrows, Ctrl+Space, the menu key), then the window
+  (`linux_shell.dart`): commands by `linux_keys.dart`, and last a letter, which begins a search. After every way to another
+  folder or tab the keyboard is on the files.
+- **A search is remembered once, by tab**, in the file area: what was selected and the scroll position before it. The first
+  result is selected by itself; when the search ends that one is let go of, and one the user picked stays selected.
+- **The selection is the pane's**, never a copy in the view. A row (`LinuxRow`) knows the folder it was listed in, and
+  delete, rename, drag and Properties use that one: in results and open folders it is not the open folder.
+- **Transfers** (`linux_jobs_row.dart`) is always in sight: at the bottom of the side bar, or in the header or the strip while
+  that is hidden. The list hangs from it and opens by itself without the keyboard; a narrow window has the shared strip.
+- **A press is about what is drawn**: between a change of the pane and the next picture the file area takes presses and
+  arrow keys for itself (`_seen` in `linux_file_area.dart`), and after F2 every key until the name box is there.
+- **Fingers** (`linux_touch.dart`): a tap opens, holding or "Select items" in a menu begins a selection, and then taps add.
+  What a finger is about is taken when it comes down. Nothing is selected by itself: not the next file, not a first result.
+  [linux_touch_walk_test.dart](../../app/test/linux_touch_walk_test.dart) uses it at random on a slow and changing remote.
+- [linux_whole_test.dart](../../app/test/linux_whole_test.dart) uses it from one part to the next;
+  [linux_every_row_test.dart](../../app/test/linux_every_row_test.dart) presses every row of every menu;
+  `flutter test --dart-define=shots=true test/linux_pictures_test.dart` writes pictures to `build/explorer_shots/`.
+
+---
+
 ## 🎨 "Choose how Airclone looks"
 
 One page with one choice, a **look**: a layout and a skin together. [`look_intro.dart`](../../app/lib/src/ui/look_intro.dart), with its cards in

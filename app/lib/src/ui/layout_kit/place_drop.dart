@@ -177,6 +177,9 @@ class KitPlaceDropAreaState extends ConsumerState<KitPlaceDropArea> {
   }
 
   void _dropped(PaneDragData files) {
+    // Nothing is held here any more, and nothing may open now.
+    _hold?.cancel();
+    _hold = null;
     final last = _last;
     _last = null;
     final place = last == null ? widget.place : last.place;

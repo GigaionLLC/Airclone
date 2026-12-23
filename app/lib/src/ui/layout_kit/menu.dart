@@ -46,8 +46,9 @@ Future<void> showKitMenuBelow(
   Rect button,
   List<KitMenuEntry> items, {
   required KitMenuStyle Function(BuildContext context) style,
+  List<KitMenuItem> strip = const [],
   bool touch = false,
-}) => _show(context, button, KitMenuSide.below, items, const [], style, touch);
+}) => _show(context, button, KitMenuSide.below, items, strip, style, touch);
 
 const _hoverDelay = Duration(milliseconds: 400);
 
@@ -203,19 +204,58 @@ class _MenuHostState extends State<_MenuHost> with WidgetsBindingObserver {
 
   void _closeBelow(int level) => _levels.length = level + 1;
 
+  /// Whether a submenu stands where its menu was. Only the last level is then on
+  /// the screen.
+  late final bool _inPlace = widget.style(context).submenusInPlace;
+
   void _activate(int level, int i, {bool byKeyboard = false}) {
     final item = _levels[level].item(i);
     if (item == null || !item.enabled) return;
-    if (item.children != null) {
+    if (item.isBack) {
+      _back(byKeyboard: byKeyboard);
+    } else if (item.children != null) {
       setState(() => _openSubmenu(level, i, byKeyboard: byKeyboard));
     } else {
       widget.close(item.onSelected);
     }
   }
 
+  /// Back to the menu this submenu belongs to.
+  void _back({bool byKeyboard = false}) {
+    _cancelTimer();
+    setState(() {
+      _closeBelow(_levels.length - 2);
+      _active = min(_active, _levels.length - 1);
+      // It opens under a resting mouse, which highlights nothing by itself.
+      if (_inPlace && !byKeyboard) _levels[_active].cursor = null;
+    });
+  }
+
   void _openSubmenu(int level, int i, {bool byKeyboard = false}) {
     _cancelTimer();
     final parent = _levels[level]..cursor = i;
+    if (_inPlace) {
+      final item = parent.item(i)!;
+      _levels.add(
+        KitMenuLevel(
+          anchor: parent.anchor,
+          side: parent.side,
+          items: [
+            KitMenuItem.back(item.label),
+            const KitMenuSeparator(),
+            ...item.children!(),
+          ],
+          owner: i,
+        ),
+      );
+      _active = _levels.length - 1;
+      if (byKeyboard) {
+        final rows = _levels[_active].usable;
+        // Past the way back.
+        _levels[_active].cursor = rows.length > 1 ? rows[1] : rows.first;
+      }
+      return;
+    }
     if (_levels.length <= level + 1 || _levels[level + 1].owner != i) {
       _closeBelow(level);
       final row = _rectOf(parent.rowKeys[i]);
@@ -269,6 +309,7 @@ class _MenuHostState extends State<_MenuHost> with WidgetsBindingObserver {
     }
     if (_timerRow == (level, i) && !aiming) return;
     _cancelTimer();
+    if (_inPlace) return;
     if (open == null && here.item(i)?.children == null) return;
     _timerRow = (level, i);
     _timer = Timer(_hoverDelay, () {
@@ -376,11 +417,7 @@ class _MenuHostState extends State<_MenuHost> with WidgetsBindingObserver {
         }
       case LogicalKeyboardKey.arrowLeft when _levels.length > 1:
       case LogicalKeyboardKey.escape when _levels.length > 1:
-        _cancelTimer();
-        setState(() {
-          _closeBelow(_levels.length - 2);
-          _active = min(_active, _levels.length - 1);
-        });
+        _back(byKeyboard: true);
       case LogicalKeyboardKey.escape:
         widget.close();
       case LogicalKeyboardKey.enter ||
@@ -436,19 +473,20 @@ class _MenuHostState extends State<_MenuHost> with WidgetsBindingObserver {
           ),
         ),
         for (final (n, level) in _levels.indexed)
-          Positioned.fill(
-            key: ValueKey(level),
-            child: KitMenuPanel(
-              level: level,
-              style: widget.style(context),
-              window: widget.window,
-              active: n == _active,
-              openRow: n + 1 < _levels.length ? _levels[n + 1].owner : null,
-              onHover: (i, at) => _hover(n, i, at),
-              onLeave: (i) => _leave(n, i),
-              onActivate: (i) => _activate(n, i),
+          if (!_inPlace || n == _levels.length - 1)
+            Positioned.fill(
+              key: ValueKey(level),
+              child: KitMenuPanel(
+                level: level,
+                style: widget.style(context),
+                window: widget.window,
+                active: n == _active,
+                openRow: n + 1 < _levels.length ? _levels[n + 1].owner : null,
+                onHover: (i, at) => _hover(n, i, at),
+                onLeave: (i) => _leave(n, i),
+                onActivate: (i) => _activate(n, i),
+              ),
             ),
-          ),
       ],
     ),
   );

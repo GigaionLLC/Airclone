@@ -120,7 +120,19 @@ class TitleBarState {
 
 class TitleBar extends Notifier<TitleBarState> {
   /// The empty part of the bar, which moves the window.
-  final dragArea = GlobalKey(debugLabel: 'title bar');
+  GlobalKey get dragArea => dragAreaOf(0);
+
+  /// The same for a bar with several of them, counted from 0.
+  GlobalKey dragAreaOf(int part) {
+    while (_dragAreas.length <= part) {
+      _dragAreas.add(GlobalKey(debugLabel: 'title bar ${_dragAreas.length}'));
+    }
+    return _dragAreas[part];
+  }
+
+  /// Every part that was asked for so far, on screen or not.
+  Iterable<GlobalKey> get dragAreas => _dragAreas;
+  final _dragAreas = <GlobalKey>[];
 
   final _holders = <Object>{};
   bool _asked = false;
@@ -186,10 +198,10 @@ class TitleBar extends Notifier<TitleBarState> {
   /// Where the bar moves the window and where its maximize button is, in
   /// physical pixels of the window. An empty rectangle switches one off. Cheap
   /// to call every frame: only a change is sent.
-  void setRegions({required Rect drag, required Rect maximize}) {
+  void setRegions({required List<Rect> drag, required Rect maximize}) {
     if (!state.shown) return;
     final all = Int32List.fromList([
-      for (final r in [drag, maximize]) ...[
+      for (final r in [...drag, maximize]) ...[
         r.left.round(),
         r.top.round(),
         r.right.round(),
@@ -200,8 +212,8 @@ class TitleBar extends Notifier<TitleBarState> {
     _sent = all;
     unawaited(
       DesktopWindow.setTitleBarRegions(
-        drag: all.sublist(0, 4),
-        maximize: all.sublist(4),
+        drag: all.sublist(0, all.length - 4),
+        maximize: all.sublist(all.length - 4),
       ),
     );
   }
