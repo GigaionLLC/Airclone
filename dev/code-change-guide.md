@@ -54,10 +54,13 @@ add: `grep -rn "<name>" app/lib packages/airclone_rc/lib` often finds a helper t
 2. **Platforms.** Ask for each of Windows, macOS, Linux, Android, iOS: does it apply, and does it still work? Code that
    uses `dart:io` or FFI needs the existing `_io` / `_web` conditional-import pattern, or the web build fails.
    If what a platform can do changes, update [docs/guide/platforms.md](../docs/guide/platforms.md) in the same commit (rule 20).
-3. **Tests.** Every bug fix gets a test that failed before the fix. App tests live in `app/test/<area>_test.dart`, package
+3. **Layouts.** The name of a remote is never cut, whatever the original file manager does: use `OverflowName`, not a
+   `Text` with an ellipsis. See "Names of remotes" in [DESIGN.md](../DESIGN.md). A new layout has to pass
+   `test/whole_names_test.dart`.
+4. **Tests.** Every bug fix gets a test that failed before the fix. App tests live in `app/test/<area>_test.dart`, package
    tests in `packages/airclone_rc/test/`, tool tests in `tool/test_<script>.py` (run directly, `unittest`). Copy the
    style of the nearest existing test.
-4. **Comments say why, not what.** A comment that states an invariant needs a test or an assert that enforces it (rule 15).
+5. **Comments say why, not what.** A comment that states an invariant needs a test or an assert that enforces it (rule 15).
 
 ## 3. Check it locally
 

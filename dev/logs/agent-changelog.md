@@ -13,6 +13,13 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22] - The names of remotes are never cut
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/overflow_name.dart`; `ui/explorer/` (side bar, start page, address, search box, tabs, narrow and television forms, transfers); `ui/mac/` (side bar, start page, Info, path bar, tabs, toolbar, transfers); `ui/layout_kit/` (menus, drags, transfers); `command_palette` and the shared pickers, dialogs and lists; tests, new `whole_names_test`, `whole_names_rows_test`; DESIGN.md, wiki
+**Database/API Changes:** None
+**Summary:** In Windows Style and macOS Style the name of a remote, a drive or a pinned place goes on below in smaller type instead of ending in "...", at every width and text size. In the address, the path bar and tabs it is the last thing to give way: folders in the middle go first, and in Windows Style the search box folds to its icon. Where it still does not fit, its end stays and the tooltip has all of it. `whole_names_test` asks every layout. Linux Style follows.
+
 ## [2026-12-22] - Licenses page
 
 **Agent:** Claude Code (Claude Opus 5.6)
