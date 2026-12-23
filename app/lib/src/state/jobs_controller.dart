@@ -53,9 +53,11 @@ class JobsController extends Notifier<List<Job>> {
   /// Console commands ([JobType.command]) and archive ops ([JobType.archive]) run
   /// as their own subprocess/stream jobs and must NOT consume a transfer slot (a
   /// read-only `ls` or a user-initiated compress shouldn't stall queued copies).
+  /// A delete ([JobType.delete]) transfers nothing.
   static bool _holdsSlot(Job j) =>
       j.status == JobStatus.running &&
       j.type != JobType.command &&
+      j.type != JobType.delete &&
       j.type != JobType.archive;
 
   /// Takes over a list that was put into [state] from outside.
@@ -146,6 +148,9 @@ class JobsController extends Notifier<List<Job>> {
   void registerCancel(int jobId, Future<void> Function() cancel) =>
       _cancels[jobId] = cancel;
 
+  /// Jobs whose cancel hook is running.
+  final Set<int> _stopping = {};
+
   /// Drops a job's cancel hook (its owner has finished/cancelled it).
   void unregisterCancel(int jobId) => _cancels.remove(jobId);
 
@@ -184,8 +189,10 @@ class JobsController extends Notifier<List<Job>> {
 
   /// Runs [finish] when the engine has ended job [jobId]. It gets the engine's
   /// error, null after a success, and returns the one the job ends with.
-  void onEnded(int jobId, Future<String?> Function(String? error) finish) =>
-      _finishing[jobId] = finish;
+  void onEnded(int jobId, Future<String?> Function(String? error) finish) {
+    _finishing[jobId] = finish;
+    update(jobId, settles: true);
+  }
 
   /// The closure job [jobId] was dispatched with, if it came through [enqueue].
   Future<void> Function()? runOf(int jobId) => _runs[jobId];
@@ -327,6 +334,7 @@ class JobsController extends Notifier<List<Job>> {
     Map<String, dynamic>? rcParams,
     List<TransferItem>? transferring,
     int? work,
+    bool? settles,
   }) {
     final job = jobOf(id);
     if (job == null) return;
@@ -342,6 +350,7 @@ class JobsController extends Notifier<List<Job>> {
         rcParams: rcParams,
         transferring: transferring,
         work: work,
+        settles: settles,
       ),
     );
   }
@@ -426,9 +435,15 @@ class JobsController extends Notifier<List<Job>> {
     _unqueue(id);
     // A registered cancel (e.g. a console command) owns its own teardown +
     // terminal state — invoke it instead of job/stop.
-    final hook = _cancels.remove(id);
-    if (hook != null) {
-      await hook();
+    // It stays until the job is over, so that pressing Stop again does not call
+    // a job canceled whose owner is still putting things right.
+    if (_cancels[id] case final hook?) {
+      if (!_stopping.add(id)) return;
+      try {
+        await hook();
+      } finally {
+        _stopping.remove(id);
+      }
       return;
     }
     final client = ref.read(engineControllerProvider).client;

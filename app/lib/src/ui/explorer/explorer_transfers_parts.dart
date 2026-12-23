@@ -382,7 +382,9 @@ class TransferRow extends ConsumerWidget {
         : active.fold(0, (n, j) => n + j.total);
     final left = t.timeLeft;
     final parts = [
-      if (total > 0)
+      if (t.type == JobType.delete)
+        '$bytes of $total'
+      else if (total > 0)
         '${humanSize(bytes)} of ${humanSize(total)}'
       else if (bytes > 0)
         humanSize(bytes),

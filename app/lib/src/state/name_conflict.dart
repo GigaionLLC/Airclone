@@ -1,3 +1,29 @@
+/// Those of [paths] that are the same as another one but for their case, as in a
+/// listing of everything in the folder [below]. What is in a folder that is
+/// named already is not.
+List<String> namesAlike(Iterable<String> paths, {String below = ''}) {
+  final cut = below.isEmpty ? 0 : below.length + 1;
+  final first = <String, String>{};
+  final alike = <String>{};
+  for (final full in paths) {
+    if (full.length <= cut) continue;
+    final path = full.substring(cut);
+    final other = first.putIfAbsent(_folded(path), () => path);
+    if (other != path) alike.addAll([other, path]);
+  }
+  bool isIn(String path) {
+    for (var at = path.indexOf('/'); at > 0; at = path.indexOf('/', at + 1)) {
+      if (alike.contains(path.substring(0, at))) return true;
+    }
+    return false;
+  }
+
+  return [
+    for (final path in alike)
+      if (!isIn(path)) path,
+  ]..sort();
+}
+
 /// What to do when pasted/dropped files collide with existing names.
 enum ConflictChoice { skip, overwrite, keepBoth, cancel }
 
@@ -109,6 +135,19 @@ List<String> placeOf(String fs, [String path = '']) {
     for (final part in full.substring(colon).split('/'))
       if (part.isNotEmpty) part,
   ];
+}
+
+/// The folder and the last name of a place written out whole: `gd:a/` and
+/// `b.zip` for `gd:a/b.zip`. The name is empty for the top of a remote.
+({String folder, String name}) splitPlace(String full) {
+  if (_windowsPath.hasMatch(full)) full = full.replaceAll(r'\', '/');
+  final start = _remoteEnd(full);
+  while (full.endsWith('/') && full.length > start + 1) {
+    full = full.substring(0, full.length - 1);
+  }
+  final slash = full.lastIndexOf('/');
+  final at = slash >= start ? slash + 1 : start;
+  return (folder: full.substring(0, at), name: full.substring(at));
 }
 
 /// The end of the `remote:` in front of a path, 0 when there is none. A remote

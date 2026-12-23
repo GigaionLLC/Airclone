@@ -10,6 +10,7 @@ import '../../state/archive_service.dart';
 import '../../state/browser_controller.dart';
 import '../archive_dialogs.dart';
 import '../pane_drag.dart' show joinPath;
+import '../paste_action.dart' show askWhereToWrite;
 import 'entry_target.dart';
 
 /// Compress the selection (or the clicked item) into a new archive. A single
@@ -22,6 +23,7 @@ Future<void> compressGroup(
   BrowserState state,
   EntryGroup group,
 ) async {
+  final archives = ref.read(archiveServiceProvider);
   final remote = state.remote!;
   final targets = group.files;
   final parent = group.parentPath;
@@ -38,7 +40,17 @@ Future<void> compressGroup(
         : 'Compressing ${targets.length} items',
     singleSource: single,
   );
-  if (choice == null) return;
+  if (choice == null || !context.mounted) return;
+  final to = await askWhereToWrite(
+    context,
+    ref,
+    choice.dest,
+    folder: false,
+    sources: [
+      for (final t in targets) '${remote.fs}${joinPath(parent, t.name)}',
+    ],
+  );
+  if (to == null) return;
   final String source;
   final extraFlags = <String>[];
   if (single) {
@@ -57,12 +69,12 @@ Future<void> compressGroup(
   final cmd = buildArchiveCommand(
     op: ArchiveOp.create,
     source: source,
-    dest: choice.dest,
+    dest: to.dest,
     format: choice.format,
     fullPath: single && choice.fullPath,
     extraFlags: extraFlags,
   );
-  await ref.read(archiveServiceProvider).runJob(cmd);
+  await archives.runJob(cmd, replaces: to.replaces);
   if (context.mounted) archiveStarted(context, 'Compressing…');
 }
 
@@ -81,24 +93,36 @@ Future<void> extractArchiveTo(
     initialDest: into,
     what: 'Extracting "${file.name}"',
   );
-  if (dest == null) return;
-  await extractArchive(ref, state, loc, dest: dest);
-  if (context.mounted) archiveStarted(context, 'Extracting…');
+  if (dest == null || !context.mounted) return;
+  await extractArchive(context, ref, state, loc, dest: dest);
 }
 
+/// Extracts [loc] into the folder [dest], once the user has been asked about
+/// what is there already.
 Future<void> extractArchive(
+  BuildContext context,
   WidgetRef ref,
   BrowserState state,
   EntryLoc loc, {
   required String dest,
 }) async {
+  final archives = ref.read(archiveServiceProvider);
+  final to = await askWhereToWrite(
+    context,
+    ref,
+    dest,
+    folder: true,
+    nameInRoot: archiveLeaf(loc.file),
+  );
+  if (to == null) return;
   final source = '${state.remote!.fs}${loc.path}';
   final cmd = buildArchiveCommand(
     op: ArchiveOp.extract,
     source: source,
-    dest: dest,
+    dest: to.dest,
   );
-  await ref.read(archiveServiceProvider).runJob(cmd);
+  await archives.runJob(cmd, replaces: to.replaces);
+  if (context.mounted) archiveStarted(context, 'Extracting…');
 }
 
 /// The archive base name for a browser entry — a file's name with its known
@@ -119,7 +143,7 @@ void archiveStarted(BuildContext context, String label) {
 }
 
 /// Extract [loc] into a NEW subfolder named after the archive (not the current
-/// folder) so members can never silently overwrite same-named files here.
+/// folder), so that its members do not land among the files here.
 Future<void> extractArchiveHere(
   BuildContext context,
   WidgetRef ref,
@@ -128,10 +152,10 @@ Future<void> extractArchiveHere(
 ) async {
   final dirPrefix = loc.parentPath.isEmpty ? '' : '${loc.parentPath}/';
   await extractArchive(
+    context,
     ref,
     state,
     loc,
     dest: '${state.remote!.fs}$dirPrefix${archiveLeaf(loc.file)}',
   );
-  if (context.mounted) archiveStarted(context, 'Extracting…');
 }

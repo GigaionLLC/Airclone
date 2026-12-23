@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import '../rclone/models/remote.dart';
 import 'engine_controller.dart';
+import 'transfer_options.dart';
 
 /// Joins a remote-relative parent path with a leaf [name], avoiding a leading
 /// slash when [parent] is empty (the remote root).
@@ -32,7 +33,7 @@ class _LostJob extends RcloneException {
   _LostJob(super.method, super.message);
 }
 
-/// Cancels a long [FileOps.compare].
+/// Cancels a long [FileOps.compare] or the delete of a folder.
 ///
 /// A comparison over a large tree runs for minutes, and until now the dialog
 /// offered no way out: closing it left the job running on the engine. Holding
@@ -142,9 +143,10 @@ class FileOps {
   /// A file maps to `operations/movefile` within a single remote (src/dst fs
   /// equal), which overwrites whatever already has the new name without a word.
   /// So the folder it is in is listed first, and a name that is taken, or a
-  /// folder that cannot be listed, throws and renames nothing. A file that
-  /// appears between the two calls is still lost; rclone has no rename that
-  /// refuses to overwrite.
+  /// folder that cannot be listed, throws and renames nothing. The engine is
+  /// told to leave alone what has the name by then; it calls that a success, so
+  /// the old name is looked for afterwards. What remains is the moment between
+  /// the engine's own look and the rename.
   ///
   /// `movefile` refuses folders, so those go through [_renameFolder]. [isDir]
   /// says which one is meant where a file and a folder share the name; without
@@ -209,6 +211,43 @@ class FileOps {
       srcRemote: path,
       dstFs: r.fs,
       dstRemote: join(parent, newName),
+      options: const RcOptions(config: {'IgnoreExisting': true}),
+    );
+    if (await _stillCalled(client, r, path, newName)) {
+      throw RcloneException(
+        method,
+        'It was not renamed. There may be a file named "$newName" here by now, '
+        'which was not replaced.',
+      );
+    }
+  }
+
+  /// Whether the file at [path] has kept its name. Where only the case was to
+  /// change, the remote may find it by either name, so its folder has to say.
+  Future<bool> _stillCalled(
+    RcloneClient client,
+    Remote r,
+    String path,
+    String newName,
+  ) async {
+    final ops = RcApi(client).operations;
+    final oldName = path.substring(path.lastIndexOf('/') + 1);
+    try {
+      if (oldName.toLowerCase() != newName.toLowerCase()) {
+        return await ops.stat(r.fs, path) != null;
+      }
+      final there = await ops.listOrNull(
+        r.listFs,
+        _parentOf(path),
+        opt: Remote.namesOpt,
+      );
+      if (there != null) return there.any((e) => e.name == oldName);
+    } catch (_) {
+      // Said below.
+    }
+    throw RcloneException(
+      'operations/movefile',
+      'Could not check the result. Refresh to see what it is called now.',
     );
   }
 
@@ -332,11 +371,15 @@ class FileOps {
   }
 
   /// Moves everything in [srcFs] to [dstFs], empty folders included, and waits.
+  /// What has the same name there is left alone, and its twin stays in [srcFs].
   Future<void> _moveFolder(
     RcloneClient client,
     String srcFs,
-    String dstFs,
-  ) async {
+    String dstFs, {
+    Map<String, Object?> config = const {'IgnoreExisting': true},
+    Map<String, Object?>? filter,
+    CompareJob? stop,
+  }) async {
     const method = 'sync/move';
     final int jobid;
     try {
@@ -345,6 +388,7 @@ class FileOps {
         dstFs: dstFs,
         // Both, or a backend that moves file by file drops the empty ones.
         extra: const {'createEmptySrcDirs': true, 'deleteEmptySrcDirs': true},
+        options: RcOptions(async: true, config: config, filter: filter),
       );
       jobid = job.id;
     } catch (e) {
@@ -354,7 +398,68 @@ class FileOps {
       if (status != null && status <= 500) rethrow;
       throw _LostJob(method, 'The engine did not answer (${_reason(e)}).');
     }
+    stop?._attach(client, jobid);
+    if (stop?.cancelled ?? false) await stop!.cancel();
     await _finished(client, method, jobid, patience: 10);
+  }
+
+  /// Moves what is in the folder [from] at the top of [r] to the top itself,
+  /// over what has the same names there. With [aside], what it replaces is kept
+  /// in the folder of that name meanwhile, and what did not get its new one is
+  /// put back when this fails. Neither folder is left when it works.
+  Future<void> moveUp(
+    Remote r,
+    String from, {
+    String? aside,
+    CompareJob? stop,
+  }) async {
+    final client = _clientFor('sync/move');
+    var filter = filterLeavingOut(null, from);
+    if (aside != null) filter = filterLeavingOut(filter, aside);
+    try {
+      await _moveFolder(
+        client,
+        folderFs(r, from),
+        r.fs,
+        config: {
+          'IgnoreTimes': true,
+          if (aside != null) 'BackupDir': folderFs(r, aside),
+        },
+        filter: filter,
+        stop: stop,
+      );
+    } on _LostJob {
+      rethrow; // It may still be busy with it.
+    } catch (_) {
+      if (aside != null) await putFolderBack(r, aside, '');
+      rethrow;
+    }
+    if (aside != null) await removeFolder(r, aside);
+    await removeFolder(r, from);
+  }
+
+  /// Puts the files in folder [aside] back into [path] on [r], except those that
+  /// have another one in their place, and removes [aside] with these. An empty
+  /// [path] is the top of [r], where [aside] is then too.
+  Future<void> putFolderBack(Remote r, String aside, String path) async {
+    final client = _clientFor('sync/move');
+    final ops = RcApi(client).operations;
+    if (await ops.stat(r.fs, aside) == null) return;
+    await _moveFolder(
+      client,
+      folderFs(r, aside),
+      path.isEmpty ? r.fs : folderFs(r, path),
+      filter: path.isEmpty ? filterLeavingOut(null, aside) : null,
+    );
+    await removeFolder(r, aside);
+  }
+
+  /// Removes the folder [path] with everything in it, if there is one.
+  Future<void> removeFolder(Remote r, String path) async {
+    if (path.isEmpty) return;
+    final client = _clientFor('operations/purge');
+    if (await RcApi(client).operations.stat(r.fs, path) == null) return;
+    await _purge(client, r, path, null);
   }
 
   /// Which of [candidates] are folders in [parent] now, or null when it can't be
@@ -447,8 +552,14 @@ class FileOps {
   ///
   /// Directories use `operations/purge` (recursive, removes contents); files use
   /// `operations/deletefile`. Returning normally means it is gone: anything
-  /// else throws, a missing engine included.
-  Future<void> deleteEntry(Remote r, RcloneFile f, String parentPath) async {
+  /// else throws, a missing engine included. [job] can stop it half way through
+  /// a folder.
+  Future<void> deleteEntry(
+    Remote r,
+    RcloneFile f,
+    String parentPath, {
+    CompareJob? job,
+  }) async {
     final method = f.isDir ? 'operations/purge' : 'operations/deletefile';
     final client = _clientFor(method);
     // Any of these joined to a folder names that folder or the one above it.
@@ -460,6 +571,16 @@ class FileOps {
       await RcApi(client).operations.deleteFile(r.fs, remote);
       return;
     }
+    await _purge(client, r, remote, job);
+  }
+
+  Future<void> _purge(
+    RcloneClient client,
+    Remote r,
+    String remote,
+    CompareJob? job,
+  ) async {
+    const method = 'operations/purge';
     // As a job: a big folder outlives the 30-second rpc timeout, which would
     // report "couldn't delete" while the engine is still deleting it.
     final started = await RcApi(
@@ -467,7 +588,9 @@ class FileOps {
     ).operations.purge(r.fs, remote, options: const RcOptions(async: true));
     final jobid = (started['jobid'] as num?)?.toInt();
     if (jobid == null) return; // answered inline
-    await _finished(client, method, jobid);
+    job?._attach(client, jobid);
+    if (job?.cancelled ?? false) await job!.cancel();
+    await _finished(client, method, jobid, patience: 10);
   }
 
   /// Waits for job [jobid] and throws when it failed. The engine may leave up to

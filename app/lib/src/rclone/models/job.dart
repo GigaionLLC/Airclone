@@ -33,6 +33,7 @@ class Job {
     this.rcParams,
     this.transferring = const [],
     this.work = 0,
+    this.settles = false,
     this.attempts = 1,
     this.previousError,
   });
@@ -50,10 +51,10 @@ class Job {
 
   final JobStatus status;
 
-  /// Bytes transferred so far.
+  /// Bytes transferred so far; for a [JobType.delete], how many items are done.
   final int bytes;
 
-  /// Total bytes expected; `0` until known.
+  /// Total bytes expected; `0` until known. Items for a [JobType.delete].
   final int total;
 
   /// Current speed in bytes per second.
@@ -84,6 +85,11 @@ class Job {
   /// large tree that is already up to date moves no bytes for a long time and
   /// is still working.
   final int work;
+
+  /// Whether there is something left to do or to check when the engine is done
+  /// with this attempt. The job then ends some time after the engine's, and may
+  /// end otherwise.
+  final bool settles;
 
   /// How many times this row has been dispatched. `1` for a first run; a Retry
   /// re-runs the SAME row (it does not add a new one) and bumps this, so a
@@ -157,6 +163,7 @@ class Job {
     Map<String, dynamic>? rcParams,
     List<TransferItem>? transferring,
     int? work,
+    bool? settles,
     int? attempts,
     String? previousError,
   }) => Job(
@@ -174,6 +181,7 @@ class Job {
     rcParams: rcParams ?? this.rcParams,
     transferring: transferring ?? this.transferring,
     work: work ?? this.work,
+    settles: settles ?? this.settles,
     attempts: attempts ?? this.attempts,
     previousError: previousError ?? this.previousError,
   );

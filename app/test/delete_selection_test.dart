@@ -90,6 +90,16 @@ Future<void> _pressDelete(
   await t.pumpAndSettle();
 }
 
+/// Ends the app, so that its poller is gone before the test is checked for
+/// timers.
+Future<void> _close(WidgetTester t) async {
+  final scope = t.widget<UncontrolledProviderScope>(
+    find.byType(UncontrolledProviderScope),
+  );
+  await t.pumpWidget(const SizedBox());
+  scope.container.dispose();
+}
+
 Future<void> _confirm(WidgetTester t) async {
   await t.tap(find.widgetWithText(FilledButton, 'Delete'));
   await t.pumpAndSettle();
@@ -120,6 +130,7 @@ void main() {
     expect(client.lists, greaterThan(before));
     expect(find.textContaining("Couldn't delete a.txt"), findsOneWidget);
     expect(find.text('b.txt'), findsNothing);
+    await _close(t);
   });
 
   testWidgets('the warning says when folders are in the selection', (t) async {
@@ -163,5 +174,6 @@ void main() {
     await _confirm(t);
     expect(client.deleted, ['a.txt', 'b.txt']);
     expect(find.textContaining("Couldn't"), findsNothing);
+    await _close(t);
   });
 }

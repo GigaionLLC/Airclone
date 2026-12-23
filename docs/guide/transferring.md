@@ -97,12 +97,12 @@ For Copy, Move and Sync:
 
 | Option | What it does |
 |---|---|
-| `Skip newer files` | Leaves a destination file alone when it is newer than the source. |
+| `Skip newer files` | Leaves a destination file alone when it is newer than the source. With `Move`, a file that is already in the destination is not replaced and stays in the source, whichever is newer. |
 | `Skip existing files` | Leaves anything that already exists untouched. |
 | `Keep replaced files` | Renames a file that would be overwritten or deleted with a `.replaced` suffix instead of losing it. This is what makes a Move or Sync recoverable. |
 | `Dry run` | Reports what would happen and changes nothing. |
 | `Abort if more than N files would be deleted` | Sync only. Leave it empty for no cap. |
-| `Compare by` | `(default) — size + mod-time`, `Size only`, or `Checksum`. Checksum is slower and certain. |
+| `Compare by` | `(default) — size + mod-time`, `Size only`, or `Checksum`. Checksum is slower and certain. Not for `Move`, which sends every file: one that only looks the same would be deleted from the source. |
 | `Parallel transfers` / `Parallel checkers` | Blank means rclone's own default. |
 | `Sort order` | Default order, name, size or modification time, ascending or descending. |
 | `Track renames` | Detects a file that was only renamed instead of transferring it again. |
@@ -248,7 +248,9 @@ Files that are still on their way count too: a name that a waiting or running
 transfer is about to write is taken. Names that differ only in upper and lower
 case count as the same, unless the destination keeps them apart. Something that is
 already in the folder is not moved, a copy of it there gets a new name without a
-question, and a folder is never put inside itself.
+question, and a folder is never put inside itself. That also holds when you reach the
+same folder under two names, such as a disk and a WebDAV server on it. If two transfers
+write to the same name, the second one waits for the first.
 
 Nothing is overwritten silently on these paths. If Airclone cannot read the
 destination folder to check for collisions, it transfers nothing and tells you so
@@ -256,6 +258,10 @@ rather than assuming the folder is empty. A file that turns up at the destinatio
 after that check, while the transfer is waiting or before you press `Retry`, is not
 replaced either: the transfer ends as `Failed` and says so, and you can send it
 again to be asked.
+
+A `Move` that replaces files on the same remote keeps the old ones until the new ones
+are there, and puts them back when it fails or when you stop it. If Airclone is closed in
+the middle, look for `airclone-old-` in the name of a file or folder at the destination.
 
 This prompt does **not** appear for a run started from the transfer dialog. There,
 reconciliation is the mode's job: Copy and Sync overwrite differing files unless you

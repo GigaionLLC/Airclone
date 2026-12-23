@@ -510,7 +510,9 @@ Future<void> recordRunOutcome({
     }
     try {
       final status = await RcApi(client).job.status(rcJobid);
-      if (status['finished'] == true) {
+      // Where something is left to do, the job itself says when it is over: what
+      // a move has set aside is put back only now.
+      if (status['finished'] == true && !(localJob()?.settles ?? false)) {
         final err = status['error'];
         record(
           ok: status['success'] == true,

@@ -42,6 +42,29 @@ The Explorer layout gets Command on Apple keyboards and more keys. Builds for Ap
 **Files Modified:** `app/lib/src/ui/layout_kit/` (moved out of `ui/explorer/`); `app/lib/src/ui/explorer/`; `app/lib/src/state/`: `layout_options.dart` (new), `explorer_view.dart`, `shell_layout.dart`; `ui/commands/side_panes.dart`; `pubspec.yaml` (`intl`, already locked); tests `layout_kit_test.dart`, `layout_options_test.dart`, `explorer_options_test.dart`, `support/explorer_names.dart`
 **Database/API Changes:** New preference `layout_options_v1`; `explorer_view_v1` may hold `groupBy`
 **Summary:** The parts every layout needs have neutral names and take their look from the layout. Options, grouping, a Content view, a preview pane and check boxes have their place in the code; no menu offers them yet, so nothing looks different.
+## [2026-12-22] - Moves with options, one place under two names, two transfers to one name
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/`: `same_place.dart` (new), `transfer_service.dart`, `transfer_options.dart`, `file_ops.dart`, `archive_service.dart`, `jobs_controller.dart`, `scheduler_controller.dart`, `name_conflict.dart`; `app/lib/src/rclone/models/job.dart`; `app/lib/src/ui/transfer_options_dialog.dart`; `write_safety_test.dart`, `transfer_overwrite_test.dart`, `transfer_options_dialog_test.dart`; `wiki/features/feat-file-browser.md`, `docs/guide/transferring.md`
+**Database/API Changes:** None
+**Summary:** Saved, scheduled and headless moves keep what they replace and send everything. A file or folder is not moved onto itself through a second remote. The second of two transfers to one name waits.
+A failed or stopped upload says which old files went with it. Extracting over a folder changes nothing until the archive is complete. Names that differ in case only are told when one was not copied.
+
+## [2026-12-22] - Replace no longer loses a new file that looks like the old one
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/`: `transfer_service.dart`, `jobs_controller.dart`, `archive_service.dart`; `write_safety_test.dart`; `wiki/features/feat-file-browser.md`
+**Database/API Changes:** None
+**Summary:** Replace sends a file of the same size and time too; a move used to delete it instead. An alias counts as the remote it leads to. A retry does not go over a file that was set aside.
+Pressing Stop twice does not end a job early. A stopped archive job, and a failed copy that took the old file with it, say so.
+
+## [2026-12-22] - Nothing is replaced, renamed over or deleted without a word
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/`: `set_aside.dart` and `delete_service.dart` (new), `transfer_service.dart`, `file_ops.dart`, `archive_service.dart`, `jobs_controller.dart`, `name_conflict.dart`; `app/lib/src/ui/`: `paste_action.dart`, `delete_action.dart`, `jobs_panel.dart`, `commands/archive_actions.dart`, `explorer/explorer_transfers_parts.dart`; `write_safety_test.dart` (new) and three tests; `wiki/features/feat-file-browser.md`, `wiki/core/11-validation-standards.md`
+**Database/API Changes:** None
+**Summary:** Extract and Compress ask before they write over something. A move that replaces inside one remote keeps the old file until the new one is there.
+A rename leaves alone what came in between. Deleting several things is a job with a count and Stop. A merging move that leaves files behind says so.
 
 ## [2026-12-22] - Explorer layout: what a second pass on Android emulators found
 
