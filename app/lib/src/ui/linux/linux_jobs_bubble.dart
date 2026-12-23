@@ -69,6 +69,8 @@ class LinuxJobsBubble extends ConsumerWidget {
     final all = ref.watch(transfersProvider);
     final paused = ref.watch(queuePausedProvider);
     final phase = ref.watch(engineControllerProvider.select((e) => e.phase));
+    bool failed(KitTransfer t) =>
+        t.jobs.any((j) => j.status == JobStatus.failed && !seen.has(j));
     // What still goes on first, and then what is new, the last one first.
     final shown = [
       for (final t in all)
@@ -76,6 +78,14 @@ class LinuxJobsBubble extends ConsumerWidget {
       for (final t in all.reversed)
         if (!t.isActive && t.jobs.any((j) => !seen.has(j))) t,
     ];
+    // More than fits: the failures come before all, since closing this counts
+    // them as seen.
+    if (shown.length > _most) {
+      final bad = shown.where(failed).toList();
+      shown
+        ..removeWhere(failed)
+        ..insertAll(0, bad);
+    }
     final more = shown.length - _most;
     const line = LinuxSidebarLine();
     return Padding(

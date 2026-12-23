@@ -330,6 +330,20 @@ void main() {
       expect(bubble('3 of 8 items'), findsOneWidget);
     }, variant: shellPlatform);
 
+    testWidgets('a failure is in it, however much is going on', (t) async {
+      await pump(t, [
+        for (var i = 1; i <= 14; i++)
+          _job(i, to: 'box$i:Backup', from: 'w$i:P', bytes: 25, total: 100),
+        _job(20, to: 'far:Backup', status: JobStatus.failed, error: 'no space'),
+      ]);
+      expect(says(t), '1 failed');
+      await open(t);
+      // Closing it counts everything as seen.
+      expect(bubble('P to Backup'), findsNWidgets(11));
+      expect(bubble('Photos to Backup'), findsOneWidget);
+      expect(bubble('3 more in the whole list'), findsOneWidget);
+    }, variant: shellPlatform);
+
     testWidgets('cancel stops that job only, and says what stays', (t) async {
       final shell = await pump(t, [
         _job(1, bytes: 1, total: 4),
