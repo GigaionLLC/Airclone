@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
 import '../../state/cloud_placeholder.dart';
+import '../../state/device_form.dart';
 import '../../state/file_ops.dart';
 import '../../state/remote_about.dart';
 import '../commands/app_commands.dart';
@@ -25,9 +26,6 @@ import 'linux_button.dart';
 import 'linux_dialog.dart';
 import 'linux_item.dart';
 import 'linux_style.dart';
-
-/// What this layout calls the computer it runs on.
-const linuxThisComputer = 'This computer';
 
 /// The entries [s] is about, each with the folder it is in.
 List<EntryLoc> linuxPicked(CommandScope s) {
@@ -71,6 +69,7 @@ class LinuxFacts {
     BuildContext context,
     BrowserState s,
     List<EntryLoc> picked, {
+    required DeviceForm device,
     KitPlace? place,
     AsyncValue<RemoteAbout?>? about,
   }) {
@@ -82,7 +81,7 @@ class LinuxFacts {
       onlineOnly: (e) =>
           !e.file.isDir && wouldHydrateOnRead(remote, e.path, entry: e.file),
       about: about,
-      home: linuxThisComputer,
+      home: device.thisOneTitle,
       place: place,
     );
     if (picked.length < 2) {
@@ -114,12 +113,15 @@ class LinuxFacts {
     );
   }
 
-  factory LinuxFacts.ofPlace(KitPlace place, AsyncValue<RemoteAbout?> about) =>
-      LinuxFacts._from(
-        placeDetails(place, about: about, home: linuxThisComputer),
-        const [],
-        true,
-      );
+  factory LinuxFacts.ofPlace(
+    KitPlace place,
+    AsyncValue<RemoteAbout?> about,
+    DeviceForm device,
+  ) => LinuxFacts._from(
+    placeDetails(place, about: about, home: device.thisOneTitle),
+    const [],
+    true,
+  );
 
   factory LinuxFacts._from(KitDetails d, List<KitFact> more, bool ofPlace) {
     String? value(String label) =>

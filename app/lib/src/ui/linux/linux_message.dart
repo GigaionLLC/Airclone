@@ -288,9 +288,14 @@ ThemeData linuxTheme(ThemeData base, DeviceForm form) {
       elevation: 0,
       shape: const StadiumBorder(),
       // On a television nothing is only said in passing, and the edges are lost.
-      insetPadding: EdgeInsets.all(
-        form == DeviceForm.tv ? LinuxSizes.tvInset : LinuxSizes.messageInset,
-      ),
+      // Under fingers there is a strip of buttons at the bottom.
+      insetPadding: switch (form) {
+        DeviceForm.tv => const EdgeInsets.all(LinuxSizes.tvInset),
+        DeviceForm.phone || DeviceForm.tablet => const EdgeInsets.all(
+          LinuxSizes.messageInset,
+        ).copyWith(bottom: LinuxSizes.messageInset + 56),
+        _ => const EdgeInsets.all(LinuxSizes.messageInset),
+      },
     ),
   );
 }

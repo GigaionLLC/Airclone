@@ -32,6 +32,9 @@ enum DeviceForm {
     tv => 'this TV',
     desktop || web => 'this computer',
   };
+
+  /// [thisOne] as a heading.
+  String get thisOneTitle => 'T${thisOne.substring(1)}';
 }
 
 /// A touch device whose screen is at least this wide on its SHORT side is a

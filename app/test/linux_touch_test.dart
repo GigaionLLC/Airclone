@@ -7,6 +7,7 @@ import 'package:airclone/src/state/clipboard_controller.dart';
 import 'package:airclone/src/state/device_form.dart';
 import 'package:airclone/src/ui/commands/app_commands.dart';
 import 'package:airclone/src/ui/layout_kit/menu_panel.dart';
+import 'package:airclone/src/ui/linux/linux_message.dart' show linuxTheme;
 import 'package:airclone/src/ui/linux/linux_rename_bubble.dart';
 import 'package:airclone/src/ui/linux/linux_sheets.dart';
 import 'package:airclone/src/ui/linux/linux_touch.dart';
@@ -67,7 +68,7 @@ Future<void> _choose(WidgetTester t, String label) async {
   final sheet = find.byType(LinuxMenuSheet);
   if (sheet.evaluate().isNotEmpty) {
     await t.scrollUntilVisible(
-      find.text(label),
+      find.descendant(of: sheet, matching: find.text(label)),
       100,
       scrollable: find.descendant(of: sheet, matching: find.byType(Scrollable)),
     );
@@ -126,6 +127,45 @@ void main() {
       expect(shell.deleted, isEmpty);
       await _yes(t);
       expect(shell.deleted, ['deletefile Beach/sand.txt']);
+    }, variant: shellPlatform);
+
+    testWidgets(
+      '$name: Copy and Cut end the selection and say what comes next, '
+      'and a tap opens the folder to paste in',
+      (t) async {
+        final shell = await pump(t);
+        for (final (verb, did) in [('Copy', 'Copied'), ('Cut', 'Cut')]) {
+          await _hold(shell, 'apple.txt');
+          await _tap(t, find.byKey(const ValueKey('picked more')));
+          await _choose(t, verb);
+          expect(shell.selected, isEmpty);
+          expect(find.byType(LinuxPickedActions), findsNothing);
+          expect(find.textContaining('$did 1 item. '), findsOneWidget);
+          expect(
+            shell.container.read(clipboardControllerProvider).isCut,
+            verb == 'Cut',
+            reason: verb,
+          );
+          ScaffoldMessenger.of(t.element(shell.item('Beach'))).clearSnackBars();
+          await t.pumpAndSettle();
+        }
+        await _tap(t, shell.item('Beach'));
+        expect(shell.state(0).path, 'Beach');
+      },
+      variant: shellPlatform,
+    );
+
+    testWidgets('$name: a message leaves the buttons below free', (t) async {
+      final shell = await pump(t);
+      await _hold(shell, 'apple.txt');
+      // The shell of these tests is without the theme of the layout.
+      final edge = linuxTheme(ThemeData(), device).snackBarTheme.insetPadding!;
+      expect(
+        edge.bottom,
+        greaterThan(
+          t.getSize(find.byKey(const ValueKey('picked delete'))).height,
+        ),
+      );
     }, variant: shellPlatform);
 
     testWidgets('$name: "Select items" begins without holding, and ends', (
@@ -317,6 +357,18 @@ void main() {
     variant: shellPlatform,
   );
 
+  testWidgets('the storage of a phone is not called a computer', (t) async {
+    await pumpLinux(
+      t,
+      size: const Size(360, 720),
+      device: DeviceForm.phone,
+      client: linuxFiles(),
+      open: null,
+    );
+    expect(find.text('This phone'), findsOneWidget);
+    expect(find.text('This computer'), findsNothing);
+  }, variant: shellPlatform);
+
   testWidgets('More, cut and paste: into the folder that is open', (t) async {
     final shell = await pumpLinux(
       t,
@@ -337,7 +389,6 @@ void main() {
     final clip = shell.container.read(clipboardControllerProvider);
     expect((clip.isCut, clip.parentPath), (true, ''));
     expect([for (final f in clip.files) f.name], ['dune.txt']);
-    await _tap(t, find.bySemanticsLabel('End the selection'));
     expect(shell.selected, isEmpty);
     await _tap(t, shell.item('Trip'));
     await _tap(t, find.bySemanticsLabel('Folder menu'));

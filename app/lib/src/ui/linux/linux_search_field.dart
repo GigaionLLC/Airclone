@@ -60,6 +60,9 @@ class _LinuxSearchFieldState extends ConsumerState<LinuxSearchField> {
   /// would select it, and the second letter would take its place.
   bool _keepLetters = false;
 
+  /// The field had the focus when it was last told of it.
+  bool _had = false;
+
   BrowserController get _pane => ref.read(paneProvider(widget.pane).notifier);
   BrowserState get _state => ref.read(paneProvider(widget.pane));
 
@@ -80,8 +83,11 @@ class _LinuxSearchFieldState extends ConsumerState<LinuxSearchField> {
   }
 
   void _focusMoved() {
+    // Also told of what else changes about the node.
+    if (_focus.hasFocus == _had) return;
+    _had = _focus.hasFocus;
     final s = _state;
-    if (_focus.hasFocus) {
+    if (_had) {
       if (s.remote != null && !s.search.open) _pane.openSearchBox();
       if (_keepLetters) scheduleMicrotask(_toEnd);
       _keepLetters = false;
@@ -112,8 +118,13 @@ class _LinuxSearchFieldState extends ConsumerState<LinuxSearchField> {
     _toEnd();
   }
 
-  void _changed(BrowserState? _, BrowserState now) {
-    _focus.skipTraversal = !linuxIsSearching(now);
+  void _changed(BrowserState? before, BrowserState now) {
+    final searching = linuxIsSearching(now);
+    _focus.skipTraversal = !searching;
+    // Ended from outside, as by the system's Back.
+    if (before != null && linuxIsSearching(before) && !searching && _had) {
+      linuxFocusFiles(ref, widget.pane);
+    }
     if (now.filter != _text.text) {
       _text.value = TextEditingValue(
         text: now.filter,

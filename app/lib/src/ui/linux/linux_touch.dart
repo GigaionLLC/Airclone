@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/browser_controller.dart';
 import '../commands/app_commands.dart';
+import '../commands/touch_commands.dart';
 import '../layout_kit/back.dart';
 import 'linux_button.dart';
 import 'linux_icons.dart';
@@ -92,6 +93,34 @@ bool watchLinuxPicking(WidgetRef ref, int pane) {
 void endLinuxPicking(WidgetRef ref, int pane) {
   ref.read(linuxSelectModeProvider(pane).notifier).end();
   ref.read(paneProvider(pane).notifier).clearSelection();
+}
+
+/// Shared commands as they work under fingers.
+abstract final class LinuxTouchCommands {
+  static const _next = 'Open a folder, then choose Paste in its menu.';
+  static final _cut = _ending(AppCommands.cut, 'Cut');
+  static final _copy = _ending(AppCommands.copy, 'Copied');
+
+  static AppCommand of(AppCommand c) => c == AppCommands.cut
+      ? _cut
+      : c == AppCommands.copy
+      ? _copy
+      : c;
+
+  /// While taps select, no folder can be opened to paste in.
+  static AppCommand _ending(AppCommand base, String did) {
+    final c = TouchCommands.staging(base, did, _next);
+    return AppCommand(
+      id: c.id,
+      label: c.label,
+      icon: c.icon,
+      blocked: c.blocked,
+      run: (s) {
+        s.ref.read(linuxSelectModeProvider(s.pane).notifier).end();
+        return c.run!(s);
+      },
+    );
+  }
 }
 
 /// In the place of the path: how many are selected, a way out and all of them.
@@ -185,7 +214,7 @@ class LinuxPickedActions extends ConsumerWidget {
       final s = now();
       showLinuxMenuRows(
         context,
-        linuxMenuRows(s, c.children!(s)),
+        linuxMenuRows(s, TouchCommands.send(s, c)),
         title: '$verb ${linuxFilesTitle(s)} to',
         below: linuxPlaceOf(context),
       );

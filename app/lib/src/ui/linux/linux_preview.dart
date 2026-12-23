@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
 import '../../state/cloud_placeholder.dart';
+import '../../state/device_form.dart';
 import '../../state/folder_outcome.dart';
 import '../../state/thumbnail_rule.dart';
 import '../commands/app_commands.dart';
@@ -596,7 +597,9 @@ class _Card extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final remote = scope.remote!;
-    final facts = LinuxFacts.of(context, scope.state, [entry]);
+    final facts = LinuxFacts.of(context, scope.state, [
+      entry,
+    ], device: scope.ref.read(deviceFormProvider));
     final commands = scope.files.length != 1
         ? const <AppCommand>[]
         : [

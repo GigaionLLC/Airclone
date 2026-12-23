@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/browser_controller.dart';
+import '../../state/device_form.dart';
 import '../../state/explorer_view.dart'
     show ExplorerFileAsk, explorerFileAskProvider;
 import '../../state/remote_about.dart';
@@ -298,7 +299,7 @@ class _LinuxPlacesPageState extends ConsumerState<LinuxPlacesPage> {
     final groups = [
       ('Mounted', mounted),
       ('Remotes', others),
-      ('This computer', disks),
+      (ref.watch(deviceFormProvider).thisOneTitle, disks),
     ];
     final heading = s.size.listTop;
     // Inside of the page, where the text is as it is drawn.

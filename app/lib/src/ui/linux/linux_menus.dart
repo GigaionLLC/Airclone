@@ -166,18 +166,19 @@ final linuxFolderSize = AppCommand(
   run: showLinuxFolderSize,
 );
 
+bool _byTouch(CommandScope s) =>
+    LinuxFit.of(
+      MediaQuery.sizeOf(s.context),
+      s.ref.read(deviceFormProvider),
+    ).input ==
+    LinuxInput.touch;
+
 /// Taps select from now on. Where a mouse is used every click does.
 final linuxSelectItems = AppCommand(
   id: 'linuxSelectItems',
   label: (_) => 'Select items',
   applies: (s) =>
-      s.remote != null &&
-      !s.state.search.inSubfolders &&
-      LinuxFit.of(
-            MediaQuery.sizeOf(s.context),
-            s.ref.read(deviceFormProvider),
-          ).input ==
-          LinuxInput.touch,
+      s.remote != null && !s.state.search.inSubfolders && _byTouch(s),
   blocked: (s) =>
       s.state.visibleEntries.isEmpty ? 'There is nothing here to select' : null,
   run: (s) => s.ref.read(linuxSelectModeProvider(s.pane).notifier).begin(),
@@ -332,7 +333,7 @@ List<KitMenuEntry> linuxMenuRows(
 ) => [
   for (final (n, group) in menuGroups(s, groups).indexed) ...[
     if (n > 0) const KitMenuSeparator(),
-    for (final c in group) _row(s, c),
+    for (final c in group) _row(s, _byTouch(s) ? LinuxTouchCommands.of(c) : c),
   ],
 ];
 

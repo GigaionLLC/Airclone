@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../rclone/models/remote.dart';
+import '../../state/device_form.dart';
 import '../../state/engine_controller.dart';
 import '../commands/app_commands.dart';
 import '../commands/entry_target.dart';
@@ -133,12 +134,14 @@ class _LinuxPropertiesState extends ConsumerState<LinuxProperties> {
       return LinuxFacts.ofPlace(
         top!,
         ref.watch(placeStorageProvider(top.remote)),
+        ref.watch(deviceFormProvider),
       );
     }
     return LinuxFacts.of(
       context,
       widget.scope.state,
       widget.picked,
+      device: ref.watch(deviceFormProvider),
       place: top,
       about: top == null ? null : ref.watch(placeStorageProvider(top.remote)),
     );

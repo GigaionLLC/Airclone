@@ -370,6 +370,25 @@ void main() {
     expect(shell.container.read(windowTabsProvider).current, 0);
   }, variant: shellPlatform);
 
+  testWidgets('Back leaves a search that was opened with a finger', (t) async {
+    final shell = await _phone(t);
+    await shell.pane(0).navigateTo('Beach');
+    await t.pumpAndSettle();
+    await t.tap(find.bySemanticsLabel(RegExp('^Search this folder')).first);
+    await t.pumpAndSettle();
+    t.testTextInput.enterText('sand');
+    await t.pumpAndSettle();
+    expect(shell.state(0).filter, 'sand');
+    await _back(t);
+    expect((shell.state(0).filter, shell.state(0).path), ('', 'Beach'));
+    await _back(t);
+    expect(shell.state(0).search.open, isFalse);
+    expect(t.testTextInput.isVisible, isFalse);
+    expect(shell.state(0).path, 'Beach');
+    await _back(t);
+    expect(shell.state(0).path, '');
+  }, variant: shellPlatform);
+
   testWidgets('turning, and a keyboard on the screen, keep everything', (
     t,
   ) async {

@@ -121,7 +121,7 @@ class LinuxTvStyle extends KitTvStyle {
   @override
   List<(KitTvGroup, String)> get homeGroups => const [
     (KitTvGroup.remotes, 'Remotes'),
-    (KitTvGroup.disks, 'This computer'),
+    (KitTvGroup.disks, 'This TV'),
     (KitTvGroup.favorites, 'Bookmarks'),
   ];
 
