@@ -135,11 +135,7 @@ Future<DeleteDone?> deleteAsking(
       !report.stopped &&
       await ask(report.refused, why: report.whyRefused)) {
     report = report.followedBy(
-      await service.deleteAll(
-        remote,
-        report.refused,
-        explain: explain,
-      ),
+      await service.deleteAll(remote, report.refused, explain: explain),
     );
   }
   final problem = explain(report);

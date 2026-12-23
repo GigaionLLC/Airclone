@@ -394,7 +394,7 @@ _Object _itemOf(String path, Pointer<_Guid> shellItem) {
     malloc.free(drive);
     if (got < 0) throw _refused;
     at = out.value;
-    for (final (i, part) in parts.indexed.skip(1)) {
+    for (final part in parts.skip(1)) {
       final name = part.toNativeUtf16();
       final got = _itemFromName(at!, name, nullptr, shellItem, out);
       malloc.free(name);
@@ -402,11 +402,8 @@ _Object _itemOf(String path, Pointer<_Guid> shellItem) {
       at = null;
       if (got < 0) throw _refused;
       at = out.value;
-      final its = _nameOf(at);
-      final same = i == parts.length - 1
-          ? its == part
-          : its?.toLowerCase() == part.toLowerCase();
-      if (!same) throw _refused;
+      // Exactly: a folder can hold names that differ only in case.
+      if (_nameOf(at) != part) throw _refused;
     }
     final item = at!;
     at = null;

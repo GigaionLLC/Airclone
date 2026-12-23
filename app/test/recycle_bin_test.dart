@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:airclone/src/native/recycle_bin_paths.dart';
 import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/app_layout.dart';
+import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/recycle_bin.dart';
 import 'package:airclone/src/ui/commands/app_commands.dart';
 import 'package:airclone/src/ui/mac/mac_menus.dart';
@@ -169,9 +170,8 @@ void main() {
       expect(_question, findsNothing);
       expect(bin.held, ['/d/|beta.txt']);
       expect(shell.client.writes, isEmpty);
-      expect(find.textContaining("Couldn't delete alpha.txt"), findsOneWidget);
       expect(
-        find.textContaining('Another program is using it.'),
+        find.textContaining("Trash. Couldn't delete alpha.txt"),
         findsOneWidget,
       );
     });
@@ -185,6 +185,28 @@ void main() {
         expect([...bin.held, ...shell.client.writes], isEmpty);
         expect(find.textContaining('Needed.'), findsOneWidget);
       }
+    });
+
+    testWidgets('in the tree: Shift+Delete asks, and a key that is held takes '
+        'one', (t) async {
+      final bin = FakeBin();
+      final shell = await _pump(t, bin, layout: AppLayout.airclone, pick: []);
+      shell.pane(0).setViewMode(ViewMode.tree);
+      await t.pumpAndSettle();
+      await t.tap(find.text('alpha.txt'));
+      await t.pumpAndSettle();
+      await shell.press(_del, shift: true);
+      expect(_says('permanently'), findsWidgets);
+      await _answer(t, 'Cancel');
+      expect([...bin.held, ...shell.client.writes], isEmpty);
+      await t.sendKeyDownEvent(_del);
+      await t.pumpAndSettle();
+      await t.tap(find.text('beta.txt'));
+      await t.pumpAndSettle();
+      await t.sendKeyRepeatEvent(_del);
+      await t.sendKeyUpEvent(_del);
+      await t.pumpAndSettle();
+      expect(bin.held, ['/d/|alpha.txt']);
     });
 
     testWidgets('a second press while it is on its way does nothing', (
@@ -305,6 +327,11 @@ void main() {
       expect(() => win('C:/', '*.txt', ['a.txt', 'b.txt']), fails);
       expect(() => win('C:/', 'a.', ['a.', 'a\uFF0E']), fails);
       expect(() => win('C:/', 'a?/b', ['x']), fails);
+      // A byte that is no text. "aFE" is another file.
+      expect(
+        () => nix('/d', 'a\u201BFE', ['aFE', 'a\uFFFD']),
+        throwsA(isA<BinRefused>()),
+      );
     });
 
     test('of what the system needs is known', () {

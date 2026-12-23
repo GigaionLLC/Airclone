@@ -191,6 +191,7 @@ class CommandScope {
   late final String? binName = () {
     final r = remote;
     if (r == null || !usesBin(r) || groups.isEmpty) return null;
+    if (groups.length > _mostBinFolders) return null;
     final names = {
       for (final g in groups)
         ref.read(binNameProvider((fs: r.fs, folder: g.parentPath))).valueOrNull,
@@ -209,6 +210,10 @@ class CommandScope {
   int get tabId => tabs.tabs[tabIndex].id;
 }
 
+/// A selection in search results can be spread over thousands of folders, and
+/// each of them is a question to the system. A menu says "Delete" then.
+const _mostBinFolders = 8;
+
 /// Rebuild the calling widget when anything the commands look at changes.
 void watchCommands(WidgetRef ref) {
   for (final pane in const [0, 1]) {
@@ -216,9 +221,11 @@ void watchCommands(WidgetRef ref) {
     final remote = state.remote;
     if (remote != null) ref.watch(remoteFeaturesProvider(remote.fs));
     if (remote != null && usesBin(remote)) {
+      final groups = selectionGroups(state);
       for (final folder in {
         state.openFolder,
-        for (final g in selectionGroups(state)) g.parentPath,
+        if (groups.length <= _mostBinFolders)
+          for (final g in groups) g.parentPath,
       }) {
         ref.watch(binNameProvider((fs: remote.fs, folder: folder)));
       }

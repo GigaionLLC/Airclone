@@ -28,6 +28,12 @@ String exactPath(
   var at = binRoot(fs, windows: windows);
   if (at == null) throw unclear;
   for (final part in parts) {
+    // Bytes that are no text, as the engine writes them: "a" and the byte FE are
+    // "a\u201BFE". No name in here stands for that file, and another file can be
+    // called "aFE".
+    if (_noText.hasMatch(part)) {
+      throw const BinRefused('Its name has signs in it that are no text.');
+    }
     var name = part;
     if (_mayDiffer(part, windows: windows)) {
       final fold = _fold(part);
@@ -85,6 +91,8 @@ final _windowsOdd = RegExp(
 final _otherOdd = RegExp(
   '[\x00-\x1f\x7f\u201B\u2400-\u2421\uFF01-\uFF5E\uFFFD]',
 );
+
+final _noText = RegExp('\u201B[0-9A-F]{2}');
 
 /// Whether the engine may show [name] otherwise than it is on the disk.
 bool _mayDiffer(String name, {required bool windows}) =>

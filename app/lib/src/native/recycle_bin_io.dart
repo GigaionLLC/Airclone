@@ -27,9 +27,12 @@ class HostBin implements RecycleBin {
   Future<String?> nameFor(String fs, String folder) async {
     final at = await Isolate.run(() => _folderPath(fs, folder));
     if (at == null) return null;
-    final why = Platform.isMacOS
-        ? await _macWhyNot(at)
-        : await Isolate.run(() => _whyNotIn(at));
+    // The Mac is asked about an item, and looks at the folder that it is in.
+    final why = !Platform.isMacOS
+        ? await Isolate.run(() => _whyNotIn(at))
+        : isInBin(at, windows: false)
+        ? _inBin
+        : await _macWhyNot('${at == '/' ? '' : at}/any');
     return why == null ? _name : null;
   }
 
