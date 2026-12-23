@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
+import '../../state/hidden_files.dart';
 import '../layout_kit/address.dart';
 import '../layout_kit/known_folders.dart';
 import '../layout_kit/places.dart';
@@ -243,6 +244,8 @@ class _ChevronState extends ConsumerState<_Chevron> {
           : () async => folders(await cache.list(at, path)),
       empty: at == null
           ? 'There are no places yet.'
+          : ref.read(hiddenModeProvider) == HiddenMode.leaveOut
+          ? 'There are no folders to show in here.'
           : 'There are no folders in here.',
     );
     if (!mounted) return;

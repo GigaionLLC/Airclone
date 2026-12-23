@@ -652,7 +652,8 @@ What works differently from the Airclone layout:
 - **Right-click on a column title** fits that column or all of them to what is in them, and shows or hides
   `Date modified`, `Type` and `Size`. This and the widths are remembered, the same for every folder.
 - **View → Show** has `Compact view` and `Item check boxes` for a mouse, and `File name extensions` and
-  `Hidden items`. **Sort → Group by** puts the rows of `Details` and `Content` in groups.
+  `Hidden items`. Without those, hidden files and folders are in no list, navigation pane or address
+  menu, and the status bar counts them. **Sort → Group by** puts the rows of `Details` and `Content` in groups.
 - Dates are written the way your system does: as the region settings of Windows say, elsewhere as is
   usual in your language.
 - Typing a name on This PC goes to that place. Files can be dropped on a folder in the address, too.
