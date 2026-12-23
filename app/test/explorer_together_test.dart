@@ -269,6 +269,33 @@ void main() {
     }, variant: shellPlatform);
   });
 
+  testWidgets('a name column fits what it shows, with room for the boxes', (
+    t,
+  ) async {
+    final client = _client();
+    client.folders = {
+      '': [_entry('A name that is fairly long.something')],
+    };
+    final s = await _pump(t, client: client);
+    await s.show(ExplorerView.details);
+    final edge = find.byKey(const ValueKey('explorer column edge name'));
+    Future<double> fitted(LayoutOptions options) async {
+      await s.options((_) => options);
+      await t.tap(edge);
+      await t.pump(const Duration(milliseconds: 50));
+      await t.tap(edge);
+      await t.pump(const Duration(milliseconds: 500));
+      await s.settle();
+      return t.getCenter(edge).dx;
+    }
+
+    final normal = await fitted(const LayoutOptions());
+    final boxes = await fitted(const LayoutOptions(checkBoxes: true));
+    final ends = await fitted(const LayoutOptions(extensions: false));
+    expect(boxes, closeTo(normal + ExplorerFileItem.boxRoom, 1));
+    expect(ends, lessThan(normal - 20));
+  }, variant: shellPlatform);
+
   group('opening a file on this computer', () {
     testWidgets('is the same from the menu and by double-click', (t) async {
       final os = _Os();

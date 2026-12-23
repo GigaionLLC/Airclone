@@ -615,6 +615,7 @@ extension _Drawing on _ExplorerFileAreaState {
       indentOf: entries == null
           ? (_) => before
           : (i) => before + explorerTreeIndent(entries[i], name),
+      nameOf: _nameOf,
       allChecked: picked == 0
           ? false
           : _folded.isEmpty && picked == (entries ?? _files).length

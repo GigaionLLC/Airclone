@@ -76,6 +76,7 @@ class ExplorerDetailsHeader extends StatefulWidget {
     required this.onSort,
     required this.onResized,
     this.indentOf,
+    this.nameOf,
     this.allChecked = false,
     this.onCheckAll,
   });
@@ -84,6 +85,9 @@ class ExplorerDetailsHeader extends StatefulWidget {
 
   /// What comes before the icon of file [i] in Name: in a tree, its level.
   final double Function(int i)? indentOf;
+
+  /// What the rows show of a name; all of it when null.
+  final String Function(RcloneFile file)? nameOf;
   final ExplorerColumns columns;
 
   /// Of the pane, not of the columns.
@@ -128,13 +132,10 @@ class _ExplorerDetailsHeaderState extends State<ExplorerDetailsHeader> {
     var widest = explorerTextWidth(context, c.title);
     // Enough rows to be right in practice, few enough to stay instant.
     for (final (i, f) in widget.files.take(2000).indexed) {
-      final before = c == ExplorerColumn.name
-          ? widget.indentOf?.call(i) ?? 0.0
-          : 0.0;
-      widest = math.max(
-        widest,
-        before + explorerTextWidth(context, c.textOf(context, f)),
-      );
+      final (before, text) = c == ExplorerColumn.name
+          ? (widget.indentOf?.call(i) ?? 0.0, widget.nameOf?.call(f) ?? f.name)
+          : (0.0, c.textOf(context, f));
+      widest = math.max(widest, before + explorerTextWidth(context, text));
     }
     final extra = c == ExplorerColumn.name ? _icon + _iconGap : 0;
     return (widest + extra + 2 * _pad + 6).ceilToDouble();
