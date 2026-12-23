@@ -350,7 +350,11 @@ class _SettingsTab extends ConsumerWidget {
     _check(
       c,
       'Skip newer files',
-      'Don\'t overwrite files newer on the destination (--update).',
+      options.mode == TransferMode.move
+          ? 'With Move, a file that is already in the destination is not '
+                'replaced and stays in the source, whichever is newer '
+                '(--ignore-existing).'
+          : 'Don\'t overwrite files newer on the destination (--update).',
       options.skipNewer,
       (v) => onChanged(options.copyWith(skipNewer: v)),
     ),
@@ -385,7 +389,15 @@ class _SettingsTab extends ConsumerWidget {
     const SizedBox(height: Space.x4),
     _label(c, 'Compare by'),
     const SizedBox(height: Space.x2),
-    _compareDropdown(c),
+    if (options.mode == TransferMode.move)
+      Text(
+        'A move sends every file and does not compare, because one that only '
+        'looks the same would be deleted from the source. A file it replaces '
+        'on the same remote is kept until the new one is there.',
+        style: TextStyle(color: c.textFaint, fontSize: 11),
+      )
+    else
+      _compareDropdown(c),
     const SizedBox(height: Space.x4),
     _label(c, 'Performance'),
     const SizedBox(height: Space.x2),

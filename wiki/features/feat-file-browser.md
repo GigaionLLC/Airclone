@@ -187,9 +187,68 @@ per group (a drag out of a single Explorer window — the normal case — is sti
 **What this does not cover**, so nobody assumes more than is there: the prompt guards transfers of
 *named items into a folder*. A whole-folder Copy/Move/**Sync** from the options dialog is a different
 shape of operation and is governed by its own confirm and by the §5.2 preview — a sync has no list of
-incoming names to intersect, which is exactly why it needs a change-set instead. Archive extraction
-sidesteps the question differently: *Extract here* creates a new subfolder named after the archive, so
-members can never land on top of what is already in the folder.
+incoming names to intersect, which is exactly why it needs a change-set instead.
+
+**A move that replaces, inside one remote.** rclone deletes the old file there before it asks the remote
+for the move, so a move that then failed left neither. With Replace such a move now sets the old one aside
+first ([`set_aside.dart`](../../app/lib/src/state/set_aside.dart)): `Suffix` for a file, `BackupDir` for a
+folder. It is deleted when the new one is there, and put back after a failure or a Stop. That is one rename
+and one delete per replaced file, only where the backend has `Move`. An alias counts as the remote it leads
+to. If the app or the engine is killed in between, the old file is still there under a name with
+`airclone-old-` in it; a retry that cannot put it back stops there, so that it does not go over it.
+
+**What looks alike is sent all the same.** rclone takes two files of one size and time for the same file, and
+of one size alone where a backend has no times (plain WebDAV). It then copies nothing, but a move still
+deletes the source, which was the only copy of the new contents. So Replace sends `IgnoreTimes` with every
+move, with a copy of one file, and with a copy of a folder where one side has no times.
+
+**A Move with options**, ad hoc, saved, scheduled or headless, has the same protection
+(`transferAdvancedRaw`). `IgnoreTimes` goes with every one of them, whatever *Compare by* says. The kept files
+go into `airclone-old-…` *inside* the destination, because that can be a whole remote; a filter rule in front
+of the user's own (`filterLeavingOut`) makes rclone accept that. *Skip newer files* would let rclone delete
+the older source without sending it, so a move with it runs with `IgnoreExisting`: what both sides have stays
+on both, and the job says how many. *Skip existing* and *Immutable* replace nothing. *Keep replaced files*
+keeps the old ones under `.replaced`, also after a failure. The scheduler waits until the job has put things
+right (`Job.settles`) before it records a run.
+
+**One thing under two names.** A disk and a WebDAV server on it, or a remote and the drive it is mounted as,
+are two remotes to rclone: it would send the file over itself and then delete it as the source.
+[`same_place.dart`](../../app/lib/src/state/same_place.dart) finds out before every transfer, tasks
+of all kinds included. A copy or sync needs it as much as a move: while the server shows an old listing, rclone
+takes the file for missing there and empties the one it is reading. Two folders of a copy or sync task that were
+found to be two are not asked about again for 30 days (`places_apart`, hashes only). When the names or contents suggest it, it makes an empty folder `airclone-check-…` (a tiny
+file on object storage) in one folder and looks for it in the other, then the other way round, because
+`rclone serve` and mounts show an old listing for minutes. It does not notice a chunker or union over the
+other side, nor a server whose top folder is involved while its listing is still an old one.
+
+**The engine goes away** in the middle of a move that replaces: the job names the folder or file with the old
+ones, and Retry puts them back first. After the app itself was ended nothing puts them back.
+
+**Two transfers to one name.** The second waits until the first is over, also when they reach the place under
+two remote names. Without Replace it then leaves the first one alone and ends as Failed. This is inside one
+app only; a headless run beside it is another process.
+
+**A folder with `A.txt` and `a.txt`** copied to where these are one name: rclone takes one and calls it a
+success. The job ends as Failed and names them. This lists the source once more, only for such a pair of
+remotes and up to 50,000 entries.
+
+**Not protected:** an upload to another remote that fails on a full WebDAV server. rclone deletes what is left
+of it, and the old file with it. Every kind of transfer says then what is gone (of a folder, among the last
+100 files) and that the new one is still in the source. rclone also looks for a file with the name
+only when a transfer starts, so what another program writes there during a long copy is replaced.
+
+**Archives.** *Extract here* (into a subfolder named after the archive), *Extract to…* and *Compress…* ask
+the same question (`askWhereToWrite`). The archive commands ignore `--ignore-existing` and `--immutable`,
+so `ArchiveService.runJob` looks once more right before it starts them; what appears after that is not
+protected. rclone 1.75.1 and later (older ones are refused) stops at a member with `..` in its path and
+puts absolute paths inside the chosen folder. Over an existing folder an archive is extracted into a new
+folder `airclone-extract-…` inside it and moved into place when it is complete, so a Stop or a full disk
+changes nothing there. A remote that can neither move nor copy by itself is written to directly, and the job
+names the file that may be cut off. Members that get one name overwrite each other; the job then
+ends as Failed and names them.
+
+**Deletes** of several things, or of a folder, are one job with a count and a Stop
+([`delete_service.dart`](../../app/lib/src/state/delete_service.dart)). It ends with what is gone and what is not.
 
 The confirmation catalogue that this belongs to lives in
 [Validation Standards](../core/11-validation-standards.md) — the rule there is that anything which

@@ -335,13 +335,14 @@ void main() {
         );
         await app.settle();
         expect(_asks(2, 2), findsOneWidget);
+        // And two for the file on its way: whether the folders are one.
+        expect(app.client.sent('operations/list'), hasLength(1 + 2));
         await app.answer('Keep both');
         expect(app.client.transfers, [
           'work:one/a.txt > box:a.txt',
           'work:two/a.txt > box:a (2).txt',
           'work:two/b.txt > box:b (2).txt',
         ]);
-        expect(app.client.sent('operations/list'), hasLength(1));
       },
     );
 
@@ -353,9 +354,10 @@ void main() {
       );
       await app.settle();
       expect(_asks(1, 1), findsOneWidget);
+      // And one for the file on its way: there is nothing in the folder yet.
+      expect(app.client.sent('operations/list'), hasLength(1 + 1));
       await app.choose('Skip these');
       expect(app.client.transfers, ['/x/a.txt > box:a.txt']);
-      expect(app.client.sent('operations/list'), hasLength(1));
     });
 
     _test(
@@ -889,6 +891,8 @@ void main() {
 
   group('what comes after the question', () {
     const only = {'IgnoreExisting': true};
+    // Replaced even when the two look alike.
+    const over = {'IgnoreTimes': true};
 
     _test(
       'only a name that was asked about may be replaced, on a retry too',
@@ -901,13 +905,13 @@ void main() {
         List<Object?> configs() => [
           for (final p in app.client.sent('operations/copyfile')) p['_config'],
         ];
-        expect(configs(), [null, only]);
+        expect(configs(), unorderedEquals([over, only]));
         for (final j in [...app.ref.read(jobsControllerProvider)]) {
           app.jobs.markDone(j.id, JobStatus.failed, error: 'offline');
           await app.service.retry(j.id);
         }
         await app.settle();
-        expect(configs(), [null, only, null, only]);
+        expect(configs(), unorderedEquals([over, only, over, only]));
       },
     );
 
@@ -921,16 +925,22 @@ void main() {
         await app.send(['a.txt', 'b.txt']);
         expect(_asks(1, 2), findsOneWidget);
         await app.choose('Replace');
-        expect(app.client.sent('operations/copyfile').first['_config'], only);
+        expect(
+          app.client
+              .sent('operations/copyfile')
+              .singleWhere((p) => p['dstRemote'] == 'a.txt')['_config'],
+          only,
+        );
+        // Another one of this name waits for it.
+        for (final j in [...app.ref.read(jobsControllerProvider)]) {
+          app.jobs.markDone(j.id, JobStatus.success);
+        }
         app.client
           ..ignoresCase['box:'] = true
           ..calls.clear();
         await app.send(['a.txt'], fromPath: 'other');
         await app.choose('Replace');
-        expect(
-          app.client.sent('operations/copyfile').single['_config'],
-          isNull,
-        );
+        expect(app.client.sent('operations/copyfile').single['_config'], over);
       },
     );
 

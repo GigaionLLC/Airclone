@@ -251,6 +251,8 @@ void main() {
         'dstFs': 'gd:new/',
         'createEmptySrcDirs': true,
         'deleteEmptySrcDirs': true,
+        // Leaves alone what has come there since it was looked at.
+        '_config': {'IgnoreExisting': true},
         '_async': true,
       });
     });
