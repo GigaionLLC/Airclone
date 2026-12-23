@@ -25,7 +25,7 @@ extension _Dragging on _LinuxFileAreaState {
   /// A drag of [files], or of files from another app when null, is at [at] in the
   /// pane, which is more than its files: titles and notices are over them.
   void _dragOver(PaneDragData? files, Offset at) {
-    final before = identical(_dragged, files) ? _lastDrop : null;
+    if (!identical(_dragged, files)) _said.forget();
     _dragged = files;
     _dragSeen = true;
     if (_areaBox case final area?) _edge.at(_inFiles(at), area.size);
@@ -33,8 +33,7 @@ extension _Dragging on _LinuxFileAreaState {
       _openedAt = null;
     }
     final target = _targetAt(files, at);
-    _keyLetGo(before, target);
-    _lastDrop = target;
+    _said.say(target);
     _holdOver(target);
     if (target != _drop || at != _dropAt) {
       _redraw(() {
@@ -46,6 +45,7 @@ extension _Dragging on _LinuxFileAreaState {
 
   void _dragLeft() {
     _edge.stop();
+    _said.left();
     _stopHolding();
     _openedAt = null;
     if (_drop == null && _dropAt == null) return;
@@ -105,7 +105,7 @@ extension _Dragging on _LinuxFileAreaState {
   void _diskKnown() {
     if ((_drop, _dragged) case (final drop?, final files?)) {
       final now = _targetIn(files, drop.remote, drop.path, drop.item);
-      _lastDrop = now;
+      _said.say(now);
       if (now != drop) _redraw(() => _drop = now);
     }
   }
@@ -114,20 +114,6 @@ extension _Dragging on _LinuxFileAreaState {
   bool _heldKeyChanged(KeyEvent _) {
     if (_dropAt case final at?) _dragOver(_dragged, at);
     return false;
-  }
-
-  /// A hand leaves the key and the button at the same moment, and the system
-  /// tells of the button last. What the label said until then still counts.
-  void _keyLetGo(KitDropTarget? was, KitDropTarget? now) {
-    if (was == now) return;
-    _beforeKey?.cancel();
-    _saidWithKey = null;
-    if (was == null || was.moves == now?.moves) return;
-    if (was.remote != now?.remote || was.path != now?.path) return;
-    final keys = dragModifiers();
-    if (keys.ctrl || keys.shift) return;
-    _saidWithKey = was;
-    _beforeKey = Timer(LinuxFileArea.handSpread, () => _saidWithKey = null);
   }
 
   // ---- Holding opens a folder ----
@@ -185,8 +171,8 @@ extension _Dragging on _LinuxFileAreaState {
 
   /// Files of this app were let go over the pane.
   Future<void> _dropped(PaneDragData files) async {
-    final target = _saidWithKey ?? _lastDrop;
-    _lastDrop = _saidWithKey = _dragged = null;
+    final target = _said.take();
+    _dragged = null;
     _heldFrom = null;
     _dragSeen = false;
     _dragLeft();

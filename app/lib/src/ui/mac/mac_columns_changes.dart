@@ -193,13 +193,14 @@ extension _Changing on _MacColumnsState {
 
   void _dragOver(KitDropTarget? target, Offset? at) {
     if (at == null) {
+      _lastDrop.left();
       _edge.stop();
       _spring?.cancel();
       _springOn = null;
       // The pointer leaves before a drop is told.
       _springBack ??= Timer(const Duration(milliseconds: 400), _closeSprung);
     } else {
-      _lastDrop = target;
+      _lastDrop.say(target);
       _springBack?.cancel();
       _springBack = null;
       final area = _area.currentContext?.findRenderObject() as RenderBox?;
@@ -262,7 +263,7 @@ extension _Changing on _MacColumnsState {
   /// Files of this app were let go over the columns. They go where the label
   /// said.
   Future<void> _dropped(PaneDragData files) async {
-    final target = _lastDrop;
+    final target = _lastDrop.take();
     if (target == null || target.remote != _state.remote) return;
     // What it was dropped into stays open.
     _beforeSpring = null;
@@ -285,7 +286,7 @@ extension _Changing on _MacColumnsState {
 
   /// Where files from another app go. Asked once for a drop, so all of them go to
   /// one folder.
-  (Remote, String) get _uploadTo => switch (_lastDrop) {
+  (Remote, String) get _uploadTo => switch (_lastDrop.target) {
     final t? => (t.remote, t.path),
     null => (_state.remote!, _state.openFolder),
   };

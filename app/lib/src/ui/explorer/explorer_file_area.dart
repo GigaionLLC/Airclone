@@ -243,8 +243,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
 
   KitDropTarget? _drop;
 
-  /// The last one before the pointer left, which is what a drop goes by.
-  KitDropTarget? _lastDrop;
+  final _lastDrop = KitLastDrop();
 
   /// What was open then. An earlier drag says nothing about another folder.
   _Place? _lastDropIn;
@@ -368,6 +367,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
   @override
   void dispose() {
     _quietTimer?.cancel();
+    _lastDrop.forget();
     _edge.stop();
     _node.dispose();
     _scroll.dispose();

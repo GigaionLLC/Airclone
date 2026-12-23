@@ -142,8 +142,11 @@ extension _Changing on _ExplorerFileAreaState {
     final inFiles = at == null ? null : _inFiles(at);
     final files = _body.currentContext?.size;
     inFiles == null || files == null ? _edge.stop() : _edge.at(inFiles, files);
-    if (at != null) {
-      _lastDrop = target;
+    if (at == null) {
+      _lastDrop.left();
+    } else {
+      if (_lastDropIn != _place) _lastDrop.forget();
+      _lastDrop.say(target);
       _lastDropIn = _place;
     }
     if (target != _drop || at != _dropAt) {
@@ -163,7 +166,7 @@ extension _Changing on _ExplorerFileAreaState {
     return files.size.contains(to) ? to : null;
   }
 
-  KitDropTarget? get _said => _lastDropIn == _place ? _lastDrop : null;
+  KitDropTarget? get _said => _lastDropIn == _place ? _lastDrop.target : null;
 
   /// Files of this app were let go over the pane.
   Future<void> _dropped(PaneDragData files) async {
@@ -184,7 +187,7 @@ extension _Changing on _ExplorerFileAreaState {
     }
     // What the label said is what happens.
     final target = _said;
-    _lastDrop = null;
+    _lastDrop.forget();
     if (target == null || target.remote != to) return;
     _activate();
     _node.requestFocus();
