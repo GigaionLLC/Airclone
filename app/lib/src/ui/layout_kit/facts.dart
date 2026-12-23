@@ -205,8 +205,10 @@ KitDetails folderDetails(
       : s.openError != null
       ? 'Not loaded'
       : null;
-  final folders = s.openEntries.where((e) => e.isDir).length;
-  final all = s.openEntries.length;
+  final shown = s.shownIn(at, s.openEntries);
+  final hidden = s.leftOutIn(at);
+  final folders = shown.where((e) => e.isDir).length;
+  final all = shown.length;
   return KitDetails(
     title: top ? remote.name : at.split('/').last,
     place: top ? place : null,
@@ -222,7 +224,10 @@ KitDetails folderDetails(
       ),
       KitFact(
         'Items',
-        waiting ?? groupDigits(all),
+        waiting ??
+            (hidden == 0
+                ? groupDigits(all)
+                : '${groupDigits(all)} (${groupDigits(hidden)} hidden)'),
         note: s.hiddenUndecryptable > 0 && at == s.path
             ? 'Not counting ${countOf(s.hiddenUndecryptable, 'name')} '
                   'that could not be decrypted'
