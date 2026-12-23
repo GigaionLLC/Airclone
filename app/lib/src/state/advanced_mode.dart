@@ -1,13 +1,22 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Easy mode (default) keeps the UI simple; advanced mode reveals power-user
-/// features — the advanced Copy/Move/Sync dialog and saved transfer tasks.
+/// Whether Advanced mode can be switched off, as it could up to v1.1.
+///
+/// Deprecated and never true: people did not find what it hid. The switch in
+/// Settings and the simple mode behind it are still here in case it has to come
+/// back; tests override this to keep them working.
+final advancedModeSwitchProvider = Provider<bool>((_) => false);
+
+/// Whether the power-user features are shown: always, unless
+/// [advancedModeSwitchProvider] says there is a choice. What was stored before
+/// is then neither read nor changed.
 class AdvancedMode extends Notifier<bool> {
   static const _key = 'advanced_mode';
 
   @override
   bool build() {
+    if (!ref.watch(advancedModeSwitchProvider)) return true;
     _load();
     return false;
   }
@@ -22,6 +31,7 @@ class AdvancedMode extends Notifier<bool> {
   }
 
   Future<void> set(bool v) async {
+    if (!ref.read(advancedModeSwitchProvider)) return;
     state = v;
     try {
       final p = await SharedPreferences.getInstance();

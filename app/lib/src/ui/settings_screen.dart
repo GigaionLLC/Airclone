@@ -126,8 +126,10 @@ class SettingsContent extends ConsumerWidget {
         _Header(showClose: !embedded),
         const SizedBox(height: Space.x4),
         // Advanced mode pinned at the top so it's easy to find/toggle.
-        _ModeSection(),
-        const SizedBox(height: Space.x5),
+        if (ref.watch(advancedModeSwitchProvider)) ...[
+          _ModeSection(),
+          const SizedBox(height: Space.x5),
+        ],
         const _GroupHeader('Appearance'),
         const LayoutSettingsSection(),
         const SizedBox(height: Space.x4),
