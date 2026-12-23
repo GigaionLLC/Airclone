@@ -630,13 +630,13 @@ class BrowserController extends Notifier<BrowserState> {
     final search = s.search;
     if (!search.inSubfolders ||
         cache == null ||
-        ses.searchCacheKey != _scanKey(s.remote!, s.path)) {
+        ses.searchCacheKey != _scanKey(s.remote!, s.openFolder)) {
       return search;
     }
     final all = matchHits(cache, s.filter);
     final hits = [
       for (final h in all)
-        if (!s.hidden.leavesOutHit(s.remote, s.path, h)) h,
+        if (!s.hidden.leavesOutHit(s.remote, s.openFolder, h)) h,
     ];
     final selected = search.selectedPath;
     return search.copyWith(
