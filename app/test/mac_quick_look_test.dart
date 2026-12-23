@@ -36,7 +36,9 @@ bool _names(String name) => find
     .isNotEmpty;
 
 Iterable<String> _open(WidgetTester t) => [
-  for (final w in t.widgetList<PreviewContent>(find.byType(PreviewContent)))
+  for (final w in t.widgetList<PreviewContent>(
+    find.descendant(of: _panel, matching: find.byType(PreviewContent)),
+  ))
     w.file.name,
 ];
 
@@ -129,11 +131,8 @@ void main() {
     await t.pumpAndSettle();
     expect(_panel, findsOneWidget);
     final list = shell.state(0).viewMode;
-    final button = find.descendant(
-      of: find.byWidgetPredicate(
-        (w) => w is MacToolbarButton && w.label == 'Icons',
-      ),
-      matching: find.byType(InkWell),
+    final button = find.byWidgetPredicate(
+      (w) => w is MacToolbarButton && w.label == 'Icons',
     );
     Focus.of(
       t.element(

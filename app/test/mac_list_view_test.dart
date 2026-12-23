@@ -45,8 +45,8 @@ void main() {
     expect(namesOf(t).sublist(1, 5), ['Photos', '2025', 'one.jpg', 'two.jpg']);
     // Each level is further in.
     final step =
-        t.getTopLeft(find.text('one.jpg')).dx -
-        t.getTopLeft(find.text('Photos').last).dx;
+        t.getTopLeft(rowText('one.jpg')).dx -
+        t.getTopLeft(rowText('Photos')).dx;
     expect(step, MacSizes.listIndent);
     // Left from a file goes to its folder, and there folds that in.
     await clickFile(t, 'two.jpg');
@@ -129,7 +129,7 @@ void main() {
     expect(_picked(shell), {'alpha.pdf'});
     expect(_row(t, 'beta.txt').item.ringed, isTrue);
     expect(_row(t, 'alpha.pdf').item.ringed, isFalse);
-    await t.tap(find.text('Copy').last, kind: PointerDeviceKind.mouse);
+    await t.tap(find.text('Copy "beta.txt"'), kind: PointerDeviceKind.mouse);
     await t.pumpAndSettle();
     final clip = shell.container.read(clipboardControllerProvider);
     expect([for (final f in clip.files) f.name], ['beta.txt']);
@@ -138,7 +138,7 @@ void main() {
     await clickFile(t, 'beta.txt', ctrl: true);
     await clickFile(t, 'beta.txt', right: true);
     expect(_row(t, 'beta.txt').item.ringed, isFalse);
-    await t.tap(find.text('Copy').last, kind: PointerDeviceKind.mouse);
+    await t.tap(find.text('Copy 2 Items'), kind: PointerDeviceKind.mouse);
     await t.pumpAndSettle();
     expect(shell.container.read(clipboardControllerProvider).files.length, 2);
   }, variant: shellPlatform);
@@ -564,9 +564,10 @@ void main() {
     client.failList = {'': 'dial tcp: timeout'};
     await shell.pane(0).refresh();
     await t.pumpAndSettle();
-    expect(find.text('one.jpg'), findsOneWidget);
+    expect(rowOf('one.jpg'), findsOneWidget);
     expect(_picked(shell), {'Photos/one.jpg'});
-    expect(find.textContaining('may be out of date'), findsOneWidget);
+    // Above the files, and in the status bar.
+    expect(find.textContaining('may be out of date'), findsNWidgets(2));
   }, variant: shellPlatform);
 
   testWidgets('a refresh keeps the place, the selection and what is folded', (

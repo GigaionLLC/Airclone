@@ -140,7 +140,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Rename'), findsNothing);
     expect(find.text('Delete\u2026'), findsNothing);
-    await t.tap(find.text('Open in new tab'));
+    await t.tap(find.text('Open in New Tab'));
     await t.pumpAndSettle();
     expect(shell.state(0).path, 'a');
     expect(shell.container.read(windowTabsProvider).tabs, hasLength(2));

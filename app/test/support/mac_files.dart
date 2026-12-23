@@ -129,6 +129,10 @@ Finder rowOf(String name) => find.byWidgetPredicate(
   (w) => w is MacItemSemantics && w.item.file.name == name,
 );
 
+/// Its name in there. The path bar has the name of what is selected too.
+Finder rowText(String name) =>
+    find.descendant(of: rowOf(name), matching: find.text(name));
+
 /// A click of a mouse on the name of a file.
 Future<void> clickFile(
   WidgetTester t,
@@ -145,9 +149,7 @@ Future<void> clickFile(
     await t.sendKeyDownEvent(k);
   }
   // Its text can be wider than the letters in it.
-  final text = t.getRect(
-    find.descendant(of: rowOf(name), matching: find.text(name)),
-  );
+  final text = t.getRect(rowText(name));
   final at = text.centerLeft + const Offset(4, 0);
   final mouse = await t.createGesture(
     kind: PointerDeviceKind.mouse,

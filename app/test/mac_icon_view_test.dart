@@ -111,7 +111,9 @@ void main() {
     await clickFile(t, 'beta.txt', right: true);
     expect(shell.state(0).selected, {'alpha.pdf'});
     expect(_tile(t, 'beta.txt').item.ringed, isTrue);
-    await t.tap(find.text('Cut').last, kind: PointerDeviceKind.mouse);
+    await t.tap(find.text('More'), kind: PointerDeviceKind.mouse);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Cut'), kind: PointerDeviceKind.mouse);
     await t.pumpAndSettle();
     final clip = shell.container.read(clipboardControllerProvider);
     expect([for (final f in clip.files) f.name], ['beta.txt']);

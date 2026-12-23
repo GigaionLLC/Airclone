@@ -171,7 +171,7 @@ void main() {
     await shell.press(LogicalKeyboardKey.delete);
     expect(find.byType(Dialog), findsNothing);
     await shell.press(LogicalKeyboardKey.contextMenu);
-    expect(find.text('Close other tabs'), findsOneWidget);
+    expect(find.text('Close Other Tabs'), findsOneWidget);
     await shell.press(LogicalKeyboardKey.escape);
     await shell.press(LogicalKeyboardKey.enter);
     expect(all(shell).current, 0);

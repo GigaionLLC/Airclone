@@ -156,7 +156,7 @@ void main() {
     Focus.of(t.element(inSide('box'))).requestFocus();
     await t.pumpAndSettle();
     await shell.press(LogicalKeyboardKey.contextMenu);
-    expect(find.text('Test connection'), findsOneWidget);
+    expect(find.text('Test Connection'), findsOneWidget);
     await shell.press(LogicalKeyboardKey.escape);
     expect(focused(), 'box');
     // The keys for files are not for a place.

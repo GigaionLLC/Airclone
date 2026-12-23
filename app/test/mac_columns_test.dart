@@ -644,7 +644,8 @@ void main() {
       expect(shell.columns, ['', 'Photos', 'Photos/2026']);
       expect(shell.picked, {'Photos/2026'});
       expect(shell.row('b.txt', of: '2026'), findsOneWidget);
-      expect(find.textContaining('out of date'), findsNWidgets(3));
+      // In each of them, and in the status bar.
+      expect(find.textContaining('out of date'), findsNWidgets(4));
       expect(shell.state(0).knownNamesIn('Photos/2026'), isNull);
     });
 
