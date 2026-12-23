@@ -25,6 +25,9 @@ class ExplorerCommandButton extends StatefulWidget {
     this.on,
     this.press,
     this.menu,
+    this.focusNode,
+    this.note,
+    this.framed = false,
   });
 
   final double width;
@@ -50,6 +53,14 @@ class ExplorerCommandButton extends StatefulWidget {
 
   /// Opens a menu under the button's rectangle.
   final Future<void> Function(Rect button)? menu;
+
+  final FocusNode? focusNode;
+
+  /// Behind the [label], such as how far something is.
+  final Widget? note;
+
+  /// Has an outline, so that an icon alone looks like a button.
+  final bool framed;
 
   @override
   State<ExplorerCommandButton> createState() => _ButtonState();
@@ -103,6 +114,7 @@ class _ButtonState extends State<ExplorerCommandButton> {
     );
     Widget button = FocusableActionDetector(
       enabled: enabled,
+      focusNode: widget.focusNode,
       onShowHoverHighlight: (v) => setState(() => _hover = v),
       onShowFocusHighlight: (v) => setState(() => _focus = v),
       actions: {
@@ -137,6 +149,9 @@ class _ButtonState extends State<ExplorerCommandButton> {
               decoration: BoxDecoration(
                 color: fill,
                 borderRadius: BorderRadius.circular(Radii.sm),
+                border: widget.framed
+                    ? Border.all(color: s.c.borderStrong)
+                    : null,
               ),
               foregroundDecoration: _focus
                   ? BoxDecoration(
@@ -146,7 +161,10 @@ class _ButtonState extends State<ExplorerCommandButton> {
                   : null,
               child: Padding(
                 padding: EdgeInsets.symmetric(
-                  horizontal: widget.label == null ? 0 : 11,
+                  // An outline takes its own room.
+                  horizontal:
+                      (widget.label == null ? 0 : 11) -
+                      (widget.framed && widget.label != null ? 1 : 0),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -171,6 +189,7 @@ class _ButtonState extends State<ExplorerCommandButton> {
                           ),
                         ),
                       ),
+                      ?widget.note,
                       if (widget.menu != null) ...[
                         const SizedBox(width: Space.x1),
                         Icon(

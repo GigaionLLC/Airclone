@@ -11,6 +11,7 @@ import 'package:airclone_rc/airclone_rc.dart';
 
 import '../../state/remote_setup_recipes.dart';
 import '../theme/tokens.dart';
+import '../overflow_name.dart';
 
 /// A label, optional help, and the input under them.
 class LabeledField extends StatelessWidget {
@@ -278,6 +279,8 @@ class RemoteEntry extends StatelessWidget {
           child: DropdownButtonFormField<String>(
             initialValue: known,
             isExpanded: true,
+            // As high as the longest name needs.
+            itemHeight: null,
             decoration: InputDecoration(
               isDense: true,
               hintText: 'Remote',
@@ -289,9 +292,8 @@ class RemoteEntry extends StatelessWidget {
               for (final n in remoteNames)
                 DropdownMenuItem(
                   value: n,
-                  child: Text(
+                  child: OverflowName(
                     n,
-                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(color: c.text, fontSize: 13),
                   ),
                 ),

@@ -70,7 +70,7 @@ void main() {
     // that report had to dismiss.
     const aboutProbe =
         '2026/09/05 11:34:52 ERROR : rc: "operations/about": error: '
-        "Encrypted drive 'S3-PX1:' doesn't support about";
+        "Encrypted drive 'S3-HOME:' doesn't support about";
 
     test('an rc error from a probe we make ourselves is dropped', () {
       expect(isEngineFailureLine(aboutProbe), isFalse);

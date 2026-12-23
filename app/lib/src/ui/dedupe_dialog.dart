@@ -12,6 +12,7 @@ import 'format.dart';
 import 'op_failure.dart';
 import 'size_total.dart';
 import 'theme/tokens.dart';
+import 'overflow_name.dart';
 
 /// Deletes copies on a disk of this computer. Null when the user said no.
 typedef DedupeDelete =
@@ -456,14 +457,13 @@ class _DedupeDialogState extends State<_DedupeDialog> {
                     ),
                     const SizedBox(width: Space.x2),
                     Expanded(
-                      child: Text(
+                      child: OverflowName(
                         'Find duplicates in ${widget.label}',
                         style: TextStyle(
                           color: c.text,
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
                         ),
-                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     IconButton(

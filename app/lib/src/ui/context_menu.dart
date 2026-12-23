@@ -371,7 +371,9 @@ class _MenuLayout extends SingleChildLayoutDelegate {
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
-      BoxConstraints.loose(constraints.biggest);
+      BoxConstraints.loose(
+        constraints.biggest,
+      ).deflate(const EdgeInsets.all(4));
 
   @override
   Offset getPositionForChild(Size size, Size childSize) {
@@ -420,27 +422,30 @@ class _MenuPanel<T> extends StatelessWidget {
           ],
         ),
         padding: const EdgeInsets.symmetric(vertical: Space.x1),
-        child: IntrinsicWidth(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final e in entries)
-                if (e.isDivider)
-                  Divider(
-                    height: 9,
-                    thickness: 1,
-                    color: colors.border,
-                    indent: Space.x2,
-                    endIndent: Space.x2,
-                  )
-                else
-                  _MenuRow<T>(
-                    colors: colors,
-                    entry: e,
-                    onTap: () => onSelected(e.value as T),
-                  ),
-            ],
+        // In a low window, or with large text, its end would be out of reach.
+        child: SingleChildScrollView(
+          child: IntrinsicWidth(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final e in entries)
+                  if (e.isDivider)
+                    Divider(
+                      height: 9,
+                      thickness: 1,
+                      color: colors.border,
+                      indent: Space.x2,
+                      endIndent: Space.x2,
+                    )
+                  else
+                    _MenuRow<T>(
+                      colors: colors,
+                      entry: e,
+                      onTap: () => onSelected(e.value as T),
+                    ),
+              ],
+            ),
           ),
         ),
       ),

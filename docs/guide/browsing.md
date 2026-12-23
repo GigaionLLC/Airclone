@@ -411,8 +411,7 @@ the older names, in brackets:
 | `Make thumbnails again` (`Rebuild (clear cache)`) | makes the thumbnails on screen again from the files; in Windows Style only those of the place whose menu it is. Use it when a cached picture is stale or plainly wrong. |
 
 In the Airclone layout these sit at the foot of the `View` menu. On its phone version they are inside the collapsed
-`ADVANCED` group at the bottom of the `⋯` sheet. (That group is just a collapsed heading. It is not
-related to the Advanced mode setting and everybody has it.)
+`ADVANCED` group at the bottom of the `⋯` sheet.
 
 Two things Airclone will refuse to do:
 
@@ -474,7 +473,7 @@ and on the platform, which is why the list is not identical everywhere:
 | `Copy path`, `Checksums…` | always (Checksums for files) |
 | `Copy`, `Cut`, `Paste` | always (Paste when something is on the clipboard) |
 | `Copy to…`, `Move to…`, `Open in other pane` | always |
-| `Set as sync source`, `Sync … into this folder…` | folders, Advanced mode only |
+| `Set as sync source`, `Sync … into this folder…` | folders; the second once a source is set |
 | `Compress…` | builds allowed to start another program |
 | `Extract here`, `Extract to…`, `List contents…` | the same builds, and only on a recognised archive. Extracting also needs rclone 1.75.1 or newer, since older versions can write outside the destination folder; Settings says so when yours is older |
 | `Rename`, `Delete` | always |
@@ -485,7 +484,16 @@ rclone's local backend cannot write to, so on a phone you copy the file and past
 folder instead.
 
 Right-clicking or long-pressing **empty space** in a pane gives a shorter menu: `Paste`,
-`New folder`, `Refresh`, `Select all`, plus the sync-source items in Advanced mode.
+`New folder`, `Refresh`, `Select all`, plus the sync-source items.
+
+A **new folder** is looked for after it was made. If it is not there, because you may not write there
+or the name is not allowed, a message says so and why.
+
+S3 and other bucket storage keeps files only, so an empty folder does not last there. Airclone adds a
+small file called `.airclone` to a folder you make there, and to an empty one you copy or move there.
+It goes along when the folder is renamed, moved or copied, and does not count in the size of a folder.
+You can delete it. If nothing else is in the folder, the folder then goes too. At the top of such a
+remote a new folder is a new **bucket**: it gets no file, and its name has rules, which the dialog says.
 
 Deleting always confirms first. The question names the folder the item is in, `Cancel` has the
 keyboard, so Enter deletes nothing, and the wording is blunt on purpose:
@@ -615,16 +623,19 @@ the same files through the same engine, arranged like Windows Explorer:
   other: Back returns from it. While a folder loads, refresh becomes a stop button, and `Esc` stops it too.
 - **The command bar** has `New`, the clipboard, `Rename`, `Share`, `Delete`, `Sort`, `View` and
   `Transfer`. In split view it also has `Copy to` and `Move to` with the name of the other folder.
-  Everything without a button is under `...`, and a button that cannot be used says why when you point
-  at it.
+  Everything without a button is under `More` (`...`), and a button that cannot be used says why when you
+  point at it.
+- **Transfers** is a button of its own at the right, beside `Details`. It shows how far your transfers are
+  and what failed. When you start one, its list opens by itself, without taking the keyboard; a click on
+  the files closes it. The check box `Open this when a transfer starts` in that list turns this off, and so
+  does **Settings → Transfers**. `Show all` in the list opens the full transfers panel.
 - **The navigation pane** on the left has your pinned folders, This PC and your remotes. A folder is
   listed only when you open or expand it. Drag its edge to resize it.
 - **The preview pane** on the right shows the selected file itself: `Alt+P`, or **View → Show → Preview
   pane**. It takes the place of Details, needs a window at least 960 pixels wide, and is not there on a
   phone or a television. A file from a remote that is over 10 MB, or any file from one while you are on
   mobile data, is only downloaded after you press **Show preview**. Sound and video wait for **Play**.
-- **The status bar** shows running transfers. Click them for a list, and `Show all` there for the full
-  transfers panel.
+- **The status bar** counts items and what is selected, and has the bandwidth limit and two views.
 - **In a smaller window**, under 960 pixels wide, the navigation pane opens over the files from the
   button before Back, and Details opens over them too. Two panes need 840 pixels; a tab that is split
   shows one side at a time below that, with both names above to switch. In a very low window all the

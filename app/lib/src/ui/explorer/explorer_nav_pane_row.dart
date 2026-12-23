@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../layout_kit/places.dart';
+import '../overflow_name.dart';
 import '../theme/motion.dart';
 import '../theme/tokens.dart';
 import 'explorer_form.dart';
@@ -26,6 +27,7 @@ class ExplorerNavPaneRow extends StatefulWidget {
   const ExplorerNavPaneRow({
     super.key,
     required this.item,
+    required this.height,
     required this.current,
     required this.ring,
     required this.onOpen,
@@ -36,6 +38,10 @@ class ExplorerNavPaneRow extends StatefulWidget {
   });
 
   final ExplorerNavItem item;
+
+  /// Of a row whose name has one line or two. What stands beside the name is in
+  /// the middle of this.
+  final double height;
 
   /// This row is where the active pane is (or its closest visible ancestor).
   final bool current;
@@ -52,6 +58,40 @@ class ExplorerNavPaneRow extends StatefulWidget {
   /// Null does what the label under the pointer says.
   final KitPlaceDrop? onDrop;
 
+  /// How far in the arrow of a row in [width] starts. Deep folders stop
+  /// indenting before the name runs out of room.
+  static double _indent(double width, int depth, double arrow) =>
+      (depth * Space.x4).clamp(
+        0.0,
+        (width - 136 - arrow).clamp(0.0, double.infinity),
+      );
+
+  static double _arrow(BuildContext context) =>
+      ExplorerSizing.of(context).touch ? ExplorerSizing.touching : 20.0;
+
+  /// The room for the name of [item] in a row that is [width] wide.
+  static double nameRoom(
+    BuildContext context,
+    ExplorerNavItem item,
+    double width,
+  ) {
+    final arrow = _arrow(context);
+    return width -
+        _indent(width, item.depth, arrow) -
+        arrow -
+        (2 * Space.x1 + 2 + _iconSize + Space.x2);
+  }
+
+  /// The width of a row below Cloud in which a name gets the room [name].
+  static double widthFor(BuildContext context, double name) =>
+      name +
+      Space.x4 +
+      _arrow(context) +
+      (2 * Space.x1 + 2 + _iconSize + Space.x2);
+
+  static const _iconSize = 16.0;
+  static const nameSize = 12.0;
+
   @override
   State<ExplorerNavPaneRow> createState() => _ExplorerNavPaneRowState();
 }
@@ -62,7 +102,7 @@ class _ExplorerNavPaneRowState extends State<ExplorerNavPaneRow> {
   Widget _icon(ExplorerStyle s) {
     final item = widget.item;
     Widget glyph(IconData data, Color color) =>
-        Icon(data, size: 16, color: color);
+        Icon(data, size: ExplorerNavPaneRow._iconSize, color: color);
     return switch (item.kind) {
       ExplorerNavKind.thisPc => glyph(
         FluentIcons.desktop_16_regular,
@@ -187,15 +227,27 @@ class _ExplorerNavPaneRowState extends State<ExplorerNavPaneRow> {
 
   Widget _content(ExplorerStyle s, ExplorerNavItem item, bool enabled) {
     final problem = item.kind == ExplorerNavKind.problem;
-    final arrow = ExplorerSizing.of(context).touch
-        ? ExplorerSizing.touching
-        : 20.0;
+    final arrow = ExplorerNavPaneRow._arrow(context);
+    // The margin of the colored shape is not part of it.
+    final line = widget.height - 2;
+    Widget beside(Widget child) => SizedBox(
+      height: line,
+      child: Center(widthFactor: 1, child: child),
+    );
+    final style = TextStyle(
+      fontSize: ExplorerNavPaneRow.nameSize,
+      color: !enabled
+          ? s.c.textFaint
+          : problem || item.kind == ExplorerNavKind.addRemote
+          ? s.c.textMuted
+          : s.c.text,
+    );
     return LayoutBuilder(
       builder: (context, box) {
-        // Deep folders stop indenting before the name runs out of room.
-        final indent = (item.depth * Space.x4).clamp(
-          0.0,
-          (box.maxWidth - 90 - arrow).clamp(0.0, double.infinity),
+        final indent = ExplorerNavPaneRow._indent(
+          box.maxWidth,
+          item.depth,
+          arrow,
         );
         return Padding(
           padding: EdgeInsets.only(left: Space.x1 + indent, right: Space.x1),
@@ -207,30 +259,32 @@ class _ExplorerNavPaneRowState extends State<ExplorerNavPaneRow> {
                 child: SizedBox(
                   width: arrow,
                   height: double.infinity,
-                  child: _chevron(s),
-                ),
-              ),
-              const SizedBox(width: 2),
-              _icon(s),
-              const SizedBox(width: Space.x2),
-              Expanded(
-                child: ExplorerPlaceLabel(
-                  item.label,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: !enabled
-                        ? s.c.textFaint
-                        : problem || item.kind == ExplorerNavKind.addRemote
-                        ? s.c.textMuted
-                        : s.c.text,
+                  child: Center(
+                    child: SizedBox(height: line, child: _chevron(s)),
                   ),
                 ),
               ),
+              const SizedBox(width: 2),
+              beside(_icon(s)),
+              const SizedBox(width: Space.x2),
+              Expanded(
+                child: item.whole
+                    ? OverflowName(item.label, style: style, rowHeight: line)
+                    : SizedBox(
+                        height: line,
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: ExplorerPlaceLabel(item.label, style: style),
+                        ),
+                      ),
+              ),
               // The row itself is the button (Enter works on it too).
               if (problem) ...[
-                Text(
-                  'Retry',
-                  style: TextStyle(fontSize: 12, color: s.c.primary),
+                beside(
+                  Text(
+                    'Retry',
+                    style: TextStyle(fontSize: 12, color: s.c.primary),
+                  ),
                 ),
                 const SizedBox(width: Space.x1),
               ],

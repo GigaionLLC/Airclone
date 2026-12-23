@@ -213,11 +213,8 @@ class _ExplorerSearchBoxState extends ConsumerState<ExplorerSearchBox> {
                   children: [
                     if (filter.isEmpty && !collapsed)
                       ExcludeSemantics(
-                        child: Text(
+                        child: _Hint(
                           hint,
-                          maxLines: 1,
-                          softWrap: false,
-                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 12,
                             color: enabled ? s.c.textMuted : s.c.textFaint,
@@ -289,4 +286,35 @@ class _ExplorerSearchBoxState extends ConsumerState<ExplorerSearchBox> {
       ),
     );
   }
+}
+
+/// "Search" and where, or only the first word: a name is not cut here.
+class _Hint extends StatelessWidget {
+  const _Hint(this.text, {required this.style});
+  final String text;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: DefaultTextStyle.of(context).style.merge(style),
+        ),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 1,
+      )..layout();
+      final fits = painter.width <= box.maxWidth;
+      painter.dispose();
+      return Text(
+        fits ? text : 'Search',
+        maxLines: 1,
+        softWrap: false,
+        overflow: TextOverflow.ellipsis,
+        style: style,
+      );
+    },
+  );
 }

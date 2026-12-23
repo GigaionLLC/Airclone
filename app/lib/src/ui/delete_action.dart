@@ -7,6 +7,7 @@ import '../state/delete_service.dart';
 import '../state/recycle_bin.dart';
 import '../state/tree_state.dart';
 import 'file_op_dialogs.dart';
+import 'change_failure.dart';
 import 'op_failure.dart';
 import 'pane_drag.dart';
 
@@ -123,11 +124,12 @@ Future<DeleteDone?> deleteAsking(
   } else if (binned == 0) {
     return null; // All of it is on its way already.
   }
+  String? explain(DeleteReport r) => deleteOutcomeText(r, remote: remote);
   var report = await service.deleteAll(
     remote,
     plan.forGood,
     toBin: plan.toBin,
-    explain: deleteOutcomeText,
+    explain: explain,
   );
   if (report.refused.isNotEmpty &&
       !report.stopped &&
@@ -136,11 +138,11 @@ Future<DeleteDone?> deleteAsking(
       await service.deleteAll(
         remote,
         report.refused,
-        explain: deleteOutcomeText,
+        explain: explain,
       ),
     );
   }
-  final problem = deleteOutcomeText(report);
+  final problem = explain(report);
   final said = [if (bin != null) ?binnedText(report, bin), ?problem].join(' ');
   return (report: report, said: said.isEmpty ? null : said, problem: problem);
 }
@@ -203,10 +205,10 @@ List<RcloneFile> sharingNames(List<DeleteItem> items, FolderListing listing) {
 }
 
 /// What to say about a delete that left something, or null when all is gone.
-String? deleteOutcomeText(DeleteReport r) {
+String? deleteOutcomeText(DeleteReport r, {Remote? remote}) {
   final failure = r.firstError == null
       ? null
-      : deleteFailureText(r.failed, r.total, r.firstError!);
+      : deleteFailureText(r.failed, r.total, r.firstError!, remote: remote);
   final refused = r.refused.isEmpty
       ? null
       : 'Not deleted: ${_names([for (final i in r.refused) i.file.name])}. '
@@ -230,9 +232,22 @@ String _names(List<String> names) => names.length <= 3
     ? names.join(', ')
     : '${names.take(3).join(', ')} and ${names.length - 3} more';
 
-/// What to say when [failed] of [total] entries could not be deleted.
-String deleteFailureText(List<String> failed, int total, Object error) {
-  final reason = failureReason(error);
+/// What to say when [failed] of [total] entries of [remote] could not be deleted.
+String deleteFailureText(
+  List<String> failed,
+  int total,
+  Object error, {
+  Remote? remote,
+}) {
+  final known = remote == null
+      ? null
+      : changeFailureReason(
+          '$error',
+          remote: remote.name,
+          isLocal: remote.isLocal,
+          names: failed,
+        );
+  final reason = known ?? failureReason(error);
   if (total == 1) return "Couldn't delete ${failed.single}: $reason";
   return "Couldn't delete ${_names(failed)} (${failed.length} of $total): $reason";
 }

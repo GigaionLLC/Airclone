@@ -29,6 +29,7 @@ import '../../state/remotes_provider.dart';
 import '../../state/serve_policy.dart';
 import '../../state/shell_layout.dart';
 import '../../state/sync_source.dart';
+import '../../state/transfers_list.dart';
 import '../../state/window_tabs.dart';
 import '../add_remote_dialog.dart';
 import '../archive_dialogs.dart';
@@ -57,6 +58,7 @@ import '../sync_here_action.dart';
 import '../tasks_panel.dart';
 import '../theme/tokens.dart';
 import '../touch.dart' show textEditingHasFocus;
+import '../layout_kit/places.dart' show placeKey;
 import 'archive_actions.dart';
 import 'command.dart';
 import 'entry_target.dart';
@@ -565,7 +567,7 @@ abstract final class AppCommands {
         ? 'Unpin from ${s.spec.favoritesName}'
         : 'Pin to ${s.spec.favoritesName}',
     icon: (s) => _pinned(s) ? Icons.push_pin : Icons.push_pin_outlined,
-    applies: (s) => s.folder != null,
+    applies: (s) => s.folder != null && (_pinned(s) || !_isKnownFolder(s)),
     run: (s) => toggleFavorite(s.ref, s.folder!.remote, s.folder!.path),
   );
 
@@ -729,6 +731,13 @@ abstract final class AppCommands {
 
   // -- Sort and view ----------------------------------------------------------
 
+  static HitColumn? _hitColumn(SortKey? key) => switch (key) {
+    SortKey.name => HitColumn.name,
+    SortKey.size => HitColumn.size,
+    SortKey.type || null => HitColumn.type,
+    SortKey.modified => null,
+  };
+
   /// Without a [key], by type, which not every layout can do.
   static AppCommand _sortBy(SortKey? key, String id, String label) =>
       AppCommand(
@@ -737,8 +746,22 @@ abstract final class AppCommands {
         mark: CommandMark.radio,
         applies: (s) =>
             key != null || s.spec.explorerViews || s.spec.sortsByType,
-        isOn: (s) => _sortedBy(s) == key,
+        blocked: (s) => key == SortKey.modified && s.state.search.inSubfolders
+            ? 'A search does not read the dates'
+            : null,
+        isOn: (s) => s.state.search.inSubfolders
+            ? s.state.search.order?.by == _hitColumn(key)
+            : _sortedBy(s) == key,
         run: (s) {
+          if (s.state.search case PaneSearch(
+            inSubfolders: true,
+            :final order,
+          )) {
+            if (_hitColumn(key) case final by?) {
+              s.controller.sortSearch(by, up: order?.up ?? true);
+            }
+            return;
+          }
           if (_sortedBy(s) == key) return;
           if (s.spec.explorerViews) {
             final up = _sortsUp(s);
@@ -761,8 +784,14 @@ abstract final class AppCommands {
     id: up ? 'sortAscending' : 'sortDescending',
     label: (_) => up ? 'Ascending' : 'Descending',
     mark: CommandMark.radio,
-    isOn: (s) => _sortsUp(s) == up,
+    isOn: (s) => s.state.search.inSubfolders
+        ? s.state.search.order?.up == up
+        : _sortsUp(s) == up,
     run: (s) {
+      if (s.state.search case PaneSearch(inSubfolders: true, :final order)) {
+        s.controller.sortSearch(order?.by ?? HitColumn.name, up: up);
+        return;
+      }
       if (_sortsUp(s) == up) return;
       s.spec.explorerViews
           ? s.ref
@@ -1249,6 +1278,7 @@ abstract final class AppCommands {
     label: (_) => 'Transfer',
     icon: (_) => Icons.swap_horiz,
     children: (_) => [
+      [showTransfers],
       [copyTo, moveTo],
       [sync, setSyncSource, syncToHere],
       [compare],
@@ -1416,6 +1446,14 @@ abstract final class AppCommands {
     run: (s) => s.ref.read(jobsDockExpandedProvider.notifier).update((v) => !v),
   );
 
+  /// The list of what is on its way, where the layout has it.
+  static final showTransfers = AppCommand(
+    id: 'showTransfers',
+    label: (_) => 'Show transfers',
+    icon: (_) => Icons.swap_vert,
+    run: (s) => s.ref.read(transfersListProvider.notifier).open(),
+  );
+
   static final palette = AppCommand(
     id: 'palette',
     label: (_) => 'Command palette',
@@ -1567,7 +1605,8 @@ abstract final class AppCommands {
     ...[compress, extractHere, extractTo, listArchive],
     ...[folderSize, storageBreakdown, findDuplicates, emptyTrash],
     ...[networkStream, console, mount, serve, savedTasks, backupWizard],
-    ...[bandwidth, transfersPanel, palette, keyboardHelp, settings],
+    ...[bandwidth, showTransfers, transfersPanel],
+    ...[palette, keyboardHelp, settings],
     ...[newTab, duplicateTab, closeTab, closeOtherTabs, closeTabsRight],
     ...[reopenTab, nextTab, previousTab],
   ];
@@ -1643,6 +1682,15 @@ bool _sortsUp(CommandScope s) =>
 
 bool? _byType(CommandScope s) =>
     s.ref.read(explorerViewProvider.notifier).byTypeIn(s.state);
+
+/// Whether the side bar has the folder anyway, as Documents: a pin would only
+/// take its icon and its place away.
+bool _isKnownFolder(CommandScope s) {
+  final at = placeKey(s.folder!.remote, s.folder!.path);
+  return s.ref
+      .read(userLocationsProvider)
+      .any((l) => placeKey(l.remote, '') == at);
+}
 
 /// Whether [view] is the one on screen, or null where there are no such views.
 bool? _shows(CommandScope s, ExplorerView view) => s.spec.explorerViews

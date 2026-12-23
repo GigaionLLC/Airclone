@@ -11,6 +11,7 @@ import '../state/host_platform.dart';
 import '../state/open_external.dart';
 import 'dialog_body.dart';
 import 'theme/tokens.dart';
+import 'overflow_name.dart';
 
 /// Opens the config Export wizard (plan §4): scope (all/checklist, with the
 /// dependency closure auto-included), then an envelope choice — Airclone
@@ -647,10 +648,8 @@ class _ConfigExportDialogState extends ConsumerState<_ConfigExportDialog> {
             ),
             const SizedBox(width: Space.x2),
             Flexible(
-              child: Text(
+              child: OverflowName(
                 name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: c.text, fontSize: 13),
               ),
             ),

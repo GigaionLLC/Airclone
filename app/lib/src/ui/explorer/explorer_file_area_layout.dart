@@ -20,7 +20,8 @@ KitItemLayout explorerRowsLayout(double width, double rowHeight) =>
 /// The items of the other flat views. [denseRow] is how high a row of names is,
 /// and [tile] an item of Tiles with the gap below it.
 /// With [corners] there is room for a button beside the smaller icons. [fill]: see
-/// [KitItemLayout.cells].
+/// [KitItemLayout.cells]. [text] is how much larger than normal names are: they
+/// keep their lines, and icons their size.
 KitItemLayout explorerCellsLayout(
   ExplorerView view,
   Size pane, {
@@ -28,14 +29,31 @@ KitItemLayout explorerCellsLayout(
   double tile = 75,
   bool fill = false,
   bool corners = false,
+  double text = 1,
 }) {
+  final more = math.max(0.0, text - 1);
+  // Two lines under an icon, three beside one.
+  final under = 2 * 15 * more;
+  final beside = math.max(0.0, 3 * 17 * text + 8 - 71);
   final (Size cell, Size gap) = switch (view) {
-    ExplorerView.extraLarge => (const Size(291, 291), const Size(24, 2)),
-    ExplorerView.large => (const Size(109, 131), const Size(8, 2)),
-    ExplorerView.medium => (Size(corners ? 125 : 75, 83), const Size(5, 2)),
-    ExplorerView.small => (Size(310, denseRow), const Size(4, 0)),
-    ExplorerView.tiles => (Size(254, tile), Size(4, tile < 75 ? 1 : 4)),
-    _ => (Size(230, denseRow), const Size(4, 0)),
+    ExplorerView.extraLarge => (Size(291, 292 + under), const Size(24, 1)),
+    ExplorerView.large => (
+      Size(109 * (1 + more * .6), 132 + under),
+      const Size(8, 1),
+    ),
+    ExplorerView.medium => (
+      Size((corners ? 125 : 75) * (1 + more * .8), 84 + under),
+      const Size(5, 1),
+    ),
+    ExplorerView.small => (
+      Size(310 * (1 + more * .8), denseRow + 17 * more),
+      const Size(4, 0),
+    ),
+    ExplorerView.tiles => (
+      Size(254 * (1 + more * .8), tile + beside),
+      Size(4, tile < 75 ? 1 : 4),
+    ),
+    _ => (Size(230 * (1 + more * .8), denseRow + 17 * more), const Size(4, 0)),
   };
   return KitItemLayout.cells(
     pane,

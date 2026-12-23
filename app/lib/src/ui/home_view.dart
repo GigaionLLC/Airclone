@@ -8,6 +8,7 @@ import '../state/local_locations.dart';
 import '../state/recent_locations.dart';
 import '../state/remotes_provider.dart';
 import 'add_remote_dialog.dart';
+import 'overflow_name.dart';
 import 'theme/tokens.dart';
 
 /// Icon for a local location kind — shared by the sidebar and the Home tiles
@@ -330,9 +331,8 @@ class _Tile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
+                  OverflowName(
                     title,
-                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: c.text,
                       fontSize: 13,
@@ -340,9 +340,8 @@ class _Tile extends StatelessWidget {
                     ),
                   ),
                   if (subtitle != null)
-                    Text(
+                    OverflowName(
                       subtitle!,
-                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(color: c.textFaint, fontSize: 11),
                     ),
                 ],

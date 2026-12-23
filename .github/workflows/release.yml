@@ -324,6 +324,17 @@ jobs:
       # which is how the default was caught.
       - name: Build the Web UI interface files
         run: flutter build web --release --no-web-resources-cdn
+      - name: Keep the web version's fonts between runs
+        uses: actions/cache@v6
+        with:
+          path: app/.dart_tool/web_fonts
+          key: web-fonts-${{ hashFiles('app/tool/web_fonts.sha256') }}
+          enableCrossOsArchive: true
+      # Flutter's fonts for other scripts and emoji, from our own files instead
+      # of Google's server: about 22 MB, checked against web_fonts.sha256. After
+      # a Flutter update that wants others this fails and says how to renew them.
+      - name: Put the fonts into the Web UI files
+        run: dart tool/web_fonts.dart fetch
       - name: Bundle the Web UI beside the app
         shell: pwsh
         run: |
@@ -343,6 +354,8 @@ jobs:
               throw "Web UI bundle is missing or empty: $must"
             }
           }
+          dart tool/web_fonts.dart check $dest
+          if ($LASTEXITCODE -ne 0) { throw "The web fonts are not in the bundle" }
           Write-Output "Web UI bundled OK"
       # HARD GATE: the build must be self-contained with respect to the MSVC
       # runtime. windows/CMakeLists.txt copies it app-local via
@@ -687,6 +700,17 @@ jobs:
       # which is how the default was caught.
       - name: Build the Web UI interface files
         run: flutter build web --release --no-web-resources-cdn
+      - name: Keep the web version's fonts between runs
+        uses: actions/cache@v6
+        with:
+          path: app/.dart_tool/web_fonts
+          key: web-fonts-${{ hashFiles('app/tool/web_fonts.sha256') }}
+          enableCrossOsArchive: true
+      # Flutter's fonts for other scripts and emoji, from our own files instead
+      # of Google's server: about 22 MB, checked against web_fonts.sha256. After
+      # a Flutter update that wants others this fails and says how to renew them.
+      - name: Put the fonts into the Web UI files
+        run: dart tool/web_fonts.dart fetch
       - name: Bundle the Web UI beside the app
         run: |
           set -euo pipefail
@@ -700,6 +724,7 @@ jobs:
           for must in index.html main.dart.js canvaskit/canvaskit.wasm; do
             test -s "$dest/$must" || { echo "Web UI bundle missing or empty: $must"; exit 1; }
           done
+          dart tool/web_fonts.dart check "$dest"
           echo "Web UI bundled OK ($(du -sh "$dest" | cut -f1))"
       - name: Note whether librclone bundled
         run: |
@@ -1072,6 +1097,17 @@ jobs:
       # which is how the default was caught.
       - name: Build the Web UI interface files
         run: flutter build web --release --no-web-resources-cdn
+      - name: Keep the web version's fonts between runs
+        uses: actions/cache@v6
+        with:
+          path: app/.dart_tool/web_fonts
+          key: web-fonts-${{ hashFiles('app/tool/web_fonts.sha256') }}
+          enableCrossOsArchive: true
+      # Flutter's fonts for other scripts and emoji, from our own files instead
+      # of Google's server: about 22 MB, checked against web_fonts.sha256. After
+      # a Flutter update that wants others this fails and says how to renew them.
+      - name: Put the fonts into the Web UI files
+        run: dart tool/web_fonts.dart fetch
       - name: Bundle the Web UI into the app (Resources)
         # Contents/Resources, not beside the binary: that is where non-code
         # bundle content belongs, and the codesign pass already walks it. Runs
@@ -1090,6 +1126,7 @@ jobs:
           for must in index.html main.dart.js canvaskit/canvaskit.wasm; do
             test -s "$dest/$must" || { echo "Web UI bundle missing or empty: $must"; exit 1; }
           done
+          dart tool/web_fonts.dart check "$dest"
           echo "Web UI bundled OK ($(du -sh "$dest" | cut -f1))"
       - name: Bundle librclone into the app (Frameworks)
         # Tolerant of a missing dylib (a failed/ skipped librclone build): the app

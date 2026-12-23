@@ -321,6 +321,12 @@ password* instead. Correct them in the remote's settings, then press **Try again
 
 ---
 
+## Google Drive or Google Photos is slow, or says there are too many requests
+
+From April 1, 2027, Google limits the sign-in that every app with rclone shares. A sign-in of your own is
+not affected: [Google Drive and Google Photos: your own sign-in](google-drive.md) says why this happens
+and how to change over.
+
 ## A crypt folder says it is empty, or is missing files
 
 This one is worth understanding, because rclone reports success while doing it.
@@ -443,7 +449,7 @@ a whole folder you downloaded together, or one you produced yourself.
 - **The video will not play at all.** Use `Open in another app` on the error
   card. On a desktop where that remote is mounted, the other app opens it
   straight from the mounted drive. To see exactly which formats this device's
-  player supports, turn on Advanced mode and open **Settings → Diagnostics →
+  player supports, open **Settings → Diagnostics →
   `Media capabilities`**, then `Copy` the list into a bug report.
 
 ---
@@ -473,10 +479,11 @@ a card instead of your files:
   now — nothing else to install." with a `Download rclone engine` button. This
   never appears on **Windows or Android**, where the engine ships inside the
   app.
-- **`Engine error`** — with `Retry download` and `Re-check for a local rclone`.
-  If the message says the engine stopped unexpectedly, start it again from here.
-  If it says the installed rclone is older than the minimum Airclone supports,
-  the same button updates it.
+- **`Engine error`** — with `Start again`. An engine that stops by itself is
+  started again without asking; this card comes up when it stops a second time
+  within a minute, or does not start. If the message says the installed rclone is
+  older than the minimum Airclone supports, the button is `Download rclone
+  engine`, which updates it.
 - **`Unlock your config`** — see the next item.
 
 **Your rclone config is encrypted and locked.** The card reads `Unlock your
@@ -495,7 +502,7 @@ session-only and is cleared by a restart, on purpose — a paused queue that
 survived a restart would be a trap.
 
 **A concurrency limit is holding it.** Settings → Transfers →
-`Concurrent transfers` (Advanced mode). The default is `Unlimited`, in which
+`Concurrent transfers`. The default is `Unlimited`, in which
 case only what comes after the first 100 pasted or dropped items has to wait, and
 the pause control has little visible effect. If you set a limit, the rest wait at `Queued` until a slot frees.
 
@@ -523,7 +530,7 @@ works the row reads `Done (retried)`, so the old failure is not left behind. Mor
 
 ## Mounting and sharing
 
-Both are **desktop only** in practice, and both live behind **Advanced mode**.
+Both are for computers only, and their buttons are in the desktop layout's top bar.
 
 - **Mounting needs a filesystem driver.** On Windows, if WinFsp is not
   installed the mount panel shows: "Mounting on Windows needs WinFsp. Install it
@@ -599,7 +606,7 @@ Two things worth trying before filing anything:
 2. **The command console**, if you are comfortable with rclone's own vocabulary.
    It runs real rclone commands against the same engine and prints what rclone
    prints, which is often more specific than a dialog can be. It is available on
-   every platform with Advanced mode on. See [console](console.md).
+   every platform. See [console](console.md).
 
 Then export the Problem report as described at the top of this page and attach
 it to a bug report. That is the only supported way to get evidence out of

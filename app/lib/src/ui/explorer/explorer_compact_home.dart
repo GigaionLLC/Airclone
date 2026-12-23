@@ -8,9 +8,11 @@ import '../../state/browser_controller.dart';
 import '../../state/remotes_provider.dart';
 import '../commands/app_commands.dart';
 import '../layout_kit/places.dart';
+import '../overflow_name.dart';
 import '../theme/tokens.dart';
 import 'explorer_compact_commands.dart';
 import 'explorer_compact_sheet.dart';
+import 'explorer_form.dart';
 import 'explorer_nav_row_button.dart';
 import 'explorer_style.dart';
 import 'explorer_this_pc.dart' show ExplorerPcGroup;
@@ -18,9 +20,24 @@ import 'explorer_this_pc_tile.dart';
 
 /// This PC for fingers: the same tiles as `ExplorerThisPc`, opened with one
 /// press, each with a button for its menu, and nothing to select.
-class ExplorerCompactHome extends ConsumerWidget {
+class ExplorerCompactHome extends ConsumerStatefulWidget {
   const ExplorerCompactHome({super.key, required this.pane});
   final int pane;
+
+  @override
+  ConsumerState<ExplorerCompactHome> createState() =>
+      _ExplorerCompactHomeState();
+}
+
+class _ExplorerCompactHomeState extends ConsumerState<ExplorerCompactHome> {
+  int get pane => widget.pane;
+  late final _names = OverflowNameSizer(onFonts: () => setState(() {}));
+
+  @override
+  void dispose() {
+    _names.dispose();
+    super.dispose();
+  }
 
   /// From here on there are two columns.
   static const _two = 560.0;
@@ -35,7 +52,7 @@ class ExplorerCompactHome extends ConsumerWidget {
       );
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final remotes = ref.watch(remotePlacesProvider);
     final scale = max(1.0, MediaQuery.textScalerOf(context).scale(12) / 12);
     final s = ExplorerStyle.of(context);
@@ -98,20 +115,33 @@ class ExplorerCompactHome extends ConsumerWidget {
                 ),
               ),
             ),
-            SliverGrid.builder(
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: columns,
-                // Remotes have one more line of text than disks.
-                mainAxisExtent:
-                    (group == ExplorerPcGroup.cloud ? 76.0 : 62.0) * scale,
-              ),
-              itemCount: places.length + extra.length,
-              itemBuilder: (_, i) => i < places.length
-                  ? tile(places[i])
-                  : extra[i - places.length],
-            ),
+            ExplorerTileRows(
+              context,
+              _names,
+              places: places,
+              extra: extra,
+              columns: columns,
+              width: (box.maxWidth - 2 * Space.x1) / columns,
+              // Remotes have one more line of text than disks.
+              height: (group == ExplorerPcGroup.cloud ? 76.0 : 62.0) * scale,
+              beside: ExplorerSizing.of(context).button,
+            ).sliver(tile),
           ],
         ];
+        final slivers = [
+          ...group(ExplorerPcGroup.folders, ref.watch(pinnedPlacesProvider)),
+          ...group(ExplorerPcGroup.drives, ref.watch(drivePlacesProvider)),
+          ...group(ExplorerPcGroup.cloud, remotes.valueOrNull ?? const [], [
+            if (remotes.hasError && !remotes.isLoading)
+              ExplorerActionTile(
+                icon: FluentIcons.arrow_clockwise_24_regular,
+                label: 'Could not load the remotes. Retry',
+                onTap: () => ref.invalidate(remotesProvider),
+              ),
+            ExplorerActionTile.add(onTap: () => _addRemote(context, ref)),
+          ]),
+        ];
+        _names.sweep();
         return RefreshIndicator(
           onRefresh: () => ref.refresh(remotesProvider.future),
           child: CustomScrollView(
@@ -124,33 +154,7 @@ class ExplorerCompactHome extends ConsumerWidget {
                   Space.x1,
                   Space.x5,
                 ),
-                sliver: SliverMainAxisGroup(
-                  slivers: [
-                    ...group(
-                      ExplorerPcGroup.folders,
-                      ref.watch(pinnedPlacesProvider),
-                    ),
-                    ...group(
-                      ExplorerPcGroup.drives,
-                      ref.watch(drivePlacesProvider),
-                    ),
-                    ...group(
-                      ExplorerPcGroup.cloud,
-                      remotes.valueOrNull ?? const [],
-                      [
-                        if (remotes.hasError && !remotes.isLoading)
-                          ExplorerActionTile(
-                            icon: FluentIcons.arrow_clockwise_24_regular,
-                            label: 'Could not load the remotes. Retry',
-                            onTap: () => ref.invalidate(remotesProvider),
-                          ),
-                        ExplorerActionTile.add(
-                          onTap: () => _addRemote(context, ref),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+                sliver: SliverMainAxisGroup(slivers: slivers),
               ),
             ],
           ),

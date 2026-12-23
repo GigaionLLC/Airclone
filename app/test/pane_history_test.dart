@@ -273,6 +273,29 @@ void main() {
       expect(listed() - before, 4, reason: 'and a last one');
     }, variant: shellPlatform);
 
+    testWidgets('one that failed or was stopped is shown as well', (t) async {
+      final shell = await pumpShell(t);
+      final jobs = shell.container.read(jobsControllerProvider.notifier);
+      int listed() => shell.client.sent('operations/list').length;
+      for (final end in [JobStatus.failed, JobStatus.canceled]) {
+        final before = listed();
+        final job = jobs.add(type: JobType.move, source: 's', dest: 'd');
+        jobs.markDone(job.id, end);
+        await t.pump(const Duration(milliseconds: 10));
+        expect(listed(), greaterThan(before), reason: '$end');
+        await t.pump(const Duration(seconds: 3));
+      }
+      // And held back like the others.
+      final before = listed();
+      for (var i = 0; i < 20; i++) {
+        final job = jobs.add(type: JobType.move, source: 's', dest: 'd');
+        jobs.markDone(job.id, JobStatus.failed);
+        await t.pump(const Duration(milliseconds: 10));
+      }
+      expect(listed() - before, lessThan(3));
+      await t.pump(const Duration(seconds: 3));
+    }, variant: shellPlatform);
+
     testWidgets('a folder opened meanwhile is not listed again', (t) async {
       final (c, pane, client) = _setUp();
       window(c);

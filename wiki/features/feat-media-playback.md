@@ -84,7 +84,7 @@ not the decoder's, and the player format plan
 
 What each platform's libmpv can open is recorded in
 [`dev/media-support-matrix.md`](../../dev/media-support-matrix.md), filled from the in-app
-capability dump (Settings → Diagnostics → *Media capabilities*, Advanced mode).
+capability dump (Settings → Diagnostics → *Media capabilities*).
 
 ## Previous and next walk their own kind
 

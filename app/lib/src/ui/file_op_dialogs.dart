@@ -22,14 +22,16 @@ ButtonStyle? dialogButtonStyle(BuildContext context) =>
     };
 
 /// Prompts for a new folder name. Resolves to the trimmed name, or `null` when
-/// the user cancels or submits an empty value.
+/// the user cancels or submits an empty value. [note] is shown below the name.
 Future<String?> showNewFolderDialog(
   BuildContext context, {
   Set<String> taken = const {},
   List<RcloneFile> hidden = const [],
+  Future<String?>? note,
 }) => showDialog<String>(
   context: context,
   builder: (_) => _NameDialog(
+    note: note,
     title: 'New folder',
     hint: 'Folder name',
     confirmLabel: 'Create',
@@ -265,7 +267,11 @@ class _NameDialog extends StatefulWidget {
     this.taken = const {},
     this.hidden = const [],
     this.end = '',
+    this.note,
   });
+
+  /// What to know about the place, once it is found out.
+  final Future<String?>? note;
 
   final String title;
   final String hint;
@@ -303,6 +309,15 @@ class _NameDialogState extends State<_NameDialog> {
   }
 
   String? _error;
+  String? _note;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.note?.then((note) {
+      if (mounted && note != null) setState(() => _note = note);
+    });
+  }
 
   void _submit() {
     final typed = _controller.text.trim();
@@ -344,6 +359,8 @@ class _NameDialogState extends State<_NameDialog> {
         labelText: low ? widget.title : null,
         errorText: _error,
         errorMaxLines: 2,
+        helperText: _note,
+        helperMaxLines: 4,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(Radii.md),
         ),

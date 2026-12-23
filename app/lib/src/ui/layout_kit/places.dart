@@ -153,10 +153,11 @@ void openPlaceInTab(WidgetRef ref, KitPlace? place) {
 }
 
 /// Whether dropping [files] on [to] would do anything: not onto the folder they
-/// are in, and not a folder into itself.
-bool canDropOn(PaneDragData files, KitPlace to) {
+/// are in, unless the user asks for a copy with a key ([copies]), and not a folder
+/// into itself.
+bool canDropOn(PaneDragData files, KitPlace to, {bool copies = false}) {
   if (placeKey(files.remote, files.parentPath) == to.address) {
-    return false;
+    return copies;
   }
   return !files.files.any(
     (f) =>

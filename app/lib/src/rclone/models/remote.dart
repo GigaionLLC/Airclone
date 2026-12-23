@@ -13,6 +13,7 @@ class Remote {
     required this.type,
     required this.fs,
     this.isLocal = false,
+    this.sharesGoogleSignIn = false,
   });
 
   /// Config name (no trailing colon), or a label for local disks.
@@ -26,6 +27,10 @@ class Remote {
 
   /// True for synthetic local-disk peers (not in `rclone.conf`).
   final bool isLocal;
+
+  /// Signed in to Google with rclone's shared client id. Known only of a remote
+  /// from `remotesProvider`, and no part of what makes two of them equal.
+  final bool sharesGoogleSignIn;
 
   /// The `fs` to LIST this remote with, which is not always [fs] — see
   /// [listFsFor] for why a local listing needs a different one.

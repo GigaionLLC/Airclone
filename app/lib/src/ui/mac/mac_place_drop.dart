@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../layout_kit/drag.dart';
 import '../layout_kit/place_drop.dart';
+import '../overflow_name.dart';
 import 'mac_icons.dart';
 import 'mac_style.dart';
 
@@ -43,14 +44,7 @@ class MacDropLabel extends StatelessWidget {
         children: [
           MacIcon(glyph, size: 12, color: s.accent),
           const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              text,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: s.text(12),
-            ),
-          ),
+          Flexible(child: OverflowName(text, style: s.text(12))),
         ],
       ),
     );

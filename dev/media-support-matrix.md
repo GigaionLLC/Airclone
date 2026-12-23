@@ -114,8 +114,8 @@ every native platform.
 
 ## How to fill in a column
 
-1. On the platform, turn on Advanced mode, open **Settings → Diagnostics →
-   Media capabilities**, and press **Copy**.
+1. On the platform, open **Settings → Diagnostics → Media capabilities**, and
+   press **Copy**.
 2. Replace that column's cells from the "Matrix rows" section of the report.
 3. Optionally, play each file from the test set (`tool/make-test-media.sh`) and
    note anything that is listed but still fails.

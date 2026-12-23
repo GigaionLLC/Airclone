@@ -117,7 +117,11 @@ final _view = [
   [AppCommands.sort],
   [AppCommands.navPane, AppCommands.previewPane, AppCommands.details],
   [AppCommands.pathBar, AppCommands.statusBar],
-  [AppCommands.splitView, AppCommands.transfersPanel],
+  [
+    AppCommands.splitView,
+    AppCommands.showTransfers,
+    AppCommands.transfersPanel,
+  ],
   [AppCommands.thumbnails, ThumbnailCommands.never],
 ];
 
@@ -392,6 +396,7 @@ final _labels = {
   'deleteForGood': 'Delete Immediately\u2026',
   'newFolder': 'New Folder',
   'newTab': 'New Tab',
+  'showTransfers': 'Show Transfers',
   'uploadFile': 'Upload File\u2026',
   'uploadUrl': 'Upload from URL\u2026',
   'addRemote': 'Add Remote\u2026',

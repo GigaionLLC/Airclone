@@ -16,8 +16,10 @@ import '../commands/primary_key.dart';
 import '../layout_kit/home_pick.dart';
 import '../layout_kit/places.dart';
 import '../layout_kit/text_size.dart';
+import '../overflow_name.dart';
 import '../theme/tokens.dart';
 import '../touch.dart' show textEditingHasFocus;
+import 'explorer_file_area_touch.dart' show ExplorerItemCorner;
 import 'explorer_form.dart';
 import 'explorer_nav_pane_row.dart';
 import 'explorer_style.dart';
@@ -93,6 +95,7 @@ class _ExplorerThisPcState extends ConsumerState<ExplorerThisPc> {
   bool _keyboard = false;
   bool _hadFocus = false;
   List<_Spot> _spots = const [];
+  late final _names = OverflowNameSizer(onFonts: () => setState(() {}));
 
   /// The tile clicked a moment ago; a second click on it opens it.
   KitPlace? _clicked;
@@ -121,6 +124,7 @@ class _ExplorerThisPcState extends ConsumerState<ExplorerThisPc> {
   @override
   void dispose() {
     _clickTimer?.cancel();
+    _names.dispose();
     _focus.dispose();
     _scroll.dispose();
     super.dispose();
@@ -325,8 +329,7 @@ class _ExplorerThisPcState extends ConsumerState<ExplorerThisPc> {
           List<KitPlace> places, {
           List<Widget> extra = const [],
         }) {
-          final count = places.length + extra.length;
-          if (count == 0) return;
+          if (places.isEmpty && extra.isEmpty) return;
           final open = !folded.contains(group);
           slivers.add(
             SliverToBoxAdapter(
@@ -345,6 +348,16 @@ class _ExplorerThisPcState extends ConsumerState<ExplorerThisPc> {
           if (!open) return;
           // Remotes have one more line of text than disks.
           final height = (group == ExplorerPcGroup.cloud ? 76.0 : 62.0) * scale;
+          final tiles = ExplorerTileRows(
+            context,
+            _names,
+            places: places,
+            extra: extra,
+            columns: columns,
+            width: width,
+            height: height,
+            beside: sizing.touch ? ExplorerItemCorner.width : 0,
+          );
           for (var i = 0; i < places.length; i++) {
             spots.add((
               place: places[i],
@@ -352,30 +365,21 @@ class _ExplorerThisPcState extends ConsumerState<ExplorerThisPc> {
               column: i % columns,
               at: Rect.fromLTWH(
                 _inset.left + i % columns * width,
-                y + i ~/ columns * height,
+                y + tiles.topOf(i),
                 width,
-                height,
+                tiles.heightOf(i),
               ),
             ));
           }
           if (places.isNotEmpty) row += (places.length - 1) ~/ columns + 1;
-          y += ((count - 1) ~/ columns + 1) * height + _gap;
+          y += tiles.height + _gap;
           slivers.add(
             SliverPadding(
               padding: EdgeInsets.only(
                 right: room - columns * width,
                 bottom: _gap,
               ),
-              sliver: SliverGrid.builder(
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: columns,
-                  mainAxisExtent: height,
-                ),
-                itemCount: count,
-                itemBuilder: (context, i) => i < places.length
-                    ? _tile(places[i], selected, active)
-                    : extra[i - places.length],
-              ),
+              sliver: tiles.sliver((p) => _tile(p, selected, active)),
             ),
           );
         }
@@ -403,6 +407,7 @@ class _ExplorerThisPcState extends ConsumerState<ExplorerThisPc> {
           ],
         );
         _spots = spots;
+        _names.sweep();
 
         return Listener(
           onPointerDown: (_) {

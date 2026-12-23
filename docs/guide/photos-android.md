@@ -63,8 +63,7 @@ has nothing to read.
 1. Open **Settings**. On a phone that is the `Settings` tab in the bottom bar. On an
    Android tablet wide enough for the desktop layout (700 logical pixels or more),
    Settings is a dialog opened from the `Settings` button in the top bar.
-2. Scroll to the **Automation** group. It is not hidden behind Advanced mode — it is
-   visible to everyone, on every platform.
+2. Scroll to the **Automation** group.
 3. Under **Back up your photos**, tap **Set up photo backup…**.
 
 The dialog asks three questions, in this order.

@@ -829,6 +829,20 @@ void main() {
         expect(find.byType(SegmentedButton<SearchScope>), findsNothing);
         expect(t.getSize(a.item('one')).height, 32, reason: 'as in Details');
 
+        // By size and back: folders stay first, and the folder behind the
+        // results keeps its order.
+        a.client.folders['Photos']!.add(_entry('Photos/a one.txt', size: 9));
+        a.pane.retrySearch();
+        await t.pumpAndSettle();
+        final behind = (a.state.sortKey, a.state.ascending);
+        await t.tap(find.text('Name'));
+        await t.pumpAndSettle();
+        expect(a.order, ['one', 'a one.txt', 'one.txt']);
+        await t.tap(find.text('Name'));
+        await t.pumpAndSettle();
+        expect(a.order, ['one', 'one.txt', 'a one.txt']);
+        expect((a.state.sortKey, a.state.ascending), behind);
+
         await a.click('one.txt');
         expect(a.lit, {'one.txt'});
         await a.click('one', button: kSecondaryButton);

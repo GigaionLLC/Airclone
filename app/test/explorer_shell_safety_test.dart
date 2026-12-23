@@ -15,6 +15,7 @@ import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/explorer_view.dart';
 import 'package:airclone/src/state/jobs_controller.dart';
 import 'package:airclone/src/state/remote_features.dart';
+import 'package:airclone/src/state/transfers_list.dart';
 import 'package:airclone/src/state/window_tabs.dart';
 import 'package:airclone/src/ui/explorer/explorer_command_bar.dart';
 import 'package:airclone/src/ui/explorer/explorer_file_area.dart';
@@ -500,6 +501,8 @@ void main() {
       t,
     ) async {
       final shell = await _pump(t, dual: true);
+      // The list of transfers would turn its ring for ever.
+      await shell.container.read(openTransfersProvider.notifier).set(false);
       await shell.click(_in(_files.first, 'beta.txt'));
       await shell.click(_button('copyToOther'));
       expect(_dialog, findsOneWidget);
@@ -524,6 +527,8 @@ void main() {
       t,
     ) async {
       final shell = await _pump(t, dual: true);
+      // The list of transfers would turn its ring for ever.
+      await shell.container.read(openTransfersProvider.notifier).set(false);
       await shell.click(_in(_files.first, 'beta.txt'));
       await shell.key(LogicalKeyboardKey.keyX, ctrl: true);
       await shell.click(_in(_files.last, 'gamma.txt'));

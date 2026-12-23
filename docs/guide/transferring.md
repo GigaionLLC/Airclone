@@ -18,7 +18,7 @@ description the app prints under each.
 | `Copy` | "Add source files to the destination." | Nothing. |
 | `Move` | "Copy, then delete from the source." | The **source** files, after they land. |
 | `Sync` | "Make destination match source (deletes extras)." | Anything on the **destination** that is not on the source. |
-| `Two-way sync` | "Keep both locations mirrored — changes flow both directions." | Either side, to match the other. Advanced mode only. |
+| `Two-way sync` | "Keep both locations mirrored — changes flow both directions." | Either side, to match the other. |
 
 The difference that matters:
 
@@ -86,10 +86,6 @@ Where to open it:
 With nothing selected it transfers the **whole current folder**. With a selection it
 transfers **the selected items**. The destination is the other pane when one has a
 location open; otherwise you are asked to pick one.
-
-You do **not** need Advanced mode to reach this dialog, or to use Sync, filters or
-dry runs in it. Advanced mode's own description says otherwise; the only thing it
-actually hides here is the `Two-way sync` mode.
 
 ### Settings tab
 
@@ -162,7 +158,7 @@ When nothing would change, the dialog says so and the run button is disabled.
 
 ## Syncing into a folder you are standing in
 
-In Advanced mode, right-click (long-press on a touch screen) a folder and choose
+Right-click (long-press on a touch screen) a folder and choose
 `Set as sync source`. Navigate anywhere else — another folder, another remote — and
 the right-click menu there offers `Sync <source> into this folder…`, or
 `Sync <source> to here…` on empty space. The item names the source, in red, because
@@ -201,9 +197,7 @@ and scheduled tasks have their own guards — see [scheduling](scheduling.md).
 
 ## Two-way sync and its baseline
 
-`Two-way sync` appears in the mode list only in Advanced mode.
-
-Its first run for a given pair of folders is not an ordinary sync. It establishes a
+The first run of a `Two-way sync` for a given pair of folders is not an ordinary sync. It establishes a
 baseline, and where the two sides differ, one side's file overwrites the other's.
 That cannot be undone. So an ad-hoc two-way sync started from the browser raises its
 own confirmation, `Establish two-way baseline`, naming `Path1` and `Path2` and
@@ -284,6 +278,14 @@ Every transfer, however it was started, appears in the same list.
 |---|---|
 | Desktop shell | The dock across the bottom. Toggle it from the top bar (`Show transfers` / `Hide transfers`). It is open when the app starts. |
 | Phone shell and Android TV | The `Transfers` tab. |
+| Windows Style | The `Transfers` button in the command bar, beside `Details`. In a narrow window or on a phone it is in the bar at the bottom, on a television in the list on the left. |
+| macOS Style | The round `Transfers` button in the toolbar. |
+
+In Windows Style and macOS Style the list opens by itself when you start a transfer, once for everything
+you start together. In a narrow window it is a strip under the files, and on a television a line. It goes
+away again a few seconds after all is done, but not when something failed. A scheduled task never opens
+it. To turn this off, untick `Open this when a transfer starts` in the list, or use **Settings → Transfers
+→ Open the list when a transfer starts**.
 
 The header reads `Transfers` followed by counts — `N active · N queued · N done` —
 and holds the pause button and `Clear finished` (with a drop-down arrow for narrower
@@ -346,10 +348,6 @@ then `1 at a time` through `8 at a time`.
 With `Unlimited`, pasting, dropping and `Copy to…` still send no more than 100 items
 at the same moment; the rest show as waiting and follow as soon as others are done.
 Saved tasks and transfers from the transfer dialog do not wait for those.
-
-This setting requires **Advanced mode**. On a phone the whole `Transfers` group in
-Settings only appears in Advanced mode; on the desktop the group is always there
-(for the downloads folder) but this row is not.
 
 Raising the limit immediately releases whatever is waiting. Console commands and
 archive operations do not occupy a transfer slot, so a long-running command cannot

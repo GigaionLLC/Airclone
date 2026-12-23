@@ -120,6 +120,7 @@ const Map<String, Glyph> kCommandGlyphs = {
   'savedTasks': Glyph.tasks,
   'backupWizard': Glyph.backup,
   'bandwidth': Glyph.bandwidth,
+  'showTransfers': Glyph.transfers,
   'transfersPanel': Glyph.transfers,
   'palette': Glyph.palette,
   'keyboardHelp': Glyph.keyboard,

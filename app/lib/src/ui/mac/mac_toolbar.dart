@@ -13,7 +13,7 @@ import '../layout_kit/transfers.dart';
 import '../title_bar_row.dart';
 import 'mac_button.dart';
 import 'mac_icons.dart';
-import 'mac_item.dart' show macTextWidth;
+import 'mac_item.dart' show MacName, macTextWidth;
 import 'mac_menu.dart';
 import 'mac_menus.dart';
 import 'mac_region.dart';
@@ -37,8 +37,9 @@ String macFolderName(Remote? remote, String path) => remote == null
 const macHome = 'Computer';
 
 /// What leaves the toolbar for the (...) menu when there is no room, in this
-/// order: the last one on it first. Back, the title and the search stay.
-enum MacToolbarPart { transfers, share, views }
+/// order. The transfers stay longest: people look for them where they were.
+/// Back, the title and the search never leave.
+enum MacToolbarPart { share, views, transfers }
 
 /// What fits in [room], the search included: [round] is the width of its button,
 /// which is all of it that shows when it has no room either. [before] is what
@@ -104,9 +105,13 @@ class MacToolbar extends ConsumerWidget {
     const gap = SizedBox(width: MacSizes.toolbarGap);
     final round = s.size.capsule;
     // Some of it always stays empty, to move the window by.
+    // The name of a remote gets more room than that of a folder.
+    final remote = ref.watch(
+      paneProvider(pane).select((p) => p.openFolder.isEmpty),
+    );
     final titleWidth = (macTextWidth(context, title, s.titleText) + 32).clamp(
       72.0,
-      220 * textScaleOf(context),
+      (remote ? 400 : 220) * textScaleOf(context),
     );
     void history(BuildContext context, Rect button) =>
         _showHistory(context, ref, pane, button);
@@ -134,12 +139,7 @@ class MacToolbar extends ConsumerWidget {
                 alignment: AlignmentDirectional.centerStart,
                 child: Semantics(
                   header: true,
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: s.titleText,
-                  ),
+                  child: MacName(title, style: s.titleText),
                 ),
               );
               return Row(
@@ -349,7 +349,7 @@ class MacMoreButtonState extends ConsumerState<MacMoreButton> {
       final now = s.ref.read(transferSummaryProvider).text;
       return now.isEmpty ? 'Transfers' : 'Transfers: $now';
     },
-    run: (s) => s.ref.read(macTransfersOpenProvider.notifier).state = true,
+    run: (s) => s.ref.read(transfersListProvider.notifier).open(),
   );
 
   void open() {

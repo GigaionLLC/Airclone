@@ -16,8 +16,9 @@ your first cloud connection.
 
 | Page | What it covers |
 | :--- | :--- |
-| **[What works on each platform](platforms.md)** | A checklist of every feature on every build (Windows, Microsoft Store, macOS, Mac App Store, Linux, Flatpak, Android, Android TV, iPhone and iPad), which features need Advanced mode, and why some are missing. |
-| [Getting started](getting-started.md) | Installing Airclone on each platform, the first-launch engine setup, what a remote is, adding and testing your first one, and what Advanced mode turns on. |
+| **[What works on each platform](platforms.md)** | A checklist of every feature on every build (Windows, Microsoft Store, macOS, Mac App Store, Linux, Flatpak, Android, Android TV, iPhone and iPad), and why some are missing. |
+| [Getting started](getting-started.md) | Installing Airclone on each platform, the first-launch engine setup, what a remote is, adding and testing your first one, and where the features for more experienced users are. |
+| [Your own Google sign-in](google-drive.md) | Why Google Drive and Google Photos get slow from April 1, 2027, and how to avoid it. |
 | [Browsing your files](browsing.md) | Panes, tabs, view modes, sorting, filter versus search, selection, the details panel, Quick Look, thumbnails and drag-and-drop. |
 | [Copying, moving and syncing](transferring.md) | The four transfer modes and why only Sync can lose data, dry runs and the preview, the conflict prompt, and the transfers list — including what pause really does. |
 | [Backing up a folder](backup.md) | The Back up a folder wizard, where the files land, why a backup only ever copies, how replaced files are kept as versions, the retention window, and how to restore. |
@@ -46,8 +47,7 @@ compared in [Browsing your files](browsing.md).
 
 **The full platform-by-platform checklist is on its own page: [What works on each
 platform](platforms.md).** It covers every build, including the Microsoft Store, Mac App Store,
-Flatpak, Google Play and Android TV builds. It marks which features need Advanced mode and explains
-why each missing feature is missing.
+Flatpak, Google Play and Android TV builds, and explains why each missing feature is missing.
 
 Two more differences that catch people out: the rclone engine ships inside the app on Windows,
 Android and Linux, is downloaded on first launch on the macOS direct-download build, and runs inside

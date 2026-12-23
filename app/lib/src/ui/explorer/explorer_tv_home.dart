@@ -16,9 +16,9 @@ import '../layout_kit/home_pick.dart';
 import '../layout_kit/places.dart';
 import '../layout_kit/service_name.dart';
 import '../layout_kit/storage.dart';
+import '../overflow_name.dart';
 import '../theme/tokens.dart';
 import '../touch.dart' show textEditingHasFocus;
-import 'explorer_nav_pane_label.dart';
 import 'explorer_nav_pane_row.dart' show explorerIconOf;
 import 'explorer_nav_row_path.dart';
 import 'explorer_style.dart';
@@ -205,9 +205,16 @@ class _ExplorerTvHomeState extends ConsumerState<ExplorerTvHome> {
                         runSpacing: _gap,
                         children: [
                           for (final t in tiles)
-                            SizedBox(
-                              width: width,
-                              height: explorerTvHeight(context, 84, lines: 2),
+                            ConstrainedBox(
+                              constraints: BoxConstraints(
+                                minWidth: width,
+                                maxWidth: width,
+                                minHeight: explorerTvHeight(
+                                  context,
+                                  84,
+                                  lines: 2,
+                                ),
+                              ),
                               child: t,
                             ),
                         ],
@@ -331,14 +338,14 @@ class _Tile extends ConsumerWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                ExplorerPlaceLabel(p.label, style: ExplorerTvText.of(s, 16)),
+                OverflowName(p.label, style: ExplorerTvText.of(s, 16)),
                 if (measured)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 3),
                     child: ExplorerStorageBar(share: 1 - free / total),
                   ),
                 if (note != null)
-                  ExplorerPlaceLabel(
+                  OverflowName(
                     note,
                     style: ExplorerTvText.of(
                       s,

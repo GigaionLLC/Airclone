@@ -66,7 +66,7 @@ void main() {
       shell.pane(0)
         ..setViewMode(mode)
         ..clearSelection()
-        ..selectOnly('Archive');
+        ..selectOnly('Photos');
       await t.pumpAndSettle();
       expect(shell.state(0).selectionCount, 1, reason: '$mode');
       await _search(t, shell, 'jpg');
@@ -82,7 +82,7 @@ void main() {
       expect(shell.state(0).viewMode, mode);
       expect(
         mode.byPath ? shell.state(0).tree.selected : shell.state(0).selected,
-        {'Archive'},
+        {'Photos'},
         reason: '$mode',
       );
     }

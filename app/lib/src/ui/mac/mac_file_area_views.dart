@@ -75,6 +75,7 @@ extension _Drawing on _MacFileAreaState {
                         ),
                       ),
                     ),
+                    ?googleSignInBar(context, ref, remote),
                     if (!results && s.filter.trim().isNotEmpty)
                       SearchSubfoldersRow(
                         query: s.filter,

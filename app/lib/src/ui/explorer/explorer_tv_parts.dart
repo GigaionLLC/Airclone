@@ -12,8 +12,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/motion.dart';
+import '../overflow_name.dart';
 import '../theme/tokens.dart';
-import 'explorer_nav_pane_label.dart';
 import 'explorer_style.dart';
 
 /// Letters for someone on a couch. Nothing on a television is smaller than
@@ -323,7 +323,7 @@ class ExplorerTvHeader extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    ExplorerPlaceLabel(
+                    OverflowName(
                       title,
                       style: ExplorerTvText.of(
                         s,
@@ -332,7 +332,7 @@ class ExplorerTvHeader extends StatelessWidget {
                       ),
                     ),
                     if (detail case final detail?)
-                      ExplorerPlaceLabel(
+                      OverflowName(
                         detail,
                         style: ExplorerTvText.of(
                           s,

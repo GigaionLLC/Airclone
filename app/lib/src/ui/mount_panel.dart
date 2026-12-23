@@ -14,6 +14,7 @@ import '../state/remotes_provider.dart';
 import 'dialog_body.dart';
 import 'disclosure.dart';
 import 'mount_options_editor.dart';
+import 'overflow_name.dart';
 import 'theme/tokens.dart';
 import '../state/build_flavor.dart';
 import '../state/flatpak_host_access.dart';
@@ -408,11 +409,16 @@ class _MountDialogState extends ConsumerState<_MountDialog> {
               DropdownButtonFormField<String>(
                 initialValue: _remote,
                 isExpanded: true,
+                // As high as the longest name needs.
+                itemHeight: null,
                 dropdownColor: c.surfaceRaised,
                 decoration: _dec(c, 'Pick a remote'),
                 items: [
                   for (final r in remotes)
-                    DropdownMenuItem(value: r.name, child: Text(r.name)),
+                    DropdownMenuItem(
+                      value: r.name,
+                      child: OverflowName(r.name),
+                    ),
                 ],
                 onChanged: (v) {
                   setState(() => _remote = v);
@@ -721,11 +727,9 @@ class _MountDialogState extends ConsumerState<_MountDialog> {
                 Icon(Icons.usb, size: 16, color: c.textMuted),
                 const SizedBox(width: Space.x2),
                 Expanded(
-                  child: Text(
+                  child: OverflowName(
                     '${m.mountPoint}   ${m.fs}',
                     style: TextStyle(color: c.text, fontSize: 12),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 IconButton(

@@ -1,4 +1,3 @@
-import 'package:airclone/src/state/advanced_mode.dart';
 import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/clipboard_controller.dart';
 import 'package:airclone/src/state/pane_layout.dart';
@@ -73,6 +72,9 @@ void main() {
           ..removeWhere((id, _) => r.button(id).evaluate().isNotEmpty);
         expect(wanted.length - gone.length, greaterThanOrEqualTo(before));
         before = wanted.length - gone.length;
+        if (!split && r.button('transfer').evaluate().isNotEmpty) {
+          expect(r.button('view'), findsOneWidget, reason: 'View goes last');
+        }
         final more = t.getRect(r.button('more'));
         expect(
           more.right,
@@ -108,7 +110,6 @@ void main() {
     t,
   ) async {
     final r = await pumpCommands(t, split: true);
-    await r.container.read(advancedModeProvider.notifier).set(true);
     r.pane(0).toggleSelect('alpha.txt');
     await r.settle();
     await r.press('more');
@@ -223,8 +224,6 @@ void main() {
 
   testWidgets("Transfer has the app's own dialog", (t) async {
     final r = await pumpCommands(t, split: true);
-    // Two-way is only offered in Advanced mode.
-    await r.container.read(advancedModeProvider.notifier).set(true);
     r.pane(0).toggleSelect('alpha.txt');
     await t.pump();
     await r.press('transfer');
