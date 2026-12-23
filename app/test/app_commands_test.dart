@@ -80,7 +80,7 @@ const _surfaces = <String, List<String>>{
 
 /// Commands with a home of their own outside the menus: the navigation row, the
 /// tab row, the Details button and the keyboard.
-const _ownHome = {
+final _ownHome = {
   'back',
   'forward',
   'up',
@@ -97,6 +97,8 @@ const _ownHome = {
   'previousTab',
   'nextRegion',
   'previousRegion',
+  // Only in layouts that name them, in menus of their own.
+  ...MoreCommands.allIds,
 };
 
 extension on Shell {

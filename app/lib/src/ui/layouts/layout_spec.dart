@@ -41,6 +41,18 @@ class TitleBarLook {
   final Color Function(BuildContext context) color;
 }
 
+/// The sizes a view steps through, smallest first.
+@immutable
+class SizeSteps {
+  const SizeSteps(this.all, {required this.normal});
+  final List<double> all;
+  final double normal;
+
+  /// The one a view of [size] is drawn in.
+  double nearest(double size) =>
+      all.reduce((a, b) => (b - size).abs() < (a - size).abs() ? b : a);
+}
+
 /// Something done when the window is arranged for a layout, or for another one
 /// instead. With [keepTabs] both have window tabs, which stay as they are.
 typedef LayoutChange = void Function(WidgetRef ref, {required bool keepTabs});
@@ -66,6 +78,16 @@ class LayoutSpec {
     this.goToFolder,
     this.quickLook,
     this.goToRegion,
+    this.extras = const {},
+    this.iconSteps,
+    this.folderMenu,
+    this.selectPattern,
+    this.chooseColumns,
+    this.chooseCaptions,
+    this.tabOverview,
+    this.newTabShowsFolder = false,
+    this.tabsOpenBehind = false,
+    this.infoName = 'Get info',
     this.sidebarName = 'Navigation pane',
     this.sidebarWidth = 240,
     this.favoritesName = 'Quick access',
@@ -122,6 +144,28 @@ class LayoutSpec {
 
   /// Puts the keyboard in the next part of the window; for [LayoutPart.regions].
   final void Function(CommandScope s, {required bool back})? goToRegion;
+
+  /// The commands of `commands/more_commands.dart` it has, by id.
+  final Set<String> extras;
+
+  /// The sizes of its icons, in the grid and in the list.
+  final ({SizeSteps grid, SizeSteps list})? iconSteps;
+
+  /// What only some layouts have; a command without its hook is not there.
+  final void Function(CommandScope s)? folderMenu;
+  final void Function(CommandScope s)? selectPattern;
+  final void Function(CommandScope s)? chooseColumns;
+  final void Function(CommandScope s)? chooseCaptions;
+  final void Function(CommandScope s)? tabOverview;
+
+  /// A new tab shows the open folder rather than the start page.
+  final bool newTabShowsFolder;
+
+  /// Folders opened in a new tab do not come to the front.
+  final bool tabsOpenBehind;
+
+  /// What [showInfo] is called.
+  final String infoName;
 
   /// What menus call these two.
   final String sidebarName;

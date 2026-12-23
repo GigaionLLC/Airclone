@@ -225,6 +225,13 @@ class WindowTabs extends Notifier<WindowTabsState> {
         if (!background) _current = w;
       });
 
+  /// A tab at the end on the folder that is open now, without listing it again.
+  void openSame() => _edit(() {
+    final w = _Win(_current.shown.sameFolder(), _home());
+    _wins.add(w);
+    _current = w;
+  });
+
   /// A second window tab right after [id], in the same place on both sides.
   void duplicate(int id) => _edit(() {
     final w = _byId(id);

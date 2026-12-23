@@ -57,6 +57,7 @@ import 'archive_actions.dart';
 import 'command.dart';
 import 'entry_target.dart';
 import 'file_actions.dart';
+import 'more_commands.dart';
 import 'primary_key.dart';
 import 'file_actions.dart'
     as actions
@@ -65,6 +66,7 @@ import 'side_panes.dart';
 import 'thumbnail_commands.dart';
 
 export 'command.dart';
+export 'more_commands.dart' show MoreCommands;
 
 abstract final class AppCommands {
   // -- Making things ----------------------------------------------------------
@@ -406,7 +408,11 @@ abstract final class AppCommands {
         if (s.tabs.enabled) {
           s.ref
               .read(windowTabsProvider.notifier)
-              .openNew(remote: f.remote, path: f.path, background: i > 0);
+              .openNew(
+                remote: f.remote,
+                path: f.path,
+                background: i > 0 || s.spec.tabsOpenBehind,
+              );
         } else {
           s.controller.newTab();
           await s.controller.open(f.remote, path: f.path);
@@ -503,7 +509,7 @@ abstract final class AppCommands {
 
   static final getInfo = AppCommand(
     id: 'getInfo',
-    label: (_) => 'Get info',
+    label: (s) => s.spec.infoName,
     icon: (_) => Icons.info_outline,
     whileTyping: true,
     blocked: properties.blocked,
@@ -511,7 +517,7 @@ abstract final class AppCommands {
         s.spec.showInfo == null ? properties.call(s) : s.spec.showInfo!(s),
   );
 
-  static final pin = AppCommand(
+  static final AppCommand pin = AppCommand(
     id: 'pin',
     label: (s) => _pinned(s)
         ? 'Unpin from ${s.spec.favoritesName}'
@@ -519,6 +525,11 @@ abstract final class AppCommands {
     icon: (s) => _pinned(s) ? Icons.push_pin : Icons.push_pin_outlined,
     applies: (s) => s.folder != null,
     run: (s) => toggleFavorite(s.ref, s.folder!.remote, s.folder!.path),
+    // The open folder, whatever is selected in it. A second press leaves it.
+    byKey: (s) {
+      final at = CommandScope(s.context, s.ref, pane: s.pane, background: true);
+      if (at.folder != null && !_pinned(at)) pin.call(at);
+    },
   );
 
   // -- Getting around ---------------------------------------------------------
@@ -1295,7 +1306,8 @@ abstract final class AppCommands {
     whileTyping: true,
     run: (s) {
       if (!s.tabs.enabled) return s.controller.newTab();
-      s.ref.read(windowTabsProvider.notifier).openNew();
+      final tabs = s.ref.read(windowTabsProvider.notifier);
+      s.spec.newTabShowsFolder ? tabs.openSame() : tabs.openNew();
       // It has no split, and the keyboard is on what is in it.
       askExplorerFiles(s.ref, 0, ExplorerFileAsk.focus);
     },
@@ -1415,6 +1427,7 @@ abstract final class AppCommands {
     ...[bandwidth, transfersPanel, palette, keyboardHelp, settings],
     ...[newTab, duplicateTab, closeTab, closeOtherTabs, closeTabsRight],
     ...[reopenTab, nextTab, previousTab],
+    ...MoreCommands.all,
   ];
 }
 
@@ -1440,6 +1453,10 @@ KeyEventResult runCommandKey(
       }
       if (k.isBare && _isForControl(k.trigger)) continue;
       final s = made;
+      if (c.byKey case final run?) {
+        run(s);
+        return KeyEventResult.handled;
+      }
       if (!c.applies(s)) continue;
       if (c == AppCommands.paste) _sayWhyNotPasted(s);
       c.call(s);
@@ -1450,10 +1467,15 @@ KeyEventResult runCommandKey(
 }
 
 /// Whether a text field does something of its own with [k]. Option and Command
-/// with an arrow move through the text on an Apple keyboard.
+/// with an arrow move through the text on an Apple keyboard. A sign such as "/"
+/// is typed, and so are those of Option.
 bool _edits(CommandKey k) =>
     k.trigger == LogicalKeyboardKey.backspace ||
-    k.isArrow && (isAppleKeys || k.primary);
+    k.isArrow && (isAppleKeys || k.primary) ||
+    !k.primary &&
+        !k.control &&
+        (!k.alt || isAppleKeys) &&
+        k.trigger.keyLabel.length == 1;
 
 /// Enter and Space press the button or open the place that has the keyboard.
 /// Only on the files are they keys of the layout.

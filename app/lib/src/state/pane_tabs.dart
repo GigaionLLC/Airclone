@@ -61,6 +61,7 @@ extension type PaneTab._(_Session _ses) {
             path: s.path,
             viewMode: s.viewMode,
             gridSize: s.gridSize,
+            listSize: s.listSize,
             sortKey: s.sortKey,
             ascending: s.ascending,
           ),
@@ -68,6 +69,36 @@ extension type PaneTab._(_Session _ses) {
         ..history = [..._ses.history]
         ..idx = _ses.idx
         ..waiting = s.remote != null,
+    );
+  }
+
+  /// A new tab on the folder that is open in this one, with the listing it has:
+  /// nothing is asked of the remote unless there is none. Nothing is selected in
+  /// it. On Home where this one is, or for a console.
+  PaneTab sameFolder() {
+    final s = view;
+    final remote = s.remote;
+    if (kind == PaneKind.console || remote == null) return PaneTab.home(s);
+    final at = s.openFolder;
+    return PaneTab._(
+      _Session(
+          BrowserState(
+            remote: remote,
+            path: at,
+            entries: s.openEntries,
+            viewMode: s.viewMode,
+            gridSize: s.gridSize,
+            listSize: s.listSize,
+            sortKey: s.sortKey,
+            ascending: s.ascending,
+            hiddenUndecryptable: at == s.path ? s.hiddenUndecryptable : 0,
+            hidden: s.hidden,
+            order: s.order,
+          ),
+        )
+        ..history = [PanePlace(remote, at)]
+        ..listedAt = _ses.listedAt
+        ..waiting = _ses.waiting || s.openLoading || s.openError != null,
     );
   }
 

@@ -116,6 +116,45 @@ class MountController extends Notifier<List<MountInfo>> {
     await _poll();
   }
 
+  /// Unmounts [mountPoint], or returns why it is still there.
+  Future<String?> unmountOrSay(String mountPoint) async {
+    final client = ref.read(engineControllerProvider).client;
+    if (client == null) return 'Engine not ready.';
+    String? why;
+    try {
+      await RcApi(client).mount.unmount(mountPoint);
+    } on RcloneException catch (e) {
+      why = e.message;
+    } catch (e) {
+      why = '$e';
+    }
+    await _poll();
+    // It may have been gone already.
+    return state.any((m) => m.mountPoint == mountPoint) ? why : null;
+  }
+
+  /// How many files are still to be uploaded from [mount], or null when that
+  /// cannot be found out. Without a cache there are none: a file is then written
+  /// to the remote before the program that saved it goes on.
+  Future<int?> uploadsWaiting(MountInfo mount) async {
+    final client = ref.read(engineControllerProvider).client;
+    if (client == null) return null;
+    try {
+      final said = await RcApi(
+        client,
+      ).vfs.stats(fs: mount.fs.isEmpty ? null : mount.fs);
+      final cache = said['diskCache'];
+      if (cache is! Map) return 0;
+      var files = 0;
+      for (final key in const ['uploadsInProgress', 'uploadsQueued']) {
+        if (cache[key] case final num n) files += n.toInt();
+      }
+      return files;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> unmountAll() async {
     final client = ref.read(engineControllerProvider).client;
     if (client == null) return;
