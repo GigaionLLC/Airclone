@@ -13,6 +13,13 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-23 02:23] - Ctrl let go of together with the button still copies, in every style
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/layout_kit/{drag,place_drop}.dart`, `ui/linux/linux_file_area*.dart`, `ui/explorer/explorer_file_area*.dart`, `ui/mac/{mac_file_area,mac_columns}*.dart`; tests `drop_moment`, `same_disk`, `linux_real_use`, `mac_quick_look`
+**Database/API Changes:** None. `KitLastDrop` holds what the label of a drag said last; every area that takes drops goes by it.
+**Summary:** A hand lets go of Ctrl and the button at once, and the system may tell of the key first: files that "Copy to" was said of were then moved. Linux Style had a rule for this in its file area only. It is shared now, and holds for the side bar, the tabs, the path bar and the files of all three styles: what the label said up to 200 ms before still counts when only a key was let go of, never when the pointer is over another folder. Checked in the app on Linux, in all three styles.
+
 ## [2026-12-23 05:00] - A third look at drops, pasting with the keyboard, and hidden files
 
 **Agent:** Claude Code (Claude Opus 5.6)
