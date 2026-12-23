@@ -79,8 +79,13 @@ void main() {
     for (final c in keys) {
       expect(s.spec.keys.of(c.id), isNotEmpty, reason: c.id);
     }
-    // Go to Folder does it here.
-    final elsewhere = {AppCommands.editAddress};
+    final elsewhere = {
+      // Go to Folder does it here.
+      AppCommands.editAddress,
+      // Their rows are in a View menu of this layout.
+      AppCommands.view,
+      AppCommands.show,
+    };
     expect([
       for (final c in AppCommands.all)
         if (c.isIn(s.spec) &&
