@@ -10,17 +10,21 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+/// Drop targets ask the native side for the engine. In a test nobody is there,
+/// and that call fails as soon as real time passes, in whichever test runs by
+/// then. This leaves it unanswered instead.
+void leaveDropTargetsUnanswered() => TestDefaultBinaryMessengerBinding
+    .instance
+    .defaultBinaryMessenger
+    .setMockMethodCallHandler(
+      const MethodChannel('dev.irondash.engine_context'),
+      (_) => Completer<Object?>().future,
+    );
+
 /// Loads real fonts, so a picture shows text and icons rather than boxes. Text
 /// needs a Windows machine; elsewhere it stays boxes and nothing fails.
 Future<void> loadExplorerFonts() async {
-  // Drop targets ask the native side for the engine. A picture runs in real
-  // time, so without an answer that call fails in the middle of it; leave it
-  // unanswered instead.
-  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-      .setMockMethodCallHandler(
-        const MethodChannel('dev.irondash.engine_context'),
-        (_) => Completer<Object?>().future,
-      );
+  leaveDropTargetsUnanswered();
   final text = File(r'C:\Windows\Fonts\segoeui.ttf');
   if (text.existsSync()) {
     final bytes = ByteData.sublistView(text.readAsBytesSync());

@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:airclone/src/state/cache_crypto.dart';
+import 'package:airclone/src/state/thumbnail_disk.dart';
 import 'package:airclone/src/state/thumbnail_rule.dart';
 import 'package:airclone/src/state/thumbnail_service.dart';
 import 'package:airclone/src/ui/thumbnail_image.dart';
@@ -64,6 +66,51 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     }, () => cloud.web);
   });
+
+  for (final large in [false, true]) {
+    testWidgets('a file that arrives while another tile looks on disk is not '
+        'downloaded again${large ? ', nor for its larger size' : ''}', (
+      tester,
+    ) async {
+      final cloud = FakeCloud();
+      await http.runWithClient(() async {
+        useTempCacheDir();
+        late HeldDisk disk;
+        final c = cloudContainer(
+          cloud,
+          overrides: [
+            thumbDiskProvider.overrideWith((ref) => disk = HeldDisk(ref)),
+          ],
+        );
+        c.read(thumbDiskProvider);
+        final service = c.read(thumbnailServiceProvider);
+        ThumbRequest of(bool large) => ThumbRequest(
+          url: 'http://127.0.0.1:1/a',
+          headers: const {},
+          cacheKey: large ? 'a512' : 'a256',
+          twinKey: large ? 'a256' : 'a512',
+          size: large ? kLargeThumbPx : kThumbPx,
+        );
+        await tester.runAsync(() async {
+          final sent = Completer<void>();
+          final answer = Completer<void>();
+          cloud.beforeFile = () {
+            sent.complete();
+            return answer.future;
+          };
+          final first = service.load(of(false));
+          await sent.future;
+          disk.hold();
+          final second = service.load(of(large));
+          answer.complete();
+          expect(await first, isNotNull);
+          disk.release();
+          expect(await second, isNotNull);
+        });
+        expect(cloud.fetched, hasLength(1));
+      }, () => cloud.web);
+    });
+  }
 
   testWidgets('a remote with thumbnails off is not read at startup', (
     tester,
