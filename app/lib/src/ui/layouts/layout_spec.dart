@@ -62,6 +62,7 @@ class LayoutSpec {
     this.explorerViews = false,
     this.newestFirst = false,
     this.renamesInPlace,
+    this.newFolder,
     this.showInfo,
     this.goToFolder,
     this.quickLook,
@@ -109,6 +110,9 @@ class LayoutSpec {
   /// Whether its file area edits the name of the selected entry where it is,
   /// when asked with `askExplorerFiles`. Null: never.
   final bool Function(CommandScope s)? renamesInPlace;
+
+  /// Makes a folder in the open one. Null asks for its name first.
+  final void Function(CommandScope s)? newFolder;
 
   /// Get info. Null opens the details pane.
   final void Function(CommandScope s)? showInfo;
