@@ -4,9 +4,11 @@ library;
 
 import 'package:airclone/src/state/device_form.dart';
 import 'package:airclone/src/state/folder_outcome.dart';
+import 'package:airclone/src/state/transfers_list.dart';
 import 'package:airclone/src/ui/layout_kit/drag.dart';
 import 'package:airclone/src/ui/linux/linux_drag.dart';
 import 'package:airclone/src/ui/linux/linux_file_area.dart';
+import 'package:airclone/src/ui/linux/linux_jobs_bubble.dart';
 import 'package:airclone/src/ui/linux/linux_message.dart';
 import 'package:airclone/src/ui/linux/linux_places_page.dart';
 import 'package:airclone/src/ui/linux/linux_preview.dart';
@@ -325,6 +327,23 @@ void main() {
       expect(shell.selected, stays ? {'hill.txt'} : isEmpty);
       await t.pumpWidget(const SizedBox());
     }
+  }, variant: shellPlatform);
+
+  testWidgets('Escape in the files closes the transfers that opened by '
+      'themselves, after a search', (t) async {
+    final shell = await pumpLinux(t, client: linuxFiles());
+    await shell.click('dune.txt');
+    shell.container.read(transfersListProvider.notifier).state =
+        TransfersShown.byItself;
+    shell.pane(0).setFilter('dune');
+    await t.pumpAndSettle();
+    expect(find.byType(LinuxJobsBubble), findsOneWidget);
+    await shell.press(_K.escape);
+    expect(shell.state(0).filter, isEmpty);
+    expect(find.byType(LinuxJobsBubble), findsOneWidget);
+    await shell.press(_K.escape);
+    expect(find.byType(LinuxJobsBubble), findsNothing);
+    expect(shell.selected, {'dune.txt'});
   }, variant: shellPlatform);
 
   testWidgets(

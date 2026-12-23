@@ -111,20 +111,25 @@ class _LinuxShellState extends ConsumerState<LinuxShell> {
 
   static final _letter = RegExp(r'^[\p{L}\p{N}]', unicode: true);
 
-  /// A letter or a digit on anything but a field begins a search with it, and
-  /// Escape ends one.
+  /// A letter or a digit on anything but a field begins a search with it.
+  /// Escape ends one, and else closes the list of transfers, which leaves the
+  /// keyboard with the files when it opens by itself.
   KeyEventResult _search(KeyEvent e) {
     if (e is! KeyDownEvent || textEditingHasFocus()) {
       return KeyEventResult.ignored;
     }
     final pane = ref.read(activePaneProvider);
     final state = ref.read(paneProvider(pane));
-    if (state.remote == null) return KeyEventResult.ignored;
     if (e.logicalKey == LogicalKeyboardKey.escape) {
-      if (!linuxIsSearching(state)) return KeyEventResult.ignored;
+      if (state.remote == null || !linuxIsSearching(state)) {
+        if (KitFloats.instance.isEmpty) return KeyEventResult.ignored;
+        KitFloats.instance.closeLast();
+        return KeyEventResult.handled;
+      }
       endLinuxSearch(ref, pane);
       return KeyEventResult.handled;
     }
+    if (state.remote == null) return KeyEventResult.ignored;
     final keys = HardwareKeyboard.instance;
     // Both together are how some keyboards write a letter.
     final command =
