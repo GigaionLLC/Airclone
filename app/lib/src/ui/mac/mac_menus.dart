@@ -1,14 +1,17 @@
-/// What is in the menus of the macOS Style layout, all of it made from the
-/// shared commands.
+/// What is in the menus of the macOS Style layout, and in what order. All of it
+/// is made from the shared commands.
 library;
 
 import 'package:flutter/widgets.dart';
 
+import '../../state/browser_controller.dart' show ViewMode;
+import '../../state/host_platform.dart';
 import '../commands/app_commands.dart';
-import '../commands/command_menus.dart';
+import '../commands/thumbnail_commands.dart';
 import '../layout_kit/menu.dart';
 import '../layout_kit/places.dart';
 import 'mac_icons.dart';
+import 'mac_info.dart';
 import 'mac_menu.dart';
 
 enum MacMenu {
@@ -22,8 +25,11 @@ enum MacMenu {
   place,
   tab,
 
-  /// The (...) button.
+  /// The (...) button: a menu bar in one menu.
   more,
+
+  /// How the files are shown, for a button of its own. Also part of [more].
+  view,
 }
 
 /// Opens [menu] for [s] at a point of the screen, or [below] the place of a
@@ -41,12 +47,17 @@ Future<void> showMacMenu(
   CommandScope s, {
   Offset at = Offset.zero,
   Rect? below,
-}) => showMacMenuRows(
-  context,
-  macMenuRows(s, macMenuGroups(menu)),
-  at: at,
-  below: below,
-);
+}) {
+  // A scope works these out when it is first asked. Now, and not when something
+  // else may be selected or another tab be in front.
+  (s.other, s.groups, s.one, s.folder, s.tabIndex);
+  return showMacMenuRows(
+    context,
+    macMenuRows(s, macMenuGroups(menu)),
+    at: at,
+    below: below,
+  );
+}
 
 /// What the commands call [place].
 CommandPlace macPlace(KitPlace place) => CommandPlace(
@@ -60,41 +71,246 @@ CommandPlace macPlace(KitPlace place) => CommandPlace(
   path: place.path,
 );
 
-/// Stand-in: the order of the shared menus, with what only this layout offers.
+AppCommand _submenu(
+  String id,
+  String label,
+  List<List<AppCommand>> groups, {
+  bool Function(CommandScope s)? applies,
+}) => AppCommand(
+  id: 'mac.$id',
+  label: (_) => label,
+  applies: applies ?? (s) => menuGroups(s, groups).isNotEmpty,
+  children: (_) => groups,
+);
+
+/// The shared one is about the open folder, and has nothing to say without one.
+final _placeInfo = AppCommand(
+  id: 'mac.placeInfo',
+  label: (_) => 'Get Info',
+  applies: (s) => s.place != null,
+  run: showMacInfo,
+);
+
+final _iconSizes = _submenu('iconSize', 'Icon Size', [
+  [
+    for (final v in AppCommands.views)
+      if (v.id.startsWith('view.icons')) v,
+  ],
+], applies: (s) => s.state.viewMode == ViewMode.grid);
+
+final _fourViews = [
+  AppCommands.viewIcons,
+  AppCommands.viewFolders,
+  AppCommands.viewColumns,
+  AppCommands.viewOneLarge,
+];
+
+/// Those of other layouts are left out because they do not apply.
+final _otherViews = [
+  for (final v in AppCommands.views)
+    if (!_fourViews.contains(v) && !v.id.startsWith('view.icons')) v,
+];
+
+final _view = [
+  _fourViews,
+  [..._otherViews, _iconSizes],
+  [AppCommands.sort],
+  [AppCommands.navPane, AppCommands.previewPane, AppCommands.details],
+  [AppCommands.pathBar, AppCommands.statusBar],
+  [AppCommands.splitView, AppCommands.transfersPanel],
+  [AppCommands.thumbnails, ThumbnailCommands.never],
+];
+
+final _more = [
+  [
+    _submenu('app', 'Airclone', [
+      [AppCommands.settings],
+      [
+        AppCommands.savedTasks,
+        AppCommands.backupWizard,
+        AppCommands.bandwidth,
+        AppCommands.mount,
+        AppCommands.serve,
+        AppCommands.networkStream,
+        AppCommands.console,
+      ],
+      [AppCommands.emptyTrash],
+    ]),
+    _submenu('file', 'File', [
+      [
+        AppCommands.newFolder,
+        AppCommands.newTab,
+        AppCommands.openItem,
+        AppCommands.openWith,
+        AppCommands.openExternal,
+        AppCommands.openNewTab,
+        AppCommands.closeTab,
+      ],
+      [
+        AppCommands.getInfo,
+        AppCommands.rename,
+        AppCommands.compress,
+        AppCommands.extractHere,
+        AppCommands.extractTo,
+        AppCommands.duplicate,
+        AppCommands.preview,
+      ],
+      [
+        AppCommands.share,
+        AppCommands.uploadFile,
+        AppCommands.uploadUrl,
+        AppCommands.download,
+        AppCommands.transfer,
+        AppCommands.pin,
+      ],
+      [AppCommands.delete],
+      [
+        AppCommands.folderSize,
+        AppCommands.storageBreakdown,
+        AppCommands.findDuplicates,
+      ],
+      [AppCommands.search, AppCommands.searchSubfolders],
+    ]),
+    _submenu('edit', 'Edit', [
+      [
+        AppCommands.cut,
+        AppCommands.copy,
+        AppCommands.paste,
+        AppCommands.moveHere,
+      ],
+      [
+        AppCommands.selectAll,
+        AppCommands.selectNone,
+        AppCommands.invertSelection,
+      ],
+      [AppCommands.copyPath],
+    ]),
+    _submenu('view', 'View', _view),
+    _submenu('go', 'Go', [
+      [AppCommands.back, AppCommands.forward, AppCommands.up],
+      [AppCommands.showInFolder],
+      [AppCommands.goToFolder, AppCommands.refresh],
+      [
+        AppCommands.addRemote,
+        AppCommands.encryptRemote,
+        AppCommands.addLocation,
+      ],
+    ]),
+    _submenu('window', 'Window', [
+      [AppCommands.previousTab, AppCommands.nextTab],
+      [
+        AppCommands.duplicateTab,
+        AppCommands.reopenTab,
+        AppCommands.closeOtherTabs,
+        AppCommands.closeTabsRight,
+      ],
+      [
+        AppCommands.copyToOther,
+        AppCommands.moveToOther,
+        AppCommands.openOtherPane,
+      ],
+      [AppCommands.nextRegion, AppCommands.previousRegion],
+    ]),
+    _submenu('help', 'Help', [
+      [AppCommands.palette, AppCommands.keyboardHelp],
+    ]),
+  ],
+];
+
+final _item = [
+  [
+    AppCommands.showInFolder,
+    AppCommands.openItem,
+    AppCommands.openNewTab,
+    AppCommands.openWith,
+    AppCommands.openExternal,
+  ],
+  [AppCommands.delete],
+  [
+    AppCommands.getInfo,
+    AppCommands.rename,
+    AppCommands.compress,
+    AppCommands.duplicate,
+    AppCommands.preview,
+  ],
+  [AppCommands.copy, AppCommands.pasteInto, AppCommands.share],
+  [
+    _submenu('itemMore', 'More', [
+      [AppCommands.cut, AppCommands.transfer, AppCommands.download],
+      [
+        AppCommands.copyToOther,
+        AppCommands.moveToOther,
+        AppCommands.openOtherPane,
+      ],
+      [AppCommands.extractHere, AppCommands.extractTo, AppCommands.listArchive],
+      [
+        AppCommands.pin,
+        AppCommands.reveal,
+        AppCommands.copyPath,
+        AppCommands.publicLink,
+        AppCommands.checksums,
+        AppCommands.showThumbnail,
+        AppCommands.properties,
+      ],
+    ]),
+  ],
+];
+
+final _folder = [
+  [AppCommands.newFolder],
+  [AppCommands.getInfo],
+  [AppCommands.paste, AppCommands.moveHere],
+  [_submenu('folderView', 'View', _view), AppCommands.sort],
+  [
+    _submenu('folderMore', 'More', [
+      [AppCommands.newMenu, AppCommands.transfer],
+      [AppCommands.pin, AppCommands.copyPath, AppCommands.properties],
+      [AppCommands.refresh],
+    ]),
+  ],
+];
+
+final _place = [
+  [AppCommands.open, AppCommands.openNewTab],
+  [AppCommands.pasteInto],
+  [AppCommands.pin, AppCommands.removeLocation],
+  [_placeInfo],
+  [
+    AppCommands.testRemote,
+    AppCommands.editRemote,
+    AppCommands.signInAgain,
+    AppCommands.duplicateRemote,
+  ],
+  [AppCommands.mount, AppCommands.serve],
+  [
+    _submenu('placeMore', 'More', [
+      [AppCommands.openOtherPane],
+      [AppCommands.setSyncSource, AppCommands.syncToHere],
+      [AppCommands.thumbnails],
+      [AppCommands.copyPath],
+    ]),
+  ],
+  [AppCommands.deleteRemote],
+];
+
+final _tab = [
+  [
+    AppCommands.closeTab,
+    AppCommands.closeOtherTabs,
+    AppCommands.closeTabsRight,
+  ],
+  [AppCommands.newTab, AppCommands.duplicateTab, AppCommands.reopenTab],
+];
+
+/// The order of [menu]. What the original has comes first, and what only the app
+/// can do is at the end under "More".
 List<List<AppCommand>> macMenuGroups(MacMenu menu) => switch (menu) {
-  MacMenu.item => [
-    ...CommandMenus.item,
-    [
-      AppCommands.getInfo,
-      AppCommands.rename,
-      AppCommands.duplicate,
-      AppCommands.share,
-    ],
-    [AppCommands.cut, AppCommands.copy, AppCommands.pasteInto],
-    [AppCommands.delete],
-  ],
-  MacMenu.folder => [
-    ...CommandMenus.folder,
-    [AppCommands.moveHere, AppCommands.getInfo],
-  ],
-  MacMenu.place => CommandMenus.place,
-  MacMenu.tab => CommandMenus.tab,
-  MacMenu.more => [
-    [AppCommands.newMenu, AppCommands.newTab, AppCommands.reopenTab],
-    [AppCommands.view, AppCommands.sort, AppCommands.details],
-    [AppCommands.goToFolder, AppCommands.up, AppCommands.refresh],
-    [
-      AppCommands.cut,
-      AppCommands.copy,
-      AppCommands.paste,
-      AppCommands.moveHere,
-      AppCommands.rename,
-      AppCommands.duplicate,
-      AppCommands.delete,
-    ],
-    [AppCommands.transfer, AppCommands.copyToOther, AppCommands.moveToOther],
-    ...CommandMenus.overflow,
-  ],
+  MacMenu.item => _item,
+  MacMenu.folder => _folder,
+  MacMenu.place => _place,
+  MacMenu.tab => _tab,
+  MacMenu.more => _more,
+  MacMenu.view => _view,
 };
 
 /// [groups] as rows, leaving out what does not apply. Most rows have no icon.
@@ -106,30 +322,137 @@ List<KitMenuEntry> macMenuRows(CommandScope s, List<List<AppCommand>> groups) =>
       ],
     ];
 
-final _withIcon = {
-  AppCommands.viewIcons,
-  AppCommands.viewFolders,
-  AppCommands.viewColumns,
-  AppCommands.viewOneLarge,
-  AppCommands.share,
-  AppCommands.delete,
+final _withIcon = {..._fourViews, AppCommands.share, AppCommands.delete};
+
+/// They say "Show" or "Hide", so they need no tick.
+final _shownOrHidden = {
+  AppCommands.navPane: 'Sidebar',
+  AppCommands.previewPane: 'Preview',
+  AppCommands.details: 'Details Pane',
+  AppCommands.pathBar: 'Path Bar',
+  AppCommands.statusBar: 'Status Bar',
+  AppCommands.splitView: 'Second Pane',
+  AppCommands.transfersPanel: 'Transfers List',
 };
 
 KitMenuItem _row(CommandScope s, AppCommand c) {
   final glyph = _withIcon.contains(c) ? macCommandGlyph(c, s) : null;
   return KitMenuItem(
-    label: _label(c, s),
+    label: macCommandLabel(c, s),
     art: glyph == null ? null : MacIcon(glyph),
     shortcut: s.shortcutOf(c),
     blocked: c.blocked(s),
     tooltip: c.detail?.call(s),
-    mark: c.mark,
+    mark: _shownOrHidden.containsKey(c) ? null : c.mark,
     on: c.isOn?.call(s) ?? false,
     children: c.children == null ? null : () => macMenuRows(s, c.children!(s)),
     onSelected: () => c.call(s),
   );
 }
 
-/// It never goes to a trash without saying so: the dots are for the question.
-String _label(AppCommand c, CommandScope s) =>
-    c == AppCommands.delete ? 'Delete\u2026' : c.label(s);
+/// The words of this layout for [c], as its menus have them. With the name of
+/// the one entry it is about, or how many there are, where that helps.
+String macCommandLabel(AppCommand c, CommandScope s) {
+  if (_shownOrHidden[c] case final part?) {
+    return '${c.isOn!(s) ? 'Hide' : 'Show'} $part';
+  }
+  if (c == AppCommands.copy || c == AppCommands.compress) {
+    final verb = c == AppCommands.copy ? 'Copy' : 'Compress';
+    final what = switch (s.files.length) {
+      0 => '',
+      1 => ' "${_short(s.files.single.name)}"',
+      final n => ' $n Items',
+    };
+    return '$verb$what${c == AppCommands.copy ? '' : '\u2026'}';
+  }
+  if (c == AppCommands.pin) {
+    return macCommandGlyph(c, s) == Glyph.unpin
+        ? 'Remove from Favorites'
+        : 'Add to Favorites';
+  }
+  if (c == AppCommands.openNewTab) {
+    return s.folders.length > 1 ? 'Open in New Tabs' : 'Open in New Tab';
+  }
+  if (c == AppCommands.sort) return 'Sort By';
+  return _labels[c.id] ?? c.label(s);
+}
+
+String _short(String name) {
+  final all = name.characters;
+  return all.length <= 32 ? name : '${all.take(18)}\u2026${all.takeLast(12)}';
+}
+
+/// By command id: only where the shared words are others.
+final _labels = {
+  // It never goes to a trash without saying so: the dots are for the question.
+  'delete': 'Delete\u2026',
+  'newFolder': 'New Folder',
+  'newTab': 'New Tab',
+  'uploadFile': 'Upload File\u2026',
+  'uploadUrl': 'Upload from URL\u2026',
+  'addRemote': 'Add Remote\u2026',
+  'encryptRemote': 'Encrypt a Remote\u2026',
+  'addLocation': 'Add Folder to Sidebar\u2026',
+  'moveHere': 'Move Items Here',
+  'preview': 'Quick Look',
+  'getInfo': 'Get Info',
+  'properties': 'Show in Details Pane',
+  'share': 'Share\u2026',
+  'openWith': 'Open with Default App',
+  'openExternal': 'Open with Another App\u2026',
+  'openOtherPane': 'Open in Second Pane',
+  'showInFolder': 'Show in Enclosing Folder',
+  'reveal': HostPlatform.isWindows
+      ? 'Show in File Explorer'
+      : 'Show in File Manager',
+  'copyPath': 'Copy as Pathname',
+  'publicLink': 'Get Public Link',
+  'showThumbnail': 'Show Thumbnail',
+  'selectAll': 'Select All',
+  'selectNone': 'Deselect All',
+  'invertSelection': 'Invert Selection',
+  'up': 'Enclosing Folder',
+  'goToFolder': 'Go to Folder\u2026',
+  'search': 'Find',
+  'searchSubfolders': 'Find in Subfolders',
+  'nextRegion': 'Next Part of the Window',
+  'previousRegion': 'Previous Part of the Window',
+  'testRemote': 'Test Connection',
+  'editRemote': 'Edit Connection\u2026',
+  'signInAgain': 'Sign In Again\u2026',
+  'duplicateRemote': 'Duplicate Remote\u2026',
+  'deleteRemote': 'Delete Remote\u2026',
+  'removeLocation': 'Remove from Sidebar',
+  'sortModified': 'Date Modified',
+  'view.grid': 'as Icons',
+  'view.folders': 'as List',
+  'view.columnView': 'as Columns',
+  'view.gallery': 'as Gallery',
+  'view.media': 'Photos by Date',
+  'copyToOther': 'Copy to Second Pane',
+  'moveToOther': 'Move to Second Pane',
+  'extractHere': 'Extract Here',
+  'extractTo': 'Extract to\u2026',
+  'listArchive': 'List Contents\u2026',
+  'folderSize': 'Folder Size\u2026',
+  'storageBreakdown': 'Storage Breakdown\u2026',
+  'findDuplicates': 'Find Duplicate Files\u2026',
+  'emptyTrash': 'Empty Trash\u2026',
+  'networkStream': 'Open Network Stream\u2026',
+  'console': 'New Console Tab',
+  'mount': 'Mount as Drive\u2026',
+  'serve': 'Serve on Network\u2026',
+  'savedTasks': 'Saved Tasks\u2026',
+  'backupWizard': 'Back Up a Folder\u2026',
+  'bandwidth': 'Bandwidth Schedule\u2026',
+  'palette': 'Command Palette\u2026',
+  'keyboardHelp': 'Keyboard Shortcuts',
+  'settings': 'Settings\u2026',
+  'nextTab': 'Show Next Tab',
+  'previousTab': 'Show Previous Tab',
+  'duplicateTab': 'Duplicate Tab',
+  'closeTab': 'Close Tab',
+  'closeOtherTabs': 'Close Other Tabs',
+  'closeTabsRight': 'Close Tabs to the Right',
+  'reopenTab': 'Reopen Closed Tab',
+};
