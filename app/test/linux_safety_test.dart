@@ -8,7 +8,9 @@ import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/recycle_bin.dart';
 import 'package:airclone/src/state/window_tabs.dart';
 import 'package:airclone/src/ui/linux/linux_bubble.dart';
+import 'package:airclone/src/ui/linux/linux_preview.dart';
 import 'package:airclone/src/ui/linux/linux_search_field.dart';
+import 'package:airclone/src/ui/linux/linux_sidebar.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -145,14 +147,18 @@ void main() {
     final both = shell.item('Sub/same');
     expect(both, findsNWidgets(2));
     Offset at(int i) => t.getTopLeft(both.at(i)) + const Offset(60, 12);
-    for (final i in [0, 1]) {
-      // The pane remembers a path, which is that of both.
+    for (final (i, method) in const [(1, 'deletefile'), (0, 'purge')]) {
+      client.calls.clear();
       await shell.clickAt(at(i));
-      expect(find.textContaining('Right-click the one'), findsOneWidget);
+      expect(shell.state(0).search.selectedHit!.entry.isDir, i == 0);
+      // Still that one after the folders were looked through again.
+      await shell.press(_K.f5);
+      expect(shell.state(0).search.selectedHit!.entry.isDir, i == 0);
       await shell.press(_K.delete);
-      expect(find.text('Delete'), findsNothing);
+      await shell.sayYes();
+      expect(shell.deleted, ['$method Sub/same'], reason: 'result $i');
     }
-    // Nor when something else picks one of them.
+    // Something picked the path, and did not say which of them.
     shell.pane(0).selectSearchHit('Sub/same');
     await t.pumpAndSettle();
     await shell.press(_K.delete);
@@ -164,6 +170,50 @@ void main() {
       await shell.sayYes();
       expect(shell.deleted, ['$method Sub/same'], reason: 'result $i');
     }
+  }, variant: shellPlatform);
+
+  testWidgets('the preview of a file is about the file, not about the folder '
+      'with its path', (t) async {
+    final client = _Client()
+      ..folders = {
+        '': [linuxEntry('Sub', dir: true)],
+        'Sub': [linuxEntry('Sub/same', dir: true), linuxEntry('Sub/same')],
+        'Sub/same': [linuxEntry('Sub/same/kept.txt')],
+      };
+    final shell = await pumpLinux(t, client: client);
+    await search(t, shell, 'same');
+    await below(t, shell);
+    // The file is the second of the two.
+    await shell.clickAt(
+      t.getTopLeft(shell.item('Sub/same').at(1)) + const Offset(60, 12),
+      buttons: kSecondaryButton,
+    );
+    await t.tap(find.text('Preview'));
+    await t.pumpAndSettle();
+    final preview = t.widget<LinuxPreview>(find.byType(LinuxPreview));
+    expect(preview.first.file.isDir, isFalse);
+    await shell.press(_K.delete);
+    await shell.sayYes();
+    expect(shell.deleted, ['deletefile Sub/same']);
+  }, variant: shellPlatform);
+
+  testWidgets('with the keyboard on a place no key takes files', (t) async {
+    final shell = await pumpLinux(t, client: linuxFiles());
+    await shell.click('apple.txt');
+    bool onPlace() =>
+        FocusManager.instance.primaryFocus?.context
+            ?.findAncestorWidgetOfExactType<LinuxSidebar>() !=
+        null;
+    for (var i = 0; i < 7 && !onPlace(); i++) {
+      await shell.press(_K.f6);
+    }
+    await shell.press(_K.arrowDown);
+    expect(onPlace(), isTrue);
+    for (final shift in [false, true]) {
+      await shell.press(_K.delete, shift: shift);
+      expect(find.text('Cancel'), findsNothing, reason: 'Shift: $shift');
+    }
+    expect(shell.deleted, isEmpty);
   }, variant: shellPlatform);
 
   testWidgets('Ctrl+Space shows what it takes', (t) async {

@@ -56,7 +56,7 @@ void showLinuxPreview(CommandScope s) {
 }
 
 bool _isSelected(BrowserState s, EntryLoc loc) => s.search.inSubfolders
-    ? s.search.selectedPath == loc.path
+    ? s.search.isSelectedAs(loc.path, loc.file.isDir)
     : s.viewMode.byPath
     ? s.isTreeSelected(loc.path)
     : s.isSelected(loc.file.name);
@@ -119,7 +119,7 @@ class _LinuxPreviewState extends ConsumerState<LinuxPreview> {
   /// be deleted on every system.
   bool _deleting = false;
 
-  /// The user deleted or moved something. What the remote lost by itself is no
+  /// The user deleted the one shown. What the remote lost by itself is no
   /// reason to show another file, which the next key would then be about.
   bool _tidied = false;
 
@@ -150,15 +150,24 @@ class _LinuxPreviewState extends ConsumerState<LinuxPreview> {
   /// The one selected entry, unless the preview goes its own way.
   _Row? _selected(BrowserState s, List<_Row> rows) {
     if (widget.own || widget.several) return null;
-    final path = s.search.inSubfolders
-        ? s.search.selectedPath
-        : s.viewMode.byPath
+    if (s.search.inSubfolders) {
+      final hit = s.search.selectedHit;
+      if (hit == null) return null;
+      final row = (folder: hit.parentPath, file: hit.entry);
+      return _shown.isAt(row) ? null : row;
+    }
+    final path = s.viewMode.byPath
         ? (s.tree.selected.length == 1 ? s.tree.selected.single : null)
         : s.selected.length == 1
         ? joinPath(s.path, s.selected.single)
         : null;
     if (path == null || path == _shown.path) return null;
-    return rows.where((r) => r.path == path).firstOrNull;
+    // A file and a folder can share a path, and then it is not said which.
+    final there = [
+      for (final r in rows)
+        if (r.path == path) r,
+    ];
+    return there.length == 1 ? there.single : null;
   }
 
   void _changed(BrowserState s) {
@@ -181,18 +190,23 @@ class _LinuxPreviewState extends ConsumerState<LinuxPreview> {
     final still = rows.indexWhere(_shown.isAt);
     if (still >= 0) return setState(() => _show(rows, still));
     if (rows.isEmpty) return _close();
-    // One gone and one new: it has another name. Otherwise it is gone, and the
-    // one after it is shown, or the last one.
-    final known = {for (final r in before) r.path};
+    // One gone and a new one that is the same but for its name: it has another
+    // name. Otherwise it is gone, and the one after it is shown, or the last one.
+    final known = {for (final r in before) (r.path, r.file.isDir)};
     final fresh = rows.length != before.length
         ? const <_Row>[]
         : [
             for (final r in rows)
-              if (!known.contains(r.path)) r,
+              if (!known.contains((r.path, r.file.isDir))) r,
           ];
-    if (fresh.length != 1 && !_tidied) return _close();
+    final renamed =
+        fresh.length == 1 &&
+        fresh.single.folder == folder &&
+        fresh.single.file.isDir == _shown.file.isDir &&
+        fresh.single.file.size == _shown.file.size;
+    if (!renamed && !_tidied) return _close();
     _tidied = false;
-    final next = fresh.length == 1
+    final next = renamed
         ? rows.indexOf(fresh.single)
         : min(_at, rows.length - 1);
     setState(() => _show(rows, next));
@@ -222,7 +236,7 @@ class _LinuxPreviewState extends ConsumerState<LinuxPreview> {
     if (widget.own || widget.several) return;
     final s = ref.read(paneProvider(_pane));
     s.search.inSubfolders
-        ? _files.selectSearchHit(_shown.path)
+        ? _files.selectSearchHit(_shown.path, isDir: _shown.file.isDir)
         : s.viewMode.byPath
         ? _files.selectTreeOnly(_shown.path)
         : _files.selectOnly(_shown.file.name);
@@ -232,7 +246,10 @@ class _LinuxPreviewState extends ConsumerState<LinuxPreview> {
   EntryLoc _entry(BrowserState s) {
     if (s.search.inSubfolders) {
       final hit = s.search.hits
-          .where((h) => h.absPath == _shown.path)
+          .where(
+            (h) =>
+                h.absPath == _shown.path && h.entry.isDir == _shown.file.isDir,
+          )
           .firstOrNull;
       if (hit != null) return searchHitLoc(ref, _pane, hit);
     }
@@ -320,7 +337,10 @@ class _LinuxPreviewState extends ConsumerState<LinuxPreview> {
     final pane = paneProvider(_pane);
     ref
       ..listen(folderOutcomeProvider, (_, o) {
-        if (o != null && o.fs == _start.remote?.fs && o.added.isEmpty) {
+        if (o != null &&
+            o.fs == _start.remote?.fs &&
+            o.path == _shown.folder &&
+            o.deleted.contains(_shown.file.name)) {
           _tidied = true;
         }
       })

@@ -1,9 +1,12 @@
 /// The page "Choose how Airclone looks" over the real app.
 library;
 
+import 'dart:convert';
+
 import 'package:airclone/src/state/android_native.dart';
 import 'package:airclone/src/state/app_layout.dart';
 import 'package:airclone/src/state/browser_controller.dart';
+import 'package:airclone/src/state/build_flavor.dart';
 import 'package:airclone/src/state/device_form.dart';
 import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/host_platform.dart';
@@ -12,6 +15,9 @@ import 'package:airclone/src/state/look_preview.dart';
 import 'package:airclone/src/state/window_tabs.dart';
 import 'package:airclone/src/ui/explorer/explorer_shell.dart';
 import 'package:airclone/src/ui/home_screen.dart';
+import 'package:airclone/src/ui/linux/linux_message.dart';
+import 'package:airclone/src/ui/linux/linux_shell.dart';
+import 'package:airclone/src/ui/mac/mac_shell.dart';
 import 'package:airclone/src/ui/inspector_panel.dart'
     show inspectorVisibleProvider;
 import 'package:airclone/src/ui/look_intro.dart';
@@ -28,7 +34,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'look_intro_test.dart' show confirmedOnDesktop, futureRows;
+import 'look_intro_test.dart' show allFinished, finishedOnDesktop, futureRows;
 import 'support/shell_harness.dart';
 
 const _new = LookStart(isNew: true, seen: 0);
@@ -43,12 +49,19 @@ class _Form extends DeviceFormController {
   void turnInto(DeviceForm next) => state = next;
 }
 
-/// The app as it starts for [start]. [confirmed] is Explorer once it is ready
-/// for the desktop; until then the shell needs the experimental switch as well.
+/// The looks to choose from in this build, in their order. The ones for the Apple
+/// stores (`--dart-define=AIRCLONE_MAS=true` or `AIRCLONE_IOS_STORE=true`) are
+/// without macOS Style, and this file is meant to pass in them too.
+const _styles = [
+  'Windows Style',
+  if (kMacLayoutInBuild) 'macOS Style',
+  'Linux Style',
+];
+
+/// The app as it starts for [start], with every layout finished.
 Future<void> _start(
   WidgetTester tester, {
   LookStart? start = _existing,
-  bool confirmed = false,
   Map<String, Object> prefs = const {},
   DeviceForm form = DeviceForm.desktop,
   Size size = const Size(1280, 800),
@@ -58,7 +71,7 @@ Future<void> _start(
 }) async {
   await pumpApp(
     tester,
-    prefs: {if (confirmed) ..._experimental, ...prefs},
+    prefs: prefs,
     size: size,
     textScale: textScale,
     phase: phase,
@@ -66,7 +79,7 @@ Future<void> _start(
       lookStartProvider.overrideWithValue(start),
       lookSystemProvider.overrideWithValue(LookSystem.windows),
       deviceFormProvider.overrideWith(() => _Form(form)),
-      if (confirmed) lookStatusProvider.overrideWithValue(confirmedOnDesktop),
+      layoutStatusProvider.overrideWithValue(allFinished),
       ...overrides,
     ],
   );
@@ -100,9 +113,10 @@ List<String> _offered(WidgetTester tester) => [
     card.row.name,
 ];
 
-LayoutStatus _unfinished(AppLayout layout, DeviceForm _) =>
-    layout == AppLayout.airclone
-    ? LayoutStatus.confirmed
+/// As if the styles were not finished on this device yet.
+LayoutStatus _unfinished(AppLayout layout, DeviceForm form) =>
+    layout == AppLayout.airclone || !layout.isInBuild
+    ? allFinished(layout, form)
     : LayoutStatus.experimental;
 
 Future<void> _openFromSettings(WidgetTester tester) async {
@@ -189,12 +203,12 @@ void main() {
     testWidgets('a new user: the suggestion is on, and closing keeps it', (
       tester,
     ) async {
-      await _start(tester, start: _new, confirmed: true);
+      await _start(tester, start: _new);
       expect(find.text('Choose how Airclone looks'), findsOneWidget);
       expect(find.text('Suggested'), findsOneWidget);
       expect(find.text('What you use now'), findsNothing);
       // The Airclone design is retired.
-      expect(_offered(tester), ['Windows Style', 'macOS Style', 'Linux Style']);
+      expect(_offered(tester), _styles);
       expect(_selected(tester), 'Windows Style');
       expect(find.byType(ExplorerShell), findsOneWidget);
       expect(_use, findsOneWidget);
@@ -205,30 +219,49 @@ void main() {
 
       // Also after looking at another one: that was not chosen.
       await _tap(tester, _card('Linux Style'));
-      expect(await _stored(), _experimental);
+      expect(find.byType(LinuxShell), findsOneWidget);
+      expect(await _stored(), isEmpty);
       await _tap(tester, find.byTooltip('Close'));
       expect(_page, findsNothing);
       expect(find.byType(ExplorerShell), findsOneWidget);
-      expect(await _stored(), {
-        ..._experimental,
-        'layout_desktop': 'explorer',
-        kLookSeenKey: 1,
-      });
+      expect(await _stored(), {'layout_desktop': 'explorer', kLookSeenKey: 1});
     }, variant: shellPlatform);
+
+    for (final (form, size) in const [
+      (DeviceForm.desktop, Size(1280, 800)),
+      (DeviceForm.web, Size(1280, 800)),
+      (DeviceForm.phone, Size(360, 800)),
+      (DeviceForm.tablet, Size(1024, 768)),
+      (DeviceForm.tv, Size(960, 540)),
+    ]) {
+      testWidgets('a new user on a ${form.name} who goes back without '
+          'choosing has Windows Style from then on', (tester) async {
+        androidIsTelevision = form == DeviceForm.tv;
+        await _start(tester, start: _new, form: form, size: size);
+        expect(_offered(tester), _styles);
+        expect(_selected(tester), 'Windows Style');
+        await _tap(tester, _card('Linux Style'));
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(_page, findsNothing);
+        expect(_app(tester).read(shownLayoutProvider), AppLayout.explorer);
+        expect((await _stored())..remove('window_tabs_v1'), {
+          'layout_${form.name}': 'explorer',
+          kLookSeenKey: 1,
+        });
+        expect(tester.takeException(), isNull);
+      }, variant: shellPlatform);
+    }
 
     testWidgets('a new user who agrees gets the suggestion for good', (
       tester,
     ) async {
-      await _start(tester, start: _new, confirmed: true);
+      await _start(tester, start: _new);
       await _tap(tester, _use);
       expect(_page, findsNothing);
       expect(find.byType(ExplorerShell), findsOneWidget);
       expect(_app(tester).read(lookPreviewProvider), isNull);
-      expect(await _stored(), {
-        ..._experimental,
-        'layout_desktop': 'explorer',
-        kLookSeenKey: 1,
-      });
+      expect(await _stored(), {'layout_desktop': 'explorer', kLookSeenKey: 1});
     }, variant: shellPlatform);
 
     testWidgets('an existing user who never chose: the suggestion is on, and '
@@ -241,7 +274,6 @@ void main() {
       ]) {
         await _start(
           tester,
-          confirmed: true,
           prefs: prefs,
           overrides: [lookSystemProvider.overrideWithValue(system)],
         );
@@ -253,18 +285,42 @@ void main() {
         );
         expect(_selected(tester), 'Windows Style');
         // Nothing is stored by showing it.
-        expect(await _stored(), {..._experimental, ...prefs});
+        expect(await _stored(), prefs);
         if (_keep.evaluate().isNotEmpty) await _tap(tester, _keep);
         if (_page.evaluate().isNotEmpty) {
           await _press(tester, LogicalKeyboardKey.escape);
         }
         expect(_page, findsNothing);
-        expect(await _stored(), {..._experimental, ...prefs, kLookSeenKey: 1});
+        expect(await _stored(), {...prefs, kLookSeenKey: 1});
         expect(_app(tester).read(currentLookProvider), (
           layout: AppLayout.airclone,
           skin: Skin.forHost(),
         ));
         expect(find.byType(ClassicShell), findsOneWidget);
+        await tester.pumpWidget(const SizedBox());
+      }
+    }, variant: shellPlatform);
+
+    testWidgets('someone with the Airclone design sees it, and closing keeps '
+        'it', (tester) async {
+      for (final prefs in <Map<String, Object>>[
+        {'skin': 'airclone'},
+        {'skin': 'airclone', 'layout_desktop': 'airclone'},
+      ]) {
+        await _start(tester, prefs: prefs);
+        expect(_offered(tester), [..._styles, 'Airclone']);
+        expect(_selected(tester), 'Airclone');
+        expect(find.text('What you use now'), findsOneWidget);
+        await _tap(tester, find.byTooltip('Close without changing anything'));
+        expect(find.byType(ClassicShell), findsOneWidget);
+        expect(await _stored(), {...prefs, kLookSeenKey: 1});
+        // And it is still there to be found, until they choose another.
+        await _openFromSettings(tester);
+        expect(_offered(tester), contains('Airclone'));
+        await _tap(tester, _card('Linux Style'));
+        await _tap(tester, _use);
+        await _openFromSettings(tester);
+        expect(_offered(tester), _styles);
         await tester.pumpWidget(const SizedBox());
       }
     }, variant: shellPlatform);
@@ -291,20 +347,47 @@ void main() {
       }
     }, variant: shellPlatform);
 
-    for (final (skin, name) in const [
-      (Skin.airclone, 'Airclone'),
-      (Skin.windows, 'Windows Style'),
-      (Skin.macos, 'macOS Style'),
-      (Skin.gnome, 'Linux Style'),
+    for (final (skin, name, shell) in const [
+      (Skin.airclone, 'Airclone', ClassicShell),
+      (Skin.windows, 'Windows Style', ExplorerShell),
+      // The suggestion, in a build without that style.
+      kMacLayoutInBuild
+          ? (Skin.macos, 'macOS Style', MacShell)
+          : (Skin.macos, 'Windows Style', ExplorerShell),
+      (Skin.gnome, 'Linux Style', LinuxShell),
     ]) {
-      testWidgets('an existing user who picked ${skin.name}: $name is on, and '
-          'every way out but the button keeps it all', (tester) async {
+      testWidgets('someone who picked the ${skin.name} colors in 1.1.0: $name '
+          'is on, and one press keeps it', (tester) async {
+        final prefs = {'skin': skin.name, 'themeMode': 'light'};
+        await _start(tester, prefs: prefs);
+        expect(_offered(tester), [
+          ..._styles,
+          if (skin == Skin.airclone) 'Airclone',
+        ]);
+        expect(_selected(tester), name);
+        expect(find.byType(shell), findsOneWidget);
+        await _tap(tester, _use);
+        expect(find.byType(shell), findsOneWidget);
+        final row = kLookRows.firstWhere((r) => r.name == name);
+        expect(_app(tester).read(currentLookProvider), row.look);
+        expect(await _stored(), {
+          // For the old arrangement, and for an older version.
+          ...prefs,
+          if (row.layout != AppLayout.airclone)
+            'layout_desktop': row.layout.name,
+          kLookSeenKey: 1,
+        });
+        expect(tester.takeException(), isNull);
+      }, variant: shellPlatform);
+
+      testWidgets('someone who picked the ${skin.name} colors in 1.1.0: every '
+          'way out but the button leaves it all as it was', (tester) async {
         for (final out in ['keep', 'close', 'escape', 'back']) {
           final prefs = {'skin': skin.name, 'themeMode': 'light'};
-          await _start(tester, confirmed: true, prefs: prefs);
+          await _start(tester, prefs: prefs);
           expect(_selected(tester), name);
-          // The old Windows look is no row.
-          final has = skin != Skin.windows;
+          // The old arrangement in the colors of a system is no row.
+          final has = skin == Skin.airclone;
           expect(
             find.text('What you use now'),
             has ? findsOneWidget : findsNothing,
@@ -312,7 +395,7 @@ void main() {
           expect(_keep, has ? findsNothing : findsOneWidget);
           await _tap(
             tester,
-            _card(name == 'Linux Style' ? 'macOS Style' : 'Linux Style'),
+            _card(name == 'Linux Style' ? 'Windows Style' : 'Linux Style'),
           );
           expect(_keep, findsOneWidget);
           switch (out) {
@@ -335,11 +418,7 @@ void main() {
           expect(_app(tester).read(shownSkinProvider), skin);
           expect(Theme.of(home).brightness, Brightness.light);
           expect(_app(tester).read(lookPreviewProvider), isNull);
-          expect(await _stored(), {
-            ..._experimental,
-            ...prefs,
-            kLookSeenKey: 1,
-          });
+          expect(await _stored(), {...prefs, kLookSeenKey: 1});
           await tester.pumpWidget(const SizedBox());
         }
       }, variant: shellPlatform);
@@ -348,12 +427,11 @@ void main() {
     testWidgets('someone who agrees to Explorer keeps their skin for the '
         'Airclone layout', (tester) async {
       final prefs = {'skin': 'gnome', 'themeMode': 'dark'};
-      await _start(tester, confirmed: true, prefs: prefs);
+      await _start(tester, prefs: prefs);
       await _tap(tester, _card('Windows Style'));
       await _tap(tester, _use);
       expect(find.byType(ExplorerShell), findsOneWidget);
       expect(await _stored(), {
-        ..._experimental,
         ...prefs,
         'layout_desktop': 'explorer',
         kLookSeenKey: 1,
@@ -362,21 +440,19 @@ void main() {
 
     testWidgets('a layout picked before is on, one of a newer version stays '
         'stored', (tester) async {
-      for (final (layout, skin, on) in const [
-        ('explorer', 'gnome', 'Windows Style'),
-        ('airclone', 'macos', 'macOS Style'),
-        ('later', 'gnome', 'Linux Style'),
+      for (final (layout, skin, on, isRow) in const [
+        ('explorer', 'gnome', 'Windows Style', true),
+        ('linux', 'windows', 'Linux Style', true),
+        ('airclone', 'airclone', 'Airclone', true),
         // No row: the suggestion.
-        ('airclone', 'windows', 'Windows Style'),
+        ('airclone', 'windows', 'Windows Style', false),
+        ('later', 'gnome', 'Windows Style', false),
       ]) {
         final prefs = {'layout_desktop': layout, 'skin': skin};
-        await _start(tester, confirmed: true, prefs: prefs);
+        await _start(tester, prefs: prefs);
         expect(_selected(tester), on, reason: '$prefs');
-        await _tap(
-          tester,
-          layout == 'airclone' && skin == 'windows' ? _keep : _use,
-        );
-        expect(await _stored(), {..._experimental, ...prefs, kLookSeenKey: 1});
+        await _tap(tester, isRow ? _use : _keep);
+        expect(await _stored(), {...prefs, kLookSeenKey: 1});
         await tester.pumpWidget(const SizedBox());
       }
     }, variant: shellPlatform);
@@ -385,7 +461,6 @@ void main() {
       await _start(
         tester,
         start: null,
-        confirmed: true,
         prefs: {'layout_desktop': 'airclone', 'skin': 'airclone'},
       );
       final home = tester.element(find.byType(HomeScreen));
@@ -404,11 +479,11 @@ void main() {
       await _start(
         tester,
         start: _new,
-        overrides: [lookStatusProvider.overrideWithValue(_unfinished)],
+        overrides: [layoutStatusProvider.overrideWithValue(_unfinished)],
       );
       expect(_page, findsNothing);
       await _openFromSettings(tester);
-      expect(_offered(tester), ['macOS Style', 'Linux Style', 'Airclone']);
+      expect(_offered(tester), ['Airclone']);
       expect(_selected(tester), 'Airclone');
       // It only stands in for the one that is meant for Windows.
       expect(find.text('Suggested'), findsNothing);
@@ -418,17 +493,12 @@ void main() {
       await _start(
         tester,
         prefs: {..._experimental, 'skin': 'windows'},
-        overrides: [lookStatusProvider.overrideWithValue(_unfinished)],
+        overrides: [layoutStatusProvider.overrideWithValue(_unfinished)],
       );
       expect(_page, findsNothing);
       await _openFromSettings(tester);
-      expect(_offered(tester), [
-        'Windows Style',
-        'macOS Style',
-        'Linux Style',
-        'Airclone',
-      ]);
-      expect(find.text('Experimental'), findsOneWidget);
+      expect(_offered(tester), [..._styles, 'Airclone']);
+      expect(find.text('Experimental'), findsNWidgets(_styles.length));
       expect(find.text('Suggested'), findsNothing);
       expect(_selected(tester), 'Airclone');
     }, variant: shellPlatform);
@@ -439,41 +509,68 @@ void main() {
       await _start(
         tester,
         prefs: {..._experimental, 'layout_desktop': 'explorer'},
-        overrides: [lookStatusProvider.overrideWithValue(_unfinished)],
+        overrides: [layoutStatusProvider.overrideWithValue(_unfinished)],
       );
       await _openFromSettings(tester);
       expect(_selected(tester), 'Windows Style');
       expect(find.text('What you use now'), findsOneWidget);
     }, variant: shellPlatform);
 
-    testWidgets('a row that gets its own layout asks again, with it selected '
-        'for those who had picked the row', (tester) async {
+    testWidgets('a style that is finished later asks again, with it selected '
+        'for those who had picked its colors', (tester) async {
       await _start(
         tester,
         start: const LookStart(isNew: false, seen: 1),
-        confirmed: true,
-        prefs: {'skin': 'macos'},
+        prefs: {'skin': 'gnome'},
         overrides: [
           lookRowsProvider.overrideWithValue(futureRows),
-          lookSystemProvider.overrideWithValue(LookSystem.macos),
+          lookSystemProvider.overrideWithValue(LookSystem.linux),
         ],
       );
-      expect(find.text('Arranged like the Finder.'), findsOneWidget);
+      expect(find.text('Finished since.'), findsOneWidget);
       expect(find.text('Suggested'), findsOneWidget);
-      expect(_selected(tester), 'macOS Style');
+      expect(_selected(tester), 'Linux Style');
       expect(find.text('What you use now'), findsNothing);
       await _tap(tester, _keep);
-      expect(await _stored(), {
-        ..._experimental,
-        'skin': 'macos',
-        kLookSeenKey: 2,
-      });
+      expect(await _stored(), {'skin': 'gnome', kLookSeenKey: 2});
       expect(_app(tester).read(currentLookProvider), (
         layout: AppLayout.airclone,
-        skin: Skin.macos,
+        skin: Skin.gnome,
       ));
     }, variant: shellPlatform);
   });
+
+  testWidgets('a message of Linux Style covers neither the side bar nor the '
+      'edges of a small window', (tester) async {
+    await _start(
+      tester,
+      start: null,
+      prefs: {'layout_desktop': 'linux', 'skin': 'gnome', kLookSeenKey: 1},
+    );
+    expect(find.byType(LinuxShell), findsOneWidget);
+    for (final width in [1280.0, 420.0]) {
+      tester.view.physicalSize =
+          Size(width, 800) * tester.view.devicePixelRatio;
+      await tester.pumpAndSettle();
+      showLinuxMessage(
+        tester.element(find.byType(LinuxShell)),
+        'It is already in this folder.',
+      );
+      await tester.pumpAndSettle();
+      final bar = tester.getRect(
+        find
+            .descendant(
+              of: find.byType(SnackBar),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      expect(bar.left, greaterThan(width == 1280 ? 264 : 0));
+      expect(bar.right, lessThan(width));
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pumpAndSettle();
+    }
+  }, variant: shellPlatform);
 
   group('trying it on', () {
     testWidgets('the app changes at once and nothing is stored', (
@@ -481,7 +578,6 @@ void main() {
     ) async {
       await _start(
         tester,
-        confirmed: true,
         // Someone who has the Airclone design still finds it.
         prefs: {'skin': 'airclone', 'themeMode': 'dark'},
       );
@@ -489,9 +585,16 @@ void main() {
       final before = await _stored();
       BuildContext home() => tester.element(find.byType(HomeScreen));
 
-      await _tap(tester, _card('macOS Style'));
-      expect(AircloneTheme.chromeOf(home()), same(SkinChrome.macos));
+      await _tap(tester, _card('Linux Style'));
+      expect(find.byType(LinuxShell), findsOneWidget);
+      expect(AircloneTheme.chromeOf(home()), same(SkinChrome.gnome));
+      if (kMacLayoutInBuild) {
+        await _tap(tester, _card('macOS Style'));
+        expect(find.byType(MacShell), findsOneWidget);
+        expect(AircloneTheme.chromeOf(home()), same(SkinChrome.macos));
+      }
       await _tap(tester, _card('Airclone'));
+      expect(find.byType(ClassicShell), findsOneWidget);
       expect(AircloneTheme.chromeOf(home()), same(SkinChrome.airclone));
       await _tap(tester, _card('Windows Style'));
       expect(find.byType(ExplorerShell), findsOneWidget);
@@ -506,20 +609,78 @@ void main() {
       expect(await _stored(), {...before, kLookSeenKey: 1});
     }, variant: shellPlatform);
 
+    testWidgets(
+      'on a tablet, whose tabs are remembered, nothing is written down '
+      'and none of last time open',
+      (tester) async {
+        for (final before in [
+          null,
+          jsonEncode({
+            'current': 0,
+            'tabs': [
+              {
+                'a': {
+                  'name': kDrive.name,
+                  'type': kDrive.type,
+                  'fs': kDrive.fs,
+                  'isLocal': false,
+                  'path': 'Photos',
+                },
+              },
+            ],
+          }),
+        ]) {
+          final prefs = {'skin': 'airclone', 'window_tabs_v1': ?before};
+          await _start(
+            tester,
+            form: DeviceForm.tablet,
+            size: const Size(1024, 768),
+            prefs: prefs,
+          );
+          Object panes() => [
+            for (final p in [browserAProvider, browserBProvider]) ...[
+              _app(tester).read(p.notifier).openTabs.length,
+              _app(tester).read(p).path,
+            ],
+            identityHashCode(
+              _app(tester).read(browserAProvider.notifier).shownTab,
+            ),
+          ];
+          final had = panes();
+          await _tap(tester, _card('Windows Style'));
+          expect(_app(tester).read(windowTabsProvider).enabled, isTrue);
+          await _press(tester, LogicalKeyboardKey.escape);
+          expect(panes(), had);
+          expect(await _stored(), {...prefs, kLookSeenKey: 1});
+
+          // Chosen, it does both.
+          await _openFromSettings(tester);
+          await _tap(tester, _card('Windows Style'));
+          await _tap(tester, _use);
+          expect(_app(tester).read(windowTabsProvider).tabs, hasLength(1));
+          expect(
+            _app(tester).read(browserAProvider).path,
+            before == null ? '' : 'Photos',
+          );
+          expect(await _stored(), contains('window_tabs_v1'));
+          await tester.pumpWidget(const SizedBox());
+        }
+      },
+      variant: shellPlatform,
+    );
+
     testWidgets('only what was changed is stored', (tester) async {
       // A layout of a newer version is changed too: it would come back later.
       for (final layout in [null, 'later']) {
         await _start(
           tester,
-          confirmed: true,
-          prefs: {'skin': 'gnome', 'layout_desktop': ?layout},
+          prefs: {'skin': 'airclone', 'layout_desktop': ?layout},
         );
-        await _tap(tester, _card('macOS Style'));
+        await _tap(tester, _card('Linux Style'));
         await _tap(tester, _use);
         expect(await _stored(), {
-          ..._experimental,
-          'skin': 'macos',
-          if (layout != null) 'layout_desktop': 'airclone',
+          'skin': 'airclone',
+          'layout_desktop': 'linux',
           kLookSeenKey: 1,
         });
         await tester.pumpWidget(const SizedBox());
@@ -540,7 +701,6 @@ void main() {
         await _start(
           tester,
           start: const LookStart(isNew: false, seen: 1),
-          confirmed: true,
           prefs: {'skin': 'airclone'},
         );
         final c = await _openTabs(tester);
@@ -567,7 +727,6 @@ void main() {
         await _start(
           tester,
           start: const LookStart(isNew: false, seen: 1),
-          confirmed: true,
           prefs: {'skin': 'gnome', 'themeMode': 'dark'},
         );
         final c = await _openTabs(tester);
@@ -619,11 +778,7 @@ void main() {
     testWidgets('a window made too small meanwhile does not lose tabs', (
       tester,
     ) async {
-      await _start(
-        tester,
-        start: const LookStart(isNew: false, seen: 1),
-        confirmed: true,
-      );
+      await _start(tester, start: const LookStart(isNew: false, seen: 1));
       final c = await _openTabs(tester);
       final before = _panes(c);
       showLookIntro(
@@ -642,11 +797,10 @@ void main() {
     }, variant: shellPlatform);
 
     testWidgets('Explorer users keep their window tabs when trying a look '
-        'without them', (tester) async {
+        'with them, and one without', (tester) async {
       await _start(
         tester,
         start: const LookStart(isNew: false, seen: 1),
-        confirmed: true,
         prefs: {'layout_desktop': 'explorer'},
       );
       final c = _app(tester);
@@ -666,17 +820,24 @@ void main() {
       await tester.pumpAndSettle();
       expect(_offered(tester), isNot(contains('Airclone')));
       await _tap(tester, _card('Linux Style'));
-      expect(c.read(windowTabsProvider).enabled, isFalse);
+      expect(find.byType(LinuxShell), findsOneWidget);
+      expect(c.read(windowTabsProvider), before);
       await _press(tester, LogicalKeyboardKey.escape);
+      expect(find.byType(ExplorerShell), findsOneWidget);
+      expect(c.read(windowTabsProvider), before);
+
+      // Not on their page, but what somebody going the other way has.
+      final preview = c.read(lookPreviewProvider.notifier);
+      preview.show(kAircloneLook.look);
+      await tester.pumpAndSettle();
+      expect(c.read(windowTabsProvider).enabled, isFalse);
+      preview.undo();
+      await tester.pumpAndSettle();
       expect(c.read(windowTabsProvider), before);
     }, variant: shellPlatform);
 
     testWidgets('keeping Explorer keeps every tab', (tester) async {
-      await _start(
-        tester,
-        start: const LookStart(isNew: false, seen: 1),
-        confirmed: true,
-      );
+      await _start(tester, start: const LookStart(isNew: false, seen: 1));
       final c = await _openTabs(tester);
       showLookIntro(
         tester.element(find.byType(HomeScreen)),
@@ -696,9 +857,9 @@ void main() {
       'started in the tray: when the window is first opened',
       (tester) async {
         _window(hidden: true);
-        await _start(tester, confirmed: true);
+        await _start(tester);
         expect(_page, findsNothing);
-        expect(await _stored(), _experimental);
+        expect(await _stored(), isEmpty);
         tester.binding
           ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
           ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -713,7 +874,7 @@ void main() {
       'never over another dialog: after it',
       (tester) async {
         _window(hidden: true);
-        await _start(tester, confirmed: true);
+        await _start(tester);
         showDialog<void>(
           context: tester.element(find.byType(HomeScreen)),
           builder: (_) => const AlertDialog(title: Text('A question')),
@@ -736,7 +897,6 @@ void main() {
         'focus', (tester) async {
       await _start(
         tester,
-        confirmed: true,
         // What they have is on, so the shell behind it stays.
         prefs: {'skin': 'airclone'},
         phase: EnginePhase.needsPassword,
@@ -762,12 +922,7 @@ void main() {
     }, variant: shellPlatform);
 
     testWidgets('the download of the engine waits behind it', (tester) async {
-      await _start(
-        tester,
-        start: _new,
-        confirmed: true,
-        phase: EnginePhase.notInstalled,
-      );
+      await _start(tester, start: _new, phase: EnginePhase.notInstalled);
       expect(_page, findsOneWidget);
       await _tap(tester, _use);
       expect(find.text('Set up the rclone engine'), findsOneWidget);
@@ -802,22 +957,41 @@ void main() {
   });
 
   testWidgets('nothing moves when another look is picked', (tester) async {
-    await _start(tester, start: _new, confirmed: true);
+    await _start(tester, start: _new);
     List<Rect> places() => [
       tester.getRect(find.byType(FilledButton)),
       tester.getRect(find.byTooltip('Close')),
-      for (final name in ['Windows Style', 'macOS Style', 'Linux Style'])
-        tester.getRect(_card(name)),
+      for (final name in _styles) tester.getRect(_card(name)),
     ];
     final before = places();
-    for (final name in ['macOS Style', 'Linux Style', 'Windows Style']) {
+    for (final name in [..._styles.skip(1), _styles.first]) {
+      await _tap(tester, _card(name));
+      expect(places(), before, reason: name);
+    }
+  }, variant: shellPlatform);
+
+  testWidgets('nor on a television, where the styles have letters of their own '
+      'size', (tester) async {
+    androidIsTelevision = true;
+    await _start(
+      tester,
+      start: _new,
+      form: DeviceForm.tv,
+      size: const Size(960, 540),
+    );
+    List<Rect> places() => [
+      tester.getRect(find.byType(FilledButton)),
+      for (final name in _styles) tester.getRect(_card(name)),
+    ];
+    final before = places();
+    for (final name in [..._styles.skip(1), _styles.first]) {
       await _tap(tester, _card(name));
       expect(places(), before, reason: name);
     }
   }, variant: shellPlatform);
 
   testWidgets('a click takes the keyboard along', (tester) async {
-    await _start(tester, confirmed: true);
+    await _start(tester);
     await _tap(tester, _card('Linux Style'));
     await _press(tester, LogicalKeyboardKey.enter);
     expect(_selected(tester), 'Linux Style');
@@ -832,13 +1006,7 @@ void main() {
     for (final size in const [Size(360, 300), Size(480, 400)]) {
       testWidgets('Tab reaches every choice before the button at '
           '${size.width.round()}x${size.height.round()}', (tester) async {
-        await _start(
-          tester,
-          start: _new,
-          confirmed: true,
-          size: size,
-          textScale: 1,
-        );
+        await _start(tester, start: _new, size: size, textScale: 1);
         final order = <String>[];
         for (var i = 0; i < 20; i++) {
           await _press(tester, LogicalKeyboardKey.tab);
@@ -848,12 +1016,12 @@ void main() {
           if (on.findAncestorWidgetOfExactType<FilledButton>() != null) break;
         }
         expect(order.last, 'other');
-        expect(order, containsAll(['macOS Style', 'Linux Style']));
+        expect(order, containsAll(_styles.skip(1)));
       }, variant: shellPlatform);
     }
 
     testWidgets('the button gets a line around it', (tester) async {
-      await _start(tester, confirmed: true);
+      await _start(tester);
       BorderSide side() =>
           (tester
                       .widget<Material>(
@@ -873,12 +1041,12 @@ void main() {
     }, variant: shellPlatform);
 
     testWidgets('all of it with the keyboard', (tester) async {
-      await _start(tester, start: _new, confirmed: true);
+      await _start(tester, start: _new);
       // The first arrow already moves away from the selected card.
       await _press(tester, LogicalKeyboardKey.arrowRight);
       await _press(tester, LogicalKeyboardKey.enter);
-      expect(_selected(tester), 'macOS Style');
-      expect(find.byType(ClassicShell), findsOneWidget);
+      expect(_selected(tester), _styles[1]);
+      expect(find.byType(ExplorerShell), findsNothing);
       for (var i = 0; i < 12; i++) {
         final on = FocusManager.instance.primaryFocus?.context;
         if (on?.findAncestorWidgetOfExactType<FilledButton>() != null) break;
@@ -896,12 +1064,7 @@ void main() {
         tester,
         form: DeviceForm.tv,
         size: const Size(960, 540),
-        overrides: [
-          lookStatusProvider.overrideWithValue(
-            (_, _) => LayoutStatus.confirmed,
-          ),
-          lookSystemProvider.overrideWithValue(LookSystem.android),
-        ],
+        overrides: [lookSystemProvider.overrideWithValue(LookSystem.android)],
       );
       Type? focused() {
         final at = FocusManager.instance.primaryFocus?.context;
@@ -922,7 +1085,7 @@ void main() {
       expect(focused(), LookLayoutCard);
       await _press(tester, LogicalKeyboardKey.arrowRight);
       await _press(tester, LogicalKeyboardKey.enter);
-      expect(_selected(tester), 'macOS Style');
+      expect(_selected(tester), _styles[1]);
       expect(find.byTooltip('Close without changing anything'), findsNothing);
       final seen = <Type?>{};
       for (var i = 0; i < 3; i++) {
@@ -939,7 +1102,28 @@ void main() {
       expect(await _stored(), {kLookSeenKey: 1});
     }, variant: shellPlatform);
 
-    testWidgets('a television as it is today, without the Explorer layout', (
+    testWidgets('a television whose styles are not finished', (tester) async {
+      androidIsTelevision = true;
+      await _start(
+        tester,
+        start: _new,
+        form: DeviceForm.tv,
+        size: const Size(960, 540),
+        overrides: [
+          lookSystemProvider.overrideWithValue(LookSystem.android),
+          layoutStatusProvider.overrideWithValue(finishedOnDesktop),
+        ],
+      );
+      // Not asked before Windows Style is finished there, but free to look.
+      expect(_page, findsNothing);
+      await _openFromSettings(tester);
+      expect(_offered(tester), ['Airclone']);
+      await _tap(tester, _use);
+      // That was not the question everybody gets once.
+      expect((await _stored()).keys, isNot(contains(kLookSeenKey)));
+    }, variant: shellPlatform);
+
+    testWidgets('a new television, by its remote control alone', (
       tester,
     ) async {
       androidIsTelevision = true;
@@ -950,9 +1134,7 @@ void main() {
         size: const Size(960, 540),
         overrides: [lookSystemProvider.overrideWithValue(LookSystem.android)],
       );
-      // Not asked before Windows Style is finished there, but free to look.
-      expect(_page, findsNothing);
-      await _openFromSettings(tester);
+      expect(_page, findsOneWidget);
       bool on(Finder what) {
         final at = FocusManager.instance.primaryFocus?.context;
         final target = tester.element(what);
@@ -961,15 +1143,18 @@ void main() {
         return found;
       }
 
-      expect(_offered(tester), ['macOS Style', 'Linux Style', 'Airclone']);
-      expect(on(_card('Airclone')), isTrue);
-      await _press(tester, LogicalKeyboardKey.arrowLeft);
-      expect(on(_card('Linux Style')), isTrue);
-      await _press(tester, LogicalKeyboardKey.arrowLeft);
-      expect(on(_card('macOS Style')), isTrue);
+      expect(_offered(tester), _styles);
+      expect(on(_card('Windows Style')), isTrue);
+      for (final name in _styles.skip(1)) {
+        await _press(tester, LogicalKeyboardKey.arrowRight);
+        expect(on(_card(name)), isTrue);
+        // Going past one does not choose it.
+        expect(_selected(tester), 'Windows Style');
+      }
       await tester.sendKeyEvent(LogicalKeyboardKey.select, platform: 'android');
       await tester.pumpAndSettle();
-      expect(_app(tester).read(lookPreviewProvider)!.skin, Skin.macos);
+      expect(_selected(tester), 'Linux Style');
+      expect(_app(tester).read(lookPreviewProvider)!.layout, AppLayout.linux);
       // Whatever has the focus is on the screen, and down ends at the button.
       final button = find.descendant(
         of: _page,
@@ -983,21 +1168,18 @@ void main() {
           Offset.zero & const Size(960, 540),
         );
       }
-      // Keep what I have now is beside it.
-      if (!on(button)) await _press(tester, LogicalKeyboardKey.arrowRight);
       expect(on(button), isTrue);
       await tester.sendKeyEvent(LogicalKeyboardKey.select, platform: 'android');
       await tester.pumpAndSettle();
       expect(_page, findsNothing);
-      // That was not the question everybody gets once.
-      expect(await _stored(), {'skin': 'macos'});
+      expect(await _stored(), {'layout_tv': 'linux', kLookSeenKey: 1});
     }, variant: shellPlatform);
 
     testWidgets('a screen reader hears one named choice at a time', (
       tester,
     ) async {
       final semantics = tester.ensureSemantics();
-      await _start(tester, confirmed: true);
+      await _start(tester);
       final card = tester.getSemantics(
         find
             .descendant(
@@ -1032,7 +1214,7 @@ void main() {
       addTearDown(
         tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
       );
-      await _start(tester, confirmed: true);
+      await _start(tester);
       final route = ModalRoute.of(tester.element(_page))! as TransitionRoute;
       expect(route.transitionDuration, Duration.zero);
     }, variant: shellPlatform);
@@ -1041,18 +1223,18 @@ void main() {
   testWidgets('a device that changes form changes what is on offer', (
     tester,
   ) async {
-    await _start(tester, confirmed: true, size: const Size(800, 800));
+    await _start(
+      tester,
+      size: const Size(800, 800),
+      overrides: [layoutStatusProvider.overrideWithValue(finishedOnDesktop)],
+    );
     await _tap(tester, _card('Windows Style'));
     expect(find.byType(ExplorerShell), findsOneWidget);
     final form = _app(tester).read(deviceFormProvider.notifier) as _Form;
     form.turnInto(DeviceForm.phone);
     await tester.pumpAndSettle();
-    final offered = AppLayout.explorer.isAvailableOn(
-      DeviceForm.phone,
-      showExperimental: true,
-    );
-    expect(_card('Windows Style'), offered ? findsOneWidget : findsNothing);
-    if (!offered) expect(_selected(tester), 'Airclone');
+    expect(_card('Windows Style'), findsNothing);
+    expect(_selected(tester), 'Airclone');
     expect(tester.takeException(), isNull);
   }, variant: shellPlatform);
 
@@ -1077,7 +1259,12 @@ void main() {
   testWidgets('a phone on its side: both answers are in sight', (tester) async {
     const size = Size(640, 360);
     await _pumpPage(tester, form: DeviceForm.phone, size: size, textScale: 0.5);
-    for (final what in [_keep, _use, find.text('Selected: Windows Style')]) {
+    for (final what in [
+      _keep,
+      _use,
+      // Without macOS Style all cards are in sight, and it is not said twice.
+      if (kMacLayoutInBuild) find.text('Selected: Windows Style'),
+    ]) {
       expect(
         (Offset.zero & size).contains(tester.getBottomRight(what)),
         isTrue,
@@ -1186,7 +1373,8 @@ void main() {
       prefs: const {'skin': 'airclone'},
     );
     expect({
-      for (final row in kLookRows) tester.getRect(find.text(row.sentence)).top,
+      for (final row in kLookRows)
+        if (row.layout.isInBuild) tester.getRect(find.text(row.sentence)).top,
     }, hasLength(1));
   }, variant: shellPlatform);
 
@@ -1194,11 +1382,7 @@ void main() {
     tester,
   ) async {
     final handle = tester.ensureSemantics();
-    await _start(
-      tester,
-      confirmed: true,
-      prefs: const {'layout_desktop': 'explorer'},
-    );
+    await _start(tester, prefs: const {'layout_desktop': 'explorer'});
     expect(_page, findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
@@ -1244,12 +1428,7 @@ void main() {
         ]) {
           expect(target.size!.height, greaterThanOrEqualTo(48));
         }
-        for (final name in [
-          'Windows Style',
-          'macOS Style',
-          'Linux Style',
-          'Airclone',
-        ]) {
+        for (final name in [..._styles, 'Airclone']) {
           // Its top, because with the largest text a card can be higher than
           // the room for it.
           await tester.ensureVisible(_card(name));
@@ -1289,7 +1468,7 @@ Future<void> _pumpPage(
       overrides: [
         deviceFormProvider.overrideWith(() => _Form(form)),
         lookSystemProvider.overrideWithValue(system),
-        lookStatusProvider.overrideWithValue((_, _) => LayoutStatus.confirmed),
+        layoutStatusProvider.overrideWithValue(allFinished),
       ],
       child: MaterialApp(
         theme: AppTheme.build(Skin.windows, Brightness.light),

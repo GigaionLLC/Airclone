@@ -440,7 +440,7 @@ void main() {
           lookSystemProvider.overrideWithValue(LookSystem.linux),
           deviceFormProvider.overrideWith(_Desktop.new),
           // Nobody is asked before Windows Style is finished.
-          lookStatusProvider.overrideWithValue(
+          layoutStatusProvider.overrideWithValue(
             (_, _) => LayoutStatus.confirmed,
           ),
           lookStartProvider.overrideWithValue(

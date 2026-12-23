@@ -174,6 +174,41 @@ void main() {
     expect(shell.deleted, ['deletefile Beach/apple.txt']);
   }, variant: shellPlatform);
 
+  testWidgets('a result that was deleted is gone, also with folders open in '
+      'place', (t) async {
+    final shell = await pump(t);
+    await shell.options((o) => o.copyWith(foldersOpen: true));
+    for (final open in [false, true]) {
+      if (open) await shell.pane(0).expandNode('Beach');
+      final name = open ? 'shell' : 'sand';
+      final folder = open ? 'Beach/Deep' : 'Beach';
+      shell.pane(0)
+        ..setFilter(name)
+        ..setSearchScope(SearchScope.subfolders);
+      await t.pumpAndSettle();
+      expect(shell.names, ['$folder/$name.txt']);
+      await shell.click('$folder/$name.txt');
+      await shell.press(_K.delete);
+      shell.client.folders![folder]!.removeWhere(
+        (f) => f['Name'] == '$name.txt',
+      );
+      await shell.sayYes();
+      await t.pump(const Duration(seconds: 1));
+      await t.pumpAndSettle();
+      expect(shell.names, isEmpty);
+      expect(shell.state(0).search.selectedPath, isNull);
+      // Nor does a new search find it in what the last one had listed.
+      shell.pane(0).closeSearch();
+      shell.pane(0)
+        ..setFilter(name)
+        ..setSearchScope(SearchScope.subfolders);
+      await t.pumpAndSettle();
+      expect(shell.names, isEmpty);
+      shell.pane(0).closeSearch();
+      await t.pumpAndSettle();
+    }
+  }, variant: shellPlatform);
+
   testWidgets('hidden files that are not shown are counted, not listed', (
     t,
   ) async {

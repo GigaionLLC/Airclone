@@ -7,10 +7,19 @@ listing you see is fetched from the remote when you open the folder.
 
 If you have not connected anything yet, start with [getting started](getting-started.md).
 
-## Two shells, one browser
+## Which design this page is about
 
-Airclone draws one of two layouts, and the choice is made on the **width of the window in logical
-pixels**, not on the operating system:
+Airclone has three styles, and you pick one the first time you open it: [Windows Style](#windows-style),
+[macOS Style](#macos-style) and [Linux Style](#linux-style). They do the same things with the same files, but
+buttons, menus and keys are where you know them from. What is special in each is in its own section below.
+
+The rest of this page also describes the **Airclone design** from before, which you still have if you
+updated and kept it. Where it names a button without naming a style, it means that design. The names of most
+commands are the same everywhere, and `Ctrl+K` finds any command in every style.
+
+### The two arrangements of the Airclone design
+
+Which one you see depends on the **width of the window in logical pixels**, not on the operating system:
 
 - **700 pixels wide or more** — the desktop shell: sidebar, one or two panes, a details panel, a
   transfers dock along the bottom.
@@ -21,8 +30,7 @@ So an Android tablet or an iPad gets the desktop layout, and a desktop window dr
 switches to the phone layout while you watch. An Android TV always gets the phone shell, with the
 bottom tabs moved to a left-hand side rail.
 
-Everything below says which shell it applies to when the two differ. The desktop shell also has an
-experimental second arrangement, described in [Windows Style](#windows-style).
+Everything below says which of the two it applies to when they differ.
 
 ## Panes
 
@@ -119,7 +127,7 @@ list on a phone.
 
 On the desktop the `View` menu in the command row carries the modes plus four icon sizes:
 `Extra large icons`, `Large icons`, `Medium icons` and `Small icons`. Picking a size also switches
-the pane to Icons. Under the `macOS Style` and `Linux Style` looks, and `Airclone with Windows colors`, the pane
+the pane to Icons. If you kept the Airclone design in the colors of a system (`Airclone with Windows colors` and the like), the pane
 additionally gets a small segmented switcher next to the `Sort` menu, and the Windows colors put
 `Details view` and `Large thumbnails` toggles in the bottom-right of the status bar.
 
@@ -376,7 +384,7 @@ computer has one for all its disks and folders: `Pictures and videos`, `Pictures
 `Off, show icons`. It is under `View` → `Thumbnails` (in the View sheet on a phone), and in the
 right-click menu of every drive, remote and location. The first line of that menu says which place
 the choice is for, or what overrules it: `Off everywhere (Settings)` or `Saving mobile data`.
-The Airclone layout has one switch for the open place, `View` → `Thumbnails` or `Thumbnails` in the
+The Airclone design has one switch for the open place, `View` → `Thumbnails` or `Thumbnails` in the
 phone's `⋯` sheet, which turns all of them on or off.
 
 Settings → `Thumbnails and previews` holds what counts everywhere:
@@ -405,7 +413,7 @@ A folder's picture is remembered too. On a cloud remote Airclone looks for chang
 and the last look was more than 15 minutes ago, when the remote reports that the folder changed, or
 when you opened the folder and its first picture was different.
 
-Three actions appear once thumbnails are on for the place you are looking at. The Airclone layout has
+Three actions appear once thumbnails are on for the place you are looking at. The Airclone design has
 the older names, in brackets:
 
 | Action | What it does |
@@ -414,7 +422,7 @@ the older names, in brackets:
 | `Load all in this folder` | loads a thumbnail for every image and video in the folder, not only the ones on screen, so scrolling is instant afterwards. It first asks, and says how many there are and how much that downloads; the ones already stored are left out. The status bar counts along with a `Stop`; leaving the folder stops it too. |
 | `Make thumbnails again` (`Rebuild (clear cache)`) | makes the thumbnails on screen again from the files; in Windows Style only those of the place whose menu it is. Use it when a cached picture is stale or plainly wrong. |
 
-In the Airclone layout these sit at the foot of the `View` menu. On its phone version they are inside the collapsed
+In the Airclone design these sit at the foot of the `View` menu. On its phone version they are inside the collapsed
 `ADVANCED` group at the bottom of the `⋯` sheet.
 
 Two things Airclone will refuse to do:
@@ -537,9 +545,9 @@ On the desktop you can:
 - Drag items from one pane onto the other, or onto a folder tile or row, to copy them there.
 - Drag files in from Explorer, Finder or your Linux file manager to upload them into the folder
   you drop them on.
-- Drag a **local** file out of Airclone onto the desktop or a file manager window to copy it out.
-  This works for files on a local disk only — a file on a cloud remote has no path for the
-  operating system to fetch — and the drag carries the first file of a multiple selection.
+- Drag **local** files and folders out of Airclone onto the desktop or a file manager window to copy
+  them out, all that are selected. This works for files on a local disk only: a file on a cloud remote
+  has no path for the operating system to fetch, and the other program gets no more than its name as text.
 
 Dragging near the top or bottom of a list scrolls it.
 
@@ -616,13 +624,12 @@ None of these fire while you are typing in the search box or the address bar (ex
 steps out of the search there too). The keys belong to the
 field you are in.
 
-In Windows Style `F1` lists that layout's own keys instead.
+In the three styles `F1` lists the keys of that style instead.
 
 ## Windows Style
 
-This layout is **experimental** and off by default;
-[getting started](getting-started.md#windows-style-experimental) says how to turn it on. It shows
-the same files through the same engine, arranged like Windows Explorer:
+Arranged like Windows Explorer. It is the one a new installation starts with, on every system.
+[Getting started](getting-started.md#choosing-how-airclone-looks) says how to change it.
 
 - **Tabs** run along the top of the window, one row for everything. A tab shows one folder, or two side
   by side with **View → Split view**. Drag tabs to reorder them; `Ctrl+Shift+T` brings back a closed one.
@@ -659,7 +666,7 @@ the same files through the same engine, arranged like Windows Explorer:
   is under the `⋮` button of each file and place. With a mouse attached the tablet becomes a desktop
   window, and the mouse can drag files inside Airclone. The first touch brings the larger sizes back.
 
-What works differently from the Airclone layout:
+What works differently from the Airclone design:
 
 - A click selects only that item. `Ctrl` adds or removes one, `Shift` selects a range, and dragging from
   an empty spot draws a box.
@@ -691,13 +698,52 @@ What works differently from the Airclone layout:
 - When Quick Look closes, the file you went on to in it is the selected one.
 - `F2` edits the name in place.
 - There are four more ways to look at files: `List`, `Tiles`, `Content` and sorting by `Type`. The view is
-  remembered per remote, separately from the Airclone layout's.
+  remembered per remote, separately from the Airclone design's.
 - Dragging files to another folder **on the same remote moves them** when the remote can do that itself.
   A label beside the pointer says `Move to` or `Copy to` before you let go; hold `Ctrl` to copy or
-  `Shift` to move. Between two remotes, and onto the navigation pane or This PC, it copies.
+  `Shift` to move. Between two folders of this computer it moves when both are surely on one disk, also
+  onto the navigation pane or This PC. Everywhere else it copies.
 
 `Delete` works as everywhere in Airclone: to the bin on a disk of this computer, otherwise for good, after a
 question.
+
+## macOS Style
+
+Arranged like the Finder on a Mac. You can have it on Windows, Linux and Android too, but not in the versions from
+Apple's stores or the `.ipa`. Keys are written for a Mac here; elsewhere `Ctrl` takes the place of `Cmd`.
+
+- **`Enter` renames** the selected file. To open it, double-click or press `Cmd+↓`. If you would rather
+  have `Enter` open files, turn on **Enter opens** in **Settings → Appearance**; `F2` renames then.
+- **Four views** are in the toolbar: icons, list, columns and gallery (`Cmd+1` to `Cmd+4`). In the **column view** a
+  folder you click opens in a new column to the right, so you see where you are and what is beside it.
+- **Quick Look:** the space bar shows the selected file, and the arrow keys go on to the next one.
+- **The side bar** has your favorites, disks and clouds. In a window under 960 pixels wide it opens over the files.
+- **The path bar** at the bottom shows the folders above the one you are in. Click one to go there.
+- **`Cmd+I`** opens Get Info, and **`Cmd+Shift+G`** asks for a folder to go to.
+- **Hidden files**, whose names start with a dot, are shown paler. `Cmd+Shift+.` or **View → Show Hidden Files** hides
+  them and brings them back. While they are hidden the status bar says how many there are, and nothing you do to
+  all files touches them. Only a folder you copy, move or delete still takes everything that is in it.
+- **`Cmd+↑`** goes to the folder around this one. From Documents, Downloads and other places in your own folder that is your
+  own folder, and from there the page with all places.
+- **The `...` button** has every command, sorted like the menu bar of a Mac: File, Edit, View, Go and Window.
+- **On a Mac `Cmd+Backspace` deletes**; elsewhere `Delete` does. As in the Finder there is no cut on a Mac: copy, then
+  `Cmd+Option+V` moves the files here.
+- **On a phone** one page is shown at a time, with **Browse**, **Recents** and **Transfers** at the bottom. Hold a file
+  for its menu, or use **Select** to pick several.
+
+## Linux Style
+
+Arranged like Nautilus, the Files app of GNOME. You can have it on every system.
+
+- **One bar at the top** has back and forward, the path, search and the view. Press `Ctrl+L` to type a path.
+- **Just start typing** to search the open folder.
+- **Two views:** a list (`Ctrl+1`) and icons (`Ctrl+2`). `Ctrl` with `+` and `-` makes them larger and smaller.
+- **All locations** lists your disks and clouds, and the side bar has your bookmarks. `Ctrl+D` adds the open
+  folder to them. It does not delete anything.
+- **Transfers** is at the bottom of the side bar while it is shown, otherwise in the top bar.
+- **Hidden files** are shown or not with `Ctrl+H`; on a Mac use the menu. The three styles share this choice.
+- **In a small window and on a phone** the path is at the top and the buttons are at the bottom. Hold a file to
+  begin a selection, or choose **Select items** in the menu.
 
 ## Where next
 

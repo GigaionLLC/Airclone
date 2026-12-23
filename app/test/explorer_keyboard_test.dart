@@ -145,10 +145,8 @@ extension on Shell {
     final picker = find.byType(DropdownButton<Look>);
     await tester.ensureVisible(picker);
     await click(picker);
-    final name = to == AppLayout.explorer
-        ? find.textContaining('(like Windows Explorer)')
-        : find.text('Airclone');
-    await click(name.last);
+    final row = kLookRows.firstWhere((row) => row.layout == to);
+    await click(find.text(row.fullName).last);
   }
 
   Future<void> paste() async {
@@ -212,9 +210,13 @@ void main() {
       expect(shell.client.writes, isEmpty);
     }
 
+    // The Airclone design is not offered to who has left it.
+    AppLayout otherThan(AppLayout first) => AppLayout.values.firstWhere(
+      (l) => l != first && l != AppLayout.airclone,
+    );
     for (final first in AppLayout.values) {
-      final other = AppLayout.values.firstWhere((l) => l != first);
-      for (final back in [false, true]) {
+      final other = otherThan(first);
+      for (final back in [false, if (first != AppLayout.airclone) true]) {
         for (final size in const [Size(1600, 900), Size(560, 900)]) {
           _test('${first.name} to ${other.name}${back ? ' and back' : ''} in '
               'Settings, ${size.width.round()} wide', (t) async {
@@ -250,7 +252,7 @@ void main() {
         final open = find.text('Choose with pictures…');
         await t.ensureVisible(open);
         await shell.click(open);
-        final other = AppLayout.values.firstWhere((l) => l != first);
+        final other = otherThan(first);
         final card = find
             .byWidgetPredicate(
               (w) => w is LookLayoutCard && w.row.layout == other,

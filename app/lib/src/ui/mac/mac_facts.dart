@@ -76,7 +76,11 @@ List<RcloneFile> macBeside(BrowserState s, EntryLoc loc) {
   if (s.search.inSubfolders || s.viewMode == ViewMode.media) {
     return loc.visibleSiblings;
   }
-  final all = _ordered(s, s.childrenOf(loc.parentPath) ?? loc.visibleSiblings);
+  final listed = s.childrenOf(loc.parentPath);
+  final all = _ordered(
+    s,
+    listed == null ? loc.visibleSiblings : s.shownIn(loc.parentPath, listed),
+  );
   return s.filter.trim().isEmpty
       ? all
       : [
@@ -90,7 +94,9 @@ List<RcloneFile> macBeside(BrowserState s, EntryLoc loc) {
 void macSelect(WidgetRef ref, int pane, EntryLoc loc) {
   final ctrl = ref.read(paneProvider(pane).notifier);
   final s = ref.read(paneProvider(pane));
-  if (s.search.inSubfolders) return ctrl.selectSearchHit(loc.path);
+  if (s.search.inSubfolders) {
+    return ctrl.selectSearchHit(loc.path, isDir: loc.file.isDir);
+  }
   if (s.viewMode == ViewMode.columns) {
     if (loc.file.isDir) return unawaited(ctrl.openColumn(loc.path));
     ctrl.closeColumnsAfter(loc.parentPath);

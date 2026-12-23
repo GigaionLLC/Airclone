@@ -62,6 +62,7 @@ import '../layout_kit/places.dart' show placeKey;
 import 'archive_actions.dart';
 import 'command.dart';
 import 'entry_target.dart';
+import 'home_folder.dart';
 import 'file_actions.dart';
 import 'more_commands.dart';
 import 'primary_key.dart';
@@ -617,7 +618,13 @@ abstract final class AppCommands {
         (s.tabs.enabled ? s.remote == null : s.state.segments.isEmpty)
         ? 'This is already the top folder'
         : null,
-    run: (s) => s.tabs.enabled ? s.controller.upOrHome() : s.controller.up(),
+    run: (s) {
+      if (!s.tabs.enabled) return s.controller.up();
+      return switch (folderAround(s.ref, s.state)) {
+        (final remote, final path) => s.controller.goTo(remote, path),
+        null => s.controller.upOrHome(),
+      };
+    },
   );
 
   static final refresh = AppCommand(
@@ -1422,7 +1429,7 @@ abstract final class AppCommands {
         (s.place == null || _onCloud(s)) &&
         (s.ref.read(mountEnabledProvider) || kRunningInFlatpak),
     run: (s) => s.ref.read(mountEnabledProvider)
-        ? showMountDialog(s.context)
+        ? showMountDialog(s.context, remote: s.place?.remote.name)
         : showMountUnavailableInFlatpakDialog(s.context),
   );
 
@@ -1660,7 +1667,7 @@ KeyEventResult runCommandKey(
         return KeyEventResult.handled;
       }
       if (!c.applies(s)) continue;
-      if (c == AppCommands.paste) _sayWhyNotPasted(s);
+      if (c == AppCommands.paste) sayWhyNotPasted(s, c);
       c.call(s);
       return KeyEventResult.handled;
     }
@@ -1691,8 +1698,8 @@ bool _isForControl(LogicalKeyboardKey key) {
 
 /// A menu shows why it cannot paste. The keys have to say it, unless there is
 /// nothing to paste at all.
-void _sayWhyNotPasted(CommandScope s) {
-  final why = AppCommands.paste.blocked(s);
+void sayWhyNotPasted(CommandScope s, AppCommand paste) {
+  final why = paste.blocked(s);
   if (why == null || s.ref.read(clipboardControllerProvider).isEmpty) return;
   ScaffoldMessenger.maybeOf(s.context)
     ?..hideCurrentSnackBar()

@@ -14,15 +14,15 @@ extension _Drawing on _MacFileAreaState {
       color: style.content,
       child: NativePaneDropRegion(
         onDrop: (files) => unawaited(_dropped(files)),
-        onOsFiles: (paths) {
-          final (remote, path) = _uploadTo;
+        onOsDrop: () {
+          _forgetHeld();
+          final (to, path) = _uploadTo;
           final w = _window;
-          uploadLocal(w.context, w.ref, paths, remote, path);
-        },
-        onOsFileData: (file) {
-          final (remote, path) = _uploadTo;
-          final w = _window;
-          return uploadDroppedBytes(w.context, w.ref, file, remote, path);
+          return (
+            paths: (paths) => uploadLocal(w.context, w.ref, paths, to, path),
+            data: (file) =>
+                uploadDroppedBytes(w.context, w.ref, file, to, path),
+          );
         },
         // The target shows itself.
         highlightColor: Colors.transparent,
@@ -118,6 +118,9 @@ extension _Drawing on _MacFileAreaState {
         s.search.status == SearchScanStatus.done &&
         s.search.hits.isNotEmpty)
       if (macSearchGaps(s.search) case final gaps?) MacSearchGaps(gaps),
+    // A window has it in the status bar.
+    if (_compact && (results ? s.search.hits.isNotEmpty : _rows.isNotEmpty))
+      if (macHiddenCount(s) case final n when n > 0) MacHiddenLine(n),
   ];
 
   // ---- The views ----
@@ -167,6 +170,7 @@ extension _Drawing on _MacFileAreaState {
                             ? MacListRow(item: _item(s, i), columns: _columns)
                             : MacListNote(
                                 row: _rows[i],
+                                leftOut: s.leftOutIn(_rows[i].parentPath),
                                 onAgain: () => unawaited(
                                   _ctrl.reloadTreeFolder(_rows[i].parentPath),
                                 ),
@@ -363,7 +367,9 @@ extension _Drawing on _MacFileAreaState {
       selectedBelow: selected(i + 1),
       ringed: _ringed == id,
       dropTarget: row.isDir && _drop?.item == path,
-      faded: clip.cuts(s.remote, row.parentPath, row.file.name),
+      faded:
+          clip.cuts(s.remote, row.parentPath, row.file.name) ||
+          s.isHidden(row.parentPath, row.file),
       onKeyboard: _node.hasPrimaryFocus && _focus == id,
       open: folds ? s.tree.expanded.contains(path) : null,
       busy: folds && s.tree.loading.contains(path),
@@ -458,7 +464,7 @@ extension _Drawing on _MacFileAreaState {
   Widget? _message(BrowserState s) {
     if (_view == MacView.results) return macSearchMessage(s, _ctrl);
     if (_rows.isNotEmpty) return null;
-    return s.entries.isNotEmpty && s.filter.trim().isNotEmpty
+    return s.shownIn(s.path, s.entries).isNotEmpty && s.filter.trim().isNotEmpty
         ? const MacMessage(glyph: Glyph.search, title: 'Nothing found')
         : MacFolderMessage(pane: _pane, folder: s.path);
   }

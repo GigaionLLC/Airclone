@@ -9,12 +9,14 @@ import '../../state/browser_controller.dart';
 import '../../state/engine_controller.dart';
 import '../../state/remotes_provider.dart';
 import '../add_remote_dialog.dart';
+import '../commands/app_commands.dart';
 import '../commands/primary_key.dart';
 import '../layout_kit/places.dart';
 import '../layout_kit/text_size.dart';
 import '../overflow_name.dart';
 import '../theme/tokens.dart';
 import 'explorer_form.dart';
+import 'explorer_menu_commands.dart';
 import 'explorer_nav_pane_row.dart';
 import 'explorer_nav_pane_tree.dart';
 import 'explorer_style.dart';
@@ -309,7 +311,7 @@ class _NavListState extends ConsumerState<_NavList> {
         key == LogicalKeyboardKey.enter ||
         key == LogicalKeyboardKey.numpadEnter;
     if (primaryOrCtrlPressed()) {
-      if (!enter) return KeyEventResult.ignored;
+      if (!enter) return _pasteKey(e, item);
       _openInTab(item);
       return KeyEventResult.handled;
     }
@@ -353,6 +355,43 @@ class _NavListState extends ConsumerState<_NavList> {
       return KeyEventResult.ignored;
     }
     return KeyEventResult.handled;
+  }
+
+  /// Pastes into the row the keys went to and that has the ring, which need not
+  /// be the folder that is open. Without one it is the paste of the files.
+  KeyEventResult _pasteKey(KeyEvent e, ExplorerNavItem item) {
+    final keys = CommandScope(context, ref).spec.keys;
+    final pastes =
+        _keyboard &&
+        !_isOpen(item) &&
+        e is KeyDownEvent &&
+        keys
+            .of(AppCommands.paste.id)
+            .any(
+              (k) => k.accepts(
+                e,
+                HardwareKeyboard.instance,
+                ctrlToo: keys.ctrlToo,
+              ),
+            );
+    if (!pastes) return KeyEventResult.ignored;
+    if (item.kind != ExplorerNavKind.place) return KeyEventResult.handled;
+    final place = item.place;
+    if (place == null) return KeyEventResult.handled;
+    final to = CommandScope(context, ref, place: explorerCommandPlace(place));
+    if (AppCommands.pasteInto.applies(to)) {
+      sayWhyNotPasted(to, AppCommands.pasteInto);
+      AppCommands.pasteInto.call(to);
+    }
+    return KeyEventResult.handled;
+  }
+
+  bool _isOpen(ExplorerNavItem item) {
+    final s = ref.read(paneProvider(ref.read(activePaneProvider)));
+    final place = item.place;
+    return place != null &&
+        place.remote == s.remote &&
+        place.path == s.openFolder;
   }
 
   /// Just under row [i], for a menu opened from the keyboard.
@@ -422,7 +461,7 @@ class _NavListState extends ConsumerState<_NavList> {
       label: 'Navigation pane',
       child: Listener(
         onPointerDown: (_) {
-          _keyboard = false;
+          if (_keyboard) setState(() => _keyboard = false);
           _focus.requestFocus();
         },
         child: Focus(

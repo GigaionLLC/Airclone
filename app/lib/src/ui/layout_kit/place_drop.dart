@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../rclone/models/job.dart';
 import '../../rclone/models/remote.dart';
 import '../../state/remote_features.dart';
+import '../../state/same_disk.dart';
 import '../browser_transfer_actions.dart';
 import '../commands/file_actions.dart' show uploadLocal;
 import '../commands/window_scope.dart';
@@ -43,6 +44,7 @@ Future<void> dropOnPlace(
         to.remote,
         movesItself: files.remote == to.remote && _movesItself(ref, to.remote),
         keys: keys,
+        sameDisk: onSameDisk(ref, files, to),
       );
   // Said first, because a small file can be there before this returns.
   changesComing?.call(ref, to.remote, to.path);
@@ -109,10 +111,11 @@ class KitPlaceDropAreaState extends ConsumerState<KitPlaceDropArea> {
   KitDropTarget? _target;
   Offset _at = Offset.zero;
 
-  /// The last answer before the pointer left, and the place it was about. A drop
-  /// goes by that: [KitPlaceDropArea.place] can be another one by the time the
-  /// files have been read.
-  ({KitDropTarget? target, KitPlace? place})? _last;
+  /// The place the last answer before the pointer left was about, and that
+  /// answer. A drop goes by them: [KitPlaceDropArea.place] can be another one by
+  /// the time the files have been read.
+  ({KitPlace? place})? _last;
+  final _said = KitLastDrop();
 
   /// Outlives this, which can be gone while files are still being read.
   WindowScope? _window;
@@ -136,6 +139,7 @@ class KitPlaceDropAreaState extends ConsumerState<KitPlaceDropArea> {
   @override
   void dispose() {
     _hold?.cancel();
+    _said.forget();
     super.dispose();
   }
 
@@ -150,15 +154,20 @@ class KitPlaceDropAreaState extends ConsumerState<KitPlaceDropArea> {
         if (mounted) widget.onHold?.call();
       });
     }
-    final place = widget.place;
+    _aim(files, at, widget.place);
+  }
+
+  void _aim(PaneDragData? files, Offset at, KitPlace? place) {
     final target = place == null
         ? null
         : dropTargetFor(
             files,
             place,
             movesItself: () => _movesItself(ref, place.remote),
+            sameDisk: (files) => onSameDisk(ref, files, place),
           );
-    _last = (target: target, place: place);
+    _last = (place: place);
+    _said.say(target);
     if (target == _target && at == _at) return;
     setState(() {
       _target = target;
@@ -169,6 +178,7 @@ class KitPlaceDropAreaState extends ConsumerState<KitPlaceDropArea> {
 
   void _left() {
     _over = null;
+    _said.left();
     _hold?.cancel();
     _hold = null;
     if (_target == null) return;
@@ -181,13 +191,14 @@ class KitPlaceDropAreaState extends ConsumerState<KitPlaceDropArea> {
     _hold?.cancel();
     _hold = null;
     final last = _last;
-    _last = null;
+    final said = _said.take();
+    _last = _over = null;
     final place = last == null ? widget.place : last.place;
-    if (place == null || (last != null && last.target == null)) return;
+    if (place == null || (last != null && said == null)) return;
     // What the label said is what happens, also when this stands for another
     // folder by now.
-    final move = last?.target?.moves;
-    final to = _labelled(place, last?.target);
+    final move = said?.moves;
+    final to = _labelled(place, said);
     if (widget.onDrop case final drop?) return drop(files, to, move: move);
     final w = windowOf(context, ref);
     dropOnPlace(
@@ -214,7 +225,7 @@ class KitPlaceDropAreaState extends ConsumerState<KitPlaceDropArea> {
   KitPlace? _shown(KitPlace? now) {
     final last = _last;
     final place = last == null ? now : last.place;
-    return place == null ? null : _labelled(place, last?.target);
+    return place == null ? null : _labelled(place, _said.target);
   }
 
   /// Files from another app, which are always copied.
@@ -230,31 +241,41 @@ class KitPlaceDropAreaState extends ConsumerState<KitPlaceDropArea> {
 
   @override
   Widget build(BuildContext context) {
+    // Which disk something is on can be known only after files came over this. The
+    // label changes with it, and is still about the place it was about.
+    ref.listen(sameDiskProvider, (_, _) {
+      if ((_over, _last) case ((final files, final at), final last?)) {
+        _aim(files, at, last.place);
+      }
+    });
     // Asked only when files come over this, which may be before there is a place.
     final takes = widget.place != null || widget.onHold != null;
-    // Of the files of one drop the last can come in minutes after the first.
-    final place = widget.place;
     return NativePaneDropRegion(
       onDrop: takes ? _dropped : null,
-      onOsFiles: !takes
+      onOsDrop: !takes
           ? null
-          : (paths) => _upload(
-              _shown(place),
-              (w, to) =>
-                  uploadLocal(w.context, w.ref, paths, to.remote, to.path),
-            ),
-      onOsFileData: !takes
-          ? null
-          : (file) => _upload(
-              _shown(place),
-              (w, to) => uploadDroppedBytes(
-                w.context,
-                w.ref,
-                file,
-                to.remote,
-                to.path,
-              ),
-            ),
+          : () {
+              // One folder for all files of a drop: the last can come in minutes
+              // after the first.
+              final place = _shown(widget.place);
+              return (
+                paths: (paths) => _upload(
+                  place,
+                  (w, to) =>
+                      uploadLocal(w.context, w.ref, paths, to.remote, to.path),
+                ),
+                data: (file) => _upload(
+                  place,
+                  (w, to) => uploadDroppedBytes(
+                    w.context,
+                    w.ref,
+                    file,
+                    to.remote,
+                    to.path,
+                  ),
+                ),
+              );
+            },
       highlightColor: _target == null
           ? Colors.transparent
           : widget.highlight ?? AircloneTheme.of(context).primary,

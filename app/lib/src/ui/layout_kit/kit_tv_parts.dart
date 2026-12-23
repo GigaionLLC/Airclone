@@ -287,6 +287,7 @@ class KitTvButton extends StatelessWidget {
         height: kitTvHeight(context, 48),
         child: IntrinsicWidth(
           child: KitTvItem(
+            subject: label,
             label: label,
             focusNode: focusNode,
             onOpen: onPressed,

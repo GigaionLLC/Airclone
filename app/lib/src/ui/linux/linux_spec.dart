@@ -49,6 +49,10 @@ final linuxSpec = LayoutSpec(
       .read(layoutSessionProvider(AppLayout.linux).notifier)
       .leave(keepTabs: keepTabs),
   theme: linuxTheme,
+  messageWidth: (form) => switch (form) {
+    DeviceForm.phone || DeviceForm.tv => null,
+    _ => LinuxSizes.messageWidth,
+  },
   titleBar: linuxTitleBar,
   tvText: LinuxTvStyle.otherText,
   isSolid: true,

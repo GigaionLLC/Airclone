@@ -55,11 +55,8 @@ class _LinuxSidebarOverlayState extends ConsumerState<LinuxSidebarOverlay>
   void _settle() {
     final open = _open;
     _pulled = false;
-    _in.animateTo(
-      open ? 1 : 0,
-      duration: motionDuration(context, LinuxStyle.fade),
-      curve: Curves.easeOut,
-    );
+    _in.duration = motionDuration(context, LinuxStyle.fade);
+    open ? _in.forward() : _in.reverse();
     if (open) {
       if (_scope.hasFocus) return;
       _before = FocusManager.instance.primaryFocus;

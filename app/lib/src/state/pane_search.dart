@@ -228,6 +228,7 @@ class PaneSearch {
     this.error,
     this.startedAt,
     this.selectedPath,
+    this.selectedIsDir,
     this.order,
   });
 
@@ -265,6 +266,19 @@ class PaneSearch {
   /// results are a later phase of the plan.
   final String? selectedPath;
 
+  /// Whether that is a folder, or null when nobody said. An object store can
+  /// have a file and a folder of one path.
+  final bool? selectedIsDir;
+
+  bool isSelected(SearchHit hit) =>
+      selectedPath != null && isSelectedAs(hit.absPath, hit.entry.isDir);
+
+  bool isSelectedAs(String path, bool isDir) =>
+      path == selectedPath && isDir == (selectedIsDir ?? isDir);
+
+  SearchHit? get selectedHit =>
+      selectedPath == null ? null : hits.where(isSelected).firstOrNull;
+
   /// How [hits] are sorted; the best matches come first when null.
   final HitOrder? order;
 
@@ -283,6 +297,7 @@ class PaneSearch {
     bool clearError = false,
     DateTime? startedAt,
     String? selectedPath,
+    bool? selectedIsDir,
     bool clearSelected = false,
     HitOrder? order,
   }) => PaneSearch(
@@ -297,6 +312,12 @@ class PaneSearch {
     error: clearError ? null : (error ?? this.error),
     startedAt: startedAt ?? this.startedAt,
     selectedPath: clearSelected ? null : (selectedPath ?? this.selectedPath),
+    // About that path only.
+    selectedIsDir: clearSelected
+        ? null
+        : selectedPath == null
+        ? this.selectedIsDir
+        : selectedIsDir,
     order: order ?? this.order,
   );
 }

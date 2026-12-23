@@ -245,6 +245,142 @@ void main() {
     expect(state().leftOutIn('Docs'), 1);
   });
 
+  group('in columns, as macOS Style has them,', () {
+    Future<(ProviderContainer, BrowserController)> open({
+      bool shown = false,
+      Remote remote = _drive,
+      HiddenFlagsReader? flags,
+    }) async {
+      final c = _container(shown: shown, layout: AppLayout.mac, flags: flags);
+      final pane = c.read(browserAProvider.notifier);
+      await pane.open(remote);
+      pane.setViewMode(ViewMode.columns);
+      await _settle();
+      return (c, pane);
+    }
+
+    List<String> rows(ProviderContainer c, [String folder = '']) =>
+        names(c.read(browserAProvider).columns!.rowsIn(folder)!);
+
+    test('what is left out is in no column and in no selection', () async {
+      final (c, pane) = await open();
+      BrowserState state() => c.read(browserAProvider);
+      expect(rows(c), ['Docs', 'a.txt', 'b.txt']);
+      expect(state().leftOutIn(''), 4);
+      expect(state().knownNamesIn(''), contains('.env'));
+      pane.selectAll();
+      expect(state().tree.selected, {'Docs', 'a.txt', 'b.txt'});
+      pane
+        ..clickInColumns('a.txt')
+        ..invertSelection();
+      expect(state().tree.selected, {'Docs', 'b.txt'});
+      pane.clickInColumns('.env');
+      expect(state().tree.selected, isNot(contains('.env')));
+      // Another column, listed now.
+      pane.clickInColumns('Docs');
+      await _settle();
+      expect(rows(c, 'Docs'), ['a note.txt']);
+      expect(state().leftOutIn('Docs'), 1);
+      // A filter comes on top, and goes again.
+      pane.setFilter('e');
+      expect(rows(c, 'Docs'), ['a note.txt']);
+      pane.setFilter('secret');
+      expect(rows(c, 'Docs'), isEmpty);
+      pane.setFilter('');
+      expect(rows(c, 'Docs'), ['a note.txt']);
+      expect(rows(c), ['Docs', 'a.txt', 'b.txt']);
+    });
+
+    test('switching them off deselects them, also in a tab behind', () async {
+      final (c, pane) = await open(shown: true);
+      BrowserState state() => c.read(browserAProvider);
+      expect(rows(c), hasLength(7));
+      pane.selectAll();
+      expect(state().tree.selected, hasLength(7));
+      pane.newTab();
+      await pane.open(_drive);
+      pane.setViewMode(ViewMode.columns);
+      await _settle();
+      pane.clickInColumns('.env');
+      expect(state().tree.selected, {'.env'});
+
+      await hide(c, true);
+      expect(state().tree.selected, isEmpty);
+      expect(state().selectionCount, 0);
+      pane.switchTab(0);
+      expect(rows(c), ['Docs', 'a.txt', 'b.txt']);
+      expect(state().tree.selected, {'Docs', 'a.txt', 'b.txt'});
+      await hide(c, false);
+      expect(rows(c), hasLength(7));
+      expect(state().tree.selected, {'Docs', 'a.txt', 'b.txt'});
+    });
+
+    test('from another view and back, none comes along', () async {
+      final (c, pane) = await open(shown: true);
+      BrowserState state() => c.read(browserAProvider);
+      pane
+        ..setViewMode(ViewMode.grid)
+        ..setSelection({'.env', 'a.txt'});
+      await hide(c, true);
+      pane.setViewMode(ViewMode.columns);
+      await _settle();
+      expect(state().tree.selected, {'a.txt'});
+      expect(rows(c), ['Docs', 'a.txt', 'b.txt']);
+      pane.setViewMode(ViewMode.grid);
+      expect(names(state().visibleEntries), ['Docs', 'a.txt', 'b.txt']);
+    });
+
+    test('a file renamed to a hidden name is not selected any more', () async {
+      final (c, pane) = await open();
+      pane.clickInColumns('a.txt');
+      unawaited(pane.entryRenamed('a.txt', '.a.txt'));
+      expect(c.read(browserAProvider).tree.selected, isEmpty);
+      expect(c.read(browserAProvider).hasSelection, isFalse);
+      await _settle();
+    });
+
+    test('a hidden folder that is open stays, without its row', () async {
+      final (c, pane) = await open(shown: true);
+      pane.clickInColumns('.git');
+      await _settle();
+      await hide(c, true);
+      final s = c.read(browserAProvider);
+      expect(s.openFolder, '.git');
+      expect(s.tree.selected, isEmpty);
+      expect(rows(c), ['Docs', 'a.txt', 'b.txt']);
+    });
+
+    test('a Windows disk is asked before the rows show', () async {
+      final answers = <String, Completer<Map<String, Set<String>>>>{};
+      final (c, pane) = await open(
+        shown: true,
+        remote: _disk,
+        flags: (folders) {
+          if (folders.single == 'C:/') {
+            return Future.value({
+              'C:/': {'b.txt'},
+            });
+          }
+          return (answers[folders.single] = Completer()).future;
+        },
+      );
+      await hide(c, true);
+      // A leading dot means nothing there.
+      expect(rows(c), containsAll(['.env', 'a.txt']));
+      expect(rows(c), isNot(contains('b.txt')));
+      pane.clickInColumns('Docs');
+      await _settle();
+      final at = answers.keys.single;
+      expect(c.read(browserAProvider).columns!.rowsIn('Docs'), isNull);
+      expect(c.read(browserAProvider).openLoading, isTrue);
+      answers[at]!.complete({
+        at: {'a note.txt'},
+      });
+      await _settle();
+      expect(rows(c, 'Docs'), ['.secret']);
+    });
+  });
+
   test('a search says how many it does not show', () async {
     final c = _container();
     final pane = c.read(browserAProvider.notifier);

@@ -141,12 +141,14 @@ folder row**, exactly like dragging into a folder in a native explorer.
 | :--- | :--- |
 | OS file → empty pane area | Upload to the current pane path (border glows; ghost row in Jobs) |
 | **OS file → a folder row** | Upload **into that folder** (row highlights on hover — like dropping into a folder in a native explorer) |
-| **Local** pane row → OS | Copy the file out to the OS location (a real `Formats.fileUri` payload) |
+| **Local** pane row → OS | Copy the file out to the OS location (all that are selected) |
 | Pane row → a folder row (same or other pane) | **Copy into that folder** (server-side within a remote; streamed across remotes) |
 | Pane A → Pane B (empty area) | **Copy** to the other pane's path |
 | Multi-select + drag | Batch copy (onto a folder or pane) |
 
-**Every drag is a copy.** The drag session declares `DropOperation.copy` and nothing in the drop path
+**Every drag is a copy in the Airclone layout.** (The layouts built on `ui/layout_kit/` also move: see
+`dropMoves` in [drag.dart](../../app/lib/src/ui/layout_kit/drag.dart), and
+[same_disk.dart](../../app/lib/src/state/same_disk.dart) for two local places on one disk.) The drag session declares `DropOperation.copy` and nothing in the drop path
 reads a modifier key: there is no Shift-to-move and no Alt/right-drag menu, so a dropped row can
 never be the one that removed the original. Move is a named verb instead — "Move to other pane" on
 the pane command bar, cut-then-paste, or "Copy / Move / Sync…" for the full options dialog. Drops are
@@ -155,9 +157,9 @@ the pane path. Every drag produces a real `_async` job in the Job panel — neve
 and within a single remote uses **server-side** copy so no bytes round-trip through your machine.
 
 Dragging *out* to the OS is narrower than it looks and the table row above is literal: a drag carries
-a real file payload only when the source row is on a **local** remote, and only for the **first** file
-of a selection — a cloud row is not downloaded by dragging it to the desktop.
-[native_drag.dart](../../app/lib/src/ui/native_drag.dart).
+real files only when the source row is on a **local** remote (then all that are selected, from every
+folder) — a cloud row is not downloaded by dragging it to the desktop; only its name goes along as text.
+[drag_out.dart](../../app/lib/src/ui/drag_out.dart) says how each system wants several files.
 
 **Nothing here overwrites silently.** Every drop, paste and "Copy/Move to…" goes through the one
 conflict-aware routine (`transferNamesIntoFolder` in
@@ -281,8 +283,10 @@ as `CommandScope.spec`.
   keyboards and Ctrl elsewhere.
 - `AppLayout.mac` is left out of a build with `AIRCLONE_MAS` or `AIRCLONE_IOS_STORE`
   (`kMacLayoutInBuild`). A test checks that every iOS release lane sets the second one.
-- `mac` has a window of its own from 600 px on (`MacShell`), on computers and in a browser; every other form,
-  and `linux` everywhere, still is Airclone's arrangement with its own keys and tabs.
+- `explorer`, `mac` and `linux` have a form for every device and every size of window, and are `confirmed` on all of
+  them since 2026-12-23. To take one back on one kind of device, set that line of `AppLayout.status` to `experimental`:
+  it is then offered there only with **Show experimental layouts**, which Settings shows while there is such a layout.
+  Without Windows Style on a device nobody is asked there and the Airclone design is the default again.
 - In `mac` the side bar stands beside the files from 960 px and is a drawer below
   ([mac_drawer.dart](../../app/lib/src/ui/mac/mac_drawer.dart)), through the same `sidePanesProvider` as
   Explorer's. What leaves a narrow toolbar is on top of its (...) menu, the list of transfers included.
@@ -291,10 +295,9 @@ as `CommandScope.spec`.
 - `test/mac_whole_test.dart` runs every row of every menu and every key in every view;
   `test/mac_pictures_test.dart` draws the window at three widths into `build/explorer_shots/`.
 
-## 🪟 The Explorer layout (experimental)
+## 🪟 The Explorer layout (Windows Style)
 
-A second arrangement over the same state, chosen under Settings → Appearance once **Show experimental
-layouts** is on. `HomeScreen` picks the shell from `chosenLayoutProvider`
+A second arrangement over the same state, and what a new user gets. `HomeScreen` picks the shell from `chosenLayoutProvider`
 ([app_layout.dart](../../app/lib/src/state/app_layout.dart)). It has no minimum window: the phone shell
 and its 700 px rule belong to the Airclone layout.
 
@@ -305,7 +308,7 @@ It takes one of four **forms** from the device, the window and the input
 |---|---|---|
 | wide | a mouse, 960 px and wider | `ExplorerWideShell`, drawn below |
 | medium | a mouse from 600 px; tablets by finger | `ExplorerMediumShell`: side panes over the files, navigation docked from 960 |
-| compact | narrower than 600 px; every phone | `ExplorerCompactShell`, a simple version for now |
+| compact | narrower than 600 px; every phone | `ExplorerCompactShell` |
 | tv | televisions | `ExplorerTvShell`: the shared form `KitTvShell` (`ui/layout_kit/kit_tv_*.dart`) in the look of `ExplorerTvStyle`. macOS Style shows the same form with `MacTvStyle` |
 
 ```
@@ -348,11 +351,11 @@ counts, transfers, bandwidth, engine        ExplorerStatusBar
 
 ---
 
-## 🐧 The Linux Style layout (experimental)
+## 🐧 The Linux Style layout
 
 [`ui/linux/`](../../app/lib/src/ui/linux/), one region per file, put together in `linux_shell.dart`. Which form a window
 gets says `linux_fit.dart`: up to 682 wide, and always on a phone, it is `linux_narrow_shell.dart` (path on top, a strip
-at the bottom, the side bar over the files, sheets for a finger). A tablet has the wide form with larger parts. A television has `PlainShell`. Every color and size is in `linux_style.dart`.
+at the bottom, the side bar over the files, sheets for a finger). A tablet has the wide form with larger parts. A television has `KitTvShell`, as the other two. Every color and size is in `linux_style.dart`.
 
 - **Who takes a key**: the files first (`linux_file_area_keys.dart`: arrows, Ctrl+Space, the menu key), then the window
   (`linux_shell.dart`): commands by `linux_keys.dart`, and last a letter, which begins a search. After every way to another
@@ -383,21 +386,23 @@ One page with one choice, a **look**: a layout and a skin together. [`look_intro
 
 - **One table**, `kLookRows` ([`look_intro.dart`](../../app/lib/src/state/look_intro.dart)): Windows, macOS, Linux, Airclone,
   always in that order, here and in Settings → Appearance → Layout. A row has its layout, skin, names, sentence, drawing, the
-  systems it is suggested on, and its `LookNews`. macOS and Linux are the Airclone layout in their skin until they have
-  layouts of their own; that changes the row and adds a `LookNews`. Light and dark are not part of a look.
-- **The Airclone design is retired** (`LookRow.isRetired`, 2026-12-22), and Windows Style takes its place as the default
-  (`defaultLook()`) on each kind of device where the Explorer layout is confirmed; until then nothing changes there. After
-  that `offeredLooksProvider` has it only for whoever wears it, and a new user who closes the page gets the suggested look
-  (`newUserLookProvider`) rather than a design that is not on offer. Its code stays: other looks still stand on its layout.
+  systems it is suggested on, and its `LookNews`. Each style is a layout of its own in its own skin. Light and dark are not
+  part of a look. In a build without macOS Style (`AppLayout.isInBuild`) its row is never offered.
+- **The Airclone design is retired** (`LookRow.isRetired`, 2026-12-22), and Windows Style is the default (`defaultLook()`)
+  wherever the Explorer layout is confirmed, which is everywhere. `offeredLooksProvider` has the old one only for whoever
+  wears it, and a new user who closes the page gets the suggested look (`newUserLookProvider`) rather than a design that is
+  not on offer. Its code stays: it is what people have who never chose a layout, and what `resolveLayout()` falls back to.
 - **A look is offered where its layout is confirmed**, else only with experimental layouts shown, and then it is never the
   suggestion. When one becomes confirmed where people have already answered, add a `LookNews` with the next revision for
   those devices, or they never hear of it.
 - **Nobody is asked before the look meant for their device is confirmed there** (`lookIsReady()`): that is Windows Style
-  on every system, so today everybody waits for the Explorer layout. The question comes once, and agreeing with what stands in would be
-  stored as their own choice. Opened from Settings the page works as ever, selects Airclone without calling it the suggestion,
+  on every system. The question comes once, and agreeing with what stands in would be stored as their own choice. Opened from Settings the page works as ever, selects Airclone without calling it the suggestion,
   and does not count as having been asked.
-- **What is selected**: the look someone picked before (`pickedLook()`: a stored layout, or the stored skin alone, which means the
-  row with that skin), else Windows Style, on every system (`suggestLook()`; owner's decision, 2026-12-22).
+- **What is selected**: the look someone picked before (`pickedLook()`: a stored layout, or the stored skin alone, as version
+  1.1.0 left it, which means the row with that skin), else Windows Style, on every system (`suggestLook()`; owner's decision,
+  2026-12-22). Somebody with the macOS colors in a build without that style gets the suggestion.
+- **A foldable is asked once.** The choice made folded holds open too, and the other way round, until there is another one for
+  that side (`savedLayoutFor()`).
 - **Existing users never lose their look.** `startLookIntro()` decides new or existing in `main()`, before anything is stored:
   existing if there is any preference or a remote in rclone's config, and whenever in doubt. Someone who has
   chosen a layout, skin or theme is never new. When the selected look is not theirs there is "Keep what I have now". A
@@ -406,7 +411,9 @@ One page with one choice, a **look**: a layout and a skin together. [`look_intro
   use (hidden, or of a newer version) stays when the look being worn is confirmed, and is replaced by any other, or it would
   come back by itself later. Preferences that cannot be read mean nobody is asked.
 - **Trying a look on stores nothing.** `lookPreviewProvider` goes before the stored look in `HomeScreen` and `app.dart`.
-  Window tabs merge the tabs of both panes, so `LookPreview` keeps each pane's list and puts it back afterwards.
+  Window tabs merge the tabs of both panes, so `LookPreview` keeps each pane's list and puts it back afterwards. Meanwhile
+  `TabKeeper` neither writes the open tabs down nor opens those of last time. The page itself does not move when another look
+  is tried: on a television it takes its letters from `TvOwnText`, not from the layout behind it.
 - **It waits its turn**: for the window of a tray start, and for any dialog that is open. It does not wait for the engine; the
   password card and the download card are behind it, and it keeps the focus until it is closed. The offer to restore a backup
   waits for the page (`LookIntro.done`).

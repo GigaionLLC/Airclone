@@ -2,37 +2,38 @@ part of 'linux_file_area.dart';
 
 /// Dragging files out and in.
 extension _Dragging on _LinuxFileAreaState {
-  /// What a drag from the pressed item carries: what is selected in its own
-  /// folder. Items selected elsewhere are left out rather than sent from a
-  /// folder they are not in.
+  /// What a drag from the pressed item carries: all that is selected, each from
+  /// the folder it is in, or an item that is not selected alone.
   PaneDragData? _startDrag() {
     final row = _rows.row(_press?.id);
     _press = _click = null;
     final remote = _state.remote;
     if (row == null || remote == null) return null;
     final picked = _selection.selected;
-    final files = [
-      for (final r in _rows.all)
-        if (r.file != null && r.folder == row.folder && picked.contains(r.id))
-          r.file!,
+    final taken = [
+      if (picked.contains(row.id))
+        for (final r in _rows.all)
+          if (r.file != null && picked.contains(r.id)) r,
     ];
-    return PaneDragData(
-      remote,
-      row.folder,
-      picked.contains(row.id) ? files : [row.file!],
-    );
+    if (taken.isEmpty) taken.add(row);
+    if (row.tree case final pressed?) {
+      return dragOf(remote, pressed, [for (final r in taken) r.tree!]);
+    }
+    return PaneDragData(remote, row.folder, [for (final r in taken) r.file!]);
   }
 
-  /// A drag of [files], or of files from another app when null, is at [at].
+  /// A drag of [files], or of files from another app when null, is at [at] in the
+  /// pane, which is more than its files: titles and notices are over them.
   void _dragOver(PaneDragData? files, Offset at) {
+    if (!identical(_dragged, files)) _said.forget();
     _dragged = files;
     _dragSeen = true;
-    _edge.at(at, _areaBox?.size ?? Size.zero);
+    if (_areaBox case final area?) _edge.at(_inFiles(at), area.size);
     if (_openedAt case final from? when (at - from).distance > 8) {
       _openedAt = null;
     }
     final target = _targetAt(files, at);
-    _lastDrop = target;
+    _said.say(target);
     _holdOver(target);
     if (target != _drop || at != _dropAt) {
       _redraw(() {
@@ -44,33 +45,69 @@ extension _Dragging on _LinuxFileAreaState {
 
   void _dragLeft() {
     _edge.stop();
+    _said.left();
     _stopHolding();
     _openedAt = null;
     if (_drop == null && _dropAt == null) return;
     _redraw(() => _drop = _dropAt = null);
   }
 
+  /// [at] of the pane as a point of the files.
+  Offset _inFiles(Offset at) {
+    final area = _areaBox;
+    final pane = _paneKey.currentContext?.findRenderObject();
+    if (area == null || pane is! RenderBox) return at;
+    return at - area.localToGlobal(Offset.zero, ancestor: pane);
+  }
+
   KitDropTarget? _targetAt(PaneDragData? files, Offset at) {
     final s = _state;
-    if (s.remote == null || _isMediaNow) return null;
+    if (s.remote == null) return null;
+    // The gallery takes drops by itself, but not while it has a message instead.
+    if (_isMediaNow && linuxFolderState(s) == LinuxFolderState.shown) {
+      return null;
+    }
+    final inFiles = _inFiles(at);
+    final onFiles = _areaBox?.size.contains(inFiles) ?? false;
     // Until it moves, what came under the pointer was not aimed at.
-    final i = _openedAt == null ? _itemAt(at) : null;
+    final i = _openedAt == null && onFiles ? _itemAt(inFiles) : null;
     final row = i == null || !_rows[i].isDir ? null : _rows[i];
     // Results are from many folders: there is no "here" between them.
     if (row == null && _results) return null;
+    return _targetIn(files, s.remote!, row?.path ?? s.path, row?.id);
+  }
+
+  KitDropTarget? _targetIn(
+    PaneDragData? files,
+    Remote remote,
+    String path,
+    String? item,
+  ) {
+    final place = KitPlace(
+      kind: KitPlaceKind.folder,
+      remote: remote,
+      path: path,
+      label: '',
+    );
     return dropTargetFor(
       files,
-      KitPlace(
-        kind: KitPlaceKind.folder,
-        remote: s.remote!,
-        path: row?.path ?? s.path,
-        label: '',
-      ),
-      item: row?.id,
+      place,
+      item: item,
       movesItself: () =>
-          ref.read(remoteFeaturesProvider(s.remote!.fs)).valueOrNull?['Move'] ==
+          ref.read(remoteFeaturesProvider(remote.fs)).valueOrNull?['Move'] ==
           true,
+      sameDisk: (files) => onSameDisk(ref, files, place),
     );
+  }
+
+  /// Which disk something is on can be known only after files came over the pane.
+  /// The label changes with it, and is still about the folder it was about.
+  void _diskKnown() {
+    if ((_drop, _dragged) case (final drop?, final files?)) {
+      final now = _targetIn(files, drop.remote, drop.path, drop.item);
+      _said.say(now);
+      if (now != drop) _redraw(() => _drop = now);
+    }
   }
 
   /// A key changes what the drop would do, and the label says so at once.
@@ -134,7 +171,8 @@ extension _Dragging on _LinuxFileAreaState {
 
   /// Files of this app were let go over the pane.
   Future<void> _dropped(PaneDragData files) async {
-    final target = _lastDrop;
+    final target = _said.take();
+    _dragged = null;
     _heldFrom = null;
     _dragSeen = false;
     _dragLeft();
@@ -146,26 +184,15 @@ extension _Dragging on _LinuxFileAreaState {
     _node.requestFocus();
     final ctrl = _ctrl;
     final tab = _place.$1;
-    final ran = await transferNamesIntoFolder(
+    final ran = await transferSourcesInto(
       w.context,
       w.ref,
-      srcRemote: files.remote,
-      srcParentPath: files.parentPath,
-      names: [for (final f in files.files) f.name],
+      sources: dragSources(files),
       destRemote: target.remote,
       destPath: target.path,
       type: target.moves ? JobType.move : JobType.copy,
       knownNames: s.knownNamesIn(target.path),
     );
     if (ran) await ctrl.reloadFolders([target.path], tab: tab);
-  }
-
-  /// Where files from another app go, or null for nowhere.
-  (Remote, String)? _uploadInto() {
-    _heldFrom = null;
-    return switch (_lastDrop) {
-      final t? when t.remote == _state.remote => (t.remote, t.path),
-      _ => _results ? null : (_state.remote!, _state.path),
-    };
   }
 }

@@ -163,8 +163,9 @@ class _PathBarState extends State<PathBar> {
                 segments: segs,
                 maxWidth: constraints.maxWidth,
               );
-              // The empty area to the right of the trail enters edit mode; the
-              // trail itself is left-aligned and never scrolls.
+              // The empty area to the right of the trail enters edit mode. The
+              // trail is left-aligned. Where even the shortest one does not fit
+              // it shows its end, and scrolls: names are not cut off.
               return Stack(
                 children: [
                   Positioned.fill(
@@ -174,7 +175,9 @@ class _PathBarState extends State<PathBar> {
                       child: const SizedBox.expand(),
                     ),
                   ),
-                  Padding(
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    reverse: true,
                     padding: const EdgeInsets.symmetric(horizontal: Space.x1),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,

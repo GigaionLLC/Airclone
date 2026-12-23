@@ -89,6 +89,10 @@ extension PaneColumns on BrowserController {
       known: known,
       inFront: identical(ses, (ses.pane ?? this)._s),
       order: _orderOf(ses),
+      shows: _showsOf(ses),
+      onFlagged: (folder, names) => ses.state = ses.state.copyWith(
+        hidden: ses.state.hidden.withFlags({folder: names}),
+      ),
       onChanged: (now) => _columnsChanged(ses, now),
     );
     ses.askedAt = ref.read(_changesProvider);
@@ -249,11 +253,26 @@ extension PaneColumns on BrowserController {
     if (text.trim().isEmpty) {
       if (ses.filterIn == null) return;
       ses.filterIn = null;
-      return view.setShown((_, _) => true);
+      return view.setShown(_showsOf(ses));
     }
-    final folder = ses.filterIn ??= ses.state.openFolder;
-    view.setShown((at, f) => at != folder || matchesName(f.name, text));
+    ses.filterIn ??= ses.state.openFolder;
+    view.setShown(_showsOf(ses));
   }
+
+  /// Which files the columns of [ses] show: not the hidden ones that are left
+  /// out, and in the column with a filter only what matches.
+  static bool Function(String folder, RcloneFile file) _showsOf(_Session ses) {
+    final folder = ses.filterIn;
+    final text = ses.state.filter;
+    return (at, f) {
+      final BrowserState(:hidden, :remote) = ses.state;
+      return !hidden.leavesOut(remote, at, f.name) &&
+          (at != folder || matchesName(f.name, text));
+    };
+  }
+
+  /// What is hidden changed, or what is done with it.
+  void _hiddenChanged(_Session ses) => ses.columns?.setShown(_showsOf(ses));
 
   /// [ses] is set to columns: they start at its folder, with what is selected.
   void _enterColumns(_Session ses, BrowserState was) {

@@ -91,7 +91,7 @@ extension _Changing on _MacColumnsState {
       lineHeight: 16,
       radius: 3,
       frame: style.accent,
-      problemWith: (name) => _problemWith(there, file, '$name$end'),
+      problemWith: (name) => _problemWith(folder, there, file, '$name$end'),
       onRefused: (problem) {
         final w = _window;
         ScaffoldMessenger.maybeOf(
@@ -110,14 +110,20 @@ extension _Changing on _MacColumnsState {
     );
   }
 
-  String? _problemWith(List<RcloneFile> there, RcloneFile file, String name) {
+  String? _problemWith(
+    String folder,
+    List<RcloneFile> there,
+    RcloneFile file,
+    String name,
+  ) {
     if (name == file.name) return null;
     if (name == '.' || name == '..' || name.contains('/')) {
       return '"$name" cannot be used as a name.';
     }
-    return there.any((f) => f.name == name)
-        ? 'A file or folder named "$name" already exists here.'
-        : null;
+    final taken = there.where((f) => f.name == name).firstOrNull;
+    return taken == null
+        ? null
+        : takenNameText(name, hiddenOf(_state, folder, taken));
   }
 
   /// [remote] and [tab] are those the name was edited in: the box also ends
@@ -187,13 +193,14 @@ extension _Changing on _MacColumnsState {
 
   void _dragOver(KitDropTarget? target, Offset? at) {
     if (at == null) {
+      _lastDrop.left();
       _edge.stop();
       _spring?.cancel();
       _springOn = null;
       // The pointer leaves before a drop is told.
       _springBack ??= Timer(const Duration(milliseconds: 400), _closeSprung);
     } else {
-      _lastDrop = target;
+      _lastDrop.say(target);
       _springBack?.cancel();
       _springBack = null;
       final area = _area.currentContext?.findRenderObject() as RenderBox?;
@@ -256,7 +263,7 @@ extension _Changing on _MacColumnsState {
   /// Files of this app were let go over the columns. They go where the label
   /// said.
   Future<void> _dropped(PaneDragData files) async {
-    final target = _lastDrop;
+    final target = _lastDrop.take();
     if (target == null || target.remote != _state.remote) return;
     // What it was dropped into stays open.
     _beforeSpring = null;
@@ -277,8 +284,9 @@ extension _Changing on _MacColumnsState {
     if (ran) await ctrl.reloadFolders([target.path], tab: tab);
   }
 
-  /// Where files from another app go.
-  (Remote, String) get _uploadTo => switch (_lastDrop) {
+  /// Where files from another app go. Asked once for a drop, so all of them go to
+  /// one folder.
+  (Remote, String) get _uploadTo => switch (_lastDrop.target) {
     final t? => (t.remote, t.path),
     null => (_state.remote!, _state.openFolder),
   };

@@ -16,6 +16,7 @@ import '../../state/hidden_files.dart' show emptyFolderText;
 import '../../state/layout_options.dart';
 import '../../state/pane_layout.dart';
 import '../../state/reconnect.dart';
+import '../../state/sign_in_failure.dart';
 import '../../state/window_tabs.dart';
 import '../add_remote_dialog.dart';
 import '../commands/app_commands.dart';
@@ -24,7 +25,7 @@ import '../commands/file_actions.dart';
 import '../commands/side_panes.dart';
 import '../commands/window_scope.dart';
 import '../format.dart';
-import 'folder_failed.dart' show folderFailureReason;
+import 'folder_failed.dart' show folderFailureReason, kEditRemote;
 import 'service_name.dart';
 import '../listing_notices.dart';
 import '../pane_search_box.dart';
@@ -374,7 +375,7 @@ class _KitTvFilesState extends ConsumerState<KitTvFiles> {
   void _details(_Row? r) {
     if (r != null) {
       if (r.hit case final hit?) {
-        _ctrl.selectSearchHit(hit.absPath);
+        _ctrl.selectHit(hit);
       } else if (!_state.isSelected(r.file.name)) {
         _before ??= _state.selected;
         _ctrl.selectOnly(r.file.name);
@@ -419,6 +420,15 @@ class _KitTvFilesState extends ConsumerState<KitTvFiles> {
     ref.listen(explorerFileAskProvider(_pane), (_, ask) => _asked(ask));
     ref.listen(sidePanesProvider.select((p) => p.open), (was, _) {
       if (was != SidePane.details) return;
+      // A result was picked for the details only. Nothing shows that, so a key
+      // of a keyboard must not be about it.
+      if (_state.search.inSubfolders) {
+        scheduleMicrotask(() {
+          if (mounted && _state.search.inSubfolders) {
+            _ctrl.selectSearchHit(null);
+          }
+        });
+      }
       if (_before case final before?) {
         _before = null;
         final place = _place;
@@ -484,13 +494,17 @@ class _KitTvFilesState extends ConsumerState<KitTvFiles> {
       return KitTvHeader(
         title: '${s.selectionCount} selected',
         detail: _nameOf(s),
+        // Each has a key: the ring must not stay in the place of one that is gone,
+        // where a second OK would press whatever is there now.
         buttons: [
           KitTvButton(
+            key: const ValueKey('actions'),
             icon: KitTvIcon.more,
             label: words.actions,
             onPressed: () => _menu(null),
           ),
           KitTvButton(
+            key: const ValueKey('clear'),
             icon: KitTvIcon.clear,
             label: words.clear,
             onPressed: _ctrl.clearSelection,
@@ -517,12 +531,14 @@ class _KitTvFilesState extends ConsumerState<KitTvFiles> {
       buttons: [
         if (split)
           KitTvButton(
+            key: const ValueKey('otherSide'),
             icon: KitTvIcon.otherSide,
             label: words.otherSide,
             onPressed: () =>
                 ref.read(activePaneProvider.notifier).state = 1 - _pane,
           ),
         KitTvButton(
+          key: const ValueKey('search'),
           icon: KitTvIcon.search,
           label: words.search,
           onPressed: _search,
@@ -533,11 +549,13 @@ class _KitTvFilesState extends ConsumerState<KitTvFiles> {
         if (clip.isNotEmpty &&
             (clip.remote?.fs != s.remote!.fs || clip.parentPath != s.path))
           KitTvButton(
+            key: const ValueKey('paste'),
             icon: KitTvIcon.paste,
             label: words.paste,
             onPressed: () => AppCommands.paste.call(CommandScope(context, ref)),
           ),
         KitTvButton(
+          key: const ValueKey('more'),
           icon: KitTvIcon.more,
           label: words.more,
           onPressed: _folderMenu,
@@ -643,11 +661,17 @@ class _KitTvFilesState extends ConsumerState<KitTvFiles> {
                   focusNode: _message,
                   onPressed: _ctrl.refresh,
                 ),
+                if (looksLikeWrongPassword(error, usesSignIn: usesSignIn))
+                  KitTvButton(
+                    icon: KitTvIcon.signIn,
+                    label: kEditRemote,
+                    onPressed: () => _repair(remote, showEditRemoteDialog),
+                  ),
                 if (usesSignIn && looksLikeExpiredSignIn(error))
                   KitTvButton(
                     icon: KitTvIcon.signIn,
                     label: words.signInAgain,
-                    onPressed: () => _signIn(remote),
+                    onPressed: () => _repair(remote, showReconnectRemoteDialog),
                   ),
               ],
             ),
@@ -657,12 +681,15 @@ class _KitTvFilesState extends ConsumerState<KitTvFiles> {
     );
   }
 
-  Future<void> _signIn(Remote remote) async {
+  Future<void> _repair(
+    Remote remote,
+    Future<void> Function(BuildContext context, Remote remote) dialog,
+  ) async {
     final w = _window;
     final ctrl = _ctrl;
     final tab = ctrl.currentTab;
-    await showReconnectRemoteDialog(w.context, remote);
-    // Signed in or not, only a new listing can say so.
+    await dialog(w.context, remote);
+    // Repaired or not, only a new listing can say so.
     await ctrl.refresh(tab: tab);
   }
 

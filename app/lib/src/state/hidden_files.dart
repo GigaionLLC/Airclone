@@ -23,7 +23,7 @@ import 'tree_state.dart' show leafOf, parentOf;
 
 /// Layouts that can leave hidden items out. One belongs here once it says how
 /// many it does not show: a file that is missing without a word looks deleted.
-const kLayoutsThatHide = {AppLayout.explorer, AppLayout.linux};
+const kLayoutsThatHide = {AppLayout.explorer, AppLayout.mac, AppLayout.linux};
 
 /// What the layout in use does with hidden items.
 enum HiddenMode {
@@ -149,6 +149,10 @@ class HiddenItems {
     _kept[files] = (flags, rows);
     return rows;
   }
+
+  /// Whether [name] in [folder] is not listed.
+  bool leavesOut(Remote? remote, String folder, String name) =>
+      mode == HiddenMode.leaveOut && holds(remote, folder, name);
 
   /// Whether a result of a search that began in [base] is left out: because of
   /// itself, or of a folder on the way to it.

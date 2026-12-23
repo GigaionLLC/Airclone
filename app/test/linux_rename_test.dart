@@ -235,7 +235,10 @@ void main() {
     await t.pump();
     await t.tap(find.widgetWithText(TextButton, 'Rename'));
     await t.pumpAndSettle();
-    expect(find.textContaining('permission denied'), findsOneWidget);
+    expect(
+      find.textContaining('You do not have permission to change it.'),
+      findsOneWidget,
+    );
     expect(text(t).text, 'x.jpg');
     client.fails = null;
     await shell.press(_K.enter);

@@ -6,6 +6,10 @@ import '../state/archive_service.dart';
 import 'dialog_body.dart';
 import 'theme/tokens.dart';
 
+/// Whether [dest] says where it is all by itself: on a remote, or in a folder of
+/// this computer, which has a colon in it on Windows only.
+bool _isWhole(String dest) => dest.contains(':') || dest.startsWith('/');
+
 /// The result of the Compress dialog: which format, where to save it, and whether
 /// to keep the source path prefix inside the archive.
 typedef CompressChoice = ({ArchiveFormat format, String dest, bool fullPath});
@@ -75,7 +79,7 @@ class _CompressDialogState extends State<_CompressDialog> {
 
   void _submit() {
     final dest = _dest.text.trim();
-    if (dest.isEmpty || !dest.contains(':')) {
+    if (!_isWhole(dest)) {
       setState(() => _error = 'Enter a destination like remote:path/name.zip');
       return;
     }
@@ -220,7 +224,7 @@ class _ExtractToDialogState extends State<_ExtractToDialog> {
 
   void _submit() {
     final dest = _dest.text.trim();
-    if (dest.isEmpty || !dest.contains(':')) {
+    if (!_isWhole(dest)) {
       setState(() => _error = 'Enter a destination like remote:folder');
       return;
     }

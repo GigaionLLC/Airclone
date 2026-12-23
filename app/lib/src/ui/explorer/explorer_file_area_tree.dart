@@ -235,12 +235,11 @@ class ExplorerTreeViewState extends State<ExplorerTreeView> {
     final from = _indexOf(_anchor ?? _tree.cursor);
     final to = _indexOf(path);
     if (from < 0 || to < 0) return _selectOnly(path);
-    final start = _anchor = widget.rows[from].path;
-    _pane.selectTreeOnly(start);
-    final way = to < from ? -1 : 1;
-    for (var i = from + way; i != to + way && from != to; i += way) {
-      if (widget.rows[i].isEntry) _pane.toggleTreeSelect(widget.rows[i].path);
-    }
+    _anchor = widget.rows[from].path;
+    _pane.setTreeSelection({
+      for (var i = math.min(from, to); i <= math.max(from, to); i++)
+        if (widget.rows[i].isEntry) widget.rows[i].path,
+    }, cursor: path);
   }
 
   void _open(TreeRow row) =>

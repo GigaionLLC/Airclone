@@ -6,6 +6,7 @@ import 'package:airclone/src/rclone/models/job.dart';
 import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/app_layout.dart';
 import 'package:airclone/src/state/browser_controller.dart';
+import 'package:airclone/src/state/build_flavor.dart';
 import 'package:airclone/src/state/device_form.dart';
 import 'package:airclone/src/state/explorer_view.dart';
 import 'package:airclone/src/state/jobs_controller.dart';
@@ -554,28 +555,24 @@ void main() {
       for (final i in t.widget<DropdownButton<Look>>(picker).items!)
         (i.child as Text).data!,
     ];
-    const finished = [
-      'macOS Style (like Finder)',
+    const windows = 'Windows Style (like Windows Explorer)';
+    const styles = [
+      windows,
+      if (kMacLayoutInBuild) 'macOS Style (like Finder)',
       'Linux Style (like Nautilus)',
-      'Airclone',
     ];
-    const experimental = 'Windows Style (like Windows Explorer) - experimental';
+    final forUnfinished = find.text('Show experimental layouts');
 
-    _test('one choice: the looks in their order, Windows with the switch', (
-      t,
-    ) async {
+    _test('one choice: the looks in their order', (t) async {
       final shell = await pump(t, const {'skin': 'airclone'});
-      expect(offered(t), finished);
+      // The old design only because they have it.
+      expect(offered(t), [...styles, 'Airclone']);
       expect(find.text('Skin'), findsNothing);
-      final row = find.ancestor(
-        of: find.text('Show experimental layouts'),
-        matching: find.byType(Row),
-      );
-      await t.tap(find.descendant(of: row, matching: find.byType(Switch)));
-      await shell.settle();
-      expect(offered(t), [experimental, ...finished]);
+      // Nothing is being tested here, so there is nothing to switch on.
+      expect(forUnfinished, findsNothing);
       await shell.click(picker);
-      await shell.choose(experimental);
+      await shell.choose(windows);
+      expect(offered(t), styles);
       expect(shell.chosen, AppLayout.explorer);
       expect(find.byType(ExplorerShell), findsOneWidget);
       final p = await SharedPreferences.getInstance();
@@ -584,46 +581,65 @@ void main() {
       expect(p.getString('skin'), 'airclone');
     });
 
+    _test('layouts that are being tested come with the switch', (t) async {
+      final shell = await _pump(
+        t,
+        prefs: const {'skin': 'airclone'},
+        size: const Size(1280, 1400),
+        overrides: [
+          layoutStatusProvider.overrideWithValue(
+            (layout, _) => layout == AppLayout.explorer
+                ? LayoutStatus.experimental
+                : layout.isInBuild
+                ? LayoutStatus.confirmed
+                : LayoutStatus.unsupported,
+          ),
+        ],
+      );
+      showSettingsDialog(t.element(find.byType(HomeScreen)));
+      await shell.settle();
+      const finished = [...styles, 'Airclone'];
+      expect(offered(t), finished.skip(1));
+      final row = find.ancestor(of: forUnfinished, matching: find.byType(Row));
+      await t.tap(find.descendant(of: row, matching: find.byType(Switch)));
+      await shell.settle();
+      expect(offered(t), ['$windows - experimental', ...finished.skip(1)]);
+      await shell.click(picker);
+      await shell.choose('$windows - experimental');
+      expect(shell.chosen, AppLayout.explorer);
+    });
+
     _test('a look brings its layout and its skin', (t) async {
-      final shell = await pump(t, const {
-        'layout_desktop': 'explorer',
-        'show_experimental_layouts': true,
-      });
+      final shell = await pump(t, const {'layout_desktop': 'explorer'});
       await shell.click(picker);
       await shell.choose('Linux Style (like Nautilus)');
       expect(shell.container.read(currentLookProvider), (
-        layout: AppLayout.airclone,
+        layout: AppLayout.linux,
         skin: Skin.gnome,
       ));
       final p = await SharedPreferences.getInstance();
-      expect(p.getString('layout_desktop'), 'airclone');
-      expect(p.getString('skin'), 'gnome');
+      expect(p.getString('layout_desktop'), 'linux');
     });
 
     _test('what is no row is shown as it is, and opening changes nothing', (
       t,
     ) async {
-      const prefs = {'skin': 'windows', 'show_experimental_layouts': true};
+      const prefs = {'skin': 'windows'};
       final shell = await pump(t, prefs);
-      expect(offered(t), [
-        experimental,
-        ...finished,
-        'Airclone with Windows colors',
-      ]);
+      expect(offered(t), [...styles, 'Airclone with Windows colors']);
       expect(find.text('Airclone with Windows colors'), findsOneWidget);
       final p = await SharedPreferences.getInstance();
       expect({for (final k in p.getKeys()) k: p.get(k)}, prefs);
       await shell.click(picker);
-      await shell.choose('Airclone');
-      expect(p.getString('skin'), 'airclone');
-      expect(offered(t), [experimental, ...finished]);
+      await shell.choose('Linux Style (like Nautilus)');
+      expect(p.getString('layout_desktop'), 'linux');
+      expect(p.getString('skin'), 'windows');
+      expect(offered(t), styles);
     });
 
     for (final form in DeviceForm.values) {
       _test('${form.name}: offered', (t) async {
-        SharedPreferences.setMockInitialValues({
-          'show_experimental_layouts': true,
-        });
+        SharedPreferences.setMockInitialValues({});
         await t.pumpWidget(
           ProviderScope(
             overrides: [deviceFormProvider.overrideWith(() => _Form(form))],
@@ -635,7 +651,11 @@ void main() {
         );
         await t.pumpAndSettle();
         expect(picker, findsOneWidget);
-        expect(find.text('Show experimental layouts'), findsOneWidget);
+        // Only where one of them has been set back.
+        final unfinished = AppLayout.values.any(
+          (l) => l.statusOn(form) == LayoutStatus.experimental,
+        );
+        expect(forUnfinished, unfinished ? findsOneWidget : findsNothing);
       });
     }
   });
@@ -755,7 +775,8 @@ void main() {
       [
         'Open',
         'Download',
-        'Compress',
+        // Not where the app may start no other program, as in Apple's store.
+        if (subprocessAllowedHere) 'Compress',
         'Copy as path',
         'Get public link',
         'Checksums',

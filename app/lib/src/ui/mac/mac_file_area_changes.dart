@@ -48,9 +48,10 @@ extension _Changing on _MacFileAreaState {
     if (name == '.' || name == '..' || name.contains('/')) {
       return '"$name" cannot be used as a name.';
     }
-    return there.any((e) => e.name == name)
-        ? 'A file or folder named "$name" already exists here.'
-        : null;
+    final taken = there.where((e) => e.name == name).firstOrNull;
+    return taken == null
+        ? null
+        : takenNameText(name, hiddenOf(_state, row.parentPath, taken));
   }
 
   /// [remote] and [place] are those the name was edited in: the box also ends
@@ -153,11 +154,12 @@ extension _Changing on _MacFileAreaState {
 
   void _dragOver(KitDropTarget? target, Offset? at) {
     if (at == null) {
+      _lastDrop.left();
       _edge.stop();
       _hold?.cancel();
       _letGoSoon();
     } else {
-      _lastDrop = target;
+      _lastDrop.say(target);
       _back?.cancel();
       final area = _areaBox;
       final body = _bodyKey.currentContext?.findRenderObject() as RenderBox?;
@@ -224,7 +226,7 @@ extension _Changing on _MacFileAreaState {
   Future<void> _dropped(PaneDragData files) async {
     _forgetHeld();
     final s = _state;
-    final target = _lastDrop;
+    final target = _lastDrop.take();
     if (target == null || target.remote != s.remote) return;
     final w = _window;
     _node.requestFocus();
@@ -242,16 +244,12 @@ extension _Changing on _MacFileAreaState {
     if (ran) await ctrl.reloadFolders([target.path], tab: tab);
   }
 
-  /// Where files from another app go.
-  /// What the label said, even if another tab is in front by the time the files
-  /// have been read.
-  (Remote, String) get _uploadTo {
-    _forgetHeld();
-    return switch (_lastDrop) {
-      final t? => (t.remote, t.path),
-      null => (_state.remote!, _state.path),
-    };
-  }
+  /// Where files from another app go: where the label said. Asked once for a drop,
+  /// so it goes to one folder also when its last file is read minutes later.
+  (Remote, String) get _uploadTo => switch (_lastDrop.target) {
+    final t? => (t.remote, t.path),
+    null => (_state.remote!, _state.path),
+  };
 }
 
 /// Under the pointer while files are dragged.

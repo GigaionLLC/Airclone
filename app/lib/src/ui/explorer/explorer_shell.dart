@@ -154,6 +154,7 @@ class _ExplorerShellState extends ConsumerState<ExplorerShell>
       except: {
         if (onPlace) ...[
           AppCommands.delete,
+          AppCommands.deleteForGood,
           AppCommands.cut,
           AppCommands.rename,
           AppCommands.selectAll,

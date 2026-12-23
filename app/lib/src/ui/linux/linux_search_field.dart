@@ -153,9 +153,7 @@ class _LinuxSearchFieldState extends ConsumerState<LinuxSearchField> {
       if (LinuxScope.read(context).input == LinuxInput.touch) {
         return linuxFocusFiles(ref, widget.pane);
       }
-      if (!hits.any((h) => h.absPath == s.search.selectedPath)) {
-        _pane.selectSearchHit(hits.first.absPath);
-      }
+      if (s.search.selectedHit == null) _pane.selectHit(hits.first);
     } else if (LinuxScope.read(context).input == LinuxInput.touch) {
       // The keyboard on the screen goes away, and a tap opens what was meant.
       if (s.visibleEntries.isEmpty) return _nothingHere(s);

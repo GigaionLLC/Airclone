@@ -20,6 +20,7 @@ import '../../state/explorer_view.dart'
     show ExplorerFileAsk, askExplorerFiles, explorerFileAskProvider;
 import '../../state/file_ops.dart';
 import '../../state/folder_outcome.dart';
+import '../../state/hidden_files.dart' show takenNameText;
 import '../../state/layout_options.dart';
 import '../../state/list_navigation.dart';
 import '../../state/remote_features.dart';
@@ -30,7 +31,7 @@ import '../browser_transfer_actions.dart';
 import '../column_header.dart' show SortKey;
 import '../commands/app_commands.dart';
 import '../commands/entry_target.dart';
-import '../commands/file_actions.dart' show dropOnto, uploadLocal;
+import '../commands/file_actions.dart' show dropOnto, hiddenOf, uploadLocal;
 import '../commands/window_scope.dart';
 import '../commands/thumbnail_commands.dart' show refreshPane;
 import '../layout_kit/back.dart';
@@ -66,6 +67,7 @@ import 'mac_list_view.dart';
 import 'mac_menus.dart';
 import 'mac_message.dart';
 import 'mac_search_results.dart';
+import 'mac_status_bar.dart' show macHiddenCount;
 import 'mac_style.dart';
 import 'mac_touch_form.dart';
 import 'mac_touch_select.dart';
@@ -362,7 +364,7 @@ class _MacFileAreaState extends ConsumerState<MacFileArea> {
   KitDropTarget? _drop;
 
   /// The last one before the pointer left, which is what a drop goes by.
-  KitDropTarget? _lastDrop;
+  final _lastDrop = KitLastDrop();
   Offset? _dropAt;
 
   /// Opens the folder a drag rests on.
@@ -437,6 +439,7 @@ class _MacFileAreaState extends ConsumerState<MacFileArea> {
     _slowClick?.cancel();
     _hold?.cancel();
     _back?.cancel();
+    _lastDrop.forget();
     _edge.stop();
     _node.dispose();
     _scroll.dispose();

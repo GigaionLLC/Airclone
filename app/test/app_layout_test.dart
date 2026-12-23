@@ -10,8 +10,19 @@ ResolvedLayout _resolve(
   String? saved, {
   DeviceForm form = DeviceForm.desktop,
   bool experimental = true,
-}) =>
-    resolveLayout(savedName: saved, form: form, showExperimental: experimental);
+  LayoutStatusOn statusOn = layoutStatusOn,
+}) => resolveLayout(
+  savedName: saved,
+  form: form,
+  showExperimental: experimental,
+  statusOn: statusOn,
+);
+
+/// As if no style were finished yet.
+LayoutStatus _unfinished(AppLayout layout, DeviceForm _) =>
+    layout == AppLayout.airclone
+    ? LayoutStatus.confirmed
+    : LayoutStatus.experimental;
 
 /// Lets the providers' asynchronous loads finish.
 Future<void> _settle() => Future<void>.delayed(Duration.zero);
@@ -75,28 +86,29 @@ void main() {
       expect(AppLayout.explorer.name, 'explorer');
     });
 
-    test('Explorer is confirmed nowhere yet', () {
-      const e = AppLayout.explorer;
-      expect(e.skins, [Skin.windows]);
-      expect(e.defaultSkin, Skin.windows);
-      expect(e.status, {
-        for (final form in DeviceForm.values) form: LayoutStatus.experimental,
-      });
-    });
-
-    test('the later layouts are experimental everywhere, in one skin', () {
+    test('the three styles are finished on every device, each in one skin', () {
+      // One that is set back on a form for now goes in here as well. Everything
+      // else follows the status by itself.
+      const setBack = <(AppLayout, DeviceForm)>{};
       for (final (layout, skin) in [
+        (AppLayout.explorer, Skin.windows),
         (AppLayout.mac, Skin.macos),
         (AppLayout.linux, Skin.gnome),
       ]) {
         expect(layout.skins, [skin]);
         expect(layout.defaultSkin, skin);
-        expect(layout.status, {
-          for (final form in DeviceForm.values)
-            form: layout == AppLayout.linux || kMacLayoutInBuild
+        final inBuild = layout != AppLayout.mac || kMacLayoutInBuild;
+        for (final form in DeviceForm.values) {
+          expect(
+            layout.statusOn(form),
+            !inBuild
+                ? LayoutStatus.unsupported
+                : setBack.contains((layout, form))
                 ? LayoutStatus.experimental
-                : LayoutStatus.unsupported,
-        });
+                : LayoutStatus.confirmed,
+            reason: '${layout.name} ${form.name}',
+          );
+        }
       }
     });
 
@@ -156,17 +168,46 @@ void main() {
 
     for (final form in DeviceForm.values) {
       check(
-        'explorer on ${form.name}, experimental shown',
-        () => _resolve('explorer', form: form),
+        'unfinished on ${form.name}, experimental shown',
+        () => _resolve('explorer', form: form, statusOn: _unfinished),
         e,
         LayoutReason.chosen,
       );
       check(
-        'explorer on ${form.name}, experimental hidden',
-        () => _resolve('explorer', form: form, experimental: false),
+        'unfinished on ${form.name}, experimental hidden',
+        () => _resolve(
+          'explorer',
+          form: form,
+          experimental: false,
+          statusOn: _unfinished,
+        ),
         a,
         LayoutReason.experimentalHidden,
       );
+      for (final experimental in [false, true]) {
+        check(
+          'finished on ${form.name}, experimental $experimental',
+          () => _resolve(
+            'explorer',
+            form: form,
+            experimental: experimental,
+            statusOn: (_, _) => LayoutStatus.confirmed,
+          ),
+          e,
+          LayoutReason.chosen,
+        );
+        check(
+          'not in the build, on ${form.name}, experimental $experimental',
+          () => _resolve(
+            'explorer',
+            form: form,
+            experimental: experimental,
+            statusOn: (_, _) => LayoutStatus.unsupported,
+          ),
+          a,
+          LayoutReason.unsupportedOnForm,
+        );
+      }
     }
   });
 

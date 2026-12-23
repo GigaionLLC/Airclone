@@ -200,22 +200,23 @@ class BrowserPane extends ConsumerWidget {
                           knownNames: state.knownNames,
                         ),
                         // OS files dragged in from Explorer/Finder → upload.
-                        onOsFiles: (paths) => uploadLocal(
-                          context,
-                          ref,
-                          paths,
-                          state.remote!,
-                          state.path,
-                        ),
-                        // A browser drop carries bytes and never a path, so
-                        // onOsFiles above finds nothing and the drop used to
-                        // vanish after showing a copy badge.
-                        onOsFileData: (file) => uploadDroppedBytes(
-                          context,
-                          ref,
-                          file,
-                          state.remote!,
-                          state.path,
+                        onOsDrop: () => (
+                          paths: (paths) => uploadLocal(
+                            context,
+                            ref,
+                            paths,
+                            state.remote!,
+                            state.path,
+                          ),
+                          // A browser drop carries bytes and never a path, and
+                          // used to vanish after showing a copy badge.
+                          data: (file) => uploadDroppedBytes(
+                            context,
+                            ref,
+                            file,
+                            state.remote!,
+                            state.path,
+                          ),
                         ),
                         // Auto-scroll the list while dragging near its edges.
                         scrollController: ref.watch(paneScrollProvider(index)),
@@ -363,10 +364,8 @@ class BrowserPane extends ConsumerWidget {
                 ref: ref,
                 index: index,
               ),
-        onSelect: (h) => ctrl.selectSearchHit(
-          search.selectedPath == h.absPath ? null : h.absPath,
-        ),
-        onRestoreSelected: ctrl.selectSearchHit,
+        onSelect: (h) => ctrl.selectHit(search.isSelected(h) ? null : h),
+        onRestoreSelected: ctrl.selectHit,
         onContextMenu: (h, pos) => _showFileMenu(
           context,
           ref,
@@ -764,9 +763,7 @@ class BrowserPane extends ConsumerWidget {
             ref,
             index,
             srcRemote: state.remote!,
-            groups: [
-              EntryGroup(loc.parentPath, [loc.file]),
-            ],
+            groups: groups,
             move: false,
           );
         }
@@ -777,9 +774,7 @@ class BrowserPane extends ConsumerWidget {
             ref,
             index,
             srcRemote: state.remote!,
-            groups: [
-              EntryGroup(loc.parentPath, [loc.file]),
-            ],
+            groups: groups,
             move: true,
           );
         }
@@ -793,7 +788,7 @@ class BrowserPane extends ConsumerWidget {
       case FileMenuAction.rename:
         if (context.mounted) await _rename(context, ref, state, loc);
       case FileMenuAction.delete:
-        if (context.mounted) await _delete(context, ref, state, loc);
+        if (context.mounted) await _delete(context, ref, state, loc, groups);
       case FileMenuAction.publicLink:
         if (context.mounted) await publicLinkFor(context, ref, state, loc);
       case FileMenuAction.compress:
@@ -906,11 +901,18 @@ class BrowserPane extends ConsumerWidget {
     WidgetRef ref,
     BrowserState state,
     EntryLoc loc,
+    List<EntryGroup> groups,
   ) async {
     if (state.remote == null) return;
-    await deleteGroups(context, ref, index, state.remote!, [
-      EntryGroup(loc.parentPath, [loc.file]),
-    ], listing: (_) => loc.siblings);
+    await deleteGroups(
+      context,
+      ref,
+      index,
+      state.remote!,
+      groups,
+      listing: (folder) =>
+          folder == loc.parentPath ? loc.siblings : state.childrenOf(folder),
+    );
   }
 }
 

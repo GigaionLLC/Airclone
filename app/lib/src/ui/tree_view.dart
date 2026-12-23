@@ -146,6 +146,11 @@ class _TreeViewState extends ConsumerState<TreeView> {
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    // A click in the other pane leaves the keyboard here. The keys are for the
+    // pane that is lit, whose files the window acts on.
+    if (ref.read(activePaneProvider) != widget.index) {
+      return KeyEventResult.ignored;
+    }
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return KeyEventResult.ignored;
     }
@@ -326,6 +331,16 @@ class _TreeViewState extends ConsumerState<TreeView> {
     return Focus(
       focusNode: _focus,
       onKeyEvent: _onKey,
+      // Reached with Tab this is where the keys go, so its pane is the active one.
+      // Not when a dialog gives the keyboard back: the other one may be by now.
+      onFocusChange: (has) {
+        if (has &&
+            HardwareKeyboard.instance.logicalKeysPressed.contains(
+              LogicalKeyboardKey.tab,
+            )) {
+          ref.read(activePaneProvider.notifier).state = widget.index;
+        }
+      },
       child: LayoutBuilder(
         builder: (context, cons) {
           // On a narrow pane the Size and Modified columns are dropped. They

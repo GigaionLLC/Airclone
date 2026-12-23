@@ -60,24 +60,33 @@ List<String> collidingNames(
 /// - [ConflictChoice.keepBoth]: a colliding name gets one that nothing has,
 ///   neither in the folder nor among [names].
 /// [ConflictChoice.cancel] is handled by the caller and yields an empty plan.
+///
+/// [ours] are names that other files of the same transfer will have there. One of
+/// [names] that is among them gets a name of its own whatever the choice, which
+/// was about what is in the folder: nothing may replace a file just moved in.
 List<PastePlan> planPaste(
   List<String> names,
   Set<String> destNames,
   ConflictChoice choice, {
   bool ignoreCase = false,
   Set<String> unlike = const {},
+  Set<String> ours = const {},
 }) {
   if (choice == ConflictChoice.cancel) return const [];
   final key = ignoreCase ? _folded : _exact;
   final there = destNames.map(key).toSet();
   final used = {...destNames.map(_folded), ...names.map(_folded)};
   final incoming = <String>{};
+  final coming = ours.map(key).toSet();
   final out = <PastePlan>[];
   for (final name in names) {
     final inFolder = there.contains(key(name));
     final twice = !incoming.add(key(name));
     var dst = name;
-    if (inFolder || twice) {
+    if (coming.contains(key(name))) {
+      dst = _free(name, used);
+      used.add(_folded(dst));
+    } else if (inFolder || twice) {
       if (choice == ConflictChoice.skip) continue;
       if (twice || choice == ConflictChoice.keepBoth || unlike.contains(name)) {
         dst = _free(name, used);

@@ -82,6 +82,7 @@ class LayoutSpec {
     this.enter,
     this.leave,
     this.theme,
+    this.messageWidth,
     this.titleBar,
     this.tvText,
     this.isSolid = false,
@@ -95,6 +96,7 @@ class LayoutSpec {
     this.goToFolder,
     this.quickLook,
     this.opensArchives = false,
+    this.upToHomeFolder = false,
     this.goToRegion,
     this.extras = const {},
     this.iconSteps,
@@ -132,6 +134,11 @@ class LayoutSpec {
 
   /// What it changes about the theme of the whole app.
   final ThemeData Function(ThemeData base, DeviceForm form)? theme;
+
+  /// How wide a message at the bottom is, where it is not as wide as the window.
+  /// Not in [theme]: that fades from one layout to the other, and halfway a width
+  /// without the floating behavior is an error.
+  final double? Function(DeviceForm form)? messageWidth;
 
   /// Null while no row of it stands in the title bar.
   final TitleBarLook? titleBar;
@@ -176,6 +183,10 @@ class LayoutSpec {
 
   /// Opening an archive shows what is in it, rather than its preview.
   final bool opensArchives;
+
+  /// Up from the top of a folder in the user's own one, such as Documents, goes
+  /// to the folder it is in, rather than to the start page.
+  final bool upToHomeFolder;
 
   /// Puts the keyboard in the next part of the window; for [LayoutPart.regions].
   final void Function(CommandScope s, {required bool back})? goToRegion;

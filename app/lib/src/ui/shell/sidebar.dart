@@ -91,7 +91,8 @@ class ShellSidebar extends ConsumerWidget {
       if (!collapsed.contains('locations'))
         NativePaneDropRegion(
           // OS folders dropped here are added to the sidebar (no in-app drop).
-          onOsFiles: (paths) => addDroppedFolders(ref, paths),
+          onOsDrop: () =>
+              (paths: (paths) => addDroppedFolders(ref, paths), data: null),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

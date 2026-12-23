@@ -140,7 +140,11 @@ Future<bool> transferNamesIntoFolder(
 /// The destination is asked for its names once, right before sending, and the
 /// user is prompted (Skip / Replace / Keep both) about every name that is taken,
 /// once per source. [knownNames], what the caller has on screen, only adds to
-/// that. A destination that cannot be read gets nothing.
+/// that. Nothing is sent before the last answer, and nothing at all when one of
+/// them is Cancel. A destination that cannot be read gets nothing.
+///
+/// Of things with one name from two folders the second gets a name of its own:
+/// "Replace" is about what was there before.
 ///
 /// Something that is in the folder already is not moved, and a copy of it gets a
 /// name of its own without a question. No folder is put inside itself.
@@ -179,14 +183,24 @@ Future<bool> transferSourcesInto(
         : '${move ? 'Moving' : 'Copying'} to ${addressOf(destRemote, destPath)}';
     var ran = false;
     final sent = <String>{};
-    var steps = 0;
+    final todo = <({TransferSource from, PastePlan step, bool replaces})>[];
     var alreadyThere = false;
     var insideItself = false;
+    final fromHere = <TransferSource>{};
     for (final s in sources) {
       final from = placeOf(s.remote.fs, s.parentPath);
-      final sameFolder =
-          from.length == dest.place.length &&
-          await isWithin(from, dest.place, dest.ignoresCase);
+      if (from.length != dest.place.length ||
+          !await isWithin(from, dest.place, dest.ignoresCase)) {
+        continue;
+      }
+      fromHere.add(s);
+      // They were picked too, so nothing that comes along may replace them.
+      for (final n in s.names) {
+        if (await dest.has(n)) dest.takeForThis(n);
+      }
+    }
+    for (final s in sources) {
+      final sameFolder = fromHere.contains(s);
       if (sameFolder && move) {
         alreadyThere = true;
         continue;
@@ -200,7 +214,7 @@ Future<bool> transferSourcesInto(
           names.add(n);
         }
       }
-      if (!w.context.mounted) return ran;
+      if (!w.context.mounted) return false;
       final plan = await dest.plan(
         w.context,
         names,
@@ -208,26 +222,29 @@ Future<bool> transferSourcesInto(
         doing: doing,
         kindsOf: (names) => _kindsOf(w, s, names),
       );
-      if (!w.context.mounted) return ran;
+      if (plan == null || !w.context.mounted) return false;
       for (final step in plan) {
         // Gone from there since, or it would have another name.
         if (sameFolder && step.src == step.dst) continue;
-        await svc.transfer(
-          srcRemote: s.remote,
-          srcPath: joinPath(s.parentPath, step.src),
-          dstRemote: destRemote,
-          dstPath: joinPath(destPath, step.dst),
-          type: type,
-          // A name that is taken and still in the plan: "Replace" was chosen.
-          replaces: await dest.has(step.dst),
-        );
-        // The next source may have a file of the same name.
-        dest.take(step.dst);
-        sent.add(step.dst);
-        ran = true;
-        // Lets the window draw and answer in between.
-        if (++steps % 250 == 0) await Future<void>.delayed(Duration.zero);
+        // A name that is taken and still in the plan: "Replace" was chosen.
+        todo.add((from: s, step: step, replaces: await dest.has(step.dst)));
       }
+      // The next source may have a file of the same name.
+      plan.map((step) => step.dst).forEach(dest.takeForThis);
+    }
+    for (final (i, (:from, :step, :replaces)) in todo.indexed) {
+      await svc.transfer(
+        srcRemote: from.remote,
+        srcPath: joinPath(from.parentPath, step.src),
+        dstRemote: destRemote,
+        dstPath: joinPath(destPath, step.dst),
+        type: type,
+        replaces: replaces,
+      );
+      sent.add(step.dst);
+      ran = true;
+      // Lets the window draw and answer in between.
+      if ((i + 1) % 250 == 0) await Future<void>.delayed(Duration.zero);
     }
     if (!w.context.mounted) return ran;
     if (ran) {
@@ -277,11 +294,12 @@ Future<void> uploadNamesIntoFolder(
   await _whileBusy(w, () async {
     final dest = await _Destination.read(w, remote, folderPath);
     if (dest == null || !w.context.mounted) return;
-    for (final step in await dest.plan(
+    final plan = await dest.plan(
       w.context,
       names,
       kindsOf: (taken) async => {for (final n in taken) n: false},
-    )) {
+    );
+    for (final step in plan ?? const <PastePlan>[]) {
       sending.add((step, [...dest.place, step.dst]));
     }
     uploads.addAll(sending.map((s) => s.$2));
@@ -464,6 +482,14 @@ class _Destination {
     _folded.add(name.toLowerCase());
   }
 
+  /// Names that what is being sent now will have there.
+  final _ours = <String>{};
+
+  void takeForThis(String name) {
+    take(name);
+    _ours.add(name);
+  }
+
   /// Those of [taken] that are known to be folders, and known to be files. A
   /// remote that allows a name twice can have it in both.
   final folders = <String>{};
@@ -548,10 +574,10 @@ class _Destination {
       (_folded.contains(name.toLowerCase()) && await ignoresCase());
 
   /// What to send of [names] and under which names, once the user has been asked
-  /// about those that are taken. Empty when they cancel. [keepBoth] is the answer
+  /// about those that are taken. Null when they cancel. [keepBoth] is the answer
   /// when there is nothing to ask: a file cannot replace itself. [kindsOf] says
   /// which of the taken names are folders where they come from.
-  Future<List<PastePlan>> plan(
+  Future<List<PastePlan>?> plan(
     BuildContext context,
     List<String> names, {
     bool keepBoth = false,
@@ -561,11 +587,22 @@ class _Destination {
     var collisions = collidingNames(names, taken);
     var byCase = false;
     final alike = collidingNames(names, taken, ignoreCase: true);
-    if (alike.length > collisions.length && await ignoresCase()) {
+    // A name can be taken as it is, and be one of ours but for its case.
+    final oursFolded = {for (final n in _ours) n.toLowerCase()};
+    final likeOurs = names.any(
+      (n) => !_ours.contains(n) && oursFolded.contains(n.toLowerCase()),
+    );
+    if ((alike.length > collisions.length || likeOurs) && await ignoresCase()) {
       byCase = true;
       collisions = alike;
     }
-    if (!context.mounted) return const [];
+    // Those get a name of their own, so there is nothing to ask about them.
+    final ours = byCase ? oursFolded : _ours;
+    collisions = [
+      for (final n in collisions)
+        if (!ours.contains(byCase ? n.toLowerCase() : n)) n,
+    ];
+    if (!context.mounted) return null;
     var unlike = const <String>{};
     var choice = ConflictChoice.overwrite; // no collisions ⇒ plain copy/move
     if (keepBoth) {
@@ -583,7 +620,7 @@ class _Destination {
       final there = among(folders);
       final filesThere = among(files);
       final here = await kindsOf(collisions);
-      if (!context.mounted) return const [];
+      if (!context.mounted) return null;
       // The engine would fail at it, after the question was answered.
       unlike = {
         for (final n in collisions)
@@ -600,8 +637,15 @@ class _Destination {
         unlike: unlike,
         doing: doing,
       );
-      if (!context.mounted) return const [];
+      if (!context.mounted || choice == ConflictChoice.cancel) return null;
     }
-    return planPaste(names, taken, choice, ignoreCase: byCase, unlike: unlike);
+    return planPaste(
+      names,
+      taken,
+      choice,
+      ignoreCase: byCase,
+      unlike: unlike,
+      ours: _ours,
+    );
   }
 }

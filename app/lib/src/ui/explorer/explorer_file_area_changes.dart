@@ -139,8 +139,16 @@ extension _Changing on _ExplorerFileAreaState {
   }
 
   void _dragOver(KitDropTarget? target, Offset? at) {
-    at == null ? _edge.stop() : _edgeScroll(at);
-    if (at != null) _lastDrop = target;
+    final inFiles = at == null ? null : _inFiles(at);
+    final files = _body.currentContext?.size;
+    inFiles == null || files == null ? _edge.stop() : _edge.at(inFiles, files);
+    if (at == null) {
+      _lastDrop.left();
+    } else {
+      if (_lastDropIn != _place) _lastDrop.forget();
+      _lastDrop.say(target);
+      _lastDropIn = _place;
+    }
     if (target != _drop || at != _dropAt) {
       _redraw(() {
         _drop = target;
@@ -148,6 +156,17 @@ extension _Changing on _ExplorerFileAreaState {
       });
     }
   }
+
+  /// [at] of the pane as a point of the files, or null when it is beside them.
+  Offset? _inFiles(Offset at) {
+    final files = _body.currentContext?.findRenderObject();
+    final pane = _paneKey.currentContext?.findRenderObject();
+    if (files is! RenderBox || pane is! RenderBox) return null;
+    final to = at - files.localToGlobal(Offset.zero, ancestor: pane);
+    return files.size.contains(to) ? to : null;
+  }
+
+  KitDropTarget? get _said => _lastDropIn == _place ? _lastDrop.target : null;
 
   /// Files of this app were let go over the pane.
   Future<void> _dropped(PaneDragData files) async {
@@ -167,7 +186,8 @@ extension _Changing on _ExplorerFileAreaState {
       );
     }
     // What the label said is what happens.
-    final target = _lastDrop;
+    final target = _said;
+    _lastDrop.forget();
     if (target == null || target.remote != to) return;
     _activate();
     _node.requestFocus();
@@ -192,7 +212,7 @@ extension _Changing on _ExplorerFileAreaState {
 
   /// Where files from another app go that are dropped on [s].
   (WindowScope, Remote, String) _uploadTo(BrowserState s) =>
-      switch (_flat || _inTree ? _lastDrop : null) {
+      switch (_flat || _inTree ? _said : null) {
         final t? => (_window, t.remote, t.path),
         null => (_window, s.remote!, s.path),
       };

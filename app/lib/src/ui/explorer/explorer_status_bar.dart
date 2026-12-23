@@ -58,10 +58,7 @@ class ExplorerStatusTexts {
     final (items, itemsHint) = _items(st);
     final search = st.search;
     final picked = search.inSubfolders
-        ? [
-            for (final h in search.hits)
-              if (h.absPath == search.selectedPath) h.entry,
-          ]
+        ? [?search.selectedHit?.entry]
         : st.viewMode == ViewMode.tree
         ? [for (final r in st.selectedTreeRows) ?r.entry]
         : st.selectedEntries;

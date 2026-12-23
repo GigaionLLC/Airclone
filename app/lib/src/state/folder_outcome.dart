@@ -5,16 +5,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// folder can select it: what was pasted, dropped or made there.
 @immutable
 class FolderOutcome {
-  const FolderOutcome(this.fs, this.path, this.added);
+  const FolderOutcome(this.fs, this.path, this.added) : deleted = const {};
 
-  /// Things were deleted there: what comes after them is next.
-  const FolderOutcome.deleted(this.fs, this.path) : added = const {};
+  /// These names were deleted there: what comes after them is next.
+  const FolderOutcome.deleted(this.fs, this.path, this.deleted)
+    : added = const {};
 
   final String fs;
   final String path;
 
   /// Names, which may not be there yet: a transfer takes time.
   final Set<String> added;
+
+  /// Names. Something else that is gone was lost by the remote itself.
+  final Set<String> deleted;
 }
 
 /// The last one. Every new one counts, also when it says the same.

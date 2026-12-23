@@ -352,11 +352,10 @@ class _Switch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = LinuxStyle.of(context);
-    final time = motionDuration(context, LinuxStyle.fade);
     const high = LinuxSizes.switchHeight;
     return ExcludeSemantics(
       child: AnimatedContainer(
-        duration: time,
+        duration: motionDuration(context, LinuxStyle.fade),
         width: LinuxSizes.switchWidth,
         height: high,
         padding: const EdgeInsets.all(3),
@@ -366,7 +365,7 @@ class _Switch extends StatelessWidget {
           border: s.lines ? Border.all(color: s.color.text) : null,
         ),
         child: AnimatedAlign(
-          duration: time,
+          duration: motionDuration(context, LinuxStyle.fade),
           alignment: on
               ? AlignmentDirectional.centerEnd
               : AlignmentDirectional.centerStart,

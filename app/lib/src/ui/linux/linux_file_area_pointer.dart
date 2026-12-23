@@ -145,6 +145,7 @@ extension _Pointing on _LinuxFileAreaState {
 
   void _down(PointerDownEvent e) {
     if (_press != null || _state.remote == null) return;
+    if (ref.read(linuxLastPressProvider)._ledHere(ref, _pane, e)) return;
     if (e.buttons == kBackMouseButton || e.buttons == kForwardMouseButton) {
       return; // The window handles these everywhere.
     }
@@ -321,7 +322,7 @@ extension _Pointing on _LinuxFileAreaState {
     _click = (id: id, time: e.timeStamp, at: e.position);
     if (last == null ||
         last.id != id ||
-        e.timeStamp - last.time > const Duration(milliseconds: 500) ||
+        e.timeStamp - last.time > _doubleClick ||
         (e.position - last.at).distance >
             (touchesScreen(e.kind) ? kDoubleTapSlop : 6)) {
       return false;

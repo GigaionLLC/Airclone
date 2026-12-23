@@ -341,9 +341,10 @@ void main() {
           ),
         );
         await app.settle();
-        expect(_asks(2, 2), findsOneWidget);
-        // And two for the file on its way: whether the folders are one.
-        expect(app.client.sent('operations/list'), hasLength(1 + 2));
+        // Not about the second a.txt: nothing may replace the first.
+        expect(_asks(1, 2), findsOneWidget);
+        // Nothing is on its way before the last answer.
+        expect(app.client.sent('operations/list'), hasLength(1));
         await app.answer('Keep both');
         expect(app.client.transfers, [
           'work:one/a.txt > box:a.txt',
@@ -360,11 +361,13 @@ void main() {
         uploadLocal(app.context, app.ref, ['/x/a.txt', '/y/a.txt'], kBox, ''),
       );
       await app.settle();
-      expect(_asks(1, 1), findsOneWidget);
-      // And one for the file on its way: there is nothing in the folder yet.
+      // The second look is for the file on its way.
       expect(app.client.sent('operations/list'), hasLength(1 + 1));
-      await app.choose('Skip these');
-      expect(app.client.transfers, ['/x/a.txt > box:a.txt']);
+      // Nothing to ask: both come along, each under a name of its own.
+      expect(app.client.transfers, [
+        '/x/a.txt > box:a.txt',
+        '/y/a.txt > box:a (2).txt',
+      ]);
     });
 
     _test(

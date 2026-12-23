@@ -245,6 +245,7 @@ class ColumnView implements ListingKeeper {
     this.onChanged,
     FileSorter? order,
     bool Function(String folder, RcloneFile file)? shows,
+    this.onFlagged,
     this._inFront = true,
   }) : _order = order ?? _byName,
        _shows = shows ?? _showAll,
@@ -253,8 +254,21 @@ class ColumnView implements ListingKeeper {
          openFolder: first,
          listings: {for (final l in known) l.folder: l},
        ) {
+    if (shows != null) {
+      _state = _state._with(
+        listings: {
+          for (final l in _state.listings.values)
+            l.folder: l.files == null
+                ? l
+                : l._with(rows: _rowsOf(l.folder, l.files!)),
+        },
+      );
+    }
     _lister.addKeeper(this);
   }
+
+  /// Told which names Windows hides in a folder, before its rows are made.
+  final void Function(String folder, Set<String> names)? onFlagged;
 
   final ColumnLister _lister;
   final Remote remote;
@@ -660,7 +674,11 @@ class ColumnView implements ListingKeeper {
       folder,
       rank: rank,
       background: !_inFront,
-      onDone: (files, hidden) => _landed(folder, files, hidden),
+      onDone: (files, hidden) {
+        final flagged = _tickets[folder]?.flagged;
+        if (flagged != null) onFlagged?.call(folder, flagged);
+        _landed(folder, files, hidden);
+      },
       onFailed: (message) => _failed(folder, message),
     );
   }
@@ -884,7 +902,14 @@ class ColumnView implements ListingKeeper {
         current: false,
       );
     }
-    final EntrySelection(:selected, :anchor, :focus) = _state.selection;
+    var EntrySelection(:selected, :anchor, :focus) = _state.selection;
+    // With its new name it may not be shown any more, and is then not selected.
+    if (listings[parent] case final now?
+        when _state.selection.contains(from) && now.rowOf(to) == null) {
+      selected = {...selected}..remove(from);
+      if (anchor == from) anchor = null;
+      if (focus == from) focus = null;
+    }
     if (_settling != null) _settling = moved(_settling!);
     _reveal = {for (final path in _reveal) moved(path)};
     _inView = {for (final f in _inView) moved(f)};
