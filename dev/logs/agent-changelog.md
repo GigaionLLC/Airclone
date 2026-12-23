@@ -13,6 +13,13 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22 19:08] - Linux Style: what Delete hits after a search, and names for screen readers
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/linux/*`; tests `linux_safety`, `linux_names` (new), `linux_jobs`
+**Database/API Changes:** None
+**Summary:** A result that was picked stays the selected one when the folders are looked through again; a folder that only holds a result is not selected with it; of a file and a folder with one path neither can be selected among results. A failed job is in the bubble however many are running. Sidebar rows, cards and bubbles are one named button each.
+
 ## [2026-12-22 18:55] - Linux Style: one working layout for desktop windows
 
 **Agent:** Claude Code (Claude Opus 5.6)
