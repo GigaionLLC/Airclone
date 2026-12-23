@@ -408,6 +408,7 @@ void main() {
       expect(find.text('No transfers'), findsOneWidget);
       await t.tap(find.text('Show all and recent activity'));
       await t.pump();
+      await t.pump();
       expect(shownAll, 1);
       expect(find.text('No transfers'), findsNothing);
     });
