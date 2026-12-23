@@ -318,7 +318,8 @@ remote's **⋯** menu. It replaces only the sign-in and keeps every other settin
 delete and re-add the remote. See [Signing in again](getting-started.md#signing-in-again).
 
 A remote with a user name and password (SFTP, WebDAV, FTP…) says *did not accept the user name or
-password* instead. Correct them with **Edit remote…** beside the message, or in the remote's settings, then press **Try again**.
+password* instead. Correct them with **Edit remote…** under the message, and the folder is
+listed again. Where there is no such button, use **Edit** in the menu of the remote, then press **Try again**.
 
 ---
 
