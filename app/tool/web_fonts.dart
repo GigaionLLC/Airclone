@@ -13,7 +13,7 @@
 ///
 /// Which fonts: the list inside the installed Flutter. That they are the ones we
 /// looked at: web_fonts.sha256. About 22 MB, so they are not in git; a browser
-/// loads only the pieces a page needs, 20 to 170 KB each.
+/// loads only the pieces a page needs, most below 40 KB, color emoji up to 700 KB.
 library;
 
 import 'dart:async';

@@ -13,6 +13,13 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22] - The web version carries its own fonts
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/tool/` (new `web_fonts.dart`, `web_fonts.sha256`); `app/web/` (new `flutter_bootstrap.js`, `fallback-fonts/OFL.txt`); `app/lib/src/webui/` (new `web_font_licenses`; `webui_assets`, `webui_server`), `main.dart`; `ci.yml`, `release.yml`, `mas-release.yml`; tests `web_fonts_test` (new), `webui_server_test`; guide, CI triage playbook
+**Database/API Changes:** None
+**Summary:** File names in Chinese, Arabic, Hindi, emoji and so on were boxes in a browser, because Flutter's web engine asks Google's server for those fonts and our Content-Security-Policy blocks that. The engine now gets them from Airclone itself: 724 files, 21.7 MB, fetched at build time, checked against committed sums, and required in every packaged copy. Desktop downloads grow by about 22 MB; phones do not.
+
 ## [2026-12-22] - Thumbnail tests that do not depend on how busy the PC is
 
 **Agent:** Claude Code (Claude Opus 5.6)
