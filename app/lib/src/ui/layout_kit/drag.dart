@@ -129,9 +129,11 @@ class KitLastDrop {
 
   KitDropTarget? _now;
   KitDropTarget? _withKey;
-  bool _held = false;
+  ({bool ctrl, bool shift}) _keys = _none;
   bool _left = true;
   Timer? _spread;
+
+  static const _none = (ctrl: false, shift: false);
 
   /// Null: a drop does nothing.
   KitDropTarget? get target => _withKey ?? _now;
@@ -140,16 +142,21 @@ class KitLastDrop {
   void say(KitDropTarget? now) {
     final was = _left ? null : _now;
     final keys = dragModifiers();
-    final let = _held && !keys.ctrl && !keys.shift;
-    _held = keys.ctrl || keys.shift;
+    final before = _keys;
+    _keys = keys;
+    final let = before.ctrl && !keys.ctrl || before.shift && !keys.shift;
+    // A key that is pressed says what is wanted from now on.
+    if (!before.ctrl && keys.ctrl || !before.shift && keys.shift) _end();
     _now = now;
     if (!_left && was == now) return;
     _left = false;
+    final said = _withKey ?? was;
     _end();
     // Only what a key changes: never another folder.
     if (!let || was == null || now == null || was.moves == now.moves) return;
     if (was.remote != now.remote || was.path != now.path) return;
-    _withKey = was;
+    // Of two keys the first one let go of: in between is only the hand leaving.
+    _withKey = said;
     _spread = Timer(handSpread, () => _withKey = null);
   }
 
@@ -166,7 +173,7 @@ class KitLastDrop {
   void forget() {
     _end();
     _now = null;
-    _held = false;
+    _keys = _none;
     _left = true;
   }
 

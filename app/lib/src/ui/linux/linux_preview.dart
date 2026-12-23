@@ -118,7 +118,7 @@ class _LinuxPreviewState extends ConsumerState<LinuxPreview> {
   /// be deleted on every system.
   bool _deleting = false;
 
-  /// The user deleted or moved something. What the remote lost by itself is no
+  /// The user deleted the one shown. What the remote lost by itself is no
   /// reason to show another file, which the next key would then be about.
   bool _tidied = false;
 
@@ -336,7 +336,10 @@ class _LinuxPreviewState extends ConsumerState<LinuxPreview> {
     final pane = paneProvider(_pane);
     ref
       ..listen(folderOutcomeProvider, (_, o) {
-        if (o != null && o.fs == _start.remote?.fs && o.added.isEmpty) {
+        if (o != null &&
+            o.fs == _start.remote?.fs &&
+            o.path == _shown.folder &&
+            o.deleted.contains(_shown.file.name)) {
           _tidied = true;
         }
       })

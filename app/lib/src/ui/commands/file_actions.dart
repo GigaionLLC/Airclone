@@ -231,7 +231,9 @@ Future<void> deleteGroups(
   );
   if (!result.ran) return;
   for (final g in groups) {
-    outcome.state = FolderOutcome.deleted(remote.fs, g.parentPath);
+    outcome.state = FolderOutcome.deleted(remote.fs, g.parentPath, {
+      for (final f in g.files) f.name,
+    });
   }
   await ctrl.reloadFolders(groups.map((g) => g.parentPath), tab: tab);
 }

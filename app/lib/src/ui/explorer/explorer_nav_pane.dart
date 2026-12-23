@@ -363,8 +363,6 @@ class _NavListState extends ConsumerState<_NavList> {
     final keys = CommandScope(context, ref).spec.keys;
     final pastes =
         _keyboard &&
-        // The ring begins on the open folder, or on what that is in.
-        _cursor != null &&
         !_isOpen(item) &&
         e is KeyDownEvent &&
         keys

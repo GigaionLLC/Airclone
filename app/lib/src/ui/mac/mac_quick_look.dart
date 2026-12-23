@@ -212,9 +212,8 @@ class _MacQuickLookPanelState extends ConsumerState<MacQuickLookPanel> {
     (r) => r.path == shown.path && r.isDir == shown.file.isDir,
   );
 
-  /// The user deleted something in the folder of the one shown. What the remote
-  /// lost by itself is no reason to go on to another file, which Delete would then
-  /// be about.
+  /// The user deleted the one shown. What the remote lost by itself is no reason to
+  /// go on to another file, which Delete would then be about.
   bool _tidied = false;
 
   /// The listing the one shown was last looked for in.
@@ -515,9 +514,9 @@ class _MacQuickLookPanelState extends ConsumerState<MacQuickLookPanel> {
     watchCommands(ref);
     ref.listen(folderOutcomeProvider, (_, o) {
       if (o != null &&
-          o.added.isEmpty &&
           o.fs == ref.read(paneProvider(pane)).remote?.fs &&
-          o.path == _shown?.parentPath) {
+          o.path == _shown?.parentPath &&
+          o.deleted.contains(_shown?.file.name)) {
         _tidied = true;
       }
     });

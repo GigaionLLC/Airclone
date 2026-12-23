@@ -233,7 +233,7 @@ void main() {
         if (other) {
           // The user deleted something here before that.
           shell.container.read(folderOutcomeProvider.notifier).state =
-              const FolderOutcome.deleted('work:', '');
+              const FolderOutcome.deleted('work:', '', {'a.txt'});
           client.folders![''] = [
             for (final f in client.folders!['']!)
               if (f['Name'] != 'a.txt') f,

@@ -172,7 +172,7 @@ void main() {
       await shell.pane(0).refresh();
       await t.pumpAndSettle();
       expect(shell.selected, isEmpty);
-      outcome.state = FolderOutcome.deleted(kDrive.fs, '');
+      outcome.state = FolderOutcome.deleted(kDrive.fs, '', const {'coast.jpg'});
       await t.pumpAndSettle();
       expect(shell.selected, {'dune.txt'});
       // What went by itself before is not what this delete is about.
@@ -183,7 +183,7 @@ void main() {
       await shell.clickAt(
         t.getBottomRight(find.byType(LinuxFileArea)) - const Offset(300, 80),
       );
-      outcome.state = FolderOutcome.deleted(kDrive.fs, '');
+      outcome.state = FolderOutcome.deleted(kDrive.fs, '', const {'dune.txt'});
       await t.pumpAndSettle();
       expect(shell.selected, isEmpty);
     },
@@ -271,6 +271,28 @@ void main() {
     });
     expect(color, greaterThan(0xC0));
     await mouse.removePointer();
+  }, variant: shellPlatform);
+
+  testWidgets('the preview closes when its file is lost while the user deletes '
+      'another one', (t) async {
+    for (final own in [false, true]) {
+      final shell = await pumpLinux(t, client: linuxFiles());
+      await shell.click('dune.txt');
+      await shell.press(_K.space);
+      expect(find.byType(LinuxPreview), findsOneWidget);
+      shell.container
+          .read(folderOutcomeProvider.notifier)
+          .state = FolderOutcome.deleted(kDrive.fs, '', {
+        own ? 'dune.txt' : 'coast.jpg',
+      });
+      shell.client.folders!['']!.removeWhere(
+        (f) => f['Name'] == 'dune.txt' || !own && f['Name'] == 'coast.jpg',
+      );
+      await shell.pane(0).refresh();
+      await t.pumpAndSettle();
+      expect(find.byType(LinuxPreview), own ? findsOneWidget : findsNothing);
+      await t.pumpWidget(const SizedBox());
+    }
   }, variant: shellPlatform);
 
   testWidgets('the preview goes along with a new name, and not to another file '

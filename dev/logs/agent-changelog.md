@@ -13,6 +13,13 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-23 07:25] - A fourth look at the keys of a drag, the preview and the ring
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/layout_kit/drag.dart`, `state/folder_outcome.dart`, `ui/commands/file_actions.dart`, `ui/mac/mac_quick_look.dart`, `ui/linux/linux_preview.dart`, `ui/explorer/explorer_nav_pane.dart`; tests `drop_keys`, `mac_quick_look_lost`, `nav_ring_paste` (new), `linux_real_use`, `mac_quick_look`
+**Database/API Changes:** None. `FolderOutcome.deleted` names what was deleted.
+**Summary:** A drop right after Shift was swapped for Ctrl, or after both were let go of with Ctrl first, moved files that "Copy" was said of. A key that is pressed now ends what the one before it said, and of two keys the first one let go of counts. The previews of macOS and Linux Style go on to the next file only when the user deleted the one shown, not when they deleted another one while the remote lost this one. Ctrl+V in the navigation pane of Windows Style goes to the row with the ring from the moment the ring is there, as Enter does.
+
 ## [2026-12-23 06:50] - macOS Style: a file that disappears by itself does not bring up the next one
 
 **Agent:** Claude Code (Claude Opus 5.6)
