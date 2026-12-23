@@ -9,6 +9,7 @@ import 'package:airclone/src/ui/linux/linux_drag.dart';
 import 'package:airclone/src/ui/linux/linux_file_area.dart';
 import 'package:airclone/src/ui/linux/linux_message.dart';
 import 'package:airclone/src/ui/linux/linux_places_page.dart';
+import 'package:airclone/src/ui/linux/linux_preview.dart';
 import 'package:airclone/src/ui/linux/linux_sidebar.dart';
 import 'package:airclone/src/ui/linux/linux_sidebar_drop.dart';
 import 'package:airclone/src/ui/linux/linux_sidebar_row.dart';
@@ -303,6 +304,28 @@ void main() {
       expect(bar.right, lessThan(width));
     }
   });
+
+  testWidgets('the preview goes along with a new name, and not to another file '
+      'that came in as this one went', (t) async {
+    for (final (size, stays) in [(7, true), (8, false)]) {
+      final shell = await pumpLinux(t, client: linuxFiles());
+      final files = shell.client.folders!['']!;
+      files.firstWhere((f) => f['Name'] == 'dune.txt')['Size'] = 7;
+      await shell.pane(0).refresh();
+      await t.pumpAndSettle();
+      await shell.click('dune.txt');
+      await shell.press(_K.space);
+      expect(find.byType(LinuxPreview), findsOneWidget);
+      files
+        ..removeWhere((f) => f['Name'] == 'dune.txt')
+        ..add({...linuxEntry('hill.txt'), 'Size': size});
+      await shell.pane(0).refresh();
+      await t.pumpAndSettle();
+      expect(find.byType(LinuxPreview), stays ? findsOneWidget : findsNothing);
+      expect(shell.selected, stays ? {'hill.txt'} : isEmpty);
+      await t.pumpWidget(const SizedBox());
+    }
+  }, variant: shellPlatform);
 
   testWidgets(
     'the second click on a card is not about the file that came under '

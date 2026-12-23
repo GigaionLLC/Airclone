@@ -180,8 +180,8 @@ class _LinuxPreviewState extends ConsumerState<LinuxPreview> {
     final still = rows.indexWhere(_shown.isAt);
     if (still >= 0) return setState(() => _show(rows, still));
     if (rows.isEmpty) return _close();
-    // One gone and one new: it has another name. Otherwise it is gone, and the
-    // one after it is shown, or the last one.
+    // One gone and a new one that is the same but for its name: it has another
+    // name. Otherwise it is gone, and the one after it is shown, or the last one.
     final known = {for (final r in before) r.path};
     final fresh = rows.length != before.length
         ? const <_Row>[]
@@ -189,9 +189,14 @@ class _LinuxPreviewState extends ConsumerState<LinuxPreview> {
             for (final r in rows)
               if (!known.contains(r.path)) r,
           ];
-    if (fresh.length != 1 && !_tidied) return _close();
+    final renamed =
+        fresh.length == 1 &&
+        fresh.single.folder == folder &&
+        fresh.single.file.isDir == _shown.file.isDir &&
+        fresh.single.file.size == _shown.file.size;
+    if (!renamed && !_tidied) return _close();
     _tidied = false;
-    final next = fresh.length == 1
+    final next = renamed
         ? rows.indexOf(fresh.single)
         : min(_at, rows.length - 1);
     setState(() => _show(rows, next));
