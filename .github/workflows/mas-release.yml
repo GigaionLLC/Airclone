@@ -257,6 +257,17 @@ jobs:
       # exactly the LAN-only machines this feature exists for.
       - name: Build the Web UI interface files
         run: flutter build web --release --no-web-resources-cdn
+      - name: Keep the web version's fonts between runs
+        uses: actions/cache@v6
+        with:
+          path: app/.dart_tool/web_fonts
+          key: web-fonts-${{ hashFiles('app/tool/web_fonts.sha256') }}
+          enableCrossOsArchive: true
+      # Flutter's fonts for other scripts and emoji, from our own files instead
+      # of Google's server: about 22 MB, checked against web_fonts.sha256. After
+      # a Flutter update that wants others this fails and says how to renew them.
+      - name: Put the fonts into the Web UI files
+        run: dart tool/web_fonts.dart fetch
       - name: Put the Web UI inside the archived app
         # Into the ARCHIVE, for the same reason librclone goes there below: it is
         # not an Xcode build input, and the re-sign in the next step is what
@@ -277,6 +288,7 @@ jobs:
           for must in index.html main.dart.js canvaskit/canvaskit.wasm; do
             test -s "$dest/$must" || { echo "::error::Web UI bundle missing or empty: $must"; exit 1; }
           done
+          dart tool/web_fonts.dart check "$dest"
           echo "Web UI bundled OK ($(du -sh "$dest" | cut -f1))"
       - name: Put librclone inside the archived app, then re-sign
         # The engine is bundled AFTER archiving because it is not an Xcode build
