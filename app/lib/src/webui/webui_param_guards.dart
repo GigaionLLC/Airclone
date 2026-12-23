@@ -321,9 +321,10 @@ bool _nonPublicV4(List<int> b) {
 ///    them from a `_config` block on ANY call, and - since 1.75 - also from a
 ///    top-level parameter of the same name.
 ///
-/// None of these is anything the app sends. The one inline form it does send
-/// is `copy_links=true` on a LOCAL listing (`listFsFor` in
-/// `rclone/models/remote.dart`), which [kSafeInlineFsParams] admits.
+/// None of these is anything the app sends. The inline forms it does send are
+/// `copy_links=true` on a LOCAL listing (`listFsFor` in
+/// `rclone/models/remote.dart`) and `directory_markers=true` for removing a
+/// folder on object storage, which [kSafeInlineFsParams] admits.
 ///
 /// What this does NOT change: a session can still create a `local` remote and
 /// read or write any file the Airclone user can - browsing the host's own
@@ -413,7 +414,12 @@ const Set<String> kFsParamKeys = {
 ///
 /// Only what the app itself sends. Anything else a user needs on a remote
 /// belongs in its saved config, where [rcParamsViolation] checks it.
-const Set<String> kSafeInlineFsParams = {'copy_links'};
+const Set<String> kSafeInlineFsParams = {
+  'copy_links',
+  // For removing a folder that another tool has made on object storage
+  // (`state/bucket_folders.dart`). A switch that leads nowhere and runs nothing.
+  'directory_markers',
+};
 
 /// On-the-fly backends (`:type:path`) an `fs` may name from the Web UI.
 const Set<String> kSafeInlineBackends = {'local'};
