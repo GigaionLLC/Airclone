@@ -104,8 +104,13 @@ class KitPlaceDropAreaState extends ConsumerState<KitPlaceDropArea> {
   KitDropTarget? _target;
   Offset _at = Offset.zero;
 
-  /// The last answer before the pointer left, which is what a drop goes by.
-  ({KitDropTarget? target})? _last;
+  /// The last answer before the pointer left, and the place it was about. A drop
+  /// goes by that: [KitPlaceDropArea.place] can be another one by the time the
+  /// files have been read.
+  ({KitDropTarget? target, KitPlace? place})? _last;
+
+  /// Outlives this, which can be gone while files are still being read.
+  WindowScope? _window;
 
   /// What is held over this now, and where.
   (PaneDragData?, Offset)? _over;
@@ -133,6 +138,7 @@ class KitPlaceDropAreaState extends ConsumerState<KitPlaceDropArea> {
   @visibleForTesting
   void over(PaneDragData? files, Offset at) {
     _over = (files, at);
+    _window = windowOf(context, ref);
     if (widget.onHold != null) {
       _hold ??= Timer(KitPlaceDropArea.holdTime, () {
         if (mounted) widget.onHold?.call();
@@ -146,7 +152,7 @@ class KitPlaceDropAreaState extends ConsumerState<KitPlaceDropArea> {
             place,
             movesItself: () => _movesItself(ref, place.remote),
           );
-    _last = (target: target);
+    _last = (target: target, place: place);
     if (target == _target && at == _at) return;
     setState(() {
       _target = target;
@@ -165,9 +171,9 @@ class KitPlaceDropAreaState extends ConsumerState<KitPlaceDropArea> {
   }
 
   void _dropped(PaneDragData files) {
-    final place = widget.place;
     final last = _last;
     _last = null;
+    final place = last == null ? widget.place : last.place;
     if (place == null || (last != null && last.target == null)) return;
     // What the label said is what happens.
     final move = last?.target?.moves;
@@ -185,29 +191,34 @@ class KitPlaceDropAreaState extends ConsumerState<KitPlaceDropArea> {
 
   /// Files from another app, which are always copied.
   Future<void> _upload(
+    KitPlace? place,
     Future<void> Function(WindowScope w, KitPlace to) send,
   ) async {
-    final place = widget.place;
     if (place == null) return;
-    widget.changesComing?.call(ref, place.remote, place.path);
-    await send(windowOf(context, ref), place);
+    final w = _window ??= windowOf(context, ref);
+    widget.changesComing?.call(w.ref, place.remote, place.path);
+    await send(w, place);
   }
 
   @override
   Widget build(BuildContext context) {
     // Asked only when files come over this, which may be before there is a place.
     final takes = widget.place != null || widget.onHold != null;
+    // Of the files of one drop the last can come in minutes after the first.
+    final place = widget.place;
     return NativePaneDropRegion(
       onDrop: takes ? _dropped : null,
       onOsFiles: !takes
           ? null
           : (paths) => _upload(
+              _last == null ? place : _last!.place,
               (w, to) =>
                   uploadLocal(w.context, w.ref, paths, to.remote, to.path),
             ),
       onOsFileData: !takes
           ? null
           : (file) => _upload(
+              place,
               (w, to) => uploadDroppedBytes(
                 w.context,
                 w.ref,
