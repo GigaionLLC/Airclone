@@ -143,6 +143,8 @@ class _Card extends ConsumerWidget {
                     Expanded(
                       child: Text(
                         one == null ? 'What Is Selected' : 'Information',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: s.text(11, weight: FontWeight.w600),
                       ),
                     ),

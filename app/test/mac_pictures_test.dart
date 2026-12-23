@@ -164,4 +164,44 @@ void main() {
       );
     }
   }
+
+  for (final (name, dark, text) in [
+    ('behind_light', false, 1.0),
+    ('behind_dark', true, 1.0),
+    ('large_light', false, 2.0),
+  ]) {
+    testWidgets(
+      'pictures, $name',
+      (t) => withPictures(t, () async {
+        final shell = await pumpMac(
+          t,
+          client: pictureClient(),
+          textScale: text,
+          size: const Size(1100, 720),
+          brightness: dark ? Brightness.dark : Brightness.light,
+          prefs: {'mac_enter_hint_seen': false},
+        );
+        shell.set(previewPaneVisibleProvider, true);
+        shell.pane(0).selectOnly('backup.zip');
+        if (text == 1) {
+          await t.binding.defaultBinaryMessenger.handlePlatformMessage(
+            'flutter/lifecycle',
+            const StringCodec().encodeMessage('AppLifecycleState.inactive'),
+            (_) {},
+          );
+          addTearDown(
+            () => t.binding.defaultBinaryMessenger.handlePlatformMessage(
+              'flutter/lifecycle',
+              const StringCodec().encodeMessage('AppLifecycleState.resumed'),
+              (_) {},
+            ),
+          );
+        }
+        await picturesArrive(t);
+        expect(t.takeException(), isNull);
+        await macShot(t, 'window_$name');
+      }),
+      variant: shellPlatform,
+    );
+  }
 }
