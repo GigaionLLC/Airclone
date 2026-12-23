@@ -117,11 +117,24 @@ extension _Pointing on _ExplorerFileAreaState {
   void _updateHover() {
     final p = _pointer;
     final area = _areaBox;
-    final next = p == null || area == null || !area.hasSize
+    final at = p == null || area == null || !area.hasSize
         ? null
-        : _itemAt(area.globalToLocal(p));
-    if (next != _hover && mounted) _redraw(() => _hover = next);
+        : area.globalToLocal(p);
+    final next = at == null ? null : _itemAt(at);
+    final heading = at == null ? null : _headingAt(at + _shifted);
+    if ((next != _hover || heading != _hoverHeading) && mounted) {
+      _redraw(() {
+        _hover = next;
+        _hoverHeading = heading;
+      });
+    }
   }
+
+  /// The heading of a group at a place in the scrolled area.
+  int? _headingAt(Offset content) => switch (_layout) {
+    final ExplorerGroupsLayout l when _flat => l.headAt(content),
+    _ => null,
+  };
 
   int? _itemAt(Offset local) =>
       _flat ? _layout?.indexAt(local + _shifted, _ids.length) : null;
@@ -167,6 +180,31 @@ extension _Pointing on _ExplorerFileAreaState {
     if (e.buttons == kBackMouseButton || e.buttons == kForwardMouseButton) {
       return; // The window handles these for every region.
     }
+    if (e.buttons == kMiddleMouseButton) {
+      if (!_finishRename(e.position)) return;
+      final i = _itemAt(e.localPosition);
+      if (i == null || !_files[i].isDir) return;
+      final path = joinPath(_state.path, _files[i].name);
+      _press = _Press(
+        pointer: e.pointer,
+        global: e.position,
+        content: e.localPosition + _shifted,
+        id: _ids[i],
+        onUp: () => _openBehind(path),
+      );
+      return;
+    }
+    if (e.pointer == _onBox) {
+      _forgetClick();
+      if (!_finishRename(e.position)) return;
+      _node.requestFocus();
+      _typing.reset();
+      if (_itemAt(e.localPosition) case final i?) {
+        final id = _ids[i];
+        _select(_selection.click(_ids, id, toggle: true), toggled: id);
+      }
+      return;
+    }
     // The button of a pen is a right click.
     final finger = touchesScreen(e.kind) && e.buttons & kSecondaryButton == 0;
     final renaming = _renaming != null;
@@ -180,6 +218,12 @@ extension _Pointing on _ExplorerFileAreaState {
     final content = e.localPosition + _shifted;
     final id = index == null ? null : _ids[index];
     final before = _selection;
+    final heading = id != null || _groups.isEmpty
+        ? null
+        : switch (_headingAt(content)) {
+            final g? => _groups[g].title,
+            null => null,
+          };
 
     if (finger) {
       _halting = _halted;
@@ -197,6 +241,9 @@ extension _Pointing on _ExplorerFileAreaState {
             _node.requestFocus();
             if (_fingers) return;
           }
+          if (heading != null) {
+            return _fold(heading, !_folded.contains(heading));
+          }
           if (_fingers || _picking) return _tapped(id);
           if (id == null) return _select(_selection.clear());
           if (_isDoubleClick(id, e)) return _open(id);
@@ -210,7 +257,7 @@ extension _Pointing on _ExplorerFileAreaState {
     final secondary =
         e.buttons == kSecondaryMouseButton ||
         touchesScreen(e.kind) ||
-        _isMac && e.buttons == kPrimaryButton && _keys.isControlPressed;
+        isAppleKeys && e.buttons == kPrimaryButton && _keys.isControlPressed;
     if (secondary) {
       _forgetClick();
       _select(id == null ? before.clear() : before.forMenu(id));
@@ -227,6 +274,17 @@ extension _Pointing on _ExplorerFileAreaState {
 
     final toggle = _toggle;
     final extend = _shift;
+    if (heading != null) {
+      final arrow = _layout!.inset.dx + ExplorerGroupHeading.arrow;
+      final twice = !toggle && !extend && _isDoubleClick('\u0000$heading', e);
+      if (content.dx < arrow || twice) {
+        if (content.dx < arrow) _forgetClick();
+        return _fold(heading, !_folded.contains(heading));
+      }
+      // This one unfolds it, and a second one is not to fold it again.
+      if (_folded.contains(heading)) _forgetClick();
+      return _selectGroup(heading, toggle: toggle, extend: extend);
+    }
     if (id == null) {
       _forgetClick();
       if (!toggle && !extend) _select(before.clear());
@@ -251,10 +309,10 @@ extension _Pointing on _ExplorerFileAreaState {
         wasSelected ||
         !_details ||
         _compact ||
-        content.dx <
+        content.dx - (_boxes ? ExplorerFileItem.boxRoom : 0) <
             explorerNameEnd(
               context,
-              _files[index!].name,
+              _nameOf(_files[index!]),
               ref
                   .read(explorerColumnsProvider(_pane))
                   .fit(ExplorerColumns.roomIn(_width))[ExplorerColumn.name]!,
@@ -366,7 +424,46 @@ extension _Pointing on _ExplorerFileAreaState {
   void _open(String id) {
     final i = _at[id];
     if (i == null) return;
-    _files[i].isDir ? _ctrl.enterDir(_files[i]) : _preview(_locOf(i));
+    _files[i].isDir ? _ctrl.enterDir(_files[i]) : _openFile(_locOf(i));
+  }
+
+  /// A file on this computer opens in the app the system has for it, and any
+  /// other in the preview, because the app would get a copy and lose what is
+  /// changed in it.
+  Future<void> _openFile(EntryLoc loc) async {
+    final s = _state;
+    final path = HostPlatform.isDesktop
+        ? localOsPath(s.remote, loc.path)
+        : null;
+    if (path == null) return _preview(loc);
+    final place = _place;
+    final opened = await ref
+        .read(osIntegrationProvider)
+        .openWithDefaultApp(path);
+    // No app for it.
+    if (!opened && mounted && place == _place) _preview(loc);
+  }
+
+  /// Opens a folder in a tab behind this one.
+  void _openBehind(String path) {
+    if (!ref.read(windowTabsProvider).enabled) return;
+    ref
+        .read(windowTabsProvider.notifier)
+        .openNew(remote: _state.remote, path: path, background: true);
+  }
+
+  /// A press on the box of an item, which [_down] hears of next.
+  void _pressedBox(PointerDownEvent e) {
+    if (e.buttons == kPrimaryButton && !touchesScreen(e.kind)) {
+      _onBox = e.pointer;
+    }
+  }
+
+  /// The box over all of them.
+  void _checkAll() {
+    _node.requestFocus();
+    if (_state.hasSelection) return _ctrl.clearSelection();
+    _flat ? _select(_selection.selectAll(_ids)) : _ctrl.selectAll();
   }
 
   void _preview(EntryLoc loc) {

@@ -52,7 +52,11 @@ class _StorageBreakdownDialogState
       setState(() => _error = 'No remote open.');
       return;
     }
-    final dirs = state.visibleEntries.where((e) => e.isDir).toList();
+    // Hidden folders too: they take room like any other.
+    final dirs = [
+      for (final e in state.entries)
+        if (e.isDir && matchesName(e.name, state.filter)) e,
+    ];
     final ops = ref.read(fileOpsProvider);
     try {
       final sizes = await Future.wait(

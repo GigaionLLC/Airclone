@@ -9,7 +9,10 @@ import 'package:flutter/services.dart';
 import '../../state/browser_controller.dart';
 import '../../state/diagnostics.dart' show redactSensitive;
 import '../../state/explorer_view.dart';
+import '../../state/hidden_files.dart' show emptyFolderText;
+import '../../state/layout_options.dart';
 import '../../state/type_to_find.dart';
+import '../commands/primary_key.dart';
 import '../layout_kit/touch.dart';
 import '../pane_drag.dart';
 import 'explorer_file_area_details.dart';
@@ -53,11 +56,12 @@ class ExplorerTreeRows {
 
     return flattenTree(
       rootPath: s.path,
-      rootEntries: sorted(s.entries),
+      rootEntries: sorted(s.shownIn(s.path, s.entries)),
       tree: s.tree.copyWith(
         children: {
           for (final MapEntry(:key, :value) in s.tree.children.entries)
-            if (s.tree.expanded.contains(key)) key: sorted(value),
+            if (s.tree.expanded.contains(key))
+              key: sorted(s.shownIn(key, value)),
         },
       ),
       filter: s.filter,
@@ -84,8 +88,10 @@ class ExplorerTreeView extends StatefulWidget {
     required this.cut,
     required this.dropTarget,
     required this.artOf,
+    this.options = const LayoutOptions(),
     required this.onFocus,
-    required this.onPreview,
+    required this.onOpenFile,
+    required this.onOpenBehind,
     required this.onMenu,
   });
 
@@ -115,8 +121,12 @@ class ExplorerTreeView extends StatefulWidget {
   /// The path of the folder that a drop now would go into.
   final String? dropTarget;
   final Widget Function(TreeRow row) artOf;
+  final LayoutOptions options;
   final VoidCallback onFocus;
-  final void Function(TreeRow row) onPreview;
+  final void Function(TreeRow row) onOpenFile;
+
+  /// A folder, in a tab behind this one.
+  final void Function(TreeRow row) onOpenBehind;
   final void Function(TreeRow row, Offset at) onMenu;
 
   /// Blank space above the first row, as in Details.
@@ -142,9 +152,8 @@ class ExplorerTreeViewState extends State<ExplorerTreeView> {
   TreeState get _tree => widget.state.tree;
   BrowserController get _pane => widget.pane;
 
-  static bool get _toggles =>
-      HardwareKeyboard.instance.isControlPressed ||
-      HardwareKeyboard.instance.isMetaPressed;
+  static bool get _toggles => primaryPressed();
+  bool get _boxes => widget.options.checkBoxes && !widget.touch;
 
   int _indexOf(String? path) => path == null
       ? -1
@@ -209,7 +218,7 @@ class ExplorerTreeViewState extends State<ExplorerTreeView> {
   }
 
   void _open(TreeRow row) =>
-      row.isDir ? _pane.toggleExpand(row.path) : widget.onPreview(row);
+      row.isDir ? _pane.toggleExpand(row.path) : widget.onOpenFile(row);
 
   // ---- Pointer ----
 
@@ -223,7 +232,29 @@ class ExplorerTreeViewState extends State<ExplorerTreeView> {
       if (!widget.state.isTreeSelected(path)) _selectOnly(path);
       return;
     }
+    if (e.buttons == kMiddleMouseButton) {
+      if (row.isDir) {
+        _press = (
+          row: row,
+          at: e.position,
+          drags: false,
+          onUp: () => widget.onOpenBehind(row),
+        );
+      }
+      return;
+    }
     if (e.buttons != kPrimaryButton) return;
+    // With an Apple keyboard, Ctrl and a click is a right click.
+    if (isAppleKeys && HardwareKeyboard.instance.isControlPressed) {
+      _click = null;
+      _press = (
+        row: row,
+        at: e.position,
+        drags: false,
+        onUp: () => _menu(row, e.position),
+      );
+      return;
+    }
     final toggle = _toggles;
     final extend = HardwareKeyboard.instance.isShiftPressed;
     final last = _click;
@@ -530,7 +561,18 @@ class ExplorerTreeViewState extends State<ExplorerTreeView> {
               file: row.file,
               view: ExplorerView.details,
               art: widget.artOf(row),
-              name: row.file.name,
+              name: shownName(row.file, widget.options),
+              hidden: widget.state.isHidden(row.parentPath, row.file),
+              box: _boxes,
+              onBox: (e) {
+                if (e.buttons != kPrimaryButton || touchesScreen(e.kind)) {
+                  return;
+                }
+                _onArrow = e.pointer;
+                _click = null;
+                widget.onFocus();
+                _pick(path);
+              },
               columns: widget.columns,
               leading: Row(
                 children: [
@@ -545,7 +587,7 @@ class ExplorerTreeViewState extends State<ExplorerTreeView> {
               corner: !widget.touch
                   ? null
                   : ExplorerItemCorner(
-                      name: row.file.name,
+                      name: shownName(row.file, widget.options),
                       ticked: _picking ? selected : null,
                       onDown: (e) {
                         _onArrow = e.pointer;
@@ -576,7 +618,7 @@ class ExplorerTreeViewState extends State<ExplorerTreeView> {
     final why = redactSensitive(row.message);
     final text = Text(
       !bad
-          ? 'This folder is empty.'
+          ? emptyFolderText(widget.state.leftOutIn(row.parentPath))
           : row.stale
           ? 'May be out of date. Could not refresh this folder: $why'
           : 'Could not show this folder: $why',

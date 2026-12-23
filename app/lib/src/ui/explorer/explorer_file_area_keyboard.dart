@@ -60,6 +60,14 @@ extension _Typing on _ExplorerFileAreaState {
     final enter =
         key == LogicalKeyboardKey.enter ||
         key == LogicalKeyboardKey.numpadEnter;
+    if (_onHeading case final title?
+        when _flat && (enter || key == LogicalKeyboardKey.space)) {
+      if (e is KeyDownEvent) {
+        _selectGroup(title);
+        _redraw(() => _onHeading = title);
+      }
+      return true;
+    }
     if (enter && !_toggle && !_inTree) {
       if (e is KeyDownEvent) _openSelected();
       return true;
@@ -153,6 +161,9 @@ extension _Typing on _ExplorerFileAreaState {
     _typing.reset();
     final layout = _layout;
     if (layout == null) return true;
+    if (layout is ExplorerGroupsLayout && _moveInGroups(move, layout)) {
+      return true;
+    }
     if (_details && (move == ListMove.left || move == ListMove.right)) {
       _scrollBy(Offset(move == ListMove.left ? -60 : 60, 0));
       return true;
@@ -173,7 +184,7 @@ extension _Typing on _ExplorerFileAreaState {
             },
       current: _at[_focus],
       count: _ids.length,
-      columns: _details ? null : layout.lanes,
+      columns: _view.canGroup ? null : layout.lanes,
       pageRows: page,
     );
     if (to == null) return true;
@@ -181,6 +192,78 @@ extension _Typing on _ExplorerFileAreaState {
     _select(_selection.moveTo(_ids, _ids[to], keep: _toggle, extend: _shift));
     _reveal(to);
     return true;
+  }
+
+  /// Left and Right fold and unfold. Up and Down stop at the heading of a folded
+  /// group, and go over the others.
+  bool _moveInGroups(ListMove move, ExplorerGroupsLayout layout) {
+    final at = _at[_focus];
+    final on = _onHeading;
+    if (move == ListMove.left || move == ListMove.right) {
+      final title =
+          on ?? (at == null ? null : _groups[layout.groupOf(at)].title);
+      if (title == null) return true;
+      final folded = _folded.contains(title);
+      if (move == ListMove.left) {
+        _fold(title, true);
+        _goToHeading(title);
+      } else if (folded) {
+        _fold(title, false);
+        _goToHeading(title);
+      } else if (on != null) {
+        _goToRow(layout.firstOf(_groups.indexWhere((g) => g.title == on)));
+      }
+      return true;
+    }
+    if (move != ListMove.up && move != ListMove.down || _shift || _toggle) {
+      return false;
+    }
+    final lines = <(String?, int)>[
+      for (final (g, group) in _groups.indexed) ...[
+        if (layout.counts[g] == 0 || group.title == on) (group.title, -1),
+        for (var i = 0; i < layout.counts[g]; i++)
+          (null, layout.firstOf(g) + i),
+      ],
+    ];
+    final now = lines.indexWhere(
+      (l) => on != null ? l.$1 == on : l.$1 == null && l.$2 == at,
+    );
+    final to = now < 0 ? 0 : now + (move == ListMove.up ? -1 : 1);
+    if (to < 0 || to >= lines.length) return true;
+    final (title, row) = lines[to];
+    if (title == null) {
+      _goToRow(row);
+    } else {
+      _select(EntrySelection.empty);
+      _goToHeading(title);
+    }
+    return true;
+  }
+
+  void _goToRow(int index) {
+    _showRing();
+    _select(EntrySelection.only(_ids[index]));
+    _reveal(index);
+  }
+
+  void _goToHeading(String title) {
+    _showRing();
+    _redraw(() => _onHeading = title);
+    _afterFrame(() {
+      final layout = _layout;
+      final g = _groups.indexWhere((g) => g.title == title);
+      if (layout is! ExplorerGroupsLayout || g < 0 || !_scroll.hasClients) {
+        return;
+      }
+      final r = layout.headRect(g);
+      final p = _scroll.position;
+      final to = r.top < p.pixels
+          ? r.top
+          : r.bottom > p.pixels + p.viewportDimension
+          ? r.bottom - p.viewportDimension
+          : p.pixels;
+      if (to != p.pixels) p.jumpTo(to.clamp(0, p.maxScrollExtent));
+    });
   }
 
   SearchHit? get _hit {
@@ -227,7 +310,7 @@ extension _Typing on _ExplorerFileAreaState {
 
   void _openHit(SearchHit h) => h.entry.isDir
       ? _ctrl.navigateTo(h.absPath)
-      : _preview(searchHitLoc(ref, _pane, h));
+      : _openFile(searchHitLoc(ref, _pane, h));
 
   void _keyMenu() {
     final area = _areaBox;

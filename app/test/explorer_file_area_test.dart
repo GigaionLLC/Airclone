@@ -437,7 +437,8 @@ void main() {
       await roll(100);
       expect(a.views.viewOf(a.state), ExplorerView.tiles);
       await roll(100);
-      expect(a.views.viewOf(a.state), ExplorerView.tiles, reason: 'the end');
+      await roll(100);
+      expect(a.views.viewOf(a.state), ExplorerView.content, reason: 'the end');
     }, variant: _windows);
 
     testWidgets('columns resize, and scroll sideways when narrow', (t) async {

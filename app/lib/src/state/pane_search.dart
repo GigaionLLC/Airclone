@@ -168,6 +168,7 @@ class PaneSearch {
     this.scanned = 0,
     this.truncated = false,
     this.hiddenNames = 0,
+    this.leftOut = 0,
     this.error,
     this.startedAt,
     this.selectedPath,
@@ -194,6 +195,10 @@ class PaneSearch {
   /// missing them, and the search says so instead of a confident "No matches".
   final int hiddenNames;
 
+  /// Matches that are not in [hits] because they are hidden items and the
+  /// layout does not show those.
+  final int leftOut;
+
   final String? error;
 
   /// When the running scan began, for the elapsed clock.
@@ -213,6 +218,7 @@ class PaneSearch {
     int? scanned,
     bool? truncated,
     int? hiddenNames,
+    int? leftOut,
     String? error,
     bool clearError = false,
     DateTime? startedAt,
@@ -226,6 +232,7 @@ class PaneSearch {
     scanned: scanned ?? this.scanned,
     truncated: truncated ?? this.truncated,
     hiddenNames: hiddenNames ?? this.hiddenNames,
+    leftOut: leftOut ?? this.leftOut,
     error: clearError ? null : (error ?? this.error),
     startedAt: startedAt ?? this.startedAt,
     selectedPath: clearSelected ? null : (selectedPath ?? this.selectedPath),

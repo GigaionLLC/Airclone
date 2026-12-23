@@ -2,6 +2,7 @@ import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter/material.dart';
 
 import '../rclone/models/remote.dart';
+import '../state/hidden_files.dart' show takenNameText;
 import 'dialog_body.dart';
 import 'theme/tokens.dart';
 
@@ -25,6 +26,7 @@ ButtonStyle? dialogButtonStyle(BuildContext context) =>
 Future<String?> showNewFolderDialog(
   BuildContext context, {
   Set<String> taken = const {},
+  List<RcloneFile> hidden = const [],
 }) => showDialog<String>(
   context: context,
   builder: (_) => _NameDialog(
@@ -32,6 +34,7 @@ Future<String?> showNewFolderDialog(
     hint: 'Folder name',
     confirmLabel: 'Create',
     taken: taken,
+    hidden: hidden,
   ),
 );
 
@@ -39,21 +42,27 @@ Future<String?> showNewFolderDialog(
 /// trimmed new name, or `null` when cancelled or unchanged/empty. [taken] is the
 /// set of sibling names (excluding [currentName]); submitting a name already in
 /// it is blocked inline so a rename can never silently overwrite another entry.
-/// The part before the extension is selected, or all of it for a folder.
+/// The part before the extension is selected, or all of it for a folder. [end] of
+/// the name is not shown and stays as it is. [hidden] are the entries that are not
+/// on screen, for saying what has the name.
 Future<String?> showRenameDialog(
   BuildContext context,
   String currentName, {
   bool isFolder = false,
   Set<String> taken = const {},
+  List<RcloneFile> hidden = const [],
+  String end = '',
 }) => showDialog<String>(
   context: context,
   builder: (_) => _NameDialog(
     title: 'Rename',
     hint: 'New name',
     confirmLabel: 'Rename',
-    initial: currentName,
-    select: isFolder ? null : _beforeExtension(currentName),
+    initial: currentName.substring(0, currentName.length - end.length),
+    select: isFolder || end.isNotEmpty ? null : _beforeExtension(currentName),
     taken: taken,
+    hidden: hidden,
+    end: end,
   ),
 );
 
@@ -240,6 +249,8 @@ class _NameDialog extends StatefulWidget {
     this.initial = '',
     this.select,
     this.taken = const {},
+    this.hidden = const [],
+    this.end = '',
   });
 
   final String title;
@@ -252,6 +263,12 @@ class _NameDialog extends StatefulWidget {
 
   /// Names that already exist at the destination; submitting one is blocked.
   final Set<String> taken;
+
+  /// The entries there that are not on screen.
+  final List<RcloneFile> hidden;
+
+  /// Goes behind whatever is typed.
+  final String end;
 
   @override
   State<_NameDialog> createState() => _NameDialogState();
@@ -274,15 +291,19 @@ class _NameDialogState extends State<_NameDialog> {
   String? _error;
 
   void _submit() {
-    final value = _controller.text.trim();
-    if (value.isEmpty) {
+    final typed = _controller.text.trim();
+    if (typed.isEmpty) {
       Navigator.of(context).pop(null);
       return;
     }
+    final value = '$typed${widget.end}';
     // Block a name that already exists at the target (unchanged rename is fine).
-    if (value != widget.initial && widget.taken.contains(value)) {
+    if (typed != widget.initial && widget.taken.contains(value)) {
       setState(
-        () => _error = 'A file or folder named "$value" already exists here.',
+        () => _error = takenNameText(
+          value,
+          widget.hidden.where((f) => f.name == value).firstOrNull,
+        ),
       );
       return;
     }

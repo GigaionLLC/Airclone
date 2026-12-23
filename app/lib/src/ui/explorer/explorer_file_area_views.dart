@@ -38,7 +38,7 @@ extension _Drawing on _ExplorerFileAreaState {
       corner: !_touch || compact || renaming
           ? null
           : ExplorerItemCorner(
-              name: f.name,
+              name: _nameOf(f),
               ticked: picking ? s.isSelected(f.name) : null,
               onDown: (e) => _onCorner = e.pointer,
               onMenu: (at) => _cornerMenu(id, at),
@@ -50,13 +50,16 @@ extension _Drawing on _ExplorerFileAreaState {
             ? ExplorerCompactRow.artSize
             : ExplorerFileItem.artSize(view),
       ),
-      name: _renames[f.name] ?? f.name,
+      name: _nameOf(f),
       columns: columns,
       selected: s.isSelected(f.name),
       focused: _ring && _node.hasFocus && _focus == id,
       hovered: _hover == i && _box == null,
       dropTarget: _drop?.item == id,
       faded: cut.contains(f.name),
+      hidden: s.isHidden(s.path, f),
+      box: _boxes,
+      onBox: _pressedBox,
       active: ref.watch(activePaneProvider) == _pane,
       onKeyboard: _node.hasFocus && _focus == id,
       onSelect: () {
@@ -69,6 +72,9 @@ extension _Drawing on _ExplorerFileAreaState {
           : KitRenameField(
               key: _editor,
               file: f,
+              text: _renamingEnd.isEmpty
+                  ? null
+                  : f.name.substring(0, f.name.length - _renamingEnd.length),
               tall:
                   _touch &&
                   !compact &&
@@ -81,8 +87,9 @@ extension _Drawing on _ExplorerFileAreaState {
                       view == ExplorerView.medium
                   ? TextAlign.center
                   : TextAlign.start,
-              problemWith: (name) => _problemWith(f, name),
-              onDone: (name) => _rename(f, name),
+              problemWith: (name) => _problemWith(f, '$name$_renamingEnd'),
+              onDone: (name) =>
+                  _rename(f, name == null ? null : '$name$_renamingEnd'),
               onRefused: (why) => ScaffoldMessenger.maybeOf(
                 context,
               )?.showSnackBar(SnackBar(content: Text('Not renamed. $why'))),
@@ -95,6 +102,68 @@ extension _Drawing on _ExplorerFileAreaState {
     );
   }
 
+  /// The name to show: the new one while a rename is under way, and without its
+  /// end when those are off.
+  String _nameOf(RcloneFile f) {
+    final name = _renames[f.name] ?? f.name;
+    final end = hiddenEnd(f, _options);
+    return name.length > end.length && name.endsWith(end)
+        ? name.substring(0, name.length - end.length)
+        : name;
+  }
+
+  /// The headings with their rows. Each group is a list of its own, so only the
+  /// rows on screen are built.
+  List<Widget> _grouped(
+    ExplorerGroupsLayout layout,
+    BrowserState s,
+    double beside,
+    Widget Function(int i) row,
+  ) {
+    final edges = EdgeInsets.only(
+      left: layout.inset.dx,
+      right: layout.inset.dx + beside,
+    );
+    return [
+      SliverPadding(padding: EdgeInsets.only(top: layout.lead)),
+      for (final (g, group) in _groups.indexed) ...[
+        SliverPadding(
+          key: ValueKey(('heading', group.title)),
+          padding: edges,
+          sliver: SliverToBoxAdapter(
+            child: SizedBox(
+              height: layout.head,
+              child: ExplorerGroupHeading(
+                title: group.title,
+                folded: _folded.contains(group.title),
+                onFold: () =>
+                    _fold(group.title, !_folded.contains(group.title)),
+                selected:
+                    layout.counts[g] > 0 &&
+                    group.files.every((f) => s.isSelected(f.name)),
+                hovered: _hoverHeading == g && _box == null,
+                focused: _ring && _node.hasFocus && _onHeading == group.title,
+              ),
+            ),
+          ),
+        ),
+        if (layout.counts[g] > 0)
+          SliverPadding(
+            key: ValueKey(('group', group.title)),
+            padding: edges,
+            sliver: SliverFixedExtentList(
+              itemExtent: layout.rowHeight,
+              delegate: SliverChildBuilderDelegate(
+                (context, i) => row(layout.firstOf(g) + i),
+                childCount: layout.counts[g],
+              ),
+            ),
+          ),
+      ],
+      const SliverPadding(padding: EdgeInsets.only(bottom: 28)),
+    ];
+  }
+
   Widget _items(BrowserState s, ExplorerView view) {
     final layout = _layout!;
     final columns = view == ExplorerView.details && !_compact
@@ -105,9 +174,11 @@ extension _Drawing on _ExplorerFileAreaState {
       if (clip.isCut && clip.remote == s.remote && clip.parentPath == s.path)
         for (final f in clip.files) f.name,
     };
-    final besideRows = view == ExplorerView.details
-        ? _rowsWidth - _rowWidth
-        : 0.0;
+    final besideRows = switch (view) {
+      ExplorerView.details => _rowsWidth - _rowWidth,
+      ExplorerView.content => _width - _lineWidth(view),
+      _ => 0.0,
+    };
     Widget list = CustomScrollView(
       key: ValueKey((_place, layout.axis)),
       controller: _scroll,
@@ -117,27 +188,35 @@ extension _Drawing on _ExplorerFileAreaState {
           ? const AlwaysScrollableScrollPhysics()
           : null,
       slivers: [
-        SliverPadding(
-          // Blank space at the end leaves room for a click on "nothing".
-          padding: layout.sideways
-              ? EdgeInsets.symmetric(
-                  horizontal: layout.inset.dx,
-                  vertical: layout.inset.dy,
-                )
-              : EdgeInsets.fromLTRB(
-                  layout.inset.dx,
-                  layout.inset.dy,
-                  layout.inset.dx + besideRows,
-                  28,
-                ),
-          sliver: SliverGrid(
-            gridDelegate: layout.grid.delegate,
-            delegate: SliverChildBuilderDelegate(
-              (context, i) => _item(s, view, columns, cut, i),
-              childCount: _files.length,
+        if (layout is ExplorerGroupsLayout)
+          ..._grouped(
+            layout,
+            s,
+            besideRows,
+            (i) => _item(s, view, columns, cut, i),
+          )
+        else
+          SliverPadding(
+            // Blank space at the end leaves room for a click on "nothing".
+            padding: layout.sideways
+                ? EdgeInsets.symmetric(
+                    horizontal: layout.inset.dx,
+                    vertical: layout.inset.dy,
+                  )
+                : EdgeInsets.fromLTRB(
+                    layout.inset.dx,
+                    layout.inset.dy,
+                    layout.inset.dx + besideRows,
+                    28,
+                  ),
+            sliver: SliverGrid(
+              gridDelegate: layout.grid.delegate,
+              delegate: SliverChildBuilderDelegate(
+                (context, i) => _item(s, view, columns, cut, i),
+                childCount: _files.length,
+              ),
             ),
           ),
-        ),
       ],
     );
     if (columns.isNotEmpty) {
@@ -201,6 +280,13 @@ extension _Drawing on _ExplorerFileAreaState {
   );
   static const _widestRow = 1600.0;
 
+  /// One row of a view that has them under each other.
+  double _lineWidth(ExplorerView view) =>
+      view == ExplorerView.details ? _rowWidth : math.min(_width, _widestRow);
+  double _lineHeight(ExplorerView view) => view == ExplorerView.details
+      ? _rowHeight
+      : 48 * math.max(1, textScaleOf(context));
+
   /// Whether a row says that it has the keyboard.
   bool _onItem(BrowserState s) =>
       _flat && _at.containsKey(_focus) || _inTree && s.tree.cursor != null;
@@ -239,16 +325,28 @@ extension _Drawing on _ExplorerFileAreaState {
       child: Padding(
         padding: const EdgeInsets.all(Space.x5),
         child: Text(
-          filtered ? 'No matches' : 'This folder is empty.',
+          filtered ? _noMatches(s) : emptyFolderText(s.leftOutIn(s.path)),
           style: TextStyle(color: c.textMuted, fontSize: 12),
         ),
       ),
     );
   }
 
+  static String _noMatches(BrowserState s) {
+    final shown = s.shownIn(s.path, s.entries);
+    final hidden = identical(shown, s.entries)
+        ? 0
+        : s.entries.where((f) => matchesName(f.name, s.filter)).length;
+    return switch (hidden) {
+      0 => 'No matches',
+      1 => 'No matches. 1 hidden item is not shown.',
+      _ => 'No matches. $hidden hidden items are not shown.',
+    };
+  }
+
   /// The flat views, with everything a mouse does in them.
   Widget _flatArea(BrowserState s, ExplorerView view) {
-    var message = _message(s, empty: _files.isEmpty);
+    var message = _message(s, empty: _files.isEmpty && _groups.isEmpty);
     final rows = message == null;
     if (message != null && _fingers && !s.loading) {
       // An empty folder can be pulled down too.
@@ -452,8 +550,10 @@ extension _Drawing on _ExplorerFileAreaState {
                         row.file,
                         ExplorerFileItem.artSize(ExplorerView.details),
                       ),
+                      options: ref.watch(layoutOptionsProvider),
                       onFocus: _node.requestFocus,
-                      onPreview: (row) => _preview(treeLoc(s, row)),
+                      onOpenFile: (row) => _openFile(treeLoc(s, row)),
+                      onOpenBehind: (row) => _openBehind(row.path),
                       onMenu: (row, at) => _itemMenu(treeLoc(s, row), at),
                     ),
                   ),
@@ -468,6 +568,7 @@ extension _Drawing on _ExplorerFileAreaState {
       ExplorerFormScope.of(context).touch && s.search.hits.isNotEmpty
       ? ExplorerCompactResults(
           state: s,
+          options: ref.watch(layoutOptionsProvider),
           controller: _results,
           artOf: (h) => _art(
             s.copyWith(path: h.parentPath),
@@ -479,6 +580,7 @@ extension _Drawing on _ExplorerFileAreaState {
         )
       : ExplorerSearchResults(
           state: s,
+          options: ref.watch(layoutOptionsProvider),
           controller: _results,
           rowHeight: _rowHeight,
           artOf: (h) => _art(
@@ -490,6 +592,7 @@ extension _Drawing on _ExplorerFileAreaState {
           focused: _node.hasFocus,
           onSelect: (h) => _ctrl.selectSearchHit(h.absPath),
           onOpen: _openHit,
+          onOpenBehind: (h) => _openBehind(h.absPath),
           onMenu: (h, at) {
             _ctrl.selectSearchHit(h.absPath);
             _itemMenu(searchHitLoc(ref, _pane, h), at);
@@ -504,11 +607,20 @@ extension _Drawing on _ExplorerFileAreaState {
     final byType = _views.byTypeIn(s);
     final entries = rows?.where((r) => r.isEntry).toList();
     final name = _columns[ExplorerColumn.name]!;
+    final boxes = _boxes;
+    final before = boxes ? ExplorerFileItem.boxRoom : 0.0;
+    final picked = s.selectionCount;
     return ExplorerDetailsHeader(
       files: entries == null ? _files : [for (final r in entries) r.file],
       indentOf: entries == null
-          ? null
-          : (i) => explorerTreeIndent(entries[i], name),
+          ? (_) => before
+          : (i) => before + explorerTreeIndent(entries[i], name),
+      allChecked: picked == 0
+          ? false
+          : _folded.isEmpty && picked == (entries ?? _files).length
+          ? true
+          : null,
+      onCheckAll: boxes ? _checkAll : null,
       columns: ref.read(explorerColumnsProvider(_pane)),
       width: _width,
       scroll: _titles,

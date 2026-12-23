@@ -75,6 +75,14 @@ class _ExplorerSearchBoxState extends ConsumerState<ExplorerSearchBox> {
     _focus.unfocus(disposition: UnfocusDisposition.previouslyFocusedChild);
   }
 
+  /// Typing narrows down this folder, and Enter looks in the ones below it too.
+  void _submit() {
+    if (_text.text.trim().isNotEmpty) {
+      _ctrl.setSearchScope(SearchScope.subfolders);
+    }
+    _leave(first: true);
+  }
+
   /// What was clicked may want the keyboard for itself, so that goes first.
   /// Only when nothing did do the files get it.
   void _clickedOutside(PointerDownEvent _) => scheduleMicrotask(() {
@@ -89,9 +97,9 @@ class _ExplorerSearchBoxState extends ConsumerState<ExplorerSearchBox> {
       // One step at a time: the results, then the text, then the box.
       case LogicalKeyboardKey.escape:
         if (!_ctrl.stepOutOfSearch()) _leave();
-      case LogicalKeyboardKey.enter ||
-          LogicalKeyboardKey.numpadEnter ||
-          LogicalKeyboardKey.arrowDown:
+      case LogicalKeyboardKey.enter || LogicalKeyboardKey.numpadEnter:
+        _submit();
+      case LogicalKeyboardKey.arrowDown:
         _leave(first: true);
       default:
         return KeyEventResult.ignored;
@@ -233,7 +241,7 @@ class _ExplorerSearchBoxState extends ConsumerState<ExplorerSearchBox> {
                           decoration: null,
                           onChanged: (v) => _ctrl.setFilter(v),
                           // Replaces the default, which drops the focus.
-                          onEditingComplete: () => _leave(first: true),
+                          onEditingComplete: _submit,
                           onTapOutside: _clickedOutside,
                         ),
                       ),
