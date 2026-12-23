@@ -220,6 +220,9 @@ class MacStyle {
   /// How long the keyboard rests on something before it is listed or loaded.
   static const keyWait = Duration(milliseconds: 200);
 
+  /// How long columns take to slide into view. An estimate.
+  static const slide = Duration(milliseconds: 220);
+
   final MacSizes size;
 
   /// The app's own colors, for errors and warnings.
