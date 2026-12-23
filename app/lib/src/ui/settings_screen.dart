@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'package:airclone_rc/airclone_rc.dart' show librcloneLibraryAvailable;
 import '../rclone/rclone_engine.dart';
+import '../rclone/rclone_version.dart';
 import '../state/advanced_mode.dart';
 import '../state/android_native.dart';
 import '../state/app_info.dart';
@@ -49,6 +50,7 @@ import '../state/look_preview.dart';
 import '../state/tray_controller.dart';
 import '../state/title_bar.dart';
 import '../state/window_backdrop.dart';
+import 'beta_engine_section.dart';
 import 'config_encryption_dialog.dart';
 import 'config_export_dialog.dart';
 import 'format.dart';
@@ -58,6 +60,7 @@ import 'tray_settings_section.dart';
 import 'config_import_dialog.dart';
 import 'dialog_body.dart';
 import 'layouts/layout_spec.dart';
+import 'engine_restart_dialog.dart';
 import 'external_backup_dialogs.dart';
 import 'licenses.dart';
 import 'media_capabilities_dialog.dart';
@@ -1313,6 +1316,8 @@ class _EngineModeSectionState extends ConsumerState<_EngineModeSection> {
 
   Future<void> _select(EngineMode mode) async {
     if (_switching) return;
+    final container = ProviderScope.containerOf(context, listen: false);
+    if (!await confirmEngineRestart(context, container) || !mounted) return;
     setState(() => _switching = true);
     try {
       await ref.read(settingsControllerProvider.notifier).setEngineMode(mode);
@@ -1802,6 +1807,8 @@ class _EngineVersionSectionState extends ConsumerState<_EngineVersionSection> {
   }
 
   Future<void> _update() async {
+    final container = ProviderScope.containerOf(context, listen: false);
+    if (!await confirmEngineRestart(context, container) || !mounted) return;
     setState(() {
       _updating = true;
       _error = null;
@@ -1836,6 +1843,10 @@ class _EngineVersionSectionState extends ConsumerState<_EngineVersionSection> {
         _latest != null &&
         RcloneEngine.compareRcloneVersions(_latest!, running) > 0;
     final busy = _checking || _updating;
+    final runsBeta =
+        running != null && (RcloneVersion.parse(running)?.isBeta ?? false);
+    final choseBeta =
+        ref.watch(betaChoiceProvider).valueOrNull?.version != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1847,12 +1858,22 @@ class _EngineVersionSectionState extends ConsumerState<_EngineVersionSection> {
           children: [
             Icon(Icons.memory_outlined, size: 16, color: c.textMuted),
             const SizedBox(width: Space.x2),
-            Text(
-              running != null ? 'rclone $running' : 'rclone (not running)',
-              style: TextStyle(color: c.textMuted, fontSize: 13),
+            Expanded(
+              child: Text(
+                running != null
+                    ? engineLabel(
+                        running,
+                        built: ref.watch(engineBuiltProvider).valueOrNull,
+                      )
+                    : 'rclone (not running)',
+                style: TextStyle(color: c.textMuted, fontSize: 13),
+              ),
             ),
-            const Spacer(),
-            if (_bundled)
+            const SizedBox(width: Space.x2),
+            // The section below looks for newer ones then.
+            if (choseBeta)
+              const SizedBox.shrink()
+            else if (_bundled)
               Text(
                 'Bundled with the app',
                 style: TextStyle(color: c.textMuted, fontSize: 12),
@@ -1880,6 +1901,14 @@ class _EngineVersionSectionState extends ConsumerState<_EngineVersionSection> {
               ),
           ],
         ),
+        if (runsBeta && !choseBeta) ...[
+          const SizedBox(height: Space.x1),
+          Text(
+            'This is a test version of Airclone, which comes with a beta of '
+            'rclone.',
+            style: TextStyle(color: c.textMuted, fontSize: 12),
+          ),
+        ],
         // Not a block - the engine still runs - but the one feature 1.75.1
         // made safe is off until it is updated, and this is where the user
         // can do that. See RcloneEngine.secureRcloneVersion.
@@ -1924,6 +1953,7 @@ class _EngineVersionSectionState extends ConsumerState<_EngineVersionSection> {
             ],
           ),
         ],
+        if (ref.watch(betaEngineAllowedProvider)) const BetaEngineSection(),
       ],
     );
   }
@@ -2604,12 +2634,13 @@ class _DiagnosticsSectionState extends ConsumerState<_DiagnosticsSection> {
     final version = await ref.read(appVersionProvider.future);
     final source = await ref.read(installSourceProvider.future);
     final engine = ref.read(engineControllerProvider);
+    final built = await ref.read(engineBuiltProvider.future);
     return buildDiagnosticsReport(
       describeEnvironment(
         appVersion: version,
         installChannel: source.channel.name,
         buildKind: currentBuildKind(width: size?.width, height: size?.height),
-        engineVersion: engine.version,
+        engineVersion: engineLabelInFull(engine.version, built: built),
         engineMode: ref.read(settingsControllerProvider).engineMode.name,
       ),
       ref.read(diagnosticsProvider),

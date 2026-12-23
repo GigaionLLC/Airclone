@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../rclone/beta_engine.dart';
 import '../rclone/models/remote.dart';
 import '../state/advanced_mode.dart';
 import '../state/android_native.dart';
@@ -32,6 +33,7 @@ import '../state/serve_policy.dart';
 import '../state/settings_file.dart';
 import '../state/window_tabs.dart';
 import 'add_remote_dialog.dart';
+import 'beta_engine_section.dart' show betaGivenUpText;
 import 'command_palette.dart';
 import 'commands/command.dart' show CommandScope, paletteRequestProvider;
 import 'commands/file_actions.dart' show findDuplicates, toggleFavorite;
@@ -116,6 +118,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     await showSettingsNotice(context, start);
     await settingsTroubleTold();
   }
+
+  /// Airclone stopped using a beta of rclone by itself, now or in a run that
+  /// nobody watched. Said once; Settings goes on showing it.
+  void _tellAboutBeta(BetaChoice choice) {
+    if (choice.left == null || choice.told || _toldAbout == choice.left) return;
+    _toldAbout = choice.left;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 20),
+        content: Text(betaGivenUpText(choice)),
+        action: SnackBarAction(
+          label: 'Settings',
+          onPressed: () => showSettingsDialog(context),
+        ),
+      ),
+    );
+    unawaited(
+      BetaEngines.here().then((it) => it?.markTold()).catchError((_) {}),
+    );
+  }
+
+  String? _toldAbout;
 
   /// Offers a restore when this looks like a fresh install after an uninstall:
   /// no cloud remotes configured, and a backup sitting in shared storage.
@@ -623,6 +647,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       final found = next.valueOrNull;
       if (found != null) unawaited(_offerBackupRestore(found));
     });
+    if (ref.watch(betaEngineAllowedProvider)) {
+      ref.listen(betaChoiceProvider, (_, next) {
+        final choice = next.valueOrNull;
+        if (choice != null && !next.isLoading) _tellAboutBeta(choice);
+      });
+    }
     final layout = arrangementOf(
       ref.watch(shownLayoutProvider),
       ref.watch(deviceFormProvider),

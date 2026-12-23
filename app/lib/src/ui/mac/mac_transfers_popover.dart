@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../rclone/models/job.dart';
+import '../../rclone/rclone_version.dart';
 import '../../state/bandwidth_controller.dart';
 import '../../state/bw_schedule_controller.dart';
 import '../../state/engine_controller.dart';
@@ -343,7 +344,7 @@ class _Bottom extends ConsumerWidget {
             padding: const EdgeInsets.only(left: 4, right: 4, top: 2),
             child: Text(
               engine.isReady
-                  ? 'Engine running${version == null ? '' : ', rclone $version'}'
+                  ? 'Engine running${version == null ? '' : ', ${engineLabel(version)}'}'
                   : engine.message ?? 'The engine is not running',
               style: s.text(11, color: s.detail),
             ),

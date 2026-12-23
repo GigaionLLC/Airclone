@@ -1,0 +1,383 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'package:airclone_rc/airclone_rc.dart' show librcloneLibraryAvailable;
+import '../rclone/beta_engine.dart';
+import '../rclone/rclone_engine.dart';
+import '../rclone/rclone_version.dart';
+import '../state/engine_controller.dart';
+import '../state/engine_mode.dart';
+import '../state/settings_controller.dart';
+import 'engine_restart_dialog.dart';
+import 'escape_cancels.dart';
+import 'theme/tokens.dart';
+
+/// The question before the first beta. Not dismissed by a stray click.
+Future<bool> confirmBetaEngine(BuildContext context) async =>
+    await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dctx) => EscapeCancels(
+        child: AlertDialog(
+          title: const Text('Use a beta of rclone?'),
+          scrollable: true,
+          content: const Text(
+            'A beta is for trying a fix before it is released. It can have '
+            'faults of its own, also ones that damage files.\n\n'
+            'rclone publishes no checksums for betas. Airclone can only check '
+            'that the download comes from rclone.org over a secure connection '
+            '(HTTPS).\n\n'
+            'The stable engine stays installed, and you can go back to it here '
+            'at any time.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dctx, true),
+              child: const Text('Use a beta'),
+            ),
+            FilledButton(
+              autofocus: true,
+              onPressed: () => Navigator.pop(dctx, false),
+              child: const Text('Stay on stable'),
+            ),
+          ],
+        ),
+      ),
+    ) ??
+    false;
+
+/// What Airclone says when it stopped using a beta by itself.
+String betaGivenUpText(BetaChoice choice) =>
+    '${engineLabel(choice.left)} did not work, so Airclone went back to the '
+    'stable engine.';
+
+/// The newest stable engine on this computer, for comparing it with a beta.
+@visibleForTesting
+final installedStableProvider = FutureProvider.autoDispose<String?>((
+  ref,
+) async {
+  final path = await RcloneEngine.findStable();
+  return path == null ? null : RcloneEngine.binaryVersion(path);
+});
+
+/// The newest stable one there is.
+@visibleForTesting
+final newestStableProvider = FutureProvider.autoDispose<String>(
+  (_) => RcloneEngine.latestAvailableVersion().timeout(
+    const Duration(seconds: 30),
+  ),
+);
+
+/// Settings, Engine: stable or a beta. Shown only where Airclone may bring an
+/// engine of its own ([betaEngineAllowedProvider]).
+class BetaEngineSection extends ConsumerStatefulWidget {
+  const BetaEngineSection({super.key});
+
+  @override
+  ConsumerState<BetaEngineSection> createState() => _BetaEngineSectionState();
+}
+
+class _BetaEngineSectionState extends ConsumerState<BetaEngineSection> {
+  final _typed = TextEditingController();
+
+  /// Beta was picked, but which one was not said yet.
+  bool _open = false;
+
+  /// What is going on; null when nothing is.
+  String? _busy;
+
+  /// It waits for the user, who has a question on the screen.
+  bool _asking = false;
+  String? _error;
+  String? _done;
+
+  /// The newest ones that rclone's servers have, after looking.
+  String? _newest;
+  String? _newestStable;
+
+  @override
+  void dispose() {
+    _typed.dispose();
+    super.dispose();
+  }
+
+  void _say({String? busy, String? error, String? done}) {
+    if (!mounted) return;
+    setState(() {
+      _busy = busy;
+      _error = error;
+      _done = done;
+    });
+  }
+
+  Future<void> _run(Future<void> Function() work) async {
+    if (_busy != null) return;
+    _say(busy: 'One moment…');
+    try {
+      await work();
+    } on BetaEngineError catch (e) {
+      _say(error: e.message);
+    } catch (_) {
+      _say(error: 'That did not work. Please try again.');
+    }
+  }
+
+  Future<bool> _ask(Future<bool> Function() question) async {
+    if (mounted) setState(() => _asking = true);
+    try {
+      return await question();
+    } finally {
+      if (mounted) setState(() => _asking = false);
+    }
+  }
+
+  /// [version] null is the newest.
+  Future<void> _use(String? version) => _run(() async {
+    final container = ProviderScope.containerOf(context, listen: false);
+    final agreed = (await container.read(betaChoiceProvider.future)).agreed;
+    if (!mounted) return;
+    if (!agreed && !await _ask(() => confirmBetaEngine(context))) {
+      return _say();
+    }
+    _say(busy: 'Looking for the beta…');
+    final wanted = version ?? await BetaEngines.newest();
+    final used = await container
+        .read(engineControllerProvider.notifier)
+        .useBeta(
+          wanted,
+          mayRestart: () =>
+              _ask(() => confirmEngineRestart(context, container)),
+          onStatus: (m) => _say(busy: m),
+        );
+    if (!used) {
+      return _say(done: 'Nothing was changed.');
+    }
+    final now = await container.read(betaChoiceProvider.future);
+    if (now.version == null) return _say();
+    _typed.clear();
+    _say(done: 'Now using ${engineLabel(wanted)}.');
+  });
+
+  Future<void> _useTyped() async {
+    final version = betaVersionName(_typed.text);
+    if (version == null) return _say(error: kBetaVersionHint);
+    await _use(version);
+  }
+
+  Future<void> _back() => _run(() async {
+    final container = ProviderScope.containerOf(context, listen: false);
+    if (!await _ask(() => confirmEngineRestart(context, container))) {
+      return _say();
+    }
+    _say(busy: 'Going back to stable…');
+    await container.read(engineControllerProvider.notifier).useStable();
+    if (mounted) _open = false;
+    _say(done: 'Back on the stable engine.');
+  });
+
+  Future<void> _look() => _run(() async {
+    final container = ProviderScope.containerOf(context, listen: false);
+    _say(busy: 'Looking for newer versions…');
+    final newest = await BetaEngines.newest();
+    String? stable;
+    try {
+      stable = await container.refresh(newestStableProvider.future);
+    } catch (_) {
+      // Then only the installed one is compared.
+    }
+    if (!mounted) return;
+    setState(() {
+      _newest = newest;
+      _newestStable = stable;
+    });
+    _say();
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AircloneTheme.of(context);
+    final choice =
+        ref.watch(betaChoiceProvider).valueOrNull ?? const BetaChoice();
+    final using = choice.version;
+    final settings = ref.watch(settingsControllerProvider);
+    final faint = TextStyle(color: c.textFaint, fontSize: 11);
+    final small = TextStyle(color: c.textMuted, fontSize: 12);
+    Widget gap() => const SizedBox(height: Space.x2);
+
+    if (using == null &&
+        settings.engineMode == EngineMode.inProcess &&
+        librcloneLibraryAvailable()) {
+      return Padding(
+        padding: const EdgeInsets.only(top: Space.x2),
+        child: Text(
+          'Betas of rclone are programs of their own. To use one, choose Auto '
+          'or Binary above.',
+          style: faint,
+        ),
+      );
+    }
+
+    bool newer(String? a, String b) =>
+        a != null && RcloneEngine.compareRcloneVersions(a, b) > 0;
+    final idle = _busy == null;
+    final installed = using == null
+        ? null
+        : ref.watch(installedStableProvider).valueOrNull;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        gap(),
+        SegmentedButton<bool>(
+          segments: const [
+            ButtonSegment(value: false, label: Text('Stable (recommended)')),
+            ButtonSegment(value: true, label: Text('Beta')),
+          ],
+          selected: {using != null || _open},
+          showSelectedIcon: false,
+          onSelectionChanged: !idle
+              ? null
+              : (picked) {
+                  if (picked.first) {
+                    setState(() => _open = true);
+                  } else if (using == null) {
+                    setState(() => _open = false);
+                  } else {
+                    _back();
+                  }
+                },
+        ),
+        if (choice.left != null) ...[
+          gap(),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.warning_amber_rounded, size: 14, color: c.warning),
+              const SizedBox(width: Space.x2),
+              Expanded(
+                child: Text(
+                  [betaGivenUpText(choice), ?choice.why].join(' '),
+                  style: TextStyle(color: c.warning, fontSize: 12),
+                ),
+              ),
+            ],
+          ),
+        ],
+        if (using != null || _open) ...[
+          gap(),
+          Text(
+            'For trying a fix before it is released. The stable engine stays '
+            'installed.',
+            style: faint,
+          ),
+          if (using != null) ...[
+            if (newer(installed, using)) ...[
+              gap(),
+              Text(
+                '${engineLabel(RcloneVersion.parse(installed!)!.release)} '
+                '(stable) is newer than this beta, and is installed. Go back '
+                'to stable to use it.',
+                style: TextStyle(color: c.warning, fontSize: 12),
+              ),
+            ] else if (newer(_newestStable, using)) ...[
+              gap(),
+              Text(
+                '${engineLabel(RcloneVersion.parse(_newestStable!)!.release)} '
+                '(stable) is out, and newer than this beta. Go back to stable, '
+                'then check for updates.',
+                style: TextStyle(color: c.warning, fontSize: 12),
+              ),
+            ],
+            if (settings.rclonePathOverride.isNotEmpty) ...[
+              gap(),
+              Text(
+                'The rclone engine path above is not used with a beta.',
+                style: faint,
+              ),
+            ],
+          ],
+          gap(),
+          Wrap(
+            spacing: Space.x2,
+            runSpacing: Space.x2,
+            children: [
+              if (using == null)
+                FilledButton(
+                  onPressed: idle ? () => _use(null) : null,
+                  child: const Text('Use the newest beta'),
+                )
+              else ...[
+                OutlinedButton(
+                  onPressed: idle ? _back : null,
+                  child: const Text('Back to stable'),
+                ),
+                if (newer(_newest, using))
+                  FilledButton(
+                    onPressed: idle ? () => _use(_newest) : null,
+                    child: Text(
+                      'Update to beta ${RcloneVersion.parse(_newest!)!.beta}',
+                    ),
+                  )
+                else
+                  TextButton(
+                    onPressed: idle ? _look : null,
+                    child: const Text('Check for a newer beta'),
+                  ),
+              ],
+            ],
+          ),
+          if (using != null && _newest != null && !newer(_newest, using)) ...[
+            gap(),
+            Text('There is no newer beta.', style: small),
+          ],
+          gap(),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _typed,
+                  enabled: idle,
+                  style: const TextStyle(fontSize: 13),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    labelText: 'Or a certain version',
+                    hintText: '1.77.0-beta.10947.8c7410122',
+                    floatingLabelBehavior: FloatingLabelBehavior.always,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(Radii.md),
+                    ),
+                  ),
+                  onSubmitted: (_) => _useTyped(),
+                ),
+              ),
+              const SizedBox(width: Space.x2),
+              OutlinedButton(
+                onPressed: idle ? _useTyped : null,
+                child: const Text('Use'),
+              ),
+            ],
+          ),
+        ],
+        if (_busy != null && !_asking) ...[
+          gap(),
+          Row(
+            children: [
+              const SizedBox(
+                height: 14,
+                width: 14,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+              const SizedBox(width: Space.x2),
+              Expanded(child: Text(_busy!, style: small)),
+            ],
+          ),
+        ] else if (_error != null) ...[
+          gap(),
+          Text(_error!, style: TextStyle(color: c.error, fontSize: 12)),
+        ] else if (_done != null) ...[
+          gap(),
+          Text(_done!, style: small),
+        ],
+      ],
+    );
+  }
+}

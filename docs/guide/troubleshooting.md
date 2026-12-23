@@ -120,7 +120,7 @@ reports are one of the rows below rather than a fault.
 | Android | Scheduled tasks run in the background, even with Airclone closed. |
 | macOS | Scheduled tasks run while Airclone is open. A run missed while it was closed starts once on next launch. |
 | Linux | Scheduled tasks run while Airclone is open. A run missed while it was closed starts once on next launch. |
-| iOS | Scheduling is not available on this device yet — saved tasks still run when you start them by hand. |
+| iOS | Scheduled tasks run while Airclone is open, and iOS runs them in the background when it allows, usually while charging on Wi-Fi. A run iOS does not get to starts once on next launch. |
 
 Settings → **Automation** prints the line for the device you are holding. Work
 through the checks below in order.
@@ -129,17 +129,18 @@ through the checks below in order.
 
 On **macOS and Linux** nothing fires with the app closed. A missed slot is
 caught up once on the next launch — once, not once per missed slot. On **iOS**
-there is no scheduling at all; saved tasks are still there and still run from
-`Run` in the `Saved tasks` dialog.
+the system decides when a closed app may run, usually while charging on Wi-Fi; a
+run it did not get to starts once on the next launch. `Run` in the `Saved tasks`
+dialog starts one at once.
 
 ### 2. Is `Also run while Airclone is closed` ticked?
 
-This checkbox only exists on **Windows and Android** — the two platforms with
-background execution. Without it, even those two run the task only while the app
+This checkbox only exists on **Windows, Android, iPhone and iPad**, the platforms with
+background execution. Without it, even those run the task only while the app
 is open. Find it in the schedule editor: Settings → Automation → `Saved tasks` →
 a task's `Edit…` → the schedule section.
 
-The `Back up a folder` wizard ticks it by default on Windows and Android.
+The `Back up a folder` wizard ticks it by default.
 
 ### 3. Is scheduling paused?
 
@@ -483,7 +484,8 @@ a card instead of your files:
   started again without asking; this card comes up when it stops a second time
   within a minute, or does not start. If the message says the installed rclone is
   older than the minimum Airclone supports, the button is `Download rclone
-  engine`, which updates it.
+  engine`, which updates it. A [beta of rclone](getting-started.md#trying-a-beta-of-rclone)
+  that does not start never gets here: Airclone goes back to the stable engine.
 - **`Unlock your config`** — see the next item.
 
 **Your rclone config is encrypted and locked.** The card reads `Unlock your

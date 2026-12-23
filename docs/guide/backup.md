@@ -29,6 +29,10 @@ it, on any platform.
 
 ## The three questions
 
+<p align="center">
+  <img src="../screenshots/android-backup-wizard.png" alt="The backup wizard on a phone: what, where, how often, and the folder the files will land in" width="280">
+</p>
+
 The wizard is a single dialog with three numbered steps, a **Cancel** button and a
 **Start backing up** button. Nothing happens until you press **Start backing up**.
 
@@ -88,10 +92,10 @@ device you are holding:
 | Android | yes | yes, ticked by default — but Android decides when to wake the app, so a run can start late |
 | macOS | while Airclone is open; a run missed while it was closed starts once on next launch | no |
 | Linux | same as macOS | no |
-| iOS | the app states that scheduling is not available on this device yet | no — run it by hand from **Saved tasks** |
+| iPhone and iPad | while Airclone is open; a run iOS did not get to starts once on next launch | when iOS allows it, usually while charging on Wi-Fi |
 
-The wizard still asks "How often" on iPhone and iPad, and the schedule is saved,
-but do not plan around it firing there. Open **Saved tasks** and press **Run**.
+On iPhone and iPad, do not plan around an exact time. To run a backup now, open
+**Saved tasks** and press **Run**.
 
 On Android, an hourly backup is not hourly to the minute. Android's own floor for
 waking a background app is 15 minutes, and it will stretch further when the phone
@@ -283,8 +287,8 @@ the same way — see [Photo backup on Android](photos-android.md).
 ## If something looks wrong
 
 - **The backup has never run.** Check the platform table above. On macOS and
-  Linux nothing runs while the app is closed; on iOS nothing runs automatically at
-  all. On Windows and Android, check that **Also run while Airclone is closed** is
+  Linux nothing runs while the app is closed; on iPhone and
+  iPad, iOS decides when. On Windows and Android, check that **Also run while Airclone is closed** is
   ticked on the task's schedule.
 - **Everything scheduled has stopped.** Look for the paused banner in **Saved
   tasks** — one task tripping the delete guard stops them all until you resume.

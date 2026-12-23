@@ -7,6 +7,7 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:airclone/src/state/app_layout.dart';
 import 'package:airclone/src/state/device_form.dart';
 import 'package:airclone/src/state/engine_mode.dart';
 import 'package:airclone/src/state/external_config_backup.dart';
@@ -438,6 +439,10 @@ void main() {
         overrides: [
           lookSystemProvider.overrideWithValue(LookSystem.linux),
           deviceFormProvider.overrideWith(_Desktop.new),
+          // Nobody is asked before Windows Style is finished.
+          lookStatusProvider.overrideWithValue(
+            (_, _) => LayoutStatus.confirmed,
+          ),
           lookStartProvider.overrideWithValue(
             const LookStart(isNew: false, seen: 0),
           ),

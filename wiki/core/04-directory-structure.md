@@ -38,6 +38,8 @@ Airclone/
 │  │     ├─ rclone/         # what the APP keeps of the engine layer; the
 │  │     │  │                #   rest is the airclone_rc package above
 │  │     │  ├─ rclone_engine.dart        # locate / download+verify the rclone binary
+│  │     │  ├─ beta_engine.dart          # a beta of rclone, chosen in Settings
+│  │     │  ├─ rclone_version.dart       # order and names of rclone's versions
 │  │     │  ├─ web_rclone_client.dart    # the Web UI client, talks to OUR server
 │  │     │  └─ models/                   # the app's own: Remote, Job, MountOptions
 │  │     ├─ state/          # Riverpod controllers (engine, remotes, browser) + pure modules
@@ -61,7 +63,7 @@ Airclone/
 ├─ wiki/                    # architecture knowledge (source of truth)
 ├─ dev/                     # plans, backlog, logs, releases, platform + store runbooks
 ├─ docs/                    # published assets: brand, screenshots, store listing copy
-├─ Skills/                  # agentic dev/doc skill library
+├─ Skills/                  # GITIGNORED agentic dev/doc skill library, one copy per machine
 ├─ reference/               # GITIGNORED competitive research (never committed)
 ├─ tool/                    # dev helpers (flutter.ps1/.sh, scaffold.ps1,
 │                           #   install/run-windows.ps1) + the store-automation Python
@@ -95,6 +97,9 @@ platform-specific — see [08-core-architecture.md](08-core-architecture.md).
 This machine has **no native Flutter/Visual Studio** — we use **Docker (linux/amd64) for local
 checks** and **GitHub Actions for the OS-native binaries** (a Linux container cannot build a Windows
 or macOS desktop app).
+
+A native **desktop** build also needs a **Rust toolchain** on `PATH`: `super_native_extensions`
+compiles a crate through cargokit.
 
 ### Local (Docker) — analyze, test, codegen
 ```powershell
