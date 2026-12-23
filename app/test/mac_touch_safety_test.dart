@@ -82,7 +82,11 @@ void main() {
           await finger.up();
           await t.pumpAndSettle();
           expect(shell.state(0).path, isEmpty);
-          expect(find.byType(Dialog), findsNothing);
+          expect(
+            find.byWidgetPredicate((w) => '${w.runtimeType}' == '_QuickLook'),
+            findsNothing,
+            reason: 'nor is that file looked at',
+          );
         }, variant: shellPlatform);
 
         testWidgets('a hold has the menu of what it began on', (t) async {

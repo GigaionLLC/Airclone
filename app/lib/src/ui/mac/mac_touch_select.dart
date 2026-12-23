@@ -271,8 +271,9 @@ class MacPickActions extends ConsumerWidget {
     }
 
     final buttons = [
-      if (AppCommands.share.applies(now) || now.files.isEmpty)
-        button(AppCommands.share, 'Share', (s, _) => AppCommands.share.call(s)),
+      // Always there: a button that comes and goes moves the others away from
+      // under the finger.
+      button(AppCommands.share, 'Share', (s, _) => AppCommands.share.call(s)),
       button(AppCommands.copyTo, 'Copy', (s, at) => send(s, at, move: false)),
       button(AppCommands.moveTo, 'Move', (s, at) => send(s, at, move: true)),
       button(AppCommands.delete, 'Delete', (s, _) {

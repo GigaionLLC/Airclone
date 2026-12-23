@@ -6,11 +6,13 @@ import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/bucket_folders.dart';
 import 'package:airclone/src/state/device_form.dart';
+import 'package:airclone/src/state/google_sign_in.dart';
 import 'package:airclone/src/state/jobs_controller.dart';
 import 'package:airclone/src/state/recent_locations.dart';
 import 'package:airclone/src/state/transfers_list.dart';
 import 'package:airclone/src/state/window_tabs.dart';
 import 'package:airclone/src/ui/commands/app_commands.dart';
+import 'package:airclone/src/ui/layout_kit/rename_field.dart';
 import 'package:airclone/src/ui/layout_kit/transfers_strip.dart';
 import 'package:airclone/src/ui/mac/mac_compact_browse.dart';
 import 'package:airclone/src/ui/mac/mac_compact_row.dart';
@@ -19,6 +21,7 @@ import 'package:airclone/src/ui/mac/mac_compact_shell.dart';
 import 'package:airclone/src/ui/mac/mac_icon_view.dart';
 import 'package:airclone/src/ui/mac/mac_info.dart';
 import 'package:airclone/src/ui/mac/mac_search_field.dart';
+import 'package:airclone/src/ui/mac/mac_touch_select.dart';
 import 'package:airclone/src/ui/mac/mac_transfers_popover.dart';
 import 'package:airclone/src/ui/settings_screen.dart';
 import 'package:flutter/gestures.dart';
@@ -51,16 +54,8 @@ Future<void> _tap(WidgetTester t, Finder what) async {
 Future<void> _more(WidgetTester t, List<String> words) async {
   await _tap(t, _button('More').first);
   for (final w in words) {
-    await t.scrollUntilVisible(
-      find.text(w),
-      200,
-      scrollable: find
-          .descendant(
-            of: find.byType(MacSheetMenu),
-            matching: find.byType(Scrollable),
-          )
-          .first,
-    );
+    await t.ensureVisible(find.text(w));
+    await t.pumpAndSettle();
     await _tap(t, find.text(w));
   }
 }
@@ -170,7 +165,7 @@ void main() {
     expect(find.text('as Gallery'), findsNothing);
     await _tap(t, find.text('as Icons'));
     expect(find.byType(MacIconTile), findsWidgets);
-    await _more(t, ['Size']);
+    await _more(t, ['Sort By', 'Size']);
     expect(shell.state(0).sortKey.name, 'size');
     await _more(t, ['as List']);
     expect(find.byType(MacCompactRow), findsWidgets);
@@ -185,7 +180,9 @@ void main() {
     expect(find.byType(MacSheetMenu), findsNothing);
     expect(shell.state(0).remote, kDrive);
 
-    await _more(t, ['Settings\u2026']);
+    // In sight, without scrolling.
+    await _tap(t, _button('More').first);
+    await _tap(t, find.text('Settings\u2026').hitTestable());
     expect(find.byType(SettingsContent), findsOneWidget);
     await _back(t);
     expect(find.byType(SettingsContent), findsNothing);
@@ -639,6 +636,53 @@ void main() {
     expect(t.takeException(), isNull);
   }, variant: shellPlatform);
 
+  testWidgets('what Google says about its sign-in stands below the files', (
+    t,
+  ) async {
+    await pumpMacTouch(
+      t,
+      overrides: [
+        showsGoogleNoticeProvider.overrideWith((_, name) => name == 'work'),
+      ],
+    );
+    final bar = t.getRect(find.textContaining('Your own sign-in avoids'));
+    expect(bar.top, greaterThan(t.getRect(rowOf('Photos')).bottom));
+    expect(bar.bottom, lessThan(t.getRect(find.text('Transfers')).top));
+  }, variant: shellPlatform);
+
+  testWidgets('found in the subfolders: where it is, and a tap opens it', (
+    t,
+  ) async {
+    final shell = await pumpMacTouch(t);
+    await _tap(t, find.byType(TextField));
+    await t.enterText(find.byType(TextField), '2025');
+    await t.pumpAndSettle();
+    await _tap(t, find.textContaining('Search subfolders for'));
+    // Paths count as well, so what is in it comes after it.
+    expect(namesOf(t), ['2025', 'beach.jpg']);
+    expect(find.text('Photos'), findsWidgets);
+    // They are taken one at a time.
+    MacTouchCommands.select.call(shell.scope());
+    await t.pumpAndSettle();
+    expect(shell.picks, isFalse);
+    await shell.tapFile('2025');
+    expect(shell.state(0).path, 'Photos/2025');
+    expect(namesOf(t), ['beach.jpg']);
+    expect(find.text('Cancel'), findsNothing);
+  }, variant: shellPlatform);
+
+  testWidgets('a folder that fails says why, and can be tried again', (
+    t,
+  ) async {
+    final client = FilesClient()..failList = {'Photos': 'quota exceeded'};
+    final shell = await pumpMacTouch(t, client: client);
+    await shell.tapFile('Photos');
+    expect(find.text('Cannot show Photos'), findsOneWidget);
+    client.failList = {};
+    await _tap(t, find.text('Try again'));
+    expect(namesOf(t), hasLength(3));
+  }, variant: shellPlatform);
+
   group('a narrow window with a mouse', () {
     Future<Shell> narrow(WidgetTester t) =>
         pumpMacTouch(t, form: DeviceForm.desktop, size: const Size(420, 800));
@@ -686,6 +730,18 @@ void main() {
       await shell.press(LogicalKeyboardKey.escape);
       await click(t, t.getCenter(rowOf('Photos')), times: 2);
       expect(shell.state(0).path, 'Photos');
+      expect(t.takeException(), isNull);
+    }, variant: shellPlatform);
+
+    testWidgets('Enter renames where the name is', (t) async {
+      final shell = await narrow(t);
+      await click(t, t.getCenter(rowOf('beta.txt')));
+      await shell.press(LogicalKeyboardKey.enter);
+      expect(find.byType(KitRenameField), findsOneWidget);
+      await t.enterText(find.byType(KitRenameField), 'gamma.txt');
+      await shell.press(LogicalKeyboardKey.enter);
+      final p = shell.client.sent('operations/movefile').single;
+      expect((p['srcRemote'], p['dstRemote']), ('beta.txt', 'gamma.txt'));
       expect(t.takeException(), isNull);
     }, variant: shellPlatform);
 

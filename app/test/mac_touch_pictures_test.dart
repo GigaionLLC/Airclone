@@ -84,6 +84,19 @@ void main() {
             await pane.goTo(kDrive, 'Photos/2026');
             pane.setViewMode(ViewMode.grid);
             await shot('5_icons');
+            if (size.shortestSide < 600) {
+              await t.tap(find.bySemanticsLabel('More').first);
+              await shot('7_more');
+              await t.binding.handlePopRoute();
+              await t.pumpAndSettle();
+            } else {
+              await pane.goTo(kDrive, '');
+              pane.setViewMode(ViewMode.columns);
+              pane.clickInColumns('Photos');
+              await t.pumpAndSettle();
+              pane.clickInColumns('Photos/2026');
+              await shot('7_columns');
+            }
             shell.container.read(transfersListProvider.notifier).open();
             await shot('6_transfers');
             // Pictures that are still on their way.

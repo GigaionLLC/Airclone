@@ -72,13 +72,8 @@ List<List<AppCommand>> macCompactMore(CommandScope s) => s.remote == null
           AppCommands.viewFolders,
           AppCommands.viewGallery,
         ],
-        [
-          AppCommands.sortName,
-          AppCommands.sortModified,
-          AppCommands.sortSize,
-          AppCommands.sortType,
-        ],
-        [AppCommands.sortAscending, AppCommands.sortDescending],
+        // Below the first few rows nobody would find the settings.
+        [AppCommands.sort, macSettingsPage],
         [
           AppCommands.getInfo,
           AppCommands.pin,
@@ -86,7 +81,6 @@ List<List<AppCommand>> macCompactMore(CommandScope s) => s.remote == null
           AppCommands.newTab,
         ],
         [_everything],
-        [macSettingsPage],
       ];
 
 /// The "..." button.

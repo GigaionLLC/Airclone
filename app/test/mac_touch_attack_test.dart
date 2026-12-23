@@ -264,7 +264,10 @@ class _Walk {
     final went = await meanwhile();
     // A part of what was picked may be gone by now.
     await t.pump(const Duration(milliseconds: 560));
-    final what = picked.contains(r.path) ? meant : {r.path};
+    // Going to the same folder again lets go of what was picked.
+    final what = picked.contains(r.path) && meant.contains(r.path)
+        ? meant
+        : {r.path};
     await finger.up();
     await rest();
     if (_free) return log.add('no menu');
