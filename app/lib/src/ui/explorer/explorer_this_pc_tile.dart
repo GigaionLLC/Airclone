@@ -10,6 +10,7 @@ import '../format.dart';
 import '../layout_kit/places.dart';
 import '../layout_kit/service_name.dart';
 import '../layout_kit/storage.dart';
+import '../overflow_name.dart';
 import '../theme/tokens.dart';
 import 'explorer_file_area_touch.dart';
 import 'explorer_nav_pane_label.dart';
@@ -18,6 +19,87 @@ import 'explorer_place_drop.dart';
 import 'explorer_style.dart';
 
 const _iconSize = 48.0;
+
+/// Which remote or service a place is on, under its name.
+String? _serviceOf(KitPlace p) => switch (p.kind) {
+  KitPlaceKind.remote => serviceName(p.remote.type),
+  // Says which remote a pinned folder is on.
+  KitPlaceKind.favorite when !p.remote.isLocal => p.remote.name,
+  _ => null,
+};
+
+/// Rows of tiles for [places] and then [extra], in [columns] that are [width]
+/// wide. A row is [height] high, and more where the name of a place in it needs
+/// more lines.
+class ExplorerTileRows {
+  ExplorerTileRows(
+    BuildContext context,
+    OverflowNameSizer names, {
+    required this.places,
+    this.extra = const [],
+    required this.columns,
+    required this.width,
+    required double height,
+
+    /// What stands in a cell beside the text and the icon.
+    double beside = 0,
+  }) {
+    final room = width - _ExplorerPlaceTileState._around - beside;
+    for (var i = 0; i < count; i += columns) {
+      var more = 0.0;
+      for (final p in places.skip(i).take(columns)) {
+        final below = _serviceOf(p);
+        final lines =
+            names.extra(context, p.label, room, style: _name) +
+            (below == null
+                ? 0
+                : names.extra(context, below, room, style: _name));
+        more = max(more, lines);
+      }
+      heights.add(height + more);
+    }
+  }
+
+  static const _name = TextStyle(fontSize: ExplorerPlaceTile.nameSize);
+
+  final List<KitPlace> places;
+  final List<Widget> extra;
+  final int columns;
+  final double width;
+  final List<double> heights = [];
+
+  int get count => places.length + extra.length;
+
+  double get height => heights.fold(0, (all, h) => all + h);
+
+  /// How far below the first row the row of tile [i] is.
+  double topOf(int i) =>
+      heights.take(i ~/ columns).fold(0, (all, h) => all + h);
+  double heightOf(int i) => heights[i ~/ columns];
+
+  Widget sliver(Widget Function(KitPlace place) tile) =>
+      SliverVariedExtentList.builder(
+        itemCount: heights.length,
+        itemExtentBuilder: (row, _) =>
+            row < heights.length ? heights[row] : null,
+        itemBuilder: (_, row) => Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (
+              var i = row * columns;
+              i < min(count, (row + 1) * columns);
+              i++
+            )
+              SizedBox(
+                width: width,
+                child: i < places.length
+                    ? tile(places[i])
+                    : extra[i - places.length],
+              ),
+          ],
+        ),
+      );
+}
 
 /// A folder, disk or remote on This PC.
 class ExplorerPlaceTile extends ConsumerStatefulWidget {
@@ -52,12 +134,19 @@ class ExplorerPlaceTile extends ConsumerStatefulWidget {
   /// Shows a button for the menu, for fingers.
   final bool menuButton;
 
+  static const nameSize = 12.0;
+
   @override
   ConsumerState<ExplorerPlaceTile> createState() => _ExplorerPlaceTileState();
 }
 
 class _ExplorerPlaceTileState extends ConsumerState<ExplorerPlaceTile> {
   bool _hover = false;
+
+  static const _margin = 2.0;
+
+  /// What the text does not get of the width.
+  static const _around = 2 * (_margin + Space.x2) + _iconSize + Space.x2;
 
   @override
   Widget build(BuildContext context) {
@@ -68,12 +157,7 @@ class _ExplorerPlaceTileState extends ConsumerState<ExplorerPlaceTile> {
         p.kind == KitPlaceKind.drive || p.kind == KitPlaceKind.remote
         ? ref.watch(placeStorageProvider(remote)).valueOrNull
         : null;
-    final service = switch (p.kind) {
-      KitPlaceKind.remote => serviceName(remote.type),
-      // Says which remote a pinned folder is on.
-      KitPlaceKind.favorite when !remote.isLocal => remote.name,
-      _ => null,
-    };
+    final service = _serviceOf(p);
     final faint = TextStyle(fontSize: 12, color: s.c.textMuted);
     return ExplorerPlaceDropArea(
       place: p,
@@ -103,7 +187,10 @@ class _ExplorerPlaceTileState extends ConsumerState<ExplorerPlaceTile> {
             onSecondaryTapUp: (d) => widget.onMenu(d.globalPosition),
             child: AnimatedContainer(
               duration: explorerHoverTime(context),
-              margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 1),
+              margin: const EdgeInsets.symmetric(
+                horizontal: _margin,
+                vertical: 1,
+              ),
               padding: const EdgeInsets.symmetric(horizontal: Space.x2),
               foregroundDecoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(Radii.sm),
@@ -128,12 +215,15 @@ class _ExplorerPlaceTileState extends ConsumerState<ExplorerPlaceTile> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        ExplorerPlaceLabel(
+                        OverflowName(
                           p.label,
-                          style: TextStyle(fontSize: 12, color: s.c.text),
+                          style: TextStyle(
+                            fontSize: ExplorerPlaceTile.nameSize,
+                            color: s.c.text,
+                          ),
                         ),
                         if (service != null)
-                          ExplorerPlaceLabel(service, style: faint),
+                          OverflowName(service, style: faint),
                         if (storage != null) ..._storage(s, storage, faint),
                       ],
                     ),
