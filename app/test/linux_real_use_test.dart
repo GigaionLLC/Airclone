@@ -328,7 +328,7 @@ void main() {
       // The system tells of the button after the key.
       await t.sendKeyUpEvent(_K.controlLeft);
       if (late) {
-        await t.pump(LinuxFileArea.handSpread * 1.5);
+        await t.pump(KitLastDrop.handSpread * 1.5);
         expect(find.text('Move to Trip'), findsOneWidget);
       }
       t

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -114,6 +115,65 @@ KitDropTarget? dropTargetFor(
           sameDisk: sameDisk(files),
         ),
   );
+}
+
+/// What the label of a drag said last, which is what a drop does. Every area that
+/// takes drops has one.
+///
+/// A hand leaves the key and the button at the same moment, and the system may
+/// tell of the key first. The label that Ctrl gave then still counts: files that
+/// "Copy" was said of would be moved otherwise.
+class KitLastDrop {
+  /// Between letting go of a key and of the button, meant as one.
+  static const handSpread = Duration(milliseconds: 200);
+
+  KitDropTarget? _now;
+  KitDropTarget? _withKey;
+  bool _held = false;
+  bool _left = true;
+  Timer? _spread;
+
+  /// Null: a drop does nothing.
+  KitDropTarget? get target => _withKey ?? _now;
+
+  /// The label says [now], or there is none.
+  void say(KitDropTarget? now) {
+    final was = _left ? null : _now;
+    final keys = dragModifiers();
+    final let = _held && !keys.ctrl && !keys.shift;
+    _held = keys.ctrl || keys.shift;
+    _now = now;
+    if (!_left && was == now) return;
+    _left = false;
+    _end();
+    // Only what a key changes: never another folder.
+    if (!let || was == null || now == null || was.moves == now.moves) return;
+    if (was.remote != now.remote || was.path != now.path) return;
+    _withKey = was;
+    _spread = Timer(handSpread, () => _withKey = null);
+  }
+
+  /// The pointer went away, as it also does right before a drop is told.
+  void left() => _left = true;
+
+  /// For a drop, which is the end of the drag.
+  KitDropTarget? take() {
+    final said = target;
+    forget();
+    return said;
+  }
+
+  void forget() {
+    _end();
+    _now = null;
+    _held = false;
+    _left = true;
+  }
+
+  void _end() {
+    _spread?.cancel();
+    _withKey = null;
+  }
 }
 
 /// What a drag carries, read once per drag: it can be thousands of files.

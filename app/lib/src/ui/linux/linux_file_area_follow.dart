@@ -64,7 +64,7 @@ extension _Following on _LinuxFileAreaState {
     _endBox();
     // Files that are held here are now over this folder, and over nothing in it
     // until they move.
-    _lastDrop = _saidWithKey = null;
+    _said.forget();
     if (_dropAt case final at?) {
       _openedAt = at;
       _afterFrame(() {

@@ -36,7 +36,6 @@ import '../commands/primary_key.dart';
 import '../commands/window_scope.dart';
 import '../layout_kit/box_select.dart';
 import '../layout_kit/drag.dart';
-import '../layout_kit/drag_keys.dart';
 import '../layout_kit/places.dart';
 import '../layout_kit/press_gate.dart';
 import '../layout_kit/text_size.dart';
@@ -110,9 +109,6 @@ class LinuxFileArea extends ConsumerStatefulWidget {
 
   /// How long a folder may take to list before that shows.
   static const quiet = Duration(milliseconds: 300);
-
-  /// Between letting go of a key and of the mouse, meant as one.
-  static const handSpread = Duration(milliseconds: 200);
 
   @override
   ConsumerState<LinuxFileArea> createState() => _LinuxFileAreaState();
@@ -299,12 +295,7 @@ class _LinuxFileAreaState extends ConsumerState<LinuxFileArea> {
 
   KitDropTarget? _drop;
 
-  /// The last one before the pointer left, which is what a drop goes by.
-  KitDropTarget? _lastDrop;
-
-  /// What the label said until a key was let go of a moment ago.
-  KitDropTarget? _saidWithKey;
-  Timer? _beforeKey;
+  final _said = KitLastDrop();
   bool _dragSeen = false;
   Offset? _dropAt;
   PaneDragData? _dragged;
@@ -397,7 +388,7 @@ class _LinuxFileAreaState extends ConsumerState<LinuxFileArea> {
     GestureBinding.instance.pointerRouter.removeGlobalRoute(_onAnyPointer);
     _quietTimer?.cancel();
     _hold?.cancel();
-    _beforeKey?.cancel();
+    _said.forget();
     _edge.stop();
     _node.dispose();
     _scroll.dispose();
@@ -451,7 +442,7 @@ class _LinuxFileAreaState extends ConsumerState<LinuxFileArea> {
             // Files of another app all go where the label says when they are let
             // go of, though the last can come in minutes after the first, with
             // another folder open or this view gone.
-            final drop = _lastDrop;
+            final drop = _said.target;
             if (drop == null) return (paths: (_) {}, data: (_) async {});
             final KitDropTarget(:remote, :path) = drop;
             final w = _window;

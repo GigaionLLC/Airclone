@@ -348,6 +348,46 @@ void main() {
       }
     }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
+    testWidgets('Ctrl let go of together with the button still copies', (
+      t,
+    ) async {
+      for (final (wait, copies) in [(0, true), (300, false)]) {
+        final area = await pump(t, _place(_docs));
+        final files = from(_home);
+        area.over(files, at);
+        await t.pumpAndSettle();
+        await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        area.over(files, at);
+        await t.pump();
+        expect(find.textContaining('Copy to'), findsOneWidget);
+        await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        area.over(files, at);
+        await t.pump(Duration(milliseconds: wait));
+        letGo(t, files);
+        expect(dropped.removeLast().$3, !copies, reason: 'after $wait ms');
+        await t.pumpAndSettle();
+      }
+      // A key that is pressed counts at once, and so does the answer of a disk.
+      disks.held = Completer();
+      final area = await pump(t, _place(_docs, 'late'));
+      final files = from(_home, _folder);
+      area.over(files, at);
+      await t.pump();
+      disks.held!.complete();
+      await t.pump();
+      await t.pump();
+      expect(find.textContaining('Move to'), findsOneWidget);
+      letGo(t, files);
+      expect(dropped.removeLast().$3, isTrue);
+      area.over(files, at);
+      await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      area.over(files, at);
+      letGo(t, files);
+      expect(dropped.removeLast().$3, isFalse);
+      await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await t.pumpAndSettle();
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
     testWidgets('a pane follows a late answer too', (t) async {
       disks.held = Completer();
       final said = <KitDropTarget?>[];

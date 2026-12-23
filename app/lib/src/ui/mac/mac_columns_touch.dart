@@ -32,7 +32,7 @@ extension _Touching on _MacColumnsState {
     _press = null;
     _heldMenu = false;
     // That of an earlier drag, until a label says where this one goes.
-    _lastDrop = null;
+    _lastDrop.forget();
     final view = _view;
     if (press == null || view == null || !identical(press.view, view)) {
       return null;

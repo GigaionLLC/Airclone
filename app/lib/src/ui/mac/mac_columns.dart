@@ -166,7 +166,7 @@ class _MacColumnsState extends ConsumerState<MacColumns> {
   KitDropTarget? _drop;
 
   /// The last one before the pointer left, which is what a drop goes by.
-  KitDropTarget? _lastDrop;
+  final _lastDrop = KitLastDrop();
   Offset? _dropAt;
   Timer? _spring;
   String? _springOn;
@@ -215,6 +215,7 @@ class _MacColumnsState extends ConsumerState<MacColumns> {
     _slow?.cancel();
     _spring?.cancel();
     _springBack?.cancel();
+    _lastDrop.forget();
     _edge.stop();
     _node.dispose();
     super.dispose();

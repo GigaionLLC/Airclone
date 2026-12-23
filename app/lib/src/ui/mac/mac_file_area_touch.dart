@@ -69,7 +69,7 @@ extension _Touching on _MacFileAreaState {
     _press = null;
     _heldMenu = false;
     // That of an earlier drag, until a label says where this one goes.
-    _lastDrop = null;
+    _lastDrop.forget();
     if (press == null || _laidOut != _place || _state.remote == null) {
       return null;
     }

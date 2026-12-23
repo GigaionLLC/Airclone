@@ -364,7 +364,7 @@ class _MacFileAreaState extends ConsumerState<MacFileArea> {
   KitDropTarget? _drop;
 
   /// The last one before the pointer left, which is what a drop goes by.
-  KitDropTarget? _lastDrop;
+  final _lastDrop = KitLastDrop();
   Offset? _dropAt;
 
   /// Opens the folder a drag rests on.
@@ -439,6 +439,7 @@ class _MacFileAreaState extends ConsumerState<MacFileArea> {
     _slowClick?.cancel();
     _hold?.cancel();
     _back?.cancel();
+    _lastDrop.forget();
     _edge.stop();
     _node.dispose();
     _scroll.dispose();

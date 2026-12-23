@@ -2,6 +2,7 @@
 /// drag was, not the one before.
 library;
 
+import 'package:airclone_rc/airclone_rc.dart' show RcloneFile;
 import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/explorer_view.dart';
 import 'package:airclone/src/ui/explorer/explorer_file_area.dart';
@@ -11,9 +12,13 @@ import 'package:airclone/src/ui/explorer/explorer_tabs.dart';
 import 'package:airclone/src/ui/layout_kit/drag.dart';
 import 'package:airclone/src/ui/explorer/explorer_place_drop.dart';
 import 'package:airclone/src/ui/mac/mac_file_area.dart';
+import 'package:airclone/src/ui/mac/mac_columns.dart';
+import 'package:airclone/src/ui/native_drag.dart';
+import 'package:airclone/src/ui/pane_drag.dart';
 import 'package:airclone/src/ui/touch.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 import 'package:super_clipboard/super_clipboard.dart';
 import 'package:super_drag_and_drop/super_drag_and_drop.dart';
@@ -201,6 +206,85 @@ void main() {
       await t.pumpAndSettle();
       expect(to, 0);
     });
+  });
+
+  group('Ctrl let go of together with the button', () {
+    FilesClient moving() => FilesClient()..features = {'Move': true};
+    for (final (name, pump, view) in [
+      (
+        'Windows Style',
+        (WidgetTester t) => pumpExplorerFiles(t, client: moving()),
+        find.byType(ExplorerFileArea),
+      ),
+      (
+        'macOS Style',
+        (WidgetTester t) => pumpMac(t, client: moving()),
+        find.byType(MacFileArea),
+      ),
+      (
+        'the columns of macOS Style',
+        (WidgetTester t) async {
+          final shell = await pumpMac(t, client: moving());
+          shell.pane(0).setViewMode(ViewMode.columns);
+          await t.pumpAndSettle();
+          return shell;
+        },
+        find.byType(MacColumns),
+      ),
+    ]) {
+      check('$name: still copies, for a moment', (t) async {
+        for (final (wait, elsewhere, copies) in const [
+          (0, false, true),
+          (300, false, false),
+          (0, true, false),
+        ]) {
+          final shell = await pump(t);
+          final files = PaneDragData(kDrive, 'Photos', [
+            RcloneFile.fromJson(file('Photos/one.jpg')),
+          ]);
+          final monitor = find.descendant(
+            of: view,
+            matching: find.byType(KitDropMonitor),
+          );
+          final at = t.getTopLeft(monitor);
+          final state = t.state<KitDropMonitorState>(monitor);
+          final empty = t.getBottomLeft(monitor) + const Offset(150, -40);
+          final folder = t.getCenter(
+            find.descendant(of: view, matching: find.text('Archive')).first,
+          );
+          await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+          state.over(files, (elsewhere ? empty : folder) - at);
+          await t.pump();
+          expect(find.textContaining('Copy to'), findsOneWidget);
+          await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+          state.over(files, folder - at);
+          await t.pump(Duration(milliseconds: wait));
+          // The pointer leaves before a drop is told.
+          t.widget<KitDropMonitor>(monitor).onOver(null, null);
+          t
+              .widget<NativePaneDropRegion>(
+                find
+                    .ancestor(
+                      of: monitor,
+                      matching: find.byType(NativePaneDropRegion),
+                    )
+                    .first,
+              )
+              .onDrop!(files);
+          await t.pumpAndSettle();
+          final reason = 'after $wait ms, elsewhere: $elsewhere';
+          Iterable<Object?> to(String method) => [
+            for (final p in shell.client.sent('operations/$method'))
+              p['dstRemote'],
+          ];
+          expect(to(copies ? 'copyfile' : 'movefile'), [
+            'Archive/one.jpg',
+          ], reason: reason);
+          expect(to(copies ? 'movefile' : 'copyfile'), isEmpty, reason: reason);
+          await t.pumpWidget(const SizedBox());
+        }
+      });
+    }
   });
 
   group('files from another app, after an earlier drag', () {

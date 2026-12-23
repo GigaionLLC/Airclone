@@ -19,6 +19,12 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
 **Files Modified:** `app/lib/src/ui/app.dart`, `ui/layouts/layout_spec.dart`, `ui/path_bar.dart`, `ui/browser_pane.dart`, `ui/linux/` (message, spec, dialog, side bar), `ui/mac/mac_column_strip.dart`; tests `look_intro_page`, `linux_real_use`, `explorer_keyboard`, `error_redaction_ui`, `file_click`
 **Database/API Changes:** None. `LayoutSpec.messageWidth`: how wide a message at the bottom is. It is not in the theme, which fades between layouts and breaks on a width halfway.
 **Summary:** Path bar of the old design: where even the shortest trail does not fit it shows its end and scrolls, instead of running over the edge; the console button is back from 500 wide. The switch in dialogs, the side bar that slides in and the columns follow "Reduce motion" the way everything else does. Five tests described what was changed on purpose: the Airclone design is not offered to who has left it, and a failed refresh says why in words, with the engine's own message in the tooltip.
+## [2026-12-23 02:23] - Ctrl let go of together with the button still copies, in every style
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/layout_kit/{drag,place_drop}.dart`, `ui/linux/linux_file_area*.dart`, `ui/explorer/explorer_file_area*.dart`, `ui/mac/{mac_file_area,mac_columns}*.dart`; tests `drop_moment`, `same_disk`, `linux_real_use`, `mac_quick_look`
+**Database/API Changes:** None. `KitLastDrop` holds what the label of a drag said last; every area that takes drops goes by it.
+**Summary:** A hand lets go of Ctrl and the button at once, and the system may tell of the key first: files that "Copy to" was said of were then moved. Linux Style had a rule for this in its file area only. It is shared now, and holds for the side bar, the tabs, the path bar and the files of all three styles: what the label said up to 200 ms before still counts when only a key was let go of, never when the pointer is over another folder. Checked in the app on Linux, in all three styles.
 
 ## [2026-12-23 05:00] - A third look at drops, pasting with the keyboard, and hidden files
 
