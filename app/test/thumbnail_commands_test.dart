@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:airclone/src/state/device_form.dart';
 import 'package:airclone/src/state/thumbnail_load.dart';
 import 'package:airclone/src/state/thumbnail_prefs.dart';
 import 'package:airclone/src/state/thumbnail_rule.dart';
@@ -23,7 +24,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/mac_touch_rig.dart' show FakeDevice;
 import 'support/real_work.dart' hide pass;
-import 'support/mac_touch_rig.dart' show FakeDevice;
 import 'support/real_work.dart' as real show pass;
 import 'support/shell_harness.dart';
 import 'support/slow_cloud.dart';
