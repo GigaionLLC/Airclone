@@ -20,6 +20,7 @@ import '../../state/explorer_view.dart'
     show ExplorerFileAsk, askExplorerFiles, explorerFileAskProvider;
 import '../../state/file_ops.dart';
 import '../../state/folder_outcome.dart';
+import '../../state/layout_options.dart';
 import '../../state/list_navigation.dart';
 import '../../state/remote_features.dart';
 import '../../state/thumbnail_prefs.dart';
@@ -359,6 +360,10 @@ class _MacFileAreaState extends ConsumerState<MacFileArea> {
   bool get _toggle => _isMac ? _keys.isMetaPressed : _keys.isControlPressed;
   bool get _shift => _keys.isShiftPressed;
 
+  /// A name as it is shown: without its ending where the user has those off.
+  LayoutOptions get _options => ref.read(layoutOptionsProvider);
+  String _shown(RcloneFile f) => shownName(f, _options);
+
   @override
   void initState() {
     super.initState();
@@ -413,6 +418,7 @@ class _MacFileAreaState extends ConsumerState<MacFileArea> {
       if (active == _pane && !_wasActive) _afterFrame(_takeFocus);
       _wasActive = active == _pane;
     });
+    ref.watch(layoutOptionsProvider);
     final s = ref.watch(paneProvider(_pane));
     if (s.remote == null || s.activeIsConsole) return const SizedBox.expand();
     final view = MacView.of(s);

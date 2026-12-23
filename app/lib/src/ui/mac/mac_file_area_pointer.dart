@@ -111,7 +111,7 @@ extension _Pointing on _MacFileAreaState {
           name +
               macTextWidth(
                 context,
-                row.file.name,
+                _shown(row.file),
                 MacStyle.of(context).rowText,
               ) +
               MacSizes.listCellPadding,
@@ -127,7 +127,7 @@ extension _Pointing on _MacFileAreaState {
         final parts = MacIconTile.partsOf(
           context,
           _layout!.rect(i),
-          row.file.name,
+          _shown(row.file),
           _icon,
         );
         if (parts.name.contains(content)) return (i: i, part: _Part.name);
@@ -386,7 +386,12 @@ extension _Pointing on _MacFileAreaState {
   bool _inBox(int i, Rect box) {
     if (_view != MacView.icons) return true;
     final cell = _layout!.rect(i);
-    final parts = MacIconTile.partsOf(context, cell, _rows[i].file.name, _icon);
+    final parts = MacIconTile.partsOf(
+      context,
+      cell,
+      _shown(_rows[i].file),
+      _icon,
+    );
     return parts.art.overlaps(box) || parts.name.overlaps(box);
   }
 

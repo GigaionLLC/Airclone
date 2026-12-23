@@ -332,7 +332,7 @@ extension _Drawing on _MacFileAreaState {
     return MacItem(
       row: row,
       remote: s.remote!,
-      name: _renames[path] ?? row.file.name,
+      name: _renames[path] ?? _shown(row.file),
       where: _view == MacView.results ? macWhere(s, row.parentPath) : null,
       selected: selected(i),
       selectedAbove: selected(i - 1),

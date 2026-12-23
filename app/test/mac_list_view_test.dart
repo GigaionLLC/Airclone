@@ -1,4 +1,5 @@
 import 'package:airclone/src/state/clipboard_controller.dart';
+import 'package:airclone/src/state/layout_options.dart';
 import 'package:airclone/src/ui/column_header.dart' show SortKey;
 import 'package:airclone/src/ui/commands/app_commands.dart';
 import 'package:airclone/src/ui/layout_kit/drag.dart';
@@ -244,6 +245,28 @@ void main() {
     );
   }, variant: shellPlatform);
 
+  testWidgets('with endings off, a rename keeps the one it does not show', (
+    t,
+  ) async {
+    final client = FilesClient();
+    final shell = await pumpMac(t, client: client);
+    shell.container
+        .read(layoutOptionsProvider.notifier)
+        .change((o) => o.copyWith(extensions: false));
+    await t.pumpAndSettle();
+    expect(find.text('beta.txt'), findsNothing);
+    shell.pane(0).selectOnly('beta.txt');
+    await t.pumpAndSettle();
+    await shell.press(LogicalKeyboardKey.f2);
+    expect(
+      t.widget<EditableText>(find.byType(EditableText).last).controller.text,
+      'beta',
+    );
+    await t.enterText(find.byType(KitRenameField), 'gamma');
+    await shell.press(LogicalKeyboardKey.enter);
+    expect(client.sent('operations/movefile').single['dstRemote'], 'gamma.txt');
+  }, variant: shellPlatform);
+
   testWidgets('a slow second click on the name renames, a quick one opens', (
     t,
   ) async {
@@ -394,6 +417,32 @@ void main() {
     }
     monitor.widget.onOver(null, null);
     await t.pumpAndSettle();
+  }, variant: shellPlatform);
+
+  testWidgets('files from another app go where the label says', (t) async {
+    final client = FilesClient();
+    final shell = await pumpMac(t, client: client);
+    await shell.pane(0).expandNode('Photos');
+    await t.pumpAndSettle();
+    final monitor = t.state<KitDropMonitorState>(find.byType(KitDropMonitor));
+    final origin = t.getTopLeft(find.byType(KitDropMonitor));
+    final region = t.widget<NativePaneDropRegion>(
+      find.descendant(
+        of: find.byType(MacFileArea),
+        matching: find.byType(NativePaneDropRegion),
+      ),
+    );
+    monitor.over(null, t.getCenter(rowOf('2025')) - origin);
+    await t.pump();
+    expect(find.text('Copy to 2025'), findsOneWidget);
+    client.calls.clear();
+    region.onOsFiles!(['C:/nowhere/new.txt']);
+    monitor.widget.onOver(null, null);
+    await t.pumpAndSettle();
+    expect(
+      client.sent('operations/copyfile').single['dstRemote'],
+      'Photos/2025/new.txt',
+    );
   }, variant: shellPlatform);
 
   testWidgets('a drag held over a folder folds it out, and in when it leaves', (

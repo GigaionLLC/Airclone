@@ -93,17 +93,25 @@ extension _Changing on _MacFileAreaState {
 
   Widget _editorOf(TreeRow row) {
     final s = MacStyle.of(context);
+    // What is not shown is not edited either, and stays as it is.
+    final end = hiddenEnd(row.file, _options);
+    final typed = _typed;
     return KitRenameField(
       key: _editor,
       file: row.file,
-      text: _typed,
+      text: typed != null
+          ? typed.substring(0, typed.length - end.length)
+          : end.isEmpty
+          ? null
+          : _shown(row.file),
       textAlign: _view!.isRows ? TextAlign.start : TextAlign.center,
       fontSize: s.text(_view!.isRows ? 13 : 12).fontSize!,
       lineHeight: 15.5,
       radius: 3,
       frame: s.accent,
-      problemWith: (name) => _problemWith(row, name),
-      onDone: (name) => unawaited(_rename(row, name)),
+      problemWith: (name) => _problemWith(row, '$name$end'),
+      onDone: (name) =>
+          unawaited(_rename(row, name == null ? null : '$name$end')),
       onRefused: (why) => ScaffoldMessenger.maybeOf(
         context,
       )?.showSnackBar(SnackBar(content: Text('Not renamed. $why'))),
