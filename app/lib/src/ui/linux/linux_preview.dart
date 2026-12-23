@@ -157,7 +157,12 @@ class _LinuxPreviewState extends ConsumerState<LinuxPreview> {
         ? joinPath(s.path, s.selected.single)
         : null;
     if (path == null || path == _shown.path) return null;
-    return rows.where((r) => r.path == path).firstOrNull;
+    // A file and a folder can share a path, and then it is not said which.
+    final there = [
+      for (final r in rows)
+        if (r.path == path) r,
+    ];
+    return there.length == 1 ? there.single : null;
   }
 
   void _changed(BrowserState s) {
@@ -182,12 +187,12 @@ class _LinuxPreviewState extends ConsumerState<LinuxPreview> {
     if (rows.isEmpty) return _close();
     // One gone and a new one that is the same but for its name: it has another
     // name. Otherwise it is gone, and the one after it is shown, or the last one.
-    final known = {for (final r in before) r.path};
+    final known = {for (final r in before) (r.path, r.file.isDir)};
     final fresh = rows.length != before.length
         ? const <_Row>[]
         : [
             for (final r in rows)
-              if (!known.contains(r.path)) r,
+              if (!known.contains((r.path, r.file.isDir))) r,
           ];
     final renamed =
         fresh.length == 1 &&
@@ -236,7 +241,10 @@ class _LinuxPreviewState extends ConsumerState<LinuxPreview> {
   EntryLoc _entry(BrowserState s) {
     if (s.search.inSubfolders) {
       final hit = s.search.hits
-          .where((h) => h.absPath == _shown.path)
+          .where(
+            (h) =>
+                h.absPath == _shown.path && h.entry.isDir == _shown.file.isDir,
+          )
           .firstOrNull;
       if (hit != null) return searchHitLoc(ref, _pane, hit);
     }

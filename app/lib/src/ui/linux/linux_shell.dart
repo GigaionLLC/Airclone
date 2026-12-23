@@ -99,6 +99,7 @@ class _LinuxShellState extends ConsumerState<LinuxShell> {
       except: {
         if (onPlace) ...[
           AppCommands.delete,
+          AppCommands.deleteForGood,
           AppCommands.cut,
           AppCommands.rename,
           AppCommands.selectAll,
