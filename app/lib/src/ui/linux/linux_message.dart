@@ -287,6 +287,10 @@ ThemeData linuxTheme(ThemeData base, DeviceForm form) {
       ),
       elevation: 0,
       shape: const StadiumBorder(),
+      width: switch (form) {
+        DeviceForm.phone || DeviceForm.tv => null,
+        _ => LinuxSizes.messageWidth,
+      },
       // On a television nothing is only said in passing, and the edges are lost.
       insetPadding: EdgeInsets.all(
         form == DeviceForm.tv ? LinuxSizes.tvInset : LinuxSizes.messageInset,

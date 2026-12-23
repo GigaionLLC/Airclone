@@ -714,12 +714,11 @@ class BrowserController extends Notifier<BrowserState> {
       for (final h in all)
         if (!s.hidden.leavesOutHit(s.remote, s.openFolder, h)) h,
     ], search.order);
-    final selected = search.selectedPath;
     return search.copyWith(
       hits: hits,
       leftOut: all.length - hits.length,
       clearSelected:
-          selected != null && !hits.any((h) => h.absPath == selected),
+          search.selectedPath != null && !hits.any(search.isSelected),
     );
   }
 
@@ -1129,7 +1128,19 @@ class BrowserController extends Notifier<BrowserState> {
         search: const PaneSearch(),
       ),
     );
+    if (state.viewMode.byPath) _listOpened(_s);
     await _load();
+  }
+
+  /// List the folders of [ses] that are open in place and whose listing a
+  /// refresh somewhere else has dropped. Nothing else would: they are open.
+  void _listOpened(_Session ses) {
+    final tree = ses.state.tree;
+    for (final p in visibleExpandedFolders(ses.state.path, tree)) {
+      if (tree.children[p] == null && !tree.loading.contains(p)) {
+        unawaited(_loadTreeFolder(p, ses));
+      }
+    }
   }
 
   /// Re-list the pane. In the tree view that is the root plus every expanded
@@ -1166,10 +1177,7 @@ class BrowserController extends Notifier<BrowserState> {
   }
 
   Future<void> _relist(_Session ses) async {
-    // Whatever made the pane re-list (an operation, a pull, F5) may have
-    // changed the tree a scan describes. Showing results: scan again.
-    ses.dropSearchCache();
-    if (ses.state.search.inSubfolders) unawaited(_startScan(ses));
+    _searchAgain(ses);
     if (_inColumns(ses)) {
       final view = _columnsOf(ses);
       ses.askedAt = ref.read(_changesProvider);
@@ -1208,6 +1216,13 @@ class BrowserController extends Notifier<BrowserState> {
       }
     }
     await _load(ses);
+  }
+
+  /// Whatever made the pane re-list (an operation, a pull, F5) may have changed
+  /// the tree a scan describes. Showing results: scan again.
+  void _searchAgain(_Session ses) {
+    ses.dropSearchCache();
+    if (ses.state.search.inSubfolders) unawaited(_startScan(ses));
   }
 
   /// The ends of jobs that the last [_jobsFinished] saw.
@@ -1249,7 +1264,10 @@ class BrowserController extends Notifier<BrowserState> {
     final ses = tab is _Session ? tab : _s;
     if (!ses.state.viewMode.byPath) return refresh(tab: ses);
     if (!_isOpen(ses)) return;
+    _searchAgain(ses);
     if (_inColumns(ses)) return _reloadColumns(ses, folders);
+    // Other tabs may show one of them.
+    ref.read(_changesProvider.notifier).state++;
     for (final f in folders.toSet()) {
       await reloadTreeFolder(f, tab: ses);
     }
@@ -1377,14 +1395,18 @@ class BrowserController extends Notifier<BrowserState> {
     _set(state.copyWith(search: _matches(_s, state.copyWith(search: search))));
   }
 
-  /// Highlight one result (full path), or none.
-  void selectSearchHit(String? fullPath) => _set(
+  /// Highlight one result (full path), or none. Say with [isDir] which one is
+  /// meant, or use [selectHit]: a file and a folder can have one path.
+  void selectSearchHit(String? fullPath, {bool? isDir}) => _set(
     state.copyWith(
       search: fullPath == null
           ? state.search.copyWith(clearSelected: true)
-          : state.search.copyWith(selectedPath: fullPath),
+          : state.search.copyWith(selectedPath: fullPath, selectedIsDir: isDir),
     ),
   );
+
+  void selectHit(SearchHit? hit) =>
+      selectSearchHit(hit?.absPath, isDir: hit?.entry.isDir);
 
   /// The finished scan's entries in [folder] - a result's folder-mates.
   List<RcloneFile> searchSiblingsOf(String folder) {

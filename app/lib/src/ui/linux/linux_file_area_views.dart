@@ -162,96 +162,90 @@ extension _Drawing on _LinuxFileAreaState {
         : LinuxFolderMessage(pane: _pane);
     final box = _box;
     final c = LinuxStyle.of(context).color;
-    return KitDragWatch(
-      onOver: (files, at, _) => _dragOver(files, at),
-      onLeft: _dragLeft,
-      child: Stack(
-        key: _areaKey,
-        fit: StackFit.expand,
-        children: [
-          KitPressGate(
-            open: () => _seen,
-            child: KitFilesDraggable(
-              canStart: () => _press?.drags ?? false,
-              start: _startDrag,
-              picture: LinuxDragPicture.new,
-              child: Listener(
-                behavior: HitTestBehavior.opaque,
-                onPointerDown: _down,
-                onPointerMove: _move,
-                onPointerUp: _up,
-                onPointerCancel: _cancel,
-                child: MouseRegion(
-                  onHover: (e) {
-                    _pointer.value = e.localPosition;
-                    _updateHover();
-                  },
-                  onExit: (_) {
-                    _pointer.value = null;
-                    _updateHover();
-                  },
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    excludeFromSemantics: true,
-                    supportedDevices: touchDevices,
-                    onLongPressStart: _heldDown,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [body, ?message],
-                    ),
+    return Stack(
+      key: _areaKey,
+      fit: StackFit.expand,
+      children: [
+        KitPressGate(
+          open: () => _seen,
+          child: KitFilesDraggable(
+            canStart: () => _press?.drags ?? false,
+            start: _startDrag,
+            picture: LinuxDragPicture.new,
+            child: Listener(
+              behavior: HitTestBehavior.opaque,
+              onPointerDown: _down,
+              onPointerMove: _move,
+              onPointerUp: _up,
+              onPointerCancel: _cancel,
+              child: MouseRegion(
+                onHover: (e) {
+                  _pointer.value = e.localPosition;
+                  _updateHover();
+                },
+                onExit: (_) {
+                  _pointer.value = null;
+                  _updateHover();
+                },
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  excludeFromSemantics: true,
+                  supportedDevices: touchDevices,
+                  onLongPressStart: _heldDown,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [body, ?message],
                   ),
                 ),
               ),
             ),
           ),
-          // Over the files, so it hears the wheel first.
-          Listener(
-            behavior: HitTestBehavior.translucent,
-            onPointerSignal: _wheelTurned,
+        ),
+        // Over the files, so it hears the wheel first.
+        Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerSignal: _wheelTurned,
+        ),
+        if (box != null)
+          Positioned.fromRect(
+            rect: box.shift(Offset(0, -_offset)),
+            child: KitSelectionBox(
+              key: const ValueKey('linux selection box'),
+              color: c.boxLine,
+              fill: .2,
+            ),
           ),
-          if (box != null)
-            Positioned.fromRect(
-              rect: box.shift(Offset(0, -_offset)),
-              child: KitSelectionBox(
-                key: const ValueKey('linux selection box'),
-                color: c.boxLine,
-                fill: .2,
-              ),
-            ),
-          // For fingers the strip says it, and this would lie on a file.
-          if (_input != LinuxInput.touch || _results)
-            IgnorePointer(
-              child: LinuxPillCorner(pane: _pane, pointer: _pointer),
-            ),
-          if (_drop case final drop?) ...[
-            if (drop.item == null)
-              IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    border: Border.all(
-                      color: c.dropFrame,
-                      width: LinuxSizes.dropFrame,
-                    ),
-                  ),
+        // For fingers the strip says it, and this would lie on a file.
+        if (_input != LinuxInput.touch || _results)
+          IgnorePointer(
+            child: LinuxPillCorner(pane: _pane, pointer: _pointer),
+          ),
+        if (_drop case final drop? when drop.item == null)
+          IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border.all(
+                  color: c.dropFrame,
+                  width: LinuxSizes.dropFrame,
                 ),
               ),
-            if (_dropAt case final at?)
-              CustomSingleChildLayout(
-                delegate: KitNearPointer(at),
-                child: IgnorePointer(
-                  child: LinuxDropLabel(
-                    drop,
-                    opensIn: _holding != null && !s.remote!.isLocal
-                        ? _holdTime
-                        : null,
-                  ),
-                ),
-              ),
-          ],
-        ],
-      ),
+            ),
+          ),
+      ],
     );
   }
+
+  /// Says what letting go at [at] would do.
+  Widget _dropLabel(BrowserState s, KitDropTarget drop, Offset at) =>
+      IgnorePointer(
+        child: CustomSingleChildLayout(
+          delegate: KitNearPointer(at),
+          child: LinuxDropLabel(
+            drop,
+            opensIn: _holding != null && !s.remote!.isLocal ? _holdTime : null,
+          ),
+        ),
+      );
 
   Widget _items(_Drawn now, LinuxOptions options) {
     final s = now.state;
@@ -260,7 +254,8 @@ extension _Drawing on _LinuxFileAreaState {
     final clip = ref.watch(clipboardControllerProvider);
     final cut = {
       if (clip.isCut && clip.remote == s.remote)
-        for (final f in clip.files) joinPath(clip.parentPath, f.name),
+        for (final g in clip.folders)
+          for (final f in g.files) joinPath(g.parentPath, f.name),
     };
     final only = s.search.inSubfolders || s.selectionCount == 1;
     final names = ref.watch(layoutOptionsProvider);

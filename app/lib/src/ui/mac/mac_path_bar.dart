@@ -55,11 +55,7 @@ MacTrail macTrail(BrowserState s) {
   }
   final search = s.search;
   if (search.inSubfolders) {
-    final hit = search.selectedPath == null
-        ? null
-        : search.hits
-              .where((h) => h.absPath == search.selectedPath)
-              .firstOrNull;
+    final hit = search.selectedHit;
     return hit == null ? at(s.openFolder) : at(hit.parentPath, hit.entry);
   }
   if (s.selectionCount != 1) return at(s.openFolder);

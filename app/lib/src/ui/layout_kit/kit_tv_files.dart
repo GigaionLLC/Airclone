@@ -374,7 +374,7 @@ class _KitTvFilesState extends ConsumerState<KitTvFiles> {
   void _details(_Row? r) {
     if (r != null) {
       if (r.hit case final hit?) {
-        _ctrl.selectSearchHit(hit.absPath);
+        _ctrl.selectHit(hit);
       } else if (!_state.isSelected(r.file.name)) {
         _before ??= _state.selected;
         _ctrl.selectOnly(r.file.name);

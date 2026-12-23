@@ -157,7 +157,12 @@ class _LinuxPreviewState extends ConsumerState<LinuxPreview> {
         ? joinPath(s.path, s.selected.single)
         : null;
     if (path == null || path == _shown.path) return null;
-    return rows.where((r) => r.path == path).firstOrNull;
+    // A file and a folder can share a path, and then it is not said which.
+    final there = [
+      for (final r in rows)
+        if (r.path == path) r,
+    ];
+    return there.length == 1 ? there.single : null;
   }
 
   void _changed(BrowserState s) {
@@ -180,18 +185,23 @@ class _LinuxPreviewState extends ConsumerState<LinuxPreview> {
     final still = rows.indexWhere(_shown.isAt);
     if (still >= 0) return setState(() => _show(rows, still));
     if (rows.isEmpty) return _close();
-    // One gone and one new: it has another name. Otherwise it is gone, and the
-    // one after it is shown, or the last one.
-    final known = {for (final r in before) r.path};
+    // One gone and a new one that is the same but for its name: it has another
+    // name. Otherwise it is gone, and the one after it is shown, or the last one.
+    final known = {for (final r in before) (r.path, r.file.isDir)};
     final fresh = rows.length != before.length
         ? const <_Row>[]
         : [
             for (final r in rows)
-              if (!known.contains(r.path)) r,
+              if (!known.contains((r.path, r.file.isDir))) r,
           ];
-    if (fresh.length != 1 && !_tidied) return _close();
+    final renamed =
+        fresh.length == 1 &&
+        fresh.single.folder == folder &&
+        fresh.single.file.isDir == _shown.file.isDir &&
+        fresh.single.file.size == _shown.file.size;
+    if (!renamed && !_tidied) return _close();
     _tidied = false;
-    final next = fresh.length == 1
+    final next = renamed
         ? rows.indexOf(fresh.single)
         : min(_at, rows.length - 1);
     setState(() => _show(rows, next));
@@ -231,7 +241,10 @@ class _LinuxPreviewState extends ConsumerState<LinuxPreview> {
   EntryLoc _entry(BrowserState s) {
     if (s.search.inSubfolders) {
       final hit = s.search.hits
-          .where((h) => h.absPath == _shown.path)
+          .where(
+            (h) =>
+                h.absPath == _shown.path && h.entry.isDir == _shown.file.isDir,
+          )
           .firstOrNull;
       if (hit != null) return searchHitLoc(ref, _pane, hit);
     }

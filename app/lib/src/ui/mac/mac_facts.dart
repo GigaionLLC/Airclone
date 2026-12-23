@@ -90,7 +90,9 @@ List<RcloneFile> macBeside(BrowserState s, EntryLoc loc) {
 void macSelect(WidgetRef ref, int pane, EntryLoc loc) {
   final ctrl = ref.read(paneProvider(pane).notifier);
   final s = ref.read(paneProvider(pane));
-  if (s.search.inSubfolders) return ctrl.selectSearchHit(loc.path);
+  if (s.search.inSubfolders) {
+    return ctrl.selectSearchHit(loc.path, isDir: loc.file.isDir);
+  }
   if (s.viewMode == ViewMode.columns) {
     if (loc.file.isDir) return unawaited(ctrl.openColumn(loc.path));
     ctrl.closeColumnsAfter(loc.parentPath);

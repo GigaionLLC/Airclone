@@ -1660,7 +1660,7 @@ KeyEventResult runCommandKey(
         return KeyEventResult.handled;
       }
       if (!c.applies(s)) continue;
-      if (c == AppCommands.paste) _sayWhyNotPasted(s);
+      if (c == AppCommands.paste) sayWhyNotPasted(s, c);
       c.call(s);
       return KeyEventResult.handled;
     }
@@ -1691,8 +1691,8 @@ bool _isForControl(LogicalKeyboardKey key) {
 
 /// A menu shows why it cannot paste. The keys have to say it, unless there is
 /// nothing to paste at all.
-void _sayWhyNotPasted(CommandScope s) {
-  final why = AppCommands.paste.blocked(s);
+void sayWhyNotPasted(CommandScope s, AppCommand paste) {
+  final why = paste.blocked(s);
   if (why == null || s.ref.read(clipboardControllerProvider).isEmpty) return;
   ScaffoldMessenger.maybeOf(s.context)
     ?..hideCurrentSnackBar()

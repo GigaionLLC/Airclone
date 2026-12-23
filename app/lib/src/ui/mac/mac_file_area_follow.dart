@@ -279,7 +279,7 @@ extension _Following on _MacFileAreaState {
   bool _isSelected(BrowserState s, TreeRow row) =>
       row.isEntry &&
       (s.search.inSubfolders
-          ? s.search.selectedPath == row.path
+          ? s.search.isSelectedAs(row.path, row.file.isDir)
           : s.viewMode.byPath
           ? s.isTreeSelected(row.path)
           : s.isSelected(row.file.name));
@@ -324,7 +324,11 @@ extension _Following on _MacFileAreaState {
     try {
       final s = _state;
       if (_view == MacView.results) {
-        _ctrl.selectSearchHit(paths.firstOrNull);
+        final i = paths.isEmpty ? null : _at[next.selected.firstOrNull];
+        _ctrl.selectSearchHit(
+          paths.firstOrNull,
+          isDir: i == null ? null : _rows[i].file.isDir,
+        );
       } else if (s.viewMode.byPath) {
         if (!setEquals(paths, s.tree.selected)) {
           _ctrl.setTreeSelection(

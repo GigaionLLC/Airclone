@@ -105,7 +105,9 @@ class _LinuxSidebarRowState extends State<LinuxSidebarRow> {
           ),
           borderRadius: radius,
           splashFactory: NoSplash.splashFactory,
-          hoverColor: widget.open ? Colors.transparent : s.color.sidebarHover,
+          // Never a transparent one: a change to that under the pointer keeps the
+          // opacity of the last color, and so paints the row black.
+          hoverColor: widget.open ? s.color.sidebarOpen : s.color.sidebarHover,
           focusColor: Colors.transparent,
           child: Ink(
             decoration: BoxDecoration(

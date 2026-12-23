@@ -13,6 +13,13 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-23 04:10] - A drop, a key and a paste are about what is shown, in every style
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/paste_action.dart`, `ui/browser_pane.dart`, `ui/tree_view.dart`, `ui/explorer/`, `ui/mac/`, `ui/layout_kit/place_drop.dart`, `ui/commands/`, `state/pane_search.dart`, `state/browser_controller.dart`; tests `paste_own_files`, `explorer_targets`, `classic_and_mac_targets` (new), `transfer_overwrite`, `tree_controller`, `review_pane_state`
+**Database/API Changes:** None. `PaneSearch` has `selectedIsDir`, `selectedHit` and `isSelected`; use `selectHit` to select a result.
+**Summary:** A second review, of the repairs below and of the same faults elsewhere. "Replace" still overwrote a file just moved in when the names differed by case on a disk that ignores it, and a file picked in the folder it was pasted into. In the design from before, with two panes, Delete, Cut and Rename were about the tree in one pane after a click in the other, and Delete, "Copy to" and "Move to" in the menu took one of several selected files. Windows Style: files let go over the column titles went into the last folder the drag had passed, without saying so; now all that takes a drop shows where it goes. Ctrl+V with the keyboard on a folder of the navigation pane pastes there. Windows and macOS Style: Shift+Delete with the keyboard on a place takes nothing. Of a file and a folder with one path among search results the one that was clicked is taken. All files of one drop go to one folder, also when the last is read minutes later. The narrow window of the design from before gives the path the room of the console button.
+
 ## [2026-12-23 02:50] - Files selected in several folders: none lost, none taken along
 
 **Agent:** Claude Code (Claude Opus 5.6)

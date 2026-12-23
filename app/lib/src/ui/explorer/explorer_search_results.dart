@@ -415,7 +415,7 @@ class _ExplorerSearchResultsState extends State<ExplorerSearchResults> {
     double folder,
   ) {
     final path = hit.absPath;
-    final selected = widget.state.search.selectedPath == path;
+    final selected = widget.state.search.isSelected(hit);
     return Listener(
       onPointerDown: (e) => _down(hit, e),
       onPointerUp: (_) {

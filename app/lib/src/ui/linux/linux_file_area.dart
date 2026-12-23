@@ -22,11 +22,13 @@ import '../../state/folder_outcome.dart';
 import '../../state/layout_options.dart';
 import '../../state/linux_options.dart';
 import '../../state/list_navigation.dart';
+import '../../state/reconnect.dart';
 import '../../state/remote_features.dart';
 import '../../state/same_disk.dart';
 import '../../state/window_tabs.dart';
 import '../browser_pane.dart' show BrowserPane;
 import '../browser_transfer_actions.dart';
+import '../change_failure.dart';
 import '../commands/app_commands.dart';
 import '../commands/entry_target.dart';
 import '../commands/file_actions.dart';
@@ -34,6 +36,7 @@ import '../commands/primary_key.dart';
 import '../commands/window_scope.dart';
 import '../layout_kit/box_select.dart';
 import '../layout_kit/drag.dart';
+import '../layout_kit/drag_keys.dart';
 import '../layout_kit/places.dart';
 import '../layout_kit/press_gate.dart';
 import '../layout_kit/text_size.dart';
@@ -108,6 +111,9 @@ class LinuxFileArea extends ConsumerStatefulWidget {
   /// How long a folder may take to list before that shows.
   static const quiet = Duration(milliseconds: 300);
 
+  /// Between letting go of a key and of the mouse, meant as one.
+  static const handSpread = Duration(milliseconds: 200);
+
   @override
   ConsumerState<LinuxFileArea> createState() => _LinuxFileAreaState();
 }
@@ -125,6 +131,45 @@ class _Search {
   /// The result that was selected without anybody asking for it.
   String? first;
 }
+
+/// The last press in the window, and what the panes had open then. The second of
+/// two quick clicks on something that opens at the first, such as a card of All
+/// locations, comes down on a file that nobody pointed at.
+class LinuxLastPress {
+  Duration _time = Duration.zero;
+  Offset _at = Offset.zero;
+  List<_Place> _places = const [];
+
+  /// Called once the files have heard of [e].
+  void note(WidgetRef ref, PointerDownEvent e) {
+    _time = e.timeStamp;
+    _at = e.position;
+    _places = [
+      for (final pane in [0, 1]) _placeIn(ref, pane),
+    ];
+  }
+
+  static _Place _placeIn(WidgetRef ref, int pane) {
+    final s = ref.read(paneProvider(pane));
+    return (
+      ref.read(paneProvider(pane).notifier).currentTab,
+      s.remote?.fs,
+      s.path,
+    );
+  }
+
+  /// Whether [e] belongs to a double click that began on what [pane] showed
+  /// before.
+  bool _ledHere(WidgetRef ref, int pane, PointerDownEvent e) =>
+      _places.isNotEmpty &&
+      _places[pane] != _placeIn(ref, pane) &&
+      e.timeStamp - _time <= _doubleClick &&
+      (e.position - _at).distance <= 6;
+}
+
+const _doubleClick = Duration(milliseconds: 500);
+
+final linuxLastPressProvider = Provider((_) => LinuxLastPress());
 
 /// By tab. A tab with All locations takes the files off the screen, and a search
 /// in the tab behind it goes on.
@@ -182,6 +227,7 @@ typedef _Drawn = ({
 class _LinuxFileAreaState extends ConsumerState<LinuxFileArea> {
   final _node = FocusNode(debugLabel: 'linux files');
   final _areaKey = GlobalKey();
+  final _paneKey = GlobalKey();
   final _scroll = _Scroll();
   final _navigator = ListNavigator();
   late final Map<int, Object> _shown = ref.read(_shownProvider);
@@ -255,6 +301,10 @@ class _LinuxFileAreaState extends ConsumerState<LinuxFileArea> {
 
   /// The last one before the pointer left, which is what a drop goes by.
   KitDropTarget? _lastDrop;
+
+  /// What the label said until a key was let go of a moment ago.
+  KitDropTarget? _saidWithKey;
+  Timer? _beforeKey;
   bool _dragSeen = false;
   Offset? _dropAt;
   PaneDragData? _dragged;
@@ -284,6 +334,10 @@ class _LinuxFileAreaState extends ConsumerState<LinuxFileArea> {
 
   /// Files were deleted, so the next one is to be selected.
   bool _deleted = false;
+
+  /// What took the place of the item with the keyboard, which went away before
+  /// anybody said that it was deleted.
+  String? _wasNext;
 
   int get _pane => widget.pane;
 
@@ -343,6 +397,7 @@ class _LinuxFileAreaState extends ConsumerState<LinuxFileArea> {
     GestureBinding.instance.pointerRouter.removeGlobalRoute(_onAnyPointer);
     _quietTimer?.cancel();
     _hold?.cancel();
+    _beforeKey?.cancel();
     _edge.stop();
     _node.dispose();
     _scroll.dispose();
@@ -384,6 +439,11 @@ class _LinuxFileAreaState extends ConsumerState<LinuxFileArea> {
     }
     _rows = LinuxRows.of(s, _rows);
     if (_renaming != null) _afterFrame(_followRename);
+    // Files of another app all go where the label says when they are let go of,
+    // though the last can come in minutes after the first, with another folder
+    // open or this view gone. Every drag draws this anew.
+    final drop = _lastDrop;
+    final w = _window;
     return Listener(
       behavior: HitTestBehavior.translucent,
       onPointerDown: (_) => _activate(),
@@ -392,25 +452,42 @@ class _LinuxFileAreaState extends ConsumerState<LinuxFileArea> {
         child: NativePaneDropRegion(
           onDrop: _dropped,
           onOsFiles: (paths) {
-            if (_uploadInto() case (final remote, final path)?) {
-              final w = _window;
-              uploadLocal(w.context, w.ref, paths, remote, path);
-            }
+            _heldFrom = null;
+            if (drop == null) return;
+            uploadLocal(w.context, w.ref, paths, drop.remote, drop.path);
           },
           onOsFileData: (file) async {
-            if (_uploadInto() case (final remote, final path)?) {
-              final w = _window;
-              await uploadDroppedBytes(w.context, w.ref, file, remote, path);
-            }
+            _heldFrom = null;
+            if (drop == null) return;
+            await uploadDroppedBytes(
+              w.context,
+              w.ref,
+              file,
+              drop.remote,
+              drop.path,
+            );
           },
           // The files show the target themselves.
           highlightColor: Colors.transparent,
-          child: Focus(
-            focusNode: _node,
-            onKeyEvent: _key,
-            // The item the keyboard is on says that it is.
-            includeSemantics: false,
-            child: _isMedia(s) ? _media(s) : _files(s),
+          // All that takes a drop is watched, so there is none without a label.
+          child: KitDragWatch(
+            onOver: (files, at, _) => _dragOver(files, at),
+            onLeft: _dragLeft,
+            child: Stack(
+              key: _paneKey,
+              fit: StackFit.passthrough,
+              children: [
+                Focus(
+                  focusNode: _node,
+                  onKeyEvent: _key,
+                  // The item the keyboard is on says that it is.
+                  includeSemantics: false,
+                  child: _isMedia(s) ? _media(s) : _files(s),
+                ),
+                if ((_drop, _dropAt) case (final drop?, final at?))
+                  Positioned.fill(child: _dropLabel(s, drop, at)),
+              ],
+            ),
           ),
         ),
       ),

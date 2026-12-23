@@ -9,12 +9,14 @@ import '../../state/browser_controller.dart';
 import '../../state/engine_controller.dart';
 import '../../state/remotes_provider.dart';
 import '../add_remote_dialog.dart';
+import '../commands/app_commands.dart';
 import '../commands/primary_key.dart';
 import '../layout_kit/places.dart';
 import '../layout_kit/text_size.dart';
 import '../overflow_name.dart';
 import '../theme/tokens.dart';
 import 'explorer_form.dart';
+import 'explorer_menu_commands.dart';
 import 'explorer_nav_pane_row.dart';
 import 'explorer_nav_pane_tree.dart';
 import 'explorer_style.dart';
@@ -309,7 +311,7 @@ class _NavListState extends ConsumerState<_NavList> {
         key == LogicalKeyboardKey.enter ||
         key == LogicalKeyboardKey.numpadEnter;
     if (primaryOrCtrlPressed()) {
-      if (!enter) return KeyEventResult.ignored;
+      if (!enter) return _pasteKey(e, at, item);
       _openInTab(item);
       return KeyEventResult.handled;
     }
@@ -351,6 +353,34 @@ class _NavListState extends ConsumerState<_NavList> {
       _menu(item, _menuPoint(at));
     } else {
       return KeyEventResult.ignored;
+    }
+    return KeyEventResult.handled;
+  }
+
+  /// Pastes into the row the keys went to, which need not be the folder that is
+  /// open. On that one it is the paste of the files.
+  KeyEventResult _pasteKey(KeyEvent e, int at, ExplorerNavItem item) {
+    final keys = CommandScope(context, ref).spec.keys;
+    final pastes =
+        at != _current &&
+        e is KeyDownEvent &&
+        keys
+            .of(AppCommands.paste.id)
+            .any(
+              (k) => k.accepts(
+                e,
+                HardwareKeyboard.instance,
+                ctrlToo: keys.ctrlToo,
+              ),
+            );
+    if (!pastes) return KeyEventResult.ignored;
+    if (item.kind != ExplorerNavKind.place) return KeyEventResult.handled;
+    final place = item.place;
+    if (place == null) return KeyEventResult.handled;
+    final to = CommandScope(context, ref, place: explorerCommandPlace(place));
+    if (AppCommands.pasteInto.applies(to)) {
+      sayWhyNotPasted(to, AppCommands.pasteInto);
+      AppCommands.pasteInto.call(to);
     }
     return KeyEventResult.handled;
   }

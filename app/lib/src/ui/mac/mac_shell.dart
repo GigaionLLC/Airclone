@@ -168,6 +168,7 @@ class _MacShellState extends ConsumerState<MacShell> with KitFitWatch {
       except: {
         if (onPlace) ...[
           AppCommands.delete,
+          AppCommands.deleteForGood,
           AppCommands.cut,
           AppCommands.rename,
           AppCommands.duplicate,

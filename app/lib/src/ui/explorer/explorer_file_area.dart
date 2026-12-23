@@ -163,6 +163,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
   final _node = FocusNode(debugLabel: 'explorer files');
   final _areaKey = GlobalKey();
   final _body = GlobalKey();
+  final _paneKey = GlobalKey();
   final _scroll = _Scroll();
 
   /// Details scrolls sideways when its columns do not fit: the rows and the
@@ -244,6 +245,9 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
 
   /// The last one before the pointer left, which is what a drop goes by.
   KitDropTarget? _lastDrop;
+
+  /// What was open then. An earlier drag says nothing about another folder.
+  _Place? _lastDropIn;
   Offset? _dropAt;
 
   String? _renaming;
@@ -481,7 +485,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
         final searching = s.filter.trim().isNotEmpty;
         // Of the files of one drop the last can come in minutes after the first,
         // with another folder open or this view gone. Every drag draws this anew.
-        (WindowScope, Remote, String)? upload;
+        final (w, remote, path) = _uploadTo(s);
         return Listener(
           behavior: HitTestBehavior.translucent,
           onPointerDown: (_) => _activate(),
@@ -489,14 +493,10 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
             color: style.content,
             child: NativePaneDropRegion(
               onDrop: _dropped,
-              onOsFiles: (paths) {
-                final (w, remote, path) = upload ??= _uploadTo(s);
-                uploadLocal(w.context, w.ref, paths, remote, path);
-              },
-              onOsFileData: (file) {
-                final (w, remote, path) = upload ??= _uploadTo(s);
-                return uploadDroppedBytes(w.context, w.ref, file, remote, path);
-              },
+              onOsFiles: (paths) =>
+                  uploadLocal(w.context, w.ref, paths, remote, path),
+              onOsFileData: (file) =>
+                  uploadDroppedBytes(w.context, w.ref, file, remote, path),
               // The flat views show the target themselves, in detail.
               highlightColor: flat || tree ? Colors.transparent : c.primary,
               child: Focus(
@@ -504,49 +504,58 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
                 onKeyEvent: _key,
                 // The item the keyboard is on says that it is; see below.
                 includeSemantics: false,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // Elsewhere the search box says how far it reaches, and the
-                    // status bar what was found.
-                    if (compact &&
-                        (inResults || s.search.open || s.filter.isNotEmpty))
-                      ExplorerCompactSearchStrip(pane: _pane, state: s),
-                    if (view == ExplorerView.details && !inResults && !compact)
-                      _header(s),
-                    if (tree) _header(s, treeRows),
-                    if (!inResults &&
-                        s.hiddenUndecryptable > 0 &&
-                        s.visibleEntries.isNotEmpty)
-                      hiddenNamesBanner(c, s.hiddenUndecryptable),
-                    if (!inResults && s.isStale)
-                      staleListingBar(context, ref, _pane, s),
-                    Expanded(
-                      key: const ValueKey('files'),
-                      child: Semantics(
-                        container: true,
-                        explicitChildNodes: true,
-                        label:
-                            '${inResults ? 'Search results' : 'Files'} in '
-                            '${s.path.isEmpty ? s.remote!.name : s.path.split('/').last}',
-                        focusable: true,
-                        focused: _node.hasPrimaryFocus && !_onItem(s),
-                        child: _pulling(
-                          KeyedSubtree(
-                            key: _body,
-                            child: KitPressGate(open: () => _seen, child: body),
+                child: _dropArea(
+                  s,
+                  says: flat || tree,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Elsewhere the search box says how far it reaches, and the
+                      // status bar what was found.
+                      if (compact &&
+                          (inResults || s.search.open || s.filter.isNotEmpty))
+                        ExplorerCompactSearchStrip(pane: _pane, state: s),
+                      if (view == ExplorerView.details &&
+                          !inResults &&
+                          !compact)
+                        _header(s),
+                      if (tree) _header(s, treeRows),
+                      if (!inResults &&
+                          s.hiddenUndecryptable > 0 &&
+                          s.visibleEntries.isNotEmpty)
+                        hiddenNamesBanner(c, s.hiddenUndecryptable),
+                      if (!inResults && s.isStale)
+                        staleListingBar(context, ref, _pane, s),
+                      Expanded(
+                        key: const ValueKey('files'),
+                        child: Semantics(
+                          container: true,
+                          explicitChildNodes: true,
+                          label:
+                              '${inResults ? 'Search results' : 'Files'} in '
+                              '${s.path.isEmpty ? s.remote!.name : s.path.split('/').last}',
+                          focusable: true,
+                          focused: _node.hasPrimaryFocus && !_onItem(s),
+                          child: _pulling(
+                            KeyedSubtree(
+                              key: _body,
+                              child: KitPressGate(
+                                open: () => _seen,
+                                child: body,
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    ?googleSignInBar(context, ref, s.remote),
-                    if (!inResults && searching)
-                      SearchSubfoldersRow(
-                        query: s.filter,
-                        onTap: () =>
-                            _ctrl.setSearchScope(SearchScope.subfolders),
-                      ),
-                  ],
+                      ?googleSignInBar(context, ref, s.remote),
+                      if (!inResults && searching)
+                        SearchSubfoldersRow(
+                          query: s.filter,
+                          onTap: () =>
+                              _ctrl.setSearchScope(SearchScope.subfolders),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
