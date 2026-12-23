@@ -177,19 +177,31 @@ class KitPlaceDropAreaState extends ConsumerState<KitPlaceDropArea> {
     _last = null;
     final place = last == null ? widget.place : last.place;
     if (place == null || (last != null && last.target == null)) return;
-    // What the label said is what happens.
+    // What the label said is what happens, also when this stands for another
+    // folder by now.
     final move = last?.target?.moves;
-    if (widget.onDrop case final drop?) return drop(files, place, move: move);
+    final to = _labelled(place, last?.target);
+    if (widget.onDrop case final drop?) return drop(files, to, move: move);
     final w = windowOf(context, ref);
     dropOnPlace(
       w.context,
       w.ref,
       files,
-      place,
+      to,
       move: move,
       changesComing: widget.changesComing,
     );
   }
+
+  static KitPlace _labelled(KitPlace now, KitDropTarget? said) =>
+      said == null || said.remote == now.remote && said.path == now.path
+      ? now
+      : KitPlace(
+          kind: KitPlaceKind.folder,
+          remote: said.remote,
+          path: said.path,
+          label: '',
+        );
 
   /// Files from another app, which are always copied.
   Future<void> _upload(
