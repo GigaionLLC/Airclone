@@ -13,6 +13,13 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-23 05:55] - The pictures of the README taken again
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `docs/screenshots/{style-linux,style-macos,transfers}-{light,dark}.png`
+**Database/API Changes:** None.
+**Summary:** Taken with `tool/headless/readme.sh` from the version with everything of the first test build. Windows Style and the two folders beside each other came out the same as before.
+
 ## [2026-12-23 05:30] - The three styles used for real on an Android phone, a tablet and a television
 
 **Agent:** Claude Code (Claude Opus 5.6)
