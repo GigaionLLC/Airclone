@@ -124,7 +124,6 @@ class _KitTransfersLeaveState extends ConsumerState<KitTransfersLeave> {
     );
     _wait(byItself && well && !_over && !_used);
     return MouseRegion(
-      opaque: false,
       onEnter: (_) => setState(() => _over = true),
       onExit: (_) => setState(() => _over = false),
       child: Listener(

@@ -66,14 +66,14 @@ void main() {
     }
     expect(seen, [
       {...MacToolbarPart.values},
-      {MacToolbarPart.share, MacToolbarPart.views},
-      {MacToolbarPart.views},
+      {MacToolbarPart.views, MacToolbarPart.transfers},
+      {MacToolbarPart.transfers},
       <MacToolbarPart>{},
     ]);
     // A search that is used gets room before the buttons do.
     final used = macToolbarFit(520, title: 80, round: 36, searching: true);
     expect(used.search, greaterThanOrEqualTo(180));
-    expect(used.parts, isNot(contains(MacToolbarPart.transfers)));
+    expect(used.parts, isNot(contains(MacToolbarPart.share)));
   });
 
   testWidgets('Back, the title and the search stay at every width', (t) async {
@@ -211,7 +211,7 @@ void main() {
     await shell.resize(const Size(600, 600));
     expect(inBar(button('Share')), findsNothing);
     expect(inBar(button('Columns')), findsNothing);
-    expect(inBar(button('Transfers')), findsNothing);
+    expect(inBar(button('Transfers')), findsOneWidget);
     expect(inBar(button('More')), findsOneWidget);
     await shell.press(LogicalKeyboardKey.keyF, ctrl: true);
     expect(t.takeException(), isNull);

@@ -35,6 +35,22 @@ class ExplorerTransfersButton extends ConsumerStatefulWidget {
 
   static const label = 'Transfers';
 
+  /// The room to keep free beside it, for how many there are and how far.
+  static double noteWidth(BuildContext context, TextStyle text) =>
+      widthOf(context, '00 \u00b7 00%', text) + Space.x2;
+
+  static double widthOf(BuildContext context, String text, TextStyle style) {
+    final p = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final width = p.width.ceilToDouble() + 1;
+    p.dispose();
+    return width;
+  }
+
   /// Of the button without a note. It gets wider for one where there is room.
   final double width;
   final double height;
@@ -97,10 +113,20 @@ class _ExplorerTransfersButtonState
     );
     return LayoutBuilder(
       builder: (context, box) {
-        final note = widget.named && sum.note.isNotEmpty
-            ? _widthOf(context, sum.note, style) + Space.x2
-            : 0.0;
-        final noted = note > 0 && widget.width + note <= box.maxWidth;
+        // The first of them that fits.
+        var note = '';
+        var noteWidth = 0.0;
+        if (widget.named) {
+          for (final text in {sum.note, sum.short}) {
+            if (sum.note.isEmpty) break;
+            final width =
+                ExplorerTransfersButton.widthOf(context, text, style) +
+                Space.x2;
+            if (widget.width + width > box.maxWidth) continue;
+            (note, noteWidth) = (text, width);
+            break;
+          }
+        }
         return TapRegion(
           groupId: this,
           child: OverlayPortal.overlayChildLayoutBuilder(
@@ -113,7 +139,7 @@ class _ExplorerTransfersButtonState
                 Semantics(
                   expanded: open,
                   child: ExplorerCommandButton(
-                    width: widget.width + (noted ? note : 0),
+                    width: widget.width + noteWidth,
                     height: widget.height,
                     text: widget.text,
                     focusNode: _button,
@@ -128,9 +154,9 @@ class _ExplorerTransfersButtonState
                         : '${ExplorerTransfersButton.label}: ${sum.text}',
                     detail: open ? 'Hide transfers' : 'Show transfers',
                     label: widget.named ? ExplorerTransfersButton.label : null,
-                    note: !noted
+                    note: note.isEmpty
                         ? null
-                        : Text(sum.note, maxLines: 1, style: style),
+                        : Text(note, maxLines: 1, style: style),
                     on: open,
                     press: _toggle,
                   ),
@@ -141,18 +167,6 @@ class _ExplorerTransfersButtonState
         );
       },
     );
-  }
-
-  static double _widthOf(BuildContext context, String text, TextStyle style) {
-    final p = TextPainter(
-      text: TextSpan(text: text, style: style),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-      maxLines: 1,
-    )..layout();
-    final width = p.width.ceilToDouble() + 1;
-    p.dispose();
-    return width;
   }
 
   Widget _panel(BuildContext context, OverlayChildLayoutInfo at) {

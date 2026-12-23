@@ -170,6 +170,9 @@ class ExplorerCommandBar extends ConsumerWidget {
             : widthOf(AppCommands.newMenu, moreLabel)) +
         1 + // for a screen reader
         transfersWidth +
+        (named && !dense
+            ? ExplorerTransfersButton.noteWidth(context, text)
+            : 0) +
         gap +
         widthOf(AppCommands.details, detailsLabel);
     // With a place selected on This PC, Paste goes into it.
