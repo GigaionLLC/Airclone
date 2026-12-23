@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:airclone_rc/airclone_rc.dart';
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
@@ -34,6 +35,9 @@ class ExplorerFileItem extends StatelessWidget {
     this.hovered = false,
     this.dropTarget = false,
     this.faded = false,
+    this.hidden = false,
+    this.box = false,
+    this.onBox,
     this.active = true,
     this.leading,
     this.leadingWidth = 0,
@@ -78,6 +82,14 @@ class ExplorerFileItem extends StatelessWidget {
   /// It was cut and not pasted yet.
   final bool faded;
 
+  /// A hidden item: its icon is paler.
+  final bool hidden;
+
+  /// There is room for a box to tick, which shows under the mouse and while the
+  /// item is selected. A press on it goes to [onBox] first.
+  final bool box;
+  final void Function(PointerDownEvent e)? onBox;
+
   /// Whether the pane is the one Delete and Cut act on. The other one's
   /// selection is plain grey.
   final bool active;
@@ -112,32 +124,44 @@ class ExplorerFileItem extends StatelessWidget {
   static double artSize(ExplorerView view) => switch (view) {
     ExplorerView.extraLarge => 256,
     ExplorerView.large => 96,
-    ExplorerView.medium || ExplorerView.tiles || ExplorerView.content => 48,
+    ExplorerView.medium || ExplorerView.tiles => 48,
+    ExplorerView.content => 32,
     _ => 16,
   };
+
+  /// What a box and the space after it take before an icon.
+  static const boxRoom = 24.0;
 
   @override
   Widget build(BuildContext context) {
     final s = ExplorerStyle.of(context);
-    final picture = faded ? Opacity(opacity: .5, child: art) : art;
+    final picture = faded || hidden ? Opacity(opacity: .5, child: art) : art;
     final listed = compact && view == ExplorerView.details;
     final item = switch (view) {
       _ when listed => _box(
         context,
         s,
-        ExplorerCompactRow(
-          file: file,
-          name: name,
-          art: picture,
-          editor: editor,
-          faded: faded,
+        Row(
+          children: [
+            ?_check(),
+            Expanded(
+              child: ExplorerCompactRow(
+                file: file,
+                name: name,
+                art: picture,
+                editor: editor,
+                faded: faded,
+              ),
+            ),
+          ],
         ),
         padding: EdgeInsets.only(right: ticked == null ? 0 : 32),
       ),
       ExplorerView.extraLarge ||
       ExplorerView.large ||
       ExplorerView.medium => _iconAbove(context, s, picture),
-      ExplorerView.tiles || ExplorerView.content => _tile(context, s, picture),
+      ExplorerView.tiles => _tile(context, s, picture),
+      ExplorerView.content => _content(context, s, picture),
       ExplorerView.small ||
       ExplorerView.list => _iconBeside(context, s, picture),
       _ => _row(context, s, picture),
@@ -167,6 +191,17 @@ class ExplorerFileItem extends StatelessWidget {
               padding: const EdgeInsets.all(Space.x1),
               child: ExplorerCompactTick(on: on),
             ),
+          ),
+        ],
+      ),
+      // Over the corner of the picture, where it is in nobody's way.
+      null when box && (above || view == ExplorerView.tiles) => Stack(
+        fit: StackFit.expand,
+        children: [
+          item,
+          Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(height: ExplorerFileItem.boxRoom, child: _check()),
           ),
         ],
       ),
@@ -208,12 +243,16 @@ class ExplorerFileItem extends StatelessWidget {
         style: TextStyle(fontSize: _font, letterSpacing: 0, color: s.c.text),
         // Cells have fixed heights, so names there stay at their designed size.
         // The rows of Details grow with the text.
-        child: columns.isEmpty && !listed
+        child: columns.isEmpty && !listed && view != ExplorerView.content
             ? MediaQuery.withNoTextScaling(child: body)
             : body,
       ),
     );
   }
+
+  Widget? _check() => !box
+      ? null
+      : _ItemBox(on: selected, shown: selected || hovered, onDown: onBox);
 
   Text _name(
     ExplorerStyle s, {
@@ -279,6 +318,7 @@ class ExplorerFileItem extends StatelessWidget {
               child: column == ExplorerColumn.name
                   ? Row(
                       children: [
+                        ?_check(),
                         if (leading != null)
                           SizedBox(width: leadingWidth, child: leading),
                         art,
@@ -354,6 +394,7 @@ class ExplorerFileItem extends StatelessWidget {
     s,
     Row(
       children: [
+        ?_check(),
         art,
         const SizedBox(width: 6),
         Expanded(child: editor ?? _name(s)),
@@ -398,12 +439,218 @@ class ExplorerFileItem extends StatelessWidget {
     padding: EdgeInsets.fromLTRB(8, 4, corner == null ? 8 : 0, 4),
   );
 
+  /// The name over the type, and at the end when it was changed and its size. In
+  /// a narrow pane the size goes beside the type.
+  Widget _content(BuildContext context, ExplorerStyle s, Widget art) {
+    final date = explorerDate(context, file.modTime);
+    final size = file.isDir || file.size < 0 ? '' : humanSize(file.size);
+    final text = MediaQuery.textScalerOf(context).scale(_font) / _font;
+    Text fact(String t) => Text(
+      t,
+      maxLines: 1,
+      softWrap: false,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(color: s.c.textMuted, height: _wideLine / _font),
+    );
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: s.c.border)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 1),
+        child: _box(
+          context,
+          s,
+          LayoutBuilder(
+            builder: (context, room) {
+              final wide = room.maxWidth >= 480 * text;
+              return Row(
+                children: [
+                  ?_check(),
+                  art,
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        editor ?? _name(s, height: _wideLine),
+                        fact(
+                          [
+                            fileTypeLabel(file),
+                            if (!wide && size.isNotEmpty) size,
+                          ].join('  \u00b7  '),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (wide)
+                    SizedBox(
+                      width: 220 * text,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          fact(date.isEmpty ? '' : 'Date modified: $date'),
+                          fact(size.isEmpty ? '' : 'Size: $size'),
+                        ],
+                      ),
+                    ),
+                  ?corner,
+                ],
+              );
+            },
+          ),
+          padding: EdgeInsets.only(left: 8, right: corner == null ? 8 : 0),
+        ),
+      ),
+    );
+  }
+
   Widget _detail(ExplorerStyle s, String text, double line) => Text(
     text,
     maxLines: 1,
     overflow: TextOverflow.ellipsis,
     style: TextStyle(color: s.c.textMuted, height: line / _font),
   );
+}
+
+/// The box to tick an item with. Its room is always there, so nothing jumps
+/// when it comes and goes.
+class _ItemBox extends StatelessWidget {
+  const _ItemBox({required this.on, required this.shown, this.onDown});
+  final bool on;
+  final bool shown;
+  final void Function(PointerDownEvent e)? onDown;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = ExplorerStyle.of(context);
+    // The item itself says that it is selected, and can be told to be.
+    return ExcludeSemantics(
+      child: Listener(
+        key: const ValueKey('explorer item box'),
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: onDown,
+        child: SizedBox(
+          width: ExplorerFileItem.boxRoom,
+          height: double.infinity,
+          child: !shown
+              ? null
+              : Align(
+                  alignment: Alignment.centerLeft,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: s.content,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                    child: Icon(
+                      on
+                          ? FluentIcons.checkbox_checked_16_filled
+                          : FluentIcons.checkbox_unchecked_16_regular,
+                      size: 16,
+                      color: on ? s.c.primary : s.c.textMuted,
+                    ),
+                  ),
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The heading of a group: an arrow that folds it, and what is in it.
+class ExplorerGroupHeading extends StatelessWidget {
+  const ExplorerGroupHeading({
+    super.key,
+    required this.title,
+    required this.folded,
+    required this.onFold,
+    this.selected = false,
+    this.hovered = false,
+    this.focused = false,
+  });
+
+  final String title;
+  final bool folded;
+
+  /// What a screen reader does with it. The mouse is the file area's.
+  final VoidCallback onFold;
+
+  /// Every item of it is selected.
+  final bool selected;
+  final bool hovered;
+
+  /// Draws the keyboard ring.
+  final bool focused;
+
+  /// Its height, with the space above it.
+  static double heightOf(BuildContext context, {bool compact = false}) =>
+      _above + (compact ? 24 : 32) * _grow(context);
+  static const _above = 8.0;
+
+  static double _grow(BuildContext context) =>
+      max(1, MediaQuery.textScalerOf(context).scale(_font) / _font);
+
+  /// How far from the left edge a press folds the group.
+  static const arrow = 28.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = ExplorerStyle.of(context);
+    return Semantics(
+      container: true,
+      header: true,
+      expanded: !folded,
+      label: title,
+      focused: focused,
+      onTapHint: folded ? 'unfold' : 'fold',
+      onTap: onFold,
+      excludeSemantics: true,
+      child: Padding(
+        padding: const EdgeInsets.only(top: _above),
+        child: CustomPaint(
+          foregroundPainter: focused ? _RingPainter(s.c.text, s.content) : null,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: selected
+                  ? s.itemSelected
+                  : hovered
+                  ? s.itemHover
+                  : null,
+              borderRadius: BorderRadius.circular(Radii.sm),
+            ),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: arrow,
+                  child: Icon(
+                    folded
+                        ? FluentIcons.chevron_right_12_regular
+                        : FluentIcons.chevron_down_12_regular,
+                    size: 12,
+                    color: s.c.textMuted,
+                  ),
+                ),
+                Expanded(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 15,
+                      letterSpacing: 0,
+                      color: s.c.text,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Two-tone, so it shows on any background, selected or not.

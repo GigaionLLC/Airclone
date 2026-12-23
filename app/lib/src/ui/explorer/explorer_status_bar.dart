@@ -76,6 +76,9 @@ class ExplorerStatusTexts {
     );
   }
 
+  static String _withHidden(String count, int hidden) =>
+      hidden == 0 ? count : '$count (${groupedNumber(hidden)} hidden)';
+
   static (String?, String?) _items(BrowserState st) {
     final s = st.search;
     if (s.inSubfolders) {
@@ -88,12 +91,18 @@ class ExplorerStatusTexts {
         SearchScanStatus.done when st.filter.trim().isEmpty => (null, null),
         // A search that did not look everywhere must not sound final.
         SearchScanStatus.done when s.truncated || s.hiddenNames > 0 => (
-          '${_n(s.hits.length, 'match', 'matches')} so far',
+          _withHidden(
+            '${_n(s.hits.length, 'match', 'matches')} so far',
+            s.leftOut,
+          ),
           s.truncated
               ? '$in_. There is more that was not searched.'
               : '$in_. ${_n(s.hiddenNames, 'name')} could not be read.',
         ),
-        SearchScanStatus.done => (_n(s.hits.length, 'match', 'matches'), in_),
+        SearchScanStatus.done => (
+          _withHidden(_n(s.hits.length, 'match', 'matches'), s.leftOut),
+          in_,
+        ),
       };
     }
     // An empty list only means "0 items" once the folder has been read.
@@ -101,10 +110,14 @@ class ExplorerStatusTexts {
       if (st.loading) return ('Loading...', null);
       if (st.error != null) return ('Not loaded', null);
     }
-    final all = _n(st.entries.length, 'item');
-    final text = st.filter.trim().isEmpty
-        ? all
-        : '${groupedNumber(st.visibleEntries.length)} of $all';
+    final hidden = st.leftOutIn(st.path);
+    final all = _n(st.entries.length - hidden, 'item');
+    final text = _withHidden(
+      st.filter.trim().isEmpty
+          ? all
+          : '${groupedNumber(st.visibleEntries.length)} of $all',
+      hidden,
+    );
     return (
       text,
       st.isStale

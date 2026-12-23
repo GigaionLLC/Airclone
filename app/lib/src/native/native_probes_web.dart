@@ -24,3 +24,6 @@ String nativeAbiName() => 'web';
 
 /// False: a browser has no filesystem, so nothing here is a macOS placeholder.
 bool macosIsDataless(String absolutePath) => false;
+
+/// Nothing: a browser has no Windows filesystem to ask.
+Map<String, Set<String>> windowsHiddenNames(List<String> folders) => const {};

@@ -12,6 +12,8 @@ import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
 import '../../state/clipboard_controller.dart';
 import '../../state/explorer_view.dart';
+import '../../state/hidden_files.dart' show emptyFolderText;
+import '../../state/layout_options.dart';
 import '../../state/pane_layout.dart';
 import '../../state/reconnect.dart';
 import '../../state/window_tabs.dart';
@@ -404,7 +406,12 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
     if (ask == null) return;
     if (ask.$1 == ExplorerFileAsk.rename) {
       final w = _window;
-      renameSelection(w.context, w.ref, _pane);
+      renameSelection(
+        w.context,
+        w.ref,
+        _pane,
+        endOf: (f) => hiddenEnd(f, ref.read(layoutOptionsProvider)),
+      );
     } else {
       _landing = true;
       FocusScope.of(context, createDependency: false).requestFocus();
@@ -501,9 +508,13 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
     final clip = ref.watch(clipboardControllerProvider);
     final tabs = ref.watch(windowTabsProvider);
     final split = !ref.watch(singlePaneProvider);
-    final path = s.path.isEmpty
-        ? (s.remote!.isLocal ? s.remote!.fs : serviceName(s.remote!.type))
-        : [s.remote!.name, ...s.segments].join('  \u203A  ');
+    final leftOut = s.leftOutIn(s.path);
+    final path = [
+      s.path.isEmpty
+          ? (s.remote!.isLocal ? s.remote!.fs : serviceName(s.remote!.type))
+          : [s.remote!.name, ...s.segments].join('  \u203A  '),
+      if (leftOut > 0) '$leftOut hidden',
+    ].join('  \u2022  ');
     final count = tabs.tabs.length;
     return ExplorerTvHeader(
       title: _nameOf(s),
@@ -565,7 +576,7 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
         ? 'No matches'
         : hidden
         ? 'Nothing here can be read'
-        : 'This folder is empty. OK shows what you can do.';
+        : '${emptyFolderText(s.leftOutIn(s.path))} OK shows what you can do.';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -694,6 +705,9 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
   Widget _item(BrowserState s, _Row r, {required bool pictures}) {
     final style = ExplorerStyle.of(context);
     final f = r.file;
+    final title = shownName(f, ref.watch(layoutOptionsProvider));
+    final hidden = s.isHidden(r.hit?.parentPath ?? s.path, f);
+    Widget pale(Widget art) => hidden ? Opacity(opacity: .5, child: art) : art;
     final picked = r.hit == null && s.isSelected(f.name) && !_looking;
     final size = f.isDir || f.size < 0 ? '' : humanSize(f.size);
     final date = explorerDate(context, f.modTime);
@@ -706,7 +720,7 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
       color: picked ? style.c.primary : style.c.textMuted,
     );
     final name = Text(
-      f.name,
+      title,
       maxLines: pictures ? 2 : 1,
       overflow: TextOverflow.ellipsis,
       textAlign: pictures ? TextAlign.center : TextAlign.start,
@@ -720,7 +734,7 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
       padding: const EdgeInsets.all(3),
       child: ExplorerTvItem(
         label: [
-          f.name,
+          title,
           if (f.isDir) 'folder' else ?(size.isEmpty ? null : size),
         ].join(', '),
         focusNode: _node(r.id),
@@ -746,7 +760,9 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
                       children: [
                         LayoutBuilder(
                           builder: (_, box) => Center(
-                            child: _art(s, f, min(box.maxWidth, box.maxHeight)),
+                            child: pale(
+                              _art(s, f, min(box.maxWidth, box.maxHeight)),
+                            ),
                           ),
                         ),
                         if (_selecting)
@@ -761,7 +777,7 @@ class _ExplorerTvFilesState extends ConsumerState<ExplorerTvFiles> {
             : Row(
                 children: [
                   if (_selecting) ...[check, const SizedBox(width: Space.x3)],
-                  ExplorerFileIcon(file: f, size: 32),
+                  pale(ExplorerFileIcon(file: f, size: 32)),
                   const SizedBox(width: Space.x3),
                   Expanded(
                     child: Column(

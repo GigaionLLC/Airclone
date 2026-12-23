@@ -39,7 +39,7 @@ EntryLoc treeLoc(BrowserState state, TreeRow row) {
     parentPath: row.parentPath,
     file: row.file,
     siblings: siblings,
-    visibleSiblings: siblings,
+    visibleSiblings: state.shownIn(row.parentPath, siblings),
   );
 }
 
@@ -50,8 +50,9 @@ EntryLoc searchHitLoc(WidgetRef ref, int index, SearchHit hit) {
   final ctrl = ref.read(paneProvider(index).notifier);
   final siblings = ctrl.searchSiblingsOf(hit.parentPath);
   final files = siblings.isEmpty ? <RcloneFile>[hit.entry] : siblings;
+  final state = ref.read(paneProvider(index));
   final visible = [
-    for (final f in files)
+    for (final f in state.shownIn(hit.parentPath, files))
       if (!f.isDir) f,
   ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
   return EntryLoc(

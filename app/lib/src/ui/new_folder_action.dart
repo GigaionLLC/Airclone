@@ -1,9 +1,11 @@
+import 'package:airclone_rc/airclone_rc.dart' show RcloneFile;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/browser_controller.dart';
 import '../state/file_ops.dart';
 import '../state/folder_outcome.dart';
+import 'commands/file_actions.dart' show hiddenAmong;
 import 'file_op_dialogs.dart';
 import 'op_failure.dart';
 
@@ -23,9 +25,11 @@ Future<void> createFolderIn(
   final tab = ctrl.currentTab;
   final folder = state.openFolder;
   final ops = ref.read(fileOpsProvider);
+  final there = state.childrenOf(folder) ?? const <RcloneFile>[];
   final name = await showNewFolderDialog(
     context,
-    taken: {for (final e in state.childrenOf(folder) ?? const []) e.name},
+    taken: {for (final e in there) e.name},
+    hidden: hiddenAmong(state, folder, there),
   );
   if (name == null || !context.mounted) return;
   final made = await runOrReport(
