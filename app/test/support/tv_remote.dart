@@ -275,8 +275,12 @@ class TvRemote {
                   ? LogicalKeyboardKey.arrowRight
                   : LogicalKeyboardKey.arrowLeft);
       }
+      final node = FocusManager.instance.primaryFocus;
       await press(key);
-      stuck = rect == before ? stuck + 1 : 0;
+      // The next row of a list that scrolls can be in the very same place.
+      stuck = rect == before && FocusManager.instance.primaryFocus == node
+          ? stuck + 1
+          : 0;
     }
     expect(there(), isTrue, reason: '"$label" not reached, but "$at"');
   }
