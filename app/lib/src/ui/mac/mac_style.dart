@@ -161,6 +161,17 @@ class MacSizes {
   static const double infoIcon = 48;
   double get infoRow => _tall(17);
 
+  // Quick Look and the transfers under their button: ours too.
+  /// The row on top of Quick Look and Get Info, which moves them.
+  double get panelBar => _by(36, 48, 56);
+  static const double quickLookMost = .8;
+  static const Size quickLookLeast = Size(320, 260);
+  static const double lookIcon = 128;
+  static const double factLabel = 84;
+  static const double transfers = 340;
+  static const double transferRing = 27;
+  static const double transferBar = 4;
+
   /// How wide the place is where an edge can be dragged.
   double get grip => input == MacInput.mouse ? 8 : 24;
 
