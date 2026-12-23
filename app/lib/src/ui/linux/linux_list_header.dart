@@ -33,6 +33,8 @@ class LinuxListHeader extends StatelessWidget {
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: LinuxSizes.listInset),
       child: Row(
+        // A press above or below the words counts too.
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
             child: _title(

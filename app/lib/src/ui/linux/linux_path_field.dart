@@ -16,15 +16,17 @@ import '../commands/app_commands.dart';
 import '../commands/primary_key.dart';
 import '../layout_kit/address.dart';
 import '../layout_kit/known_folders.dart';
+import '../layout_kit/menu.dart';
 import '../layout_kit/place_drop.dart';
 import '../layout_kit/places.dart';
 import '../op_failure.dart';
+import '../overflow_name.dart';
 import '../pane_drag.dart' show joinPath;
 import 'linux_button.dart';
 import 'linux_drag.dart';
 import 'linux_header.dart';
 import 'linux_icons.dart';
-import 'linux_item.dart' show LinuxName, linuxTextWidth;
+import 'linux_item.dart' show LinuxName, linuxTextSize, linuxTextWidth;
 import 'linux_menu.dart';
 import 'linux_menus.dart';
 import 'linux_path_text.dart';
@@ -520,19 +522,147 @@ class _LinuxPathFieldState extends ConsumerState<LinuxPathField> {
                   : Row(
                       children: [
                         Expanded(
-                          child: _Trail(
-                            key: ValueKey((remote, folder)),
-                            pane: widget.pane,
-                            remote: remote,
-                            folder: folder,
-                            console: console,
-                            onEdit: _edit,
-                          ),
+                          child: _isShort(context)
+                              ? _ShortTrail(
+                                  key: ValueKey((remote, folder)),
+                                  pane: widget.pane,
+                                  remote: remote,
+                                  folder: folder,
+                                  console: console,
+                                  onEdit: _edit,
+                                )
+                              : _Trail(
+                                  key: ValueKey((remote, folder)),
+                                  pane: widget.pane,
+                                  remote: remote,
+                                  folder: folder,
+                                  console: console,
+                                  onEdit: _edit,
+                                ),
                         ),
                         if (remote != null) const LinuxFolderMenuButton(),
                       ],
                     ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A finger cannot use names that are cut to a few letters.
+bool _isShort(BuildContext context) {
+  final look = LinuxScope.of(context);
+  return look.narrow && look.input == LinuxInput.touch;
+}
+
+/// Where one is, on a phone: the open folder, and under it the remote, whole
+/// where two small lines are enough for that. A tap types a path; held, it has
+/// the folders above.
+class _ShortTrail extends ConsumerWidget {
+  const _ShortTrail({
+    super.key,
+    required this.pane,
+    required this.remote,
+    required this.folder,
+    required this.console,
+    required this.onEdit,
+  });
+  final int pane;
+  final Remote? remote;
+  final String folder;
+  final bool console;
+  final VoidCallback onEdit;
+
+  static const _small = 11.0;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = LinuxStyle.of(context);
+    final remote = this.remote;
+    final names = [
+      for (final n in folder.split('/'))
+        if (n.isNotEmpty) n,
+    ];
+    final last = remote == null
+        ? (console ? 'Console' : linuxPlaces)
+        : names.lastOrNull ?? remote.name;
+    final under = names.isEmpty ? null : remote?.name;
+    void above(Offset at) {
+      if (remote == null || names.isEmpty) return;
+      showLinuxMenuRows(
+        context,
+        [
+          for (var i = names.length - 2; i >= -1; i--)
+            KitMenuItem(
+              label: i < 0 ? remote.name : names[i],
+              onSelected: () => ref
+                  .read(paneProvider(pane).notifier)
+                  .goTo(remote, pathAtCrumb(names, i)),
+            ),
+        ],
+        title: 'Folders above',
+        at: at,
+      );
+    }
+
+    final title = s.text(bold: true).copyWith(height: 1.15);
+    final small = s
+        .text(size: _small, color: s.color.second)
+        .copyWith(height: 1.15);
+    return Semantics(
+      button: !console,
+      header: true,
+      label: under == null ? last : '$last, in $under',
+      hint: console ? null : 'Type a path',
+      onTap: console ? null : onEdit,
+      onLongPress: names.isEmpty
+          ? null
+          : () => above(linuxPlaceOf(context).bottomLeft),
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTap: console ? null : onEdit,
+        onLongPressStart: (d) => above(d.globalPosition),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.only(start: LinuxSizes.pathText),
+          child: LayoutBuilder(
+            builder: (context, box) {
+              /// Whole on as many lines as there is height for.
+              Widget name(String text, TextStyle style, double height) {
+                final wide = linuxTextWidth(
+                  context,
+                  text,
+                  style.copyWith(
+                    fontSize: OverflowName.smallerSize(style.fontSize!),
+                  ),
+                );
+                final line = linuxTextSize(context, 'Ag', style).height;
+                final lines = (wide * 1.08 / max(1, box.maxWidth)).ceil();
+                return lines <= 1 || lines * line <= height
+                    ? OverflowName(text, style: style)
+                    : LinuxName(text, ofRemote: true, style: style);
+              }
+
+              final first = linuxTextSize(context, 'Ag', title).height;
+              return Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: under == null
+                    ? [
+                        if (remote == null)
+                          LinuxName(last, style: title)
+                        else
+                          name(last, title, box.maxHeight),
+                      ]
+                    : [
+                        LinuxName(last, style: title),
+                        name(under, small, box.maxHeight - first),
+                      ],
+              );
+            },
           ),
         ),
       ),

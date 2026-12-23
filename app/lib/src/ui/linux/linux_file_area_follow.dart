@@ -153,6 +153,8 @@ extension _Following on _LinuxFileAreaState {
   /// Something the user did is done, or on its way, in some folder.
   void _outcome(FolderOutcome? o) {
     if (o == null || o.fs != _state.remote?.fs) return;
+    // What things were selected for is done.
+    ref.read(linuxSelectModeProvider(_pane).notifier).end();
     if (_results) {
       if (o.added.isEmpty) _nextResult = _rows.at(_focus);
       return;

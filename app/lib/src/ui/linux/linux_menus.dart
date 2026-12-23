@@ -15,6 +15,8 @@ import 'linux_icons.dart';
 import 'linux_main_menu.dart';
 import 'linux_menu.dart';
 import 'linux_properties.dart';
+import 'linux_style.dart';
+import 'linux_touch.dart';
 
 enum LinuxMenu {
   /// Right-click on one or more entries, or the menu key with a selection.
@@ -164,6 +166,23 @@ final linuxFolderSize = AppCommand(
   run: showLinuxFolderSize,
 );
 
+/// Taps select from now on. Where a mouse is used every click does.
+final linuxSelectItems = AppCommand(
+  id: 'linuxSelectItems',
+  label: (_) => 'Select items',
+  applies: (s) =>
+      s.remote != null &&
+      !s.state.search.inSubfolders &&
+      LinuxFit.of(
+            MediaQuery.sizeOf(s.context),
+            s.ref.read(deviceFormProvider),
+          ).input ==
+          LinuxInput.touch,
+  blocked: (s) =>
+      s.state.visibleEntries.isEmpty ? 'There is nothing here to select' : null,
+  run: (s) => s.ref.read(linuxSelectModeProvider(s.pane).notifier).begin(),
+);
+
 /// What a menu for every kind of entry has under "More".
 final linuxMore = AppCommand(
   id: 'linuxMore',
@@ -225,7 +244,12 @@ List<List<AppCommand>> linuxMenuGroups(LinuxMenu menu) => switch (menu) {
   ],
   LinuxMenu.empty => [
     [AppCommands.newMenu, AppCommands.uploadFile],
-    [AppCommands.paste, AppCommands.moveHere, AppCommands.selectAll],
+    [
+      AppCommands.paste,
+      AppCommands.moveHere,
+      linuxSelectItems,
+      AppCommands.selectAll,
+    ],
     [AppCommands.transfer],
     [AppCommands.getInfo],
   ],
@@ -242,6 +266,7 @@ List<List<AppCommand>> linuxMenuGroups(LinuxMenu menu) => switch (menu) {
     [
       AppCommands.paste,
       AppCommands.moveHere,
+      linuxSelectItems,
       AppCommands.selectAll,
       AppCommands.selectNone,
       AppCommands.invertSelection,

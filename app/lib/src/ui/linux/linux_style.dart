@@ -177,10 +177,10 @@ class LinuxSizes {
   static const double gridTop = 18;
 
   // The list.
-  double get listHeader => _tall(28);
+  double get listHeader => _by(28, 48, 56);
 
   /// From below the strip to the first row.
-  double get listTop => _tall(46);
+  double get listTop => _by(46, 66, 74);
   static const double listInset = 24;
   static const double listIconStart = 6;
   static const double listNameGap = 6;

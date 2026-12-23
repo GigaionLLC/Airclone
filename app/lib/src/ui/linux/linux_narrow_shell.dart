@@ -102,8 +102,7 @@ class _LinuxNarrowShellState extends ConsumerState<LinuxNarrowShell>
     final s = LinuxStyle.of(context);
     final pane = ref.watch(activePaneProvider);
     final picking =
-        fit.input == LinuxInput.touch &&
-        ref.watch(paneProvider(pane).select(linuxPicking));
+        fit.input == LinuxInput.touch && watchLinuxPicking(ref, pane);
     final safe = MediaQuery.viewPaddingOf(context).horizontal;
     final oneRow = fit.low && LinuxHeader.fitsOneRow(context, fit.width - safe);
     return Material(

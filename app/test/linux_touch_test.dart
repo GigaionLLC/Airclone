@@ -6,6 +6,7 @@ import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/clipboard_controller.dart';
 import 'package:airclone/src/state/device_form.dart';
 import 'package:airclone/src/ui/commands/app_commands.dart';
+import 'package:airclone/src/ui/layout_kit/menu_panel.dart';
 import 'package:airclone/src/ui/linux/linux_rename_bubble.dart';
 import 'package:airclone/src/ui/linux/linux_sheets.dart';
 import 'package:airclone/src/ui/linux/linux_touch.dart';
@@ -125,6 +126,143 @@ void main() {
       expect(shell.deleted, isEmpty);
       await _yes(t);
       expect(shell.deleted, ['deletefile Beach/sand.txt']);
+    }, variant: shellPlatform);
+
+    testWidgets('$name: "Select items" begins without holding, and ends', (
+      t,
+    ) async {
+      final shell = await pump(t);
+      Future<void> begin() async {
+        await _tap(t, find.bySemanticsLabel('Folder menu'));
+        await _choose(t, 'Select items');
+      }
+
+      await begin();
+      expect(find.byType(LinuxPickedActions), findsOneWidget);
+      expect(find.text('Select items'), findsOneWidget);
+      // Nothing can be done to nothing.
+      await _tap(t, find.byKey(const ValueKey('picked delete')));
+      await _tap(t, find.byKey(const ValueKey('picked more')));
+      expect(find.byType(LinuxMenuSheet), findsNothing);
+      expect(find.byType(AlertDialog), findsNothing);
+      // A folder is selected and not opened, and let go of again.
+      await _tap(t, shell.item('Beach'));
+      expect(shell.selected, {'Beach'});
+      expect(shell.state(0).path, '');
+      await _tap(t, shell.item('Beach'));
+      expect(shell.selected, isEmpty);
+      expect(find.byType(LinuxPickedActions), findsOneWidget);
+      await _tap(t, find.bySemanticsLabel('End the selection'));
+      expect(find.byType(LinuxPickedActions), findsNothing);
+
+      // The system's Back ends it, and goes nowhere.
+      await begin();
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(find.byType(LinuxPickedActions), findsNothing);
+      expect(shell.state(0).remote, kDrive);
+      // So does another folder.
+      await begin();
+      await shell.pane(0).navigateTo('Beach');
+      await t.pumpAndSettle();
+      expect(find.byType(LinuxPickedActions), findsNothing);
+      await _tap(t, shell.item('Beach/Deep'));
+      expect(shell.state(0).path, 'Beach/Deep');
+    }, variant: shellPlatform);
+
+    testWidgets('$name: a finger is about what it came down on', (t) async {
+      final shell = await pump(t);
+      final client = shell.client;
+      void files(List<Map<String, dynamic>> now) =>
+          client.folders = {...client.folders!, '': now};
+      final before = client.folders!['']!;
+      final more = [linuxEntry('aaa', dir: true), ...before];
+      final apple = t.getCenter(shell.item('apple.txt'));
+
+      // Held, while another item comes under it.
+      var finger = await t.startGesture(apple);
+      await t.pump(const Duration(milliseconds: 100));
+      files(more);
+      await shell.pane(0).refresh();
+      await t.pump(const Duration(milliseconds: 100));
+      expect(t.getCenter(shell.item('aaa')).dy, closeTo(apple.dy, 1));
+      await t.pump(const Duration(milliseconds: 600));
+      await finger.up();
+      await t.pumpAndSettle();
+      expect(shell.selected, {'apple.txt'});
+      await _tap(t, find.bySemanticsLabel('End the selection'));
+
+      // Held, while it goes away: nothing else is taken, nor a menu opened.
+      finger = await t.startGesture(t.getCenter(shell.item('aaa')));
+      await t.pump(const Duration(milliseconds: 100));
+      files(before);
+      await shell.pane(0).refresh();
+      await t.pump(const Duration(milliseconds: 700));
+      await finger.up();
+      await t.pumpAndSettle();
+      expect(shell.selected, isEmpty);
+      expect(find.byType(LinuxMenuSheet), findsNothing);
+      expect(find.byType(KitMenuPanel), findsNothing);
+
+      // The button of a row, while another row comes under the finger.
+      final row = t.getRect(shell.item('dune.txt'));
+      finger = await t.startGesture(Offset(row.right - 20, row.center.dy));
+      files([
+        for (final f in before)
+          if (f['Name'] != 'dune.txt') f,
+      ]);
+      await shell.pane(0).refresh();
+      await t.pump();
+      await finger.up();
+      await t.pumpAndSettle();
+      expect(find.byType(LinuxMenuSheet), findsNothing);
+      expect(find.byType(KitMenuPanel), findsNothing);
+
+      // A tap that begins before another folder is drawn opens nothing in it.
+      await shell.pane(0).navigateTo('Beach');
+      await t.pumpAndSettle();
+      final sand = t.getCenter(shell.item('Beach/Deep'));
+      shell.pane(0).back().ignore();
+      await t.tapAt(sand);
+      await t.pumpAndSettle();
+      expect(shell.state(0).path, '');
+      expect(client.writes, isEmpty);
+    }, variant: shellPlatform);
+
+    testWidgets('$name: everything is large enough for a finger and has a '
+        'name', (t) async {
+      final handle = t.ensureSemantics();
+      final shell = await pump(t);
+      Future<void> check(String what) async {
+        await expectLater(
+          t,
+          meetsGuideline(androidTapTargetGuideline),
+          reason: what,
+        );
+        await expectLater(
+          t,
+          meetsGuideline(labeledTapTargetGuideline),
+          reason: what,
+        );
+      }
+
+      await check('files');
+      await _hold(shell, 'apple.txt');
+      await check('selection');
+      await _tap(t, find.bySemanticsLabel('End the selection'));
+      if (device == DeviceForm.phone) {
+        await _tap(t, find.bySemanticsLabel('Sidebar'));
+        await check('side bar');
+        await t.binding.handlePopRoute();
+        await t.pumpAndSettle();
+        await _tap(t, find.bySemanticsLabel('1 tab'));
+        await check('tabs');
+        await t.binding.handlePopRoute();
+        await t.pumpAndSettle();
+      }
+      await _tap(t, find.bySemanticsLabel('Folder menu'));
+      await check('menu');
+      handle.dispose();
     }, variant: shellPlatform);
 
     testWidgets('$name: with a selection there is no such button: the end of a '

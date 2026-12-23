@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/browser_controller.dart';
 import '../commands/app_commands.dart';
+import '../layout_kit/back.dart';
 import 'linux_button.dart';
 import 'linux_icons.dart';
 import 'linux_jobs_row.dart';
@@ -16,13 +17,82 @@ import 'linux_menus.dart';
 import 'linux_sheets.dart';
 import 'linux_style.dart';
 
-/// Whether [s] has a selection the strips are about. A result from the
-/// subfolders is not: those are taken one at a time, by the menu of their row.
-bool linuxPicking(BrowserState s) =>
-    s.remote != null &&
-    !s.activeIsConsole &&
-    s.hasSelection &&
-    !s.search.inSubfolders;
+/// A folder in a tab.
+typedef LinuxSelectPlace = ({Object tab, String? fs, String path});
+
+/// Where taps select although nothing is selected yet: "Select items" in the
+/// menu of the folder, for whom holding a finger still is no way. It ends with
+/// the cross, the system's Back, and as soon as something else is open.
+class LinuxSelectMode extends FamilyNotifier<LinuxSelectPlace?, int> {
+  @override
+  LinuxSelectPlace? build(int pane) {
+    ref
+      ..listen(paneProvider(pane), (_, _) {
+        if (state != null && state != _here) end();
+      })
+      ..onDispose(() => KitFloats.instance.remove(end));
+    return null;
+  }
+
+  LinuxSelectPlace? get _here {
+    final s = ref.read(paneProvider(arg));
+    return s.remote == null || s.activeIsConsole || s.search.inSubfolders
+        ? null
+        : (
+            tab: ref.read(paneProvider(arg).notifier).currentTab,
+            fs: s.remote!.fs,
+            path: s.openFolder,
+          );
+  }
+
+  void begin() {
+    if (state != null || _here == null) return;
+    state = _here;
+    KitFloats.instance.add(end);
+  }
+
+  void end() {
+    if (state == null) return;
+    state = null;
+    KitFloats.instance.remove(end);
+  }
+}
+
+final linuxSelectModeProvider =
+    NotifierProvider.family<LinuxSelectMode, LinuxSelectPlace?, int>(
+      LinuxSelectMode.new,
+    );
+
+/// Whether taps select in [pane], and the strips are about that. A result from
+/// the subfolders is not selected so: those are taken one at a time, by the menu
+/// of their row.
+bool linuxPicking(WidgetRef ref, int pane) {
+  final s = ref.read(paneProvider(pane));
+  return s.remote != null &&
+      !s.activeIsConsole &&
+      !s.search.inSubfolders &&
+      (s.hasSelection || ref.read(linuxSelectModeProvider(pane)) != null);
+}
+
+/// The same for a widget, which is drawn again when it changes.
+bool watchLinuxPicking(WidgetRef ref, int pane) {
+  final has = ref.watch(
+    paneProvider(pane).select(
+      (s) =>
+          s.remote != null &&
+          !s.activeIsConsole &&
+          !s.search.inSubfolders &&
+          s.hasSelection,
+    ),
+  );
+  return ref.watch(linuxSelectModeProvider(pane)) != null || has;
+}
+
+/// Ends the selection of [pane], and the mode.
+void endLinuxPicking(WidgetRef ref, int pane) {
+  ref.read(linuxSelectModeProvider(pane).notifier).end();
+  ref.read(paneProvider(pane).notifier).clearSelection();
+}
 
 /// In the place of the path: how many are selected, a way out and all of them.
 class LinuxPickedHeader extends ConsumerWidget {
@@ -68,7 +138,7 @@ class LinuxPickedHeader extends ConsumerWidget {
             LinuxButton(
               glyph: Glyph.close,
               label: 'End the selection',
-              onPressed: ref.read(paneProvider(pane).notifier).clearSelection,
+              onPressed: () => endLinuxPicking(ref, pane),
             ),
             const SizedBox(width: LinuxSizes.stripInset),
             Expanded(
@@ -78,7 +148,10 @@ class LinuxPickedHeader extends ConsumerWidget {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: AlignmentDirectional.centerStart,
-                  child: Text('$count selected', style: s.title),
+                  child: Text(
+                    count == 0 ? 'Select items' : '$count selected',
+                    style: s.title,
+                  ),
                 ),
               ),
             ),
@@ -148,6 +221,7 @@ class LinuxPickedActions extends ConsumerWidget {
         key: const ValueKey('picked more'),
         art: const LinuxIcon.fit(Glyph.more),
         label: 'More',
+        blocked: scope.files.isEmpty ? 'Nothing is selected' : null,
         onPressed: () => showLinuxMenu(
           context,
           LinuxMenu.item,

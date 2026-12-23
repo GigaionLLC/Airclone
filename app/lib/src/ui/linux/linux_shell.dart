@@ -236,19 +236,6 @@ class _LinuxShellState extends ConsumerState<LinuxShell> {
   }
 }
 
-/// What can be done with the selection, on a tablet.
-class _Picked extends ConsumerWidget {
-  const _Picked();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final pane = ref.watch(activePaneProvider);
-    return ref.watch(paneProvider(pane).select(linuxPicking))
-        ? LinuxRegion(child: LinuxPickedBar(pane: pane))
-        : const SizedBox.shrink();
-  }
-}
-
 /// The full window: the side bar over its whole height, and beside it the
 /// header, the tabs and the files.
 class LinuxWideShell extends ConsumerWidget {
@@ -258,13 +245,18 @@ class LinuxWideShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = LinuxStyle.of(context);
+    final pane = ref.watch(activePaneProvider);
+    final sidebar = ref.watch(sidebarVisibleProvider);
+    // With a finger there is no click beside the files to end a selection.
+    final picking =
+        fit.input == LinuxInput.touch && watchLinuxPicking(ref, pane);
     return Material(
       color: s.color.content,
       textStyle: DefaultTextStyle.of(context).style.merge(s.body),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (ref.watch(sidebarVisibleProvider)) ...[
+          if (sidebar) ...[
             LinuxRegion(
               child: LinuxSidebar(
                 width: fit.sidebar(
@@ -279,11 +271,15 @@ class LinuxWideShell extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const LinuxRegion(child: LinuxHeader()),
+                LinuxRegion(
+                  child: picking
+                      ? LinuxPickedHeader(pane: pane, jobs: !sidebar)
+                      : const LinuxHeader(),
+                ),
                 const LinuxTabs(),
                 Expanded(child: LinuxContent(splits: fit.splits)),
                 // With a finger there is no other way to a menu for several.
-                if (fit.input == LinuxInput.touch) const _Picked(),
+                if (picking) LinuxRegion(child: LinuxPickedBar(pane: pane)),
               ],
             ),
           ),

@@ -151,6 +151,7 @@ extension _Pointing on _LinuxFileAreaState {
     final content = e.localPosition.translate(0, _offset);
     final index = _itemAt(e.localPosition);
     final id = index == null ? null : _rows[index].id;
+    _finger = touchesScreen(e.kind) ? (place: _place, id: id) : null;
     if (e.buttons == kMiddleMouseButton) {
       if (index == null || !_rows[index].isDir) return;
       final path = _rows[index].path;
@@ -362,6 +363,8 @@ extension _Pointing on _LinuxFileAreaState {
 
   void _openMenu(String? id, Offset at) {
     final row = _rows.row(id);
+    // It went away under the finger: then not the menu of the folder instead.
+    if (id != null && row == null) return;
     showLinuxMenu(
       context,
       row == null ? LinuxMenu.empty : LinuxMenu.item,
@@ -402,15 +405,19 @@ extension _Pointing on _LinuxFileAreaState {
       return _select(EntrySelection.only(id));
     }
     if (id == null) return;
-    _state.hasSelection
+    linuxPicking(ref, _pane)
         ? _select(_selection.click(_rows.order, id, toggle: true), toggled: id)
         : _open(id);
   }
 
   void _heldDown(LongPressStartDetails d) {
     _press = _click = null;
-    final i = _itemAt(d.localPosition);
-    final id = i == null ? null : _rows[i].id;
+    // The files can have changed while it was held.
+    final began = _finger;
+    _finger = null;
+    if (began == null || began.place != _placeOf(_state)) return;
+    final id = began.id;
+    if (id != null && !_rows.has(id)) return;
     // Results are taken one at a time, so there it is the menu.
     if (_input != LinuxInput.mouse && id != null && !_results) {
       HapticFeedback.selectionClick();

@@ -55,8 +55,11 @@ extension _Drawing on _LinuxFileAreaState {
               if (!results && s.isStale)
                 staleListingBar(context, ref, _pane, s),
               LinuxResultsNote(search: s.search),
-              // There are titles only over something.
-              if (list != null && (_rows.isNotEmpty || _waiting(s)))
+              // There are titles only over something. One alone is no help to a
+              // finger: the order is in the view menu.
+              if (list != null &&
+                  (_rows.isNotEmpty || _waiting(s)) &&
+                  !(_input == LinuxInput.touch && list.columns.isEmpty))
                 LinuxListHeader(
                   fit: list,
                   sorted: results ? null : s.sortKey,
@@ -82,7 +85,7 @@ extension _Drawing on _LinuxFileAreaState {
   /// right click is not at hand: for fingers, and in a narrow window. While taps
   /// add to a selection there is none, and the strip below has the menu.
   double _rowMenu(BrowserState s, double width) => switch (_input) {
-    LinuxInput.touch => linuxPicking(s) ? 0 : LinuxSizes.finger,
+    LinuxInput.touch => linuxPicking(ref, _pane) ? 0 : LinuxSizes.finger,
     LinuxInput.mouse when LinuxScope.of(context).narrow => LinuxSizes.rowMenu,
     _ => 0,
   };

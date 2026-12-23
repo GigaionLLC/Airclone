@@ -60,7 +60,7 @@ import 'linux_search_field.dart';
 import 'linux_search_results.dart';
 import 'linux_spec.dart' show linuxIconSteps;
 import 'linux_style.dart';
-import 'linux_touch.dart' show linuxPicking;
+import 'linux_touch.dart';
 
 part 'linux_file_area_drag.dart';
 part 'linux_file_area_follow.dart';
@@ -221,6 +221,9 @@ class _LinuxFileAreaState extends ConsumerState<LinuxFileArea> {
   final _pointer = ValueNotifier<Offset?>(null);
   final _hover = ValueNotifier<int?>(null);
   _Press? _press;
+
+  /// What the finger came down on, for when it turns out to be held.
+  ({_Place place, String? id})? _finger;
   ({String id, Duration time, Offset at})? _click;
   Rect? _box; // in scrolled coordinates
   EntrySelection _boxFrom = EntrySelection.empty;
@@ -363,6 +366,7 @@ class _LinuxFileAreaState extends ConsumerState<LinuxFileArea> {
     ref.listen(paneProvider(1 - _pane), _otherChanged);
     ref.listen(explorerFileAskProvider(_pane), (_, ask) => _asked(ask));
     ref.listen(folderOutcomeProvider, (_, o) => _outcome(o));
+    ref.watch(linuxSelectModeProvider(_pane));
     ref.listen(activePaneProvider, (_, active) {
       if (active == _pane && !_wasActive) _afterFrame(_takeFocus);
       _wasActive = active == _pane;
