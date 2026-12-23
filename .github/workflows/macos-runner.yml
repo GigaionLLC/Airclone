@@ -113,3 +113,9 @@ jobs:
       # counts windows and why a plain launch has to show one.
       - name: --webui serves without a window
         run: bash dev/macos/test-webui-window.sh app/build/macos/Build/Products/Release/Airclone.app
+
+      # Last, because it builds the app again with a test in it.
+      - name: The Trash, through the app's own Swift code
+        if: ${{ !cancelled() }}
+        working-directory: app
+        run: flutter test integration_test/recycle_bin_test.dart -d macos
