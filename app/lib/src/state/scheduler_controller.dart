@@ -230,6 +230,7 @@ class SchedulerController extends Notifier<SchedulerStatus> {
         dstFs: t.dstFs,
         srcLabel: t.srcLabel,
         dstLabel: t.dstLabel,
+        inBackground: true,
         // Two run-time enforcements, both for the same reason: a task saved
         // before a constraint existed, or edited through the raw advanced dialog,
         // must not be able to run as something other than what its name says.

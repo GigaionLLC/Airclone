@@ -19,7 +19,6 @@ import 'explorer_compact_commands.dart';
 import 'explorer_compact_search.dart';
 import 'explorer_compact_sheet.dart';
 import 'explorer_compact_tabs.dart';
-import 'explorer_compact_transfers.dart';
 import 'explorer_form.dart';
 import 'explorer_frame.dart';
 import 'explorer_menu_commands.dart';
@@ -28,7 +27,6 @@ import 'explorer_nav_row_button.dart';
 import 'explorer_nav_row_path.dart';
 import 'explorer_style.dart';
 import 'explorer_tabs_button.dart';
-import 'explorer_transfers.dart';
 
 /// Whether something is selected that the bars are about. Results from the
 /// subfolders are not: they are taken one at a time.
@@ -228,7 +226,7 @@ class _ExplorerCompactTopBarState extends ConsumerState<ExplorerCompactTopBar> {
                     SizedBox(
                       key: const ValueKey('search'),
                       width: searching
-                          ? max(0, box.maxWidth - sizing.button - scope)
+                          ? max(0, box.maxWidth - 2 * sizing.button - scope)
                           : sizing.button,
                       child: ExplorerCompactSearch(
                         pane: widget.pane,
@@ -255,6 +253,7 @@ class _ExplorerCompactTopBarState extends ConsumerState<ExplorerCompactTopBar> {
                       onPressed: () => showExplorerCompactTabs(context, ref),
                     ),
                   ],
+                  const ExplorerCompactMoreButton(),
                 ],
               ),
             ),
@@ -303,6 +302,7 @@ class _ExplorerCompactTopBarState extends ConsumerState<ExplorerCompactTopBar> {
         ),
         if (widget.commands)
           ExplorerCompactCommandButtons(pane: widget.pane, words: false),
+        const ExplorerCompactMoreButton(),
       ],
     );
   }
@@ -397,8 +397,8 @@ class ExplorerCompactBottomBar extends StatelessWidget {
   }
 }
 
-/// New, Sort, View, Transfers and More; with a selection Copy, Move, Delete,
-/// Share and More.
+/// New, Sort, View, Transfers and Settings; with a selection Copy, Move, Delete,
+/// Share and Transfers.
 class ExplorerCompactCommandButtons extends ConsumerWidget {
   const ExplorerCompactCommandButtons({
     super.key,
@@ -419,16 +419,14 @@ class ExplorerCompactCommandButtons extends ConsumerWidget {
 
     void open(
       String title,
-      List<List<AppCommand>> Function(CommandScope s) groups, {
-      List<AppCommand> Function(CommandScope s)? strip,
-    }) => showExplorerCompactCommands(
+      List<List<AppCommand>> Function(CommandScope s) groups,
+    ) => showExplorerCompactCommands(
       context,
       ref,
       title: title,
       // Not [scope]: it is what was so when the bar was drawn.
       scope: (w) => explorerScope(w.context, w.ref),
       groups: groups,
-      strip: strip,
     );
     Widget button(
       AppCommand c,
@@ -452,22 +450,6 @@ class ExplorerCompactCommandButtons extends ConsumerWidget {
         (s) => ExplorerCompactCommands.send(s, c),
       ),
     );
-    final more = _CompactButton(
-      key: const ValueKey('compact more'),
-      icon: const Icon(FluentIcons.more_horizontal_20_regular, size: 22),
-      label: 'More',
-      tooltip: 'More',
-      words: words,
-      onPressed: () => open(
-        picking
-            ? _countOf(scope)
-            : scope.place != null || scope.remote == null
-            ? 'More'
-            : scope.state.segments.lastOrNull ?? scope.remote!.name,
-        (s) => ExplorerCompactCommands.more(s, touch: touch),
-        strip: ExplorerCompactCommands.moreStrip,
-      ),
-    );
     final home = scope.remote == null ? 'Open a folder first' : null;
     final buttons = picking
         ? [
@@ -475,7 +457,7 @@ class ExplorerCompactCommandButtons extends ConsumerWidget {
             send(AppCommands.moveTo, 'Move'),
             button(AppCommands.delete, 'Delete'),
             button(AppCommands.share, 'Share'),
-            more,
+            _TransfersButton(words: words),
           ]
         : [
             button(
@@ -499,18 +481,50 @@ class ExplorerCompactCommandButtons extends ConsumerWidget {
               ),
             ),
             _TransfersButton(words: words),
-            more,
+            // In one row it is in "More", right beside.
+            if (words) button(ExplorerCompactCommands.settings, 'Settings'),
           ];
     return Row(
       mainAxisSize: words ? MainAxisSize.max : MainAxisSize.min,
       children: [for (final b in buttons) words ? Expanded(child: b) : b],
     );
   }
+}
 
-  static String _countOf(CommandScope s) => switch (s.files) {
-    [final one] => shownName(one, s.ref.watch(layoutOptionsProvider)),
-    final many => '${many.length} items',
-  };
+String _countOf(CommandScope s) => switch (s.files) {
+  [final one] => shownName(one, s.ref.watch(layoutOptionsProvider)),
+  final many => '${many.length} items',
+};
+
+/// Everything that has no button of its own, at the end of the row at the top:
+/// that is where people look for it.
+class ExplorerCompactMoreButton extends ConsumerWidget {
+  const ExplorerCompactMoreButton({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    watchCommands(ref);
+    final scope = explorerScope(context, ref);
+    return _CompactButton(
+      key: const ValueKey('compact more'),
+      icon: const Icon(FluentIcons.more_horizontal_20_filled, size: 22),
+      label: 'More',
+      tooltip: 'More',
+      words: false,
+      onPressed: () => showExplorerCompactCommands(
+        context,
+        ref,
+        title: _picking(scope.state)
+            ? _countOf(scope)
+            : scope.place != null || scope.remote == null
+            ? 'More'
+            : scope.state.segments.lastOrNull ?? scope.remote!.name,
+        scope: (w) => explorerScope(w.context, w.ref),
+        groups: ExplorerCompactCommands.more,
+        strip: ExplorerCompactCommands.moreStrip,
+      ),
+    );
+  }
 }
 
 /// What is on its way, in as few characters as possible.
@@ -560,7 +574,7 @@ class _TransfersButton extends ConsumerWidget {
         tooltip: sum.text.isEmpty ? 'Transfers' : 'Transfers: ${sum.text}',
         words: words,
         color: sum.mood == TransferMood.failed ? c.error : null,
-        onPressed: () => showExplorerCompactTransfers(context),
+        onPressed: ref.read(transfersListProvider.notifier).open,
       ),
     );
   }

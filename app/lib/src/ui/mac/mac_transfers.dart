@@ -1,12 +1,11 @@
-import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../layout_kit/back.dart';
 import '../layout_kit/text_size.dart';
 import '../layout_kit/transfers.dart';
+import '../layout_kit/transfers_open.dart';
 import '../theme/tokens.dart';
 import 'mac_button.dart';
 import 'mac_icons.dart';
@@ -14,11 +13,9 @@ import 'mac_panels.dart';
 import 'mac_style.dart';
 import 'mac_transfers_popover.dart';
 
-/// Whether the list under the transfers button is open.
-final macTransfersOpenProvider = StateProvider<bool>((_) => false);
-
-/// The transfers in the toolbar: a ring that fills, and below it the list. It
-/// never opens by itself, and what failed is marked until it was looked at.
+/// The transfers in the toolbar: a ring that fills, and below it the list, which
+/// also opens by itself when a transfer starts. What failed is marked until it
+/// was looked at.
 class MacTransfersButton extends ConsumerStatefulWidget {
   const MacTransfersButton({super.key, this.shown = true});
 
@@ -29,46 +26,15 @@ class MacTransfersButton extends ConsumerStatefulWidget {
   ConsumerState<MacTransfersButton> createState() => _MacTransfersButtonState();
 }
 
-class _MacTransfersButtonState extends ConsumerState<MacTransfersButton> {
-  final _portal = OverlayPortalController();
-
-  @override
-  void initState() {
-    super.initState();
-    // Left open when the toolbar was last there.
-    final open = _open;
-    scheduleMicrotask(() => open.state = false);
-  }
-
-  @override
-  void dispose() {
-    KitFloats.instance.remove(_close);
-    super.dispose();
-  }
-
-  late final StateController<bool> _open = ref.read(
-    macTransfersOpenProvider.notifier,
-  );
-
-  void _toggle() => _open.state = !_open.state;
-  void _close() => _open.state = false;
-
-  void _changed(bool open) {
-    if (open == _portal.isShowing) return;
-    if (open) {
-      setState(_portal.show);
-      KitFloats.instance.add(_close);
-      return;
-    }
-    setState(_portal.hide);
-    KitFloats.instance.remove(_close);
-    // On closing: what ends while the list is open was seen as well.
-    ref.read(seenTransfersProvider.notifier).markAll();
-  }
+class _MacTransfersButtonState extends ConsumerState<MacTransfersButton>
+    with KitTransfersAnchor {
+  void _toggle() => transfersPortal.isShowing
+      ? closeTransfers()
+      : ref.read(transfersListProvider.notifier).open();
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(macTransfersOpenProvider, (_, open) => _changed(open));
+    followTransfersList();
     final s = MacStyle.of(context);
     final sum = ref.watch(transferSummaryProvider);
     final color = switch (sum.mood) {
@@ -82,7 +48,7 @@ class _MacTransfersButtonState extends ConsumerState<MacTransfersButton> {
     return TapRegion(
       groupId: this,
       child: OverlayPortal.overlayChildLayoutBuilder(
-        controller: _portal,
+        controller: transfersPortal,
         overlayChildBuilder: _popover,
         child: Stack(
           alignment: Alignment.center,
@@ -98,7 +64,7 @@ class _MacTransfersButtonState extends ConsumerState<MacTransfersButton> {
                         : Glyph.transfers,
                     label: 'Transfers',
                     tooltip: sum.text.isEmpty ? null : 'Transfers: ${sum.text}',
-                    on: _portal.isShowing,
+                    on: transfersPortal.isShowing,
                     onPressed: _toggle,
                   ),
                 ],
@@ -150,41 +116,45 @@ class _MacTransfersButtonState extends ConsumerState<MacTransfersButton> {
           width: width,
           child: TapRegion(
             groupId: this,
-            onTapOutside: (_) => _close(),
-            child: MacOwnKeys(
-              onClose: _close,
-              child: Container(
-                constraints: BoxConstraints(
-                  maxHeight: max(
-                    120,
-                    min(
-                      MacSizes.transfers.height,
-                      at.overlaySize.height - top - Space.x3,
+            onTapOutside: (_) => closeTransfers(),
+            child: KitTransfersLeave(
+              child: MacOwnKeys(
+                onClose: closeTransfers,
+                takesKeyboard:
+                    ref.read(transfersListProvider) == TransfersShown.asked,
+                child: Container(
+                  constraints: BoxConstraints(
+                    maxHeight: max(
+                      120,
+                      min(
+                        MacSizes.transfers.height,
+                        at.overlaySize.height - top - Space.x3,
+                      ),
                     ),
                   ),
-                ),
-                clipBehavior: Clip.antiAlias,
-                decoration: BoxDecoration(
-                  color: s.menu,
-                  borderRadius: BorderRadius.circular(MacSizes.menuRadius),
-                  border: Border.all(
-                    color: Colors.black.withValues(alpha: dark ? .5 : .12),
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: dark ? .4 : .2),
-                      blurRadius: 24,
-                      offset: const Offset(0, 8),
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    color: s.menu,
+                    borderRadius: BorderRadius.circular(MacSizes.menuRadius),
+                    border: Border.all(
+                      color: Colors.black.withValues(alpha: dark ? .5 : .12),
                     ),
-                  ],
-                ),
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: Semantics(
-                    scopesRoute: true,
-                    explicitChildNodes: true,
-                    label: 'Transfers',
-                    child: MacTransfersPopover(onClose: _close),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: dark ? .4 : .2),
+                        blurRadius: 24,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: Semantics(
+                      scopesRoute: true,
+                      explicitChildNodes: true,
+                      label: 'Transfers',
+                      child: MacTransfersPopover(onClose: closeTransfers),
+                    ),
                   ),
                 ),
               ),

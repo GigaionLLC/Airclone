@@ -4,6 +4,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/shell_layout.dart';
 import '../commands/app_commands.dart';
 import '../commands/command_menus.dart';
 import '../layout_kit/home_pick.dart';
@@ -13,6 +14,7 @@ import 'explorer_form.dart';
 import 'explorer_menu.dart';
 import 'explorer_menu_commands.dart';
 import 'explorer_style.dart';
+import 'explorer_transfers.dart';
 
 /// New, the clipboard, sort, view and transfers of the active pane. What does
 /// not fit moves into "See more", which also has everything the app can do that
@@ -33,9 +35,9 @@ class ExplorerCommandBar extends ConsumerWidget {
 
   static const double _denseSide = 4;
 
-  /// The least a [dense] bar needs: New, "See more" and Details.
+  /// The least a [dense] bar needs: New, "See more", Transfers and Details.
   static double leastWidth(BuildContext context) =>
-      3 * ExplorerSizing.of(context).commandWidth + 2 * _denseSide + 16;
+      4 * ExplorerSizing.of(context).commandWidth + 2 * _denseSide + 16;
 
   /// What it needs with [onlyMore].
   static double moreWidth(BuildContext context) =>
@@ -151,11 +153,24 @@ class ExplorerCommandBar extends ConsumerWidget {
 
     final newLabel = dense && room < 400 ? null : AppCommands.newMenu.label(s);
     final detailsLabel = room > 680 ? 'Details' : null;
+    // A bar of its own always has the name of these two in it.
+    const transfers = ExplorerTransfersButton.label;
+    final named = !dense || room > 520;
+    final transfersWidth = widthOf(
+      AppCommands.showTransfers,
+      named ? transfers : null,
+    );
+    final moreLabel = onlyMore || dense ? null : 'More';
     final fixed =
         2 * side +
         widthOf(AppCommands.newMenu, newLabel) +
         gap +
-        sizing.commandWidth + // See more
+        (moreLabel == null
+            ? sizing.commandWidth
+            : widthOf(AppCommands.newMenu, moreLabel)) +
+        1 + // for a screen reader
+        transfersWidth +
+        gap +
         widthOf(AppCommands.details, detailsLabel);
     // With a place selected on This PC, Paste goes into it.
     final into = s.place != null && AppCommands.pasteInto.applies(s);
@@ -275,9 +290,13 @@ class ExplorerCommandBar extends ConsumerWidget {
             ],
           ExplorerCommandButton(
             key: const ValueKey('more'),
-            width: sizing.commandWidth,
+            width: moreLabel == null
+                ? sizing.commandWidth
+                : widthOf(AppCommands.newMenu, moreLabel),
             height: sizing.commandButton,
             text: text,
+            label: moreLabel,
+            framed: true,
             icon: ExplorerCommandGlyph(
               FluentIcons.more_horizontal_20_regular,
               color: style.c.text,
@@ -296,7 +315,21 @@ class ExplorerCommandBar extends ConsumerWidget {
             ),
           ),
           if (!onlyMore) ...[
-            const Spacer(),
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: ExplorerTransfersButton(
+                  key: const ValueKey('transfers-button'),
+                  width: transfersWidth,
+                  height: sizing.commandButton,
+                  text: text,
+                  named: named,
+                  onShowAll: () =>
+                      ref.read(jobsDockExpandedProvider.notifier).state = true,
+                ),
+              ),
+            ),
+            SizedBox(width: gap),
             button(AppCommands.details, label: detailsLabel),
           ],
         ],

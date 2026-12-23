@@ -255,6 +255,7 @@ class JobsController extends Notifier<List<Job>> {
     required String dest,
     int total = 0,
     JobStatus status = JobStatus.running,
+    bool inBackground = false,
   }) {
     final job = Job(
       id: _nextId++,
@@ -263,6 +264,7 @@ class JobsController extends Notifier<List<Job>> {
       dest: dest,
       total: total,
       status: status,
+      inBackground: inBackground,
     );
     _look();
     _at[job.id] = _jobs.length;

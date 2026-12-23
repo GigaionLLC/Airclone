@@ -332,6 +332,7 @@ final _shownOrHidden = {
   AppCommands.pathBar: 'Path Bar',
   AppCommands.statusBar: 'Status Bar',
   AppCommands.splitView: 'Second Pane',
+  AppCommands.showTransfers: 'Show Transfers',
   AppCommands.transfersPanel: 'Transfers List',
 };
 

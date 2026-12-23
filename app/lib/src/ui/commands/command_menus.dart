@@ -45,7 +45,7 @@ abstract final class CommandMenus {
       AppCommands.savedTasks,
       AppCommands.backupWizard,
       AppCommands.bandwidth,
-      AppCommands.transfersPanel,
+      AppCommands.showTransfers,
     ],
     [AppCommands.palette, AppCommands.keyboardHelp, AppCommands.settings],
   ];

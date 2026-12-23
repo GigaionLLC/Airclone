@@ -10,9 +10,12 @@ import '../state/host_platform.dart';
 import '../state/local_locations.dart';
 import '../state/pane_layout.dart';
 import '../state/remotes_provider.dart';
+import '../state/transfers_list.dart';
 import 'browser_pane.dart';
 import 'engine_gate.dart';
 import 'jobs_dock.dart';
+import 'layout_kit/transfers_open.dart';
+import 'layout_kit/transfers_strip.dart';
 import 'mobile_action_sheets.dart';
 import 'pane_search_box.dart';
 import 'pane_split.dart';
@@ -99,6 +102,12 @@ class _MobileHomeScreenState extends ConsumerState<MobileHomeScreen> {
     // False on every phone and every other platform, so everything it gates
     // below is unreachable off a television.
     final tv = androidIsTelevision;
+    // Its list of transfers is a page of its own.
+    ref.listen(transfersListProvider, (_, shown) {
+      if (shown != TransfersShown.asked) return;
+      ref.read(transfersListProvider.notifier).close();
+      setState(() => _tab = 1);
+    });
     final Widget tabBody = switch (_tab) {
       0 => const _MobileFiles(),
       1 => const _MobileTransfers(),
@@ -176,7 +185,17 @@ class _MobileHomeScreenState extends ConsumerState<MobileHomeScreen> {
                     ),
                   ),
                 )
-              : tabBody,
+              : _tab == 1
+              ? tabBody
+              : Column(
+                  children: [
+                    Expanded(child: tabBody),
+                    KitTransfersStrip(
+                      closeIcon: const Icon(Icons.close, size: 16),
+                      touch: isTouchPrimary,
+                    ),
+                  ],
+                ),
         ),
         floatingActionButton: fabVisible
             ? FloatingActionButton(
@@ -200,6 +219,7 @@ class _MobileHomeScreenState extends ConsumerState<MobileHomeScreen> {
                       ref.read(paneProvider(active).notifier).clear();
                     }
                   }
+                  if (i == 1) closeTransfersList(ref);
                   setState(() => _tab = i);
                 },
                 destinations: const [
