@@ -37,6 +37,10 @@ class _KitTvHomeState extends ConsumerState<KitTvHome> {
   /// The focus still has to come here.
   bool _landing = true;
 
+  /// It came to the button for a new remote only because the remotes were not
+  /// there yet, and no key was pressed since.
+  bool _early = false;
+
   static const _add = 'add';
   static const _retry = 'retry';
   static const _gap = Space.x2;
@@ -62,8 +66,17 @@ class _KitTvHomeState extends ConsumerState<KitTvHome> {
     _landing = false;
     // The place just left, or the first one.
     final last = ref.read(homeSelectedProvider(widget.pane));
-    _node(_shown.contains(last) ? last! : _shown.first).requestFocus();
+    final to = _shown.contains(last) ? last! : _shown.first;
+    _early = to == _add && !ref.read(remotePlacesProvider).hasValue;
+    _node(to).requestFocus();
   }
+
+  /// OK is not to add a remote when all one did was start the app.
+  void _remotesCame() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!mounted || !_early) return;
+    _early = false;
+    if (_node(_add).hasPrimaryFocus) _node(_shown.first).requestFocus();
+  });
 
   void _open(KitPlace p) =>
       ref.read(paneProvider(widget.pane).notifier).goTo(p.remote, p.path);
@@ -81,6 +94,7 @@ class _KitTvHomeState extends ConsumerState<KitTvHome> {
   }
 
   KeyEventResult _key(KeyEvent e) {
+    _early = false;
     if (e is KeyUpEvent || textEditingHasFocus()) return KeyEventResult.ignored;
     final scope = FocusScope.of(context, createDependency: false);
     return kitTvLine(scope, e.logicalKey)
@@ -92,6 +106,7 @@ class _KitTvHomeState extends ConsumerState<KitTvHome> {
   Widget build(BuildContext context) {
     final s = KitTvLook.of(context);
     final remotes = ref.watch(remotePlacesProvider);
+    if (_early && remotes.hasValue) _remotesCame();
     final tv = KitTvTheme.of(context);
     final groups = [
       for (final (group, title) in tv.homeGroups)
