@@ -168,6 +168,26 @@ class LinuxSizes {
   static const double question = 372;
   static const double dialogInset = 24;
   static const double propertiesPicture = 96;
+
+  /// Between a small window and the edges of the window it lies in. Ours.
+  static const double dialogMargin = 24;
+
+  /// The round button that closes one.
+  static const double closeButton = 24;
+
+  /// From the edge of a small window to its cards, and from there to the text.
+  static const double cardInset = 17;
+  static const double cardPadding = 14;
+  static const double switchWidth = 46;
+  static const double switchHeight = 26;
+  static const double pattern = 378;
+
+  /// The choice of columns or captions. Ours.
+  static const double choices = 420;
+
+  /// The preview: its part of the window, and at most this. Ours.
+  static const double previewShare = .86;
+  static const Size preview = Size(1100, 860);
   double get dialogButton => _by(44, 48, 56);
   double get field => _by(34, 48, 56);
   double get cardRow => _by(54, 56, 60);
@@ -590,6 +610,11 @@ class LinuxStyle {
       blurRadius: 14,
       offset: const Offset(0, 4),
     ),
+  ];
+
+  /// The fainter one around a card in a small window. Ours.
+  List<BoxShadow> get cardShadow => const [
+    BoxShadow(color: Color(0x1F000000), blurRadius: 3, offset: Offset(0, 1)),
   ];
 
   static LinuxStyle of(BuildContext context) {
