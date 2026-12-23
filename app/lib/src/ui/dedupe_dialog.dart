@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../rclone/models/remote.dart';
 import '../state/cloud_placeholder.dart';
 import '../state/dedupe.dart';
+import '../state/pane_search.dart' show pathBelow;
 import 'dialog_body.dart';
 import 'format.dart';
 import 'op_failure.dart';
@@ -164,8 +165,8 @@ class _DedupeDialogState extends State<_DedupeDialog> {
         for (final item in (probe['list'] as List? ?? const [])) {
           final m = (item as Map).cast<String, dynamic>();
           if ((m['IsDir'] ?? false) as bool) continue;
-          final p = (m['Path'] ?? '') as String;
-          final within = widget.basePath.isEmpty ? p : '${widget.basePath}/$p';
+          // The whole path from the top of the remote, see [pathBelow].
+          final within = (m['Path'] ?? '') as String;
           final entry = RcloneFile.fromJson(m);
           allCount++;
           allSizes.add(entry.size);
@@ -229,7 +230,8 @@ class _DedupeDialogState extends State<_DedupeDialog> {
       var leftOut = 0;
       for (final m in items) {
         final f = DupFile.fromJson(m);
-        if (f == null) continue;
+        // Not in this folder: nothing to offer for a delete.
+        if (f == null || pathBelow(widget.basePath, f.path) == null) continue;
         shared.contains(f.path) ? leftOut++ : files.add(f);
       }
       final groups = findDuplicateGroups(files);
@@ -320,10 +322,7 @@ class _DedupeDialogState extends State<_DedupeDialog> {
     String? firstError;
     for (final t in targets) {
       try {
-        final remote = widget.basePath.isEmpty
-            ? t.path
-            : '${widget.basePath}/${t.path}';
-        await RcApi(widget.client).operations.deleteFile(widget.fs, remote);
+        await RcApi(widget.client).operations.deleteFile(widget.fs, t.path);
         done++;
       } catch (e) {
         failed++;
@@ -549,7 +548,7 @@ class _DedupeDialogState extends State<_DedupeDialog> {
             ),
             Expanded(
               child: Text(
-                f.path,
+                pathBelow(widget.basePath, f.path) ?? f.path,
                 style: TextStyle(
                   color: willDelete ? c.textFaint : c.text,
                   fontSize: 12,

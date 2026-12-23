@@ -34,9 +34,20 @@ const Map<String, Object?> kRecursiveScanOpt = {
   'showHash': false,
 };
 
-/// One entry found by a recursive scan, already placed in the remote: rclone
-/// answers with paths RELATIVE to the folder it listed, and that is resolved
-/// once here so nothing downstream builds a path from the pane's folder.
+/// The part of [path] below [folder], or null when it is not in there.
+///
+/// `operations/list` gives every entry with its whole path from the top of the
+/// `fs`, whatever folder was listed. Joining the folder on again points at
+/// another file, and a delete then takes that one. (`rclone lsjson` differs: it
+/// makes the folder the `fs`.)
+String? pathBelow(String folder, String path) {
+  if (folder.isEmpty) return path;
+  return path.startsWith('$folder/') ? path.substring(folder.length + 1) : null;
+}
+
+/// One entry found by a recursive scan, with its place in the remote. That is
+/// worked out once here so nothing downstream builds a path from the pane's
+/// folder.
 @immutable
 class SearchHit {
   const SearchHit({
@@ -59,16 +70,22 @@ class SearchHit {
 }
 
 /// The scan's answer as [SearchHit]s rooted at [basePath], capped at [cap].
-/// Returns the hits and whether the cap cut the list short.
+/// Returns the hits and whether some are missing: the cap cut the list short, or
+/// an entry is not in [basePath], and a guess where it is could hit another file.
 (List<SearchHit>, bool) hitsFromListing(
   List<RcloneFile> files,
   String basePath, {
   int cap = kSearchScanCap,
 }) {
   final out = <SearchHit>[];
+  var missing = false;
   for (final f in files) {
     if (out.length >= cap) return (out, true);
-    final rel = f.path.isEmpty ? f.name : f.path;
+    final rel = pathBelow(basePath, f.path);
+    if (rel == null || rel.isEmpty) {
+      missing = true;
+      continue;
+    }
     final slash = rel.lastIndexOf('/');
     final relParent = slash < 0 ? '' : rel.substring(0, slash);
     out.add(
@@ -81,7 +98,7 @@ class SearchHit {
       ),
     );
   }
-  return (out, false);
+  return (out, missing);
 }
 
 /// The words of [query], lower-cased. Every one of them has to match.

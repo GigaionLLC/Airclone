@@ -1418,6 +1418,35 @@ void _realEngine() {
         File('$root/w/$path').openSync(mode: FileMode.append)
           ..lockSync(FileLock.exclusive);
 
+    test('a search below the top finds the file itself, not one of the same '
+        'name a folder deeper', () async {
+      final sub = Directory('$root/r/Holiday/Holiday')
+        ..createSync(recursive: true);
+      File('$root/r/Holiday/a.jpg').writeAsStringSync('the one that is meant');
+      File('${sub.path}/a.jpg').writeAsStringSync('another');
+      final client = c.read(engineControllerProvider).client!;
+      final fs = '$root/r';
+      final files = await scanRecursive(
+        client,
+        fs,
+        'Holiday',
+        job: SearchJob(),
+      );
+      final (all, missing) = hitsFromListing(files!, 'Holiday');
+      expect(missing, isFalse);
+      expect(all.map((h) => h.absPath).toSet(), {
+        'Holiday/Holiday',
+        'Holiday/a.jpg',
+        'Holiday/Holiday/a.jpg',
+      });
+      final meant = all.singleWhere(
+        (h) => h.relParent.isEmpty && !h.entry.isDir,
+      );
+      await RcApi(client).operations.deleteFile(fs, meant.absPath);
+      expect(File('$root/r/Holiday/a.jpg').existsSync(), isFalse);
+      expect(File('${sub.path}/a.jpg').readAsStringSync(), 'another');
+    });
+
     test(
       'a file and a folder that cannot be moved replace nothing',
       () async {

@@ -20,11 +20,13 @@ void main() {
   });
 
   group('hitsFromListing', () {
-    test('resolves rclone\'s relative paths against the search root once', () {
+    // Checked with rclone 1.75.1: a listing of Media in `work:` answers with
+    // Media/a.txt, not with a.txt.
+    test('takes rclone\'s paths, which start at the top of the remote', () {
       final (hits, truncated) = hitsFromListing([
-        _f('a.txt'),
-        _f('Photos', dir: true),
-        _f('Photos/2024/beach.jpg'),
+        _f('Media/a.txt'),
+        _f('Media/Photos', dir: true),
+        _f('Media/Photos/2024/beach.jpg'),
       ], 'Media');
       expect(truncated, isFalse);
       expect(hits.map((h) => h.absPath), [
@@ -40,6 +42,29 @@ void main() {
       final (hits, _) = hitsFromListing([_f('x/y.txt')], '');
       expect(hits.single.absPath, 'x/y.txt');
       expect(hits.single.parentPath, 'x');
+    });
+
+    test('a folder in a folder of the same name is itself', () {
+      final (hits, _) = hitsFromListing([
+        _f('Holiday/IMG_1002.jpg'),
+        _f('Holiday/Holiday/IMG_1002.jpg'),
+      ], 'Holiday');
+      expect(hits.map((h) => h.absPath), [
+        'Holiday/IMG_1002.jpg',
+        'Holiday/Holiday/IMG_1002.jpg',
+      ]);
+      expect(hits.map((h) => h.relParent), ['', 'Holiday']);
+    });
+
+    test('leaves out what is not in the folder, and says that some are '
+        'missing', () {
+      final (hits, missing) = hitsFromListing([
+        _f('a.txt'),
+        _f('Holidays/b.txt'),
+        _f('Holiday/c.txt'),
+      ], 'Holiday');
+      expect(hits.map((h) => h.absPath), ['Holiday/c.txt']);
+      expect(missing, isTrue);
     });
 
     test('stops at the cap and says so', () {
@@ -105,9 +130,9 @@ void main() {
 
   test('siblingsIn returns a folder\'s entries from the scan', () {
     final (all, _) = hitsFromListing([
-      _f('A/x.txt'),
-      _f('A/y.txt'),
-      _f('B/x.txt'),
+      _f('root/A/x.txt'),
+      _f('root/A/y.txt'),
+      _f('root/B/x.txt'),
     ], 'root');
     expect(siblingsIn(all, 'root/A').map((f) => f.name), ['x.txt', 'y.txt']);
     expect(siblingsIn(all, 'root/C'), isEmpty);
