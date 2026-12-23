@@ -823,7 +823,7 @@ void main() {
       'Rename',
       'Properties',
       'Select all',
-      'Preview',
+      'Open',
       'Copy as path',
       'Checksums…',
       'Get public link',

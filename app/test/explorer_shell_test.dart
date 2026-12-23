@@ -756,7 +756,7 @@ void main() {
     await menu(
       () => shell.click(_in(left, 'alpha.txt'), button: kSecondaryButton),
       [
-        'Preview',
+        'Open',
         'Download',
         'Compress',
         'Copy as path',

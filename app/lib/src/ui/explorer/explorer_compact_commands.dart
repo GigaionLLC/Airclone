@@ -153,6 +153,7 @@ abstract final class ExplorerCompactCommands {
       AppCommands.sortSize,
     ],
     [AppCommands.sortAscending, AppCommands.sortDescending],
+    [AppCommands.groupBy],
   ];
 
   static ExplorerCommandGroups view(CommandScope s, {required bool touch}) => [

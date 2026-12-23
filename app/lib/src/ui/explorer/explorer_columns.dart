@@ -163,6 +163,9 @@ class ExplorerColumns {
   static const _easyName = 180.0;
   static const _mostType = 200.0;
 
+  /// A row gets no wider by that: the file area ends it at 1600.
+  static const _widestRow = 1600 - 2 * explorerDetailsInset;
+
   /// How much larger than normal the text is. Until someone sizes a column, all
   /// of them grow with it as far as the pane has room.
   double textScale = 1;
@@ -229,7 +232,7 @@ class ExplorerColumns {
     double most,
   ) {
     final type = widths[ExplorerColumn.type];
-    final free = room - _sum(widths.values);
+    final free = math.min(room, _widestRow) - _sum(widths.values);
     if (type != null && free > 0) {
       widths[ExplorerColumn.type] = math.max(type, math.min(type + free, most));
     }
