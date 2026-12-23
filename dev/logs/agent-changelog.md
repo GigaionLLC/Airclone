@@ -13,6 +13,13 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22] - The README pictures, taken by one command
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `tool/headless/` (new `readme.sh` and `readme/`; `run.sh`, `common.sh`, `inside/start.sh`), `dev/headless-lab.md`, `docs/screenshots/` (new `style-*`, `copy-*`, `split-*`, `narrow-*`)
+**Database/API Changes:** None
+**Summary:** `tool/headless/readme.sh BUILD` takes the pictures of the three styles again from any build, with invented clouds and photos it draws itself; the pictures here are drafts, to be taken again from the final 1.2.0.
+
 ## [2026-12-22] - Advanced mode always on, Windows Style as the default look
 
 **Agent:** Claude Code (Claude Opus 5.6)

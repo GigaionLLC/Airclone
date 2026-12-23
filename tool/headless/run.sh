@@ -5,11 +5,12 @@
 #     --build NAME                 which build (default main)
 #     --name NAME                  name of this run (default: made up)
 #     --light | --dark             default light
-#     --layout explorer|airclone   default explorer
+#     --layout NAME                explorer (default), mac, linux or airclone
 #     --text-scale N               the desktop's text size, e.g. 1.5
 #     --ui-scale N                 Airclone's own Interface size, e.g. 1.25
 #     --pref KEY=JSON              any other stored setting; may be repeated
 #     --screen WxH                 the display, for resizing (default 2560x1600)
+#     --sample VOLUME              other sample data: a Docker volume with a setup.sh
 #     --script FILE                run it, save a contact sheet, then stop
 #     --keep                       leave the app running after the script
 #     --out DIR                    default tool/headless/out/<name>
@@ -20,7 +21,7 @@ source "$(dirname "$0")/common.sh"
 usage() { sed -n '2,/^source/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 2; }
 [[ "${1:-}" =~ ^[0-9]+x[0-9]+$ ]] || usage
 size="$1"; shift
-build=main name="" theme=light layout=explorer text=1.0 ui="" prefs="" screen=2560x1600 script="" keep="" out=""
+build=main name="" theme=light layout=explorer text=1.0 ui="" prefs="" screen=2560x1600 script="" keep="" out="" sample=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --light|--dark) theme="${1#--}"; shift; continue ;;
@@ -35,13 +36,14 @@ while [ $# -gt 0 ]; do
     --ui-scale) ui="$2" ;;
     --pref) prefs+="$2"$'\n' ;;
     --screen) screen="$2" ;;
+    --sample) sample=(-v "$2:/sample:ro") ;;
     --script) script="$2" ;;
     --out) out="$2" ;;
     *) usage ;;
   esac
   shift 2
 done
-[[ "$layout" = explorer || "$layout" = airclone ]] || usage
+[[ "$layout" =~ ^(explorer|mac|linux|airclone)$ ]] || usage
 [ -z "$script" ] || [ -r "$script" ] || die "no such script: $script"
 name="${name:-run-$(date +%H%M%S)-$RANDOM}"
 usable_name "$name"; usable_name "$build"
@@ -56,7 +58,7 @@ box="$PREFIX-run-$name"
 docker run -d --rm --init --name "$box" \
   --network none --cap-drop ALL --security-opt no-new-privileges \
   --shm-size 256m --memory 4g \
-  -v "$PREFIX-build-$build:/work:ro" -v "$PREFIX-shaders:/shaders" -v "$(hostpath "$out"):/out" \
+  -v "$PREFIX-build-$build:/work:ro" -v "$PREFIX-shaders:/shaders" -v "$(hostpath "$out"):/out" "${sample[@]}" \
   -e HOME=/home/sample -e DISPLAY=:99 -e LIBGL_ALWAYS_SOFTWARE=1 -e GALLIUM_DRIVER=llvmpipe \
   -e MESA_SHADER_CACHE_DIR=/shaders \
   -e GDK_BACKEND=x11 -e NO_AT_BRIDGE=1 -e GSETTINGS_BACKEND=keyfile \

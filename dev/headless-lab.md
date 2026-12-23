@@ -30,7 +30,8 @@ By hand, to find the points to click:
 | Command | What to know |
 | :--- | :--- |
 | `build.sh CHECKOUT [NAME] [--from OTHER]` | Every NAME is a build of its own. `--from` starts a new one as a copy, which saves the native compile. |
-| `run.sh WxH [options]` | `--build`, `--light`/`--dark`, `--layout explorer\|airclone`, `--text-scale 1.5` (the desktop's text size), `--ui-scale 1.25` (our own Interface size), `--pref KEY=JSON`, `--script FILE`, `--keep`. Run it bare for all of them. |
+| `run.sh WxH [options]` | `--build`, `--light`/`--dark`, `--layout explorer\|mac\|linux\|airclone`, `--text-scale 1.5` (the desktop's text size), `--ui-scale 1.25` (our own Interface size), `--pref KEY=JSON`, `--sample VOLUME`, `--script FILE`, `--keep`. Run it bare for all of them. |
+| `readme.sh BUILD` | Takes the pictures of the README again; see below. |
 | `act.sh RUN COMMAND` | `act.sh RUN help` lists the commands. `act.sh list` shows what is running. |
 
 A point is a pixel of the app window, the same as in its picture. Every `act.sh` command that worked
@@ -48,6 +49,42 @@ own output in `app.log`, and the script.
   `expect-same` or `expect-file` first, then `wait 2`: the list follows the disk up to a second later.
 - A click goes to a point, not to a button. A layout change moves the points; look at the contact
   sheet when a script starts to fail.
+
+## The pictures of the README
+
+[`readme.sh`](../tool/headless/readme.sh) takes all of them again, straight into
+[`docs/screenshots/`](../docs/screenshots). It takes about two minutes. Look at every picture before
+you commit it: the script knows that a run worked, not that it looks good.
+
+```bash
+cd tool/headless
+./build.sh ../.. readme              # the version to show
+./readme.sh readme                   # or, for a few: --only linux, --only narrow, --only copy-macos
+```
+
+`--linux BUILD` takes the Linux Style pictures from another build, `--out DIR` saves them elsewhere.
+If somebody else is using another version of the lab on this PC, run both commands with
+`LAB_IMAGE=airclone-headless-readme` in front, which gives you an image of your own.
+
+| File, with `windows`, `macos` and `linux` for `NAME` | Shows |
+| :--- | :--- |
+| `style-NAME-light.png`, `style-NAME-dark.png` | The same folder in each style, 1280x800 |
+| `copy-NAME.png` | A copy that is running, with the list of transfers open |
+| `split-NAME.png` | Two folders side by side |
+| `narrow-NAME.png` | A window of 620x800 |
+
+- **Everything in them is made up.** [`readme/sample.py`](../tool/headless/readme/sample.py) draws the
+  photos and makes the files; [`readme/setup.sh`](../tool/headless/readme/setup.sh) makes the seven
+  clouds. "Home server" (SFTP) and "Photo archive" (S3) really answer, from inside the container. The
+  other five have invented sign-ins and are only there to be seen in the list: do not open them in a picture.
+- **The app opens at the right folder by itself,** through its own stored settings (`window_tabs_v1`,
+  `view_memory_v1`, `explorer_view_v1`), so most pictures need no click. Linux Style goes there by typing
+  the path. The three `readme/copy-*.sh` do click, on the button that opens the transfers: when that
+  button moves, change the point there. The pictures of every step stay in `out/readme/`.
+- **To add one,** add a `picture` line to `readme.sh`, and a script in `readme/` if it has to do something.
+  The last picture a script takes is the one that is saved, with 256 colors to keep it small. Above
+  250 KB `readme.sh` fails.
+- The free space shown is that of the Docker disk, so it differs a little each time.
 
 ## What is in it
 
