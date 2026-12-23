@@ -180,7 +180,28 @@ class MacSizes {
   // Get Info, which nobody has measured: ours.
   static const double info = 270;
   static const double infoIcon = 48;
+
+  /// Where the first panel is, from the right and the top, and how far the next
+  /// is from it.
+  static const Offset infoPlace = Offset(40, 64);
+  static const double infoStep = 24;
+  static const double infoLeast = 160;
   double get infoRow => _tall(17);
+
+  // Quick Look and the transfers under their button: ours too.
+  /// The row on top of Quick Look and Get Info, which moves them.
+  double get panelBar => _by(36, 48, 56);
+  static const double quickLookMost = .8;
+  static const Size quickLookLeast = Size(320, 260);
+
+  /// Around a card, and until the size of a film is known.
+  static const Size quickLookCard = Size(460, 340);
+  static const double quickLookFilm = 960;
+  static const double lookIcon = 128;
+  static const double factLabel = 84;
+  static const Size transfers = Size(340, 460);
+  static const double transferRing = 27;
+  static const double transferBar = 4;
 
   /// How wide the place is where an edge can be dragged.
   double get grip => input == MacInput.mouse ? 8 : 24;

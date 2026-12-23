@@ -14,6 +14,8 @@ import '../layout_kit/back.dart';
 import '../layouts/plain_shell.dart';
 import '../touch.dart' show isTouchPrimary;
 import 'mac_content.dart';
+import 'mac_keys.dart';
+import 'mac_panels.dart';
 import 'mac_path_bar.dart';
 import 'mac_preview.dart';
 import 'mac_region.dart';
@@ -114,6 +116,7 @@ class _MacShellState extends ConsumerState<MacShell> {
 
   @override
   Widget build(BuildContext context) {
+    watchMacKeys(ref);
     if (MediaQuery.sizeOf(context).width < MacShell.narrowest) {
       return const PlainShell();
     }
@@ -126,7 +129,7 @@ class _MacShellState extends ConsumerState<MacShell> {
           onKeyEvent: (_, e) => _key(e),
           child: Listener(
             onPointerDown: _pointerDown,
-            child: const MacWideShell(),
+            child: const MacPanels(child: MacWideShell()),
           ),
         ),
       ),
