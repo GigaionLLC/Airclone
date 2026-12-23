@@ -83,12 +83,12 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
   experimental layouts** under Settings → Appearance. It is arranged like Windows Explorer, for any size
   of window; phones and televisions have a first, simple version. The Web UI offers it too. See
   [Windows Style](browsing.md#windows-style).
-- **macOS Style and Linux Style** (⏳) can be picked once experimental layouts are shown. macOS Style is
-  arranged for every size of window on computers and in the Web UI, and for phones and tablets: a side bar,
-  tabs, lists, icons, columns and a gallery, or on a phone one page at a time with `Browse`, `Recents` and
-  `Transfers` at the bottom. Columns need a window 700 pixels wide under fingers, and 600 with a mouse. It is
-  still being tested. Televisions show the Airclone layout with it, and so does Linux Style everywhere, with
-  other keys. macOS Style is not in the builds from Apple's stores, nor in the `.ipa`.
+- **macOS Style and Linux Style** (⏳) can be picked once experimental layouts are shown. Both have a form for
+  every size of window on computers and in the Web UI, for phones, for tablets and, with large tiles and rows,
+  for the remote control of a television. macOS Style has a side bar, tabs, lists that fold open, icons, columns,
+  a gallery and Quick Look, or on a phone one page at a time with `Browse`, `Recents` and `Transfers` at the
+  bottom. Columns need a window 700 pixels wide under fingers, and 600 with a mouse. Both are still being tested.
+  macOS Style is not in the builds from Apple's stores, nor in the `.ipa`.
 - **Choose your look** is shown once when you first open Airclone, and any time from Settings →
   Appearance. On Windows and Android, except on Android TV, it is only in Settings for now, because the
   look meant for them is not finished. `Windows Style` is there only while experimental layouts are shown,
@@ -213,6 +213,7 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | rclone engine included, nothing to download | ✅ | ✅ | ⚠️ one click | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Update the rclone engine from Settings | ✅ | ❌ | ✅ | ❌ | ✅ | ⚠️ | ❌ | ❌ | ❌ |
+| Try a beta of rclone | ✅ | ❌ | ✅ | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Choose the engine (separate process or in-app) | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | The app updates itself | ✅ | ✅ Store | ✅ | ✅ Store | ✅ | ⚠️ | ⚠️ Play only | ⚠️ Play only | ✅ Store |
 
@@ -221,6 +222,9 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 - **Engine updates.** Every store build updates its engine only when the app itself updates, through
   the store. The Flatpak from the Releases page can update its engine in Settings; the Flathub
   Flatpak cannot. Android and iOS always use the engine that shipped with the app.
+- **A beta of rclone** can be chosen in Settings where Airclone may bring its own engine: the Windows,
+  macOS and Linux downloads. A store or a Flatpak delivers the engine with the app. See
+  [Trying a beta of rclone](getting-started.md#trying-a-beta-of-rclone).
 - **App updates.** The Windows installer, the Windows portable zip, the macOS download, the Linux
   AppImage and the tar.gz can replace themselves from inside the app. The Flatpak from the Releases
   page and the Android APK tell you a new version is out, and you install it yourself. Flathub,

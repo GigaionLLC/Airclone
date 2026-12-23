@@ -393,9 +393,7 @@ void main() {
     expect(shell.client.sent('operations/list'), hasLength(before + 1));
   });
 
-  _test('a transfer opens its list, and Show all opens the dock', (
-    t,
-  ) async {
+  _test('a transfer opens its list, and Show all opens the dock', (t) async {
     final shell = await _pump(t, dual: true, size: const Size(1600, 800));
     await shell.pane(1).navigateTo('Photos');
     await shell.settle();

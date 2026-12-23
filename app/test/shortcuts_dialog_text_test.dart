@@ -9,11 +9,7 @@ import 'support/explorer_command_rig.dart';
 
 void main() {
   testWidgets('at text size 2 the words stay whole', (t) async {
-    final r = await pumpCommands(
-      t,
-      size: const Size(1400, 900),
-      textScale: 2,
-    );
+    final r = await pumpCommands(t, size: const Size(1400, 900), textScale: 2);
     final home = t.element(find.byType(Scaffold).first);
     showShortcutsDialog(home);
     await r.settle();

@@ -6,13 +6,16 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';
 
-/// How a layout wants its icons drawn. Both come from the same shapes.
+/// How a layout wants its icons drawn. All come from the same shapes.
 enum GlyphStyle {
   /// Thin lines and tight corners, for the Windows-style layout.
   sharp(weight: 1.4, corner: .5, join: StrokeJoin.miter),
 
   /// A little heavier and rounder, for the Mac-style layout.
-  soft(weight: 1.8, corner: 1.3, join: StrokeJoin.round);
+  soft(weight: 1.8, corner: 1.3, join: StrokeJoin.round),
+
+  /// Thick lines with round ends, for the Linux-style layout.
+  bold(weight: 2.3, corner: 1.2, join: StrokeJoin.round);
 
   const GlyphStyle({
     required this.weight,
@@ -486,8 +489,12 @@ class GlyphPaths {
 
 /// Where the 24 grid lands on the pixels of one size.
 class _Fit {
+  /// Any heavier and small icons fill up and leave their square.
+  static const double _most = 2.34;
+
   _Fit(int px, this.style, bool bold) : k = px / 24 {
-    final w = math.max(1.0, style.weight * (bold ? 1.3 : 1) * k);
+    final heavy = math.max(style.weight, math.min(style.weight * 1.3, _most));
+    final w = math.max(1.0, (bold ? heavy : style.weight) * k);
     // What a thin line has beyond whole pixels is a grey edge on both sides. It
     // keeps some of it, to stay as heavy as it should be, but not all.
     final whole = w.floor(), rest = w - whole;

@@ -11,6 +11,7 @@ import '../layouts/layout_page.dart';
 import '../layouts/layout_session.dart';
 import '../layouts/layout_spec.dart';
 import '../settings_screen.dart' show TitleBarSettingsRow;
+import '../theme/tokens.dart';
 import 'mac_enter_hint.dart';
 import 'mac_file_area.dart';
 import 'mac_info.dart';
@@ -20,16 +21,14 @@ import 'mac_quick_look.dart';
 import 'mac_region.dart';
 import 'mac_shell.dart';
 import 'mac_style.dart';
+import 'mac_tv.dart';
 
 final macSpec = LayoutSpec(
   keys: macKeys,
-  shell: () => const KitMessages(child: LayoutPage(child: MacShell())),
-  forms: const {
-    DeviceForm.desktop,
-    DeviceForm.web,
-    DeviceForm.phone,
-    DeviceForm.tablet,
-  },
+  shell: () => const KitMessages(
+    child: LayoutPage(child: MacTvOr(child: MacShell())),
+  ),
+  forms: DeviceForm.values.toSet(),
   windowTabs: true,
   // It does not obey these four yet.
   parts: LayoutPart.values.toSet().difference(const {
@@ -47,14 +46,9 @@ final macSpec = LayoutSpec(
         .read(layoutSessionProvider(AppLayout.mac).notifier)
         .leave(keepTabs: keepTabs);
   },
-  // Every question and page: its buttons are as large as a finger.
-  theme: (base, form) => form == DeviceForm.phone || form == DeviceForm.tablet
-      ? base.copyWith(
-          visualDensity: VisualDensity.standard,
-          materialTapTargetSize: MaterialTapTargetSize.padded,
-        )
-      : base,
+  theme: _theme,
   titleBar: macTitleBar,
+  tvText: MacTvStyle.otherText,
   isSolid: true,
   namesBin: true,
   newestFirst: true,
@@ -69,6 +63,32 @@ final macSpec = LayoutSpec(
   sidebarWidth: MacSizes.sidebarWidth,
   favoritesName: 'Favorites',
 );
+
+/// Messages float above the path bar, which says where one is. For fingers every
+/// question and page has buttons as large as those are.
+ThemeData _theme(ThemeData base, DeviceForm form) =>
+    _touched(form, base).copyWith(
+      snackBarTheme: base.snackBarTheme.copyWith(
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(MacSizes.menuRadius),
+        ),
+        insetPadding: const EdgeInsets.fromLTRB(
+          Space.x4,
+          Space.x2,
+          Space.x4,
+          2 * 28 + Space.x3,
+        ),
+      ),
+    );
+
+ThemeData _touched(DeviceForm form, ThemeData base) =>
+    form == DeviceForm.phone || form == DeviceForm.tablet
+    ? base.copyWith(
+        visualDensity: VisualDensity.standard,
+        materialTapTargetSize: MaterialTapTargetSize.padded,
+      )
+    : base;
 
 /// As high and as colored as the toolbar.
 final macTitleBar = TitleBarLook(

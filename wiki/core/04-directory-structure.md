@@ -38,6 +38,8 @@ Airclone/
 │  │     ├─ rclone/         # what the APP keeps of the engine layer; the
 │  │     │  │                #   rest is the airclone_rc package above
 │  │     │  ├─ rclone_engine.dart        # locate / download+verify the rclone binary
+│  │     │  ├─ beta_engine.dart          # a beta of rclone, chosen in Settings
+│  │     │  ├─ rclone_version.dart       # order and names of rclone's versions
 │  │     │  ├─ web_rclone_client.dart    # the Web UI client, talks to OUR server
 │  │     │  └─ models/                   # the app's own: Remote, Job, MountOptions
 │  │     ├─ state/          # Riverpod controllers (engine, remotes, browser) + pure modules
@@ -50,7 +52,7 @@ Airclone/
 │  │        ├─ explorer/                  # the Explorer layout (experimental), one region per file
 │  │        ├─ layout_kit/                # what every layout with its own file views shares, without a look
 │  │        ├─ layouts/                   # what each layout registers, and going from one to another
-│  │        ├─ mac/, linux/               # macOS Style and Linux Style (experimental): shell, spec and keys; `mac/` also has its window, one region per file, and the forms for fingers (`mac_touch_*`, and `mac_compact_*` for phones)
+│  │        ├─ mac/, linux/               # macOS Style and Linux Style (experimental): shell, spec and keys; each has its window, one region per file, and its forms for fingers and televisions (`mac_touch_*`, `mac_compact_*` for phones, `*_tv`)
 │  │        ├─ icons/                     # our own icon set, drawn in code: AppGlyph and AppArt
 │  │        └─ theme/                     # design tokens + AppTheme / the OS skins
 │  ├─ test/                 # unit tests (run in the Linux container / CI)

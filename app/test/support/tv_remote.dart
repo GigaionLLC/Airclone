@@ -7,6 +7,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:airclone/src/state/android_native.dart';
+import 'package:airclone/src/state/app_layout.dart';
 import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/ui/explorer/explorer_tv_parts.dart';
@@ -60,15 +61,19 @@ Map<String, List<Map<String, dynamic>>> tvFolders() => {
 };
 
 class TvRemote {
-  TvRemote._(this.t);
+  TvRemote._(this.t, this.screen);
   final WidgetTester t;
+  final Size screen;
 
-  /// Starts the app cold, in the Explorer layout.
+  /// Starts the app cold, in the Explorer layout unless [layout] says another.
   static Future<TvRemote> start(
     WidgetTester t, {
     Map<String, Object> prefs = const {},
     Brightness brightness = Brightness.dark,
     double text = 1,
+    AppLayout layout = AppLayout.explorer,
+    Size screen = kTvScreen,
+    List<Override> overrides = const [],
   }) async {
     androidIsTelevision = true;
     addTearDown(() => androidIsTelevision = false);
@@ -86,16 +91,17 @@ class TvRemote {
     await pumpApp(
       t,
       prefs: {
-        'layout_tv': 'explorer',
+        'layout_tv': layout.name,
         'show_experimental_layouts': true,
         ...prefs,
       },
+      overrides: overrides,
     );
-    t.view.physicalSize = kTvScreen;
+    t.view.physicalSize = screen;
     t.platformDispatcher.textScaleFactorTestValue = text;
     t.platformDispatcher.platformBrightnessTestValue = brightness;
     addTearDown(t.platformDispatcher.clearPlatformBrightnessTestValue);
-    final r = TvRemote._(t);
+    final r = TvRemote._(t, screen);
     r.client.folders = tvFolders();
     await r.settle();
     return r;
@@ -112,7 +118,13 @@ class TvRemote {
           (f) => f.path.toLowerCase().endsWith('roboto-regular.ttf'),
         );
     final bytes = ByteData.sublistView(file.readAsBytesSync());
-    for (final family in ['Segoe UI', 'Segoe UI Variable Text', 'Roboto']) {
+    for (final family in [
+      'Segoe UI',
+      'Segoe UI Variable Text',
+      'SF Pro Text',
+      'Adwaita Sans',
+      'Roboto',
+    ]) {
       await (FontLoader(family)..addFont(Future.value(bytes))).load();
     }
   }
@@ -220,9 +232,9 @@ class TvRemote {
     expect(here.width, greaterThan(10), reason: why);
     expect(
       here.top >= -.5 &&
-          here.bottom <= kTvScreen.height + .5 &&
+          here.bottom <= screen.height + .5 &&
           here.left >= -.5 &&
-          here.right <= kTvScreen.width + .5,
+          here.right <= screen.width + .5,
       isTrue,
       reason: 'out of sight: $why',
     );
@@ -317,7 +329,7 @@ class TvRemote {
     // ignore: invalid_use_of_protected_member
     final layer = t.binding.renderViews.first.layer! as OffsetLayer;
     await t.runAsync(() async {
-      final image = await layer.toImage(Offset.zero & kTvScreen);
+      final image = await layer.toImage(Offset.zero & screen);
       final png = await image.toByteData(format: ui.ImageByteFormat.png);
       image.dispose();
       File('build/explorer_shots/tv/$name.png')

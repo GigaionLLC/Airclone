@@ -1,6 +1,5 @@
 import 'dart:math';
 
-import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,32 +11,26 @@ import '../../state/remotes_provider.dart';
 import '../add_remote_dialog.dart';
 import '../engine_gate.dart' show StorageAccessBanner;
 import '../format.dart';
-import '../layout_kit/home_pick.dart';
-import '../layout_kit/places.dart';
-import '../layout_kit/service_name.dart';
-import '../layout_kit/storage.dart';
-import '../overflow_name.dart';
+import 'home_pick.dart';
+import 'places.dart';
+import 'service_name.dart';
+import 'storage.dart';
 import '../theme/tokens.dart';
 import '../touch.dart' show textEditingHasFocus;
-import 'explorer_nav_pane_row.dart' show explorerIconOf;
-import 'explorer_nav_row_path.dart';
-import 'explorer_style.dart';
-import 'explorer_this_pc.dart';
-import 'explorer_this_pc_tile.dart' show ExplorerStorageBar;
-import 'explorer_tv_commands.dart';
-import 'explorer_tv_menu.dart';
-import 'explorer_tv_parts.dart';
+import 'kit_tv_look.dart';
+import 'kit_tv_menus.dart';
+import 'kit_tv_parts.dart';
 
-/// This PC on a television: large tiles for folders, disks and remotes.
-class ExplorerTvHome extends ConsumerStatefulWidget {
-  const ExplorerTvHome({super.key, required this.pane});
+/// The start page on a television: large tiles for folders, disks and remotes.
+class KitTvHome extends ConsumerStatefulWidget {
+  const KitTvHome({super.key, required this.pane});
   final int pane;
 
   @override
-  ConsumerState<ExplorerTvHome> createState() => _ExplorerTvHomeState();
+  ConsumerState<KitTvHome> createState() => _KitTvHomeState();
 }
 
-class _ExplorerTvHomeState extends ConsumerState<ExplorerTvHome> {
+class _KitTvHomeState extends ConsumerState<KitTvHome> {
   final _nodes = <Object, FocusNode>{};
   final _scroll = ScrollController();
   List<Object> _shown = const [];
@@ -62,7 +55,7 @@ class _ExplorerTvHomeState extends ConsumerState<ExplorerTvHome> {
       _nodes.putIfAbsent(of, () => FocusNode(debugLabel: 'tile $of'));
 
   void _check(bool lost) {
-    if (!lost && !(_landing && ExplorerTvFresh.of(context))) {
+    if (!lost && !(_landing && KitTvFresh.of(context))) {
       _landing = false;
       return;
     }
@@ -78,42 +71,53 @@ class _ExplorerTvHomeState extends ConsumerState<ExplorerTvHome> {
 
   void _focused(KitPlace p, {required bool top}) {
     ref.read(homeSelectedProvider(widget.pane).notifier).select(p);
-    // The first row brings its heading along.
-    if (top) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _scroll.hasClients) _scroll.jumpTo(0);
-      });
-    }
+    if (top) _toTop();
+  }
+
+  /// The first row brings its heading along.
+  void _toTop() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _scroll.hasClients) _scroll.jumpTo(0);
+    });
   }
 
   KeyEventResult _key(KeyEvent e) {
     if (e is KeyUpEvent || textEditingHasFocus()) return KeyEventResult.ignored;
     final scope = FocusScope.of(context, createDependency: false);
-    return explorerTvLine(scope, e.logicalKey)
+    return kitTvLine(scope, e.logicalKey)
         ? KeyEventResult.handled
         : KeyEventResult.ignored;
   }
 
   @override
   Widget build(BuildContext context) {
-    final s = ExplorerStyle.of(context);
+    final s = KitTvLook.of(context);
     final remotes = ref.watch(remotePlacesProvider);
+    final tv = KitTvTheme.of(context);
     final groups = [
-      (ExplorerPcGroup.folders, ref.watch(pinnedPlacesProvider)),
-      (ExplorerPcGroup.drives, ref.watch(drivePlacesProvider)),
-      (ExplorerPcGroup.cloud, remotes.valueOrNull ?? const <KitPlace>[]),
+      for (final (group, title) in tv.homeGroups)
+        (
+          group,
+          title,
+          switch (group) {
+            KitTvGroup.favorites => ref.watch(pinnedPlacesProvider),
+            KitTvGroup.disks => ref.watch(drivePlacesProvider),
+            KitTvGroup.remotes => remotes.valueOrNull ?? const <KitPlace>[],
+          },
+        ),
     ];
     final failed = remotes.hasError && !remotes.isLoading;
     _shown = [
-      for (final (_, places) in groups) ...places,
-      if (failed) _retry,
-      _add,
+      for (final (group, _, places) in groups) ...[
+        ...places,
+        if (group == KitTvGroup.remotes) ...[if (failed) _retry, _add],
+      ],
     ];
     final needsAccess =
         HostPlatform.isAndroid &&
         ref.watch(allFilesAccessProvider).valueOrNull == false;
 
-    return ExplorerTvKeeper(
+    return KitTvKeeper(
       onCheck: _check,
       child: Focus(
         canRequestFocus: false,
@@ -122,17 +126,14 @@ class _ExplorerTvHomeState extends ConsumerState<ExplorerTvHome> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ExplorerTvHeader(
-              title: kExplorerHome,
+            KitTvHeader(
+              title: tv.words.home,
               buttons: [
-                ExplorerTvButton(
-                  icon: FluentIcons.more_horizontal_24_regular,
-                  label: 'More',
-                  onPressed: () => showExplorerTvMenu(
-                    context,
-                    title: kExplorerHome,
-                    rows: explorerTvFolderRows(context, ref),
-                  ),
+                KitTvButton(
+                  icon: KitTvIcon.more,
+                  label: tv.words.more,
+                  onPressed: () =>
+                      showKitTvFolderMenu(context, ref, title: tv.words.home),
                 ),
               ],
             ),
@@ -140,13 +141,13 @@ class _ExplorerTvHomeState extends ConsumerState<ExplorerTvHome> {
             Expanded(
               child: LayoutBuilder(
                 builder: (context, box) {
-                  final columns = max(1, box.maxWidth ~/ 200);
+                  final columns = max(1, box.maxWidth ~/ s.tileWidth);
                   final width =
                       (box.maxWidth - 2 * _gap - (columns - 1) * _gap) /
                       columns;
                   var first = true;
                   final sections = <Widget>[];
-                  for (final (group, places) in groups) {
+                  for (final (group, title, places) in groups) {
                     final top = first;
                     final tiles = [
                       for (final (i, p) in places.indexed)
@@ -155,25 +156,25 @@ class _ExplorerTvHomeState extends ConsumerState<ExplorerTvHome> {
                           place: p,
                           node: _node(p),
                           onOpen: () => _open(p),
-                          onMenu: () =>
-                              showExplorerTvPlaceMenu(context, ref, p),
+                          onMenu: () => showKitTvPlaceMenu(context, ref, p),
                           onFocus: () => _focused(p, top: top && i < columns),
                         ),
-                      if (group == ExplorerPcGroup.cloud) ...[
+                      if (group == KitTvGroup.remotes) ...[
                         if (failed)
                           _action(
-                            s,
                             _retry,
-                            FluentIcons.arrow_clockwise_24_regular,
-                            'Could not load. Retry',
+                            KitTvIcon.tryAgain,
+                            tv.words.remotesFailed,
                             () => ref.invalidate(remotesProvider),
+                            top: top && places.length < columns,
                           ),
                         _action(
-                          s,
                           _add,
-                          FluentIcons.add_circle_32_regular,
-                          'Add a remote',
+                          KitTvIcon.addRemote,
+                          tv.words.addRemote,
                           () => showAddRemoteDialog(context),
+                          top:
+                              top && places.length + (failed ? 1 : 0) < columns,
                         ),
                       ],
                     ];
@@ -190,13 +191,8 @@ class _ExplorerTvHomeState extends ConsumerState<ExplorerTvHome> {
                         child: Semantics(
                           header: true,
                           child: Text(
-                            group.title,
-                            style: ExplorerTvText.of(
-                              s,
-                              ExplorerTvText.small,
-                              strong: true,
-                              muted: true,
-                            ),
+                            title,
+                            style: s.font(s.small, strong: true, muted: true),
                           ),
                         ),
                       ),
@@ -209,11 +205,7 @@ class _ExplorerTvHomeState extends ConsumerState<ExplorerTvHome> {
                               constraints: BoxConstraints(
                                 minWidth: width,
                                 maxWidth: width,
-                                minHeight: explorerTvHeight(
-                                  context,
-                                  84,
-                                  lines: 2,
-                                ),
+                                minHeight: kitTvHeight(context, 84, lines: 2),
                               ),
                               child: t,
                             ),
@@ -234,7 +226,7 @@ class _ExplorerTvHomeState extends ConsumerState<ExplorerTvHome> {
                 },
               ),
             ),
-            const ExplorerTvHint(),
+            const KitTvHint(),
           ],
         ),
       ),
@@ -242,26 +234,31 @@ class _ExplorerTvHomeState extends ConsumerState<ExplorerTvHome> {
   }
 
   Widget _action(
-    ExplorerStyle s,
     Object id,
-    IconData icon,
+    KitTvIcon icon,
     String label,
-    VoidCallback run,
-  ) => ExplorerTvItem(
+    VoidCallback run, {
+    required bool top,
+  }) => KitTvItem(
     key: ValueKey(id),
     label: label,
     focusNode: _node(id),
     onOpen: run,
-    child: Row(
+    onFocus: top ? _toTop : null,
+    card: true,
+    builder: (s) => Row(
       children: [
-        SizedBox(width: 40, child: Icon(icon, size: 32, color: s.c.primary)),
+        SizedBox(
+          width: 40,
+          child: KitTvTheme.of(context).icon(icon, size: 32, color: s.accent),
+        ),
         const SizedBox(width: Space.x3),
         Expanded(
           child: Text(
             label,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: ExplorerTvText.of(s, 16),
+            style: s.font(s.body),
           ),
         ),
       ],
@@ -270,24 +267,23 @@ class _ExplorerTvHomeState extends ConsumerState<ExplorerTvHome> {
 }
 
 /// The one line that says how to get at a menu without a mouse.
-class ExplorerTvHint extends StatelessWidget {
-  const ExplorerTvHint({super.key, this.text});
+class KitTvHint extends StatelessWidget {
+  const KitTvHint({super.key, this.text});
   final String? text;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(Space.x3, Space.x1, 0, 0),
-    child: Text(
-      text ?? 'OK opens. Hold OK or press Menu for more.',
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: ExplorerTvText.of(
-        ExplorerStyle.of(context),
-        ExplorerTvText.small,
-        muted: true,
+  Widget build(BuildContext context) {
+    final look = KitTvLook.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Space.x3, Space.x1, 0, 0),
+      child: Text(
+        text ?? 'OK opens. Hold OK or press Menu for more.',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: look.font(look.small, muted: true),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _Tile extends ConsumerWidget {
@@ -307,8 +303,8 @@ class _Tile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final s = ExplorerStyle.of(context);
     final p = place;
+    final tv = KitTvTheme.of(context);
     final about = p.kind == KitPlaceKind.drive || p.kind == KitPlaceKind.remote
         ? ref.watch(placeStorageProvider(p.remote)).valueOrNull
         : null;
@@ -323,36 +319,31 @@ class _Tile extends ConsumerWidget {
             KitPlaceKind.favorite when !p.remote.isLocal => p.remote.name,
             _ => null,
           };
-    return ExplorerTvItem(
+    return KitTvItem(
       label: note == null ? p.label : '${p.label}, $note',
       focusNode: node,
       onOpen: onOpen,
       onMenu: onMenu,
       onFocus: onFocus,
-      child: Row(
+      subject: p,
+      card: true,
+      builder: (s) => Row(
         children: [
-          explorerIconOf(p, 40),
+          tv.placeIcon(p, 40, s),
           const SizedBox(width: Space.x3),
           Expanded(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                OverflowName(p.label, style: ExplorerTvText.of(s, 16)),
+                KitTvName(p.label, look: s, style: s.font(s.body)),
                 if (measured)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 3),
-                    child: ExplorerStorageBar(share: 1 - free / total),
+                    child: tv.storageBar(s, 1 - free / total),
                   ),
                 if (note != null)
-                  OverflowName(
-                    note,
-                    style: ExplorerTvText.of(
-                      s,
-                      ExplorerTvText.small,
-                      muted: true,
-                    ),
-                  ),
+                  KitTvName(note, look: s, style: s.font(s.small, muted: true)),
               ],
             ),
           ),

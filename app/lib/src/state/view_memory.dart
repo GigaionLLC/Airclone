@@ -6,6 +6,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_layout.dart' show layoutPreferencesProvider;
 
+/// The icons of a list, in a layout with several sizes of them.
+const double kDefaultListSize = 32;
+
 /// A remembered view configuration for one remote: how its listing was last
 /// displayed (view mode, sort column + direction, grid density). Stored as
 /// enum `.name` strings so this file stays decoupled from the UI/controller
@@ -17,6 +20,7 @@ class ViewPref {
     required this.sortKey,
     required this.ascending,
     required this.gridSize,
+    this.listSize = kDefaultListSize,
   });
 
   final String viewMode; // ViewMode.name
@@ -24,11 +28,15 @@ class ViewPref {
   final bool ascending;
   final double gridSize;
 
+  /// Of the icons in the list; [kDefaultListSize].
+  final double listSize;
+
   Map<String, dynamic> toJson() => {
     'viewMode': viewMode,
     'sortKey': sortKey,
     'ascending': ascending,
     'gridSize': gridSize,
+    if (listSize != kDefaultListSize) 'listSize': listSize,
   };
 
   factory ViewPref.fromJson(Map<String, dynamic> j) => ViewPref(
@@ -36,6 +44,7 @@ class ViewPref {
     sortKey: j['sortKey'] as String? ?? 'name',
     ascending: j['ascending'] as bool? ?? true,
     gridSize: (j['gridSize'] as num?)?.toDouble() ?? 112,
+    listSize: (j['listSize'] as num?)?.toDouble() ?? kDefaultListSize,
   );
 }
 
@@ -88,7 +97,8 @@ class ViewMemory extends Notifier<Map<String, ViewPref>> {
         existing.viewMode == pref.viewMode &&
         existing.sortKey == pref.sortKey &&
         existing.ascending == pref.ascending &&
-        existing.gridSize == pref.gridSize) {
+        existing.gridSize == pref.gridSize &&
+        existing.listSize == pref.listSize) {
       return; // no change — avoid a needless write/notify
     }
     state = {...state, remote: pref};

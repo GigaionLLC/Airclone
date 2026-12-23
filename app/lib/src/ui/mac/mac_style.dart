@@ -58,8 +58,11 @@ class MacScope extends InheritedWidget {
 /// cut off at 200%.
 @immutable
 class MacSizes {
-  const MacSizes._(this._tall, this.input);
+  const MacSizes._(this._tall, this._wide, this.input);
   final double Function(double base) _tall;
+
+  /// For widths that a name has to fit in.
+  final double Function(double base) _wide;
   final MacInput input;
 
   double _by(double mouse, double touch, double tv) => _tall(switch (input) {
@@ -155,7 +158,7 @@ class MacSizes {
 
   /// From one icon of size [icon] to the next: [iconCell] at the normal size.
   Size iconCellFor(double icon) => Size(
-    icon + 64,
+    icon + _wide(64),
     icon + 2 * iconSquareMore + pillGap + 2 * iconLabelLine + 10,
   );
 
@@ -163,13 +166,13 @@ class MacSizes {
   double get columnRow => _by(22, finger, 56);
   static const double columnInset = 10;
   static const double columnRadius = 6;
-  static const double columnWidth = 200;
+  double get columnWidth => _wide(200);
   static const double columnMinWidth = 150;
   static const double columnArrowFromLine = 20;
 
   // The gallery.
   double get strip => _tall(105);
-  static const double stripStep = 95;
+  double get stripStep => _wide(95);
   static const double stripSquare = 52;
   static const double stripRadius = 5;
   static const double stripArt = 44;
@@ -202,7 +205,7 @@ class MacSizes {
   static const double windowRadius = 16;
 
   // Get Info, which nobody has measured: ours.
-  static const double info = 270;
+  double get info => _wide(270);
   static const double infoIcon = 48;
 
   /// Where the first panel is, from the right and the top, and how far the next
@@ -222,7 +225,7 @@ class MacSizes {
   static const Size quickLookCard = Size(460, 340);
   static const double quickLookFilm = 960;
   static const double lookIcon = 128;
-  static const double factLabel = 84;
+  double get factLabel => _wide(84);
   static const Size transfers = Size(340, 460);
   static const double transferRing = 27;
   static const double transferBar = 4;
@@ -449,7 +452,11 @@ class MacStyle {
         contrast ? macReadable(text, behind) : text;
 
     return MacStyle._(
-      size: MacSizes._((base) => scaledHeight(context, base), scope.input),
+      size: MacSizes._(
+        (base) => scaledHeight(context, base),
+        (base) => base * textScaleOf(context),
+        scope.input,
+      ),
       app: AircloneTheme.of(context),
       content: content,
       stripe: either(0xFFF4F5F5, 0xFF292929),

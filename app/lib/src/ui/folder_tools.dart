@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../rclone/models/remote.dart';
 import '../state/browser_controller.dart';
 import '../state/file_ops.dart';
 import 'dialog_body.dart';
@@ -411,10 +412,13 @@ class _SizeDialogState extends ConsumerState<_SizeDialog> {
 Future<void> confirmEmptyTrash(
   BuildContext context,
   WidgetRef ref,
-  int index,
-) async {
-  final state = ref.read(paneProvider(index));
-  if (state.remote == null) return;
+  int index, {
+
+  /// Another remote than the one open in pane [index].
+  Remote? of,
+}) async {
+  final remote = of ?? ref.read(paneProvider(index)).remote;
+  if (remote == null) return;
   final c = AircloneTheme.of(context);
   final ok = await showDialog<bool>(
     context: context,
@@ -422,7 +426,7 @@ Future<void> confirmEmptyTrash(
       backgroundColor: c.surfaceRaised,
       title: const Text('Empty trash'),
       content: Text(
-        'Permanently remove "${state.remote!.name}"\'s trashed files and '
+        'Permanently remove "${remote.name}"\'s trashed files and '
         'incomplete uploads to reclaim space? This cannot be undone.',
         style: TextStyle(color: c.textMuted, fontSize: 13),
       ),
@@ -443,7 +447,7 @@ Future<void> confirmEmptyTrash(
   final done = await runOrReport(
     context,
     "Couldn't empty the trash (not every remote has one)",
-    () => ref.read(fileOpsProvider).cleanup(state.remote!),
+    () => ref.read(fileOpsProvider).cleanup(remote),
   );
   if (!done || !messenger.mounted) return;
   messenger.showSnackBar(const SnackBar(content: Text('Trash emptied.')));

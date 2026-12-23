@@ -23,7 +23,7 @@ import 'tree_state.dart' show leafOf, parentOf;
 
 /// Layouts that can leave hidden items out. One belongs here once it says how
 /// many it does not show: a file that is missing without a word looks deleted.
-const kLayoutsThatHide = {AppLayout.explorer};
+const kLayoutsThatHide = {AppLayout.explorer, AppLayout.linux};
 
 /// What the layout in use does with hidden items.
 enum HiddenMode {

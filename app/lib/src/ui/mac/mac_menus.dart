@@ -186,7 +186,7 @@ final _more = [
         AppCommands.transfer,
         AppCommands.pin,
       ],
-      [AppCommands.delete],
+      [AppCommands.delete, AppCommands.deleteForGood],
       [
         AppCommands.folderSize,
         AppCommands.storageBreakdown,
@@ -346,7 +346,9 @@ List<KitMenuEntry> macMenuRows(CommandScope s, List<List<AppCommand>> groups) {
       for (final group in groups)
         [
           for (final c in group)
-            if (!(compact && !_fitsCompact(s, c)) &&
+            // Without a bin the row above says the same.
+            if ((c != AppCommands.deleteForGood || s.binName != null) &&
+                !(compact && !_fitsCompact(s, c)) &&
                 !(narrow && _wideViews.contains(c)))
               compact && c == AppCommands.settings
                   ? macSettingsPage

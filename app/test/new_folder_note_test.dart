@@ -46,7 +46,7 @@ class _Bucket extends FilesClient implements ObjectUploader {
 }
 
 void main() {
-  for (final layout in [AppLayout.explorer, AppLayout.mac]) {
+  for (final layout in [AppLayout.explorer, AppLayout.mac, AppLayout.linux]) {
     testWidgets('${layout.name}: a folder in a bucket', (t) async {
       final client = _Bucket();
       final shell = await pumpMac(t, client: client);

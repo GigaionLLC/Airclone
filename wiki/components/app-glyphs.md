@@ -1,7 +1,7 @@
 ---
 type: "component"
 name: "App glyphs and art"
-status: "used by the macOS Style layout only"
+status: "used by the macOS Style and Linux Style layouts"
 description: "Our own icon set: how it is drawn, how to use it, and which glyph replaces which older icon."
 ---
 
@@ -30,7 +30,8 @@ AppGlyph(Glyph.eject, semanticLabel: 'Eject')                // only where no te
 AppArt(Art.document, size: 48, mark: 'pdf', tint: ...)
 ```
 
-- `sharp` has thin lines and tight corners, for the Windows-style layout; `soft` is heavier and rounder, for the Mac-style one.
+- `sharp` has thin lines and tight corners, for the Windows-style layout; `soft` is heavier and rounder, for the Mac-style one;
+  `bold` is the heaviest, for the Linux-style one. A contrast theme makes the first two heavier, never past what fits at 12 px.
   Folders are yellow in the first and blue in the second.
 - Straight lines, circles and 45 degree slopes land on whole device pixels. `PixelSnap`, inside both widgets, moves the icon
   itself onto whole pixels, which it is often not at 125% or 150%. It does so when it paints, so an icon that is being

@@ -18,6 +18,7 @@ import '../../state/browser_controller.dart';
 import '../../state/clipboard_controller.dart';
 import '../../state/explorer_view.dart';
 import '../../state/layout_options.dart';
+import '../../state/linux_options.dart';
 import '../../state/pane_layout.dart';
 import '../../state/recycle_bin.dart';
 import '../../state/remote_features.dart';
@@ -237,6 +238,8 @@ void watchCommands(WidgetRef ref) {
     ..watch(windowTabsProvider)
     ..watch(arrangedLayoutProvider)
     ..watch(explorerViewProvider)
+    ..watch(layoutOptionsProvider)
+    ..watch(linuxOptionsProvider)
     ..watch(clipboardControllerProvider)
     ..watch(syncSourceProvider)
     ..watch(bookmarksProvider)
@@ -276,6 +279,8 @@ class AppCommand {
     this.isOn,
     this.whileTyping = false,
     this.danger = false,
+    this.optional = false,
+    this.byKey,
     this.short,
     this.detail,
     this.run,
@@ -294,8 +299,16 @@ class AppCommand {
   /// Only layouts with this part have the command.
   final LayoutPart? part;
 
+  /// Only layouts that name it in `LayoutSpec.extras` have it.
+  final bool optional;
+
   /// Whether the layout in use has it at all, whatever is selected.
-  bool isIn(LayoutSpec layout) => part == null || layout.parts.contains(part);
+  bool isIn(LayoutSpec layout) =>
+      (part == null || layout.parts.contains(part)) &&
+      (!optional || layout.extras.contains(id));
+
+  /// What its keys do, when that is not [run], whatever is selected.
+  final void Function(CommandScope s)? byKey;
 
   /// Whether it makes sense here at all, or this build can do it; hidden when
   /// not.

@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/device_form.dart';
 import '../commands/app_commands.dart';
 import '../commands/primary_key.dart' show isAppleKeys;
 import '../theme/tokens.dart';
@@ -21,8 +22,9 @@ import 'mac_toolbar.dart' show macMoreKey;
 import 'mac_touch_form.dart';
 
 /// Whether the window of [s] has a [MacPanels]. A narrow one has sheets, and
-/// looks at files on the whole of it.
-bool macHasPanels(CommandScope s) => !macIsCompact(s.ref);
+/// looks at files on the whole of it. A television has a form of its own.
+bool macHasPanels(CommandScope s) =>
+    !macIsCompact(s.ref) && s.ref.read(deviceFormProvider) != DeviceForm.tv;
 
 class MacPanels extends ConsumerStatefulWidget {
   const MacPanels({super.key, required this.child});

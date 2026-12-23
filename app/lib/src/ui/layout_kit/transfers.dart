@@ -118,6 +118,8 @@ class KitTransfer {
     final from = parentOfPlace(jobs.first.source);
     final to = parentOfPlace(jobs.first.dest);
     final a = nameOfPlace(from), b = nameOfPlace(to);
+    // A copy beside the original.
+    if (from == to) return 'In $a';
     return a == b ? '$from to $to' : '$a to $b';
   }
 }

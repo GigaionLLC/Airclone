@@ -171,15 +171,16 @@ class MacPinDropAreaState extends ConsumerState<MacPinDropArea> {
   Offset _at = Offset.zero;
 
   List<Bookmark> _pinsOf(PaneDragData? files) => [
-    for (final f in files?.files ?? const [])
-      if (f.isDir)
-        Bookmark(
-          name: files!.remote.name,
-          type: files.remote.type,
-          fs: files.remote.fs,
-          path: joinPath(files.parentPath, f.name),
-          isLocal: files.remote.isLocal,
-        ),
+    for (final g in files?.folders ?? const <DragFolder>[])
+      for (final f in g.files)
+        if (f.isDir)
+          Bookmark(
+            name: files!.remote.name,
+            type: files.remote.type,
+            fs: files.remote.fs,
+            path: joinPath(g.parentPath, f.name),
+            isLocal: files.remote.isLocal,
+          ),
   ];
 
   /// A drag of [files], or of files from another app when null, is at [at] on

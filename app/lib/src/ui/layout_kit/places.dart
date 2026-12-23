@@ -156,16 +156,21 @@ void openPlaceInTab(WidgetRef ref, KitPlace? place) {
 /// are in, unless the user asks for a copy with a key ([copies]), and not a folder
 /// into itself.
 bool canDropOn(PaneDragData files, KitPlace to, {bool copies = false}) {
-  if (placeKey(files.remote, files.parentPath) == to.address) {
-    return copies;
+  if (!copies &&
+      files.folders.every(
+        (g) => placeKey(files.remote, g.parentPath) == to.address,
+      )) {
+    return false;
   }
-  return !files.files.any(
-    (f) =>
-        f.isDir &&
-        placeIsWithin(
-          to.address,
-          placeKey(files.remote, joinPath(files.parentPath, f.name)),
-        ),
+  return !files.folders.any(
+    (g) => g.files.any(
+      (f) =>
+          f.isDir &&
+          placeIsWithin(
+            to.address,
+            placeKey(files.remote, joinPath(g.parentPath, f.name)),
+          ),
+    ),
   );
 }
 

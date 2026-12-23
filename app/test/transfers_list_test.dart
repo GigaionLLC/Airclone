@@ -8,6 +8,9 @@ import 'package:airclone/src/ui/explorer/explorer_compact_bars.dart';
 import 'package:airclone/src/ui/explorer/explorer_compact_transfers.dart';
 import 'package:airclone/src/ui/explorer/explorer_transfers.dart';
 import 'package:airclone/src/ui/layout_kit/transfers_open.dart';
+import 'package:airclone/src/ui/linux/linux_bottom_bar.dart';
+import 'package:airclone/src/ui/linux/linux_jobs_bubble.dart';
+import 'package:airclone/src/ui/linux/linux_jobs_row.dart';
 import 'package:airclone/src/ui/mac/mac_transfers_popover.dart';
 import 'package:airclone/src/ui/settings_screen.dart';
 import 'package:airclone/src/ui/theme/tokens.dart';
@@ -17,6 +20,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/linux_rig.dart' show pumpLinux;
 import 'support/mac_rig.dart';
 import 'support/shell_harness.dart';
 
@@ -155,15 +159,18 @@ void main() {
   final strip = find.byKey(const ValueKey('transfers-strip'));
   final button = find.byType(ExplorerTransfersButton);
 
-  for (final (name, mac) in [('explorer', false), ('mac', true)]) {
-    Future<Shell> open(WidgetTester t, Size size) => mac
-        ? pumpMac(
-            t,
-            size: size,
-            overrides: [jobsControllerProvider.overrideWith(TestJobs.new)],
-          )
-        : explorer(t, size);
-    final panel = mac ? find.byType(MacTransfersPopover) : box;
+  for (final name in ['explorer', 'mac', 'linux']) {
+    final jobs = [jobsControllerProvider.overrideWith(TestJobs.new)];
+    Future<Shell> open(WidgetTester t, Size size) => switch (name) {
+      'mac' => pumpMac(t, size: size, overrides: jobs),
+      'linux' => pumpLinux(t, size: size, overrides: jobs),
+      _ => explorer(t, size),
+    };
+    final panel = switch (name) {
+      'mac' => find.byType(MacTransfersPopover),
+      'linux' => find.byType(LinuxJobsBubble),
+      _ => box,
+    };
 
     testWidgets('$name: opens without the keyboard, once per batch', (t) async {
       for (final size in const [Size(1280, 800), Size(700, 600)]) {
@@ -364,5 +371,90 @@ void main() {
     await t.pumpAndSettle();
     expect(strip, findsNothing);
     expect(find.textContaining('Photos'), findsWidgets);
+  }, variant: shellPlatform);
+
+  testWidgets('Linux Style: from its button, the menu and a narrow window', (
+    t,
+  ) async {
+    final s = await pumpLinux(
+      t,
+      overrides: [jobsControllerProvider.overrideWith(TestJobs.new)],
+    );
+    final list = find.byType(LinuxJobsBubble);
+    // The button does not wait for a transfer.
+    await t.tap(find.byType(LinuxJobsRow));
+    await t.pumpAndSettle();
+    expect(list, findsOneWidget);
+    expect(box, findsOneWidget);
+    // Asked for, it has the keyboard, and gives it back.
+    s.pane(0).selectOnly('alpha.txt');
+    await t.pumpAndSettle();
+    await t.sendKeyEvent(LogicalKeyboardKey.delete);
+    await t.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    expect(list, findsNothing);
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await t.pumpAndSettle();
+    expect([for (final f in s.scope().files) f.name], ['beta.txt']);
+
+    await t.tap(find.byTooltip('Main menu'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Show transfers'));
+    await t.pumpAndSettle();
+    expect(list, findsOneWidget);
+    // Choosing a limit in its menu is not a press beside it.
+    await t.tap(find.text('Limit: none'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('No limit'));
+    await t.pumpAndSettle();
+    expect(list, findsOneWidget);
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+
+    await s.resize(const Size(400, 700));
+    await start(t, s);
+    expect(strip, findsOneWidget);
+    expect(t.getRect(strip).bottom, t.getRect(find.byType(LinuxBottomBar)).top);
+    await t.tap(find.text('beta.txt').last);
+    await t.pumpAndSettle();
+    expect(strip, findsOneWidget, reason: 'it is in nobody\'s way');
+    await t.tap(find.text('Show all'));
+    await t.pumpAndSettle();
+    expect(strip, findsNothing);
+    expect(list, findsOneWidget);
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    expect(list, findsNothing);
+    await t.tap(find.byType(LinuxJobsButton));
+    await t.pumpAndSettle();
+    expect(list, findsOneWidget);
+  }, variant: shellPlatform);
+
+  testWidgets('Linux Style: Transfers and the main menu at every width', (
+    t,
+  ) async {
+    final s = await pumpLinux(t);
+    for (final hidden in [false, true]) {
+      for (final width in [1280.0, 860.0, 700.0, 500.0, 360.0]) {
+        await s.resize(Size(width, 700));
+        s.set(sidebarVisibleProvider, !hidden);
+        await t.pumpAndSettle();
+        final why = '$width, side bar hidden: $hidden';
+        final transfers = find
+            .byWidgetPredicate((w) => w is LinuxJobsRow || w is LinuxJobsButton)
+            .hitTestable();
+        expect(transfers, findsOneWidget, reason: why);
+        final menu = find.byTooltip('Main menu').hitTestable();
+        expect(menu, findsOneWidget, reason: why);
+        await t.tap(menu);
+        await t.pumpAndSettle();
+        expect(find.text('Settings').hitTestable(), findsOneWidget);
+        await t.sendKeyEvent(LogicalKeyboardKey.escape);
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull, reason: why);
+      }
+    }
   }, variant: shellPlatform);
 }

@@ -320,6 +320,45 @@ enum Glyph {
     Ring(10.5, 10.5, 6.75),
     Line([15.4, 15.4, 20.5, 20.5]),
   ]),
+  zoomIn([
+    Ring(10.5, 10.5, 6.75),
+    Line([15.4, 15.4, 20.5, 20.5]),
+    Line([10.5, 7.5, 10.5, 13.5]),
+    Line([7.5, 10.5, 13.5, 10.5]),
+  ]),
+  zoomOut([
+    Ring(10.5, 10.5, 6.75),
+    Line([15.4, 15.4, 20.5, 20.5]),
+    Line([7.5, 10.5, 13.5, 10.5]),
+  ]),
+  filter([
+    Line([3.5, 6.5, 20.5, 6.5]),
+    Line([6.75, 12, 17.25, 12]),
+    Line([10, 17.5, 14, 17.5]),
+  ]),
+
+  /// A closed eye, for what is not shown.
+  hidden([
+    Curve([
+      3,
+      7.25,
+      5.5,
+      11,
+      8.5,
+      12.75,
+      12,
+      12.75,
+      15.5,
+      12.75,
+      18.5,
+      11,
+      21,
+      7.25, //
+    ]),
+    Line([12, 12.75, 12, 16.75]),
+    Line([6.75, 11.5, 4.75, 14.5]),
+    Line([17.25, 11.5, 19.25, 14.5]),
+  ]),
   searchFolder(
     [_folder],
     accent: [
@@ -883,6 +922,9 @@ enum Glyph {
     _ring,
     Line([7.75, 12.25, 10.75, 15.25, 16.25, 9.75]),
   ]),
+
+  /// The other half of [successFilled]: a circle to tick.
+  unticked([_ring]),
   successFilled(
     [Ring(12, 12, 8.75, fill: true)],
     holes: [
@@ -1074,6 +1116,9 @@ enum Glyph {
     mirrors: true,
   ),
   statusBar([_window], accent: [Box(3, 15.5, 21, 19.5, 1.5, true)]),
+
+  /// The frame around the number of open tabs, which stands in it as text.
+  tabCount([Box(3.5, 3.5, 20.5, 20.5, 3)]),
   newTab(
     [
       Box(3, 10, 21, 20.5),

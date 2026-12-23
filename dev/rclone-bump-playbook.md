@@ -31,6 +31,7 @@ Opus advisor's review ([coordinator playbook](coordinator-playbook.md#-who-may-d
   upstream call stays off the list; if Airclone needs it, that is a separate PR with a security review.
 - **Never raise `secureRcloneVersion`** (`app/lib/src/rclone/rclone_engine.dart`) unless the release fixes a
   security issue that the app's own checks depend on, and you have checked it against the real binary.
+- **Never put a beta into the five pins.** A test release can carry one, from a pin of its own: [beta-engine.md](beta-engine.md).
 - **Never update one pin site alone.** The bundled binary and the in-process librclone must match.
 - **Never run upstream binaries outside a scratch folder** or with your real rclone config. Use a fresh, empty config.
 

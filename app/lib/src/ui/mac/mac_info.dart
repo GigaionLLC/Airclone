@@ -166,8 +166,10 @@ class _MacInfoPanelState extends ConsumerState<MacInfoPanel> {
     MacSizes.infoPlace.dy + widget.place * MacSizes.infoStep,
   );
 
-  double get _width =>
-      min(MacSizes.info * MacStyle.fontFactor, widget.room!.width);
+  double get _width => min(
+    MacStyle.of(context).size.info * MacStyle.fontFactor,
+    widget.room!.width,
+  );
 
   void _close() => ref.read(macInfoProvider.notifier).close(widget.info.id);
 
@@ -484,7 +486,7 @@ class _InfoRow extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SizedBox(
-              width: MacSizes.factLabel,
+              width: s.size.factLabel,
               child: Text(
                 '$label:',
                 textAlign: TextAlign.end,

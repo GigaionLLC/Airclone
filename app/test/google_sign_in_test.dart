@@ -15,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/explorer_files.dart';
+import 'support/linux_rig.dart' show pumpLinux;
 import 'support/mac_files.dart' show FilesClient;
 import 'support/mac_rig.dart';
 import 'support/shell_harness.dart';
@@ -82,6 +83,11 @@ void main() {
       'macOS Style',
       (WidgetTester t, List<Override> o) =>
           pumpMac(t, client: FilesClient(), overrides: o),
+    ),
+    (
+      'Linux Style',
+      (WidgetTester t, List<Override> o) =>
+          pumpLinux(t, client: FilesClient(), overrides: o),
     ),
   ]) {
     testWidgets('$name: a line below the files, until it is closed', (t) async {

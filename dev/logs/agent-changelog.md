@@ -13,12 +13,73 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22 23:40] - Linux Style: small windows, phones and tablets
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/linux/*`; `wiki/core/05-app-structure.md`; tests `linux_touch_walk` (new), `linux_touch`, `linux_narrow_pictures`, `linux_preview`, `shell_harness`
+**Database/API Changes:** None
+**Summary:** A phone shows the open folder with the whole name of its remote below it, and the path has a row of its own with large text. "Select items" begins a selection without holding, and a tablet has the strip that ends one. A finger is about what it came down on, or about nothing when that is gone. The preview closes when the remote loses the file it shows; it went on to the next one by itself, which Delete would then have been about. Everything for a finger is at least 48 high. Checked at 320 to 1024 wide, light, dark, 200% text, from right to left and beside the bars of the system.
+
+## [2026-12-22 22:20] - Linux Style: level with the other two styles, and a first form for small windows
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/linux/*`; `ui/commands/more_commands.dart`, `ui/icons/command_glyphs.dart`; `docs/guide/platforms.md`, `wiki/core/05-app-structure.md`; tests `linux_*`, `transfers_list`, `google_sign_in`, `new_folder_note`, `shell_harness`
+**Database/API Changes:** None. The command for hidden files in Linux Style has the id `hiddenFiles`; two commands had the same one.
+**Summary:** Joined with the newest shared work. The side bar opens as wide as the longest name of a remote needs, and names of remotes are whole in it, on All locations, in menus, sheets and transfers; in the path the folders give way first, and what is left of a remote has its end. Transfers is always in sight with its name, opens by itself once per batch without taking the keyboard, and has the check box; the main menu is one press away with the side bar hidden too. Delete says "Move to Trash" where that is so, and Shift+Delete always asks. The notice about Google's shared sign-in stands below the files. A press or an arrow key between a change and its picture hits nothing, and Delete right after F2 waits for the name box. Windows up to 682 wide, phones and tablets have a form of their own; a television does not yet.
+
+## [2026-12-22 19:08] - Linux Style: what Delete hits after a search, and names for screen readers
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/linux/*`; tests `linux_safety`, `linux_names` (new), `linux_jobs`
+**Database/API Changes:** None
+**Summary:** A result that was picked stays the selected one when the folders are looked through again; a folder that only holds a result is not selected with it; of a file and a folder with one path neither can be selected among results. A failed job is in the bubble however many are running. Sidebar rows, cards and bubbles are one named button each.
+
+## [2026-12-22 18:55] - Linux Style: one working layout for desktop windows
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/linux/*`; `app/lib/src/state/{bookmarks_controller,browser_controller}.dart`; `app/lib/src/ui/`: `commands/app_commands.dart`, `layouts/layout_spec.dart`, `layout_kit/{menu_panel,place_drop,rename_field}.dart`, `explorer/explorer_regions.dart`, `folder_tools.dart`, `preview_dialog.dart`, `shortcuts_dialog.dart`, `encrypt_remote_dialog.dart`, `network_stream_dialog.dart`; tests `linux_*`; wiki and guide
+**Database/API Changes:** None
+**Summary:** The four parts of Linux Style are joined: header with path, search and tabs; side bar, All locations and jobs; grid, list, search results and rename; menus, properties and preview. Tests go from one part to the next, press every row of every menu, and check the exact path each delete, move, paste and rename hits.
+Empty trash can be about a remote that was right-clicked in the side bar. Still experimental: not tried by hand, and a window up to 682 wide is Airclone's.
+
+## [2026-12-22 17:15] - Linux Style: the frame, the order of its files, and its commands
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/linux/*`; `app/lib/src/state/` (new `linux_options`, `listing_order`; `arranged_layout`, `browser_controller`, `explorer_view`, `hidden_files`, `mount_controller`, `pane_tabs`, `title_bar`, `view_memory`, `window_tabs`); `app/lib/src/ui/` (new `commands/more_commands`, `commands/unmount_action`; `commands/`, `layout_kit/menu*`, `layouts/layout_spec`, `icons/`, `column_header`, `title_bar_row`, `window_buttons`, `shortcuts_dialog`); tests `linux_*`
+**Database/API Changes:** New preference `linux_options_v1`; `listSize` in the view memory; `SortKey` has a fourth value, `type`, stored by Linux Style only
+**Summary:** Linux Style has a window of its own, with a simple version of every part. Folders stand between its files and hidden ones come last, in the pane itself, so what is on screen is what a range, Select all and a delete take. Its keys are written out in full: Ctrl+D pins and never deletes.
+
+## [2026-12-22] - The rclone path in Settings counts from the start
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/engine_controller.dart`, test `beta_engine_switch_test.dart`
+**Database/API Changes:** None
+**Summary:** An own rclone program named in Settings was only used after the engine was restarted by hand; at every start of Airclone the managed one ran.
+## [2026-12-22] - macOS Style on a television, and the look of Linux Style for one
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/`: new `layout_kit/kit_tv_*.dart` (moved from `explorer/explorer_tv_*.dart`, whose names stay for the tests) and `transfer_line.dart`, `explorer/explorer_tv_style.dart`, `mac/mac_tv.dart`, `linux/linux_tv.dart`; `mac/mac_spec.dart`, `mac/mac_panels.dart`, `layouts/layout_spec.dart` (`tvText`), `app.dart`, `tv.dart` (`TvTextScaler`), `icons/glyphs.dart` (`unticked`); `state/browser_controller.dart`; tests, new `mac_tv_test`, `mac_tv_sizes_test`, `linux_tv_test`, `kit_tv_safety_test`, `support/tv_pages.dart`; guide, wiki
+**Database/API Changes:** None
+**Summary:** The television form of Windows Style is a shared part that takes the colors, shapes, icons, words, places and menus of a layout; Windows Style looks the same to the pixel, macOS Style uses it, and Linux Style has its look ready but is not joined. A press of OK does nothing when a late listing put another item under it, in all of them. Not tried on a television or an emulator.
+## [2026-12-22] - macOS Style used as a real app
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/mac/` (Quick Look, search field, status bar, menus, sizes, theme, drags), `state/` (`clipboard_controller`, `column_view`), `ui/` (`pane_drag`, `paste_action`, `commands/`, `layout_kit/`, `explorer/` file area, `shell/sidebar_actions`); tests, new `mac_real_use_test`
+**Database/API Changes:** None
+**Summary:** Used on the virtual desktop with real files, slow, read-only and failing remotes and a full disk. Copy, Cut and drags took only the files of one folder when several folders are folded out; now they take all of them, in Windows Style too. Also fixed: Quick Look in search results, clearing a search, counts of folded-out rows, a pasted file that was not selected in columns, names at 200% text. Open: undo, hiding dot files, moving instead of copying between folders of one disk.
+
 ## [2026-12-22] - A README for people who never heard of rclone, with the three styles
 
 **Agent:** Claude Code (Claude Opus 5.6)
 **Files Modified:** `README.md`, `docs/guide/` (new `installing.md`; pictures and details moved to the pages they belong to), `docs/screenshots/` (new `style-*`, `two-folders-*`, `transfers-*`; six old ones removed), `tool/headless/` (new `readme.sh` and `readme/`; `LAB_CPUS`), `dev/headless-lab.md`, `dev/backlog/feature-backlog.md`
 **Database/API Changes:** None
 **Summary:** The README says in plain words what Airclone is, shows Windows, macOS and Linux Style and links the details, and `tool/headless/readme.sh BUILD` takes its pictures again from any build with invented clouds and photos; the pictures here are drafts, and the text describes 1.2.0, so both go public only with it.
+## [2026-12-22] - A beta of rclone, in Settings and in test releases
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** new `app/lib/src/rclone/{beta_engine,rclone_version}.dart`, `state/engine_use.dart`, `ui/{beta_engine_section,engine_restart_dialog}.dart`; `rclone_engine`, `engine_controller`, `settings_screen`, `home_screen`, `cli_info`, the engine lines; new `tool/beta_pin.py`, `dev/rclone-beta-pin.json`, `dev/beta-engine.md`; `release.yml`, `ci.yml`, `ship.yml`, `submit-msstore.yml`, `carveout_paths.py`; tests, new `beta_engine_test`, `beta_engine_switch_test`, `beta_engine_section_test`, `rclone_version_test`, `beta_engine_host_test` (opt-in, downloads), `test_beta_pin.py`; guide, wiki, PRIVACY.md
+**Database/API Changes:** New folder `engine-beta` beside `engine` in the app's support folder; `airclone --version` has a second line when the engine is a beta, on Windows only
+**Summary:** Settings, Engine can run the newest or a certain beta of rclone instead of the stable engine, which stays installed and comes back by itself when the beta does not start. A beta now sorts before its release. A test release can carry a beta from a pin of its own; a final tag, `main` and the stores refuse one. Updating the engine or changing its mode now asks first when transfers, drives or shares would stop. Open: `--version` on Linux and macOS is answered by the native runner, which does not name the beta; the workflows have not run yet; the macOS download has no program inside, so a test release brings it no beta.
 
 ## [2026-12-22] - Deleting on this computer goes to the Recycle Bin or Trash
 

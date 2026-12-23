@@ -74,15 +74,18 @@ Future<void> copyToRemoteRoot(
   Remote dst,
 ) async {
   // No-op: dropping a remote's own root items back onto that same remote.
-  if (data.remote == dst && data.parentPath.isEmpty) return;
+  if (data.remote == dst && data.folders.every((g) => g.parentPath.isEmpty)) {
+    return;
+  }
   // Conflict-aware, like every other drop target: the core lists the remote
   // root (knownNames: null) to detect same-name collisions and prompt.
-  await transferNamesIntoFolder(
+  await transferSourcesInto(
     context,
     ref,
-    srcRemote: data.remote,
-    srcParentPath: data.parentPath,
-    names: data.files.map((f) => f.name).toList(),
+    sources: [
+      for (final s in dragSources(data))
+        if (data.remote != dst || s.parentPath.isNotEmpty) s,
+    ],
     destRemote: dst,
     destPath: '',
     type: JobType.copy,

@@ -26,11 +26,14 @@ String macStatus(BrowserState s) {
     return '${groupDigits(picked)} selected in ${macFolderName(s.remote, from)}';
   }
   final filtered = s.filter.trim().isNotEmpty;
-  final all = s.openEntries.length;
+  final all = s.openEntries.length + _foldedOut(s);
   // In columns only the one it was typed in is filtered.
   final n = switch (s.columns) {
     final now? => now.rowsIn(s.openFolder)?.length ?? all,
-    null => filtered ? s.visibleEntries.length : all,
+    null when !filtered => all,
+    null when s.viewMode == ViewMode.tree =>
+      s.treeRows.where((r) => r.isEntry).length,
+    null => s.visibleEntries.length,
   };
   return switch (macFolderState(s, s.openFolder)) {
     MacFolderState.notAsked || MacFolderState.loading => 'Loading\u2026',
@@ -39,6 +42,25 @@ String macStatus(BrowserState s) {
     _ when n != all => '${groupDigits(n)} of ${countOf(all, 'item')}',
     _ => countOf(all, 'item'),
   };
+}
+
+/// How many more a list shows below folders that are folded out. They count, as
+/// they can be selected with the others.
+int _foldedOut(BrowserState s) {
+  if (s.viewMode != ViewMode.tree) return 0;
+  final open = s.tree.expanded;
+  bool seen(String folder) {
+    for (var at = folder; at != s.path; at = parentOf(at)) {
+      if (at.isEmpty || !open.contains(at)) return false;
+    }
+    return true;
+  }
+
+  return [
+    for (final folder in open)
+      if (folder != s.path && seen(folder))
+        s.shownIn(folder, s.childrenOf(folder) ?? const []).length,
+  ].fold(0, (n, more) => n + more);
 }
 
 String _found(BrowserState s) {

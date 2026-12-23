@@ -24,6 +24,7 @@ import '../preview_dialog.dart';
 import '../theme/tokens.dart';
 import '../touch.dart' show textEditingHasFocus;
 import 'mac_button.dart';
+import 'mac_entries.dart' show MacRows;
 import 'mac_facts.dart';
 import 'mac_icons.dart';
 import 'mac_info.dart';
@@ -200,6 +201,14 @@ class _MacQuickLookPanelState extends ConsumerState<MacQuickLookPanel> {
   var _row = const <RcloneFile>[];
   Object? _tab;
 
+  /// What a search found, which it stands among instead: they are in several
+  /// folders. Null without a search.
+  List<TreeRow>? _found;
+
+  int _foundAt(EntryLoc shown) => _found!.indexWhere(
+    (r) => r.path == shown.path && r.isDir == shown.file.isDir,
+  );
+
   /// The one shown was deleted or moved away and nothing else is selected: the
   /// one after it. Null when it only has another name now.
   EntryLoc? _afterGone(BrowserState s, CommandScope scope) {
@@ -253,6 +262,7 @@ class _MacQuickLookPanelState extends ConsumerState<MacQuickLookPanel> {
           : 0;
     }
     _tab = scope.controller.currentTab;
+    _found = s.search.inSubfolders ? MacRows.resultsOf(s) : null;
     _row = switch (_shown) {
       null => const [],
       final shown => macBeside(s, shown),
@@ -323,6 +333,18 @@ class _MacQuickLookPanelState extends ConsumerState<MacQuickLookPanel> {
     final shown = _shown;
     if (shown == null) return null;
     if (_list.length > 1) return _list.elementAtOrNull(_at + by);
+    if (_found case final found?) {
+      final at = _foundAt(shown);
+      final row = at < 0 || at + by < 0 ? null : found.elementAtOrNull(at + by);
+      final pane = ref.read(activePaneProvider);
+      final hit = ref
+          .read(paneProvider(pane))
+          .search
+          .hits
+          .where((h) => h.absPath == row?.path && h.entry.isDir == row?.isDir)
+          .firstOrNull;
+      return hit == null ? null : searchHitLoc(ref, pane, hit);
+    }
     final at = _row.indexWhere((f) => f.name == shown.file.name);
     final next = at < 0 || at + by < 0 ? null : _row.elementAtOrNull(at + by);
     return next == null ? null : _besides(shown, next, _row);
@@ -538,11 +560,13 @@ class _MacQuickLookPanelState extends ConsumerState<MacQuickLookPanel> {
         ? 0
         : _list.length > 1
         ? _list.length
-        : _row.length;
+        : (_found ?? _row).length;
     final at = entry == null
         ? 0
         : _list.length > 1
         ? _at
+        : _found != null
+        ? _foundAt(entry)
         : _row.indexWhere((f) => f.name == entry.file.name);
     // About this one alone, which it is not while several are selected.
     final alone = _list.length != 1 || entry == null

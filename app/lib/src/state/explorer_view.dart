@@ -402,18 +402,28 @@ class ExplorerViews extends Notifier<Map<String, ExplorerPref>> {
 /// by type, and names the way people count. Entries without a date go last
 /// whichever way it runs. By size, folders go by name: what a disk says of the
 /// size of a folder is not of what is in it, and is not shown.
+///
+/// For a layout with another order: without [foldersFirst] folders stand between
+/// the files, with [unknownLast] a size that is not known goes last whichever
+/// way it runs, as a date does, and what [isLast] says goes behind all others.
 List<RcloneFile> explorerOrder(
   List<RcloneFile> files, {
   required SortKey key,
   required bool ascending,
   bool? byType,
+  bool foldersFirst = true,
+  bool unknownLast = false,
+  bool Function(RcloneFile file)? isLast,
 }) {
+  final types = byType != null || key == SortKey.type;
   final rows = [
     for (final f in files)
       (
         file: f,
         name: NameKey(f.name),
-        type: byType == null ? null : NameKey(fileTypeLabel(f)),
+        type: types ? NameKey(fileTypeLabel(f)) : null,
+        last: isLast?.call(f) ?? false,
+        noSize: unknownLast && (f.isDir || f.size < 0),
       ),
   ];
   final up = byType ?? ascending;
@@ -422,12 +432,17 @@ List<RcloneFile> explorerOrder(
     ..sort((i, j) {
       final a = rows[i];
       final b = rows[j];
-      if (a.file.isDir != b.file.isDir) return a.file.isDir ? -1 : 1;
+      if (a.last != b.last) return a.last ? 1 : -1;
+      final kinds = a.file.isDir == b.file.isDir ? 0 : (a.file.isDir ? -1 : 1);
+      if (foldersFirst && kinds != 0) return kinds;
       var by = 0;
-      if (byType != null) {
+      if (types) {
         by = order(a.type!.compareTo(b.type!));
       } else if (key == SortKey.size) {
-        if (!a.file.isDir) by = order(a.file.size.compareTo(b.file.size));
+        if (a.noSize != b.noSize) return a.noSize ? 1 : -1;
+        if (!a.noSize && !(a.file.isDir && b.file.isDir)) {
+          by = order(a.file.size.compareTo(b.file.size));
+        }
       } else if (key == SortKey.modified) {
         final (x, y) = (a.file.modTime, b.file.modTime);
         if ((x == null) != (y == null)) return x == null ? 1 : -1;
@@ -436,6 +451,8 @@ List<RcloneFile> explorerOrder(
         by = order(a.name.compareTo(b.name));
       }
       if (by == 0) by = a.name.compareTo(b.name);
+      // Some remotes allow a file and a folder with one name.
+      if (by == 0) by = kinds;
       return by != 0 ? by : i.compareTo(j);
     });
   return [for (final i in at) rows[i].file];

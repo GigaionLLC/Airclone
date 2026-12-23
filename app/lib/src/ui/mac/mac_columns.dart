@@ -391,7 +391,7 @@ class _MacColumnsState extends ConsumerState<MacColumns> {
       : pref.byDepth[depth] ??
             (pref.fitNames ? _fitted[depth] : null) ??
             pref.all ??
-            MacSizes.columnWidth;
+            MacStyle.of(context).size.columnWidth;
 
   /// Without its ending where the user has those off.
   String _shownAs(RcloneFile f) =>
@@ -586,7 +586,7 @@ class _MacColumnsState extends ConsumerState<MacColumns> {
                       canStart: () => _press?.drags ?? false,
                       start: _startDrag,
                       picture: (files) => KitDragPicture(
-                        count: files.files.length,
+                        count: files.count,
                         icon: MacFileIcon(file: files.files.first, size: 44),
                         badge: style.accent,
                         badgeText: Colors.white,
@@ -694,11 +694,7 @@ class _MacColumnsState extends ConsumerState<MacColumns> {
             renaming: _renaming,
             editor: (file) => _editor(style, folder, file),
             nameOf: _shownAs,
-            isCut: (file) =>
-                clip.isCut &&
-                clip.remote == s.remote &&
-                clip.parentPath == folder &&
-                clip.files.any((f) => f.name == file.name),
+            isCut: (file) => clip.cuts(s.remote, folder, file.name),
             onPress: _down,
             // Where it can also be the start of a drag, that hears of it.
             onHold: dragsInApp && touch ? null : (_, at) => _held(at),

@@ -110,13 +110,10 @@ void main() {
       );
     });
 
-    test('tolerates v / rclone prefixes and beta suffixes', () {
+    // Betas: rclone_version_test.dart.
+    test('tolerates v / rclone prefixes', () {
       expect(RcloneEngine.compareRcloneVersions('v1.74.4', '1.74.4'), 0);
       expect(RcloneEngine.compareRcloneVersions('rclone v1.74.4', '1.74.4'), 0);
-      expect(
-        RcloneEngine.compareRcloneVersions('1.74.4-beta.1234.abcdef', '1.74.4'),
-        0,
-      );
     });
 
     test('unparseable input on either side yields 0', () {
