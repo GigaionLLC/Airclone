@@ -300,6 +300,11 @@ class _MacFileAreaState extends ConsumerState<MacFileArea> {
   final _offsets = <_Place, double>{};
   KitItemLayout? _layout;
   _Place? _laidOut;
+
+  /// The rows on screen and their ids. [_rows] can be a frame ahead of them, and
+  /// a press is about what was seen.
+  List<TreeRow> _drawn = const [];
+  List<String> _drawnIds = const [];
   Map<MacListColumn, double> _columns = const {};
   double _wheel = 0;
 

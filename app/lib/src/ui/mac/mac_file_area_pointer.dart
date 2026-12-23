@@ -59,6 +59,8 @@ extension _Pointing on _MacFileAreaState {
     final stayed = _laidOut == _place;
     _layout = next;
     _laidOut = _place;
+    _drawn = _rows;
+    _drawnIds = _ids;
     if (old == null || !stayed || !_scroll.hasClients || _rows.isEmpty) return;
     if (old.sameLinesAs(next)) return;
     final first = min(old.firstAt(_offset), _rows.length - 1);
@@ -94,9 +96,13 @@ extension _Pointing on _MacFileAreaState {
   /// The item at [content], in scrolled coordinates, and which part of it.
   /// Null on blank space, also between the icons.
   ({int i, _Part part})? _hit(Offset content) {
-    final i = _layout?.indexAt(content, _rows.length);
-    if (i == null || !_rows[i].isEntry) return null;
-    final row = _rows[i];
+    final drawn = _laidOut == _place
+        ? _layout?.indexAt(content, _drawn.length)
+        : null;
+    if (drawn == null || !_drawn[drawn].isEntry) return null;
+    final row = _drawn[drawn];
+    final i = _at[_drawnIds[drawn]];
+    if (i == null) return null;
     switch (_view!) {
       case MacView.list || MacView.results:
         final arrow = MacListRow.arrowStart(row);
@@ -126,7 +132,7 @@ extension _Pointing on _MacFileAreaState {
       case MacView.icons:
         final parts = MacIconTile.partsOf(
           context,
-          _layout!.rect(i),
+          _layout!.rect(drawn),
           _shown(row.file),
           _icon,
         );
@@ -148,9 +154,10 @@ extension _Pointing on _MacFileAreaState {
     if (area == null || body == null || _layout == null) return null;
     final local = area.globalToLocal(body.localToGlobal(at));
     if (!(Offset.zero & area.size).contains(local)) return null;
-    final i = _layout!.indexAt(local + _shifted, _rows.length);
+    if (_laidOut != _place) return null;
+    final i = _layout!.indexAt(local + _shifted, _drawn.length);
     if (i == null) return null;
-    final row = _rows[i];
+    final row = _drawn[i];
     if (row.isDir) return (id: row.path, path: row.path);
     return _folds && row.parentPath != _place.$3
         ? (id: row.parentPath, path: row.parentPath)
@@ -184,6 +191,9 @@ extension _Pointing on _MacFileAreaState {
   void _down(PointerDownEvent e) {
     _slowClick?.cancel();
     if (_press != null || _view == null) return;
+    // Another folder or view is open and not on screen yet: the press was for
+    // what is still seen.
+    if (_laidOut != _place) return;
     // The window handles these for every region.
     if (e.buttons == kBackMouseButton || e.buttons == kForwardMouseButton) {
       return;

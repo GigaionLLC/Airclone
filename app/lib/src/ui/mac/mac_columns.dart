@@ -264,7 +264,13 @@ class _MacColumnsState extends ConsumerState<MacColumns> {
   KeyEventResult _key(FocusNode node, KeyEvent e) {
     if (e is KeyUpEvent || !node.hasPrimaryFocus) return KeyEventResult.ignored;
     final view = _view;
-    if (view == null) return KeyEventResult.ignored;
+    if (view == null) {
+      // Another view is about to be drawn. An arrow would take the keyboard out
+      // of the files.
+      return _moves.containsKey(e.logicalKey)
+          ? KeyEventResult.handled
+          : KeyEventResult.ignored;
+    }
     return _handleKey(view, e)
         ? KeyEventResult.handled
         : KeyEventResult.ignored;

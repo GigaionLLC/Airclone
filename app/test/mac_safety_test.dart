@@ -308,6 +308,72 @@ void main() {
     });
   });
 
+  group('a click before the change is drawn', () {
+    for (final view in _views) {
+      check('${view.name}: takes the file that was there', (t) async {
+        final client = FilesClient();
+        client.folders![''] = [
+          for (final n in 'bcde'.split('')) file('$n.bin'),
+        ];
+        final shell = await pumpMac(t, client: client);
+        shell.pane(0).setViewMode(view);
+        await t.pumpAndSettle();
+        final item = view == ViewMode.columns
+            ? shell.row('c.bin')
+            : rowOf('c.bin');
+        final at = t.getRect(item);
+        client.folders!['']!.add(file('a.bin'));
+        await shell.pane(0).refresh();
+        await t.tapAt(
+          view == ViewMode.columns || view == ViewMode.tree
+              ? Offset(at.left + 60, at.center.dy)
+              : Offset(at.center.dx, at.top + 12),
+          kind: PointerDeviceKind.mouse,
+        );
+        await t.pumpAndSettle();
+        expect(_picked(shell), {'c.bin'});
+      });
+
+      check('${view.name}: selects nothing in a folder nobody saw yet', (
+        t,
+      ) async {
+        final shell = await pumpMac(t, client: FilesClient());
+        shell.pane(0).setViewMode(view);
+        await t.pumpAndSettle();
+        final item = view == ViewMode.columns
+            ? shell.row('Photos')
+            : rowOf('Photos');
+        final at = t.getRect(item);
+        await shell.pane(0).navigateTo('Photos');
+        await t.tapAt(
+          view == ViewMode.columns || view == ViewMode.tree
+              ? Offset(at.left + 60, at.center.dy)
+              : Offset(at.center.dx, at.top + 12),
+          kind: PointerDeviceKind.mouse,
+        );
+        await t.pumpAndSettle();
+        // In the columns that folder is still on screen.
+        expect(_picked(shell), view == ViewMode.columns ? {'Photos'} : isEmpty);
+      });
+    }
+  });
+
+  check('an arrow right after another view was chosen leaves the keyboard in '
+      'the files', (t) async {
+    final shell = await pumpMac(t, client: FilesClient());
+    shell.pane(0)
+      ..setViewMode(ViewMode.columns)
+      ..selectOnly('beta.txt');
+    await t.pumpAndSettle();
+    shell.pane(0).setViewMode(ViewMode.grid);
+    await t.sendKeyEvent(_down);
+    await t.sendKeyEvent(_delete);
+    await t.pumpAndSettle();
+    expect(_question, findsOneWidget);
+    await _agree(t);
+    expect(_gone(shell), ['work:beta.txt']);
+  });
+
   group('a drag', () {
     check('what was picked after it stays picked', (t) async {
       final shell = await pumpColumns(t);
