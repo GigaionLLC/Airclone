@@ -8,7 +8,7 @@ import 'dart:ui' show Size;
 import 'package:flutter/foundation.dart';
 
 import '../../state/device_form.dart';
-import 'linux_style.dart' show LinuxInput;
+import 'linux_style.dart' show LinuxInput, LinuxSizes;
 
 enum LinuxForm {
   /// The side bar beside the files.
@@ -71,6 +71,10 @@ class LinuxFit {
   final double width;
 
   bool get isNarrow => form == LinuxForm.narrow;
+
+  /// Menus and small windows are sheets at the bottom, near the thumb. With a
+  /// mouse they stay at what they are about, and on a tablet there is room.
+  bool get sheets => isNarrow && input == LinuxInput.touch;
   bool get splits => form == LinuxForm.wide && width >= splitFrom;
 
   /// A fifth of the window, until the user dragged it to a width of their own:
@@ -80,7 +84,7 @@ class LinuxFit {
       .toDouble();
 
   /// Over the files.
-  double get sidebarOver => min(sidebarMost, width - 48);
+  double get sidebarOver => min(sidebarMost, width - LinuxSizes.besideSidebar);
 
   @override
   bool operator ==(Object other) =>

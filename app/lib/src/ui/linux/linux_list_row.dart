@@ -7,6 +7,7 @@ import '../../state/diagnostics.dart' show redactSensitive;
 import '../../state/linux_options.dart';
 import '../../state/tree_state.dart';
 import 'linux_grid_tile.dart' show linuxWhere;
+import 'linux_icons.dart';
 import 'linux_item.dart';
 import 'linux_list_view.dart';
 import 'linux_rows.dart';
@@ -142,7 +143,7 @@ class LinuxListRow extends StatelessWidget {
             final columns = fit.columns.values.fold(0.0, (a, b) => a + b);
             final most = max(
               0.0,
-              box.maxWidth - columns - fit.nameAt(0) - _leastName,
+              box.maxWidth - fit.menu - columns - fit.nameAt(0) - _leastName,
             );
             final deep = min(row.depth * LinuxSizes.indent, most);
             return Row(
@@ -209,6 +210,14 @@ class LinuxListRow extends StatelessWidget {
                       softWrap: false,
                       overflow: TextOverflow.ellipsis,
                       style: body.copyWith(color: s.color.second),
+                    ),
+                  ),
+                // The files hear of the press; see `_down`.
+                if (fit.menu > 0)
+                  SizedBox(
+                    width: fit.menu,
+                    child: Center(
+                      child: LinuxIcon(Glyph.moreVertical, color: s.color.text),
                     ),
                   ),
               ],

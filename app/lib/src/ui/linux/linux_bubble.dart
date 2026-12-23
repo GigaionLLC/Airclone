@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 
 import '../layout_kit/back.dart';
 import '../theme/motion.dart';
+import 'linux_sheets.dart';
 import 'linux_style.dart';
 
 /// Opens a bubble at [anchor], a place on the screen: below it, or above where
@@ -18,6 +19,8 @@ import 'linux_style.dart';
 /// [builder] gets a function that closes it with an answer. Completes with
 /// null when it was closed by Escape, by the system's Back or by a press beside
 /// it, which does nothing else.
+///
+/// On a phone it is a sheet at the bottom instead.
 ///
 /// The keyboard goes into it, and back to where it was afterwards. What it points
 /// at can move: [follow] then has its place, and null while that is not known.
@@ -31,6 +34,22 @@ Future<T?> showLinuxBubble<T>(
   String? label,
   bool beside = false,
 }) async {
+  if (LinuxScope.read(context).sheets) {
+    return showLinuxSheet<T>(
+      context,
+      label: label ?? '',
+      builder: (context) => Material(
+        type: MaterialType.transparency,
+        textStyle: DefaultTextStyle.of(
+          context,
+        ).style.merge(LinuxStyle.of(context).body),
+        child: SingleChildScrollView(
+          primary: false,
+          child: builder(context, (answer) => closeLinuxSheet(context, answer)),
+        ),
+      ),
+    );
+  }
   final overlay = Overlay.of(context, rootOverlay: true);
   final box = overlay.context.findRenderObject()! as RenderBox;
   final themes = InheritedTheme.capture(from: context, to: overlay.context);

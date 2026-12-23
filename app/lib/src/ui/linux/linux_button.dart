@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -76,6 +78,8 @@ class _LinuxButtonState extends State<LinuxButton> {
       message: widget.tooltip,
       excludeFromSemantics: true,
       child: Semantics(
+        // Its own place for a screen reader, not that of the strip around it.
+        container: true,
         button: true,
         enabled: !off,
         label: widget.label,
@@ -99,9 +103,12 @@ class _LinuxButtonState extends State<LinuxButton> {
             highlightColor: s.color.pressed,
             focusColor: Colors.transparent,
             child: Ink(
-              width: s.size.input == LinuxInput.mouse && wide != null
+              // Large text makes a strip higher, and not its icons.
+              width: wide == null
+                  ? height
+                  : s.size.input == LinuxInput.mouse
                   ? wide
-                  : height,
+                  : max(LinuxSizes.finger, wide),
               height: height,
               decoration: BoxDecoration(
                 color: widget.on ? s.color.pressed : null,

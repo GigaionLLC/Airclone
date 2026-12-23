@@ -1,0 +1,98 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../state/window_tabs.dart';
+import '../commands/app_commands.dart';
+import 'linux_button.dart';
+import 'linux_header.dart' show LinuxStep;
+import 'linux_icons.dart';
+import 'linux_jobs_row.dart';
+import 'linux_style.dart';
+import 'linux_view_button.dart';
+
+/// The strip at the bottom of a narrow window: Back and Forward, and at the
+/// other end the jobs, the tabs and the view.
+///
+/// The jobs are here whenever there is something to say about them, because the
+/// side bar is not in sight.
+class LinuxBottomBar extends StatelessWidget {
+  const LinuxBottomBar({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = LinuxStyle.of(context);
+    return Container(
+      height: s.size.strip,
+      decoration: BoxDecoration(
+        color: s.strip,
+        border: Border(top: BorderSide(color: s.color.edge)),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: LinuxSizes.stripInset),
+      child: Opacity(
+        opacity: s.windowActive || s.lines ? 1 : LinuxSizes.stripOff,
+        child: const Material(
+          type: MaterialType.transparency,
+          child: Row(
+            children: [
+              LinuxStep(back: true),
+              LinuxStep(back: false),
+              Spacer(),
+              LinuxJobsButton(),
+              LinuxTabsButton(),
+              LinuxViewButton(),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// How many tabs there are. It shows them all.
+class LinuxTabsButton extends ConsumerWidget {
+  const LinuxTabsButton({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = LinuxStyle.of(context);
+    final count = ref.watch(windowTabsProvider.select((w) => w.tabs.length));
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        LinuxButton(
+          // The number stands over it.
+          glyph: Glyph.tabCount,
+          iconSize: 0,
+          label: count == 1 ? '1 tab' : '$count tabs',
+          tooltip: MoreCommands.tabOverview.label(CommandScope(context, ref)),
+          width: LinuxSizes.searchWidth,
+          onPressed: () =>
+              MoreCommands.tabOverview.call(CommandScope(context, ref)),
+        ),
+        IgnorePointer(
+          child: ExcludeSemantics(
+            child: Container(
+              width: 18,
+              height: 18,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(5),
+                border: Border.all(color: s.color.text, width: 2),
+              ),
+              child: Text(
+                count > 99 ? '\u2026' : '$count',
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.visible,
+                textScaler: TextScaler.noScaling,
+                style: s
+                    .text(size: count > 9 ? 9 : 11, bold: true)
+                    .copyWith(height: 1),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

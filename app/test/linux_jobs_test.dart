@@ -12,7 +12,7 @@ import 'package:airclone/src/ui/commands/app_commands.dart';
 import 'package:airclone/src/ui/engine_gate.dart';
 import 'package:airclone/src/ui/layout_kit/menu_panel.dart';
 import 'package:airclone/src/ui/layout_kit/transfers.dart';
-import 'package:airclone/src/ui/layouts/plain_shell.dart';
+import 'package:airclone/src/ui/linux/linux_bottom_bar.dart';
 import 'package:airclone/src/ui/linux/linux_bubble.dart';
 import 'package:airclone/src/ui/linux/linux_header.dart';
 import 'package:airclone/src/ui/linux/linux_jobs_bubble.dart';
@@ -237,10 +237,14 @@ void main() {
           expect(t.getCenter(button).dx, lessThan(width));
           await shell.press(_K.f9);
         }
-        // The narrow form is Airclone's for now, which has a page for them.
+        // In a narrow window it is in the strip at the bottom.
         await shell.resize(const Size(400, 700));
-        expect(find.byType(PlainShell), findsOneWidget);
-        expect(find.text('Transfers').hitTestable(), findsWidgets);
+        expect(find.byType(LinuxSidebar), findsNothing);
+        final button = find.descendant(
+          of: find.byType(LinuxBottomBar),
+          matching: find.byTooltip('1 transfer, 25%'),
+        );
+        expect(button.hitTestable(), findsOneWidget);
       },
       variant: shellPlatform,
     );

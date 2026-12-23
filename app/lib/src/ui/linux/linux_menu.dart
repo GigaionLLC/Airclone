@@ -6,21 +6,32 @@ import 'package:flutter/material.dart';
 
 import '../layout_kit/menu.dart';
 import '../layout_kit/text_size.dart';
+import 'linux_fit.dart';
 import 'linux_icons.dart';
+import 'linux_sheets.dart';
 import 'linux_style.dart';
 
 /// Opens [rows] at a point of the screen, or [below] the place of a button.
 /// [strip] is a row of buttons on top. Completes when it has closed.
+///
+/// On a phone it is a sheet at the bottom. That is away from what it is about, so
+/// [title] says that. [form] is for a [context] outside of every [LinuxScope].
 Future<void> showLinuxMenuRows(
   BuildContext context,
   List<KitMenuEntry> rows, {
+  String title = 'Menu',
   List<KitMenuItem> strip = const [],
   Offset at = Offset.zero,
   Rect? below,
+  LinuxFit? form,
 }) {
-  final touch = LinuxScope.read(context).input == LinuxInput.touch;
   final look = LinuxScope.read(context);
-  KitMenuStyle style(BuildContext inside) => linuxMenuStyle(inside, look.input);
+  final input = form?.input ?? look.input;
+  if (form?.sheets ?? look.sheets) {
+    return showLinuxMenuSheet(context, title: title, rows: rows, strip: strip);
+  }
+  final touch = input == LinuxInput.touch;
+  KitMenuStyle style(BuildContext inside) => linuxMenuStyle(inside, input);
   return below == null
       ? showKitMenu(context, at, rows, strip: strip, style: style, touch: touch)
       : showKitMenuBelow(

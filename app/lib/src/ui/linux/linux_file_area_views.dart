@@ -41,6 +41,7 @@ extension _Drawing on _LinuxFileAreaState {
                   icon: icon.list.nearest(s.listSize),
                   results: results,
                   arrows: s.viewMode == ViewMode.tree && !results,
+                  menu: _rowMenu(s, box.maxWidth),
                 );
           _list = list;
           return Column(
@@ -75,6 +76,15 @@ extension _Drawing on _LinuxFileAreaState {
       ),
     );
   }
+
+  /// How wide the button is that opens the menu of a row. It is there where a
+  /// right click is not at hand: for fingers, and in a narrow window. While taps
+  /// add to a selection there is none, and the strip below has the menu.
+  double _rowMenu(BrowserState s, double width) => switch (_input) {
+    LinuxInput.touch => linuxPicking(s) ? 0 : LinuxSizes.finger,
+    LinuxInput.mouse when LinuxScope.of(context).narrow => LinuxSizes.rowMenu,
+    _ => 0,
+  };
 
   /// The folder before this one is still on the screen, since this one is on its
   /// way.
@@ -374,6 +384,7 @@ extension _Drawing on _LinuxFileAreaState {
       },
       customSemanticsActions: {
         const CustomSemanticsAction(label: 'Open'): () => _open(row.id),
+        const CustomSemanticsAction(label: 'Menu'): () => _rowMenuOf(i),
       },
       child: item,
     );

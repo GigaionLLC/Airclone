@@ -137,20 +137,25 @@ class _LinuxSidebarPlacesState extends ConsumerState<LinuxSidebarPlaces> {
     void move(int to) =>
         ref.read(bookmarksProvider.notifier).move(_pinKey(place), to);
     unawaited(
-      showLinuxMenuRows(context, [
-        ...linuxMenuRows(scope, linuxMenuGroups(LinuxMenu.place)),
-        const KitMenuSeparator(),
-        KitMenuItem(
-          label: 'Move up',
-          blocked: n == 0 ? 'It is the first one' : null,
-          onSelected: () => move(n - 1),
-        ),
-        KitMenuItem(
-          label: 'Move down',
-          blocked: n == pins.length - 1 ? 'It is the last one' : null,
-          onSelected: () => move(n + 1),
-        ),
-      ], at: at),
+      showLinuxMenuRows(
+        context,
+        [
+          ...linuxMenuRows(scope, linuxMenuGroups(LinuxMenu.place)),
+          const KitMenuSeparator(),
+          KitMenuItem(
+            label: 'Move up',
+            blocked: n == 0 ? 'It is the first one' : null,
+            onSelected: () => move(n - 1),
+          ),
+          KitMenuItem(
+            label: 'Move down',
+            blocked: n == pins.length - 1 ? 'It is the last one' : null,
+            onSelected: () => move(n + 1),
+          ),
+        ],
+        title: place.label,
+        at: at,
+      ),
     );
   }
 
@@ -158,28 +163,33 @@ class _LinuxSidebarPlacesState extends ConsumerState<LinuxSidebarPlaces> {
     final box = _nodes[id]!.context!.findRenderObject()! as RenderBox;
     final folders = ref.read(recentLocationsProvider);
     unawaited(
-      showLinuxMenuRows(context, [
-        if (folders.isEmpty)
-          const KitMenuItem(
-            label: 'No folders yet',
-            blocked:
-                'Folders you open are listed here until you close the '
-                'app',
-          ),
-        for (final f in folders)
-          KitMenuItem(
-            label: f.label,
-            tooltip: addressOf(f.remote, f.path),
-            onSelected: () => _open(
-              KitPlace(
-                kind: KitPlaceKind.folder,
-                remote: f.remote,
-                path: f.path,
-                label: f.label,
+      showLinuxMenuRows(
+        context,
+        [
+          if (folders.isEmpty)
+            const KitMenuItem(
+              label: 'No folders yet',
+              blocked:
+                  'Folders you open are listed here until you close the '
+                  'app',
+            ),
+          for (final f in folders)
+            KitMenuItem(
+              label: f.label,
+              tooltip: addressOf(f.remote, f.path),
+              onSelected: () => _open(
+                KitPlace(
+                  kind: KitPlaceKind.folder,
+                  remote: f.remote,
+                  path: f.path,
+                  label: f.label,
+                ),
               ),
             ),
-          ),
-      ], below: box.localToGlobal(Offset.zero) & box.size),
+        ],
+        title: 'Recent folders',
+        below: box.localToGlobal(Offset.zero) & box.size,
+      ),
     );
   }
 

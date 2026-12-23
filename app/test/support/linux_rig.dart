@@ -24,6 +24,7 @@ import 'shell_harness.dart';
 Future<Shell> pumpLinux(
   WidgetTester t, {
   Size size = const Size(1280, 800),
+  DeviceForm device = DeviceForm.desktop,
   Brightness brightness = Brightness.light,
   Remote? open = kDrive,
   double textScale = 0.5,
@@ -32,27 +33,41 @@ Future<Shell> pumpLinux(
   Map<String, Object> prefs = const {},
   List<Override> overrides = const [],
 }) async {
+  // It starts as Airclone, which is not made for the smallest of them.
+  final small = size.width < 683;
   final shell = await pumpShell(
     t,
     skin: Skin.gnome,
-    size: size,
+    size: small ? const Size(800, 800) : size,
     brightness: brightness,
     open: open,
     textScale: textScale,
     dual: dual,
     client: client,
     prefs: {'show_experimental_layouts': true, ...prefs},
-    overrides: overrides,
+    overrides: [
+      if (device != DeviceForm.desktop)
+        deviceFormProvider.overrideWith(() => _Device(device)),
+      ...overrides,
+    ],
   );
   await shell.use(AppLayout.linux);
+  if (small) await shell.resize(size);
   return shell;
+}
+
+class _Device extends DeviceFormController {
+  _Device(this.form);
+  final DeviceForm form;
+  @override
+  DeviceForm build() => form;
 }
 
 extension LinuxRig on Shell {
   Future<void> use(AppLayout layout) async {
     await container
         .read(savedLayoutsProvider.notifier)
-        .set(DeviceForm.desktop, layout);
+        .set(container.read(deviceFormProvider), layout);
     await tester.pumpAndSettle();
   }
 

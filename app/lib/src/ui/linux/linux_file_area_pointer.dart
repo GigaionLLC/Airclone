@@ -131,6 +131,16 @@ extension _Pointing on _LinuxFileAreaState {
         x < at + LinuxSizes.arrow + LinuxSizes.pillInset;
   }
 
+  /// Whether [content] is on the button that opens the menu of row [i].
+  bool _onMenu(int i, Offset content) {
+    final wide = _list?.menu ?? 0;
+    if (wide == 0) return false;
+    final r = _layout!.rect(i);
+    return Directionality.of(context) == TextDirection.ltr
+        ? content.dx >= r.right - wide
+        : content.dx < r.left + wide;
+  }
+
   // ---- Pointer ----
 
   void _down(PointerDownEvent e) {
@@ -162,6 +172,19 @@ extension _Pointing on _LinuxFileAreaState {
       void fold() => unawaited(_ctrl.toggleExpand(path));
       if (!touchesScreen(e.kind)) return fold();
       _press = _Press(e, content: content, id: id, touch: true, onUp: fold);
+      return;
+    }
+    if (index != null &&
+        e.buttons & kPrimaryButton != 0 &&
+        _onMenu(index, content)) {
+      _click = null;
+      _press = _Press(
+        e,
+        content: content,
+        id: id,
+        touch: touchesScreen(e.kind),
+        onUp: () => _menuOfRow(id!, e.position),
+      );
       return;
     }
     // The button of a pen is a right click, and so is Ctrl and a click with an
@@ -353,6 +376,23 @@ extension _Pointing on _LinuxFileAreaState {
     );
   }
 
+  /// The menu of the row that has [id], from the button at its end. With a mouse
+  /// it is the same as a right click. A finger selects nothing by it: that would
+  /// begin a selection which the next taps add to.
+  void _menuOfRow(String id, Offset at) {
+    if (_input == LinuxInput.mouse) {
+      _select(_selection.forMenu(id), says: false);
+    }
+    _openMenu(id, at);
+  }
+
+  void _rowMenuOf(int i) {
+    final r = _layout?.rect(i).shift(Offset(0, -_offset));
+    final area = _areaBox;
+    if (r == null || area == null || i >= _rows.length) return;
+    _menuOfRow(_rows[i].id, area.localToGlobal(r.center));
+  }
+
   /// Where things are sized for fingers a tap opens, or picks one more while
   /// some are picked. On the screen of a computer it is a click.
   void _tapped(String? id, PointerDownEvent e) {
@@ -371,7 +411,8 @@ extension _Pointing on _LinuxFileAreaState {
     _press = _click = null;
     final i = _itemAt(d.localPosition);
     final id = i == null ? null : _rows[i].id;
-    if (_input != LinuxInput.mouse && id != null) {
+    // Results are taken one at a time, so there it is the menu.
+    if (_input != LinuxInput.mouse && id != null && !_results) {
       HapticFeedback.selectionClick();
       if (!_selection.contains(id)) {
         _select(_selection.click(_rows.order, id, toggle: true), toggled: id);

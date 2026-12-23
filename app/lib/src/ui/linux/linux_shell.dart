@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -17,11 +20,14 @@ import '../touch.dart' show isTouchPrimary, textEditingHasFocus;
 import 'linux_content.dart';
 import 'linux_fit.dart';
 import 'linux_header.dart';
+import 'linux_narrow_shell.dart';
+import 'linux_properties.dart';
 import 'linux_region.dart';
 import 'linux_search_field.dart';
 import 'linux_sidebar.dart';
 import 'linux_style.dart';
 import 'linux_tabs.dart';
+import 'linux_touch.dart';
 
 /// The Linux Style layout. Its place in the app is in `linux_spec.dart`.
 ///
@@ -153,12 +159,32 @@ class _LinuxShellState extends ConsumerState<LinuxShell> {
     command?.call(CommandScope(context, ref));
   }
 
-  /// Tells the commands whether two panes fit.
+  /// Tells the commands whether two panes fit, and what comes over the files.
   void _arrange(LinuxFit fit) {
-    if (ref.read(sidePanesProvider).splits == fit.splits) return;
+    final floating = {
+      if (fit.form != LinuxForm.wide) ...[
+        SidePane.navigation,
+        SidePane.details,
+      ],
+    };
+    final now = ref.read(sidePanesProvider);
+    if (now.splits == fit.splits && setEquals(now.floating, floating)) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _fit != fit) return;
-      ref.read(sidePanesProvider.notifier).arrange(splits: fit.splits);
+      ref
+          .read(sidePanesProvider.notifier)
+          .arrange(floating: floating, splits: fit.splits);
+    });
+  }
+
+  /// Over the files there is no room for the details: the properties say the
+  /// same.
+  void _opened(SidePane? pane) {
+    if (pane != SidePane.details || _fit?.form == LinuxForm.wide) return;
+    scheduleMicrotask(() {
+      if (!mounted) return;
+      ref.read(sidePanesProvider.notifier).close();
+      showLinuxProperties(CommandScope(context, ref));
     });
   }
 
@@ -169,10 +195,11 @@ class _LinuxShellState extends ConsumerState<LinuxShell> {
       ref.watch(deviceFormProvider),
       was: _fit,
     );
-    // The narrow and the television form are not there yet. Between 700 and 706,
-    // where a window that was narrow still is, this is Airclone's wide one.
-    if (fit.form != LinuxForm.wide) return const PlainShell();
     ref
+      ..listen(
+        sidePanesProvider.select((p) => p.open),
+        (_, now) => _opened(now),
+      )
       ..listen(
         paneProvider(
           ref.watch(activePaneProvider),
@@ -187,6 +214,8 @@ class _LinuxShellState extends ConsumerState<LinuxShell> {
     return LinuxScope(
       windowActive: _active,
       input: fit.input,
+      narrow: fit.isNarrow,
+      sheets: fit.sheets,
       child: KitBack(
         child: FocusScope(
           node: _window,
@@ -194,11 +223,29 @@ class _LinuxShellState extends ConsumerState<LinuxShell> {
           onKeyEvent: (_, e) => _key(e),
           child: Listener(
             onPointerDown: _pointerDown,
-            child: LinuxWideShell(fit: fit),
+            child: switch (fit.form) {
+              LinuxForm.wide => LinuxWideShell(fit: fit),
+              LinuxForm.narrow => LinuxNarrowShell(fit: fit),
+              // Its own form is not there yet, and `linuxSpec` offers none.
+              LinuxForm.tv => const PlainShell(),
+            },
           ),
         ),
       ),
     );
+  }
+}
+
+/// What can be done with the selection, on a tablet.
+class _Picked extends ConsumerWidget {
+  const _Picked();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final pane = ref.watch(activePaneProvider);
+    return ref.watch(paneProvider(pane).select(linuxPicking))
+        ? LinuxRegion(child: LinuxPickedBar(pane: pane))
+        : const SizedBox.shrink();
   }
 }
 
@@ -232,6 +279,8 @@ class LinuxWideShell extends ConsumerWidget {
                 const LinuxRegion(child: LinuxHeader()),
                 const LinuxTabs(),
                 Expanded(child: LinuxContent(splits: fit.splits)),
+                // With a finger there is no other way to a menu for several.
+                if (fit.input == LinuxInput.touch) const _Picked(),
               ],
             ),
           ),

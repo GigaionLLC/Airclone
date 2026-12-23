@@ -305,14 +305,14 @@ void main() {
     await shell.press(_K.escape);
     await shell.grid();
 
-    // A narrow window, whose files another layout draws.
+    // A narrow window has the bubble too.
     await shell.resize(const Size(600, 800));
     await t.pumpAndSettle();
     shell.pane(0).selectOnly('coast.jpg');
     await t.pumpAndSettle();
     AppCommands.rename.call(shell.scope());
     await t.pumpAndSettle();
-    expect(find.byType(LinuxBubble), findsNothing);
+    expect(find.byType(LinuxBubble), findsOneWidget);
     expect(find.widgetWithText(TextField, 'coast.jpg'), findsOneWidget);
     expect(client.writes, isEmpty);
   }, variant: shellPlatform);

@@ -21,6 +21,8 @@ class LinuxScope extends InheritedWidget {
     this.windowActive = true,
     this.sidebarFloats = false,
     this.input = LinuxInput.mouse,
+    this.narrow = false,
+    this.sheets = false,
     required super.child,
   });
 
@@ -31,6 +33,12 @@ class LinuxScope extends InheritedWidget {
   /// The side bar lies over the files instead of beside them.
   final bool sidebarFloats;
   final LinuxInput input;
+
+  /// `LinuxForm.narrow`.
+  final bool narrow;
+
+  /// Menus, bubbles and small windows come up from the bottom: `LinuxFit.sheets`.
+  final bool sheets;
 
   static const _normal = LinuxScope(child: SizedBox());
 
@@ -45,7 +53,9 @@ class LinuxScope extends InheritedWidget {
   bool updateShouldNotify(LinuxScope old) =>
       old.windowActive != windowActive ||
       old.sidebarFloats != sidebarFloats ||
-      old.input != input;
+      old.input != input ||
+      old.narrow != narrow ||
+      old.sheets != sheets;
 }
 
 /// The heights here already follow the text size of the system. Nothing may be
@@ -83,6 +93,9 @@ class LinuxSizes {
   static const double viewWidth = 33;
   static const double viewArrowWidth = 24;
 
+  /// The least a finger needs, whatever the text size.
+  static const double finger = 48;
+
   /// The empty part before the buttons of the window.
   static const double stripGrip = 24;
 
@@ -99,6 +112,28 @@ class LinuxSizes {
   /// narrower than the second only what cannot be done without. Ours.
   static const double searchWords = 400;
   static const double searchLeast = 220;
+
+  // A narrow window. All of it is ours.
+
+  /// From the edge of the window, where a finger pulls the side bar out.
+  static const double swipeEdge = 28;
+
+  /// What the side bar always leaves in sight of the files, to press on.
+  static const double besideSidebar = 48;
+
+  /// A sheet is never wider, and leaves this above it to press on.
+  static const double sheet = 640;
+  static const double aboveSheet = 40;
+
+  /// The button with the menu of a row.
+  static const double rowMenu = 36;
+
+  /// Two cards of tabs beside each other, and more where they would be wider.
+  static const double tabCard = 260;
+  static const double tabPicture = 120;
+
+  /// The word under an icon grows no further than this.
+  static const double wordScale = 1.3;
 
   // The side bar. Its width is in `LinuxFit`.
   double get sidebarRow => _by(36, 48, 56);

@@ -18,6 +18,7 @@ class LinuxListFit {
     required this.icon,
     required this.row,
     required this.arrows,
+    this.menu = 0,
   });
 
   /// What fits into [width] of the columns that are chosen. In a narrow place
@@ -30,6 +31,7 @@ class LinuxListFit {
     required double icon,
     bool results = false,
     bool arrows = false,
+    double menu = 0,
   }) {
     final scale = textScaleOf(context);
     final chosen = [
@@ -43,6 +45,7 @@ class LinuxListFit {
     double left() =>
         width -
         2 * LinuxSizes.listInset -
+        menu -
         columns.fold(0.0, (sum, c) => sum + _wide(c) * scale);
     for (final c in const [
       LinuxColumn.type,
@@ -65,6 +68,7 @@ class LinuxListFit {
       icon: icon,
       row: results || below.isNotEmpty ? max(one, two) : one,
       arrows: arrows,
+      menu: menu,
     );
   }
 
@@ -89,6 +93,9 @@ class LinuxListFit {
 
   /// Folders open in place, so everything makes room for their arrows.
   final bool arrows;
+
+  /// How wide the button for the menu of a row is, at its end. 0: there is none.
+  final double menu;
 
   double get gap => LinuxSizes.listGap(icon);
 

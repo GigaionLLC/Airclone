@@ -59,6 +59,7 @@ import 'linux_search_field.dart';
 import 'linux_search_results.dart';
 import 'linux_spec.dart' show linuxIconSteps;
 import 'linux_style.dart';
+import 'linux_touch.dart' show linuxPicking;
 
 part 'linux_file_area_drag.dart';
 part 'linux_file_area_follow.dart';

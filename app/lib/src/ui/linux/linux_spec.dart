@@ -21,11 +21,17 @@ import 'linux_properties.dart';
 import 'linux_region.dart';
 import 'linux_shell.dart';
 import 'linux_style.dart';
+import 'linux_tab_overview.dart';
 
 final linuxSpec = LayoutSpec(
   keys: linuxKeys,
   shell: () => const LayoutPage(child: LinuxShell()),
-  forms: const {DeviceForm.desktop, DeviceForm.web},
+  forms: const {
+    DeviceForm.desktop,
+    DeviceForm.web,
+    DeviceForm.tablet,
+    DeviceForm.phone,
+  },
   windowTabs: true,
   parts: const {
     LayoutPart.iconView,
@@ -55,6 +61,7 @@ final linuxSpec = LayoutSpec(
   selectPattern: showLinuxPattern,
   chooseColumns: showLinuxColumns,
   chooseCaptions: showLinuxCaptions,
+  tabOverview: showLinuxTabOverview,
   newTabShowsFolder: true,
   tabsOpenBehind: true,
   sidebarName: 'Sidebar',

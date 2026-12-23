@@ -4,11 +4,13 @@ library;
 
 import 'package:flutter/widgets.dart';
 
+import '../../state/device_form.dart';
 import '../commands/app_commands.dart';
 import '../commands/thumbnail_commands.dart';
 import '../layout_kit/menu.dart';
 import '../layout_kit/places.dart';
-import 'linux_header.dart' show linuxFolderMenuPlace;
+import 'linux_fit.dart';
+import 'linux_header.dart' show linuxFolderMenuPlace, linuxTitle;
 import 'linux_icons.dart';
 import 'linux_main_menu.dart';
 import 'linux_menu.dart';
@@ -50,11 +52,14 @@ Future<void> showLinuxMenu(
   CommandScope s, {
   Offset at = Offset.zero,
   Rect? below,
+  LinuxFit? form,
 }) {
   _hold(s);
   return showLinuxMenuRows(
     context,
     linuxMenuRows(s, linuxMenuGroups(menu)),
+    title: _titleOf(menu, s),
+    form: form,
     strip: [
       if (menu == LinuxMenu.view)
         for (final c in [MoreCommands.iconsSmaller, MoreCommands.iconsLarger])
@@ -64,6 +69,22 @@ Future<void> showLinuxMenu(
     below: below,
   );
 }
+
+/// What [menu] is about, for where it does not open at it.
+String _titleOf(LinuxMenu menu, CommandScope s) => switch (menu) {
+  LinuxMenu.item => linuxFilesTitle(s),
+  LinuxMenu.empty || LinuxMenu.folder => linuxTitle(s.state),
+  LinuxMenu.view => 'View',
+  LinuxMenu.main => 'Airclone',
+  LinuxMenu.place => switch (s.place!) {
+    final p => p.path.isEmpty ? p.remote.name : p.path.split('/').last,
+  },
+  LinuxMenu.tab => s.tabs.tabs[s.tabIndex].label,
+};
+
+/// The files [s] is about: the name of one, or how many.
+String linuxFilesTitle(CommandScope s) =>
+    s.files.length == 1 ? s.files.single.name : '${s.files.length} items';
 
 /// [s] reads what it is about when it is first asked, and a row of a submenu
 /// can be the first to ask. By then something else may be selected.
@@ -78,6 +99,7 @@ void showLinuxFolderMenu(CommandScope s) {
     CommandScope(s.context, s.ref, pane: s.pane, background: true),
     at: Offset(size.width / 2, size.height / 4),
     below: linuxFolderMenuPlace(),
+    form: LinuxFit.of(size, s.ref.read(deviceFormProvider)),
   );
 }
 

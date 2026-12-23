@@ -12,11 +12,11 @@ import 'package:airclone/src/ui/commands/thumbnail_commands.dart';
 import 'package:airclone/src/ui/icons/command_glyphs.dart';
 import 'package:airclone/src/ui/inspector_panel.dart';
 import 'package:airclone/src/ui/layout_kit/menu_panel.dart';
-import 'package:airclone/src/ui/layouts/plain_shell.dart';
 import 'package:airclone/src/ui/linux/linux_bubble.dart';
 import 'package:airclone/src/ui/linux/linux_file_area.dart';
 import 'package:airclone/src/ui/linux/linux_header.dart';
 import 'package:airclone/src/ui/linux/linux_menus.dart';
+import 'package:airclone/src/ui/linux/linux_narrow_shell.dart';
 import 'package:airclone/src/ui/linux/linux_path_field.dart';
 import 'package:airclone/src/ui/linux/linux_pattern_dialog.dart';
 import 'package:airclone/src/ui/linux/linux_pill.dart';
@@ -114,13 +114,14 @@ void main() {
     }
     await shell.resize(const Size(600, 800));
     await t.pumpAndSettle();
-    expect(find.byType(PlainShell), findsOneWidget);
+    expect(find.byType(LinuxNarrowShell), findsOneWidget);
     // Out of it only with some room to spare.
     await shell.resize(const Size(698, 800));
     await t.pumpAndSettle();
-    expect(find.byType(LinuxHeader), findsNothing);
+    expect(find.byType(LinuxNarrowShell), findsOneWidget);
     await shell.resize(const Size(720, 800));
     await t.pumpAndSettle();
+    expect(find.byType(LinuxNarrowShell), findsNothing);
     expect(find.byType(LinuxHeader), findsOneWidget);
     expect(shell.state(0).remote, kDrive);
   }, variant: shellPlatform);

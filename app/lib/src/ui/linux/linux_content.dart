@@ -16,6 +16,7 @@ import '../pane_split.dart';
 import '../shell/with_jobs_dock.dart';
 import 'linux_file_area.dart';
 import 'linux_header.dart' show linuxTitle;
+import 'linux_jobs_page.dart';
 import 'linux_places_page.dart';
 import 'linux_region.dart';
 import 'linux_style.dart';
@@ -23,10 +24,14 @@ import 'linux_style.dart';
 /// The files, in one or two panes, with the details beside them and the jobs
 /// under them while those are open, and until the engine runs what it waits for.
 class LinuxContent extends ConsumerWidget {
-  const LinuxContent({super.key, required this.splits});
+  const LinuxContent({super.key, required this.splits, this.narrow = false});
 
   /// There is room for two panes. Without it a split tab shows its active side.
   final bool splits;
+
+  /// There is no room for anything beside or under the files either: the list of
+  /// jobs lies over them, and the details are the properties.
+  final bool narrow;
 
   /// A narrow window takes from the details first.
   static const double _leastFiles = 340;
@@ -49,7 +54,16 @@ class LinuxContent extends ConsumerWidget {
             first: _Pane(pane: 0, titled: true),
             second: _Pane(pane: 1, titled: true),
           )
-        : _Pane(pane: split ? ref.watch(activePaneProvider) : 0);
+        : split
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const _Sides(),
+              Expanded(child: _Pane(pane: ref.watch(activePaneProvider))),
+            ],
+          )
+        : const _Pane(pane: 0);
+    if (narrow) return LinuxJobsOver(child: files);
     final details = ref.watch(inspectorVisibleProvider);
     return WithJobsDock(
       onClose: () => ref.read(jobsDockExpandedProvider.notifier).state = false,
@@ -89,6 +103,62 @@ class LinuxContent extends ConsumerWidget {
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Both sides of a split that has room for one: a press shows the other.
+class _Sides extends ConsumerWidget {
+  const _Sides();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = LinuxStyle.of(context);
+    final active = ref.watch(activePaneProvider);
+    return Material(
+      color: s.color.content,
+      child: Row(
+        children: [
+          for (final side in const [0, 1])
+            Expanded(
+              child: Semantics(
+                button: true,
+                selected: side == active,
+                inMutuallyExclusiveGroup: true,
+                child: InkWell(
+                  splashFactory: NoSplash.splashFactory,
+                  hoverColor: s.color.menuHover,
+                  focusColor: s.color.menuHover,
+                  onTap: () =>
+                      ref.read(activePaneProvider.notifier).state = side,
+                  child: Container(
+                    height: s.size.tab,
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: LinuxSizes.pathText,
+                    ),
+                    decoration: BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(
+                          width: LinuxSizes.frame,
+                          color: side == active
+                              ? s.color.accent
+                              : s.color.groupLine,
+                        ),
+                      ),
+                    ),
+                    child: Text(
+                      ref.watch(paneProvider(side).select(linuxTitle)),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: side == active ? s.title : s.second,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

@@ -8,7 +8,9 @@ import '../../state/window_tabs.dart';
 import '../commands/app_commands.dart';
 import '../layout_kit/address.dart';
 import '../layout_kit/menu.dart';
+import '../layout_kit/text_size.dart';
 import '../title_bar_row.dart';
+import 'linux_bottom_bar.dart' show LinuxTabsButton;
 import 'linux_button.dart';
 import 'linux_file_area.dart';
 import 'linux_icons.dart';
@@ -68,14 +70,28 @@ abstract final class LinuxDrag {
 
 /// The strip above the files, which on Windows is the title bar together with
 /// that of the side bar.
+///
+/// In a [narrow] window it has the path and the search, and the rest is in the
+/// strip at the bottom; with [oneRow] the window is too low for two, and this
+/// one has everything.
 class LinuxHeader extends ConsumerWidget {
-  const LinuxHeader({super.key});
+  const LinuxHeader({super.key, this.narrow = false, this.oneRow = false});
+  final bool narrow;
+  final bool oneRow;
+
+  /// Whether one row holds everything in a window [width] wide, with some of the
+  /// path left.
+  static bool fitsOneRow(BuildContext context, double width) {
+    final touch = LinuxStyle.of(context).size.input == LinuxInput.touch;
+    return width >= (touch ? 560 : 480) * (textScaleOf(context) + 3) / 4;
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = LinuxStyle.of(context);
     final pane = ref.watch(activePaneProvider);
-    final sidebar = ref.watch(sidebarVisibleProvider);
+    final sidebar = !narrow && ref.watch(sidebarVisibleProvider);
+    final steps = !narrow || oneRow;
     final (searching, files) = ref.watch(
       paneProvider(pane).select((p) => (linuxIsSearching(p), p.remote != null)),
     );
@@ -123,10 +139,12 @@ class LinuxHeader extends ConsumerWidget {
                             ),
                             gap,
                           ],
-                          const _Step(back: true),
-                          gap,
-                          const _Step(back: false),
-                          gap,
+                          if (steps) ...const [
+                            LinuxStep(back: true),
+                            gap,
+                            LinuxStep(back: false),
+                            gap,
+                          ],
                           // Another side of a split has its own path and search.
                           Expanded(
                             child: _PathOrSearch(
@@ -143,9 +161,9 @@ class LinuxHeader extends ConsumerWidget {
                           ),
                           gap,
                           // The place of the jobs while the side bar is not there.
-                          if (!sidebar) ...[const LinuxJobsButton(), gap],
-                          const LinuxViewButton(),
-                          gap,
+                          if (!sidebar && steps) const LinuxJobsButton(),
+                          if (oneRow) const LinuxTabsButton(),
+                          if (steps) ...const [LinuxViewButton(), gap],
                         ],
                       ),
                     ),
@@ -229,8 +247,8 @@ class _SearchButton extends ConsumerWidget {
 
 /// Back or Forward. Its menu has the places on the way, and the middle button
 /// opens the next of them in a tab.
-class _Step extends ConsumerWidget {
-  const _Step({required this.back});
+class LinuxStep extends ConsumerWidget {
+  const LinuxStep({super.key, required this.back});
   final bool back;
 
   /// As many places as a menu shows.
@@ -253,22 +271,29 @@ class _Step extends ConsumerWidget {
     ];
     void menu(Offset at) {
       final tab = pane.currentTab;
-      showLinuxMenuRows(context, [
-        for (final p in ahead().take(_most))
-          KitMenuItem(
-            label: p.isHome
-                ? linuxPlaces
-                : p.path.isEmpty
-                ? p.remote!.name
-                : p.path.split('/').last,
-            tooltip: p.isHome ? null : addressOf(p.remote!, p.path),
-            onSelected: () {
-              // Keys work while a menu is open: the step may have moved.
-              if (!identical(pane.currentTab, tab)) return;
-              pane.goToPlace(pane.places.indexWhere((q) => q.visit == p.visit));
-            },
-          ),
-      ], at: at);
+      showLinuxMenuRows(
+        context,
+        [
+          for (final p in ahead().take(_most))
+            KitMenuItem(
+              label: p.isHome
+                  ? linuxPlaces
+                  : p.path.isEmpty
+                  ? p.remote!.name
+                  : p.path.split('/').last,
+              tooltip: p.isHome ? null : addressOf(p.remote!, p.path),
+              onSelected: () {
+                // Keys work while a menu is open: the step may have moved.
+                if (!identical(pane.currentTab, tab)) return;
+                pane.goToPlace(
+                  pane.places.indexWhere((q) => q.visit == p.visit),
+                );
+              },
+            ),
+        ],
+        title: name,
+        at: at,
+      );
     }
 
     return GestureDetector(

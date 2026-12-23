@@ -113,6 +113,17 @@ extension _Following on _LinuxFileAreaState {
     _selectAdded();
   }
 
+  /// Whether things are selected by themselves: the folder one came from, the next
+  /// one after a delete, the first result. Not for fingers: a selection there
+  /// changes what a tap does, and stands over a button that deletes it. They are
+  /// only scrolled to.
+  bool get _selectsItself => _input == LinuxInput.mouse;
+
+  void _onlyShow(String id) {
+    _redraw(() => _focus = id);
+    _afterFrame(_revealFocused);
+  }
+
   /// Selects [ids] once the pane is done telling what changed, unless something
   /// was picked meanwhile.
   void _selectSoon(Set<String> ids) {
@@ -124,6 +135,7 @@ extension _Following on _LinuxFileAreaState {
           if (ids.contains(id)) id,
       ];
       if (there.isEmpty) return;
+      if (!_selectsItself) return _onlyShow(there.first);
       _select(
         EntrySelection(
           selected: there,
@@ -180,6 +192,10 @@ extension _Following on _LinuxFileAreaState {
             r.id,
       ];
       if (there.isEmpty) return;
+      if (!_selectsItself) {
+        _added = const {};
+        return _onlyShow(there.first);
+      }
       final first = !_state.hasSelection;
       _select(
         EntrySelection(
@@ -324,6 +340,7 @@ extension _Following on _LinuxFileAreaState {
     final next = _nextResult;
     _keptResult = null;
     _nextResult = null;
+    if (!_selectsItself) return;
     var first = kept?.first ?? true;
     final String id;
     if (kept != null && _rows.has(kept.path)) {
@@ -379,7 +396,9 @@ extension _Following on _LinuxFileAreaState {
         _node.requestFocus();
         if (_isMediaNow || _rows.order.isEmpty) return;
         _showFrame();
-        if (!_picked) _select(EntrySelection.only(_rows.order.first));
+        if (!_picked && _selectsItself) {
+          _select(EntrySelection.only(_rows.order.first));
+        }
         _afterFrame(_revealFocused);
     }
   }

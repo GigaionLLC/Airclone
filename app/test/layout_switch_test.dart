@@ -311,7 +311,7 @@ void main() {
       final desktop = form == DeviceForm.desktop || form == DeviceForm.web;
       expect(
         arrangementOf(AppLayout.linux, form),
-        desktop ? AppLayout.linux : AppLayout.airclone,
+        form == DeviceForm.tv ? AppLayout.airclone : AppLayout.linux,
       );
       expect(
         arrangementOf(AppLayout.mac, form),

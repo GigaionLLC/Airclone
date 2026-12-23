@@ -12,10 +12,11 @@ import '../theme/motion.dart';
 import 'linux_button.dart' show linuxFrame;
 import 'linux_fit.dart';
 import 'linux_icons.dart';
+import 'linux_sheets.dart';
 import 'linux_style.dart';
 
 /// Opens [builder] in the middle of the window [s] is in. Escape, the system's
-/// Back and a press beside it close it.
+/// Back and a press beside it close it. On a phone it comes up from the bottom.
 ///
 /// What it is used with is worked out here: commands come from outside of every
 /// [LinuxScope].
@@ -24,10 +25,14 @@ Future<T?> showLinuxDialog<T>(
   required String label,
   required WidgetBuilder builder,
 }) {
-  final input = LinuxFit.of(
+  final fit = LinuxFit.of(
     MediaQuery.sizeOf(s.context),
     s.ref.read(deviceFormProvider),
-  ).input;
+  );
+  final input = fit.input;
+  if (fit.sheets) {
+    return showLinuxSheet<T>(s.context, label: label, builder: builder);
+  }
   return showGeneralDialog<T>(
     context: s.context,
     barrierDismissible: true,
@@ -86,16 +91,20 @@ class LinuxDialogCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = LinuxStyle.of(context);
+    final sheet = LinuxScope.of(context).sheets;
     return Container(
-      width: width * textScaleOf(context),
+      width: sheet ? double.infinity : width * textScaleOf(context),
       height: height,
-      decoration: BoxDecoration(
-        color: s.color.dialog,
-        borderRadius: BorderRadius.circular(LinuxSizes.dialogRadius),
-        border: s.lines ? Border.all(color: s.color.text) : null,
-        boxShadow: s.shadow,
-      ),
-      clipBehavior: Clip.antiAlias,
+      // The sheet it is in has the ground and the corners.
+      decoration: sheet
+          ? null
+          : BoxDecoration(
+              color: s.color.dialog,
+              borderRadius: BorderRadius.circular(LinuxSizes.dialogRadius),
+              border: s.lines ? Border.all(color: s.color.text) : null,
+              boxShadow: s.shadow,
+            ),
+      clipBehavior: sheet ? Clip.none : Clip.antiAlias,
       child: Material(
         type: MaterialType.transparency,
         textStyle: DefaultTextStyle.of(context).style.merge(s.body),
@@ -147,7 +156,8 @@ class LinuxDialogStrip extends StatelessWidget {
 
 /// The round button that closes a small window.
 class LinuxCloseButton extends StatelessWidget {
-  const LinuxCloseButton({super.key, this.onPressed});
+  const LinuxCloseButton({super.key, this.label = 'Close', this.onPressed});
+  final String label;
 
   /// Null closes the window it stands in.
   final VoidCallback? onPressed;
@@ -160,7 +170,7 @@ class LinuxCloseButton extends StatelessWidget {
         ? LinuxSizes.closeButton
         : LinuxSizes.closeButton * 1.5;
     return Tooltip(
-      message: 'Close',
+      message: label,
       excludeFromSemantics: true,
       child: SizedBox.square(
         dimension: room,
@@ -191,7 +201,7 @@ class LinuxCloseButton extends StatelessWidget {
               Glyph.close,
               size: round / 2,
               color: s.color.text,
-              label: 'Close',
+              label: label,
             ),
           ),
         ),

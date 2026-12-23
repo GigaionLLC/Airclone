@@ -205,25 +205,31 @@ class _Limit extends ConsumerWidget {
       s,
       'Limit: ${limited ? rateLabel(rate) : 'none'}',
       () => unawaited(
-        showLinuxMenuRows(context, [
-          for (final p in {
-            ...kBandwidthChoices,
-            // One that was set by the timetable or in another way.
-            if (limited) rate,
-          })
+        showLinuxMenuRows(
+          context,
+          [
+            for (final p in {
+              ...kBandwidthChoices,
+              // One that was set by the timetable or in another way.
+              if (limited) rate,
+            })
+              KitMenuItem(
+                label: p == 'off' ? 'No limit' : rateLabel(p),
+                mark: CommandMark.radio,
+                on: limited ? p == rate : p == 'off',
+                onSelected: () => set(p),
+              ),
+            const KitMenuSeparator(),
             KitMenuItem(
-              label: p == 'off' ? 'No limit' : rateLabel(p),
-              mark: CommandMark.radio,
-              on: limited ? p == rate : p == 'off',
-              onSelected: () => set(p),
+              label: timed ? 'Schedule (on)\u2026' : 'Schedule\u2026',
+              onSelected: () => unawaited(
+                showBwScheduleDialog(windowOf(context, ref).context),
+              ),
             ),
-          const KitMenuSeparator(),
-          KitMenuItem(
-            label: timed ? 'Schedule (on)\u2026' : 'Schedule\u2026',
-            onSelected: () =>
-                unawaited(showBwScheduleDialog(windowOf(context, ref).context)),
-          ),
-        ], below: linuxPlaceOf(context)),
+          ],
+          title: 'Limit',
+          below: linuxPlaceOf(context),
+        ),
       ),
     );
   }

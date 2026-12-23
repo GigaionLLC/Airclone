@@ -139,9 +139,16 @@ class _LinuxSearchFieldState extends ConsumerState<LinuxSearchField> {
     if (s.search.inSubfolders) {
       final hits = s.search.hits;
       if (s.search.status != SearchScanStatus.done || hits.isEmpty) return;
+      if (LinuxScope.read(context).input == LinuxInput.touch) {
+        return linuxFocusFiles(ref, widget.pane);
+      }
       if (!hits.any((h) => h.absPath == s.search.selectedPath)) {
         _pane.selectSearchHit(hits.first.absPath);
       }
+    } else if (LinuxScope.read(context).input == LinuxInput.touch) {
+      // The keyboard on the screen goes away, and a tap opens what was meant.
+      if (s.visibleEntries.isEmpty) return _nothingHere(s);
+      return linuxFocusFiles(ref, widget.pane);
     } else if (s.viewMode.byPath) {
       // Not the folders that are only there for what is in them.
       final rows = [
