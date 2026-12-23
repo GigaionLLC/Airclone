@@ -118,9 +118,8 @@ class CommandScope {
   late final bool advanced = ref.read(advancedModeProvider);
 
   late final EntryLoc? _hit = () {
-    final path = state.search.selectedPath;
-    if (!state.search.inSubfolders || path == null) return null;
-    final hit = state.search.hits.where((h) => h.absPath == path).firstOrNull;
+    if (!state.search.inSubfolders) return null;
+    final hit = state.search.selectedHit;
     return hit == null ? null : searchHitLoc(ref, pane, hit);
   }();
 

@@ -54,12 +54,18 @@ class MacRows {
     final key = (
       view,
       s.path,
-      results ? s.search.hits : s.entries,
+      results ? s.search.hits : s.shownIn(s.path, s.entries),
       results ? sort : s.sortKey,
       results ? ascending : s.ascending,
       results ? null : s.filter,
       view == MacView.list && s.viewMode.byPath
-          ? (s.tree.children, s.tree.expanded, s.tree.errors)
+          ? (
+              s.tree.children,
+              s.tree.expanded,
+              s.tree.errors,
+              s.hidden.mode,
+              s.hidden.flagged,
+            )
           : null,
     );
     if (key == _key) return _rows;
@@ -91,13 +97,14 @@ class MacRows {
 
     return flattenTree(
       rootPath: s.path,
-      rootEntries: sorted(s.entries),
+      rootEntries: sorted(s.shownIn(s.path, s.entries)),
       tree: !folds
           ? TreeState.empty
           : s.tree.copyWith(
               children: {
                 for (final MapEntry(:key, :value) in s.tree.children.entries)
-                  if (s.tree.expanded.contains(key)) key: sorted(value),
+                  if (s.tree.expanded.contains(key))
+                    key: sorted(s.shownIn(key, value)),
               },
             ),
       filter: s.filter,

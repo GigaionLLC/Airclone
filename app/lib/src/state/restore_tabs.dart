@@ -10,9 +10,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../rclone/models/remote.dart';
-import 'app_layout.dart' show layoutPreferencesProvider;
+import 'app_layout.dart';
+import 'arranged_layout.dart';
 import 'device_form.dart';
 import 'engine_controller.dart';
+import 'look_preview.dart';
 import 'remotes_provider.dart';
 import 'window_tabs.dart';
 
@@ -88,6 +90,7 @@ class TabKeeper extends Notifier<void> {
     _started = true;
     ref
       ..listen(windowTabsProvider, (_, _) => _changed())
+      ..listen(lookPreviewProvider, (_, _) => _changed())
       ..listen(restoreTabsProvider, (_, _) => _changed())
       ..listen(engineControllerProvider, (_, _) => _changed())
       ..listen(remotesProvider, (_, _) => _changed());
@@ -96,9 +99,16 @@ class TabKeeper extends Notifier<void> {
 
   // Not at once: a listener can be told in the middle of a build.
   void _changed() => scheduleMicrotask(() {
-    if (_gone) return;
+    if (_gone || _onlyTried) return;
     _settled ? unawaited(_write()) : unawaited(_restore());
   });
+
+  /// The window has its tabs from a look that nobody has chosen, or until the next
+  /// frame still has them. That is not to leave a trace.
+  bool get _onlyTried =>
+      ref.read(lookPreviewProvider) != null ||
+      (ref.read(arrangedLayoutProvider) != AppLayout.airclone &&
+          ref.read(chosenLayoutProvider) == AppLayout.airclone);
 
   bool get _canList {
     final remotes = ref.read(remotesProvider);
@@ -114,7 +124,7 @@ class TabKeeper extends Notifier<void> {
     try {
       await ref.read(restoreTabsProvider.notifier).ready;
       final p = await SharedPreferences.getInstance();
-      if (_gone || !_canList) return;
+      if (_gone || _onlyTried || !_canList) return;
       _settled = true;
       if (ref.read(restoreTabsProvider)) {
         final saved = _parse(p.get(_key));

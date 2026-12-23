@@ -35,8 +35,10 @@ enum LayoutStatus {
 ///
 /// Stored by [name], so renaming a value loses the choice saved under it.
 enum AppLayout {
-  /// Today's arrangement, whatever skin it wears. The default, and what every
-  /// other layout falls back to, so it has to work on every form at any size.
+  /// Airclone's first arrangement, whatever skin it wears. No longer offered
+  /// (`LookRow.isRetired`), but what somebody has who never chose a layout, and
+  /// what every other one falls back to, so it has to work on every form at any
+  /// size.
   airclone(
     label: 'Airclone',
     skins: Skin.values,
@@ -49,33 +51,33 @@ enum AppLayout {
     },
   ),
 
-  /// Arranged like Windows Explorer. Nothing is confirmed until it has been
-  /// checked on that form.
+  /// Arranged like Windows Explorer.
   explorer(
     label: 'Windows Style',
     skins: [Skin.windows],
     fixedDefaultSkin: Skin.windows,
     status: {
-      DeviceForm.desktop: LayoutStatus.experimental,
-      DeviceForm.tablet: LayoutStatus.experimental,
-      DeviceForm.phone: LayoutStatus.experimental,
-      DeviceForm.tv: LayoutStatus.experimental,
-      DeviceForm.web: LayoutStatus.experimental,
+      DeviceForm.desktop: LayoutStatus.confirmed,
+      DeviceForm.tablet: LayoutStatus.confirmed,
+      DeviceForm.phone: LayoutStatus.confirmed,
+      DeviceForm.tv: LayoutStatus.confirmed,
+      DeviceForm.web: LayoutStatus.confirmed,
     },
   ),
 
   /// Modelled on the Finder of macOS. Never offered by a build that does not
-  /// contain it.
+  /// contain it, whatever its status says.
   mac(
     label: 'macOS Style',
     skins: [Skin.macos],
     fixedDefaultSkin: Skin.macos,
+    isInBuild: kMacLayoutInBuild,
     status: {
-      DeviceForm.desktop: _macStatus,
-      DeviceForm.tablet: _macStatus,
-      DeviceForm.phone: _macStatus,
-      DeviceForm.tv: _macStatus,
-      DeviceForm.web: _macStatus,
+      DeviceForm.desktop: LayoutStatus.confirmed,
+      DeviceForm.tablet: LayoutStatus.confirmed,
+      DeviceForm.phone: LayoutStatus.confirmed,
+      DeviceForm.tv: LayoutStatus.confirmed,
+      DeviceForm.web: LayoutStatus.confirmed,
     },
   ),
 
@@ -85,11 +87,11 @@ enum AppLayout {
     skins: [Skin.gnome],
     fixedDefaultSkin: Skin.gnome,
     status: {
-      DeviceForm.desktop: LayoutStatus.experimental,
-      DeviceForm.tablet: LayoutStatus.experimental,
-      DeviceForm.phone: LayoutStatus.experimental,
-      DeviceForm.tv: LayoutStatus.experimental,
-      DeviceForm.web: LayoutStatus.experimental,
+      DeviceForm.desktop: LayoutStatus.confirmed,
+      DeviceForm.tablet: LayoutStatus.confirmed,
+      DeviceForm.phone: LayoutStatus.confirmed,
+      DeviceForm.tv: LayoutStatus.confirmed,
+      DeviceForm.web: LayoutStatus.confirmed,
     },
   );
 
@@ -98,11 +100,8 @@ enum AppLayout {
     required this.skins,
     required this.status,
     this._fixedDefaultSkin,
+    this.isInBuild = true,
   });
-
-  static const _macStatus = kMacLayoutInBuild
-      ? LayoutStatus.experimental
-      : LayoutStatus.unsupported;
 
   final String label;
 
@@ -110,8 +109,13 @@ enum AppLayout {
   final List<Skin> skins;
 
   /// Every [DeviceForm] is listed, even the unsupported ones, so that a new
-  /// form is a decision and not an oversight (a test enforces it).
+  /// form is a decision and not an oversight (a test enforces it). One that turns
+  /// out not to work somewhere is set back to [LayoutStatus.experimental] on that
+  /// one line, and nothing else. Read it with [statusOn].
   final Map<DeviceForm, LayoutStatus> status;
+
+  /// False where this binary does not contain the code of the layout.
+  final bool isInBuild;
 
   /// Null means the host's own skin, which is not known at compile time.
   final Skin? _fixedDefaultSkin;
@@ -119,17 +123,9 @@ enum AppLayout {
   /// The skin this layout wears until the user picks another.
   Skin get defaultSkin => _fixedDefaultSkin ?? Skin.forHost();
 
-  LayoutStatus statusOn(DeviceForm form) =>
-      status[form] ?? LayoutStatus.unsupported;
-
-  /// Whether this layout may be used on [form]. The size of the window has no
-  /// say in it: a layout handles every size itself.
-  bool isAvailableOn(DeviceForm form, {required bool showExperimental}) =>
-      switch (statusOn(form)) {
-        LayoutStatus.confirmed => true,
-        LayoutStatus.experimental => showExperimental,
-        LayoutStatus.unsupported => false,
-      };
+  LayoutStatus statusOn(DeviceForm form) => isInBuild
+      ? status[form] ?? LayoutStatus.unsupported
+      : LayoutStatus.unsupported;
 
   /// The layout stored as [name], or null when there is none by that name.
   static AppLayout? fromName(String? name) {
@@ -139,6 +135,16 @@ enum AppLayout {
     return null;
   }
 }
+
+/// How far a layout is proven on a form: [AppLayout.statusOn].
+typedef LayoutStatusOn =
+    LayoutStatus Function(AppLayout layout, DeviceForm form);
+
+LayoutStatus layoutStatusOn(AppLayout layout, DeviceForm form) =>
+    layout.statusOn(form);
+
+/// Replaced only by tests, to stand in for layouts that are not confirmed.
+final layoutStatusProvider = Provider<LayoutStatusOn>((_) => layoutStatusOn);
 
 /// Why [resolveLayout] answered what it did.
 enum LayoutReason {
@@ -166,10 +172,13 @@ typedef ResolvedLayout = ({AppLayout layout, LayoutReason reason});
 /// [savedName] is the stored string, untouched. A fallback is only this
 /// function's answer: nothing here, and no caller, writes it back, so the
 /// saved layout returns when the reason goes away.
+///
+/// The size of the window has no say in it: a layout handles every size itself.
 ResolvedLayout resolveLayout({
   required String? savedName,
   required DeviceForm form,
   required bool showExperimental,
+  LayoutStatusOn statusOn = layoutStatusOn,
 }) {
   ResolvedLayout fallback(LayoutReason reason) =>
       (layout: AppLayout.airclone, reason: reason);
@@ -177,14 +186,13 @@ ResolvedLayout resolveLayout({
   if (savedName == null) return fallback(LayoutReason.nothingSaved);
   final saved = AppLayout.fromName(savedName);
   if (saved == null) return fallback(LayoutReason.unknownName);
-  if (!saved.isAvailableOn(form, showExperimental: showExperimental)) {
-    return fallback(
-      saved.statusOn(form) == LayoutStatus.experimental
-          ? LayoutReason.experimentalHidden
-          : LayoutReason.unsupportedOnForm,
-    );
-  }
-  return (layout: saved, reason: LayoutReason.chosen);
+  return switch (statusOn(saved, form)) {
+    LayoutStatus.unsupported => fallback(LayoutReason.unsupportedOnForm),
+    LayoutStatus.experimental when !showExperimental => fallback(
+      LayoutReason.experimentalHidden,
+    ),
+    _ => (layout: saved, reason: LayoutReason.chosen),
+  };
 }
 
 /// The stored preferences, when they were read before the first frame.
@@ -251,7 +259,8 @@ final showExperimentalLayoutsProvider =
 /// [AppLayout]s, so a layout only a newer version knows is carried along rather
 /// than mistaken for "nothing saved". Feed them to [resolveLayout].
 ///
-/// A form is absent until the user picks a layout on it, which means Airclone.
+/// A form is absent until the user picks a layout on it, which means Airclone, or
+/// on a foldable what they picked the other way ([savedLayoutFor]).
 class SavedLayouts extends Notifier<Map<DeviceForm, String>> {
   static String _key(DeviceForm form) => 'layout_${form.name}';
 
@@ -395,14 +404,26 @@ final layoutSkinProvider = Provider.family<Skin, AppLayout>(
       : ref.watch(layoutSkinsProvider)[layout] ?? layout.defaultSkin,
 );
 
+/// The name saved for [form]. A foldable is a phone folded and a tablet open, and
+/// whoever chose on one of them has not been asked on the other: until they are,
+/// the choice holds for both. Pure - unit-tested.
+String? savedLayoutFor(DeviceForm form, Map<DeviceForm, String> saved) =>
+    saved[form] ??
+    switch (form) {
+      DeviceForm.phone => saved[DeviceForm.tablet],
+      DeviceForm.tablet => saved[DeviceForm.phone],
+      _ => null,
+    };
+
 /// The layout in use on this device: the chosen one, or what stands in for a
 /// choice that cannot be used here.
 final chosenLayoutProvider = Provider<AppLayout>((ref) {
   final form = ref.watch(deviceFormProvider);
   return resolveLayout(
-    savedName: ref.watch(savedLayoutsProvider)[form],
+    savedName: savedLayoutFor(form, ref.watch(savedLayoutsProvider)),
     form: form,
     showExperimental: ref.watch(showExperimentalLayoutsProvider),
+    statusOn: ref.watch(layoutStatusProvider),
   ).layout;
 });
 

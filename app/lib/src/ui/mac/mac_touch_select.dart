@@ -101,7 +101,7 @@ abstract final class MacTouchCommands {
         ? 'Open a folder first'
         : s.state.search.inSubfolders
         ? 'What was found is taken one at a time'
-        : s.state.openEntries.isEmpty
+        : s.state.shownIn(s.state.openFolder, s.state.openEntries).isEmpty
         ? 'There is nothing in here'
         : null,
     run: (s) => s.ref.read(macSelectingProvider(s.pane).notifier).start(),

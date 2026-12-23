@@ -157,6 +157,16 @@ String leafOf(String path) {
 bool isUnder(String path, String folder) =>
     folder.isEmpty ? path.isNotEmpty : path.startsWith('$folder/');
 
+/// [selected] without the folders that any of [left] is in: what was left out of
+/// a selection must not go along with the folder around it.
+Set<String> withoutFoldersOf(Set<String> selected, Iterable<String> left) {
+  final around = {
+    for (final path in left)
+      for (var at = parentOf(path); at.isNotEmpty; at = parentOf(at)) at,
+  };
+  return around.isEmpty ? selected : selected.difference(around);
+}
+
 /// [tree] after a fresh listing of [folder] came back holding only [names]:
 /// whatever was selected in it that is gone, or sat inside a subfolder that is
 /// gone, leaves the selection, and so does the cursor. Without this a file

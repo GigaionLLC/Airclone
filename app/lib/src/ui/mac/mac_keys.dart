@@ -94,6 +94,7 @@ final macKeys = MacKeys({
   ],
   'pathBar': [const CommandKey(_K.keyP, primary: true, alt: true)],
   'statusBar': [const CommandKey(_K.slash, primary: true)],
+  'hiddenFiles': [const CommandKey(_K.period, primary: true, shift: true)],
   'previewPane': [const CommandKey(_K.keyP, primary: true, shift: true)],
   'copyPath': [const CommandKey(_K.keyC, primary: true, alt: true)],
   'selectAll': [const CommandKey(_K.keyA, primary: true)],

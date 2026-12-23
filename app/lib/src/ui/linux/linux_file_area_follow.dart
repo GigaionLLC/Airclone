@@ -492,7 +492,11 @@ extension _Following on _LinuxFileAreaState {
           if (keys.isEmpty) {
             _ctrl.clearSelection();
           } else if (byPath) {
-            _ctrl.setTreeSelection(keys, cursor: _rows.row(next.focus)?.path);
+            _ctrl.setTreeSelection(
+              keys,
+              cursor: _rows.row(next.focus)?.path,
+              toggled: _rows.row(toggled)?.path,
+            );
           } else {
             _ctrl.setSelection(keys);
           }

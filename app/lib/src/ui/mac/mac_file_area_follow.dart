@@ -279,7 +279,7 @@ extension _Following on _MacFileAreaState {
   bool _isSelected(BrowserState s, TreeRow row) =>
       row.isEntry &&
       (s.search.inSubfolders
-          ? s.search.selectedPath == row.path
+          ? s.search.isSelectedAs(row.path, row.file.isDir)
           : s.viewMode.byPath
           ? s.isTreeSelected(row.path)
           : s.isSelected(row.file.name));
@@ -299,7 +299,11 @@ extension _Following on _MacFileAreaState {
   /// Makes [next] the pane's selection. With [toggled], that row was clicked to
   /// change sides; rows that share its path go with it, because the pane selects
   /// by that.
-  void _select(EntrySelection next, {String? toggled}) {
+  void _select(
+    EntrySelection next, {
+    String? toggled,
+    Iterable<String> left = const [],
+  }) {
     _slowClick?.cancel();
     _added = null;
     if (_view == MacView.results && next.length > 1) {
@@ -320,7 +324,11 @@ extension _Following on _MacFileAreaState {
     try {
       final s = _state;
       if (_view == MacView.results) {
-        _ctrl.selectSearchHit(paths.firstOrNull);
+        final i = paths.isEmpty ? null : _at[next.selected.firstOrNull];
+        _ctrl.selectSearchHit(
+          paths.firstOrNull,
+          isDir: i == null ? null : _rows[i].file.isDir,
+        );
       } else if (s.viewMode.byPath) {
         if (!setEquals(paths, s.tree.selected)) {
           _ctrl.setTreeSelection(
@@ -328,6 +336,11 @@ extension _Following on _MacFileAreaState {
             cursor: _at[next.focus] == null
                 ? null
                 : _rows[_at[next.focus]!].path,
+            toggled: _at[toggled] == null ? null : _rows[_at[toggled]!].path,
+            left: [
+              for (final id in left)
+                if (_at[id] case final i?) _rows[i].path,
+            ],
           );
         }
       } else {

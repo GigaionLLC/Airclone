@@ -47,7 +47,7 @@ class MacColumn extends StatefulWidget {
     this.renaming,
     this.editor,
     required this.nameOf,
-    required this.isCut,
+    required this.isFaded,
   });
 
   final Remote remote;
@@ -90,8 +90,8 @@ class MacColumn extends StatefulWidget {
   /// How a name is shown, which can be without its ending.
   final String Function(RcloneFile file) nameOf;
 
-  /// Whether it is about to be moved away by a paste.
-  final bool Function(RcloneFile file) isCut;
+  /// Whether it is drawn paler: hidden, or about to be moved away by a paste.
+  final bool Function(RcloneFile file) isFaded;
 
   /// Whether [open] is a folder this one does not list: it may show only a part
   /// of what is in it.
@@ -297,7 +297,7 @@ class MacColumnState extends State<MacColumn> {
       key: ValueKey((path, i)),
       file: file,
       name: widget.nameOf(file),
-      faded: widget.isCut(file),
+      faded: widget.isFaded(file),
       art: MacItemArt(
         remote: widget.remote,
         folder: widget.folder,

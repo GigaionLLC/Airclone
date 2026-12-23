@@ -76,7 +76,7 @@ class MacQuickLook extends AutoDisposeNotifier<MacLookAt?> {
     return s.state.viewMode.byPath
         ? s.state.isTreeSelected(loc.path)
         : s.state.search.inSubfolders
-        ? s.state.search.selectedPath == loc.path
+        ? s.state.search.isSelectedAs(loc.path, loc.file.isDir)
         : s.state.isSelected(loc.file.name);
   }
 
@@ -104,7 +104,9 @@ Object _selectionOf(int pane, BrowserState s) => Object.hash(
   s.remote?.fs,
   s.path,
   s.viewMode.byPath,
-  s.search.inSubfolders ? s.search.selectedPath : null,
+  s.search.inSubfolders
+      ? (s.search.selectedPath, s.search.selectedIsDir)
+      : null,
   Object.hashAllUnordered(s.viewMode.byPath ? s.tree.selected : s.selected),
 );
 
@@ -230,10 +232,11 @@ class _MacQuickLookPanelState extends ConsumerState<MacQuickLookPanel> {
         macBeside(s, shown).any((f) => !known.contains(f.name))) {
       return null;
     }
+    final shows = {for (final f in s.shownIn(shown.parentPath, left)) f.name};
     final next = [
       ..._row.skip(at + 1),
       ..._row.take(at).toList().reversed,
-    ].where((f) => names.contains(f.name)).firstOrNull;
+    ].where((f) => shows.contains(f.name)).firstOrNull;
     return next == null ? null : _besides(shown, next, left);
   }
 

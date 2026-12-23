@@ -330,24 +330,20 @@ void main() {
     expect(layoutSpecs.containsKey(AppLayout.mac), kMacLayoutInBuild);
     for (final form in DeviceForm.values) {
       expect(
-        AppLayout.mac.isAvailableOn(form, showExperimental: true),
-        kMacLayoutInBuild,
+        AppLayout.mac.statusOn(form),
+        kMacLayoutInBuild
+            ? isNot(LayoutStatus.unsupported)
+            : LayoutStatus.unsupported,
       );
+      // Stored by a build that has it, and asking for unfinished ones too.
       expect(
-        resolveLayout(
-          savedName: 'mac',
-          form: form,
-          showExperimental: true,
-        ).layout,
-        kMacLayoutInBuild ? AppLayout.mac : AppLayout.airclone,
-      );
-      expect(
-        AppLayout.linux.isAvailableOn(form, showExperimental: false),
-        isFalse,
-      );
-      expect(
-        AppLayout.mac.isAvailableOn(form, showExperimental: false),
-        isFalse,
+        resolveLayout(savedName: 'mac', form: form, showExperimental: true),
+        kMacLayoutInBuild
+            ? (layout: AppLayout.mac, reason: LayoutReason.chosen)
+            : (
+                layout: AppLayout.airclone,
+                reason: LayoutReason.unsupportedOnForm,
+              ),
       );
     }
   });

@@ -14,7 +14,7 @@ import 'package:flutter/material.dart';
 import '../../state/browser_controller.dart' show BrowserState;
 import '../overflow_name.dart';
 import '../theme/tokens.dart';
-import '../tv.dart' show TvTextScaler;
+import '../tv.dart' show TvOwnText;
 import 'facts.dart' show KitFact;
 import 'kit_tv_details.dart';
 import 'kit_tv_menus.dart';
@@ -314,14 +314,7 @@ class KitTvTheme extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _Theme(
     style: style,
-    child: switch (MediaQuery.textScalerOf(context)) {
-      // The sizes of the form are for a television already.
-      TvTextScaler(:final user) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(textScaler: user),
-        child: child,
-      ),
-      _ => child,
-    },
+    child: TvOwnText(child: child),
   );
 }
 

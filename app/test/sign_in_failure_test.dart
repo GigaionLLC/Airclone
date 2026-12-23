@@ -1,8 +1,11 @@
+import 'package:airclone/src/rclone/models/remote.dart';
+import 'package:airclone/src/state/app_layout.dart';
 import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/sign_in_failure.dart';
+import 'package:airclone/src/ui/add_remote_dialog.dart';
 import 'package:airclone/src/ui/shell/status_bar.dart';
 import 'package:airclone_rc/airclone_rc.dart';
-import 'package:flutter/material.dart' show Text;
+import 'package:flutter/material.dart' show Navigator, Text;
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 
 import 'support/shell_harness.dart';
@@ -12,12 +15,16 @@ const _refused =
     'and try again.';
 
 class _Refusing extends ShellClient {
+  _Refusing([this.error = '401 Unauthorized']);
+  final String error;
+  bool refuses = true;
+
   @override
   Future<Map<String, dynamic>> rpc(
     String method, [
     Map<String, dynamic>? params,
-  ]) => method == 'operations/list'
-      ? throw RcloneException(method, '401 Unauthorized')
+  ]) => method == 'operations/list' && refuses
+      ? throw RcloneException(method, error)
       : super.rpc(method, params);
 }
 
@@ -62,6 +69,62 @@ void main() {
     expect(find.text(_refused), findsOneWidget);
     expect(find.textContaining('401 Unauthorized'), findsOneWidget);
   }, variant: shellPlatform);
+
+  test('only a refused password, or key, is repaired by editing', () {
+    bool edits(String error, {bool usesSignIn = false}) =>
+        looksLikeWrongPassword(error, usesSignIn: usesSignIn);
+    expect(edits('401 Unauthorized'), isTrue);
+    expect(edits('NewFs: 530 Login incorrect.'), isTrue);
+    expect(edits('InvalidAccessKeyId: status code: 403'), isTrue);
+    expect(edits('401 Unauthorized', usesSignIn: true), isFalse);
+    expect(edits('permission denied'), isFalse);
+    expect(edits('dial tcp: i/o timeout'), isFalse);
+  });
+
+  // Linux Style has a message of its own, without it as yet.
+  for (final layout in [
+    AppLayout.explorer,
+    if (AppLayout.mac.isInBuild) AppLayout.mac,
+  ]) {
+    testWidgets('${layout.name}: a refused password offers the dialog that '
+        'corrects it', (t) async {
+      final client = _Refusing();
+      final shell = await pumpShell(
+        t,
+        client: client,
+        // A service with a password.
+        open: const Remote(name: 'nas', type: 'sftp', fs: 'nas:'),
+        prefs: {'layout_desktop': layout.name, 'mac_enter_hint_seen': true},
+      );
+      await t.pumpAndSettle();
+      expect(find.text('Sign in again'), findsNothing);
+      expect(find.text('Try again'), findsOneWidget);
+      await t.tap(find.text('Edit remote\u2026'));
+      await t.pumpAndSettle();
+      final dialog = t.widget<AddRemoteDialog>(find.byType(AddRemoteDialog));
+      expect(dialog.editRemote!.name, 'nas');
+      expect(dialog.reconnect, isFalse);
+      // Closed, the folder is asked for once more, and shows what it has now.
+      client.refuses = false;
+      Navigator.of(t.element(find.byType(AddRemoteDialog))).pop();
+      await t.pumpAndSettle();
+      expect(find.text('Edit remote\u2026'), findsNothing);
+      expect(shell.state(0).error, isNull);
+      expect(shell.state(0).entries, isNotEmpty);
+    }, variant: shellPlatform);
+
+    testWidgets('${layout.name}: another failure does not', (t) async {
+      await pumpShell(
+        t,
+        client: _Refusing('dial tcp: i/o timeout'),
+        open: const Remote(name: 'nas', type: 'sftp', fs: 'nas:'),
+        prefs: {'layout_desktop': layout.name, 'mac_enter_hint_seen': true},
+      );
+      await t.pumpAndSettle();
+      expect(find.text('Try again'), findsOneWidget);
+      expect(find.text('Edit remote\u2026'), findsNothing);
+    }, variant: shellPlatform);
+  }
 
   for (final phase in EnginePhase.values) {
     if (phase == EnginePhase.ready) continue;

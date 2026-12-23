@@ -5,6 +5,7 @@ library;
 
 import 'package:airclone/src/rclone/models/job.dart';
 import 'package:airclone/src/rclone/models/remote.dart';
+import 'package:airclone/src/state/app_layout.dart';
 import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/device_form.dart';
 import 'package:airclone/src/state/explorer_view.dart';
@@ -17,9 +18,12 @@ import 'package:airclone/src/ui/explorer/explorer_file_area.dart';
 import 'package:airclone/src/ui/explorer/explorer_file_area_tile.dart';
 import 'package:airclone/src/ui/explorer/explorer_nav_pane_row.dart';
 import 'package:airclone/src/ui/explorer/explorer_nav_pane_tree.dart';
+import 'package:airclone/src/ui/home_screen.dart';
 import 'package:airclone/src/ui/layout_kit/known_folders.dart';
 import 'package:airclone/src/ui/layout_kit/places.dart';
 import 'package:airclone/src/ui/layouts/layout_spec.dart';
+import 'package:airclone/src/ui/linux/linux_menus.dart';
+import 'package:airclone/src/ui/mac/mac_menus.dart';
 import 'package:airclone/src/ui/media_gallery.dart';
 import 'package:airclone/src/ui/paste_action.dart';
 import 'package:airclone/src/ui/preview_dialog.dart';
@@ -185,12 +189,57 @@ Future<Shell> _pump(
 );
 
 void main() {
-  test('a layout has the switch for hidden items if it leaves them out', () {
+  test('a layout has one switch for hidden items if it leaves them out', () {
+    final switches = [AppCommands.hiddenItems, MoreCommands.hiddenItems];
+    List<String> of(LayoutSpec layout) => [
+      for (final c in switches)
+        if (c.isIn(layout)) c.id,
+    ];
     expect({
       for (final MapEntry(:key, :value) in layoutSpecs.entries)
-        if (value.parts.contains(LayoutPart.hiddenItems)) key,
-    }, kLayoutsThatHide);
+        if (of(value).isNotEmpty) key,
+    }, kLayoutsThatHide.where((l) => l.isInBuild).toSet());
+    for (final MapEntry(:key, :value) in layoutSpecs.entries) {
+      expect(of(value).length, lessThan(2), reason: key.name);
+    }
   });
+
+  // Naming a command is not enough: it has to be in a menu.
+  for (final layout in kLayoutsThatHide.where((l) => l.isInBuild)) {
+    testWidgets('${layout.name}: the switch is reached and works', (t) async {
+      final shell = await pumpShell(
+        t,
+        prefs: {'layout_desktop': layout.name},
+        size: const Size(1400, 900),
+      );
+      await t.pumpAndSettle();
+      final home = t.element(find.byType(HomeScreen));
+      final s = CommandScope(home, home as WidgetRef, background: true);
+      final menus = switch (layout) {
+        AppLayout.mac => macMenuGroups(MacMenu.view),
+        AppLayout.linux => linuxMenuGroups(LinuxMenu.view),
+        _ => [
+          [AppCommands.show],
+        ],
+      };
+      Iterable<AppCommand> all(List<List<AppCommand>> groups) sync* {
+        for (final c in menuGroups(s, groups).expand((g) => g)) {
+          yield c;
+          if (c.children case final below?) yield* all(below(s));
+        }
+      }
+
+      final found = [
+        for (final c in all(menus))
+          if (c == AppCommands.hiddenItems || c == MoreCommands.hiddenItems) c,
+      ];
+      expect(found, hasLength(1));
+      expect(shell.container.read(hiddenModeProvider), HiddenMode.show);
+      found.single.call(s);
+      expect(shell.container.read(hiddenModeProvider), HiddenMode.leaveOut);
+      await t.pumpAndSettle();
+    }, variant: shellPlatform);
+  }
 
   group('hidden folders', () {
     testWidgets('are left out of the navigation pane', (t) async {

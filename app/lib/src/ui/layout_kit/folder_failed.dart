@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
 import '../../state/diagnostics.dart' show redactSensitive;
 import '../../state/google_sign_in.dart';
@@ -87,6 +88,34 @@ String folderFailureReason(
   return 'Something went wrong while opening it.';
 }
 
+/// What repairs [remote] when its folder could not be listed because of [error]:
+/// the words of the button, and the dialog behind it. Null when there is nothing
+/// to repair, or nothing that a dialog can.
+(String, Future<void> Function(BuildContext context))? folderRepair(
+  WidgetRef ref,
+  Remote remote,
+  String error,
+) {
+  if (remote.isLocal) return null;
+  final usesSignIn = ref.watch(remoteUsesSignInProvider(remote.type));
+  final sharesGoogle = ref
+      .watch(sharedGoogleRemotesProvider)
+      .contains(remote.name);
+  if (usesSignIn &&
+      (looksLikeExpiredSignIn(error) ||
+          sharesGoogle && looksRateLimited(error))) {
+    return (
+      'Sign in again',
+      (context) => showReconnectRemoteDialog(context, remote),
+    );
+  }
+  return looksLikeWrongPassword(error, usesSignIn: usesSignIn)
+      ? (kEditRemote, (context) => showEditRemoteDialog(context, remote))
+      : null;
+}
+
+const kEditRemote = 'Edit remote\u2026';
+
 /// How the card of [KitFolderFailed] looks.
 @immutable
 class KitFailedLook {
@@ -146,13 +175,13 @@ class KitFolderFailed extends ConsumerStatefulWidget {
 class _KitFolderFailedState extends ConsumerState<KitFolderFailed> {
   bool _open = false;
 
-  /// Signing in takes a while, and this card can be gone by then.
-  Future<void> _signIn(BrowserState s) async {
+  /// It takes a while, and this card can be gone by then.
+  Future<void> _repair(Future<void> Function(BuildContext) dialog) async {
     final w = windowOf(context, ref);
     final pane = ref.read(paneProvider(widget.pane).notifier);
     final tab = pane.currentTab;
-    await showReconnectRemoteDialog(w.context, s.remote!);
-    // Signed in or not, only a new listing can say so.
+    await dialog(w.context);
+    // Repaired or not, only a new listing can say so.
     await pane.refresh(tab: tab);
   }
 
@@ -166,10 +195,7 @@ class _KitFolderFailedState extends ConsumerState<KitFolderFailed> {
     final sharesGoogle = ref
         .watch(sharedGoogleRemotesProvider)
         .contains(remote.name);
-    final signIn =
-        usesSignIn &&
-        (looksLikeExpiredSignIn(error) ||
-            sharesGoogle && looksRateLimited(error));
+    final repair = folderRepair(ref, remote, error);
     final stopped = error == kListingStopped;
     final name = st.path.isEmpty ? remote.name : st.path.split('/').last;
     void again() => ref.read(paneProvider(widget.pane).notifier).refresh();
@@ -237,7 +263,7 @@ class _KitFolderFailedState extends ConsumerState<KitFolderFailed> {
                   spacing: Space.x2,
                   runSpacing: Space.x2,
                   children: [
-                    if (signIn)
+                    if (repair case (final label, final dialog))
                       FilledButton(
                         style: FilledButton.styleFrom(
                           shape: shape,
@@ -247,17 +273,23 @@ class _KitFolderFailedState extends ConsumerState<KitFolderFailed> {
                             size: look.textSize,
                           ),
                         ),
-                        onPressed: () => _signIn(st),
-                        child: const Text('Sign in again'),
+                        onPressed: () => _repair(dialog),
+                        child: Text(label),
                       ),
                     OutlinedButton(
                       style: OutlinedButton.styleFrom(
                         shape: shape,
                         minimumSize: size,
-                        foregroundColor: signIn ? look.text : look.onAccent,
-                        backgroundColor: signIn ? look.button : look.accent,
+                        foregroundColor: repair != null
+                            ? look.text
+                            : look.onAccent,
+                        backgroundColor: repair != null
+                            ? look.button
+                            : look.accent,
                         side: BorderSide(
-                          color: signIn ? look.buttonBorder : look.accent,
+                          color: repair != null
+                              ? look.buttonBorder
+                              : look.accent,
                         ),
                         textStyle: barButtonText(context, size: look.textSize),
                       ),

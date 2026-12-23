@@ -146,6 +146,11 @@ class _TreeViewState extends ConsumerState<TreeView> {
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    // A click in the other pane leaves the keyboard here. The keys are for the
+    // pane that is lit, whose files the window acts on.
+    if (ref.read(activePaneProvider) != widget.index) {
+      return KeyEventResult.ignored;
+    }
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return KeyEventResult.ignored;
     }

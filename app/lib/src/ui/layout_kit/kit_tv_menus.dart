@@ -172,7 +172,8 @@ abstract class KitTvMenus {
         ...rows(s, AppCommands.thumbnails.children!(s)),
         _line,
         ...rows(s, [
-          [AppCommands.hiddenItems],
+          // A layout has one of the two.
+          [AppCommands.hiddenItems, MoreCommands.hiddenItems],
         ]),
       ];
     },

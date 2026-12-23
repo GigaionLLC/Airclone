@@ -95,6 +95,7 @@ class LayoutSpec {
     this.goToFolder,
     this.quickLook,
     this.opensArchives = false,
+    this.upToHomeFolder = false,
     this.goToRegion,
     this.extras = const {},
     this.iconSteps,
@@ -176,6 +177,10 @@ class LayoutSpec {
 
   /// Opening an archive shows what is in it, rather than its preview.
   final bool opensArchives;
+
+  /// Up from the top of a folder in the user's own one, such as Documents, goes
+  /// to the folder it is in, rather than to the start page.
+  final bool upToHomeFolder;
 
   /// Puts the keyboard in the next part of the window; for [LayoutPart.regions].
   final void Function(CommandScope s, {required bool back})? goToRegion;

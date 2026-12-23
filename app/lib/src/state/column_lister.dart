@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../rclone/models/remote.dart';
 import 'engine_controller.dart';
 import 'folder_preview.dart';
+import 'hidden_files.dart';
 import 'undecryptable_names.dart';
 
 /// The stats group of every column listing. rclone makes a group for each
@@ -61,6 +62,10 @@ class ListTicket {
   ListRank _wanted;
   bool _background;
   _Run? _run;
+
+  /// The names Windows hides in the folder, once it is listed. Null when there
+  /// was nothing to ask.
+  Set<String>? flagged;
 
   ListRank get rank => _background ? ListRank.background : _wanted;
 
@@ -118,6 +123,7 @@ class ColumnLister {
     this.places = 2,
     this.maxRows = 50000,
     this.onListed,
+    this.flagsOf,
   });
 
   final RcloneClient? Function() _client;
@@ -132,6 +138,10 @@ class ColumnLister {
   /// Told about every listing that arrived.
   final void Function(Remote remote, String folder, List<RcloneFile> files)?
   onListed;
+
+  /// Asks which names Windows hides in a folder, along with its listing. Null
+  /// when there is nothing to ask.
+  final Future<Set<String>?>? Function(Remote remote, String folder)? flagsOf;
 
   final _waiting = <ListTicket>[];
 
@@ -268,8 +278,11 @@ class ColumnLister {
     List<RcloneFile>? files;
     // An answer without a list is not an empty folder.
     var error = 'The answer held no list of files.';
+    final flags = flagsOf?.call(ticket.remote, ticket.folder);
     try {
       files = await _list(run);
+      // Both, or a hidden file is on screen for a moment and can be selected.
+      if (files != null) ticket.flagged = await flags;
     } catch (e) {
       error = '$e';
       if (!run.stopped) unawaited(_stopJob(run));
@@ -427,6 +440,12 @@ final columnListerProvider = Provider<ColumnLister>((ref) {
     onListed: (remote, folder, files) => ref
         .read(folderPreviewServiceProvider)
         .folderListed(remote, folder, files),
+    flagsOf: (remote, folder) =>
+        ref.read(hiddenModeProvider) == HiddenMode.ignore
+        ? null
+        : readHiddenFlags(ref.read(hiddenFlagsProvider), remote, [
+            folder,
+          ])?.then((found) => found[folder]),
   );
   ref.onDispose(lister.dispose);
   return lister;

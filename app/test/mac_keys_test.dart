@@ -46,6 +46,7 @@ const _table = {
   'navPane': (['Ctrl+Alt+S'], ['Ctrl+Cmd+S', 'Cmd+Option+S']),
   'pathBar': (['Ctrl+Alt+P'], ['Cmd+Option+P']),
   'statusBar': (['Ctrl+/'], ['Cmd+/']),
+  'hiddenFiles': (['Ctrl+Shift+.'], ['Cmd+Shift+.']),
   'previewPane': (['Ctrl+Shift+P'], ['Cmd+Shift+P']),
   'copyPath': (['Ctrl+Alt+C'], ['Cmd+Option+C']),
   'selectAll': (['Ctrl+A'], ['Cmd+A']),

@@ -68,6 +68,8 @@ extension _Touching on _MacFileAreaState {
     final press = _press;
     _press = null;
     _heldMenu = false;
+    // That of an earlier drag, until a label says where this one goes.
+    _lastDrop = null;
     if (press == null || _laidOut != _place || _state.remote == null) {
       return null;
     }
@@ -81,22 +83,16 @@ extension _Touching on _MacFileAreaState {
     return id == null || _view == MacView.results ? null : _filesWith(id);
   }
 
-  /// The one called [id], or everything that is selected with it in its folder.
+  /// The one called [id], or everything that is selected with it.
   PaneDragData _filesWith(String id) {
     final s = _state;
     final row = _rows[_at[id]!];
-    return PaneDragData(
+    return dragOf(
       s.remote!,
-      row.parentPath,
+      row,
       !_isSelected(s, row)
-          ? [row.file]
-          : [
-              for (final r in _rows)
-                if (r.isEntry &&
-                    r.parentPath == row.parentPath &&
-                    _isSelected(s, r))
-                  r.file,
-            ],
+          ? [row]
+          : _rows.where((r) => r.isEntry && _isSelected(s, r)),
     );
   }
 

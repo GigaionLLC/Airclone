@@ -20,6 +20,13 @@ import 'support/shell_harness.dart';
 const _explorerSaved = {'layout_desktop': 'explorer'};
 const _explorerOn = {..._explorerSaved, 'show_experimental_layouts': true};
 
+/// As if Windows Style were not finished on this device.
+final _unfinished = layoutStatusProvider.overrideWithValue(
+  (layout, _) => layout == AppLayout.airclone
+      ? LayoutStatus.confirmed
+      : LayoutStatus.experimental,
+);
+
 enum _Shown { phone, airclone, explorer }
 
 _Shown _shown() {
@@ -45,20 +52,37 @@ Future<Map<String, Object?>> _stored() async {
 
 void main() {
   group('the shell on a desktop', () {
-    for (final (what, prefs, expected) in [
-      ('nothing saved', <String, Object>{}, _Shown.airclone),
+    for (final (what, prefs, finished, expected) in [
+      ('nothing saved', <String, Object>{}, true, _Shown.airclone),
+      ('explorer saved', _explorerSaved, true, _Shown.explorer),
       (
         'nothing saved, experimental shown',
         {'show_experimental_layouts': true},
+        false,
         _Shown.airclone,
       ),
-      ('explorer saved, experimental hidden', _explorerSaved, _Shown.airclone),
-      ('explorer saved, experimental shown', _explorerOn, _Shown.explorer),
+      (
+        'explorer saved, experimental hidden',
+        _explorerSaved,
+        false,
+        _Shown.airclone,
+      ),
+      (
+        'explorer saved, experimental shown',
+        _explorerOn,
+        false,
+        _Shown.explorer,
+      ),
     ]) {
       testWidgets('$what: ${expected.name}, and nothing is written', (
         tester,
       ) async {
-        await pumpShell(tester, open: null, prefs: prefs);
+        await pumpShell(
+          tester,
+          open: null,
+          prefs: prefs,
+          overrides: [if (!finished) _unfinished],
+        );
         expect(_shown(), expected);
         expect(await _stored(), prefs);
         expect(tester.takeException(), isNull);
@@ -117,7 +141,11 @@ void main() {
     }, variant: shellPlatform);
 
     testWidgets('each layout keeps its own arrangement', (tester) async {
-      final shell = await pumpShell(tester, prefs: _explorerSaved);
+      final shell = await pumpShell(
+        tester,
+        prefs: _explorerSaved,
+        overrides: [_unfinished],
+      );
       await tester.tap(find.byTooltip('Hide transfers'));
       await tester.tap(find.byTooltip('Hide sidebar'));
       await tester.pumpAndSettle();
@@ -170,7 +198,7 @@ void main() {
       testWidgets('$what: right shell in the first frame, right skin', (
         tester,
       ) async {
-        await pumpApp(tester, prefs: prefs);
+        await pumpApp(tester, prefs: prefs, overrides: [_unfinished]);
         expect(_shown(), shell);
         // Airclone's own skin loads just after the first frame, as ever.
         if (shell == _Shown.explorer) {
