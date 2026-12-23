@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../rclone/models/job.dart';
 import '../../rclone/models/remote.dart';
 import '../../state/remote_features.dart';
+import '../../state/same_disk.dart';
 import '../browser_transfer_actions.dart';
 import '../commands/file_actions.dart' show uploadLocal;
 import '../commands/window_scope.dart';
@@ -43,6 +44,7 @@ Future<void> dropOnPlace(
         to.remote,
         movesItself: files.remote == to.remote && _movesItself(ref, to.remote),
         keys: keys,
+        sameDisk: onSameDisk(ref, files, to),
       );
   // Said first, because a small file can be there before this returns.
   changesComing?.call(ref, to.remote, to.path);
@@ -150,13 +152,17 @@ class KitPlaceDropAreaState extends ConsumerState<KitPlaceDropArea> {
         if (mounted) widget.onHold?.call();
       });
     }
-    final place = widget.place;
+    _aim(files, at, widget.place);
+  }
+
+  void _aim(PaneDragData? files, Offset at, KitPlace? place) {
     final target = place == null
         ? null
         : dropTargetFor(
             files,
             place,
             movesItself: () => _movesItself(ref, place.remote),
+            sameDisk: (files) => onSameDisk(ref, files, place),
           );
     _last = (target: target, place: place);
     if (target == _target && at == _at) return;
@@ -178,7 +184,7 @@ class KitPlaceDropAreaState extends ConsumerState<KitPlaceDropArea> {
 
   void _dropped(PaneDragData files) {
     final last = _last;
-    _last = null;
+    _last = _over = null;
     final place = last == null ? widget.place : last.place;
     if (place == null || (last != null && last.target == null)) return;
     // What the label said is what happens, also when this stands for another
@@ -227,6 +233,13 @@ class KitPlaceDropAreaState extends ConsumerState<KitPlaceDropArea> {
 
   @override
   Widget build(BuildContext context) {
+    // Which disk something is on can be known only after files came over this. The
+    // label changes with it, and is still about the place it was about.
+    ref.listen(sameDiskProvider, (_, _) {
+      if ((_over, _last) case ((final files, final at), final last?)) {
+        _aim(files, at, last.place);
+      }
+    });
     // Asked only when files come over this, which may be before there is a place.
     final takes = widget.place != null || widget.onHold != null;
     // Of the files of one drop the last can come in minutes after the first.

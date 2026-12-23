@@ -1,9 +1,12 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:super_drag_and_drop/super_drag_and_drop.dart';
 
 import '../../rclone/models/remote.dart';
+import '../../state/local_locations.dart' show fsRoot;
+import '../../state/same_disk.dart';
 import '../drag_out.dart';
 import '../native_drag.dart';
 import '../overflow_name.dart';
@@ -15,14 +18,42 @@ import 'places.dart';
 
 /// Whether dropping [files] on [to] moves them: only within one remote that can
 /// move on its own side ([movesItself]), because any other move is a download,
-/// an upload and a delete. Ctrl always copies and Shift always moves; on a Mac
-/// Option and Command do.
+/// an upload and a delete, or between two folders of this computer on one disk
+/// ([sameDisk]; see [onSameDisk]). Ctrl always copies and Shift always moves; on
+/// a Mac Option and Command do.
 bool dropMoves(
   PaneDragData files,
   Remote to, {
   required bool movesItself,
   required ({bool ctrl, bool shift}) keys,
-}) => !keys.ctrl && (keys.shift || files.remote == to && movesItself);
+  bool sameDisk = false,
+}) =>
+    !keys.ctrl && (keys.shift || (files.remote == to ? movesItself : sameDisk));
+
+/// Whether [files] and [to] are surely on one disk of this computer, though they
+/// were opened as different places: Documents, a pin, a drive. The answer can
+/// change a moment later: see [SameDisk].
+bool onSameDisk(WidgetRef ref, PaneDragData files, KitPlace to) {
+  final from = files.remote;
+  // Within one place [dropMoves] does not ask for this.
+  if (!from.isLocal || !to.remote.isLocal || from == to.remote) return false;
+  String full(Remote remote, String path) => '${fsRoot(remote.fs)}$path';
+  return ref
+      .read(sameDiskProvider)
+      .isOne(
+        files,
+        () => (
+          folders: [for (final g in files.folders) full(from, g.parentPath)],
+          // A folder can be another disk itself, or a link to one.
+          dragged: [
+            for (final g in files.folders)
+              for (final f in g.files)
+                if (f.isDir) full(from, joinPath(g.parentPath, f.name)),
+          ],
+        ),
+        full(to.remote, to.path),
+      );
+}
 
 /// Where a drop would go right now, and what it would do.
 @immutable
@@ -64,6 +95,7 @@ KitDropTarget? dropTargetFor(
   PaneDragData? files,
   KitPlace to, {
   required bool Function() movesItself,
+  required bool Function(PaneDragData files) sameDisk,
   String? item,
 }) {
   final keys = dragModifiers();
@@ -79,6 +111,7 @@ KitDropTarget? dropTargetFor(
           to.remote,
           movesItself: files.remote == to.remote && movesItself(),
           keys: keys,
+          sameDisk: sameDisk(files),
         ),
   );
 }
@@ -156,7 +189,7 @@ class _DragWatchState extends State<KitDragWatch> {
 /// Reports a drag over [child] with its position. It takes no drops itself: that
 /// is the pane's `NativePaneDropRegion`, which asks for the target the last
 /// report gave.
-class KitDropMonitor extends StatefulWidget {
+class KitDropMonitor extends ConsumerStatefulWidget {
   const KitDropMonitor({
     super.key,
     required this.remote,
@@ -184,36 +217,50 @@ class KitDropMonitor extends StatefulWidget {
   final Widget child;
 
   @override
-  State<KitDropMonitor> createState() => KitDropMonitorState();
+  ConsumerState<KitDropMonitor> createState() => KitDropMonitorState();
 }
 
-class KitDropMonitorState extends State<KitDropMonitor> {
+class KitDropMonitorState extends ConsumerState<KitDropMonitor> {
+  /// Says again what letting go would do, about the folder it was about.
+  VoidCallback? _again;
+
   /// A drag of [files], or of files from another app when null, is at [at].
   @visibleForTesting
-  void over(PaneDragData? files, Offset at) =>
-      widget.onOver(_targetAt(files, at), at);
-
-  KitDropTarget? _targetAt(PaneDragData? files, Offset at) {
+  void over(PaneDragData? files, Offset at) {
     final folder = widget.folderAt(at);
-    return dropTargetFor(
-      files,
-      KitPlace(
-        kind: KitPlaceKind.folder,
-        remote: widget.remote,
-        path: folder?.path ?? widget.path,
-        label: '',
-      ),
-      item: folder?.id,
-      movesItself: () => widget.movesItself,
+    final place = KitPlace(
+      kind: KitPlaceKind.folder,
+      remote: widget.remote,
+      path: folder?.path ?? widget.path,
+      label: '',
     );
+    _again = () => widget.onOver(
+      dropTargetFor(
+        files,
+        place,
+        item: folder?.id,
+        movesItself: () => widget.movesItself,
+        sameDisk: (files) => onSameDisk(ref, files, place),
+      ),
+      at,
+    );
+    _again!();
+  }
+
+  void _left() {
+    _again = null;
+    widget.onOver(null, null);
   }
 
   @override
-  Widget build(BuildContext context) => KitDragWatch(
-    onOver: (files, at, _) => over(files, at),
-    onLeft: () => widget.onOver(null, null),
-    child: widget.child,
-  );
+  Widget build(BuildContext context) {
+    ref.listen(sameDiskProvider, (_, _) => _again?.call());
+    return KitDragWatch(
+      onOver: (files, at, _) => over(files, at),
+      onLeft: _left,
+      child: widget.child,
+    );
+  }
 }
 
 /// Puts a drop label below and beside the pointer, always inside its area.
