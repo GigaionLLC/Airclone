@@ -215,14 +215,49 @@ right (`Job.settles`) before it records a run.
 are two remotes to rclone: it would send the file over itself and then delete it as the source.
 [`same_place.dart`](../../app/lib/src/state/same_place.dart) finds out before every transfer, tasks
 of all kinds included. A copy or sync needs it as much as a move: while the server shows an old listing, rclone
-takes the file for missing there and empties the one it is reading. Two folders of a copy or sync task that were
-found to be two are not asked about again for 30 days (`places_apart`, hashes only). When the names or contents suggest it, it makes an empty folder `airclone-check-…` (a tiny
-file on object storage) in one folder and looks for it in the other, then the other way round, because
-`rclone serve` and mounts show an old listing for minutes. It does not notice a chunker or union over the
-other side, nor a server whose top folder is involved while its listing is still an old one.
+takes the file for missing there and empties the one it is reading. When the names or contents suggest it, it
+makes an empty folder `airclone-check-…` (a tiny file on object storage) in one folder and looks for it in the
+other. Many services keep that in their trash and may tell others, so it starts with a disk and goes online only
+for the rest. **A mark is still made online** when:
+
+- a disk is compared with a file server (WebDAV, SFTP, FTP, SMB), a bucket or a remote of unknown type, and the
+  mark on the disk was not seen there (it may show an old listing);
+- a disk is compared with a cloud service and the disk cannot be written to;
+- both sides are online: on one of them (the server, if one is), and on both when neither is a known service that
+  always shows what it has, or one is of a type that is not known;
+- the "disk" is really a drive mounted by another program, or a folder that a sync client watches.
+
+It is never made between two different services (Google Drive and OneDrive), nor in a cloud service that is
+compared with a disk that can be written to. A drive that this engine has mounted counts as its remote
+([`remote_nature.dart`](../../app/lib/src/state/remote_nature.dart)). An answer that needed a mark online is kept
+for 30 days per pair of folders ([`places_apart.dart`](../../app/lib/src/state/places_apart.dart), hashes only), for
+every kind of transfer. The settings of both remotes are part of the hash, so editing, renaming or mounting asks
+again. The disk is always asked again, because it can be another one under the same letter. This does not notice a
+chunker or union over the other side, nor a server whose top folder is involved while its listing is still an old
+one.
+
+**A server that does not show a folder yet.** A folder moved within one WebDAV, SFTP, FTP or SMB server to a name
+that it says is free: rclone asks for one rename of the whole folder, and `rclone serve` then puts it over files
+that are there on its disk. Nothing was set aside, and Stop did not reach it. `_lookAgain` makes the folder first,
+which makes the server read it, and removes it again when it is empty. Files that are there are then set aside like
+others. WebDAV servers with a database of their own (Nextcloud, ownCloud, SharePoint) are not asked to look again,
+because the empty folder would go to their trash. In a folder that the server shows with an old listing, single files it does not show are still replaced
+without being set aside, each at the moment when the new one is there.
+
+**Speed.** On one Windows drive a move with old files set aside runs with one transfer and one checker
+(`oneByOne`), unless the task sets its own numbers: renames between folders hold each other up there.
 
 **The engine goes away** in the middle of a move that replaces: the job names the folder or file with the old
-ones, and Retry puts them back first. After the app itself was ended nothing puts them back.
+ones, and Retry puts them back first.
+
+**The app goes away.** What is about to be set aside or extracted is written down first, one small file each in
+`leftovers/` of the app's own folder ([`leftovers.dart`](../../app/lib/src/state/leftovers.dart)), and struck out when
+it is over. At the next start [a dialog](../../app/lib/src/ui/leftovers_dialog.dart) offers to put the old files back or to
+remove the leftovers. Nothing happens by itself. Every run of the app, headless ones too, holds a lock that the
+system releases when it ends; what belongs to a run that is alive is not offered. Putting back replaces nothing:
+old files that have a new one in their place stay where they are until they are removed. Not written down, and so
+not offered: a remote written out with its options, because these can hold a password. The Type column calls the
+names `airclone-old-…` and `airclone-extract-…` what they are.
 
 **Two transfers to one name.** The second waits until the first is over, also when they reach the place under
 two remote names. Without Replace it then leaves the first one alone and ends as Failed. This is inside one

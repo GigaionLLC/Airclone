@@ -260,8 +260,10 @@ replaced either: the transfer ends as `Failed` and says so, and you can send it
 again to be asked.
 
 A `Move` that replaces files on the same remote keeps the old ones until the new ones
-are there, and puts them back when it fails or when you stop it. If Airclone is closed in
-the middle, look for `airclone-old-` in the name of a file or folder at the destination.
+are there, and puts them back when it fails or when you stop it. If Airclone or the
+computer stops in the middle, Airclone asks at the next start whether to
+`Put the old files back` or to `Remove the leftovers`. Until you choose, the old files
+stay at the destination, with `airclone-old-` in the name.
 
 This prompt does **not** appear for a run started from the transfer dialog. There,
 reconciliation is the mode's job: Copy and Sync overwrite differing files unless you

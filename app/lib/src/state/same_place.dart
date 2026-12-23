@@ -2,6 +2,8 @@ import 'package:airclone_rc/airclone_rc.dart';
 
 import '../rclone/models/remote.dart';
 import 'name_conflict.dart';
+import 'places_apart.dart';
+import 'remote_nature.dart';
 
 /// Something at [path] on [fs]; an empty path is the top of it.
 typedef Place = ({String fs, String path});
@@ -32,13 +34,21 @@ Place _in(Place folder, String inside) => (
 ///
 /// Nothing in a listing proves it. So when the two look alike, an empty folder
 /// with a new name is made on one side and looked for on the other, for a
-/// moment. That is tried both ways, because a server or a mount may show for
-/// minutes what it has read before, but always passes on what is made through
-/// it.
+/// moment. A server or a mount may show for minutes what it has read before, but
+/// always passes on what is made through it, so one way may not be enough.
+///
+/// Many online services keep such a folder in their trash, and may tell others
+/// about it. So it is made on a disk first, and online only when that leaves the
+/// question open (see [_ask]).
 class SamePlace {
-  SamePlace(this.client);
+  SamePlace(this.client) : _natures = Natures(client);
 
   final RcloneClient client;
+  final Natures _natures;
+
+  /// Whether [fs] may show for minutes what it has read before.
+  Future<bool> mayBeBehind(String fs) async =>
+      (await _natures.of(fs)).mayBeBehind;
 
   /// What was found, for as long as pasting many files into one folder takes.
   final _found = <(Place, Place), ({DateTime at, Future<bool?> one})>{};
@@ -118,11 +128,6 @@ class SamePlace {
     }).one;
   }
 
-  /// Whether asking has shown that [a] and [b] are two. False when they were not
-  /// asked about, or it could not be found out.
-  Future<bool> wereApart(Place a, Place b) async =>
-      await _found[(a, b)]?.one == false;
-
   static String? _ownName(Place p) => placeOf(p.fs, p.path).skip(1).lastOrNull;
 
   /// Whether [target], which may not be there yet, is somewhere in [folder].
@@ -186,19 +191,59 @@ class SamePlace {
   Future<bool?> _isOne(Place a, Place b) {
     final now = DateTime.now();
     _found.removeWhere((_, f) => now.difference(f.at) > _keep);
-    return _found.putIfAbsent((
-      a,
-      b,
-    ), () => (at: now, one: _tryBothWays(a, b))).one;
+    return _found.putIfAbsent((a, b), () => (at: now, one: _ask(a, b))).one;
   }
 
-  Future<bool?> _tryBothWays(Place a, Place b) async {
-    final seen = await _shows(a, b);
-    return seen == true ? true : await _shows(b, a) ?? seen;
+  /// Something is made online only
+  /// - on a file server, bucket or remote of an unknown kind, after the disk on
+  ///   the other side has not settled it;
+  /// - when both are online, on one of them, and on the other one too when
+  ///   neither is a service that always shows what it has, or one is of an
+  ///   unknown kind;
+  /// - on a service, when the disk on the other side cannot be written to.
+  ///
+  /// Two different services are never asked, and an answer that needed something
+  /// online is kept (see [PlacesApart]). A disk is always asked again: it can be
+  /// another one under the same letter.
+  Future<bool?> _ask(Place a, Place b) async {
+    final (x, y) = (await _natures.mounted(a), await _natures.mounted(b));
+    if (_isTold(x, y)) {
+      final (p, q) = (placeOf(x.fs, x.path), placeOf(y.fs, y.path));
+      if (p.join('/') == q.join('/')) return true;
+      if (!_alike(p.join('/'), q.join('/'))) return false;
+    }
+    final (m, n) = (await _natures.of(x.fs), await _natures.of(y.fs));
+    final (one, other) = (m.service, n.service);
+    if (one != null && other != null && one != other) return false;
+    // Where it is made first: on a disk, or else not on a service.
+    final swap = m.onDisk != n.onDisk ? m.onDisk : one == null && other != null;
+    final (first, second) = swap ? (x, y) : (y, x);
+    final (made, looked) = swap ? (m, n) : (n, m);
+
+    final pair = [x.fs, x.path, m.config, y.fs, y.path, n.config];
+    final onDisks = made.onDisk && looked.onDisk;
+    final known = !onDisks && await PlacesApart.has(pair);
+    if (known && !made.onDisk) return false;
+    final passesOn = made.onDisk || made.service != null || made.mayBeBehind;
+    final showsAll = looked.service != null;
+    final seen = await _shows(second, first, again: !known && showsAll);
+    if (seen == true) return true;
+    if (known) return false;
+    if (seen == false &&
+        passesOn &&
+        showsAll &&
+        !(looked.lags && one == other)) {
+      await PlacesApart.add(pair);
+      return false;
+    }
+    final back = await _shows(first, second);
+    if (back == false && !onDisks) await PlacesApart.add(pair);
+    return back ?? seen;
   }
 
-  /// Whether what is made in [there] can be seen in [here].
-  Future<bool?> _shows(Place here, Place there) async {
+  /// Whether what is made in [there] can be seen in [here]. With [again] it is
+  /// looked for a second time, after a moment.
+  Future<bool?> _shows(Place here, Place there, {bool again = false}) async {
     final name =
         'airclone-check-'
         '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}${_count++}';
@@ -226,6 +271,9 @@ class SamePlace {
       } else {
         await _ops.mkdir(mark.fs, mark.path);
       }
+      if (await _ops.stat(seen.fs, seen.path) != null) return true;
+      if (!again) return false;
+      await Future<void>.delayed(const Duration(milliseconds: 500));
       return await _ops.stat(seen.fs, seen.path) != null;
     } catch (_) {
       return null;

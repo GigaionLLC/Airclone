@@ -13,6 +13,14 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22] - Fewer marks online, leftovers offered at the start, faster local moves
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/`: `remote_nature.dart`, `places_apart.dart`, `leftovers.dart` (new), `same_place.dart`, `set_aside.dart`, `transfer_service.dart`, `file_ops.dart`, `archive_service.dart`, `file_type_label.dart`; `app/lib/src/ui/`: `leftovers_dialog.dart` (new), `app.dart`; `write_safety_test.dart`, `transfer_overwrite_test.dart`; `wiki/features/feat-file-browser.md`, `docs/guide/transferring.md`
+**Database/API Changes:** `places_apart` is used by every transfer, and its hashes include the settings of the remotes. New folder `leftovers/` in the app's own folder.
+**Summary:** The check for one place under two names asks a disk first and mostly leaves clouds alone. After a crash the app offers to put old files back or to remove them. A task move that replaces 1,000 local files takes about 6 seconds instead of 25 to 32.
+A folder moved within one file server that shows an old listing no longer goes over the files there without setting them aside.
+
 ## [2026-12-22] - The layout foundation joined, and columns act on the open folder
 
 **Agent:** Claude Code (Claude Opus 5.6)

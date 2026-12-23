@@ -27,6 +27,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 // flutter_test's binding also defines `EnginePhase`; hide it so ours wins.
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/shell_harness.dart';
 
@@ -285,6 +286,8 @@ Finder _asks(int n, int of) => find.text(
 final _dialog = find.byType(AlertDialog);
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   group('the remote is asked, not the screen', () {
     _test(
       'a file the pane does not show yet',

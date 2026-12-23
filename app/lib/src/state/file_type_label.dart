@@ -3,13 +3,18 @@ library;
 
 import 'package:airclone_rc/airclone_rc.dart';
 
+import 'set_aside.dart';
+
 /// A plain name for what [file] is, such as "PDF document" or "File folder".
 ///
 /// Goes by the extension, because that is what the user can see and what other
 /// apps go by. Only a name without one falls back to the type the remote
 /// reports. An unknown extension reads "XYZ file". Nothing is ever opened or
 /// fetched to find out.
+///
+/// What a transfer that was cut off has left behind says so.
 String fileTypeLabel(RcloneFile file) {
+  if (leftoverLabel(file.name) case final left?) return left;
   if (file.isDir) return 'File folder';
   final ext = _extensionOf(file.name);
   if (ext != null) return _byExtension[ext] ?? '${ext.toUpperCase()} file';
