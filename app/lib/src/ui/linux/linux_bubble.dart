@@ -13,7 +13,7 @@ import '../theme/motion.dart';
 import 'linux_style.dart';
 
 /// Opens a bubble at [anchor], a place on the screen: below it, or above where
-/// there is more room. [builder] gets a function that closes it with an answer.
+/// there is more room; [beside] it, towards the end of the line, if it fits. [builder] gets a function that closes it with an answer.
 /// Completes with null when it was closed by Escape, by the system's Back or by a
 /// press beside it, which does nothing else.
 ///
@@ -25,6 +25,7 @@ Future<T?> showLinuxBubble<T>(
   required Widget Function(BuildContext context, ValueChanged<T?> close)
   builder,
   String? label,
+  bool beside = false,
 }) async {
   final overlay = Overlay.of(context, rootOverlay: true);
   final box = overlay.context.findRenderObject()! as RenderBox;
@@ -47,6 +48,7 @@ Future<T?> showLinuxBubble<T>(
           anchor: box.globalToLocal(anchor.topLeft) & anchor.size,
           width: width,
           label: label,
+          beside: beside,
           close: leave,
           child: Builder(builder: (context) => builder(context, close)),
         ),
@@ -68,6 +70,7 @@ class _BubbleHost extends StatelessWidget {
     required this.anchor,
     required this.width,
     required this.label,
+    required this.beside,
     required this.close,
     required this.child,
   });
@@ -75,6 +78,7 @@ class _BubbleHost extends StatelessWidget {
   final Rect anchor;
   final double width;
   final String? label;
+  final bool beside;
   final VoidCallback close;
   final Widget child;
 
@@ -91,6 +95,12 @@ class _BubbleHost extends StatelessWidget {
       final below = bottom - anchor.bottom - arrow;
       final above = anchor.top - top - arrow;
       final up = below < 220 && above > below;
+      final rtl = Directionality.of(context) == TextDirection.rtl;
+      final side =
+          beside &&
+          (rtl ? anchor.left : box.maxWidth - anchor.right) >=
+              wide + arrow + edge;
+      final low = side && anchor.center.dy > box.maxHeight / 2;
       final left = (anchor.center.dx - wide / 2)
           .clamp(edge, max(edge, box.maxWidth - edge - wide))
           .toDouble();
@@ -119,10 +129,22 @@ class _BubbleHost extends StatelessWidget {
               ),
             ),
             Positioned(
-              left: left,
-              width: wide,
-              top: up ? null : max(top, anchor.bottom),
-              bottom: up ? box.maxHeight - max(top, anchor.top) : null,
+              left: !side
+                  ? left
+                  : rtl
+                  ? anchor.left - wide - arrow
+                  : anchor.right,
+              width: side ? wide + arrow : wide,
+              top: side
+                  ? (low ? null : max(top, anchor.top))
+                  : up
+                  ? null
+                  : max(top, anchor.bottom),
+              bottom: side
+                  ? (low ? box.maxHeight - bottom : null)
+                  : up
+                  ? box.maxHeight - max(top, anchor.top)
+                  : null,
               child: TweenAnimationBuilder<double>(
                 tween: Tween(begin: 0, end: 1),
                 duration: motionDuration(context, LinuxStyle.fade),
@@ -133,9 +155,20 @@ class _BubbleHost extends StatelessWidget {
                   label: label,
                   explicitChildNodes: true,
                   child: LinuxBubble(
-                    arrowAt: anchor.center.dx - left,
-                    up: up,
-                    most: max(80, up ? above : below),
+                    arrowAt: !side
+                        ? anchor.center.dx - left
+                        : low
+                        ? bottom - anchor.center.dy
+                        : anchor.center.dy - max(top, anchor.top),
+                    up: side ? low : up,
+                    side: !side
+                        ? null
+                        : rtl
+                        ? AxisDirection.right
+                        : AxisDirection.left,
+                    most: side
+                        ? max(80, bottom - (low ? top : max(top, anchor.top)))
+                        : max(80, up ? above : below),
                     child: child,
                   ),
                 ),
@@ -150,18 +183,23 @@ class _BubbleHost extends StatelessWidget {
 
 /// The bubble itself. Its arrow is [LinuxSizes.floatGap] high and stands
 /// [arrowAt] from its left edge, at the top, or at the bottom of one that opens
-/// [up].
+/// [up]. With a [side] it is there instead, [arrowAt] from the top, or from the
+/// bottom of one that opens [up].
 class LinuxBubble extends StatelessWidget {
   const LinuxBubble({
     super.key,
     required this.arrowAt,
     this.up = false,
+    this.side,
     this.most = double.infinity,
     required this.child,
   });
 
   final double arrowAt;
   final bool up;
+
+  /// Left or right: where the arrow points when it stands beside something.
+  final AxisDirection? side;
 
   /// How high it can be; more than that scrolls.
   final double most;
@@ -178,9 +216,14 @@ class LinuxBubble extends StatelessWidget {
         shadow: s.shadow,
         arrowAt: arrowAt,
         up: up,
+        side: side,
       ),
       child: Padding(
-        padding: EdgeInsets.only(top: up ? 0 : arrow, bottom: up ? arrow : 0),
+        padding: switch (side) {
+          null => EdgeInsets.only(top: up ? 0 : arrow, bottom: up ? arrow : 0),
+          AxisDirection.right => const EdgeInsets.only(right: arrow),
+          _ => const EdgeInsets.only(left: arrow),
+        },
         child: ConstrainedBox(
           constraints: BoxConstraints(maxHeight: most),
           child: Material(
@@ -201,6 +244,7 @@ class _BubblePainter extends CustomPainter {
     required this.shadow,
     required this.arrowAt,
     required this.up,
+    required this.side,
   });
 
   final Color color;
@@ -208,27 +252,49 @@ class _BubblePainter extends CustomPainter {
   final List<BoxShadow> shadow;
   final double arrowAt;
   final bool up;
+  final AxisDirection? side;
 
   @override
   void paint(Canvas canvas, Size size) {
     const high = LinuxSizes.floatGap;
     const radius = LinuxSizes.dialogRadius;
-    final body = Rect.fromLTRB(
-      0,
-      up ? 0 : high,
-      size.width,
-      size.height - (up ? high : 0),
-    );
-    final at = arrowAt
-        .clamp(radius + high, max(radius + high, size.width - radius - high))
+    final beside = side != null;
+    final right = side == AxisDirection.right;
+    final body = beside
+        ? Rect.fromLTRB(
+            right ? 0 : high,
+            0,
+            size.width - (right ? high : 0),
+            size.height,
+          )
+        : Rect.fromLTRB(
+            0,
+            up ? 0 : high,
+            size.width,
+            size.height - (up ? high : 0),
+          );
+    final along = beside ? size.height : size.width;
+    // A low bubble has less than an arrow and two corners of room.
+    final least = min(radius + high, along / 2);
+    final at = (beside && up ? along - arrowAt : arrowAt)
+        .clamp(least, along - least)
         .toDouble();
-    final base = up ? body.bottom : body.top;
-    final tip = up ? size.height - 1 : 1.0;
-    final arrow = Path()
-      ..moveTo(at - high, base)
-      ..lineTo(at, tip)
-      ..lineTo(at + high, base)
-      ..close();
+    final arrow = Path();
+    if (beside) {
+      final base = right ? body.right : body.left;
+      arrow
+        ..moveTo(base, at - high)
+        ..lineTo(right ? size.width - 1 : 1, at)
+        ..lineTo(base, at + high)
+        ..close();
+    } else {
+      final base = up ? body.bottom : body.top;
+      arrow
+        ..moveTo(at - high, base)
+        ..lineTo(at, up ? size.height - 1 : 1)
+        ..lineTo(at + high, base)
+        ..close();
+    }
     final shape = Path.combine(
       PathOperation.union,
       Path()..addRRect(
@@ -254,5 +320,6 @@ class _BubblePainter extends CustomPainter {
       old.color != color ||
       old.line != line ||
       old.arrowAt != arrowAt ||
-      old.up != up;
+      old.up != up ||
+      old.side != side;
 }
