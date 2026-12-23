@@ -379,9 +379,7 @@ class EngineController extends Notifier<EngineUi> {
     // restart, leaving `_rclonePath` null — re-resolve it here rather than
     // silently no-opping, so a post-config-op restart actually comes back up.
     if (_resolvedMode != EngineMode.inProcess && _rclonePath == null) {
-      _rclonePath = await _findEngine(
-        overridePath: ref.read(settingsControllerProvider).rclonePathOverride,
-      );
+      _rclonePath = await _findEngine();
       if (_rclonePath == null) return;
     }
     final password = ref.read(cachePassphraseProvider);
@@ -511,7 +509,7 @@ class EngineController extends Notifier<EngineUi> {
 
   /// The program to run. A chosen beta that is gone, or not the version it was,
   /// is given up here, before anything depends on it.
-  Future<String?> _findEngine({String? overridePath}) async {
+  Future<String?> _findEngine() async {
     _beta = null;
     final betas = await BetaEngines.here();
     final beta = (await betas?.choice())?.version;
@@ -522,7 +520,16 @@ class EngineController extends Notifier<EngineUi> {
       }
       await _noteBetaGivenUp(beta, 'The program is missing or does not run.');
     }
-    return RcloneEngine.findStable(overridePath: overridePath);
+    return _findStable();
+  }
+
+  /// With the path from Settings, which has to be read first: at the start of the
+  /// app this is the first thing that needs it.
+  Future<String?> _findStable() async {
+    await ref.read(settingsControllerProvider.notifier).ensureLoaded();
+    return RcloneEngine.findStable(
+      overridePath: ref.read(settingsControllerProvider).rclonePathOverride,
+    );
   }
 
   Future<void> _noteBetaGivenUp(String beta, String why) async {
@@ -800,7 +807,7 @@ class EngineController extends Notifier<EngineUi> {
       return;
     }
     final (path, failed) = (_rclonePath, state);
-    final stable = await RcloneEngine.findStable();
+    final stable = await _findStable();
     final mode = await _resolveEngineMode(binaryAvailable: stable != null);
     if (mode == EngineMode.binary && stable == null) return;
     _rclonePath = stable;

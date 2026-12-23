@@ -13,6 +13,13 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22] - The rclone path in Settings counts from the start
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/engine_controller.dart`, test `beta_engine_switch_test.dart`
+**Database/API Changes:** None
+**Summary:** An own rclone program named in Settings was only used after the engine was restarted by hand; at every start of Airclone the managed one ran.
+
 ## [2026-12-22] - A README for people who never heard of rclone, with the three styles
 
 **Agent:** Claude Code (Claude Opus 5.6)

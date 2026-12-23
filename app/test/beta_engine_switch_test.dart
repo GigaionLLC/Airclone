@@ -128,6 +128,14 @@ void main() {
     expect(await c.read(engineBuiltProvider.future), isNull);
   });
 
+  test('the program named in Settings is used from the start', () async {
+    final own = File('${support.path}/mine')
+      ..writeAsStringSync('rclone v1.76.9');
+    SharedPreferences.setMockInitialValues({'rclonePath': own.path});
+    await open().read(engineControllerProvider.notifier).bootstrap();
+    expect(world.log, ['start v1.76.9']);
+  });
+
   test('it stays the choice when Airclone starts again', () async {
     serveVersions([kBeta]);
     await use(kBeta);
