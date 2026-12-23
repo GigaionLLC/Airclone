@@ -164,7 +164,7 @@ AppArt(Art.document, size: 48, mark: 'pdf', tint: ...)
 | `arrow_left_16_regular`, `arrow_left_20_regular` | Back, and the arrow on a button | `arrowLeft` |
 | `arrow_right_16_regular`, `arrow_right_20_regular` | Forward, the arrow on a button, drag label for a move | `arrowRight` |
 | `arrow_up_20_regular` | Up | `arrowUp` |
-| `arrow_swap_20_regular` | Transfers in the status bar, nothing running | `transfer` |
+| `arrow_swap_20_regular` | The Transfer menu | `transfer` |
 | `checkbox_checked_20_regular` | Select mode | `select` |
 | `checkmark_16_regular` | The choice that is on, in a menu | `check` |
 | `checkmark_circle_20_regular` | Transfer done | `success` |

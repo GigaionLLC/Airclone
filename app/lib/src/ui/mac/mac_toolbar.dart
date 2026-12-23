@@ -37,8 +37,9 @@ String macFolderName(Remote? remote, String path) => remote == null
 const macHome = 'Computer';
 
 /// What leaves the toolbar for the (...) menu when there is no room, in this
-/// order: the last one on it first. Back, the title and the search stay.
-enum MacToolbarPart { transfers, share, views }
+/// order. The transfers stay longest: people look for them where they were.
+/// Back, the title and the search never leave.
+enum MacToolbarPart { share, views, transfers }
 
 /// What fits in [room], the search included: [round] is the width of its button,
 /// which is all of it that shows when it has no room either. [before] is what
@@ -349,7 +350,7 @@ class MacMoreButtonState extends ConsumerState<MacMoreButton> {
       final now = s.ref.read(transferSummaryProvider).text;
       return now.isEmpty ? 'Transfers' : 'Transfers: $now';
     },
-    run: (s) => s.ref.read(macTransfersOpenProvider.notifier).state = true,
+    run: (s) => s.ref.read(transfersListProvider.notifier).open(),
   );
 
   void open() {

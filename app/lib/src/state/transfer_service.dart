@@ -1182,7 +1182,8 @@ class TransferService {
   /// [srcLabel]/[dstLabel] are human-readable for the job row.
   /// Returns the local job id (so a caller can watch it to terminal state —
   /// used by the bisync baseline flow). [forceResync] forces a bisync
-  /// `--resync` run regardless of the saved baseline flag.
+  /// `--resync` run regardless of the saved baseline flag. [inBackground]: not
+  /// started by the user.
   ///
   /// A move is protected as in [transfer]. What it replaces is kept inside the
   /// destination, which can be a whole remote, and the engine is told to leave
@@ -1195,6 +1196,7 @@ class TransferService {
     required String dstLabel,
     required TransferOptions options,
     bool forceResync = false,
+    bool inBackground = false,
   }) async {
     final client = _ref.read(engineControllerProvider).client;
     final jobs = _ref.read(jobsControllerProvider.notifier);
@@ -1209,6 +1211,7 @@ class TransferService {
       source: '$srcLabel${options.dryRun ? ' (dry run)' : ''}',
       dest: dstLabel,
       status: JobStatus.queued,
+      inBackground: inBackground,
     );
     if (client == null) {
       jobs.markDone(job.id, JobStatus.failed, error: 'Engine not ready');

@@ -116,6 +116,7 @@ const Map<String, IconData> kExplorerCommandIcons = {
   'savedTasks': FluentIcons.clipboard_task_20_regular,
   'backupWizard': FluentIcons.cloud_sync_20_regular,
   'bandwidth': FluentIcons.top_speed_20_regular,
+  'showTransfers': FluentIcons.arrow_bidirectional_up_down_20_regular,
   'transfersPanel': FluentIcons.arrow_bidirectional_left_right_20_regular,
   'palette': FluentIcons.apps_list_20_regular,
   'keyboardHelp': FluentIcons.keyboard_20_regular,

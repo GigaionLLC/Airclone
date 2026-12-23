@@ -36,6 +36,7 @@ class Job {
     this.settles = false,
     this.attempts = 1,
     this.previousError,
+    this.inBackground = false,
   });
 
   /// Local, app-assigned id (stable for the life of the job).
@@ -102,6 +103,10 @@ class Job {
   /// The error of the attempt before this one, kept after a retry so the row
   /// can still say why the earlier run failed. Null on a first run.
   final String? previousError;
+
+  /// Whether the app started it by itself, such as a scheduled task. What the
+  /// user starts shows the list of transfers.
+  final bool inBackground;
 
   /// Whether this row has been retried at least once.
   bool get wasRetried => attempts > 1;
@@ -186,6 +191,7 @@ class Job {
     settles: settles ?? this.settles,
     attempts: attempts ?? this.attempts,
     previousError: previousError ?? this.previousError,
+    inBackground: inBackground,
   );
 
   /// This job reset for another attempt: queued, progress and error cleared,

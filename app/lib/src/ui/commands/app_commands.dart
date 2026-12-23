@@ -29,6 +29,7 @@ import '../../state/remotes_provider.dart';
 import '../../state/serve_policy.dart';
 import '../../state/shell_layout.dart';
 import '../../state/sync_source.dart';
+import '../../state/transfers_list.dart';
 import '../../state/window_tabs.dart';
 import '../add_remote_dialog.dart';
 import '../archive_dialogs.dart';
@@ -1260,6 +1261,7 @@ abstract final class AppCommands {
     label: (_) => 'Transfer',
     icon: (_) => Icons.swap_horiz,
     children: (_) => [
+      [showTransfers],
       [copyTo, moveTo],
       [sync, setSyncSource, syncToHere],
       [compare],
@@ -1427,6 +1429,14 @@ abstract final class AppCommands {
     run: (s) => s.ref.read(jobsDockExpandedProvider.notifier).update((v) => !v),
   );
 
+  /// The list of what is on its way, where the layout has it.
+  static final showTransfers = AppCommand(
+    id: 'showTransfers',
+    label: (_) => 'Show transfers',
+    icon: (_) => Icons.swap_vert,
+    run: (s) => s.ref.read(transfersListProvider.notifier).open(),
+  );
+
   static final palette = AppCommand(
     id: 'palette',
     label: (_) => 'Command palette',
@@ -1578,7 +1588,8 @@ abstract final class AppCommands {
     ...[compress, extractHere, extractTo, listArchive],
     ...[folderSize, storageBreakdown, findDuplicates, emptyTrash],
     ...[networkStream, console, mount, serve, savedTasks, backupWizard],
-    ...[bandwidth, transfersPanel, palette, keyboardHelp, settings],
+    ...[bandwidth, showTransfers, transfersPanel],
+    ...[palette, keyboardHelp, settings],
     ...[newTab, duplicateTab, closeTab, closeOtherTabs, closeTabsRight],
     ...[reopenTab, nextTab, previousTab],
   ];

@@ -184,12 +184,12 @@ void main() {
     t,
   ) async {
     final shell = await _pump(t);
-    for (final word in ['New', 'Sort', 'View', 'Transfers', 'More']) {
+    for (final word in ['New', 'Sort', 'View', 'Transfers', 'Settings']) {
       expect(_in(_bar, word), findsOneWidget, reason: word);
     }
     await t.longPress(_in(_files, 'file 101.txt'));
     await t.pumpAndSettle();
-    for (final word in ['Copy', 'Move', 'Delete', 'Share', 'More']) {
+    for (final word in ['Copy', 'Move', 'Delete', 'Share', 'Transfers']) {
       expect(_in(_bar, word), findsOneWidget, reason: word);
     }
     await _tap(t, _in(_bar, 'Move'));
@@ -245,7 +245,7 @@ void main() {
     final shell = await _pump(t);
     await t.longPress(_in(_files, 'file 101.txt'));
     await t.pumpAndSettle();
-    await _tap(t, _in(_bar, 'More'));
+    await _tap(t, _button('more'));
     await _tap(t, _in(_sheet, 'Cut'));
     expect(shell.container.read(clipboardControllerProvider).isCut, isTrue);
     expect(shell.state(0).selected, isEmpty);
@@ -316,7 +316,7 @@ void main() {
     await t.pumpAndSettle();
     await t.longPress(_in(_files, 'one.jpg'));
     await t.pumpAndSettle();
-    await _tap(t, _in(_bar, 'More'));
+    await _tap(t, _button('more'));
 
     expect(await _back(t), isTrue);
     expect(_sheet, findsNothing);
@@ -418,7 +418,7 @@ void main() {
     await _pump(t);
     await t.longPress(_in(_files, 'file 101.txt'));
     await t.pumpAndSettle();
-    await _tap(t, _in(_bar, 'More'));
+    await _tap(t, _button('more'));
     await _tap(t, _in(_sheet, 'Cut'));
     final text = find.textContaining('Cut 1 item');
     final message = find.ancestor(of: text, matching: find.byType(Material));
@@ -569,7 +569,7 @@ void main() {
     await _pump(t);
     await t.longPress(_in(_files, 'file 101.txt'));
     await t.pumpAndSettle();
-    await _tap(t, _in(_bar, 'More'));
+    await _tap(t, _button('more'));
     await _tap(t, _in(_sheet, 'Properties'));
     final details = find.byType(ExplorerDetailsPane);
     expect(details, findsOneWidget);
@@ -621,7 +621,7 @@ void main() {
 
     await t.longPress(_in(_files, 'file 101.txt'));
     await t.pumpAndSettle();
-    await _tap(t, _in(_bar, 'More'));
+    await _tap(t, _button('more'));
     await _tap(t, _in(_sheet, 'Rename'));
     keyboard(260);
     await t.pumpAndSettle();
@@ -685,7 +685,7 @@ void main() {
     await _pump(t);
     expect(t.getTopLeft(_top).dy, 40);
     expect(t.getBottomLeft(_bar).dy, 800 - 34);
-    await _tap(t, _in(_bar, 'More'));
+    await _tap(t, _button('more'));
     await _choose(t, 'Settings');
   });
 
@@ -763,16 +763,16 @@ void main() {
     final shell = await _pump(t);
     // Each of its controls, and where that is now.
     Future<void> inSheet(String bar, List<String> rows) async {
-      await _tap(t, _in(_bar, bar));
+      await _tap(t, bar == 'More' ? _button('more') : _in(_bar, bar));
       for (final row in rows) {
         final found = _in(_sheet, row);
-        await t.scrollUntilVisible(
-          found,
-          120,
-          scrollable: find
-              .descendant(of: _sheet, matching: find.byType(Scrollable))
-              .first,
-        );
+        final list = find
+            .descendant(of: _sheet, matching: find.byType(Scrollable))
+            .first;
+        // From the top each time: only the rows near what is seen are there.
+        t.state<ScrollableState>(list).position.jumpTo(0);
+        await t.pumpAndSettle();
+        await t.scrollUntilVisible(found, 120, scrollable: list);
         expect(found, findsOneWidget, reason: '$bar > $row');
       }
       await _back(t);
@@ -824,10 +824,10 @@ void main() {
       'Properties',
       'Select all',
       'Open',
-      'Copy as path',
-      'Checksums…',
-      'Get public link',
       'Compress…',
+      'Copy as path',
+      'Get public link',
+      'Checksums…',
     ]);
     expect(_in(_bar, 'Share'), findsOneWidget);
     expect(_in(_bar, 'Delete'), findsOneWidget);
@@ -839,7 +839,7 @@ void main() {
     await _back(t);
 
     // Settings, with the photo backup in it, is a page as it was there.
-    await _tap(t, _in(_bar, 'More'));
+    await _tap(t, _button('more'));
     await _choose(t, 'Settings');
     expect(find.text('Settings').hitTestable(), findsOneWidget);
     expect(
@@ -849,7 +849,7 @@ void main() {
     await _back(t);
 
     // The console, which was on the first page there.
-    await _tap(t, _in(_bar, 'More'));
+    await _tap(t, _button('more'));
     await _choose(t, 'New console tab');
     expect(_in(_top, 'Console'), findsOneWidget);
     await _tap(t, find.byTooltip('Close console'));

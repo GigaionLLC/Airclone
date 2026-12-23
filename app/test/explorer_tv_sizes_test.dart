@@ -182,6 +182,7 @@ void main() {
     // explorer_tv_commands.dart.
     final elsewhere = {
       AppCommands.settings: 'on the rail',
+      AppCommands.showTransfers: 'on the rail',
       AppCommands.transfersPanel: 'on the rail',
       AppCommands.navPane: 'the rail is always there',
       AppCommands.back: 'the Back key',

@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../rclone/models/job.dart';
 import '../../state/jobs_controller.dart';
+import '../../state/transfers_list.dart';
+
+export '../../state/transfers_list.dart';
 
 /// What a layout shows as one transfer: the jobs that one user
 /// action started.
@@ -209,11 +212,6 @@ final transfersProvider = NotifierProvider<KitTransfers, List<KitTransfer>>(
   KitTransfers.new,
 );
 
-/// The clock, so a test can move it.
-final transferClockProvider = Provider<DateTime Function()>(
-  (_) => DateTime.now,
-);
-
 /// The finished jobs the user has looked at, as `id/attempt`. Kept for the
 /// session, like the jobs themselves.
 class SeenTransfers extends Notifier<Set<String>> {
@@ -240,8 +238,13 @@ enum TransferMood { quiet, busy, paused, done, canceled, failed }
 /// What a transfer button in one line says.
 @immutable
 class TransferSummary {
-  const TransferSummary(this.mood, this.text, {String? short, this.progress})
-    : short = short ?? text;
+  const TransferSummary(
+    this.mood,
+    this.text, {
+    String? short,
+    this.progress,
+    this.note = '',
+  }) : short = short ?? text;
 
   final TransferMood mood;
 
@@ -253,6 +256,10 @@ class TransferSummary {
 
   /// 0 to 1, or null when there is nothing to draw.
   final double? progress;
+
+  /// What stands behind the name of the button: how many, how far, and what
+  /// failed. Empty when there is nothing to say.
+  final String note;
 
   static const quiet = TransferSummary(TransferMood.quiet, '');
 
@@ -282,6 +289,7 @@ class TransferSummary {
           TransferMood.failed,
           failed == 1 ? '1 transfer failed' : '$failed transfers failed',
           short: '$failed failed',
+          note: '$failed failed',
         );
       }
       if (fresh.isEmpty) return quiet;
@@ -317,6 +325,11 @@ class TransferSummary {
       ].join(', '),
       short: bad ?? (held ? 'Paused' : percent ?? '${active.length}'),
       progress: progress,
+      note: [
+        if (active.length > 1 || percent == null) '${active.length}',
+        ?percent,
+        ?bad,
+      ].join(' \u00b7 '),
     );
   }
 }

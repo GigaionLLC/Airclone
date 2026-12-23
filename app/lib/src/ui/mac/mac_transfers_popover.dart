@@ -20,6 +20,7 @@ import '../explorer/explorer_transfers_parts.dart'
 import '../format.dart';
 import '../layout_kit/menu.dart';
 import '../layout_kit/transfers.dart';
+import '../layout_kit/transfers_open.dart';
 import '../op_failure.dart';
 import '../theme/tokens.dart';
 import 'mac_button.dart';
@@ -113,6 +114,13 @@ class MacTransfersPopover extends ConsumerWidget {
                   MacTransferRow(key: ValueKey(all[i].id), transfer: all[i]),
             ),
           ),
+        line,
+        KitOpenTransfersSwitch(
+          style: s.text(12),
+          accent: s.accent,
+          height: s.size.capsule,
+          padding: const EdgeInsets.symmetric(horizontal: Space.x3),
+        ),
         line,
         _Bottom(onClose: onClose),
       ],

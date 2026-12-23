@@ -7,7 +7,6 @@ import 'package:airclone/src/state/explorer_view.dart';
 import 'package:airclone/src/state/jobs_controller.dart';
 import 'package:airclone/src/ui/explorer/explorer_form.dart';
 import 'package:airclone/src/ui/explorer/explorer_status_bar.dart';
-import 'package:airclone/src/ui/explorer/explorer_transfers.dart';
 import 'package:airclone/src/ui/explorer/explorer_transfers_parts.dart';
 import 'package:airclone/src/ui/format.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
@@ -208,7 +207,6 @@ void main() {
       '12 items',
       '2 items selected',
       'at least 2.0 KB',
-      '2 transfers, 45%',
       '10 MB/s',
     ]) {
       expect(find.text(text), findsOneWidget, reason: text);
@@ -250,15 +248,14 @@ void main() {
   });
 
   testWidgets('gives up parts in order and never overflows', (t) async {
-    await pump(t, width: 420, phase: EnginePhase.error);
+    await pump(t, width: 320, phase: EnginePhase.error);
     expect(find.text('at least 2.0 KB'), findsNothing);
     expect(find.byTooltip('Details view'), findsNothing);
     for (final w in [900.0, 700.0, 560.0, 420.0, 360.0, 300.0]) {
       for (final scale in [.5, 1.0]) {
         await pump(t, width: w, scale: scale, phase: EnginePhase.error);
         expect(t.takeException(), isNull, reason: '$w at $scale');
-        // What stays: the transfers, the limit and the engine's trouble.
-        expect(find.byType(ExplorerTransferChip), findsOneWidget);
+        // What stays: the limit and the engine's trouble.
         expect(find.byTooltip('Bandwidth limit'), findsOneWidget);
         expect(find.byTooltip('Engine error\nport in use'), findsOneWidget);
       }
