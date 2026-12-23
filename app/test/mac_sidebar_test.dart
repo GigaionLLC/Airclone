@@ -197,7 +197,14 @@ void main() {
       ..over(PaneDragData(kDrive, '', [photos]), Offset.zero);
     expect(area.mounted, isTrue);
     await t.pump();
-    expect(find.textContaining('to Photos'), findsNothing);
+    // The list of transfers has it too, for the file above.
+    expect(
+      find.descendant(
+        of: drop('Photos'),
+        matching: find.textContaining('to Photos'),
+      ),
+      findsNothing,
+    );
     expect(shell.client.writes, ['operations/copyfile']);
     await t.pump(const Duration(seconds: 1));
   }, variant: shellPlatform);

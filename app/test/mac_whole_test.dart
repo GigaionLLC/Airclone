@@ -533,7 +533,7 @@ void main() {
         t,
         client: FilesClient(),
         // Large text and a small window: only the menu is left.
-        textScale: 1,
+        textScale: 1.5,
         overrides: [jobsControllerProvider.overrideWith(PictureJobs.new)],
       );
       await shell.pane(0).goTo(kDrive, 'A folder with quite a long name');
