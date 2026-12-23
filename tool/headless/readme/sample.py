@@ -16,6 +16,7 @@ from pathlib import Path
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 HOME = Path(sys.argv[1])
+# 24 items: whole rows, and all of them in view, in every style at 1280x800.
 TRIP = HOME / "server/Photos/Summer trip"
 ARCHIVE = HOME / "archive/family-photos"
 W, H = 1200, 800
@@ -178,15 +179,8 @@ PHOTOS = {
 
 # More photos of the same places: the name, the scene it is, and its own changes.
 MORE = {
-    "Boat ride": ("Quiet beach", dict(sand=None, layers=3)),
-    "Cliffs": ("Autumn hills", dict(land=[(190, 180, 170), (95, 80, 75)], trees=0, water=(45, 90, 110))),
-    "Evening swim": ("Sunset", dict(sun=(0.7, 0.42, 0.05, (255, 210, 120)), sky=[(60, 60, 130), (235, 130, 110), (255, 205, 130)])),
     "First light": ("Snowy peaks", dict(sky=[(90, 100, 170), (250, 200, 185)], land=[(245, 205, 200), (120, 110, 160)])),
-    "Fog in the valley": ("Forest path", dict(sky=[(225, 230, 232), (240, 240, 236)], land=[(205, 215, 215), (85, 110, 110)], trees=18)),
-    "High pass": ("Above the clouds", dict(land=[(165, 175, 185), (80, 85, 90)], layers=4)),
-    "Moonrise": ("Campsite at night", dict(sun=(0.3, 0.2, 0.035, (225, 230, 245)), stars=160, water=(15, 22, 55))),
     "River bend": ("Mountain lake", dict(land=[(140, 180, 150), (60, 120, 50)], water=(50, 120, 130), trees=22)),
-    "Wheat fields": ("Valley in spring", dict(land=[(225, 205, 130), (205, 160, 60)], trees=4)),
 }
 
 
@@ -220,13 +214,10 @@ def papers():
                            "Bring your own towels.", "The key is in the box by the door."]).save(TRIP / "Cabin booking.pdf", resolution=144)
     page("Route", ["1  Harbour and old town", "2  Coast road to the lake", "3  Up to the mountain hut", "4  Back through the forest"],
          accent=(45, 120, 80)).save(TRIP / "Maps and tickets.tmp.pdf", resolution=144)
-    page("Bus times", [f"{h:02d}:15   Harbour - Lake - Mountain hut" for h in range(7, 20)],
-         accent=(170, 70, 50)).save(TRIP / "Bus times.pdf", resolution=144)
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=330:duration=90", "-b:a", "192k",
                     TRIP / "Campfire song.mp3"], check=True)
     with zipfile.ZipFile(TRIP / "Hiking maps.zip", "w") as z:
         z.writestr("North.txt", "north " * 90000)
-    office(TRIP / "Postcard addresses.docx", "word/document.xml", "document")
     (TRIP / "Maps and tickets").mkdir()
     (TRIP / "Maps and tickets.tmp.pdf").rename(TRIP / "Maps and tickets/Route.pdf")
     office(TRIP / "Travel diary.docx", "word/document.xml", "document")

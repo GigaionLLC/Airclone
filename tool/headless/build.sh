@@ -23,8 +23,11 @@ checkout="$(cd "$checkout" && pwd)"
 # The pin lives in release.yml and nowhere else.
 pin="$(sed -n 's/^ *RCLONE_VERSION: *\(v[0-9.]*\).*/\1/p' "$checkout/.github/workflows/release.yml" | head -1)"
 [ -n "$pin" ] || die "no rclone version in release.yml"
+before="$(docker image inspect -f '{{.Id}}' "$IMAGE" 2>/dev/null || true)"
 docker build -q -t "$IMAGE" --build-arg "rclone_pin=$pin" "$(hostpath "$LAB")" >/dev/null
-docker image prune -f --filter label=airclone-headless >/dev/null # only our own, replaced ones
+if [ -n "$before" ] && [ "$before" != "$(docker image inspect -f '{{.Id}}' "$IMAGE")" ]; then
+  docker rmi "$before" >/dev/null 2>&1 || true # the one this replaced; it stays when it is in use
+fi
 
 seed=()
 if [ -n "$from" ]; then
@@ -34,7 +37,7 @@ if [ -n "$from" ]; then
 fi
 
 # Only app/ and packages/, read only: the rest of a checkout can hold secrets.
-docker run --rm --init --name "$PREFIX-building-$name" \
+docker run --rm --init --name "$PREFIX-building-$name" "${limit[@]}" \
   --cap-drop ALL --security-opt no-new-privileges \
   -e PUB_CACHE=/cache/pub -e CARGO_HOME=/cache/cargo \
   -v "$(hostpath "$checkout/app"):/src/app:ro" \

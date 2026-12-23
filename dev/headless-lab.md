@@ -3,7 +3,8 @@
 [`tool/headless/`](../tool/headless/run.sh) builds the Linux release app from any checkout and runs it
 on a virtual display with sample data. A script clicks and types like a person, saves numbered
 pictures, and checks the files on disk. It needs only Docker: no desktop, no installed Flutter, and
-nothing of yours. Several runs can go at the same time.
+nothing of yours. Several runs can go at the same time. While somebody works on the PC, put `LAB_CPUS=3` in
+front of a command: its containers then use no more than that many processors.
 
 **When to use it:** to see a change on screen, to repeat a bug, or to check a whole flow (copy, name
 conflict, rename, delete) when nobody is at a desktop. For logic, `flutter test` is faster.
@@ -53,34 +54,32 @@ own output in `app.log`, and the script.
 ## The pictures of the README
 
 [`readme.sh`](../tool/headless/readme.sh) takes all of them again, straight into
-[`docs/screenshots/`](../docs/screenshots). It takes about two minutes. Look at every picture before
+[`docs/screenshots/`](../docs/screenshots). It takes about four minutes. Look at every picture before
 you commit it: the script knows that a run worked, not that it looks good.
 
 ```bash
 cd tool/headless
 ./build.sh ../.. readme              # the version to show
-./readme.sh readme                   # or, for a few: --only linux, --only narrow, --only copy-macos
+./readme.sh readme                   # or, for a few: --only linux, --only dark, --only transfers
 ```
 
 `--linux BUILD` takes the Linux Style pictures from another build, `--out DIR` saves them elsewhere.
 If somebody else is using another version of the lab on this PC, run both commands with
 `LAB_IMAGE=airclone-headless-readme` in front, which gives you an image of your own.
 
-| File, with `windows`, `macos` and `linux` for `NAME` | Shows |
+| File, each as `-light.png` and `-dark.png`, 1280x800 | Shows |
 | :--- | :--- |
-| `style-NAME-light.png`, `style-NAME-dark.png` | The same folder in each style, 1280x800 |
-| `copy-NAME.png` | A copy that is running, with the list of transfers open |
-| `split-NAME.png` | Two folders side by side |
-| `narrow-NAME.png` | A window of 620x800 |
+| `style-windows`, `style-macos`, `style-linux` | The same folder in each style |
+| `two-folders` | Two folders side by side, in Windows Style |
+| `transfers` | A copy that is running, with the list of transfers open, in macOS Style |
 
 - **Everything in them is made up.** [`readme/sample.py`](../tool/headless/readme/sample.py) draws the
   photos and makes the files; [`readme/setup.sh`](../tool/headless/readme/setup.sh) makes the seven
   clouds. "Home server" (SFTP) and "Photo archive" (S3) really answer, from inside the container. The
   other five have invented sign-ins and are only there to be seen in the list: do not open them in a picture.
 - **The app opens at the right folder by itself,** through its own stored settings (`window_tabs_v1`,
-  `view_memory_v1`, `explorer_view_v1`), so most pictures need no click. Linux Style goes there by typing
-  the path. The three `readme/copy-*.sh` do click, on the button that opens the transfers: when that
-  button moves, change the point there. The pictures of every step stay in `out/readme/`.
+  `view_memory_v1`, `explorer_view_v1`). Linux Style does not do that yet and goes there by typing the
+  path; once it does, `readme/still-linux.sh` can go. The pictures of every step stay in `out/readme/`.
 - **To add one,** add a `picture` line to `readme.sh`, and a script in `readme/` if it has to do something.
   The last picture a script takes is the one that is saved, with 256 colors to keep it small. Above
   250 KB `readme.sh` fails.

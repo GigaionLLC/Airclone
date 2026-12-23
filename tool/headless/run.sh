@@ -55,7 +55,7 @@ mkdir -p "$out"
 out="$(cd "$out" && pwd)"
 
 box="$PREFIX-run-$name"
-docker run -d --rm --init --name "$box" \
+docker run -d --rm --init --name "$box" "${limit[@]}" \
   --network none --cap-drop ALL --security-opt no-new-privileges \
   --shm-size 256m --memory 4g \
   -v "$PREFIX-build-$build:/work:ro" -v "$PREFIX-shaders:/shaders" -v "$(hostpath "$out"):/out" "${sample[@]}" \
