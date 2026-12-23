@@ -186,7 +186,7 @@ class MacIconSizeSlider extends ConsumerWidget {
   final int pane;
 
   static const double least = 80;
-  static const double most = 180;
+  static const double most = 304;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -198,7 +198,7 @@ class MacIconSizeSlider extends ConsumerWidget {
     );
     if (!icons) return const SizedBox();
     return SizedBox(
-      width: 110,
+      width: MacSizes.iconSlider,
       child: SliderTheme(
         data: SliderThemeData(
           trackHeight: 2,
@@ -217,7 +217,8 @@ class MacIconSizeSlider extends ConsumerWidget {
           value: size.clamp(least, most),
           semanticFormatterCallback: (v) =>
               'Icons ${MacSizes.iconAt(v).round()} wide',
-          onChanged: ref.read(paneProvider(pane).notifier).setGridSize,
+          onChanged: (v) =>
+              ref.read(paneProvider(pane).notifier).setGridSize(v, most: most),
         ),
       ),
     );

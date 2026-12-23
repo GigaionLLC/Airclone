@@ -46,6 +46,8 @@ class MacColumn extends StatefulWidget {
     this.box,
     this.renaming,
     this.editor,
+    required this.nameOf,
+    required this.isCut,
   });
 
   final Remote remote;
@@ -84,6 +86,12 @@ class MacColumn extends StatefulWidget {
   final Rect? box;
   final String? renaming;
   final Widget Function(RcloneFile file)? editor;
+
+  /// How a name is shown, which can be without its ending.
+  final String Function(RcloneFile file) nameOf;
+
+  /// Whether it is about to be moved away by a paste.
+  final bool Function(RcloneFile file) isCut;
 
   /// Whether [open] is a folder this one does not list: it may show only a part
   /// of what is in it.
@@ -286,6 +294,8 @@ class MacColumnState extends State<MacColumn> {
     return MacColumnRow(
       key: ValueKey((path, i)),
       file: file,
+      name: widget.nameOf(file),
+      faded: widget.isCut(file),
       art: MacItemArt(
         remote: widget.remote,
         folder: widget.folder,
@@ -332,9 +342,11 @@ class MacColumnRow extends StatelessWidget {
   const MacColumnRow({
     super.key,
     required this.file,
+    this.name,
     required this.art,
     required this.selected,
     required this.open,
+    this.faded = false,
     this.ringed = false,
     this.focused = false,
     this.note,
@@ -343,9 +355,13 @@ class MacColumnRow extends StatelessWidget {
   });
 
   final RcloneFile file;
+
+  /// Instead of the one of [file].
+  final String? name;
   final Widget art;
   final bool selected;
   final bool open;
+  final bool faded;
   final bool ringed;
   final bool focused;
   final String? note;
@@ -384,58 +400,61 @@ class MacColumnRow extends StatelessWidget {
       value: open ? 'open' : null,
       onTap: onTap,
       explicitChildNodes: editor != null,
-      child: Stack(
-        children: [
-          if (fill != null || ringed)
+      child: Opacity(
+        opacity: faded ? .5 : 1,
+        child: Stack(
+          children: [
+            if (fill != null || ringed)
+              Positioned.fill(
+                left: MacSizes.columnInset,
+                right: MacSizes.columnInset,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: fill,
+                    borderRadius: radius,
+                    border: ringed
+                        ? Border.all(color: s.accent, width: MacSizes.ring)
+                        : null,
+                  ),
+                ),
+              ),
             Positioned.fill(
-              left: MacSizes.columnInset,
-              right: MacSizes.columnInset,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: fill,
-                  borderRadius: radius,
-                  border: ringed
-                      ? Border.all(color: s.accent, width: MacSizes.ring)
-                      : null,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(
+                  start: MacSizes.columnInset + pad,
+                  end: MacSizes.columnArrowFromLine - MacSizes.arrowRoom / 2,
+                ),
+                child: Row(
+                  children: [
+                    ExcludeSemantics(child: art),
+                    const SizedBox(width: pad),
+                    Expanded(
+                      child:
+                          editor ??
+                          ExcludeSemantics(
+                            child: MacName(
+                              name ?? file.name,
+                              style: s.text(13, color: color),
+                            ),
+                          ),
+                    ),
+                    if (note case final note?)
+                      ExcludeSemantics(
+                        child: Padding(
+                          padding: const EdgeInsetsDirectional.only(start: pad),
+                          child: Text(note, style: s.text(11, color: color)),
+                        ),
+                      ),
+                    if (file.isDir)
+                      MacFolderArrow(color: selected ? color : s.detail)
+                    else
+                      const SizedBox(width: MacSizes.arrowRoom),
+                  ],
                 ),
               ),
             ),
-          Positioned.fill(
-            child: Padding(
-              padding: const EdgeInsetsDirectional.only(
-                start: MacSizes.columnInset + pad,
-                end: MacSizes.columnArrowFromLine - MacSizes.arrowRoom / 2,
-              ),
-              child: Row(
-                children: [
-                  ExcludeSemantics(child: art),
-                  const SizedBox(width: pad),
-                  Expanded(
-                    child:
-                        editor ??
-                        ExcludeSemantics(
-                          child: MacName(
-                            file.name,
-                            style: s.text(13, color: color),
-                          ),
-                        ),
-                  ),
-                  if (note case final note?)
-                    ExcludeSemantics(
-                      child: Padding(
-                        padding: const EdgeInsetsDirectional.only(start: pad),
-                        child: Text(note, style: s.text(11, color: color)),
-                      ),
-                    ),
-                  if (file.isDir)
-                    MacFolderArrow(color: selected ? color : s.detail)
-                  else
-                    const SizedBox(width: MacSizes.arrowRoom),
-                ],
-              ),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

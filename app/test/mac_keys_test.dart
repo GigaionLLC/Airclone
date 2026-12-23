@@ -4,6 +4,7 @@ library;
 
 import 'package:airclone/src/state/app_layout.dart';
 import 'package:airclone/src/state/browser_controller.dart';
+import 'package:airclone/src/ui/layout_kit/rename_field.dart';
 import 'package:airclone/src/ui/mac/mac_keys.dart';
 import 'package:airclone/src/ui/mac/mac_options.dart';
 import 'package:airclone/src/ui/mac/mac_quick_look.dart';
@@ -112,7 +113,7 @@ void main() {
     await select(shell, 'Photos');
     for (final key in [enter, LogicalKeyboardKey.f2]) {
       await shell.press(key);
-      expect(find.text('Rename'), findsWidgets, reason: '$key');
+      expect(find.byType(KitRenameField), findsOneWidget, reason: '$key');
       expect(shell.state(0).path, '');
       await escape(shell);
       await select(shell, 'Photos');
@@ -159,7 +160,7 @@ void main() {
 
     await select(shell, 'Photos');
     await shell.press(LogicalKeyboardKey.f2);
-    expect(find.text('Rename'), findsWidgets);
+    expect(find.byType(KitRenameField), findsOneWidget);
     await escape(shell);
     await select(shell, 'Photos');
     await shell.press(enter);

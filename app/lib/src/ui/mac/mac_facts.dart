@@ -12,6 +12,7 @@ import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
 import '../../state/cloud_placeholder.dart';
 import '../../state/file_ops.dart';
+import '../../state/file_order.dart';
 import '../../state/remote_about.dart';
 import '../commands/app_commands.dart';
 import '../commands/entry_target.dart';
@@ -28,7 +29,11 @@ List<EntryLoc> macPicked(CommandScope s) {
   if (s.one case final one?) return [one];
   return [
     for (final g in s.groups)
-      for (final f in _inOrder(g.files, s.state.childrenOf(g.parentPath)))
+      for (final f in _inOrder(
+        s.state,
+        g.files,
+        s.state.childrenOf(g.parentPath),
+      ))
         EntryLoc(
           parentPath: g.parentPath,
           file: f,
@@ -38,23 +43,47 @@ List<EntryLoc> macPicked(CommandScope s) {
   ];
 }
 
-List<RcloneFile> _inOrder(List<RcloneFile> files, List<RcloneFile>? listed) {
+List<RcloneFile> _inOrder(
+  BrowserState s,
+  List<RcloneFile> files,
+  List<RcloneFile>? listed,
+) {
   if (listed == null || files.length < 2) return files;
   final wanted = Set<RcloneFile>.identity()..addAll(files);
   final found = [
-    for (final f in listed)
+    for (final f in _ordered(s, listed))
       if (wanted.contains(f)) f,
   ];
   return found.length == files.length ? found : files;
 }
 
-/// The entries beside [loc] that its view shows, to step through.
-List<RcloneFile> macBeside(BrowserState s, EntryLoc loc) => s.viewMode.byPath
-    ? [
-        for (final f in s.childrenOf(loc.parentPath) ?? loc.visibleSiblings)
-          if (matchesName(f.name, s.filter)) f,
-      ]
-    : loc.visibleSiblings;
+/// Asked for with every step through a folder, which can have 100,000 files.
+final _orders = Expando<(Object, List<RcloneFile>)>();
+
+/// [listed], a listing that is never changed, as the views show it.
+List<RcloneFile> _ordered(BrowserState s, List<RcloneFile> listed) {
+  if (listed.length < 2) return listed;
+  final by = (s.sortKey, s.ascending);
+  if (_orders[listed] case (final was, final rows) when was == by) return rows;
+  final rows = fileOrder(listed, key: s.sortKey, ascending: s.ascending);
+  _orders[listed] = (by, rows);
+  return rows;
+}
+
+/// The entries beside [loc] that its view shows, in its order, to step through.
+/// The results of a search and the photos by date have an order of their own.
+List<RcloneFile> macBeside(BrowserState s, EntryLoc loc) {
+  if (s.search.inSubfolders || s.viewMode == ViewMode.media) {
+    return loc.visibleSiblings;
+  }
+  final all = _ordered(s, s.childrenOf(loc.parentPath) ?? loc.visibleSiblings);
+  return s.filter.trim().isEmpty
+      ? all
+      : [
+          for (final f in all)
+            if (matchesName(f.name, s.filter)) f,
+        ];
+}
 
 /// Selects [loc] and nothing else, in whatever view the pane is. In the columns
 /// a folder opens with it, and a file closes what was open behind it.

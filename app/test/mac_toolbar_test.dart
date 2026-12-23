@@ -13,7 +13,6 @@ import 'package:airclone/src/ui/mac/mac_search_field.dart';
 import 'package:airclone/src/ui/mac/mac_sidebar.dart';
 import 'package:airclone/src/ui/mac/mac_style.dart';
 import 'package:airclone/src/ui/mac/mac_toolbar.dart';
-import 'package:airclone/src/ui/mac/mac_transfers.dart';
 import 'package:airclone/src/ui/window_buttons.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -79,7 +78,7 @@ void main() {
 
   testWidgets('Back, the title and the search stay at every width', (t) async {
     final shell = await pumpMac(t);
-    for (final width in [1600.0, 1280.0, 960.0, 800.0, 700.0]) {
+    for (final width in [1600.0, 1280.0, 960.0, 800.0, 700.0, 600.0]) {
       await shell.resize(Size(width, 600));
       expect(t.takeException(), isNull, reason: '$width');
       expect(inBar(button('Back')), findsOneWidget);
@@ -89,7 +88,7 @@ void main() {
       // What is not on it is in the menu.
       final views = inBar(button('Columns')).evaluate().isNotEmpty;
       final share = inBar(button('Share')).evaluate().isNotEmpty;
-      final transfers = find.byType(MacTransfersButton).evaluate().isNotEmpty;
+      final transfers = inBar(button('Transfers')).evaluate().isNotEmpty;
       await t.tap(inBar(button('More')));
       await t.pumpAndSettle();
       if (!views) expect(find.text('View'), findsOneWidget);
@@ -97,7 +96,6 @@ void main() {
       if (!transfers) expect(find.textContaining('ransfers'), findsWidgets);
       await shell.press(LogicalKeyboardKey.escape);
     }
-    expect(find.byType(MacTransfersButton), findsNothing);
   }, variant: shellPlatform);
 
   testWidgets('a button that cannot work is grey and says why', (t) async {
@@ -209,14 +207,17 @@ void main() {
     await t.pumpAndSettle();
     expect(drag().left, greaterThan(side.right));
     // With the buttons of the window in it there is the least room.
-    await shell.resize(const Size(700, 600));
+    await mouse.moveTo(const Offset(400, 300));
+    await shell.resize(const Size(600, 600));
     expect(inBar(button('Share')), findsNothing);
     expect(inBar(button('Columns')), findsNothing);
+    expect(inBar(button('Transfers')), findsNothing);
     expect(inBar(button('More')), findsOneWidget);
     await shell.press(LogicalKeyboardKey.keyF, ctrl: true);
     expect(t.takeException(), isNull);
     await shell.press(LogicalKeyboardKey.escape);
     // Hiding the side bar must not leave the window without one.
+    await shell.resize(const Size(1000, 600));
     await mouse.moveTo(const Offset(80, 20));
     await t.pumpAndSettle();
     AppCommands.navPane.call(shell.scope());

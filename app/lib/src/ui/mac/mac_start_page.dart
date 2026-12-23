@@ -82,7 +82,9 @@ class _MacStartPageState extends ConsumerState<MacStartPage> {
   }
 
   void _open(KitPlace p) => unawaited(
-    ref.read(paneProvider(widget.pane).notifier).goTo(p.remote, p.path),
+    ref
+        .read(paneProvider(widget.pane).notifier)
+        .goTo(p.remote, p.path, place: true),
   );
 
   void _press(KitPlace p) {

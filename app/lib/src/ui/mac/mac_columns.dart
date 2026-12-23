@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../rclone/models/job.dart';
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
+import '../../state/clipboard_controller.dart';
 import '../../state/column_view.dart';
 import '../../state/column_widths.dart';
 import '../../state/entry_selection.dart';
@@ -18,11 +19,11 @@ import '../../state/explorer_view.dart'
     show ExplorerFileAsk, explorerFileAskProvider;
 import '../../state/file_ops.dart';
 import '../../state/folder_outcome.dart';
+import '../../state/layout_options.dart';
 import '../../state/list_navigation.dart';
 import '../../state/remote_features.dart';
 import '../../state/shell_layout.dart';
 import '../../state/type_to_find.dart';
-import '../browser_pane.dart';
 import '../browser_transfer_actions.dart';
 import '../commands/app_commands.dart';
 import '../commands/entry_target.dart';
@@ -358,6 +359,10 @@ class _MacColumnsState extends ConsumerState<MacColumns> {
             pref.all ??
             MacSizes.columnWidth;
 
+  /// Without its ending where the user has those off.
+  String _shownAs(RcloneFile f) =>
+      shownName(f, ref.read(layoutOptionsProvider));
+
   double _limit(double width) => width.clamp(kColumnMinWidth, kColumnMaxWidth);
 
   /// As wide as the rows on screen need, or null without any.
@@ -366,7 +371,7 @@ class _MacColumnsState extends ConsumerState<MacColumns> {
     final style = MacStyle.of(context).text(13);
     final widest = rows.fold(
       0.0,
-      (most, f) => math.max(most, macTextWidth(context, f.name, style)),
+      (most, f) => math.max(most, macTextWidth(context, _shownAs(f), style)),
     );
     // A pixel for the line, and one because widths are rounded.
     return _limit(
@@ -438,16 +443,13 @@ class _MacColumnsState extends ConsumerState<MacColumns> {
   @override
   Widget build(BuildContext context) {
     ref.listen(explorerFileAskProvider(_pane), (_, ask) => _asked(ask));
+    ref.watch(layoutOptionsProvider);
     ref.listen(folderOutcomeProvider, (_, o) => _outcome(o));
     ref.listen(paneProvider(_pane), _paneChanged);
     ref.listen(activePaneProvider, (was, now) {
       if (now == _pane && was != _pane) _afterFrame(_takeFocus);
     });
     final s = ref.watch(paneProvider(_pane));
-    // Until the views of lists have results of their own.
-    if (s.search.inSubfolders) {
-      return BrowserPane(index: _pane, showToolbar: false, showTabs: false);
-    }
     final now = _view?.state;
     if (now == null) return const SizedBox.expand();
     final remote = s.remote!;
@@ -606,6 +608,7 @@ class _MacColumnsState extends ConsumerState<MacColumns> {
     final name = folder.isEmpty ? s.remote!.name : folder.split('/').last;
     final active = folder == now.activeFolder;
     final grip = style.size.grip;
+    final clip = ref.watch(clipboardControllerProvider);
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -638,6 +641,12 @@ class _MacColumnsState extends ConsumerState<MacColumns> {
             box: _box?.$1 == folder ? _box!.$2 : null,
             renaming: _renaming,
             editor: (file) => _editor(style, folder, file),
+            nameOf: _shownAs,
+            isCut: (file) =>
+                clip.isCut &&
+                clip.remote == s.remote &&
+                clip.parentPath == folder &&
+                clip.files.any((f) => f.name == file.name),
             onPress: _down,
             onHold: (row, at) => _held(folder, row, at),
             onOpenRow: () => _view?.showColumn(open!),

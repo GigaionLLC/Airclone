@@ -15,6 +15,7 @@ import '../../state/shell_layout.dart';
 import '../../state/title_bar.dart';
 import '../commands/app_commands.dart';
 import '../commands/primary_key.dart';
+import '../commands/side_panes.dart';
 import '../layout_kit/menu.dart';
 import '../layout_kit/places.dart';
 import 'mac_button.dart';
@@ -34,10 +35,14 @@ import 'mac_style.dart';
 /// `MacShell` looks for this widget to know that the keyboard is on a place, and
 /// then keeps the keys that are for files away from them.
 class MacSidebar extends ConsumerWidget {
-  const MacSidebar({super.key, required this.most});
+  const MacSidebar({super.key, required this.most, this.floats = false});
 
   /// The widest it can be in this window.
   final double most;
+
+  /// It is over the files and the toolbar, which then has the only empty room
+  /// that moves the window.
+  final bool floats;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -58,7 +63,10 @@ class MacSidebar extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SizedBox(height: s.size.toolbar, child: const _Top()),
+                  SizedBox(
+                    height: s.size.toolbar,
+                    child: floats ? null : const _Top(),
+                  ),
                   const Expanded(child: _Places()),
                 ],
               ),
@@ -229,7 +237,10 @@ class _PlacesState extends ConsumerState<_Places> {
   // -- What a line does -------------------------------------------------------
 
   void _open(KitPlace place) {
-    if (primaryPressed()) return openPlaceInTab(ref, place);
+    final inTab = primaryPressed();
+    // Over the files it has done its work.
+    ref.read(sidePanesProvider.notifier).close();
+    if (inTab) return openPlaceInTab(ref, place);
     openPlace(ref, place);
     macFocusFiles(ref);
   }

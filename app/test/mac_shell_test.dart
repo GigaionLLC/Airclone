@@ -154,12 +154,12 @@ void main() {
         AppCommands.previewPane.call(shell.scope());
         shell.container.read(windowTabsProvider.notifier).openNew(remote: kBox);
         await t.pumpAndSettle();
-        for (final width in [1600.0, 1280.0, 960.0, 800.0, 700.0]) {
+        for (final width in [1600.0, 1280.0, 960.0, 800.0, 700.0, 600.0]) {
           await shell.resize(Size(width, 600));
           expect(find.byType(MacWideShell), findsOneWidget);
           expect(t.takeException(), isNull, reason: '$width at $text');
         }
-        await shell.resize(const Size(600, 800));
+        await shell.resize(const Size(590, 800));
         expect(find.byType(MacWideShell), findsNothing);
         expect(t.takeException(), isNull);
         await t.pumpWidget(const SizedBox());

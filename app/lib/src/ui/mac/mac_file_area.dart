@@ -88,7 +88,8 @@ bool macRenamesInPlace(CommandScope s) {
 final _onScreen = <_MacFileAreaState>{};
 
 bool _editsNames(int pane, BrowserState s) =>
-    MacView.of(s) != null && _onScreen.any((a) => a._pane == pane);
+    (MacView.of(s) != null || s.viewMode == ViewMode.columns) &&
+    _onScreen.any((a) => a._pane == pane);
 
 /// New Folder, for `macSpec`: it is made at once under a name that is free, and
 /// that name is then edited where it stands. Where it cannot be, the name is
@@ -130,7 +131,8 @@ Future<void> macNewFolder(CommandScope s) async {
     }
     return;
   }
-  ctrl.selectOnly(name);
+  // By path: the first column is not the folder it was made in.
+  now.viewMode.byPath ? ctrl.selectTreeOnly(path) : ctrl.selectOnly(name);
   askExplorerFiles(s.ref, s.pane, ExplorerFileAsk.rename);
 }
 
@@ -422,7 +424,7 @@ class _MacFileAreaState extends ConsumerState<MacFileArea> {
     final s = ref.watch(paneProvider(_pane));
     if (s.remote == null || s.activeIsConsole) return const SizedBox.expand();
     final view = MacView.of(s);
-    // A search in the columns has its results here, and they come back after.
+    // What a search in the columns finds is a list here. They come back after.
     if (view == null && s.viewMode == ViewMode.columns) {
       return MacColumns(pane: _pane);
     }

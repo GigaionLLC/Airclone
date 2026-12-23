@@ -9,7 +9,7 @@ import 'package:airclone/src/ui/commands/app_commands.dart';
 import 'package:airclone/src/ui/mac/mac_info.dart';
 import 'package:airclone/src/ui/mac/mac_quick_look.dart';
 import 'package:airclone/src/ui/mac/mac_style.dart';
-import 'package:airclone/src/ui/mac/mac_transfers.dart';
+import 'package:airclone/src/ui/mac/mac_toolbar.dart';
 import 'package:airclone/src/ui/mac/mac_transfers_popover.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
@@ -55,7 +55,11 @@ void main() {
         overrides: [jobsControllerProvider.overrideWith(_Jobs.new)],
       );
       shell.set(previewPaneVisibleProvider, true);
-      for (final size in const [Size(1280, 800), Size(700, 480)]) {
+      for (final size in const [
+        Size(1280, 800),
+        Size(700, 480),
+        Size(600, 480),
+      ]) {
         await shell.resize(size);
         final reason = '$size at $text';
         for (final names in [
@@ -86,7 +90,15 @@ void main() {
           shell.container.read(macQuickLookProvider.notifier).close();
           await t.pumpAndSettle();
         }
-        await t.tap(find.byType(MacTransfersButton));
+        // The button, or its line in the (...) menu.
+        final button = find.byTooltip(RegExp('^Transfers'));
+        if (button.evaluate().isEmpty) {
+          await t.tap(find.byType(MacMoreButton));
+          await t.pumpAndSettle();
+          await t.tap(find.textContaining('Transfers: '));
+        } else {
+          await t.tap(button);
+        }
         await t.pumpAndSettle();
         expect(t.takeException(), isNull, reason: reason);
         final list = t.getRect(find.byType(MacTransfersPopover));
@@ -104,7 +116,7 @@ void main() {
     shell.pane(0).selectOnly('a.txt');
     AppCommands.preview.call(shell.scope());
     await t.pumpAndSettle();
-    await shell.resize(const Size(600, 800));
+    await shell.resize(const Size(590, 800));
     expect(find.byType(MacQuickLookPanel), findsNothing);
     showMacInfo(shell.scope());
     await t.pumpAndSettle();

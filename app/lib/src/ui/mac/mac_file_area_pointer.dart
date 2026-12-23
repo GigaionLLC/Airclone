@@ -85,7 +85,7 @@ extension _Pointing on _MacFileAreaState {
       if (_wheel.abs() < 20) return;
       final step = _wheel > 0 ? -8 : 8;
       _wheel = 0;
-      _ctrl.setGridSize(_state.gridSize + step);
+      _ctrl.setGridSize(_state.gridSize + step, most: MacIconSizeSlider.most);
     });
   }
 

@@ -68,22 +68,27 @@ extension _Changing on _MacColumnsState {
     WidgetsBinding.instance.scheduleFrame();
   }
 
-  Widget _editor(MacStyle style, String folder, RcloneFile file) =>
-      KitRenameField(
-        file: file,
-        fontSize: 13 * MacStyle.fontFactor,
-        lineHeight: 16,
-        radius: 3,
-        frame: style.accent,
-        problemWith: (name) => _problemWith(folder, file, name),
-        onRefused: (problem) {
-          final w = _window;
-          ScaffoldMessenger.maybeOf(
-            w.context,
-          )?.showSnackBar(SnackBar(content: Text(problem)));
-        },
-        onDone: (name) => unawaited(_rename(folder, file, name)),
-      );
+  Widget _editor(MacStyle style, String folder, RcloneFile file) {
+    // What is not shown is not edited either, and stays as it is.
+    final end = hiddenEnd(file, ref.read(layoutOptionsProvider));
+    return KitRenameField(
+      file: file,
+      text: end.isEmpty ? null : _shownAs(file),
+      fontSize: 13 * MacStyle.fontFactor,
+      lineHeight: 16,
+      radius: 3,
+      frame: style.accent,
+      problemWith: (name) => _problemWith(folder, file, '$name$end'),
+      onRefused: (problem) {
+        final w = _window;
+        ScaffoldMessenger.maybeOf(
+          w.context,
+        )?.showSnackBar(SnackBar(content: Text(problem)));
+      },
+      onDone: (name) =>
+          unawaited(_rename(folder, file, name == null ? null : '$name$end')),
+    );
+  }
 
   String? _problemWith(String folder, RcloneFile file, String name) {
     if (name == file.name) return null;

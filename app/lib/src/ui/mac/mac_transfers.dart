@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -13,13 +14,16 @@ import 'mac_panels.dart';
 import 'mac_style.dart';
 import 'mac_transfers_popover.dart';
 
-/// The button in the toolbar, beside which the (...) menu opens for the keyboard.
-final macTransfersKey = GlobalKey(debugLabel: 'transfers button');
+/// Whether the list under the transfers button is open.
+final macTransfersOpenProvider = StateProvider<bool>((_) => false);
 
 /// The transfers in the toolbar: a ring that fills, and below it the list. It
 /// never opens by itself, and what failed is marked until it was looked at.
 class MacTransfersButton extends ConsumerStatefulWidget {
-  const MacTransfersButton({super.key});
+  const MacTransfersButton({super.key, this.shown = true});
+
+  /// Without room for the button only its list is left, below where it would be.
+  final bool shown;
 
   @override
   ConsumerState<MacTransfersButton> createState() => _MacTransfersButtonState();
@@ -29,19 +33,33 @@ class _MacTransfersButtonState extends ConsumerState<MacTransfersButton> {
   final _portal = OverlayPortalController();
 
   @override
+  void initState() {
+    super.initState();
+    // Left open when the toolbar was last there.
+    final open = _open;
+    scheduleMicrotask(() => open.state = false);
+  }
+
+  @override
   void dispose() {
     KitFloats.instance.remove(_close);
     super.dispose();
   }
 
-  void _toggle() {
-    if (_portal.isShowing) return _close();
-    setState(_portal.show);
-    KitFloats.instance.add(_close);
-  }
+  late final StateController<bool> _open = ref.read(
+    macTransfersOpenProvider.notifier,
+  );
 
-  void _close() {
-    if (!_portal.isShowing) return;
+  void _toggle() => _open.state = !_open.state;
+  void _close() => _open.state = false;
+
+  void _changed(bool open) {
+    if (open == _portal.isShowing) return;
+    if (open) {
+      setState(_portal.show);
+      KitFloats.instance.add(_close);
+      return;
+    }
     setState(_portal.hide);
     KitFloats.instance.remove(_close);
     // On closing: what ends while the list is open was seen as well.
@@ -50,6 +68,7 @@ class _MacTransfersButtonState extends ConsumerState<MacTransfersButton> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(macTransfersOpenProvider, (_, open) => _changed(open));
     final s = MacStyle.of(context);
     final sum = ref.watch(transferSummaryProvider);
     final color = switch (sum.mood) {
@@ -66,23 +85,25 @@ class _MacTransfersButtonState extends ConsumerState<MacTransfersButton> {
         controller: _portal,
         overlayChildBuilder: _popover,
         child: Stack(
-          key: macTransfersKey,
           alignment: Alignment.center,
           children: [
-            MacCapsule(
-              children: [
-                MacToolbarButton(
-                  glyph: sum.mood == TransferMood.failed
-                      ? Glyph.warning
-                      : Glyph.transfers,
-                  label: 'Transfers',
-                  tooltip: sum.text.isEmpty ? null : 'Transfers: ${sum.text}',
-                  on: _portal.isShowing,
-                  onPressed: _toggle,
-                ),
-              ],
-            ),
-            if (!quiet)
+            if (!widget.shown)
+              SizedBox(height: s.size.capsule)
+            else
+              MacCapsule(
+                children: [
+                  MacToolbarButton(
+                    glyph: sum.mood == TransferMood.failed
+                        ? Glyph.warning
+                        : Glyph.transfers,
+                    label: 'Transfers',
+                    tooltip: sum.text.isEmpty ? null : 'Transfers: ${sum.text}',
+                    on: _portal.isShowing,
+                    onPressed: _toggle,
+                  ),
+                ],
+              ),
+            if (!quiet && widget.shown)
               IgnorePointer(
                 child: SizedBox.square(
                   dimension: MacSizes.transferRing,

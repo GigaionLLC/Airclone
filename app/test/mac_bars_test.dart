@@ -279,7 +279,7 @@ void main() {
     await shell.press(LogicalKeyboardKey.escape);
     expect(find.byType(MacPathBar), findsNothing);
     // A window without this layout has no bar at all.
-    await shell.resize(const Size(600, 800));
+    await shell.resize(const Size(590, 800));
     AppCommands.goToFolder.call(shell.scope());
     await t.pumpAndSettle();
     expect(find.byType(AlertDialog), findsOneWidget);

@@ -14,12 +14,11 @@ import '../theme/tokens.dart';
 import 'mac_button.dart';
 import 'mac_icons.dart';
 import 'mac_info.dart';
-import 'mac_menus.dart';
 import 'mac_quick_look.dart';
 import 'mac_region.dart';
 import 'mac_shell.dart';
 import 'mac_style.dart';
-import 'mac_transfers.dart' show macTransfersKey;
+import 'mac_toolbar.dart' show macMoreKey;
 
 /// Whether the window of [s] has a [MacPanels]. A narrow one is arranged as
 /// Airclone, which has its own preview and details.
@@ -65,16 +64,9 @@ class _MacPanelsState extends ConsumerState<MacPanels> {
       if (e.synthesized || !ref.read(macWindowFocusProvider).hasFocus) {
         return KeyEventResult.ignored;
       }
-      final button = macTransfersKey.currentContext?.findRenderObject();
-      if (button is! RenderBox || !button.hasSize) {
-        return KeyEventResult.ignored;
-      }
-      showMacMenu(
-        context,
-        MacMenu.more,
-        CommandScope(context, ref),
-        below: button.localToGlobal(Offset.zero) & button.size,
-      );
+      final button = macMoreKey.currentState;
+      if (button == null) return KeyEventResult.ignored;
+      button.open();
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;

@@ -6,10 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
-import '../../state/shell_layout.dart';
 import '../commands/app_commands.dart';
 import '../layout_kit/menu.dart';
 import '../layout_kit/text_size.dart';
+import '../layout_kit/transfers.dart';
 import '../title_bar_row.dart';
 import 'mac_button.dart';
 import 'mac_icons.dart';
@@ -41,12 +41,14 @@ const macHome = 'Computer';
 enum MacToolbarPart { transfers, share, views }
 
 /// What fits in [room], the search included: [round] is the width of its button,
-/// which is all of it that shows when it has no room either.
+/// which is all of it that shows when it has no room either. [before] is what
+/// stands before Back.
 ({Set<MacToolbarPart> parts, double search}) macToolbarFit(
   double room, {
   required double title,
   required double round,
   required bool searching,
+  double before = 0,
 }) {
   const gap = MacSizes.toolbarGap;
   final widths = {
@@ -56,6 +58,7 @@ enum MacToolbarPart { transfers, share, views }
   };
   const more = MacSizes.selectedViewWidth + 2;
   final fixed =
+      before +
       gap +
       MacSizes.backForwardWidth +
       MacSizes.titleGap +
@@ -71,7 +74,10 @@ enum MacToolbarPart { transfers, share, views }
     if (left() >= least) break;
     parts.remove(p);
   }
-  final free = left();
+  // Beyond a comfortable width it shares with the empty part, which moves the
+  // window.
+  final spare = left();
+  final free = spare <= 200 ? spare : 200 + (spare - 200) / 2;
   return (
     parts: parts,
     search: searching || free >= 130
@@ -82,7 +88,10 @@ enum MacToolbarPart { transfers, share, views }
 
 /// The row on top, which on Windows is the title bar.
 class MacToolbar extends ConsumerWidget {
-  const MacToolbar({super.key});
+  const MacToolbar({super.key, this.besidesSidebar = true});
+
+  /// The side bar stands beside it. Without that it has a button for it.
+  final bool besidesSidebar;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -91,9 +100,7 @@ class MacToolbar extends ConsumerWidget {
     final title = ref.watch(paneProvider(pane).select(macTitle));
     final searches = ref.watch(paneProvider(pane).select(macSearching));
     final focus = ref.watch(paneFilterFocusProvider(pane));
-    final besides =
-        ref.watch(macSideMovesWindowProvider) &&
-        ref.watch(sidebarVisibleProvider);
+    final besides = besidesSidebar && ref.watch(macSideMovesWindowProvider);
     const gap = SizedBox(width: MacSizes.toolbarGap);
     final round = s.size.capsule;
     // Some of it always stays empty, to move the window by.
@@ -119,6 +126,9 @@ class MacToolbar extends ConsumerWidget {
                 title: titleWidth,
                 round: round,
                 searching: focus.hasFocus || searches,
+                before: besidesSidebar
+                    ? 0
+                    : MacSizes.toolbarGap + MacSizes.selectedViewWidth,
               );
               final name = Align(
                 alignment: AlignmentDirectional.centerStart,
@@ -134,6 +144,14 @@ class MacToolbar extends ConsumerWidget {
               );
               return Row(
                 children: [
+                  if (!besidesSidebar) ...[
+                    gap,
+                    MacCommandButton(
+                      AppCommands.navPane,
+                      name: (s) => macCommandLabel(AppCommands.navPane, s),
+                      marks: false,
+                    ),
+                  ],
                   gap,
                   MacCapsule(
                     width: MacSizes.backForwardWidth,
@@ -183,24 +201,21 @@ class MacToolbar extends ConsumerWidget {
                     children: [
                       if (fit.parts.contains(MacToolbarPart.share))
                         MacCommandButton(AppCommands.share),
-                      _More(
-                        gone: [
-                          for (final p in MacToolbarPart.values.reversed)
-                            if (!fit.parts.contains(p))
-                              switch (p) {
-                                MacToolbarPart.views => AppCommands.view,
-                                MacToolbarPart.share => AppCommands.share,
-                                MacToolbarPart.transfers =>
-                                  AppCommands.transfersPanel,
-                              },
-                        ],
+                      MacMoreButton(
+                        key: macMoreKey,
+                        gone: {
+                          for (final p in MacToolbarPart.values)
+                            if (!fit.parts.contains(p)) p,
+                        },
                       ),
                     ],
                   ),
-                  if (fit.parts.contains(MacToolbarPart.transfers)) ...[
-                    gap,
-                    const MacTransfersButton(),
-                  ],
+                  if (fit.parts.contains(MacToolbarPart.transfers)) gap,
+                  // Also without room: its list then opens from the (...) menu.
+                  MacTransfersButton(
+                    key: const ValueKey('transfers'),
+                    shown: fit.parts.contains(MacToolbarPart.transfers),
+                  ),
                   gap,
                   SizedBox(
                     width: fit.search,
@@ -307,38 +322,67 @@ class _StopState extends ConsumerState<_Stop> {
   }
 }
 
+/// For the key that opens the menu of the (...) button.
+final macMoreKey = GlobalKey<MacMoreButtonState>(debugLabel: 'more button');
+
 /// Everything else, below what had to leave the toolbar.
-class _More extends ConsumerWidget {
-  const _More({required this.gone});
-  final List<AppCommand> gone;
+class MacMoreButton extends ConsumerStatefulWidget {
+  const MacMoreButton({super.key, required this.gone});
+  final Set<MacToolbarPart> gone;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    void open(BuildContext context, Rect button) {
-      final groups = macMenuGroups(MacMenu.more);
-      final there = {for (final g in groups) ...g};
-      final extra = [
-        for (final c in gone)
-          if (!there.contains(c)) c,
-      ];
-      showMacMenuRows(
-        context,
-        macMenuRows(CommandScope(context, ref), [
-          if (extra.isNotEmpty) extra,
-          ...groups,
-        ]),
-        below: button,
-      );
-    }
+  ConsumerState<MacMoreButton> createState() => MacMoreButtonState();
+}
 
+class MacMoreButtonState extends ConsumerState<MacMoreButton> {
+  static final _views = [
+    AppCommands.viewIcons,
+    AppCommands.viewFolders,
+    AppCommands.viewColumns,
+    AppCommands.viewOneLarge,
+  ];
+
+  /// The list under the button that is not there.
+  static final _transfers = AppCommand(
+    id: 'mac.transfers',
+    label: (s) {
+      final now = s.ref.read(transferSummaryProvider).text;
+      return now.isEmpty ? 'Transfers' : 'Transfers: $now';
+    },
+    run: (s) => s.ref.read(macTransfersOpenProvider.notifier).state = true,
+  );
+
+  void open() {
+    final box = context.findRenderObject()! as RenderBox;
+    final gone = widget.gone;
+    showMacMenuRows(
+      context,
+      macMenuRows(CommandScope(context, ref), [
+        if (gone.contains(MacToolbarPart.views)) _views,
+        if (gone.isNotEmpty)
+          [
+            if (gone.contains(MacToolbarPart.share)) AppCommands.share,
+            if (gone.contains(MacToolbarPart.transfers)) _transfers,
+          ],
+        ...macMenuGroups(MacMenu.more),
+      ]),
+      below: box.localToGlobal(Offset.zero) & box.size,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final failed =
+        widget.gone.contains(MacToolbarPart.transfers) &&
+        ref.watch(
+          transferSummaryProvider.select((t) => t.mood == TransferMood.failed),
+        );
     return MacToolbarButton(
-      glyph: Glyph.more,
+      glyph: failed ? Glyph.warning : Glyph.more,
       label: 'More',
-      onPressed: () {
-        final box = context.findRenderObject()! as RenderBox;
-        open(context, box.localToGlobal(Offset.zero) & box.size);
-      },
-      onMenu: open,
+      tooltip: failed ? 'More. Some transfers failed' : null,
+      onPressed: open,
+      onMenu: (_, _) => open(),
     );
   }
 }

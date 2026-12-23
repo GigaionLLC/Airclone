@@ -7,6 +7,8 @@ import '../layout_kit/facts.dart' show countOf, groupDigits;
 import '../layout_kit/home_pick.dart';
 import '../layout_kit/places.dart';
 import '../layout_kit/storage.dart';
+import 'mac_entries.dart';
+import 'mac_icon_view.dart';
 import 'mac_message.dart';
 import 'mac_start_page.dart' show macFree;
 import 'mac_style.dart';
@@ -87,6 +89,9 @@ class MacStatusBar extends ConsumerWidget {
         (p) => (p.remote, p.activeIsConsole, macStatus(p), macStatusHint(p)),
       ),
     );
+    final icons = ref.watch(
+      paneProvider(pane).select((p) => MacView.of(p) == MacView.icons),
+    );
     final String said;
     if (console) {
       said = '';
@@ -114,11 +119,38 @@ class MacStatusBar extends ConsumerWidget {
         color: s.bar,
         border: Border(top: BorderSide(color: s.barLine)),
       ),
-      child: Text(
-        said,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: s.smallText,
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final slides =
+              icons &&
+              remote != null &&
+              !console &&
+              box.maxWidth >= 3 * MacSizes.iconSlider;
+          return Stack(
+            alignment: Alignment.center,
+            children: [
+              Padding(
+                // The words stay in the middle of the bar.
+                padding: EdgeInsets.symmetric(
+                  horizontal: slides ? MacSizes.iconSlider + 8 : 0,
+                ),
+                child: Text(
+                  said,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: s.smallText,
+                ),
+              ),
+              if (slides)
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  // The keyboard has Icon Size in the View menu, and stays in
+                  // the files.
+                  child: ExcludeFocus(child: MacIconSizeSlider(pane: pane)),
+                ),
+            ],
+          );
+        },
       ),
     );
   }

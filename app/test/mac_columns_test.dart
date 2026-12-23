@@ -12,6 +12,7 @@ import 'package:airclone/src/state/window_tabs.dart';
 import 'package:airclone/src/ui/commands/app_commands.dart';
 import 'package:airclone/src/ui/mac/mac_column.dart';
 import 'package:airclone/src/ui/mac/mac_column_grip.dart';
+import 'package:airclone/src/ui/layout_kit/rename_field.dart';
 import 'package:airclone/src/ui/mac/mac_columns.dart';
 import 'package:airclone/src/ui/mac/mac_preview.dart';
 import 'package:airclone/src/ui/mac/mac_style.dart';
@@ -224,16 +225,22 @@ void main() {
 
     columns('New folder is made in the open folder, and selected', (t) async {
       final shell = await ready(t);
+      (shell.client as ColumnClient).onWrite = (method) {
+        if (method != 'operations/mkdir') return;
+        shell.engine.folders['Photos/2026'] = [
+          '2026/',
+          'a.txt',
+          'untitled folder/',
+        ];
+        shell.engine.folders['Photos/2026/untitled folder'] = [];
+      };
       await shell.press(LogicalKeyboardKey.keyN, ctrl: true, shift: true);
-      await t.enterText(find.byType(TextField).last, 'New');
-      shell.engine.folders['Photos/2026'] = ['2026/', 'a.txt', 'New/'];
-      await t.testTextInput.receiveAction(TextInputAction.done);
-      await t.pumpAndSettle();
       expect(
         shell.client.sent('operations/mkdir').single['remote'],
-        'Photos/2026/New',
+        'Photos/2026/untitled folder',
       );
-      expect(shell.picked, {'Photos/2026/New'});
+      expect(shell.picked, {'Photos/2026/untitled folder'});
+      expect(find.byType(KitRenameField), findsOneWidget);
       await t.pump(_s * 5);
     });
 
@@ -435,8 +442,8 @@ void main() {
   });
 
   group('where the columns stand:', () {
-    // Three columns of 200 and a fourth do not fit beside the side bar.
-    const narrow = Size(900, 600);
+    // Three columns of 200 and a fourth do not fit. The side bar is a drawer.
+    const narrow = Size(700, 600);
 
     columns('twenty siblings, files between them: nothing moves', (t) async {
       final shell = await pumpColumns(t, folders: _long, size: narrow);
@@ -541,7 +548,7 @@ void main() {
       shell.set(previewPaneVisibleProvider, false);
       await t.pumpAndSettle();
       expect(shell.strip.pixels, at);
-      await shell.resize(const Size(1000, 600));
+      await shell.resize(const Size(780, 600));
       expect(shell.strip.pixels, at);
     });
 
@@ -554,7 +561,7 @@ void main() {
       expect(shell.strip.pixels, 0);
       await shell.resize(narrow);
       final column = t.getRect(shell.column('d10'));
-      expect(column.right, lessThanOrEqualTo(900));
+      expect(column.right, lessThanOrEqualTo(narrow.width));
     });
 
     columns('from right to left, with the keys swapped', (t) async {

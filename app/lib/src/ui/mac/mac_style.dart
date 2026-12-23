@@ -85,6 +85,9 @@ class MacSizes {
   static const double sidebarMinWidth = 160;
   static const double sidebarMaxWidth = 460;
   static const double sidebarInset = 10;
+
+  /// What it always leaves in sight of the files while it is over them.
+  static const double beside = 56;
   static const double sidebarRadius = 8;
   static const double sidebarIcon = 18;
 
@@ -165,6 +168,9 @@ class MacSizes {
 
   // The rest.
   double get bar => _by(28, 36, 48);
+
+  /// The slider for the size of the icons, at the end of the status bar.
+  static const double iconSlider = 110;
   double get tabTrack => _by(28, 44, 48);
   double get tabPill => _by(22, 36, 40);
   double get menuRow => _by(24, 44, 56);

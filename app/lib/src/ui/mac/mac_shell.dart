@@ -11,11 +11,13 @@ import '../../state/pane_layout.dart';
 import '../../state/shell_layout.dart';
 import '../../state/title_bar.dart';
 import '../commands/app_commands.dart';
+import '../commands/side_panes.dart';
 import '../inspector_panel.dart';
 import '../layout_kit/back.dart';
 import '../layouts/plain_shell.dart';
 import '../touch.dart' show isTouchPrimary;
 import 'mac_content.dart';
+import 'mac_drawer.dart';
 import 'mac_enter_hint.dart';
 import 'mac_keys.dart';
 import 'mac_panels.dart';
@@ -36,7 +38,13 @@ class MacShell extends ConsumerStatefulWidget {
   const MacShell({super.key});
 
   /// A narrower window has no form yet and is arranged as Airclone.
-  static const double narrowest = 700;
+  static const double narrowest = 600;
+
+  /// From here on the side bar stands beside the files, and below it comes over
+  /// them. A window that got narrower has to grow [_margin] past it again, so
+  /// that an edge dragged around it does not flicker.
+  static const double docksFrom = 960;
+  static const double _margin = 24;
 
   @override
   ConsumerState<MacShell> createState() => _MacShellState();
@@ -46,6 +54,22 @@ class _MacShellState extends ConsumerState<MacShell> {
   late final FocusScopeNode _window = ref.read(macWindowFocusProvider);
   late final AppLifecycleListener _life;
   bool _active = true;
+  bool? _docks;
+
+  /// Whether a window [width] wide has the side bar beside the files.
+  bool _fit(double width) {
+    final docks =
+        width >= MacShell.docksFrom + (_docks ?? true ? 0 : MacShell._margin);
+    if (docks == _docks) return docks;
+    // Providers cannot change during a build.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _docks != docks) return;
+      ref
+          .read(sidePanesProvider.notifier)
+          .arrange(floating: {if (!docks) SidePane.navigation});
+    });
+    return _docks = docks;
+  }
 
   @override
   void initState() {
@@ -130,9 +154,10 @@ class _MacShellState extends ConsumerState<MacShell> {
   @override
   Widget build(BuildContext context) {
     watchMacKeys(ref);
-    if (MediaQuery.sizeOf(context).width < MacShell.narrowest) {
-      return const PlainShell();
-    }
+    final width = MediaQuery.sizeOf(context).width;
+    // Airclone's arrangement has a side bar of its own.
+    final docks = _fit(width < MacShell.narrowest ? double.infinity : width);
+    if (width < MacShell.narrowest) return const PlainShell();
     final pane = ref.watch(activePaneProvider);
     final ctrl = ref.read(paneProvider(pane).notifier);
     ref.listen(
@@ -153,7 +178,7 @@ class _MacShellState extends ConsumerState<MacShell> {
           onKeyEvent: (_, e) => _key(e),
           child: Listener(
             onPointerDown: _pointerDown,
-            child: const MacPanels(child: MacWideShell()),
+            child: MacPanels(child: MacWideShell(docks: docks)),
           ),
         ),
       ),
@@ -164,7 +189,11 @@ class _MacShellState extends ConsumerState<MacShell> {
 /// The full window: the side bar over its whole height, and beside it the
 /// toolbar, the tabs, the files and the two bars.
 class MacWideShell extends ConsumerWidget {
-  const MacWideShell({super.key});
+  const MacWideShell({super.key, this.docks = true});
+
+  /// The side bar stands beside the files, unless it is hidden. Otherwise it is
+  /// a drawer.
+  final bool docks;
 
   /// What the side bar leaves for everything else.
   static const double _rest = 480;
@@ -178,28 +207,36 @@ class MacWideShell extends ConsumerWidget {
         ref.watch(singlePaneProvider) &&
         (ref.watch(pathBarVisibleProvider) ||
             ref.watch(macPathEditingProvider) != null);
+    final sidebar = docks && ref.watch(sidebarVisibleProvider);
+    final shell = Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (sidebar) ...[
+          MacRegion(child: MacSidebar(most: window - _rest)),
+          VerticalDivider(width: 1, color: s.line),
+        ],
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              MacToolbar(besidesSidebar: sidebar),
+              const MacTabs(),
+              const MacEnterHint(),
+              const Expanded(child: _Middle()),
+              if (path) const MacRegion(child: MacPathBar()),
+              if (ref.watch(statusBarVisibleProvider)) const MacStatusBar(),
+            ],
+          ),
+        ),
+      ],
+    );
     return Material(
       color: s.content,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: Stack(
+        fit: StackFit.expand,
         children: [
-          if (ref.watch(sidebarVisibleProvider)) ...[
-            MacRegion(child: MacSidebar(most: window - _rest)),
-            VerticalDivider(width: 1, color: s.line),
-          ],
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const MacToolbar(),
-                const MacTabs(),
-                const MacEnterHint(),
-                const Expanded(child: _Middle()),
-                if (path) const MacRegion(child: MacPathBar()),
-                if (ref.watch(statusBarVisibleProvider)) const MacStatusBar(),
-              ],
-            ),
-          ),
+          KeyedSubtree(key: const ValueKey('window'), child: shell),
+          if (!docks) const MacDrawer(),
         ],
       ),
     );

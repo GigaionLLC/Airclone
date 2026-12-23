@@ -48,8 +48,21 @@ class MacCapsule extends StatelessWidget {
 /// A button of the toolbar for [command]: grey when it cannot run now, and its
 /// tooltip then says why.
 class MacCommandButton extends ConsumerWidget {
-  const MacCommandButton(this.command, {super.key, this.glyph, this.onMenu});
+  const MacCommandButton(
+    this.command, {
+    super.key,
+    this.glyph,
+    this.name,
+    this.marks = true,
+    this.onMenu,
+  });
   final AppCommand command;
+
+  /// Instead of the label of [command].
+  final String Function(CommandScope s)? name;
+
+  /// It shows whether [command] is on.
+  final bool marks;
 
   /// Instead of the one of [command].
   final Glyph? glyph;
@@ -62,13 +75,13 @@ class MacCommandButton extends ConsumerWidget {
     watchCommands(ref);
     final scope = CommandScope(context, ref);
     final why = command.blocked(scope);
-    final name = command.label(scope);
+    final name = (this.name ?? command.label)(scope);
     final keys = scope.shortcutOf(command);
     return MacToolbarButton(
       glyph: glyph ?? macCommandGlyph(command, scope) ?? Glyph.more,
       label: name,
       tooltip: why ?? (keys == null ? name : '$name ($keys)'),
-      on: command.isOn?.call(scope),
+      on: marks ? command.isOn?.call(scope) : null,
       onPressed: why == null
           ? () => command.call(CommandScope(context, ref))
           : null,

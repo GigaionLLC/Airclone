@@ -232,12 +232,13 @@ extension _Changing on _MacFileAreaState {
   }
 
   /// Where files from another app go.
+  /// What the label said, even if another tab is in front by the time the files
+  /// have been read.
   (Remote, String) get _uploadTo {
     _forgetHeld();
-    final s = _state;
     return switch (_lastDrop) {
-      final t? when t.remote == s.remote => (t.remote, t.path),
-      _ => (s.remote!, s.path),
+      final t? => (t.remote, t.path),
+      null => (_state.remote!, _state.path),
     };
   }
 }
