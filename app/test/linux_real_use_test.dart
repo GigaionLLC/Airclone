@@ -7,7 +7,9 @@ import 'package:airclone/src/ui/layout_kit/drag.dart';
 import 'package:airclone/src/ui/linux/linux_drag.dart';
 import 'package:airclone/src/ui/linux/linux_file_area.dart';
 import 'package:airclone/src/ui/linux/linux_places_page.dart';
+import 'package:airclone/src/ui/linux/linux_sidebar.dart';
 import 'package:airclone/src/ui/linux/linux_sidebar_drop.dart';
+import 'package:airclone/src/ui/linux/linux_sidebar_row.dart';
 import 'package:airclone/src/ui/native_drag.dart';
 import 'package:airclone/src/ui/pane_drag.dart';
 import 'package:airclone_rc/airclone_rc.dart' show RcloneFile;
@@ -232,6 +234,40 @@ void main() {
     shell.pane(0).switchTab(1);
     await t.pumpAndSettle();
     expect(shell.names, isNot(contains('Beach/sand.txt')));
+  }, variant: shellPlatform);
+
+  testWidgets('a place that is opened under the pointer stays readable', (
+    t,
+  ) async {
+    await pumpLinux(t, client: linuxFiles(), open: null);
+    final row = find
+        .ancestor(
+          of: find.descendant(
+            of: find.byType(LinuxSidebar),
+            matching: find.text(kDrive.name),
+          ),
+          matching: find.byType(LinuxSidebarRow),
+        )
+        .first;
+    final box = t.getRect(row);
+    final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(box.center);
+    await t.pumpAndSettle();
+    await mouse.down(box.center);
+    await mouse.up();
+    await t.pumpAndSettle();
+    expect(t.widget<LinuxSidebarRow>(row).open, isTrue);
+    final color = await t.runAsync(() async {
+      final image = await captureImage(t.element(find.byType(MaterialApp)));
+      final bytes = (await image.toByteData())!;
+      final x = box.right.toInt() - 30, y = box.center.dy.toInt();
+      final at = (y * image.width + x) * 4;
+      image.dispose();
+      return bytes.getUint8(at);
+    });
+    expect(color, greaterThan(0xC0));
+    await mouse.removePointer();
   }, variant: shellPlatform);
 
   testWidgets(
