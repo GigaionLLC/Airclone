@@ -18,6 +18,7 @@ import 'linux_jobs_row.dart';
 import 'linux_menu.dart';
 import 'linux_path_field.dart';
 import 'linux_search_field.dart';
+import 'linux_sidebar.dart' show LinuxMainMenuButton;
 import 'linux_style.dart';
 import 'linux_view_button.dart';
 
@@ -83,7 +84,13 @@ class LinuxHeader extends ConsumerWidget {
   /// path left.
   static bool fitsOneRow(BuildContext context, double width) {
     final touch = LinuxStyle.of(context).size.input == LinuxInput.touch;
-    return width >= (touch ? 560 : 480) * (textScaleOf(context) + 3) / 4;
+    return width >= (touch ? 610 : 520) * (textScaleOf(context) + 3) / 4;
+  }
+
+  /// What a button with a word can have, which is nothing where the path needs it.
+  static double _wordRoom(BuildContext context) {
+    final scale = textScaleOf(context);
+    return MediaQuery.sizeOf(context).width >= 860 * scale ? 200 * scale : 0;
   }
 
   @override
@@ -161,9 +168,13 @@ class LinuxHeader extends ConsumerWidget {
                           ),
                           gap,
                           // The place of the jobs while the side bar is not there.
-                          if (!sidebar && steps) const LinuxJobsButton(),
+                          if (!sidebar && steps)
+                            LinuxJobsButton(
+                              room: narrow ? 0 : _wordRoom(context),
+                            ),
                           if (oneRow) const LinuxTabsButton(),
                           if (steps) ...const [LinuxViewButton(), gap],
+                          if (!sidebar) ...const [LinuxMainMenuButton(), gap],
                         ],
                       ),
                     ),

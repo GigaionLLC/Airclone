@@ -7,6 +7,7 @@ import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/window_tabs.dart';
 import 'package:airclone/src/ui/commands/app_commands.dart';
 import 'package:airclone/src/ui/layout_kit/menu_panel.dart';
+import 'package:airclone/src/ui/layout_kit/drag.dart';
 import 'package:airclone/src/ui/layout_kit/place_drop.dart';
 import 'package:airclone/src/ui/linux/linux_header.dart';
 import 'package:airclone/src/ui/linux/linux_tabs.dart';
@@ -81,6 +82,13 @@ PaneDragData _file(String folder, String name) => PaneDragData(kDrive, folder, [
 void _over(WidgetTester t, String tab, PaneDragData files) => t
     .state<KitPlaceDropAreaState>(_area(tab))
     .over(files, t.getCenter(_area(tab)));
+
+/// The pointer goes on, or has let go.
+void _left(WidgetTester t, String tab) => t
+    .widget<KitDragWatch>(
+      find.descendant(of: _area(tab), matching: find.byType(KitDragWatch)),
+    )
+    .onLeft();
 
 void _letGo(WidgetTester t, String tab, PaneDragData files) => t
     .widget<NativePaneDropRegion>(
@@ -200,6 +208,7 @@ void main() {
       _over(t, tab, files);
       await t.pump();
       expect(find.textContaining('Move to'), findsNothing, reason: tab);
+      _left(t, tab);
     }
     _letGo(t, 'work', files);
     await t.pumpAndSettle();

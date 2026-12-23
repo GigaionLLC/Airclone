@@ -16,6 +16,7 @@ import '../pane_split.dart';
 import '../shell/with_jobs_dock.dart';
 import 'linux_file_area.dart';
 import 'linux_header.dart' show linuxTitle;
+import 'linux_item.dart' show LinuxName;
 import 'linux_jobs_page.dart';
 import 'linux_places_page.dart';
 import 'linux_region.dart';
@@ -148,10 +149,8 @@ class _Sides extends ConsumerWidget {
                         ),
                       ),
                     ),
-                    child: Text(
+                    child: LinuxName(
                       ref.watch(paneProvider(side).select(linuxTitle)),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: side == active ? s.title : s.second,
                     ),
                   ),
@@ -232,10 +231,8 @@ class _Pane extends ConsumerWidget {
                   horizontal: LinuxSizes.pathText,
                 ),
                 alignment: AlignmentDirectional.centerStart,
-                child: Text(
+                child: LinuxName(
                   title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: ref.watch(activePaneProvider) == pane
                       ? s.text(size: LinuxStyle.smallSize, bold: true)
                       : s.caption,

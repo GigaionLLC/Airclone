@@ -20,6 +20,7 @@ import '../layout_kit/home_pick.dart';
 import '../layout_kit/places.dart';
 import '../layout_kit/service_name.dart';
 import '../layout_kit/storage.dart';
+import '../overflow_name.dart';
 import '../touch.dart' show textEditingHasFocus;
 import 'linux_button.dart';
 import 'linux_icons.dart';
@@ -70,6 +71,7 @@ class LinuxPlacesPage extends ConsumerStatefulWidget {
 class _LinuxPlacesPageState extends ConsumerState<LinuxPlacesPage> {
   final _focus = FocusNode(debugLabel: 'All locations');
   final _scroll = ScrollController();
+  late final _names = OverflowNameSizer(onFonts: () => setState(() {}));
   List<_Row> _rows = const [];
   bool _keys = false;
 
@@ -99,6 +101,7 @@ class _LinuxPlacesPageState extends ConsumerState<LinuxPlacesPage> {
   @override
   void dispose() {
     _typing?.cancel();
+    _names.dispose();
     _focus.dispose();
     _scroll.dispose();
     super.dispose();
@@ -146,7 +149,7 @@ class _LinuxPlacesPageState extends ConsumerState<LinuxPlacesPage> {
     final top = p == _places.first ? 0.0 : _topOf(p);
     final bottom =
         _topOf(p) +
-        LinuxStyle.of(context).size.cardRow +
+        (_rows.where((r) => r.place == p).firstOrNull?.height ?? 0) +
         2 * LinuxSizes.listInset;
     if (top < view.pixels) {
       _scroll.jumpTo(top);
@@ -222,6 +225,11 @@ class _LinuxPlacesPageState extends ConsumerState<LinuxPlacesPage> {
 
   // -- What is shown ----------------------------------------------------------
 
+  /// With a little more room than was counted on, the first line of a broken name
+  /// is a larger one.
+  static double _moreFor(LinuxStyle s, double extra) =>
+      extra == 0 ? 0 : extra + .25 * s.size.tileNameLine;
+
   Widget _title(BuildContext context, String text) => Align(
     alignment: AlignmentDirectional.bottomStart,
     child: Padding(
@@ -286,7 +294,8 @@ class _LinuxPlacesPageState extends ConsumerState<LinuxPlacesPage> {
       ('This computer', disks),
     ];
     final heading = s.size.listTop;
-    _rows = [
+    // Inside of the page, where the text is as it is drawn.
+    List<_Row> rows(BuildContext context, double width, double card) => [
       for (final (title, places) in groups)
         if (places.isNotEmpty || title == 'Remotes' && none) ...[
           (
@@ -296,7 +305,25 @@ class _LinuxPlacesPageState extends ConsumerState<LinuxPlacesPage> {
           ),
           for (final p in places)
             (
-              height: s.size.cardRow + 2 * _Card.gap,
+              height:
+                  card +
+                  2 * _Card.gap +
+                  _moreFor(
+                    s,
+                    _names.extra(
+                      context,
+                      p.label,
+                      _Card.nameRoom(
+                        context,
+                        width,
+                        signIn:
+                            !p.remote.isLocal &&
+                            watchNeedsSignIn(ref, p.remote),
+                        mounted: mountsAmong(mounts, p.remote).isNotEmpty,
+                      ),
+                      style: s.body,
+                    ),
+                  ),
               place: p,
               build: (_) => _card(p, mountsAmong(mounts, p.remote), at),
             ),
@@ -316,6 +343,7 @@ class _LinuxPlacesPageState extends ConsumerState<LinuxPlacesPage> {
     ];
     final Widget page;
     if (none && disks.isEmpty) {
+      _rows = const [];
       page = failed
           ? LinuxMessage(
               glyph: Glyph.warning,
@@ -328,13 +356,23 @@ class _LinuxPlacesPageState extends ConsumerState<LinuxPlacesPage> {
               text: 'Add a cloud or a server to see its files here.',
             );
     } else {
-      page = ListView.builder(
-        controller: _scroll,
-        primary: false,
-        padding: const EdgeInsets.symmetric(vertical: LinuxSizes.gridTop),
-        itemCount: _rows.length,
-        itemExtentBuilder: (i, _) => i < _rows.length ? _rows[i].height : null,
-        itemBuilder: (context, i) => _rows[i].build(context),
+      page = LayoutBuilder(
+        builder: (context, box) {
+          double line(TextStyle style) =>
+              linuxTextSize(context, 'Ag', style).height;
+          final card = max(s.size.cardRow, line(s.body) + line(s.caption) + 4);
+          _rows = rows(context, box.maxWidth, card);
+          _names.sweep();
+          return ListView.builder(
+            controller: _scroll,
+            primary: false,
+            padding: const EdgeInsets.symmetric(vertical: LinuxSizes.gridTop),
+            itemCount: _rows.length,
+            itemExtentBuilder: (i, _) =>
+                i < _rows.length ? _rows[i].height : null,
+            itemBuilder: (context, i) => _rows[i].build(context),
+          );
+        },
       );
     }
     return Material(
@@ -443,6 +481,26 @@ class _Card extends ConsumerWidget {
   /// Above and below it.
   static const double gap = 1;
 
+  /// What a name has in a page [width] wide. Whether something is said about the
+  /// room on it is only known later, so that always counts.
+  static double nameRoom(
+    BuildContext context,
+    double width, {
+    required bool signIn,
+    required bool mounted,
+  }) {
+    final s = LinuxStyle.of(context);
+    return width -
+        2 * (LinuxSizes.listInset - LinuxSizes.sidebarInset) -
+        2 * 8 -
+        (s.size.cardRow - 18) -
+        12 -
+        widestName(context, const ['1000.0 GB free'], style: s.caption) -
+        16 -
+        (signIn ? 26 : 0) -
+        (mounted ? s.size.sidebarRow : 0);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = LinuxStyle.of(context);
@@ -516,7 +574,7 @@ class _Card extends ConsumerWidget {
                             mainAxisAlignment: MainAxisAlignment.center,
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              LinuxName(place.label, style: s.body),
+                              OverflowName(place.label, style: s.body),
                               LinuxName(facts, style: s.caption),
                             ],
                           ),

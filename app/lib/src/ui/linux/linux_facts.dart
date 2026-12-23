@@ -54,10 +54,14 @@ class LinuxFacts {
     required this.kind,
     required this.size,
     required this.rest,
+    this.ofPlace = false,
   });
 
   final KitDetails details;
   final String title;
+
+  /// [title] is the name of a remote or a disk, which is always whole.
+  final bool ofPlace;
   final String? kind;
   final String? size;
   final List<KitFact> rest;
@@ -86,7 +90,7 @@ class LinuxFacts {
       return LinuxFacts._from(details, [
         if (type.isNotEmpty && type != 'inode/directory')
           KitFact('Content type', type),
-      ]);
+      ], picked.isEmpty && s.openFolder.isEmpty);
     }
     const named = 4;
     final total = SizeTotal.ofFiles([for (final p in picked) p.file]).label;
@@ -113,9 +117,11 @@ class LinuxFacts {
   factory LinuxFacts.ofPlace(KitPlace place, AsyncValue<RemoteAbout?> about) =>
       LinuxFacts._from(
         placeDetails(place, about: about, home: linuxThisComputer),
+        const [],
+        true,
       );
 
-  factory LinuxFacts._from(KitDetails d, [List<KitFact> more = const []]) {
+  factory LinuxFacts._from(KitDetails d, List<KitFact> more, bool ofPlace) {
     String? value(String label) =>
         d.facts.where((f) => f.label == label).firstOrNull?.value;
     final kind = value('Type');
@@ -123,6 +129,7 @@ class LinuxFacts {
     final size = value('Size');
     return LinuxFacts._(
       details: d,
+      ofPlace: ofPlace,
       title: d.title,
       kind: kind == 'File folder' ? 'Folder' : kind,
       size: size == 'Unknown' ? null : size,

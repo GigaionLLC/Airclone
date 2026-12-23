@@ -28,6 +28,10 @@ final linuxKeys = LayoutKeys({
   'delete': [
     const CommandKey(_K.backspace, primary: true, on: _apple),
     const CommandKey(_K.delete),
+  ],
+  // Past the bin, and always with the question.
+  'deleteForGood': [
+    const CommandKey(_K.backspace, primary: true, alt: true, on: _apple),
     const CommandKey(_K.delete, shift: true),
   ],
   'newFolder': [const CommandKey(_K.keyN, primary: true, shift: true)],
@@ -88,7 +92,7 @@ final linuxKeys = LayoutKeys({
     const CommandKey(_K.numpad0, primary: true),
   ],
   // On a Mac the system hides the app with it.
-  'hiddenItems': [const CommandKey(_K.keyH, primary: true, on: _other)],
+  'hiddenFiles': [const CommandKey(_K.keyH, primary: true, on: _other)],
   'navPane': [const CommandKey(_K.f9)],
   // Tabs.
   'newTab': [const CommandKey(_K.keyT, primary: true)],

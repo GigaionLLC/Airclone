@@ -5,8 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/remotes_provider.dart';
 import '../../state/shell_layout.dart';
 import '../commands/app_commands.dart';
+import '../overflow_name.dart' show widestName;
 import '../title_bar_row.dart';
 import 'linux_button.dart';
 import 'linux_fit.dart';
@@ -16,6 +18,16 @@ import 'linux_jobs_row.dart';
 import 'linux_menus.dart';
 import 'linux_sidebar_places.dart';
 import 'linux_style.dart';
+
+/// How wide the side bar has to be for the longest name of a remote on one line.
+double linuxNamesWidth(BuildContext context, WidgetRef ref) =>
+    widestName(context, [
+      for (final r in ref.watch(remotesProvider).valueOrNull ?? const [])
+        if (!r.isLocal) r.name,
+    ], style: LinuxStyle.of(context).text()) +
+    LinuxSizes.sidebarText +
+    2 * LinuxSizes.sidebarInset +
+    1;
 
 /// The places on the left, over the whole height of the window: a strip on top
 /// with the main menu, three groups of places, and the running jobs at the
@@ -68,29 +80,11 @@ class LinuxSidebar extends ConsumerWidget {
 }
 
 /// (q), the name of the app, and the main menu. It moves the window.
-class _Strip extends ConsumerStatefulWidget {
+class _Strip extends ConsumerWidget {
   const _Strip();
 
   @override
-  ConsumerState<_Strip> createState() => _StripState();
-}
-
-class _StripState extends ConsumerState<_Strip> {
-  bool _open = false;
-
-  Future<void> _menu(BuildContext button) async {
-    setState(() => _open = true);
-    await showLinuxMenu(
-      context,
-      LinuxMenu.main,
-      CommandScope(context, ref),
-      below: linuxPlaceOf(button),
-    );
-    if (mounted) setState(() => _open = false);
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final s = LinuxStyle.of(context);
     return TitleBarRow(
       builder: (context, bar) => SizedBox(
@@ -117,14 +111,7 @@ class _StripState extends ConsumerState<_Strip> {
                 ),
               ),
             ),
-            Builder(
-              builder: (context) => LinuxButton(
-                glyph: Glyph.menu,
-                label: 'Main menu',
-                on: _open,
-                onPressed: () => unawaited(_menu(context)),
-              ),
-            ),
+            const LinuxMainMenuButton(),
             const SizedBox(width: LinuxSizes.stripInset),
           ],
         ),
@@ -133,8 +120,41 @@ class _StripState extends ConsumerState<_Strip> {
   }
 }
 
+/// The main menu, on top of the side bar, and in the header while that is not on
+/// the screen: it is always one press away.
+class LinuxMainMenuButton extends ConsumerStatefulWidget {
+  const LinuxMainMenuButton({super.key});
+
+  @override
+  ConsumerState<LinuxMainMenuButton> createState() =>
+      _LinuxMainMenuButtonState();
+}
+
+class _LinuxMainMenuButtonState extends ConsumerState<LinuxMainMenuButton> {
+  bool _open = false;
+
+  Future<void> _menu() async {
+    setState(() => _open = true);
+    await showLinuxMenu(
+      context,
+      LinuxMenu.main,
+      CommandScope(context, ref),
+      below: linuxPlaceOf(context),
+    );
+    if (mounted) setState(() => _open = false);
+  }
+
+  @override
+  Widget build(BuildContext context) => LinuxButton(
+    glyph: Glyph.menu,
+    label: 'Main menu',
+    on: _open,
+    onPressed: () => unawaited(_menu()),
+  );
+}
+
 /// The edge that makes the side bar wider. Left and Right work on it too, and a
-/// double click makes it a fifth of the window again.
+/// double click makes it as wide as it was by itself.
 class _Edge extends ConsumerStatefulWidget {
   const _Edge({required this.width});
   final double width;
@@ -154,8 +174,9 @@ class _EdgeState extends ConsumerState<_Edge> {
   void _set(double width) =>
       ref.read(sidebarWidthProvider.notifier).state = width;
 
-  void _to(double width) =>
-      _set(width.clamp(LinuxFit.sidebarLeast, LinuxFit.sidebarMost).toDouble());
+  void _to(double width) => _set(
+    width.clamp(LinuxFit.sidebarLeast, LinuxFit.sidebarDragged).toDouble(),
+  );
 
   KeyEventResult _key(FocusNode _, KeyEvent e) {
     if (e is KeyUpEvent) return KeyEventResult.ignored;

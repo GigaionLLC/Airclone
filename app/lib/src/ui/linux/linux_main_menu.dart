@@ -11,9 +11,9 @@ final linuxMainMenu = <List<AppCommand>>[
     AppCommands.serve,
   ],
   [
+    AppCommands.showTransfers,
     AppCommands.savedTasks,
     AppCommands.backupWizard,
-    AppCommands.transfersPanel,
     AppCommands.bandwidth,
   ],
   [AppCommands.splitView, AppCommands.navPane, AppCommands.palette],

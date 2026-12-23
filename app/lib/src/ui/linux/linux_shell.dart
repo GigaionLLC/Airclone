@@ -267,7 +267,10 @@ class LinuxWideShell extends ConsumerWidget {
           if (ref.watch(sidebarVisibleProvider)) ...[
             LinuxRegion(
               child: LinuxSidebar(
-                width: fit.sidebar(ref.watch(sidebarWidthProvider)),
+                width: fit.sidebar(
+                  ref.watch(sidebarWidthProvider),
+                  names: linuxNamesWidth(context, ref),
+                ),
               ),
             ),
             VerticalDivider(width: 1, color: s.color.edge),

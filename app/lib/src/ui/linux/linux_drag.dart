@@ -4,6 +4,7 @@ library;
 import 'package:flutter/material.dart';
 
 import '../layout_kit/drag.dart';
+import '../overflow_name.dart';
 import '../pane_drag.dart';
 import 'linux_icons.dart';
 import 'linux_style.dart';
@@ -81,14 +82,7 @@ class LinuxDragLabel extends StatelessWidget {
             child: ring ?? LinuxIcon(glyph),
           ),
           const SizedBox(width: LinuxSizes.tabInset),
-          Flexible(
-            child: Text(
-              text,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: s.body,
-            ),
-          ),
+          Flexible(child: OverflowName(text, style: s.body)),
         ],
       ),
     );

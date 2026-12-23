@@ -65,6 +65,13 @@ class LinuxFit {
   static const double sidebarLeast = 180;
   static const double sidebarMost = 280;
 
+  /// The widest it opens for the names in it, and the widest it can be dragged.
+  static const double sidebarForNames = 300;
+  static const double sidebarDragged = 420;
+
+  /// What it leaves for the files when it is wider for the names.
+  static const double besideNames = 440;
+
   final LinuxForm form;
   final LinuxInput input;
   final bool low;
@@ -77,14 +84,24 @@ class LinuxFit {
   bool get sheets => isNarrow && input == LinuxInput.touch;
   bool get splits => form == LinuxForm.wide && width >= splitFrom;
 
-  /// A fifth of the window, until the user dragged it to a width of their own:
-  /// [chosen], which is 0 before that.
-  double sidebar(double chosen) => (chosen > 0 ? chosen : width / 5)
-      .clamp(sidebarLeast, sidebarMost)
-      .toDouble();
+  /// A fifth of the window, or wider where the longest name needs [names], until
+  /// the user dragged it to a width of their own: [chosen], which is 0 before
+  /// that.
+  double sidebar(double chosen, {double names = 0}) {
+    if (chosen > 0) {
+      return chosen
+          .clamp(sidebarLeast, min(sidebarDragged, max(sidebarMost, width / 2)))
+          .toDouble();
+    }
+    final own = (width / 5).clamp(sidebarLeast, sidebarMost).toDouble();
+    return max(own, min(names, min(sidebarForNames, width - besideNames)));
+  }
 
   /// Over the files.
-  double get sidebarOver => min(sidebarMost, width - LinuxSizes.besideSidebar);
+  double sidebarOver({double names = 0}) => min(
+    max(sidebarMost, min(names, sidebarForNames)),
+    width - LinuxSizes.besideSidebar,
+  );
 
   @override
   bool operator ==(Object other) =>

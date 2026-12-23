@@ -387,6 +387,10 @@ void main() {
         // Keys, or the same as something that is in a menu.
         AppCommands.openItem, AppCommands.goToFolder, AppCommands.properties,
         AppCommands.nextTab, AppCommands.previousTab,
+        // Shift+Delete, beside Delete.
+        AppCommands.deleteForGood,
+        // At the end of the list of transfers: "Show all".
+        AppCommands.transfersPanel,
         AppCommands.nextRegion, AppCommands.previousRegion,
         MoreCommands.iconsNormal, ...MoreCommands.numberedTabs,
         // The view menu has these six at once.
@@ -394,7 +398,8 @@ void main() {
         AppCommands.sortType, AppCommands.sortSize,
         AppCommands.sortAscending, AppCommands.sortDescending,
         // Views and panes of the other layouts.
-        AppCommands.show,
+        AppCommands.show, AppCommands.openFile,
+        AppCommands.groupBy, ...AppCommands.groupings,
         for (final v in AppCommands.views)
           if (v != AppCommands.viewGallery) v,
         // In Settings.
@@ -410,6 +415,8 @@ void main() {
         for (final c in AppCommands.all)
           if (c.isIn(s.spec) &&
               c.icon != null &&
+              // Only in Windows Style.
+              !{'openFile', 'groupBy', 'view.content'}.contains(c.id) &&
               !kCommandGlyphs.containsKey(c.id))
             c.id,
       ], isEmpty);

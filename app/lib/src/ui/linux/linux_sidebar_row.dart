@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../overflow_name.dart';
 import 'linux_button.dart' show linuxFrame;
 import 'linux_icons.dart';
-import 'linux_item.dart' show linuxShortName;
 import 'linux_style.dart';
 
-/// A place of the side bar. The keys that go from one to the next are those of
+/// A place of the side bar, whose name is always whole. The keys that go from one to the next are those of
 /// `LinuxSidebar`.
 class LinuxSidebarRow extends StatefulWidget {
   const LinuxSidebarRow({
@@ -16,6 +16,7 @@ class LinuxSidebarRow extends StatefulWidget {
     this.pale = false,
     this.tooltip,
     this.state,
+    this.note,
     this.icon,
     this.trailing = const [],
     this.focusNode,
@@ -38,6 +39,9 @@ class LinuxSidebarRow extends StatefulWidget {
 
   /// What a screen reader says after the name, such as "Needs a new sign-in".
   final String? state;
+
+  /// Behind the name, in a paler color, where there is room for both.
+  final String? note;
 
   /// In the place of [glyph], as large as that.
   final Widget? icon;
@@ -66,6 +70,17 @@ class _LinuxSidebarRowState extends State<LinuxSidebarRow> {
     final radius = BorderRadius.circular(LinuxSizes.radius);
     final menu = widget.onMenu;
     final style = s.text(color: s.color.sidebarText);
+    final name = Align(
+      // As wide as it needs: in a wider box it would stand at the left.
+      alignment: AlignmentDirectional.centerStart,
+      heightFactor: 1,
+      child: OverflowName(
+        widget.label,
+        style: style,
+        // Two lines fit in a row, and only a very long name makes it higher.
+        rowHeight: s.size.sidebarRow,
+      ),
+    );
     Widget row = Semantics(
       container: true,
       button: true,
@@ -93,17 +108,20 @@ class _LinuxSidebarRowState extends State<LinuxSidebarRow> {
           hoverColor: widget.open ? Colors.transparent : s.color.sidebarHover,
           focusColor: Colors.transparent,
           child: Ink(
-            height: s.size.sidebarRow,
             decoration: BoxDecoration(
               color: widget.open ? s.color.sidebarOpen : null,
               borderRadius: radius,
-              border: s.lines && widget.open
-                  ? Border.all(color: s.color.text)
-                  : null,
             ),
             child: DecoratedBox(
               position: DecorationPosition.foreground,
-              decoration: linuxFrame(s, _keys) ?? const BoxDecoration(),
+              decoration:
+                  linuxFrame(s, _keys) ??
+                  BoxDecoration(
+                    borderRadius: radius,
+                    border: s.lines && widget.open
+                        ? Border.all(color: s.color.text)
+                        : null,
+                  ),
               child: Row(
                 children: [
                   const SizedBox(
@@ -127,22 +145,32 @@ class _LinuxSidebarRowState extends State<LinuxSidebarRow> {
                         LinuxSizes.sidebarIcon,
                   ),
                   Expanded(
-                    // No tooltip of its own for a name that is cut: the row has
-                    // one, with all of it.
-                    child: LayoutBuilder(
-                      builder: (context, box) => Text(
-                        linuxShortName(
-                          context,
-                          widget.label,
-                          style: style,
-                          room: box.maxWidth,
-                        ),
-                        maxLines: 1,
-                        softWrap: false,
-                        semanticsLabel: widget.label,
-                        style: style,
+                    child: switch (widget.note) {
+                      null || '' => name,
+                      final note => LayoutBuilder(
+                        builder: (context, box) {
+                          final behind = widestName(context, [
+                            note,
+                          ], style: s.second);
+                          final own = widestName(context, [
+                            widget.label,
+                          ], style: style);
+                          return Row(
+                            children: [
+                              Expanded(child: name),
+                              if (own + behind + 8 <= box.maxWidth)
+                                ExcludeSemantics(
+                                  child: Text(
+                                    note,
+                                    maxLines: 1,
+                                    style: s.second,
+                                  ),
+                                ),
+                            ],
+                          );
+                        },
                       ),
-                    ),
+                    },
                   ),
                   ...widget.trailing,
                   SizedBox(

@@ -177,7 +177,7 @@ abstract final class MoreCommands {
   /// How many are not shown is said beside it: a file that is missing without a
   /// word looks deleted.
   static final hiddenItems = _more(
-    id: 'hiddenItems',
+    id: 'hiddenFiles',
     label: (s) {
       final n = s.state.leftOutIn(s.state.openFolder);
       return n == 0 ? 'Show hidden files' : 'Show hidden files ($n here)';

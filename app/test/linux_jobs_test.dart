@@ -130,8 +130,14 @@ void main() {
     of: find.byType(LinuxJobsRow),
     matching: find.byType(LinuxSidebarRow),
   );
-  String? says(WidgetTester t) =>
-      row().evaluate().isEmpty ? null : t.widget<LinuxSidebarRow>(row()).label;
+
+  /// What stands behind "Transfers", or in its place while there is no engine.
+  String? says(WidgetTester t) {
+    final it = t.widget<LinuxSidebarRow>(row());
+    if (it.label != 'Transfers') return it.label;
+    return it.note!.isEmpty ? null : it.note;
+  }
+
   Finder bubble(Object text) => find.descendant(
     of: find.byType(LinuxJobsBubble),
     matching: text is IconData ? find.byIcon(text) : find.text('$text'),
@@ -149,24 +155,26 @@ void main() {
     expect(find.byType(LinuxJobsBubble), findsOneWidget);
   }
 
-  testWidgets('one line: the most urgent, and gone when there is nothing', (
+  testWidgets('one line: the most urgent, and only its name when quiet', (
     t,
   ) async {
     final shell = await pump(t, const []);
     expect(says(t), isNull);
-    expect(t.getSize(find.byType(LinuxJobsRow)).height, 0);
+    final at = t.getRect(row());
+    expect(find.text('Transfers').hitTestable(), findsOneWidget);
 
     jobs.put([_job(1, bytes: 25, total: 100)]);
     await settle(t);
-    expect(says(t), 'Copying f1.jpg');
+    expect(says(t), '25%');
     expect(find.byTooltip('1 transfer, 25%'), findsOneWidget);
-    expect(t.getRect(row()).bottom, 795);
-    expect(t.getSize(row()).height, 38);
+    expect(t.getRect(row()), at, reason: 'it never moves');
+    expect(at.bottom, 795);
+    expect(at.height, 38);
 
     // A limit does not hide a job, and the other way round it is still said.
     await limit.setLimit('1M');
     await settle(t);
-    expect(says(t), 'Copying f1.jpg');
+    expect(says(t), '25%');
     expect(find.byTooltip('1 transfer, 25%. Limit 1 MB/s'), findsOneWidget);
 
     jobs.put([
@@ -196,15 +204,15 @@ void main() {
     final shell = await pump(t, [
       _job(1, status: JobStatus.failed, error: 'dial tcp: i/o timeout'),
     ]);
-    expect(says(t), '1 transfer failed');
+    expect(says(t), '1 failed');
     await shell.pane(0).goTo(kBox, '');
     await shell.press(_K.f9);
     await shell.press(_K.f9);
-    expect(says(t), '1 transfer failed');
+    expect(says(t), '1 failed');
     await open(t);
     expect(find.textContaining('The connection failed'), findsOneWidget);
     // Still there while it is being looked at.
-    expect(says(t), '1 transfer failed');
+    expect(says(t), '1 failed');
     await shell.press(_K.escape);
     await settle(t);
     expect(find.byType(LinuxJobsBubble), findsNothing);
@@ -218,7 +226,7 @@ void main() {
         final shell = await pump(t, [_job(1, bytes: 25, total: 100)]);
         for (final width in const [1280.0, 960.0, 700.0]) {
           await shell.resize(Size(width, 600));
-          expect(says(t), 'Copying f1.jpg', reason: '$width');
+          expect(says(t), '25%', reason: '$width');
           final at = t.getRect(row());
           expect(at.top >= 0 && at.bottom <= 600, isTrue, reason: '$width');
           expect(find.byType(LinuxJobsButton), findsNothing);
@@ -227,7 +235,7 @@ void main() {
           expect(find.byType(LinuxSidebar), findsNothing);
           final button = find.descendant(
             of: find.byType(LinuxHeader),
-            matching: find.byTooltip('1 transfer, 25%'),
+            matching: find.byTooltip('Transfers: 1 transfer, 25%'),
           );
           expect(button, findsOneWidget, reason: '$width');
           expect(
@@ -242,14 +250,16 @@ void main() {
         expect(find.byType(LinuxSidebar), findsNothing);
         final button = find.descendant(
           of: find.byType(LinuxBottomBar),
-          matching: find.byTooltip('1 transfer, 25%'),
+          matching: find.byTooltip('Transfers: 1 transfer, 25%'),
         );
         expect(button.hitTestable(), findsOneWidget);
       },
       variant: shellPlatform,
     );
 
-    testWidgets('the button in a strip 400 wide opens the bubble', (t) async {
+    testWidgets('the button opens the bubble, on top and at the bottom', (
+      t,
+    ) async {
       final shell = await pump(t, [_job(1, bytes: 25, total: 100)]);
       await shell.press(_K.f9);
       await t.tap(find.byType(LinuxJobsButton));
@@ -261,33 +271,19 @@ void main() {
       expect(bubble('Copying f1.jpg'), findsOneWidget);
       await shell.press(_K.escape);
 
-      final entry = OverlayEntry(
-        builder: (_) => const Align(
-          alignment: Alignment.bottomLeft,
-          child: SizedBox(
-            width: 400,
-            height: 46,
-            child: Material(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [LinuxJobsButton()],
-              ),
-            ),
-          ),
-        ),
-      );
-      addTearDown(entry.dispose);
-      Overlay.of(shell.scope().context, rootOverlay: true).insert(entry);
       await settle(t);
-      await t.tap(find.byType(LinuxJobsButton).last);
+      await shell.resize(const Size(400, 700));
+      final button = find.byType(LinuxJobsButton);
+      await t.tap(button);
       await settle(t);
-      // Above a strip at the bottom, inside the window.
+      // Above the strip at the bottom, inside the window.
       final low = t.getRect(find.byType(LinuxBubble));
       expect(low.left, 8);
-      expect(low.bottom, lessThanOrEqualTo(766));
+      expect(low.right, 392);
+      expect(low.bottom, lessThanOrEqualTo(t.getRect(button).top + 6));
       await shell.press(_K.escape);
-      entry.remove();
-      await t.pumpAndSettle();
+      await settle(t);
+      expect(find.byType(LinuxBubble), findsNothing);
     }, variant: shellPlatform);
 
     testWidgets('a limit and a locked engine, without the side bar too', (
@@ -310,7 +306,7 @@ void main() {
       );
       engine.go(EnginePhase.ready);
       await settle(t);
-      expect(find.byTooltip('Limit 5 MB/s'), findsOneWidget);
+      expect(find.byTooltip('Transfers: Limit 5 MB/s'), findsOneWidget);
     }, variant: shellPlatform);
   });
 

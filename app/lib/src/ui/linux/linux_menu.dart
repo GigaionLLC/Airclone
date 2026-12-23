@@ -25,6 +25,32 @@ Future<void> showLinuxMenuRows(
   Rect? below,
   LinuxFit? form,
 }) {
+  _menus++;
+  return _open(
+    context,
+    rows,
+    title: title,
+    strip: strip,
+    at: at,
+    below: below,
+    form: form,
+  ).whenComplete(() => _menus--);
+}
+
+int _menus = 0;
+
+/// Whether one of the menus here is on the screen, over everything else.
+bool get linuxMenuIsOpen => _menus > 0;
+
+Future<void> _open(
+  BuildContext context,
+  List<KitMenuEntry> rows, {
+  required String title,
+  required List<KitMenuItem> strip,
+  required Offset at,
+  required Rect? below,
+  required LinuxFit? form,
+}) {
   final look = LinuxScope.read(context);
   final input = form?.input ?? look.input;
   if (form?.sheets ?? look.sheets) {

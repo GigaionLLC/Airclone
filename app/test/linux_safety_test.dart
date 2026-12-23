@@ -2,14 +2,19 @@
 /// the corners between searching, switching and folders open in place.
 library;
 
+import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/app_layout.dart';
 import 'package:airclone/src/state/browser_controller.dart';
+import 'package:airclone/src/state/recycle_bin.dart';
+import 'package:airclone/src/state/window_tabs.dart';
+import 'package:airclone/src/ui/linux/linux_bubble.dart';
 import 'package:airclone/src/ui/linux/linux_search_field.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/fake_bin.dart';
 import 'support/linux_files_rig.dart';
 import 'support/linux_rig.dart';
 import 'support/shell_harness.dart';
@@ -230,6 +235,94 @@ void main() {
     await shell.press(_K.delete);
     await shell.sayYes();
     expect(shell.deleted, ['deletefile zebra.pdf']);
+  }, variant: shellPlatform);
+
+  testWidgets('a press before a change is drawn is about nothing', (t) async {
+    final client = _files();
+    final shell = await pumpLinux(t, client: client);
+    final tabs = shell.container.read(windowTabsProvider.notifier)
+      ..openNew(remote: kBox);
+    await t.pumpAndSettle();
+    final dune = shell.at('dune.txt');
+    // The other remote has a file of that name too.
+    tabs.select(shell.container.read(windowTabsProvider).tabs.first.id);
+    expect(shell.state(0).remote, kDrive);
+    for (final buttons in [kPrimaryButton, kSecondaryButton]) {
+      await t.tapAt(dune, buttons: buttons, kind: PointerDeviceKind.mouse);
+      await t.sendKeyEvent(_K.arrowDown);
+    }
+    await t.pumpAndSettle();
+    expect(shell.selected, isEmpty);
+    expect(find.text('Delete\u2026'), findsNothing);
+    expect(shell.state(0).remote, kDrive);
+
+    // Rows moved: another file is where this one is seen.
+    client.folders = {
+      ...client.folders!,
+      '': [linuxEntry('aaa.txt'), ...client.folders!['']!],
+    };
+    final apple = shell.at('apple.txt');
+    await shell.pane(0).refresh();
+    expect(shell.state(0).entries.any((f) => f.name == 'aaa.txt'), isTrue);
+    await t.tapAt(apple, kind: PointerDeviceKind.mouse);
+    await t.sendKeyEvent(_K.delete);
+    await t.pumpAndSettle();
+    expect(shell.selected, isEmpty);
+    expect(find.text('Delete'), findsNothing);
+    // And once it is drawn it works.
+    await shell.clickAt(apple);
+    expect(shell.selected, {'aaa.txt'});
+    expect(client.writes, isEmpty);
+  }, variant: shellPlatform);
+
+  testWidgets('with a trash, which asks nothing', (t) async {
+    const disk = Remote(name: 'Disk', type: 'local', fs: '/d/', isLocal: true);
+    final bin = FakeBin();
+    final client = _files();
+    final shell = await pumpLinux(
+      t,
+      client: client,
+      open: disk,
+      overrides: [recycleBinProvider.overrideWithValue(bin)],
+    );
+    // Delete right after F2 is about the name.
+    await shell.click('apple.txt');
+    await t.sendKeyEvent(_K.f2);
+    await t.sendKeyEvent(_K.delete);
+    await t.pumpAndSettle();
+    expect(bin.held, isEmpty);
+    expect(find.byType(LinuxBubble), findsOneWidget);
+    await shell.press(_K.escape);
+
+    // The menu says where it goes.
+    await shell.click('apple.txt', buttons: kSecondaryButton);
+    expect(find.text('Move to Trash'), findsOneWidget);
+    await shell.press(_K.escape);
+
+    // A search: only the result that is seen to be selected, and only once
+    // however long the key is held.
+    await search(t, shell, 'a');
+    await below(t, shell);
+    await shell.click('Beach/sand.txt');
+    await t.sendKeyDownEvent(_K.delete);
+    for (var i = 0; i < 4; i++) {
+      await t.sendKeyRepeatEvent(_K.delete);
+      await t.pump(const Duration(milliseconds: 50));
+    }
+    await t.sendKeyUpEvent(_K.delete);
+    await t.pumpAndSettle();
+    expect(bin.held, ['/d/|Beach/sand.txt']);
+
+    // Past it there is always the question.
+    await shell.press(_K.escape);
+    await shell.press(_K.escape);
+    await shell.click('dune.txt');
+    await shell.press(_K.delete, shift: true);
+    expect(find.textContaining('permanently'), findsWidgets);
+    expect(client.writes, isEmpty);
+    await shell.sayYes();
+    expect(shell.deleted, ['deletefile dune.txt']);
+    expect(bin.held, hasLength(1));
   }, variant: shellPlatform);
 
   testWidgets('view, layout and tab change in the middle of results', (

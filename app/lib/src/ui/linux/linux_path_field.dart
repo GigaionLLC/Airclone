@@ -24,6 +24,7 @@ import 'linux_button.dart';
 import 'linux_drag.dart';
 import 'linux_header.dart';
 import 'linux_icons.dart';
+import 'linux_item.dart' show LinuxName, linuxTextWidth;
 import 'linux_menu.dart';
 import 'linux_menus.dart';
 import 'linux_path_text.dart';
@@ -444,10 +445,14 @@ class _LinuxPathFieldState extends ConsumerState<LinuxPathField> {
       hoverColor: s.color.menuHover,
       splashFactory: NoSplash.splashFactory,
       onTap: () => _take(offer),
+      // A long name goes on below: the end tells remotes apart.
       child: Container(
-        height: s.size.suggestion,
+        constraints: BoxConstraints(minHeight: s.size.suggestion),
         color: i == _at ? s.color.menuHover : null,
-        padding: const EdgeInsets.symmetric(horizontal: LinuxSizes.pathText),
+        padding: const EdgeInsets.symmetric(
+          horizontal: LinuxSizes.pathText,
+          vertical: 4,
+        ),
         alignment: Alignment.centerLeft,
         child: Text.rich(
           TextSpan(
@@ -456,8 +461,6 @@ class _LinuxPathFieldState extends ConsumerState<LinuxPathField> {
               TextSpan(text: '${offer.name}${offer.tail}'),
             ],
           ),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
           textDirection: TextDirection.ltr,
         ),
       ),
@@ -537,8 +540,8 @@ class _LinuxPathFieldState extends ConsumerState<LinuxPathField> {
   }
 }
 
-/// The parts of the path. One that is too long scrolls, and starts with the open
-/// folder in sight.
+/// The parts of the path. The remote stays at its start. When the rest is too
+/// long it scrolls, and starts with the open folder in sight.
 class _Trail extends ConsumerStatefulWidget {
   const _Trail({
     super.key,
@@ -636,6 +639,11 @@ class _TrailState extends ConsumerState<_Trail> {
         : widget.console
         ? Glyph.console
         : Glyph.network;
+    // What the open folder needs beside a long name of the remote.
+    final here =
+        linuxTextWidth(context, last, s.text(bold: true)) +
+        2 * _pad +
+        LinuxSizes.pathText;
     return MouseRegion(
       cursor: widget.console ? MouseCursor.defer : SystemMouseCursors.text,
       child: GestureDetector(
@@ -645,72 +653,109 @@ class _TrailState extends ConsumerState<_Trail> {
         child: Listener(
           onPointerSignal: _wheel,
           child: LayoutBuilder(
-            builder: (context, box) {
-              // One name never takes more than there is.
-              final room = max(24.0, box.maxWidth - 2 * LinuxSizes.pathText);
-              return NotificationListener<ScrollMetricsNotification>(
-                onNotification: (_) {
-                  // The fade follows a window that changes its size.
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (mounted) setState(() {});
-                  });
-                  return true;
-                },
-                child: _faded(
-                  SingleChildScrollView(
-                    controller: _scroll,
-                    scrollDirection: Axis.horizontal,
-                    reverse: true,
-                    primary: false,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(minWidth: box.maxWidth),
-                      child: Row(
-                        children: [
-                          const SizedBox(width: LinuxSizes.pathText - _pad),
-                          if (remote != null)
-                            for (var i = -1; i < names.length - 1; i++) ...[
-                              _Parent(
-                                pane: widget.pane,
-                                glyph: i < 0 ? glyph : null,
-                                name: i < 0 ? remote.name : names[i],
-                                remote: remote,
-                                path: pathAtCrumb(names, i),
-                                room: room,
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: _pad,
-                                ),
-                                child: ExcludeSemantics(
-                                  child: Text('/', style: s.second),
-                                ),
-                              ),
-                            ],
-                          _Here(
-                            name: last,
-                            glyph: names.isEmpty ? glyph : null,
-                            room: room,
-                            onEdit: widget.console ? null : widget.onEdit,
-                          ),
-                          const SizedBox(width: LinuxSizes.pathText - _pad),
-                        ],
-                      ),
+            builder: (context, all) => Row(
+              children: [
+                // The folders in the middle give way first, and the remote last.
+                if (remote != null && names.isNotEmpty) ...[
+                  const SizedBox(width: LinuxSizes.pathText - _pad),
+                  _Parent(
+                    pane: widget.pane,
+                    glyph: glyph,
+                    name: remote.name,
+                    remote: remote,
+                    path: '',
+                    room: max(
+                      24,
+                      max(all.maxWidth * .5, all.maxWidth - here) -
+                          LinuxSizes.pathText -
+                          4 * _pad,
                     ),
                   ),
-                ),
-              );
-            },
+                  _slash(s),
+                ],
+                Expanded(child: _folders(s, remote, names, last, glyph)),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
+
+  Widget _folders(
+    LinuxStyle s,
+    Remote? remote,
+    List<String> names,
+    String last,
+    Glyph glyph,
+  ) => LayoutBuilder(
+    builder: (context, box) {
+      // One name never takes more than there is.
+      final beside = names.isEmpty
+          ? 2 * LinuxSizes.pathText
+          : _pad + LinuxSizes.pathText;
+      final room = max(24.0, box.maxWidth - beside);
+      return NotificationListener<ScrollMetricsNotification>(
+        onNotification: (_) {
+          // The fade follows a window that changes its size.
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) setState(() {});
+          });
+          return true;
+        },
+        child: _faded(
+          SingleChildScrollView(
+            controller: _scroll,
+            scrollDirection: Axis.horizontal,
+            reverse: true,
+            primary: false,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minWidth: box.maxWidth),
+              child: Row(
+                children: [
+                  if (names.isEmpty)
+                    const SizedBox(width: LinuxSizes.pathText - _pad),
+                  if (remote != null)
+                    for (var i = 0; i < names.length - 1; i++) ...[
+                      _Parent(
+                        pane: widget.pane,
+                        glyph: null,
+                        name: names[i],
+                        remote: remote,
+                        path: pathAtCrumb(names, i),
+                        room: room,
+                      ),
+                      _slash(s),
+                    ],
+                  _Here(
+                    name: last,
+                    glyph: names.isEmpty ? glyph : null,
+                    room: room,
+                    onEdit: widget.console ? null : widget.onEdit,
+                  ),
+                  const SizedBox(width: LinuxSizes.pathText - _pad),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+  );
+
+  Widget _slash(LinuxStyle s) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: _pad),
+    child: ExcludeSemantics(child: Text('/', style: s.second)),
+  );
 }
 
 /// On both sides of a name, inside what can be pressed.
 const double _pad = 6;
 
-/// A name with its icon, no wider than [room].
+/// A name with its icon, no wider than [room]. One that does not fit loses its
+/// middle: remotes often differ only at the end.
+///
+/// Only the first part, which is the remote, has a [glyph].
 Widget _name(LinuxStyle s, String name, Glyph? glyph, double room, Color ink) =>
     ConstrainedBox(
       constraints: BoxConstraints(maxWidth: room),
@@ -722,11 +767,9 @@ Widget _name(LinuxStyle s, String name, Glyph? glyph, double room, Color ink) =>
             const SizedBox(width: _pad),
           ],
           Flexible(
-            child: Text(
+            child: LinuxName(
               name,
-              maxLines: 1,
-              softWrap: false,
-              overflow: TextOverflow.ellipsis,
+              ofRemote: glyph != null,
               style: s.text(color: ink, bold: true),
             ),
           ),

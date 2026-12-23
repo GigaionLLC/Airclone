@@ -21,7 +21,9 @@ import '../explorer/explorer_transfers_parts.dart'
 import '../format.dart';
 import '../layout_kit/menu.dart';
 import '../layout_kit/transfers.dart';
+import '../layout_kit/transfers_open.dart';
 import '../op_failure.dart' show failureReason;
+import '../overflow_name.dart';
 import 'linux_bubble.dart';
 import 'linux_button.dart';
 import 'linux_icons.dart';
@@ -30,8 +32,9 @@ import 'linux_menu.dart';
 import 'linux_sidebar_row.dart' show LinuxSidebarLine;
 import 'linux_style.dart';
 
-/// Opens the bubble at [anchor]. What is over by the time it closes counts as
-/// seen, a failure too.
+/// Opens the list of a narrow window at [anchor], or as a sheet, until it is
+/// closed. What is over by then counts as seen, a failure too. In a wide window
+/// it hangs from its button: see `linux_jobs_row.dart`.
 Future<void> showLinuxJobs(
   BuildContext context,
   WidgetRef ref, {
@@ -44,11 +47,11 @@ Future<void> showLinuxJobs(
     anchor: anchor,
     beside: beside,
     width: LinuxSizes.jobsBubble,
-    label: 'Jobs',
+    label: 'Transfers',
     builder: (_, close) => LinuxJobsBubble(showAll: () => close(true)),
   );
   if (!w.context.mounted) return;
-  w.ref.read(seenTransfersProvider.notifier).markAll();
+  closeTransfersList(w.ref);
   if (dock ?? false) w.ref.read(jobsDockExpandedProvider.notifier).state = true;
 }
 
@@ -98,7 +101,10 @@ class LinuxJobsBubble extends ConsumerWidget {
           if (shown.isEmpty && phase == EnginePhase.ready)
             Padding(
               padding: _inset,
-              child: Text('Nothing is running.', style: s.second),
+              child: Text(
+                'No transfers. Copies, moves and deletes are listed here.',
+                style: s.second,
+              ),
             ),
           for (final t in shown.take(_most))
             _Entry(key: ValueKey(t.id), transfer: t),
@@ -108,6 +114,12 @@ class LinuxJobsBubble extends ConsumerWidget {
               child: Text('$more more in the whole list', style: s.caption),
             ),
           line,
+          KitOpenTransfersSwitch(
+            style: s.body,
+            accent: s.color.accent,
+            height: s.size.button,
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
             child: Wrap(
@@ -264,8 +276,10 @@ class _Entry extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  LinuxName(t.title, style: s.body),
-                  if (route != null) LinuxName(route, style: s.caption),
+                  t.ofRemote
+                      ? OverflowName(t.title, style: s.body)
+                      : LinuxName(t.title, style: s.body),
+                  if (route != null) OverflowName(route, style: s.caption),
                   if (t.isActive) ...[
                     const SizedBox(height: 6),
                     ExcludeSemantics(

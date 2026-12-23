@@ -81,6 +81,11 @@ class ShellClient implements RcloneClient {
     'Size': dir ? -1 : 2048,
   };
 
+  /// Names a place for the bytes of a file, where nothing answers.
+  @override
+  ObjectRef objectRef(String fs, String remote) =>
+      ObjectRef('http://127.0.0.1:1/x', const {});
+
   /// Every call of [method], as its parameters.
   List<Map<String, dynamic>> sent(String method) => [
     for (final (m, p) in calls)

@@ -202,6 +202,9 @@ void main() {
       ..physicalSize = const Size(503, 200)
       ..devicePixelRatio = 1;
     addTearDown(t.view.reset);
+    // The font of the tests is twice as wide as a real one.
+    t.platformDispatcher.textScaleFactorTestValue = .5;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
     await t.pumpWidget(
       UncontrolledProviderScope(
         container: c,

@@ -328,8 +328,10 @@ KitMenuItem _row(CommandScope s, AppCommand c, {bool icon = false}) =>
     );
 
 String _label(AppCommand c, CommandScope s) {
-  // It never goes to a trash without saying so: the dots are for the question.
-  if (c == AppCommands.delete) return 'Delete\u2026';
+  // The dots are for the question, which a trash does not need.
+  if (c == AppCommands.delete) {
+    return s.binName == null ? 'Delete\u2026' : c.label(s);
+  }
   if (c == AppCommands.rename) return 'Rename\u2026';
   // Where to, since it is not always the open folder.
   if (c == AppCommands.paste || c == AppCommands.pasteInto) {

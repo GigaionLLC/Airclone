@@ -9,7 +9,12 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:airclone/src/rclone/models/job.dart';
+import 'package:airclone/src/rclone/models/remote.dart';
+import 'package:airclone/src/state/browser_controller.dart';
+import 'package:airclone/src/state/google_sign_in.dart';
 import 'package:airclone/src/state/jobs_controller.dart';
+import 'package:airclone/src/state/remotes_provider.dart';
+import 'package:airclone/src/ui/linux/linux_jobs_bubble.dart';
 import 'package:airclone/src/ui/linux/linux_jobs_row.dart';
 import 'package:airclone/src/ui/linux/linux_sidebar.dart';
 import 'package:airclone_rc/airclone_rc.dart' show ObjectRef;
@@ -21,6 +26,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/linux_files_rig.dart';
 import 'support/linux_rig.dart';
 import 'support/shell_harness.dart';
+import 'support/whole_names.dart' show kLongNames, kLongRemotes;
 
 typedef _K = LogicalKeyboardKey;
 
@@ -250,6 +256,69 @@ void main() {
       variant: shellPlatform,
       skip: !_shots,
     );
+
+    for (final large in [false, true]) {
+      final text = large ? 200 : 100;
+      testWidgets('names that differ at the end, ${b.name}, $text%', (t) async {
+        const longest = 'Accounting-and-invoices_offsite_Frankfurt-2026';
+        final shared = Remote(
+          name: 'photos-drive',
+          type: 'drive',
+          fs: 'photos-drive:',
+          sharesGoogleSignIn: true,
+        );
+        final shell = await pumpLinux(
+          t,
+          client: linuxSample(),
+          brightness: b,
+          textScale: _shots ? text / 100 : text / 200,
+          open: null,
+          overrides: [
+            jobsControllerProvider.overrideWith(() => _Jobs(const [])),
+            remotesProvider.overrideWith(
+              (_) => [
+                shared,
+                ...kLongRemotes,
+                const Remote(name: longest, type: 's3', fs: 'longest:'),
+              ],
+            ),
+          ],
+        );
+        Future<void> take(String what) => shot(t, 'names_${text}_$what');
+        await take('places');
+        await shell.pane(0).goTo(kLongRemotes[1], 'Projects/Budget');
+        await t.pumpAndSettle();
+        await take('path');
+        await shell.pane(0).goTo(shared, 'Projects');
+        await t.pumpAndSettle();
+        await take('notice');
+        shell.container
+            .read(googleNoticeClosedProvider.notifier)
+            .close(shared.name);
+        await shell.pane(0).goTo(kLongRemotes[1], 'Projects');
+        final jobs = shell.container.read(jobsControllerProvider.notifier);
+        for (final f in ['Film.mp4', 'Song.mp3']) {
+          final job = jobs.add(
+            type: JobType.copy,
+            source: '${kLongNames[1]}:Projects/$f',
+            dest: '${kLongNames[2]}:$f',
+          );
+          jobs.update(job.id, bytes: 9 * _mb, total: 24 * _mb, speedBps: 2e6);
+        }
+        await t.pumpAndSettle();
+        // It opened by itself.
+        expect(find.byType(LinuxJobsBubble), findsOneWidget);
+        await take('transfers');
+        await shell.resize(const Size(860, 700));
+        await shell.press(_K.f9);
+        await take('no_sidebar');
+        await shell.press(_K.f9);
+        await shell.resize(const Size(700, 700));
+        await take('700');
+        await shell.resize(const Size(400, 700));
+        await take('400');
+      }, variant: shellPlatform);
+    }
 
     testWidgets('split, details and jobs, ${b.name}', (t) async {
       final shell = await pump(

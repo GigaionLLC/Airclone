@@ -9,6 +9,7 @@ import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
 import '../../state/device_form.dart';
 import '../../state/diagnostics.dart' show redactSensitive;
+import '../../state/google_sign_in.dart';
 import '../../state/layout_options.dart';
 import '../../state/reconnect.dart';
 import '../add_remote_dialog.dart';
@@ -92,6 +93,9 @@ class LinuxFolderMessage extends ConsumerWidget {
     String error,
   ) {
     final usesSignIn = ref.watch(remoteUsesSignInProvider(remote.type));
+    final sharesGoogle = ref
+        .watch(sharedGoogleRemotesProvider)
+        .contains(remote.name);
     final stopped = error == kListingStopped;
     final pane = ref.read(paneProvider(this.pane).notifier);
     final tab = pane.currentTab;
@@ -110,10 +114,13 @@ class LinuxFolderMessage extends ConsumerWidget {
         isLocal: remote.isLocal,
         atTop: at.isEmpty,
         usesSignIn: usesSignIn,
+        sharesGoogle: sharesGoogle,
       ),
       details: stopped ? null : redactSensitive(error),
       actions: [
-        if (usesSignIn && looksLikeExpiredSignIn(error))
+        if (usesSignIn &&
+            (looksLikeExpiredSignIn(error) ||
+                sharesGoogle && looksRateLimited(error)))
           (
             'Sign in again',
             () async {

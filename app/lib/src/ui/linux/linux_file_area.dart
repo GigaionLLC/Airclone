@@ -34,6 +34,7 @@ import '../commands/window_scope.dart';
 import '../layout_kit/box_select.dart';
 import '../layout_kit/drag.dart';
 import '../layout_kit/places.dart';
+import '../layout_kit/press_gate.dart';
 import '../layout_kit/touch.dart';
 import '../listing_notices.dart';
 import '../native_drag.dart';
@@ -202,6 +203,15 @@ class _LinuxFileAreaState extends ConsumerState<LinuxFileArea> {
   Timer? _quietTimer;
   bool _slow = false;
   _Drawn? _drawn;
+
+  /// The place and the rows that are on the screen.
+  (_Place, LinuxRows)? _shows;
+
+  /// What is on screen is still what the pane has open. In the moment between a
+  /// change and the picture of it an item is not where it is seen, and a file of
+  /// its name can be in the other folder too: a press then is about nothing.
+  bool get _seen =>
+      _shows?.$1 == _placeOf(_state) && identical(_shows?.$2, _rows);
 
   LinuxItemsLayout? _layout;
   LinuxListFit? _list;

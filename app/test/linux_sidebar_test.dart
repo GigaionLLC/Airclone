@@ -23,6 +23,7 @@ import 'package:airclone/src/ui/linux/linux_remote_state.dart';
 import 'package:airclone/src/ui/linux/linux_sidebar.dart';
 import 'package:airclone/src/ui/linux/linux_sidebar_drop.dart';
 import 'package:airclone/src/ui/linux/linux_sidebar_row.dart';
+import 'package:airclone/src/ui/overflow_name.dart';
 import 'package:airclone/src/ui/native_drag.dart';
 import 'package:airclone/src/ui/pane_drag.dart';
 import 'package:airclone_rc/airclone_rc.dart';
@@ -146,6 +147,7 @@ void main() {
         ...['Home', 'All locations'],
         ...['Projects', 'Photos'],
         ...['box', 'work', 'Disk (X:)'],
+        'Transfers',
       ]);
       Finder lines() => find.byType(LinuxSidebarLine);
       expect(lines(), findsNWidgets(2));
@@ -165,7 +167,10 @@ void main() {
         t,
         overrides: [userLocationsProvider.overrideWith(_None.new)],
       );
-      expect(rows(t), ['All locations', 'box', 'work', 'Disk (X:)']);
+      expect(rows(t), [
+        ...['All locations', 'box', 'work', 'Disk (X:)'],
+        'Transfers',
+      ]);
       expect(find.byType(LinuxSidebarLine), findsOneWidget);
     }, variant: shellPlatform);
 
@@ -236,7 +241,7 @@ void main() {
   });
 
   group('rows', () {
-    testWidgets('a long name loses its middle, the tooltip has it all', (
+    testWidgets('a long name is whole, and the tooltip has the place', (
       t,
     ) async {
       final shell = await pumpLinux(t);
@@ -246,10 +251,11 @@ void main() {
       final wide = find.byWidgetPredicate(
         (w) => w is LinuxSidebarRow && w.label == name,
       );
-      final shown = t
-          .widget<Text>(find.descendant(of: wide, matching: find.byType(Text)))
-          .data!;
-      expect(shown, matches(RegExp(r'^A very.*\u2026.*full$')));
+      final shown = t.renderObject<RenderOverflowName>(
+        find.descendant(of: wide, matching: find.byType(OverflowName)),
+      );
+      expect(shown.lines.join(), name);
+      expect(shown.inked.right, lessThanOrEqualTo(shown.size.width + 1));
       expect(find.byTooltip('work:Trips/$name'), findsOneWidget);
       expect(find.byTooltip(name), findsNothing, reason: 'not two at once');
     }, variant: shellPlatform);
@@ -594,8 +600,8 @@ void main() {
     await drag(-40);
     expect(wide(), 216);
     await drag(300);
-    expect(wide(), 280);
-    await drag(-300);
+    expect(wide(), 420);
+    await drag(-400);
     expect(wide(), 180);
     expect(shell.container.read(sidebarWidthProvider), 180);
     await t.tapAt(edge());
@@ -648,7 +654,11 @@ void main() {
     expect(t.takeException(), isNull);
     final at = t.getRect(row('work'));
     expect(t.getRect(inSide('work')).right, at.right - 44);
-    expect(t.getCenter(find.byTooltip('Main menu')).dx, lessThan(1100));
+    final menu = find.descendant(
+      of: find.byType(LinuxSidebar),
+      matching: find.byTooltip('Main menu'),
+    );
+    expect(t.getCenter(menu).dx, lessThan(1100));
     // The edge is on the other side.
     await t.dragFrom(
       const Offset(1280 - 256 + 3, 500),

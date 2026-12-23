@@ -308,7 +308,8 @@ void main() {
       }
 
       expect(inSight('A long name 29'), isTrue);
-      expect(inSight('work'), isFalse);
+      expect(inSight('A long name 0'), isFalse);
+      expect(inSight('work'), isTrue, reason: 'the remote stays');
       for (final width in [1000.0, 700.0, 1600.0]) {
         await shell.resize(Size(width, 800));
         await t.pumpAndSettle();
@@ -319,6 +320,7 @@ void main() {
       mouse.hover(t.getCenter(find.byType(LinuxPathField)));
       await t.sendEventToBinding(mouse.scroll(const Offset(0, -9000)));
       await t.pumpAndSettle();
+      expect(inSight('A long name 0'), isTrue);
       expect(inSight('work'), isTrue);
       await t.sendEventToBinding(mouse.scroll(const Offset(0, 9000)));
       await t.pumpAndSettle();

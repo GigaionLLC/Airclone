@@ -71,7 +71,6 @@ class _LinuxSidebarPlacesState extends ConsumerState<LinuxSidebarPlaces> {
 
   /// The bookmark that is being dragged to another place in the list.
   String? _moving;
-  final _firstPin = GlobalKey();
 
   @override
   void dispose() {
@@ -313,12 +312,20 @@ class _LinuxSidebarPlacesState extends ConsumerState<LinuxSidebarPlaces> {
     }
   }
 
-  void _movePin(Offset global, int count) {
-    final first = _firstPin.currentContext?.findRenderObject();
-    if (first is! RenderBox) return;
-    final y = first.globalToLocal(global).dy;
-    setState(() => _gap = (y / first.size.height).round().clamp(0, count));
+  /// Before the first one whose middle is below the pointer. They are not all as
+  /// high.
+  void _movePin(Offset global, List<KitPlace> pins) {
+    var gap = 0;
+    for (final p in pins) {
+      final box = _nodes[_idOf(p)]?.context?.findRenderObject();
+      if (box is! RenderBox || !box.hasSize) return;
+      if (box.localToGlobal(box.size.center(Offset.zero)).dy > global.dy) break;
+      gap++;
+    }
+    setState(() => _gap = gap);
   }
+
+  static String _idOf(KitPlace p) => '${p.kind.name} ${p.address}';
 
   void _endMove(List<KitPlace> pins, {bool drop = false}) {
     final key = _moving;
@@ -359,7 +366,6 @@ class _LinuxSidebarPlacesState extends ConsumerState<LinuxSidebarPlaces> {
     final folders = _carried != null && linuxPinsOf(_carried!.files).isNotEmpty;
     const high = 9.0;
     return RawGestureDetector(
-      key: n == 0 ? _firstPin : null,
       gestures: {
         // Only for a mouse: a finger scrolls.
         if (pins.length > 1)
@@ -373,9 +379,9 @@ class _LinuxSidebarPlacesState extends ConsumerState<LinuxSidebarPlaces> {
                 (r) => r
                   ..onStart = (d) {
                     _moving = key;
-                    _movePin(d.globalPosition, pins.length);
+                    _movePin(d.globalPosition, pins);
                   }
-                  ..onUpdate = ((d) => _movePin(d.globalPosition, pins.length))
+                  ..onUpdate = ((d) => _movePin(d.globalPosition, pins))
                   ..onEnd = ((_) => _endMove(pins, drop: true))
                   ..onCancel = () => _endMove(pins),
               ),
@@ -511,7 +517,7 @@ class _LinuxSidebarPlacesState extends ConsumerState<LinuxSidebarPlaces> {
       final signIn =
           p.kind == KitPlaceKind.remote && watchNeedsSignIn(ref, p.remote);
       return _line(
-        id: '${p.kind.name} ${p.address}',
+        id: _idOf(p),
         glyph: linuxPlaceGlyph(p),
         label: label ?? p.label,
         place: p,

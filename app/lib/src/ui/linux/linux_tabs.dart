@@ -15,6 +15,7 @@ import 'linux_button.dart';
 import 'linux_drag.dart';
 import 'linux_header.dart' show linuxPlaces;
 import 'linux_icons.dart';
+import 'linux_item.dart' show linuxShortName;
 import 'linux_menus.dart';
 import 'linux_style.dart';
 
@@ -431,13 +432,21 @@ class _TabState extends ConsumerState<_Tab> {
                                   : null,
                             ),
                             foregroundDecoration: linuxFrame(s, _keys),
-                            child: Text(
-                              name,
-                              maxLines: 1,
-                              softWrap: false,
-                              overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.center,
-                              style: s.body,
+                            // The tab says the whole place in its tooltip.
+                            child: LayoutBuilder(
+                              builder: (context, box) => Text(
+                                linuxShortName(
+                                  context,
+                                  name,
+                                  style: s.body,
+                                  room: box.maxWidth,
+                                  ofRemote: tab.location.endsWith(':'),
+                                ),
+                                maxLines: 1,
+                                softWrap: false,
+                                textAlign: TextAlign.center,
+                                style: s.body,
+                              ),
                             ),
                           ),
                         ),

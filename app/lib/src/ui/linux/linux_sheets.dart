@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 
 import '../commands/command.dart' show CommandMark;
 import '../layout_kit/menu.dart';
+import '../overflow_name.dart';
 import '../theme/motion.dart';
 import 'linux_icons.dart';
 import 'linux_style.dart';
@@ -186,12 +187,13 @@ class _LinuxMenuSheetState extends State<LinuxMenuSheet> {
                 ),
                 child: Semantics(
                   header: true,
-                  child: Text(
-                    title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: s.title,
+                  child: Center(
+                    heightFactor: 1,
+                    child: OverflowName(
+                      title,
+                      align: TextAlign.center,
+                      style: s.title,
+                    ),
                   ),
                 ),
               )

@@ -70,6 +70,7 @@ extension _Drawing on _LinuxFileAreaState {
                   builder: (context, area) => _area(s, area.biggest, list),
                 ),
               ),
+              ?googleSignInBar(context, ref, s.remote),
             ],
           );
         },
@@ -118,6 +119,7 @@ extension _Drawing on _LinuxFileAreaState {
                 LinuxStyle.of(context).size.listTop -
                 LinuxStyle.of(context).size.listHeader,
           );
+    _shows = (_place, _rows);
     final Widget body;
     if (_rows.isNotEmpty) {
       _setLayout(layout, size.height);
@@ -163,33 +165,36 @@ extension _Drawing on _LinuxFileAreaState {
         key: _areaKey,
         fit: StackFit.expand,
         children: [
-          KitFilesDraggable(
-            canStart: () => _press?.drags ?? false,
-            start: _startDrag,
-            picture: LinuxDragPicture.new,
-            child: Listener(
-              behavior: HitTestBehavior.opaque,
-              onPointerDown: _down,
-              onPointerMove: _move,
-              onPointerUp: _up,
-              onPointerCancel: _cancel,
-              child: MouseRegion(
-                onHover: (e) {
-                  _pointer.value = e.localPosition;
-                  _updateHover();
-                },
-                onExit: (_) {
-                  _pointer.value = null;
-                  _updateHover();
-                },
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  excludeFromSemantics: true,
-                  supportedDevices: touchDevices,
-                  onLongPressStart: _heldDown,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [body, ?message],
+          KitPressGate(
+            open: () => _seen,
+            child: KitFilesDraggable(
+              canStart: () => _press?.drags ?? false,
+              start: _startDrag,
+              picture: LinuxDragPicture.new,
+              child: Listener(
+                behavior: HitTestBehavior.opaque,
+                onPointerDown: _down,
+                onPointerMove: _move,
+                onPointerUp: _up,
+                onPointerCancel: _cancel,
+                child: MouseRegion(
+                  onHover: (e) {
+                    _pointer.value = e.localPosition;
+                    _updateHover();
+                  },
+                  onExit: (_) {
+                    _pointer.value = null;
+                    _updateHover();
+                  },
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    excludeFromSemantics: true,
+                    supportedDevices: touchDevices,
+                    onLongPressStart: _heldDown,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [body, ?message],
+                    ),
                   ),
                 ),
               ),

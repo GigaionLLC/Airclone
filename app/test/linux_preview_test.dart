@@ -111,7 +111,7 @@ void main() {
     expect(client.looked, ['c.txt']);
     await t.pumpAndSettle();
     // Nobody answers here: it says so, and the next one still opens.
-    expect(_says('Could not load file'), findsOneWidget);
+    expect(_says('Could not load the file'), findsOneWidget);
     await shell.press(_K.arrowUp);
     await t.pump(LinuxStyle.keyWait);
     expect(_open(t), ['/b.txt']);

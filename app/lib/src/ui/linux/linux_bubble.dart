@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 
 import '../layout_kit/back.dart';
 import '../theme/motion.dart';
+import 'linux_menu.dart' show linuxMenuIsOpen;
 import 'linux_sheets.dart';
 import 'linux_style.dart';
 
@@ -103,8 +104,96 @@ Future<T?> showLinuxBubble<T>(
   return answer;
 }
 
+/// A bubble that belongs to a button and stays while the rest of the window is
+/// used: for the overlay of an `OverlayPortal`. A press beside it closes it and
+/// is still a press on what is there. It has the keyboard only when it
+/// [takesKeyboard], and gives it back.
+class LinuxHungBubble extends StatefulWidget {
+  const LinuxHungBubble({
+    super.key,
+    required this.anchor,
+    required this.width,
+    required this.group,
+    this.label,
+    this.beside = false,
+    required this.takesKeyboard,
+    required this.onClose,
+    required this.child,
+  });
+
+  /// In the overlay.
+  final Rect anchor;
+  final double width;
+
+  /// Of the `TapRegion` that the button is in too.
+  final Object group;
+  final String? label;
+  final bool beside;
+  final bool takesKeyboard;
+  final VoidCallback onClose;
+  final Widget child;
+
+  @override
+  State<LinuxHungBubble> createState() => _LinuxHungBubbleState();
+}
+
+class _LinuxHungBubbleState extends State<LinuxHungBubble> {
+  final _focus = FocusScopeNode(debugLabel: 'hung bubble');
+  FocusNode? _before;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.takesKeyboard) _take();
+  }
+
+  @override
+  void didUpdateWidget(LinuxHungBubble old) {
+    super.didUpdateWidget(old);
+    if (widget.takesKeyboard && !old.takesKeyboard) _take();
+  }
+
+  void _take() {
+    _before = FocusManager.instance.primaryFocus;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focus.requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    if (_focus.hasFocus && (_before?.context?.mounted ?? false)) {
+      _before!.requestFocus();
+    }
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Focus(
+    canRequestFocus: false,
+    skipTraversal: true,
+    // It is inside of the shell: Delete in here must not reach the files.
+    onKeyEvent: (_, _) => KeyEventResult.skipRemainingHandlers,
+    child: Shortcuts(
+      shortcuts: WidgetsApp.defaultShortcuts,
+      child: _BubbleHost(
+        anchor: widget.anchor,
+        width: widget.width,
+        label: widget.label,
+        beside: widget.beside,
+        focus: _focus,
+        close: widget.onClose,
+        group: widget.group,
+        child: widget.child,
+      ),
+    ),
+  );
+}
+
 class _BubbleHost extends StatelessWidget {
   const _BubbleHost({
+    this.group,
     required this.anchor,
     required this.width,
     required this.label,
@@ -114,6 +203,8 @@ class _BubbleHost extends StatelessWidget {
     required this.child,
   });
 
+  /// Null for one that keeps the rest of the window from being used.
+  final Object? group;
   final Rect anchor;
   final double width;
   final String? label;
@@ -144,9 +235,19 @@ class _BubbleHost extends StatelessWidget {
       final left = (anchor.center.dx - wide / 2)
           .clamp(edge, max(edge, box.maxWidth - edge - wide))
           .toDouble();
+      Widget region(Widget child) => group == null
+          ? child
+          : TapRegion(
+              groupId: group,
+              onTapOutside: (_) {
+                // A menu that was opened from it stands beside it.
+                if (!linuxMenuIsOpen) close();
+              },
+              child: child,
+            );
       return FocusScope(
         node: focus,
-        autofocus: true,
+        autofocus: group == null,
         onKeyEvent: (_, e) {
           // It is outside of the shell, so no key gets to the files.
           if (e.logicalKey != LogicalKeyboardKey.escape) {
@@ -157,20 +258,21 @@ class _BubbleHost extends StatelessWidget {
         },
         child: Stack(
           children: [
-            Positioned.fill(
-              child: Semantics(
-                label: 'Close',
-                button: true,
-                onTap: close,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  // Or there are two of them, one without a name.
-                  excludeFromSemantics: true,
+            if (group == null)
+              Positioned.fill(
+                child: Semantics(
+                  label: 'Close',
+                  button: true,
                   onTap: close,
-                  onSecondaryTap: close,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    // Or there are two of them, one without a name.
+                    excludeFromSemantics: true,
+                    onTap: close,
+                    onSecondaryTap: close,
+                  ),
                 ),
               ),
-            ),
             Positioned(
               left: !side
                   ? left
@@ -192,27 +294,29 @@ class _BubbleHost extends StatelessWidget {
                 tween: Tween(begin: 0, end: 1),
                 duration: motionDuration(context, LinuxStyle.fade),
                 builder: (_, v, child) => Opacity(opacity: v, child: child),
-                child: Semantics(
-                  scopesRoute: true,
-                  namesRoute: label != null,
-                  label: label,
-                  explicitChildNodes: true,
-                  child: LinuxBubble(
-                    arrowAt: !side
-                        ? anchor.center.dx - left
-                        : low
-                        ? bottom - anchor.center.dy
-                        : anchor.center.dy - max(top, anchor.top),
-                    up: side ? low : up,
-                    side: !side
-                        ? null
-                        : rtl
-                        ? AxisDirection.right
-                        : AxisDirection.left,
-                    most: side
-                        ? max(80, bottom - (low ? top : max(top, anchor.top)))
-                        : max(80, up ? above : below),
-                    child: child,
+                child: region(
+                  Semantics(
+                    scopesRoute: true,
+                    namesRoute: label != null,
+                    label: label,
+                    explicitChildNodes: true,
+                    child: LinuxBubble(
+                      arrowAt: !side
+                          ? anchor.center.dx - left
+                          : low
+                          ? bottom - anchor.center.dy
+                          : anchor.center.dy - max(top, anchor.top),
+                      up: side ? low : up,
+                      side: !side
+                          ? null
+                          : rtl
+                          ? AxisDirection.right
+                          : AxisDirection.left,
+                      most: side
+                          ? max(80, bottom - (low ? top : max(top, anchor.top)))
+                          : max(80, up ? above : below),
+                      child: child,
+                    ),
                   ),
                 ),
               ),

@@ -6,6 +6,11 @@ extension _Typing on _LinuxFileAreaState {
   KeyEventResult _key(FocusNode node, KeyEvent e) {
     if (e is KeyUpEvent || !node.hasPrimaryFocus) return KeyEventResult.ignored;
     if (_state.remote == null || _isMediaNow) return KeyEventResult.ignored;
+    // The name box or a question is on its way, and gets the keys once it is
+    // drawn. Delete right after F2 was never about the file.
+    if (_renaming != null || !(ModalRoute.of(context)?.isCurrent ?? true)) {
+      return KeyEventResult.handled;
+    }
     return _handles(e) ? KeyEventResult.handled : KeyEventResult.ignored;
   }
 
@@ -21,6 +26,8 @@ extension _Typing on _LinuxFileAreaState {
       return true;
     }
     if (_moves[key] case final move? when !keys.isAltPressed) {
+      // From where it is seen to be, or not at all.
+      if (!_seen) return true;
       // With Ctrl these two are about tabs.
       final page = move == ListMove.pageUp || move == ListMove.pageDown;
       if (page && (_toggle || keys.isControlPressed)) return false;
@@ -31,7 +38,7 @@ extension _Typing on _LinuxFileAreaState {
         !_shift &&
         !isAppleKeys &&
         !keys.isAltPressed) {
-      if (e is KeyDownEvent && _rows.has(_focus)) {
+      if (e is KeyDownEvent && _seen && _rows.has(_focus)) {
         _showFrame();
         _select(_selection.toggleFocused(), toggled: _focus);
         // The wheel may have taken it off the screen.

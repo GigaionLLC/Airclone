@@ -66,8 +66,11 @@ class LinuxName extends StatelessWidget {
     required this.style,
     this.lines = 1,
     this.align = TextAlign.start,
+    this.ofRemote = false,
   });
 
+  /// Remotes often differ only at the end, so that is the last to go.
+  final bool ofRemote;
   final String name;
   final TextStyle style;
   final int lines;
@@ -82,6 +85,7 @@ class LinuxName extends StatelessWidget {
         style: style,
         room: box.maxWidth,
         lines: lines,
+        ofRemote: ofRemote,
       );
       final text = Text(
         shown,
@@ -107,6 +111,7 @@ String linuxShortName(
   required TextStyle style,
   required double room,
   int lines = 1,
+  bool ofRemote = false,
 }) {
   if (!room.isFinite) return name;
   final measure = TextPainter(
@@ -131,7 +136,8 @@ String linuxShortName(
     final dot = name.lastIndexOf('.');
     final ending = dot <= 0 ? 0 : letters.length - _lettersTo(name, dot);
     String keep(int kept) {
-      final end = min(kept, max(kept ~/ 2, min(ending, 8)));
+      final least = ofRemote ? 6 : min(ending, 8);
+      final end = min(kept, max(kept ~/ 2, least));
       return '${letters.take(kept - end)}\u2026${letters.takeLast(end)}';
     }
 
@@ -149,7 +155,11 @@ String linuxShortName(
 int _lettersTo(String name, int at) => name.substring(0, at).characters.length;
 
 /// How wide [text] is on one line.
-double linuxTextWidth(BuildContext context, String text, TextStyle style) {
+double linuxTextWidth(BuildContext context, String text, TextStyle style) =>
+    linuxTextSize(context, text, style).width;
+
+/// How large [text] is on one line.
+Size linuxTextSize(BuildContext context, String text, TextStyle style) {
   final measure = TextPainter(
     text: TextSpan(
       text: text,
@@ -159,9 +169,9 @@ double linuxTextWidth(BuildContext context, String text, TextStyle style) {
     textScaler: MediaQuery.textScalerOf(context),
     maxLines: 1,
   )..layout();
-  final width = measure.width;
+  final size = measure.size;
   measure.dispose();
-  return width;
+  return size;
 }
 
 /// The arrow of a folder that opens in place.

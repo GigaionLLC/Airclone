@@ -13,8 +13,7 @@ import 'linux_view_button.dart';
 /// The strip at the bottom of a narrow window: Back and Forward, and at the
 /// other end the jobs, the tabs and the view.
 ///
-/// The jobs are here whenever there is something to say about them, because the
-/// side bar is not in sight.
+/// The transfers are always here, because the side bar is not in sight.
 class LinuxBottomBar extends StatelessWidget {
   const LinuxBottomBar({super.key});
 
@@ -30,17 +29,25 @@ class LinuxBottomBar extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: LinuxSizes.stripInset),
       child: Opacity(
         opacity: s.windowActive || s.lines ? 1 : LinuxSizes.stripOff,
-        child: const Material(
+        child: Material(
           type: MaterialType.transparency,
-          child: Row(
-            children: [
-              LinuxStep(back: true),
-              LinuxStep(back: false),
-              Spacer(),
-              LinuxJobsButton(),
-              LinuxTabsButton(),
-              LinuxViewButton(),
-            ],
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final one = s.size.input == LinuxInput.touch
+                  ? LinuxSizes.finger
+                  : LinuxSizes.searchWidth;
+              return Row(
+                children: [
+                  const LinuxStep(back: true),
+                  const LinuxStep(back: false),
+                  const Spacer(),
+                  // Beside the two steps, the tabs, and the two of the view.
+                  LinuxJobsButton(room: box.maxWidth - 5 * one - 1),
+                  const LinuxTabsButton(),
+                  const LinuxViewButton(),
+                ],
+              );
+            },
           ),
         ),
       ),

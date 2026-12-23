@@ -176,7 +176,12 @@ void main() {
         [180, 200, 256, 280],
       );
       expect(fit(1280).sidebar(220), 220);
-      expect(fit(1280).sidebar(900), 280);
+      expect(fit(1280).sidebar(900), 420);
+      // Wider for long names, and never at the cost of the files.
+      expect(fit(1280).sidebar(0, names: 270), 270);
+      expect(fit(1280).sidebar(0, names: 900), 300);
+      expect(fit(700).sidebar(0, names: 900), 260);
+      expect(fit(1280).sidebar(200, names: 900), 200);
     });
   });
 

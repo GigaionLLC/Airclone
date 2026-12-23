@@ -14,6 +14,7 @@ import '../commands/entry_target.dart';
 import '../layout_kit/facts.dart';
 import '../layout_kit/places.dart';
 import '../layout_kit/storage.dart';
+import '../overflow_name.dart';
 import 'linux_dialog.dart';
 import 'linux_facts.dart';
 import 'linux_icons.dart';
@@ -276,12 +277,18 @@ class LinuxFactsHead extends StatelessWidget {
           const SizedBox(height: LinuxSizes.cardPadding),
           Semantics(
             header: true,
-            child: LinuxName(
-              facts.title,
-              lines: 3,
-              align: TextAlign.center,
-              style: s.bigTitle,
-            ),
+            child: facts.ofPlace
+                ? OverflowName(
+                    facts.title,
+                    align: TextAlign.center,
+                    style: s.bigTitle,
+                  )
+                : LinuxName(
+                    facts.title,
+                    lines: 3,
+                    align: TextAlign.center,
+                    style: s.bigTitle,
+                  ),
           ),
           if (facts.kind case final kind?) ...[
             const SizedBox(height: LinuxSizes.stripInset),
