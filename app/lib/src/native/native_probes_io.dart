@@ -155,11 +155,12 @@ typedef _FindCloseDart = int Function(Pointer<Void>);
 const int _findDataBytes = 592;
 const int _findDataName = 44;
 
-/// FILE_ATTRIBUTE_HIDDEN and FILE_ATTRIBUTE_SYSTEM.
-const int _hiddenOrSystem = 0x2 | 0x4;
+/// FILE_ATTRIBUTE_HIDDEN. Not FILE_ATTRIBUTE_SYSTEM, which folders with an icon
+/// of their own have too: Windows lists a file that is only that.
+const int _hiddenFlag = 0x2;
 
-/// The names in each of [folders] (absolute paths) that Windows marks as hidden
-/// or as its own. A folder that cannot be read is left out of the answer.
+/// The names in each of [folders] (absolute paths) that Windows marks as hidden.
+/// A folder that cannot be read is left out of the answer.
 ///
 /// One listing per folder, never a question per file, which on a network drive
 /// would be a round trip each. It still waits for the disk: not for the main
@@ -189,7 +190,7 @@ Map<String, Set<String>> windowsHiddenNames(List<String> folders) {
         final names = <String>{};
         try {
           do {
-            if (found.cast<Uint32>().value & _hiddenOrSystem != 0) {
+            if (found.cast<Uint32>().value & _hiddenFlag != 0) {
               names.add((found + _findDataName).cast<Utf16>().toDartString());
             }
           } while (next(handle, found) != 0);
