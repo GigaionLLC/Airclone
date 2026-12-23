@@ -80,8 +80,8 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
   experimental layouts** under Settings → Appearance. There it is called `Windows Style`. It arranges
   itself for any size of window; phones and televisions have a first, simple version. The Web UI offers it too. See
   [The Explorer layout](browsing.md#the-explorer-layout).
-- **macOS Style and Linux Style** (⏳) can be picked once experimental layouts are shown, but for now they
-  are the Airclone layout with other keys. macOS Style is not in the builds from Apple's stores, nor in
+- **macOS Style and Linux Style** (⏳) can be picked once experimental layouts are shown, but they are not
+  finished: the window around the files is their own, the files in it still look like Airclone's. macOS Style is not in the builds from Apple's stores, nor in
   the `.ipa`.
 - **Choose your look** is shown once when you first open Airclone, and any time from Settings →
   Appearance. On Windows and Android, except on Android TV, it is only in Settings for now, because the

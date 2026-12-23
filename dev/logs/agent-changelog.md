@@ -13,6 +13,13 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22 17:15] - Linux Style: the frame, the order of its files, and its commands
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/linux/*`; `app/lib/src/state/` (new `linux_options`, `listing_order`; `arranged_layout`, `browser_controller`, `explorer_view`, `hidden_files`, `mount_controller`, `pane_tabs`, `title_bar`, `view_memory`, `window_tabs`); `app/lib/src/ui/` (new `commands/more_commands`, `commands/unmount_action`; `commands/`, `layout_kit/menu*`, `layouts/layout_spec`, `icons/`, `column_header`, `title_bar_row`, `window_buttons`, `shortcuts_dialog`); tests `linux_*`
+**Database/API Changes:** New preference `linux_options_v1`; `listSize` in the view memory; `SortKey` has a fourth value, `type`, stored by Linux Style only
+**Summary:** Linux Style has a window of its own, with a simple version of every part. Folders stand between its files and hidden ones come last, in the pane itself, so what is on screen is what a range, Select all and a delete take. Its keys are written out in full: Ctrl+D pins and never deletes.
+
 ## [2026-12-22] - macOS Style: the frame, with stand-ins for every part
 
 **Agent:** Claude Code (Claude Opus 5.6)

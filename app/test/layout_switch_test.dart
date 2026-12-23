@@ -19,8 +19,9 @@ import 'package:airclone/src/ui/commands/entry_target.dart';
 import 'package:airclone/src/ui/home_screen.dart' show HomeScreen;
 import 'package:airclone/src/ui/inspector_panel.dart';
 import 'package:airclone/src/ui/layouts/layout_spec.dart';
+import 'package:airclone/src/ui/linux/linux_icons.dart';
+import 'package:airclone/src/ui/linux/linux_shell.dart';
 import 'package:airclone/src/ui/mac/mac_shell.dart';
-import 'package:airclone/src/ui/shell/classic_shell.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -153,7 +154,7 @@ void main() {
     testWidgets('${layout.name}: works, with its own keys', (t) async {
       final shell = await pumpShell(t, prefs: _on);
       await shell.use(layout);
-      final own = layout == AppLayout.mac ? MacShell : ClassicShell;
+      final own = layout == AppLayout.mac ? MacShell : LinuxWideShell;
       expect(find.byType(own), findsOneWidget);
       await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
       await t.sendKeyEvent(LogicalKeyboardKey.keyT);
@@ -188,8 +189,8 @@ void main() {
     Focus.of(
       t.element(
         find.descendant(
-          of: find.byTooltip('Hide sidebar'),
-          matching: find.byType(Icon),
+          of: find.byTooltip('Show as icons'),
+          matching: find.byType(LinuxIcon),
         ),
       ),
     ).requestFocus();
@@ -197,12 +198,12 @@ void main() {
     await t.sendKeyEvent(LogicalKeyboardKey.enter);
     await t.pumpAndSettle();
     expect(shell.state(0).path, '');
-    expect(shell.container.read(sidebarVisibleProvider), isFalse);
+    expect(shell.state(0).viewMode, ViewMode.grid);
   }, variant: shellPlatform);
 
   testWidgets('Go to folder opens what was typed, or says why not', (t) async {
     final shell = await pumpShell(t, prefs: _on);
-    await shell.use(AppLayout.linux);
+    await shell.use(AppLayout.explorer);
     final home = t.element(find.byType(HomeScreen));
     AppCommands.goToFolder.call(CommandScope(home, home as WidgetRef));
     await t.pumpAndSettle();
@@ -254,7 +255,8 @@ void main() {
     shell.set(inspectorVisibleProvider, true);
     await shell.container.read(paneSplitRatioProvider.notifier).set(.3);
     await shell.use(linux);
-    expect(shell.container.read(sidebarWidthProvider), 240);
+    // As wide as the window says, until it is dragged.
+    expect(shell.container.read(sidebarWidthProvider), 0);
     expect(shell.container.read(inspectorVisibleProvider), isFalse);
     expect(shell.container.read(paneSplitRatioProvider), .5);
     shell.set(sidebarWidthProvider, 200.0);
