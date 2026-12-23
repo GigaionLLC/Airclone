@@ -55,7 +55,9 @@ class MacFolderMessage extends ConsumerWidget {
       case MacFolderState.notAsked || MacFolderState.loading:
         return MacMessage.loading(name: name);
       case MacFolderState.empty:
-        final hidden = at == s.path ? s.hiddenUndecryptable : 0;
+        final hidden =
+            s.columns?.listings[at]?.hiddenNames ??
+            (at == s.path ? s.hiddenUndecryptable : 0);
         return MacMessage(
           glyph: hidden > 0 ? Glyph.encrypt : Glyph.folder,
           title: hidden > 0 ? 'Names cannot be read' : 'Empty folder',

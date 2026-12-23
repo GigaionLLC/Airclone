@@ -138,7 +138,9 @@ typedef KitPlaceDrop =
 /// Shows [place] in the active pane, or the start page when it is null.
 void openPlace(WidgetRef ref, KitPlace? place) {
   final pane = ref.read(paneProvider(ref.read(activePaneProvider)).notifier);
-  place == null ? pane.goHome() : pane.goTo(place.remote, place.path);
+  place == null
+      ? pane.goHome()
+      : pane.goTo(place.remote, place.path, place: true);
 }
 
 /// Opens [place] (the start page when it is null) in a new tab of the window.
