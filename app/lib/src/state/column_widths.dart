@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const double kColumnMinWidth = 100;
+const double kColumnMinWidth = 150;
 const double kColumnMaxWidth = 900;
 
 @immutable

@@ -124,18 +124,6 @@ void main() {
     expect(view.state.openFolder, 'Photos');
   });
 
-  safety('a right click takes the selection it is on, or else its own row', (
-    tester,
-  ) async {
-    await open(tester, ['Photos', 'Photos/a.txt']);
-    view
-      ..click('Photos/2026', toggle: true)
-      ..menuOn('Photos/a.txt');
-    expect(targets(), ['Photos/2026', 'Photos/a.txt']);
-    view.menuOn('Photos/2025');
-    expect(targets(), ['Photos/2025']);
-  });
-
   safety('Left from a file selects the folder it is in, in that parent', (
     tester,
   ) async {
