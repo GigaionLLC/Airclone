@@ -81,6 +81,8 @@ const _surfaces = <String, List<String>>{
 /// Commands with a home of their own outside the menus: the navigation row, the
 /// tab row, the Details button and the keyboard.
 const _ownHome = {
+  // Shift+Del, beside Delete.
+  'deleteForGood',
   'back',
   'forward',
   'up',
