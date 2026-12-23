@@ -43,6 +43,26 @@ void main() {
     r.expectFocus('with the box gone');
   });
 
+  for (final (word, first) in [
+    ('notes 1', 'Meeting notes 1.md'),
+    ('udget', 'Budget'),
+  ]) {
+    _tv('Enter in the search goes to the first of what it found: $word', (
+      r,
+    ) async {
+      await _work(r);
+      await r.up();
+      await r.goTo('Search');
+      await r.ok();
+      r.t.testTextInput.enterText(word);
+      await r.settle();
+      await r.t.testTextInput.receiveAction(TextInputAction.search);
+      await r.settle();
+      expect(r.at, startsWith(first));
+      r.expectFocus('after Enter');
+    });
+  }
+
   _tv('the first Down after a search that was not used moves', (r) async {
     await _work(r);
     final first = r.at;

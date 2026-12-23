@@ -520,6 +520,9 @@ class _TvFocusSeedState extends State<TvFocusSeed> {
     if (focused is! FocusScopeNode) return;
     // The root of everything, for a moment while a route comes up.
     if (focused.context == null) return _schedule();
+    // The page has asked for something in it, which takes effect in a moment. One
+    // further would be the second result of a search, after Enter.
+    if (focused.focusedChild != null) return;
     if (_firstIn(focused) case final first?) return first.requestFocus();
     focused.nextFocus();
     final went = focused.focusedChild;
