@@ -13,6 +13,14 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-23] - Notes of the final 1.2.0
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `dev/releases/v1.2.0.md` (new), `docs/store/store-release-notes.txt`, this changelog
+**Database/API Changes:** None
+**Summary:** Jake asked for the full 1.2.0. The app is the one of v1.2.0-rc1 (build 171, never sent to a store). The
+store text names no style, because Apple's stores get it too and have no macOS Style.
+
 ## [2026-12-23] - Invented names in examples, and a check for it
 
 **Agent:** Claude Code (Claude Opus 5.6)
