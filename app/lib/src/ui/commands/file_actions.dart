@@ -2,11 +2,15 @@
 /// pane's toolbar and menus and the command list (`app_commands.dart`).
 library;
 
+import 'package:airclone_rc/airclone_rc.dart' show RcloneFile;
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../rclone/models/job.dart';
 import '../../rclone/models/remote.dart';
+import '../../state/app_layout.dart';
+import '../../state/arranged_layout.dart';
 import '../../state/bookmarks_controller.dart';
 import '../../state/browser_controller.dart';
 import '../../state/clipboard_controller.dart';
@@ -42,20 +46,27 @@ import 'window_scope.dart';
 /// [ref] and [index] are here only so a delete made INSIDE the overlay re-lists
 /// the pane behind it. Without that the file stays on screen until something
 /// else happens to refresh, which reads as the delete having failed.
+///
+/// A file that was selected when it opened hands that on to the one it closes
+/// on. Not in Airclone's own layout, where a selection is a list one collects.
 Future<void> previewEntry(
   BuildContext context,
   BrowserState state,
   EntryLoc loc, {
   required WidgetRef ref,
   required int index,
-}) {
+}) async {
   final remote = state.remote;
-  if (remote == null) return Future<void>.value();
+  if (remote == null) return;
   // Taken now: a delete can finish after the pane, its `ref` or the overlay
   // are gone, or with another tab in front.
   final ctrl = ref.read(paneProvider(index).notifier);
   final tab = ctrl.currentTab;
-  return showQuickLook(
+  final follows =
+      ref.read(arrangedLayoutProvider) != AppLayout.airclone &&
+      setEquals(_selectedPaths(ref.read(paneProvider(index))), {loc.path});
+  RcloneFile? last;
+  await showQuickLook(
     context,
     remote,
     loc.parentPath,
@@ -64,8 +75,31 @@ Future<void> previewEntry(
     // The unfiltered listing, for the subtitle files beside a video.
     allSiblings: loc.siblings,
     onChanged: () => ctrl.reloadFolders([loc.parentPath], tab: tab),
+    onShows: (f) => last = f,
   );
+  if (!follows || last == null || !context.mounted) return;
+  if (!identical(ctrl.currentTab, tab)) return;
+  final now = ref.read(paneProvider(index));
+  // Picked or gone elsewhere meanwhile, such as with "Show in folder".
+  if (now.path != state.path || now.remote != remote) return;
+  if (_selectedPaths(now).any((p) => p != loc.path)) return;
+  final to = joinPath(loc.parentPath, last!.name);
+  if (now.search.inSubfolders) {
+    if (now.search.hits.any((h) => h.absPath == to)) ctrl.selectSearchHit(to);
+  } else if (now.viewMode.byPath) {
+    // The tree takes any path. One that is gone must not stay selected.
+    final there = now.childrenOf(loc.parentPath) ?? const [];
+    if (there.any((f) => f.name == last!.name)) ctrl.selectTreeOnly(to);
+  } else {
+    ctrl.setSelection({last!.name});
+  }
 }
+
+Set<String> _selectedPaths(BrowserState s) => s.search.inSubfolders
+    ? {?s.search.selectedPath}
+    : s.viewMode.byPath
+    ? s.tree.selected
+    : {for (final n in s.selected) joinPath(s.path, n)};
 
 /// Leave the results for [loc]'s folder with [loc] selected and on screen —
 /// what the old Search dialog did when a result was clicked.

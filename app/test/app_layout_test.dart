@@ -70,6 +70,11 @@ void main() {
       expect(a.defaultSkin, Skin.forHost());
     });
 
+    test('people read the name of the look, and the saved id stays', () {
+      expect(AppLayout.explorer.label, 'Windows Style');
+      expect(AppLayout.explorer.name, 'explorer');
+    });
+
     test('Explorer is confirmed nowhere yet', () {
       const e = AppLayout.explorer;
       expect(e.skins, [Skin.windows]);

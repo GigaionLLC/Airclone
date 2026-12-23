@@ -82,11 +82,11 @@ const Map<String, IconData> kExplorerCommandIcons = {
   'show': FluentIcons.eye_20_regular,
   'navPane': FluentIcons.panel_left_20_regular,
   'details': FluentIcons.panel_right_20_regular,
-  'previewPane': FluentIcons.panel_right_contract_20_regular,
   'compactView': FluentIcons.text_line_spacing_20_regular,
   'checkBoxes': FluentIcons.checkbox_checked_20_regular,
   'extensions': FluentIcons.rename_20_regular,
   'hiddenItems': FluentIcons.eye_off_20_regular,
+  'previewPane': FluentIcons.panel_right_gallery_20_regular,
   'splitView': FluentIcons.layout_column_two_20_regular,
   // Transfers.
   'transfer': FluentIcons.arrow_swap_20_regular,

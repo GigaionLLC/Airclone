@@ -43,6 +43,9 @@ String explorerNameBeside((Remote?, String) folder, (Remote?, String) other) {
   return '$name (${said.isEmpty ? remote.name : said})';
 }
 
+/// The address is larger than the rest of the bars.
+const double explorerAddressText = 14;
+
 /// [addressOf], or Home when there is no [remote].
 String explorerAddress(Remote? remote, String path) =>
     remote == null ? kExplorerHome : addressOf(remote, path);

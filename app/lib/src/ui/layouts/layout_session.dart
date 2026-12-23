@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../state/app_layout.dart';
 import '../../state/arranged_layout.dart';
 import '../../state/browser_controller.dart';
+import '../../state/restore_tabs.dart';
 import '../../state/shell_layout.dart';
 import '../../state/window_tabs.dart';
 import '../commands/side_panes.dart';
@@ -31,6 +32,7 @@ void arrangeWindow(WidgetRef ref, AppLayout to) {
         .changeViewScope(viewScopeOf(from), viewScopeOf(to));
   }
   layoutSpec(to).enter?.call(ref, keepTabs: keepTabs);
+  if (layoutSpec(to).windowTabs) ref.read(tabKeeperProvider.notifier).start();
 }
 
 /// What a layout remembers about the window: which side panes and bars are

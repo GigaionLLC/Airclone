@@ -241,7 +241,7 @@ kind icon. So the first thing worth doing is waiting a moment. A remote that sen
 nothing at all for 20 seconds is not tried again until you refresh the folder.
 
 After that there are three different actions, and picking the wrong one wastes
-time. In the Explorer layout they are under `View` → `Thumbnails` and called
+time. In Windows Style they are under `View` → `Thumbnails` and called
 `Load missing thumbnails`, `Load all in this folder` and `Make thumbnails again`.
 
 | Action | Desktop location | Phone location | What it does |

@@ -63,7 +63,7 @@ class ExplorerCrumbs extends ConsumerWidget {
       }
 
       final style = DefaultTextStyle.of(context).style.copyWith(
-        fontSize: 12,
+        fontSize: explorerAddressText,
         fontWeight: FontWeight.w400,
         color: s.c.text,
       );

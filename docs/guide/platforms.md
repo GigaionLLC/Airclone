@@ -56,7 +56,7 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 | Save mobile data: only small thumbnails load | | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ❌ | ⏳ |
 | Search, find duplicates, get a public link | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Desktop layout (sidebar, two panes, top bar) | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ | ⚠️ | ⚠️ |
-| Explorer layout (experimental, turned on in Settings) | | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ |
+| Windows Style layout (experimental, turned on in Settings) | | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ |
 | macOS Style and Linux Style layouts | | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
 | Choose your look: Windows, macOS, Linux or Airclone | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Interface size (80–250%, and `AIRCLONE_SCALE`) | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
@@ -76,17 +76,18 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 - **Tablets** (⚠️) get these only in the desktop layout, which needs a window at least 700 pixels
   wide. Android TV always uses the phone layout, with the tabs as a side rail, and you drive it with
   the remote.
-- **The Explorer layout** (⚠️) is still being tested, so it is hidden until you turn on **Show
-  experimental layouts** under Settings → Appearance. There it is called `Windows Style`. It arranges
-  itself for any size of window; phones and televisions have a first, simple version. The Web UI offers it too. See
-  [The Explorer layout](browsing.md#the-explorer-layout).
+- **Windows Style** (⚠️) is still being tested, so it is hidden until you turn on **Show
+  experimental layouts** under Settings → Appearance. It is arranged like Windows Explorer, for any size
+  of window; phones and televisions have a first, simple version. The Web UI offers it too. See
+  [Windows Style](browsing.md#windows-style).
 - **macOS Style and Linux Style** (⏳) can be picked once experimental layouts are shown, but for now they
   are the Airclone layout with other keys. macOS Style is not in the builds from Apple's stores, nor in
   the `.ipa`.
 - **Choose your look** is shown once when you first open Airclone, and any time from Settings →
   Appearance. On Windows and Android, except on Android TV, it is only in Settings for now, because the
-  look meant for them is not finished. `Windows Style` is there only while experimental layouts are shown, because it is the Explorer
-  layout; the other three are Airclone's own arrangement, each with its own colors and shapes. See
+  look meant for them is not finished. `Windows Style` is there only while experimental layouts are shown,
+  because it is a layout of its own; the other three are Airclone's own arrangement, each with its own
+  colors and shapes. See
   [Choosing how Airclone looks](getting-started.md#choosing-how-airclone-looks).
 - **Open in another app** on a desktop opens a file straight from a drive you have already mounted
   for that remote, with no download first. Without a mount, and on phones, it downloads a copy
@@ -261,7 +262,7 @@ fonts. Until then those tracks are listed in the subtitle menu as *can't be show
 whose default subtitle is a picture plays with subtitles off rather than showing nothing.
 
 **Drag and drop, and the tree view, are desktop features.** On a touch screen, long-pressing an item
-opens its menu, which is the same gesture a drag would need. In the Explorer layout a mouse attached to
+opens its menu, which is the same gesture a drag would need. In Windows Style a mouse attached to
 a tablet can drag files inside Airclone, but not to or from other apps. A tree with indentation and three
 columns does not fit on a phone.
 

@@ -1013,7 +1013,9 @@ abstract final class AppCommands {
     whileTyping: true,
     mark: CommandMark.check,
     part: LayoutPart.previewPane,
-    applies: (s) => s.spec.parts.contains(LayoutPart.previewPane),
+    applies: (s) =>
+        s.spec.parts.contains(LayoutPart.previewPane) &&
+        s.ref.read(sidePanesProvider).previews,
     isOn: (s) => _sidePanes(s).isShown(SidePane.preview),
     run: (s) => _sidePanes(s).toggle(SidePane.preview),
   );

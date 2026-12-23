@@ -192,6 +192,7 @@ void main() {
       AppCommands.sort: 'Sort by',
       AppCommands.show: 'its three parts are listed here',
       AppCommands.details: 'Properties',
+      AppCommands.previewPane: 'Preview fills the screen here',
       AppCommands.transfer: 'its parts are in the menus themselves',
       AppCommands.pasteInto: 'Paste',
       AppCommands.thumbnails: 'its parts are under View',

@@ -492,6 +492,7 @@ void main() {
     _test(
       'a folder is said to be merged, a file to be replaced',
       {
+        'work:': {'src/Docs/y.txt', 'src/a.txt'},
         'box:': {'Docs/x.txt', 'a.txt'},
       },
       (app) async {
@@ -502,6 +503,78 @@ void main() {
         await app.choose('Replace and merge');
         await app.send(['a.txt']);
         await app.choose('Replace');
+      },
+    );
+
+    for (final type in [JobType.copy, JobType.move]) {
+      _test(
+        '${type.name}: a file and a folder never replace each other',
+        {
+          'work:': {'src/one', 'src/two/y.txt', 'src/a.txt'},
+          'box:': {'one/x.txt', 'two', 'a.txt'},
+        },
+        (app) async {
+          await app.send(['one'], type: type);
+          expect(find.textContaining('There it is a folder'), findsOneWidget);
+          expect(find.text('Merge'), findsNothing);
+          expect(find.text('Replace'), findsNothing);
+          await app.choose('Skip these');
+          expect(app.client.transfers, isEmpty);
+          await app.send(['two'], type: type);
+          expect(find.textContaining('There it is a file'), findsOneWidget);
+          expect(find.text('Replace'), findsNothing);
+          await app.answer('Keep both');
+          expect(app.client.transfers, ['work:src/two/ > box:two (2)/']);
+
+          // Together with one that can be replaced, the answer is for that one.
+          app.client.calls.clear();
+          await app.send(['one', 'a.txt'], type: type);
+          expect(find.textContaining('both are kept'), findsOneWidget);
+          await app.choose('Replace');
+          expect(app.client.transfers, [
+            'work:src/one > box:one (2)',
+            'work:src/a.txt > box:a.txt',
+          ]);
+        },
+      );
+    }
+
+    _test(
+      'a linked folder on this computer is known to be a folder',
+      {
+        'C:/': {'src/one/x.txt'},
+        'box:': {'one'},
+      },
+      (app) async {
+        await app.send(
+          ['one'],
+          from: const Remote(
+            name: 'Disk',
+            type: 'local',
+            fs: 'C:/',
+            isLocal: true,
+          ),
+        );
+        // The engine finds it only when asked the way folders are listed.
+        final asked = app.client.calls.lastWhere(
+          (c) => c.$1 == 'operations/stat',
+        );
+        expect(asked.$2['fs'], contains('copy_links=true'));
+        expect(find.textContaining('There it is a file'), findsOneWidget);
+        await app.choose('Cancel');
+      },
+    );
+
+    _test(
+      'what the source does not say is asked about as before',
+      {
+        'box:': {'one/x.txt'},
+      },
+      (app) async {
+        app.client.statError = 'no answer';
+        await app.send(['one']);
+        expect(find.text('Merge'), findsOneWidget);
+        await app.choose('Cancel');
       },
     );
 

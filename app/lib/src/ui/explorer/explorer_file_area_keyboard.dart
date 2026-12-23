@@ -72,6 +72,8 @@ extension _Typing on _ExplorerFileAreaState {
       if (_box != null) {
         _endBox();
         _select(_boxFrom);
+      } else if (_state.isListing) {
+        _ctrl.stop();
       } else if (search.inSubfolders && search.selectedPath != null) {
         _ctrl.selectSearchHit(null);
       } else if (_state.hasSelection) {

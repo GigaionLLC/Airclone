@@ -6,6 +6,7 @@ import '../commands/app_commands.dart' show explorerRenamesInPlace;
 import '../layout_kit/text_size.dart';
 import '../layouts/layout_page.dart';
 import '../layouts/layout_spec.dart';
+import '../restore_tabs_row.dart';
 import '../settings_screen.dart' show TitleBarSettingsRow;
 import 'explorer_form.dart';
 import 'explorer_keys.dart';
@@ -26,8 +27,9 @@ final explorerSpec = LayoutSpec(
     LayoutPart.extensions,
     LayoutPart.checkBoxes,
     LayoutPart.compact,
+    LayoutPart.previewPane,
   },
-  settings: const [TitleBarSettingsRow()],
+  settings: const [TitleBarSettingsRow(), RestoreTabsSettingsRow()],
   enter: (ref, {required keepTabs}) =>
       ref.read(explorerSessionProvider.notifier).enter(),
   leave: (ref, {required keepTabs}) =>

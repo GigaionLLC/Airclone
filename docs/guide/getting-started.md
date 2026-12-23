@@ -64,7 +64,7 @@ of each, and the window behind the page changes as you try them:
 
 | Look | What it is | Suggested on |
 |---|---|---|
-| **Windows Style** (like Windows Explorer) | The [Explorer layout](#the-explorer-layout-experimental). It is experimental, so it is only on the page once you have turned those on. | Windows, Android |
+| **Windows Style** (like Windows Explorer) | The [Windows Style layout](#windows-style-experimental). It is experimental, so it is only on the page once you have turned those on. | Windows, Android |
 | **macOS Style** (like Finder) | Airclone's own arrangement in the colors and shapes of macOS | macOS, iPhone, iPad |
 | **Linux Style** (like Nautilus) | Airclone's own arrangement in the colors and shapes of GNOME | Linux |
 | **Airclone** | Airclone's own arrangement, colors and shapes | Android TV |
@@ -98,7 +98,7 @@ the three tabs shown as a side rail on the left instead of along the bottom.
 
 This guide says "on the desktop" to mean the wide layout and "on the phone" to mean the narrow one.
 
-### The Explorer layout (experimental)
+### Windows Style (experimental)
 
 There is a second arrangement, built like Windows Explorer. It is still being tested, so it
 is off until you ask for it: turn on **Settings → Appearance → Show experimental layouts**, then pick
@@ -108,7 +108,7 @@ selections stay open either way, and nothing is listed again.
 It can be tried on every kind of device and arranges itself for the size of the window. Phones and
 televisions have only a first, simple version so far.
 On a foldable phone it is chosen separately for the folded and the open screen, unlike the other looks.
-[Browsing your files](browsing.md#the-explorer-layout) describes what is different in it.
+[Browsing your files](browsing.md#windows-style) describes what is different in it.
 
 ### Making everything bigger or smaller
 

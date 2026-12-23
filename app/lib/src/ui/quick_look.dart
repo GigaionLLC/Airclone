@@ -22,6 +22,10 @@ import 'theme/tokens.dart';
 import 'touch.dart' show textEditingHasFocus;
 import 'tv.dart' show tvOverscan;
 
+/// Changes each time Quick Look opens, so that what plays beside the files can
+/// stop: the same film would sound twice.
+final quickLooksOpenedProvider = StateProvider<int>((_) => 0);
+
 /// Opens an immersive Quick Look overlay over [entries] (a listing within
 /// [parentPath] of [remote]), starting near [startIndex]. Only files are shown;
 /// folders are skipped. Reuses [PreviewContent] for the body.
@@ -51,6 +55,10 @@ Future<void> showQuickLook(
   /// lost when the barrier is tapped, so this fires the moment it happens.
   VoidCallback? onChanged,
 
+  /// Told each time another file comes on screen, not about the first. Null once
+  /// the last one was deleted.
+  ValueChanged<RcloneFile?>? onShows,
+
   /// The folder's FULL listing, when [entries] is a filtered view of it. A
   /// video finds its subtitle files here, and a filter for `mkv` must not hide
   /// the `.srt` beside it. Defaults to [entries].
@@ -78,6 +86,10 @@ Future<void> showQuickLook(
     _ => false,
   };
 
+  ProviderScope.containerOf(
+    context,
+    listen: false,
+  ).read(quickLooksOpenedProvider.notifier).state++;
   return showGeneralDialog<void>(
     context: context,
     barrierDismissible: !fullscreen,
@@ -105,6 +117,7 @@ Future<void> showQuickLook(
         initialIndex: initial,
         fullscreen: fullscreen,
         onChanged: onChanged,
+        onShows: onShows,
         allSiblings: allSiblings ?? entries,
       ),
     ),
@@ -167,6 +180,7 @@ class _QuickLook extends ConsumerStatefulWidget {
     required this.initialIndex,
     required this.fullscreen,
     this.onChanged,
+    this.onShows,
     required this.allSiblings,
   });
 
@@ -180,6 +194,9 @@ class _QuickLook extends ConsumerStatefulWidget {
 
   /// See showQuickLook.
   final VoidCallback? onChanged;
+
+  /// See showQuickLook.
+  final ValueChanged<RcloneFile?>? onShows;
 
   /// See showQuickLook. Only read for sidecar subtitles.
   final List<RcloneFile> allSiblings;
@@ -291,6 +308,7 @@ class _QuickLookState extends ConsumerState<_QuickLook> {
         modTime: file.modTime,
       );
     });
+    if (at == _i) widget.onShows?.call(_files[_i]);
   }
 
   /// Copies the file's full `remote:path` to the clipboard — the string you
@@ -350,6 +368,7 @@ class _QuickLookState extends ConsumerState<_QuickLook> {
     final at = _files.indexWhere((f) => identical(f, file));
     if (at < 0) return;
     if (_files.length == 1) {
+      widget.onShows?.call(null);
       // Nothing left to show, so close - this overlay and nothing else: it may
       // be closing already, or have a dialog on top of it.
       final route = ModalRoute.of(context);
@@ -367,6 +386,7 @@ class _QuickLookState extends ConsumerState<_QuickLook> {
       if (before || _i >= _files.length) _i--;
     });
     if (before && _pager.hasClients) _pager.jumpToPage(_i);
+    widget.onShows?.call(_files[_i]);
   }
 
   /// A delete is running. A second one would ask about a file already going.
@@ -460,6 +480,7 @@ class _QuickLookState extends ConsumerState<_QuickLook> {
       _i = page;
       _chrome = true;
     });
+    widget.onShows?.call(_files[page]);
     if (!widget.fullscreen || _isMedia(_files[page])) return;
     // A film left behind takes the focus with it when it goes.
     WidgetsBinding.instance.addPostFrameCallback((_) {

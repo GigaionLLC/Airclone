@@ -3,12 +3,13 @@ import '../state/cloud_placeholder.dart';
 import '../state/host_platform.dart';
 import '../state/media_formats.dart';
 import 'dialog_body.dart';
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:http/http.dart' as http;
+
 import 'package:pdfrx/pdfrx.dart';
 
 import 'package:airclone_rc/airclone_rc.dart';
@@ -19,6 +20,7 @@ import '../state/sidecar_subs.dart';
 import 'format.dart';
 import 'media_preview.dart';
 import 'open_external_action.dart';
+import 'preview_bytes.dart';
 import 'theme/tokens.dart';
 import 'zoomable_network_image.dart';
 
@@ -144,6 +146,15 @@ bool isImagePreview(RcloneFile file) => _kindFor(file) == _PreviewKind.image;
 bool isAudioPreview(RcloneFile file) => _kindFor(file) == _PreviewKind.audio;
 bool isVideoPreview(RcloneFile file) => _kindFor(file) == _PreviewKind.video;
 
+/// Whether the preview of this file is a player that would start by itself. Not
+/// so for what the browser cannot play: the preview then says so instead.
+bool playsInPreview(RcloneFile file) =>
+    (isAudioPreview(file) || isVideoPreview(file)) &&
+    !(HostPlatform.isWeb && isUnplayableInBrowser(_extOf(file.name)));
+
+/// Whether there is anything to show of this file besides its name.
+bool canPreview(RcloneFile file) => _kindFor(file) != _PreviewKind.unsupported;
+
 IconData _iconFor(_PreviewKind kind) {
   switch (kind) {
     case _PreviewKind.image:
@@ -258,6 +269,7 @@ class PreviewContent extends ConsumerWidget {
     this.siblings,
     this.scroll,
     this.onControls,
+    this.passing = false,
   });
 
   final Remote remote;
@@ -286,6 +298,10 @@ class PreviewContent extends ConsumerWidget {
 
   /// See [MediaPreviewBody.onControls].
   final ValueChanged<bool>? onControls;
+
+  /// Shown only until something else is selected, so a picture or a PDF that is
+  /// still loading then has to stop. It is not kept for later either.
+  final bool passing;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -355,13 +371,17 @@ class PreviewContent extends ConsumerWidget {
   ) {
     switch (kind) {
       case _PreviewKind.image:
-        return _ImageBody(ref0: ref0, background: imageBackground);
+        return _ImageBody(
+          ref0: ref0,
+          background: imageBackground,
+          passing: passing,
+        );
       case _PreviewKind.text:
         return _TextBody(ref0: ref0, asMarkdown: false, scroll: scroll);
       case _PreviewKind.markdown:
         return _TextBody(ref0: ref0, asMarkdown: true, scroll: scroll);
       case _PreviewKind.pdf:
-        return _PdfBody(ref0: ref0);
+        return _PdfBody(ref0: ref0, passing: passing);
       case _PreviewKind.video:
       case _PreviewKind.audio:
         // In a browser, playback is the browser's own decoder - media_kit's web
@@ -506,23 +526,58 @@ class _Header extends StatelessWidget {
 /// SAME widget the desktop pop-out window uses, so zoom is identical in both),
 /// keeping the sunken surface fill and the dialog's themed error card.
 class _ImageBody extends StatelessWidget {
-  const _ImageBody({required this.ref0, this.background});
+  const _ImageBody({
+    required this.ref0,
+    this.background,
+    required this.passing,
+  });
 
   final ObjectRef ref0;
   final Color? background;
 
+  /// See [PreviewContent.passing].
+  final bool passing;
+
+  /// A picture that is shown small is not decoded larger than this.
+  static const _passingPx = 2048;
+
   @override
   Widget build(BuildContext context) {
     final c = AircloneTheme.of(context);
+    Widget failed(BuildContext _, Object error, [StackTrace? _]) => _Message(
+      icon: Icons.broken_image_outlined,
+      title: 'Could not load image',
+      detail: '$error',
+    );
+    if (passing) {
+      return ColoredBox(
+        color: background ?? c.surfaceSunken,
+        child: PreviewBytes(
+          from: ref0,
+          failed: failed,
+          builder: (_, bytes) => InteractiveViewer(
+            maxScale: 8,
+            child: Center(
+              child: Image(
+                image: ResizeImage(
+                  MemoryImage(bytes),
+                  width: _passingPx,
+                  height: _passingPx,
+                  policy: ResizeImagePolicy.fit,
+                ),
+                fit: BoxFit.contain,
+                errorBuilder: failed,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return ZoomableNetworkImage(
       url: ref0.url,
       headers: ref0.headers,
       backgroundColor: background ?? c.surfaceSunken,
-      errorBuilder: (context, error, stack) => _Message(
-        icon: Icons.broken_image_outlined,
-        title: 'Could not load image',
-        detail: '$error',
-      ),
+      errorBuilder: failed,
     );
   }
 }
@@ -541,6 +596,7 @@ class _TextBody extends StatefulWidget {
 }
 
 class _TextBodyState extends State<_TextBody> {
+  final _gone = Completer<void>();
   late final Future<_TextResult> _future = _fetch();
 
   /// Shared by the code view's Scrollbar and its scroll view. A Scrollbar with
@@ -551,24 +607,17 @@ class _TextBodyState extends State<_TextBody> {
 
   @override
   void dispose() {
+    _gone.complete();
     if (widget.scroll == null) _ownScroll.dispose();
     super.dispose();
   }
 
   Future<_TextResult> _fetch() async {
-    final resp = await http.get(
-      Uri.parse(widget.ref0.url),
-      headers: widget.ref0.headers,
+    final (:bytes, cut: truncated) = await readObject(
+      widget.ref0,
+      limit: _maxTextBytes,
+      stop: _gone.future,
     );
-    if (resp.statusCode < 200 || resp.statusCode >= 300) {
-      throw Exception('HTTP ${resp.statusCode}');
-    }
-    var bytes = resp.bodyBytes;
-    var truncated = false;
-    if (bytes.length > _maxTextBytes) {
-      bytes = bytes.sublist(0, _maxTextBytes);
-      truncated = true;
-    }
     // Lenient decode so a stray non-UTF8 byte never throws.
     final text = const Utf8Decoder(allowMalformed: true).convert(bytes);
     return _TextResult(text, truncated);
@@ -663,37 +712,48 @@ class _TextBodyState extends State<_TextBody> {
 
 /// PDF preview via pdfrx, with a fallback message on failure.
 class _PdfBody extends StatelessWidget {
-  const _PdfBody({required this.ref0});
+  const _PdfBody({required this.ref0, required this.passing});
 
   final ObjectRef ref0;
+
+  /// See [PreviewContent.passing].
+  final bool passing;
 
   @override
   Widget build(BuildContext context) {
     final c = AircloneTheme.of(context);
+    Widget failed(BuildContext _, Object error, [_, _]) => _Message(
+      icon: Icons.picture_as_pdf_outlined,
+      title: 'Could not open PDF',
+      detail: '$error',
+    );
+    final params = PdfViewerParams(
+      loadingBannerBuilder: (context, bytesDownloaded, totalBytes) =>
+          const Center(child: CircularProgressIndicator()),
+      errorBannerBuilder: failed,
+    );
     try {
       return Container(
         color: c.surfaceSunken,
-        child: PdfViewer.uri(
-          Uri.parse(ref0.url),
-          headers: ref0.headers,
-          params: PdfViewerParams(
-            loadingBannerBuilder: (context, bytesDownloaded, totalBytes) =>
-                const Center(child: CircularProgressIndicator()),
-            errorBannerBuilder: (context, error, stack, documentRef) =>
-                _Message(
-                  icon: Icons.picture_as_pdf_outlined,
-                  title: 'Could not open PDF',
-                  detail: '$error',
+        child: passing
+            ? PreviewBytes(
+                from: ref0,
+                failed: failed,
+                builder: (_, bytes) => PdfViewer.data(
+                  bytes,
+                  // It tells two documents apart by this name alone.
+                  sourceName: 'preview ${identityHashCode(bytes)}',
+                  params: params,
                 ),
-          ),
-        ),
+              )
+            : PdfViewer.uri(
+                Uri.parse(ref0.url),
+                headers: ref0.headers,
+                params: params,
+              ),
       );
     } catch (e) {
-      return _Message(
-        icon: Icons.picture_as_pdf_outlined,
-        title: 'Could not open PDF',
-        detail: '$e',
-      );
+      return failed(context, e);
     }
   }
 }
