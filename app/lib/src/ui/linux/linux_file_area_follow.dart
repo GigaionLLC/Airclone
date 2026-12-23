@@ -53,6 +53,7 @@ extension _Following on _LinuxFileAreaState {
     _added = const {};
     _deleted = false;
     _nextResult = null;
+    _keptResult = null;
     _press = null;
     _hover.value = null;
     _slow = false;
@@ -201,6 +202,7 @@ extension _Following on _LinuxFileAreaState {
     }
     final picked = _selectionIn(now);
     if (picked.isEmpty) return;
+    _dropFoldersAround(was, now);
     // A listing only takes away. The user picked something else.
     if (was == null ||
         !_selectionIn(was).selected.containsAll(picked.selected)) {
@@ -211,6 +213,35 @@ extension _Following on _LinuxFileAreaState {
     _rememberFocus();
     if (picked.length == 1) _afterFrame(_revealFocused);
   }
+
+  /// Among the folders that are open in place, a search leaves a folder on the
+  /// screen for what is found in it. "Select all" is about what was found: with
+  /// that folder it would take everything else in there too, which is not shown.
+  void _dropFoldersAround(BrowserState? was, BrowserState now) {
+    if (!_tree || now.filter.trim().isEmpty) return;
+    final before = was?.tree.selected ?? const <String>{};
+    final around = {
+      for (final r in _rows.all)
+        if (r.file != null &&
+            now.isTreeSelected(r.path) &&
+            !before.contains(r.path) &&
+            !_found(r))
+          r.path,
+    };
+    if (around.isEmpty) return;
+    final place = _place;
+    scheduleMicrotask(() {
+      if (!mounted || place != _place) return;
+      final rest = _state.tree.selected.difference(around);
+      final focus = rest.contains(_focus) ? _focus : rest.firstOrNull;
+      _select(EntrySelection(selected: rest, anchor: focus, focus: focus));
+    });
+  }
+
+  /// Whether the search is what [row] is there for.
+  bool _found(LinuxRow row) =>
+      row.file != null &&
+      (!_tree || matchesName(row.file!.name, _state.filter));
 
   void _watchLoading(BrowserState now) {
     if (linuxFolderState(now) != LinuxFolderState.loading) {
@@ -242,6 +273,15 @@ extension _Following on _LinuxFileAreaState {
         was.search.inSubfolders != now.search.inSubfolders ||
         now.search.inSubfolders && !identical(was.search.hits, now.search.hits);
     if (!changed) return;
+    final again =
+        was.filter == now.filter &&
+        was.search.inSubfolders &&
+        now.search.inSubfolders;
+    if (!again) {
+      _keptResult = null;
+    } else if (was.search.selectedPath case final path?) {
+      _keptResult = (path: path, first: _searches[_place.$1]?.first == path);
+    }
     final place = _place;
     scheduleMicrotask(() {
       if (!mounted || place != _place) return;
@@ -273,12 +313,31 @@ extension _Following on _LinuxFileAreaState {
 
   void _selectFirstResult() {
     if (_rows.order.isEmpty) return;
-    // Not the first after a delete, but the one that comes next.
-    final i = math.min(_nextResult ?? 0, _rows.order.length - 1);
+    final kept = _keptResult;
+    final next = _nextResult;
+    _keptResult = null;
     _nextResult = null;
+    var first = kept?.first ?? true;
+    final String id;
+    if (kept != null && _rows.has(kept.path)) {
+      // The same folders looked through again: a job that ends does that, and
+      // Delete must not find another file selected than the user did.
+      id = kept.path;
+    } else if (next != null) {
+      // Not the first after a delete, but the one that comes next.
+      id = _rows.order[math.min(next, _rows.order.length - 1)];
+      first = true;
+    } else if (first) {
+      final row = _rows.all.where(_found).firstOrNull;
+      if (row == null) return;
+      id = row.id;
+    } else {
+      // The one the user picked is gone, and no other takes its place.
+      return;
+    }
     _framed = false;
-    _select(EntrySelection.only(_rows.order[i]));
-    _searches[_place.$1]?.first = _rows.order[i];
+    _select(EntrySelection.only(id), says: false);
+    if (first) _searches[_place.$1]?.first = id;
     _afterFrame(_revealFocused);
   }
 
@@ -337,8 +396,8 @@ extension _Following on _LinuxFileAreaState {
 
   /// Makes [next] the pane's selection. With [toggled], that row was clicked to
   /// change sides; rows that share its name go with it, because the pane selects
-  /// by name.
-  void _select(EntrySelection next, {String? toggled}) {
+  /// by name. With [says] a result that cannot be selected says why.
+  void _select(EntrySelection next, {String? toggled, bool says = true}) {
     _added = const {};
     _searches[_place.$1]?.first = null;
     final ids = next.selected;
@@ -347,7 +406,19 @@ extension _Following on _LinuxFileAreaState {
       if (_results) {
         // One at a time: they live in many folders.
         final id = ids.contains(next.focus) ? next.focus : ids.firstOrNull;
-        final path = _rows.row(id)?.path;
+        var path = _rows.row(id)?.path;
+        // Only its path is remembered. With a file and a folder that have the
+        // same one, Delete could take the other.
+        if (path != null && _rows.all.where((r) => r.path == path).length > 1) {
+          if (says) {
+            showLinuxMessage(
+              context,
+              'More than one item here is called '
+              '"${_rows.row(id)!.file!.name}". Right-click the one you mean.',
+            );
+          }
+          path = null;
+        }
         if (path != _state.search.selectedPath) _ctrl.selectSearchHit(path);
       } else {
         final byPath = _state.viewMode.byPath;

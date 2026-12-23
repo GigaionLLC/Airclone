@@ -229,6 +229,10 @@ class _LinuxFileAreaState extends ConsumerState<LinuxFileArea> {
   /// The place of the result that was deleted.
   int? _nextResult;
 
+  /// The result that was selected when the folders were looked through again,
+  /// and whether nobody had asked for it: it was only the first.
+  ({String path, bool first})? _keptResult;
+
   // ---- A drag ----
 
   KitDropTarget? _drop;

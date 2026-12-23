@@ -34,6 +34,8 @@ extension _Typing on _LinuxFileAreaState {
       if (e is KeyDownEvent && _rows.has(_focus)) {
         _showFrame();
         _select(_selection.toggleFocused(), toggled: _focus);
+        // The wheel may have taken it off the screen.
+        _revealFocused();
       }
       return true;
     }

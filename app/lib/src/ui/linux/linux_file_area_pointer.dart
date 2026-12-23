@@ -175,7 +175,7 @@ extension _Pointing on _LinuxFileAreaState {
     if (secondary) {
       _click = null;
       // Beside the items the selection stays: the menu is about the folder.
-      if (id != null) _select(before.forMenu(id));
+      if (id != null) _select(before.forMenu(id), says: false);
       _press = _Press(
         e,
         content: content,
@@ -378,7 +378,7 @@ extension _Pointing on _LinuxFileAreaState {
       }
       return;
     }
-    if (id != null) _select(_selection.forMenu(id));
+    if (id != null) _select(_selection.forMenu(id), says: false);
     _openMenu(id, d.globalPosition);
   }
 }

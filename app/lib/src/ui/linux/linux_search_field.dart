@@ -143,7 +143,11 @@ class _LinuxSearchFieldState extends ConsumerState<LinuxSearchField> {
         _pane.selectSearchHit(hits.first.absPath);
       }
     } else if (s.viewMode.byPath) {
-      final rows = s.treeRows.where((r) => r.isEntry).toList();
+      // Not the folders that are only there for what is in them.
+      final rows = [
+        for (final r in s.treeRows)
+          if (r.isEntry && matchesName(r.file.name, s.filter)) r,
+      ];
       if (rows.isEmpty) return _nothingHere(s);
       if (s.selectedTreeRows.length != 1) _pane.selectTreeOnly(rows.first.path);
     } else {
