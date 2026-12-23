@@ -339,6 +339,24 @@ counts, transfers, bandwidth, engine        ExplorerStatusBar
 
 ---
 
+## 🐧 The Linux Style layout (experimental)
+
+[`ui/linux/`](../../app/lib/src/ui/linux/), one region per file, put together in `linux_shell.dart`. Wide windows only:
+up to 682 wide, on touch and on a television it is `PlainShell`. Every color and size is in `linux_style.dart`.
+
+- **Who takes a key**: the files first (`linux_file_area_keys.dart`: arrows, Ctrl+Space, the menu key), then the window
+  (`linux_shell.dart`): commands by `linux_keys.dart`, and last a letter, which begins a search. After every way to another
+  folder or tab the keyboard is on the files.
+- **A search is remembered once, by tab**, in the file area: what was selected and the scroll position before it. The first
+  result is selected by itself; when the search ends that one is let go of, and one the user picked stays selected.
+- **The selection is the pane's**, never a copy in the view. A row (`LinuxRow`) knows the folder it was listed in, and
+  delete, rename, drag and Properties use that one: in results and open folders it is not the open folder.
+- [linux_whole_test.dart](../../app/test/linux_whole_test.dart) uses it from one part to the next;
+  [linux_every_row_test.dart](../../app/test/linux_every_row_test.dart) presses every row of every menu;
+  `flutter test --dart-define=shots=true test/linux_pictures_test.dart` writes pictures to `build/explorer_shots/`.
+
+---
+
 ## 🎨 "Choose how Airclone looks"
 
 One page with one choice, a **look**: a layout and a skin together. [`look_intro.dart`](../../app/lib/src/ui/look_intro.dart), with its cards in

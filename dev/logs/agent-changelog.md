@@ -13,6 +13,14 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22 18:55] - Linux Style: one working layout for desktop windows
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/linux/*`; `app/lib/src/state/{bookmarks_controller,browser_controller}.dart`; `app/lib/src/ui/`: `commands/app_commands.dart`, `layouts/layout_spec.dart`, `layout_kit/{menu_panel,place_drop,rename_field}.dart`, `explorer/explorer_regions.dart`, `folder_tools.dart`, `preview_dialog.dart`, `shortcuts_dialog.dart`, `encrypt_remote_dialog.dart`, `network_stream_dialog.dart`; tests `linux_*`; wiki and guide
+**Database/API Changes:** None
+**Summary:** The four parts of Linux Style are joined: header with path, search and tabs; side bar, All locations and jobs; grid, list, search results and rename; menus, properties and preview. Tests go from one part to the next, press every row of every menu, and check the exact path each delete, move, paste and rename hits.
+Empty trash can be about a remote that was right-clicked in the side bar. Still experimental: not tried by hand, and a window up to 682 wide is Airclone's.
+
 ## [2026-12-22 17:15] - Linux Style: the frame, the order of its files, and its commands
 
 **Agent:** Claude Code (Claude Opus 5.6)
