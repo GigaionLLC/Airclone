@@ -7,10 +7,19 @@ listing you see is fetched from the remote when you open the folder.
 
 If you have not connected anything yet, start with [getting started](getting-started.md).
 
-## Two shells, one browser
+## Which design this page is about
 
-Airclone draws one of two layouts, and the choice is made on the **width of the window in logical
-pixels**, not on the operating system:
+Airclone has three styles, and you pick one the first time you open it: [Windows Style](#windows-style),
+[macOS Style](#macos-style) and [Linux Style](#linux-style). They do the same things with the same files, but
+buttons, menus and keys are where you know them from. What is special in each is in its own section below.
+
+The rest of this page also describes the **Airclone design** from before, which you still have if you
+updated and kept it. Where it names a button without naming a style, it means that design. The names of most
+commands are the same everywhere, and `Ctrl+K` finds any command in every style.
+
+### The two arrangements of the Airclone design
+
+Which one you see depends on the **width of the window in logical pixels**, not on the operating system:
 
 - **700 pixels wide or more** — the desktop shell: sidebar, one or two panes, a details panel, a
   transfers dock along the bottom.
@@ -21,7 +30,7 @@ So an Android tablet or an iPad gets the desktop layout, and a desktop window dr
 switches to the phone layout while you watch. An Android TV always gets the phone shell, with the
 bottom tabs moved to a left-hand side rail.
 
-Everything below says which shell it applies to when the two differ.
+Everything below says which of the two it applies to when they differ.
 
 ## Panes
 
@@ -38,7 +47,7 @@ neither pane can be squeezed below a fifth of the area, and the position is reme
 launches.
 
 Click anywhere in a pane to make it the **active** pane. The active pane is what the keyboard, the
-sidebar, the details panel and the status bar all follow. In the default Airclone skin the active
+sidebar, the details panel and the status bar all follow. In the `Airclone` look the active
 pane is marked with a small coloured dot at the left of its address row.
 
 **On the phone** the split is opt-in and off by default. Open `⋯` (`More actions`) in the pane
@@ -98,6 +107,10 @@ Opening things:
 On touch you can also **pull down on the list to refresh** it. The desktop refreshes with the
 `Refresh` button or `F5`.
 
+If a refresh fails, the files you were looking at stay on screen under a bar that says they may be out
+of date. You can keep working with them. The bar has `Try again`, and `Sign in again` when the sign-in
+has expired. If the folder itself is gone, the error replaces the list instead.
+
 ## View modes
 
 | View | Called | Shows | Available on |
@@ -114,8 +127,8 @@ list on a phone.
 
 On the desktop the `View` menu in the command row carries the modes plus four icon sizes:
 `Extra large icons`, `Large icons`, `Medium icons` and `Small icons`. Picking a size also switches
-the pane to Icons. Under the `Windows Explorer`, `macOS Finder` and `Linux (GNOME)` skins the pane
-additionally gets a small segmented switcher next to the `Sort` menu, and the Windows skin puts
+the pane to Icons. If you kept the Airclone design in the colors of a system (`Airclone with Windows colors` and the like), the pane
+additionally gets a small segmented switcher next to the `Sort` menu, and the Windows colors put
 `Details view` and `Large thumbnails` toggles in the bottom-right of the status bar.
 
 On the phone, `⋯` → `View` lists `List`, `Grid` and `Gallery`, and the view button in the header
@@ -181,7 +194,9 @@ folder match. When nothing does, the pane says `No matches` rather than `Empty f
 - the row at the bottom of the pane, `Search subfolders for "<what you typed>"`. It shows whenever
   the box has text, including under `No matches`, and on a TV it is where DOWN takes you.
 
-`Ctrl+Shift+F` on the desktop does the same and keeps what you typed.
+`Ctrl+Shift+F` on the desktop does the same and keeps what you typed. In Windows Style on a
+desktop or tablet the switch is the drop-down inside the search box, and the results are rows like
+any other files, with a `Folder` column.
 
 Subfolders scans the folder you are in and everything beneath it once, then searches that as you
 type, so refining a search costs nothing. The line under the box shows `Scanning <folder>…` with a
@@ -209,12 +224,17 @@ and says so. Start from a smaller folder to search the rest.
 **On the desktop**, click a file to select it and click it again to deselect. Click more files to add
 them. `Ctrl+A` selects everything currently displayed and `Esc` clears the selection. The status bar
 shows the count and the total size, and the command row shows `N selected` with the actions that
-apply to it.
+apply to it. Folders have no size in a listing, and some online documents have none either, so a
+selection with any of those reads `at least 12 MB`, or shows no size when none is known. To measure
+a folder, use `Folder size`.
 
 **On touch**, long-press an item and choose `Select` at the top of the menu. The pane drops into
 selection mode: a plain tap now toggles items instead of opening them, and the pane header turns
 into a selection bar with a close button, the live count, select-all, `Copy`, `Cut` and `Delete`.
-The system Back button clears a selection before it does anything else.
+The system Back button clears a selection before it does anything else. In Windows Style, Back at
+the top of a tab goes to This PC, from there to the tab you used before, and only then out of the app.
+Leaving with Back while files are on their way puts Airclone in the background: they go on, and are still
+listed when you come back.
 
 `Select all` is deliberately narrower than it sounds in two views:
 
@@ -334,7 +354,7 @@ a drop-down from the toolbar on a desktop, and the same set of operations in the
 | **Public link** | A shareable link, where the backend can mint one. This is usually where you decide a file is the one to send. |
 | **Checksums** | The same dialog the file list offers. |
 | **Copy path** | The full `remote:path`, for the console, a script or a message. |
-| **Delete** | Always last in the menu and set apart from the rest, because it is the one that cannot be undone. |
+| **Delete** | Always last in the menu and set apart from the rest. On a disk of this computer it moves to the Recycle Bin or Trash; elsewhere it cannot be undone. |
 | **Open in another app** | Hands the file to whatever your system uses for it. On iPhone and iPad it is **Open in Quick Look**: the previewer Files and Mail use, which shows Word, Excel, PowerPoint, Pages, Numbers, Keynote and more, with its own share button. A type Quick Look cannot show opens the share sheet instead. Android and desktop have no built-in previewer, so there the file opens in another app. |
 | **Share…** | Phones only, where the system has a share sheet. |
 
@@ -351,37 +371,70 @@ what is there.
 
 ## Thumbnails
 
+<p align="center">
+  <img src="../screenshots/thumbnails-grid.png" alt="A folder of a cloud shown as a grid of pictures" width="760">
+</p>
+
 Thumbnails are generated by Airclone itself: images are decoded from their bytes, videos have a
 frame captured. They are cached on disk, and **the cache is encrypted at rest** — bound to your
 rclone config password when the config is encrypted.
 
-Thumbnails are **on by default**. Local folders are always on, because there is no bandwidth to
-spend. For a cloud remote you can turn them off per remote: `View` → `Thumbnails` on the desktop, or
-the `Thumbnails` switch in the phone's `⋯` sheet. The choice is remembered for that remote. For a
-local folder the menu reads `Thumbnails (always on)` and does nothing.
+Thumbnails are **on by default**. In Windows Style each remote has its own choice, and this
+computer has one for all its disks and folders: `Pictures and videos`, `Pictures only`, or
+`Off, show icons`. It is under `View` → `Thumbnails` (in the View sheet on a phone), and in the
+right-click menu of every drive, remote and location. The first line of that menu says which place
+the choice is for, or what overrules it: `Off everywhere (Settings)` or `Saving mobile data`.
+The Airclone design has one switch for the open place, `View` → `Thumbnails` or `Thumbnails` in the
+phone's `⋯` sheet, which turns all of them on or off.
 
-Three maintenance actions appear once thumbnails are on for the remote you are looking at:
+Settings → `Thumbnails and previews` holds what counts everywhere:
+
+| Setting | What it does |
+|---|---|
+| `Always show icons, never thumbnails` | turns thumbnails off for all places. The choices of the places are kept for later. Also under `View` → `Show` in Windows Style. |
+| `Pictures on folders` | `On this computer` (the default), `Everywhere` or `Never`. A folder shows the first picture inside it. On a remote that takes a listing and a download for each folder on screen, so it is off there unless you choose `Everywhere`. |
+| `Save mobile data` | Android phones and tablets. On mobile data only pictures up to 1 MB load, and no videos. On by default. |
+| `Stored thumbnails` | how much is on disk, with `Clear`. At most 1 GB, or 250 MB on phones and televisions; those not looked at for the longest go first. Not in the Web UI, where a browser keeps none. |
+| `Keep in memory only` | never writes a thumbnail to disk. |
+
+A thumbnail that is stored is always shown, whatever the network. Otherwise Airclone downloads the
+original to make one, but on a remote not when:
+
+- the picture is **over 10 MB**, or the remote does not say how large it is. Point at the icon to see
+  why; right-click → `Show thumbnail (downloads 38 MB)` makes that one anyway.
+- **this device cannot decode it.** HEIC, AVIF and TIFF depend on the system, so Airclone tries a tiny
+  picture of each once per start. SVG and camera raw files keep their icon.
+
+A remote that sends nothing for 20 seconds is given up and not asked again until you refresh the
+folder or use `Load missing thumbnails`. A slow one may take as long as it needs. Every remote has its
+own places in the line, so one that hangs does not hold up another, or this computer.
+
+A folder's picture is remembered too. On a cloud remote Airclone looks for changes when a tile appears
+and the last look was more than 15 minutes ago, when the remote reports that the folder changed, or
+when you opened the folder and its first picture was different.
+
+Three actions appear once thumbnails are on for the place you are looking at. The Airclone design has
+the older names, in brackets:
 
 | Action | What it does |
 |---|---|
-| `Reload thumbnails` | asks tiles that never loaded to try again; tiles that already have a picture are untouched. This is the cheap fix for "some of them didn't appear". |
-| `Load all in this folder` | fetches a thumbnail for every image and video in the folder, not only the ones on screen, so scrolling is instant afterwards. It tells you how many it is loading, or says `No images or videos to load here`. |
-| `Rebuild (clear cache)` — `Rebuild thumbnails (clear cache)` on the phone | throws away what is cached and regenerates every visible thumbnail. Use it when a cached picture is stale or plainly wrong. |
+| `Load missing thumbnails` (`Reload thumbnails`) | asks tiles that never loaded to try again; tiles that already have a picture are untouched. This is the cheap fix for "some of them didn't appear". |
+| `Load all in this folder` | loads a thumbnail for every image and video in the folder, not only the ones on screen, so scrolling is instant afterwards. It first asks, and says how many there are and how much that downloads; the ones already stored are left out. The status bar counts along with a `Stop`; leaving the folder stops it too. |
+| `Make thumbnails again` (`Rebuild (clear cache)`) | makes the thumbnails on screen again from the files; in Windows Style only those of the place whose menu it is. Use it when a cached picture is stale or plainly wrong. |
 
-On the desktop these sit at the foot of the `View` menu. On the phone they are inside the collapsed
-`ADVANCED` group at the bottom of the `⋯` sheet. (That group is just a collapsed heading. It is not
-related to the Advanced mode setting and everybody has it.)
+In the Airclone design these sit at the foot of the `View` menu. On its phone version they are inside the collapsed
+`ADVANCED` group at the bottom of the `⋯` sheet.
 
 Two things Airclone will refuse to do:
 
 - **It will not download an online-only file just to draw a thumbnail.** See
   [Files stored online only](#files-stored-online-only) below — Airclone shows the plain type icon
   rather than pulling the whole file down to make a picture of it.
-- **It will not fetch an enormous image original.** Images above 128 MiB are skipped. Videos are not
+- **It will not fetch an enormous image original.** Images above 128 MiB are skipped, also when asked for. Videos are not
   size-limited, because a frame is streamed rather than the whole file read.
 
-The disk cache is managed in Settings → `Storage & updates` → `Cache`, which shows how much
-is on disk and offers `Clear cache`.
+Copies of files you previewed or opened in another app are kept apart, in Settings →
+`Storage & updates` → `Cache`.
 
 ## Files stored online only
 
@@ -393,7 +446,7 @@ would need downloading before you touch them. **Folders are marked the same way*
 says the folder's contents are not here — worth seeing before opening one that would pull down
 gigabytes.
 
-Asking for one thumbnail anyway is a right-click: `Show thumbnail (downloads it)`. That choice lasts
+Asking for one thumbnail anyway is a right-click: `Show thumbnail (downloads 3.0 MB)`. That choice lasts
 for the session and is not remembered, because a decision made on home wifi should not still apply
 on a hotel connection next week.
 
@@ -407,7 +460,7 @@ placeholder, never the file, so you can work through a synced folder freely on a
 | Browse, sort, search, rename, move | Free. Nothing is downloaded. |
 | Preview / Quick Look | **Asks.** Shows the size and a `Download & preview` button. |
 | Checksum | **Asks**, the same way. |
-| Thumbnail | Skipped, and the file shows a cloud outline instead. Right-click → `Show thumbnail (downloads it)` if you want one for that file. |
+| Thumbnail | Skipped, and the file shows a cloud outline instead. Right-click → `Show thumbnail (downloads 3.0 MB)` if you want one for that file. |
 | Duplicate scan | Skips them, and tells you how many it skipped and how much they hold. |
 | Download, Copy, Sync, Backup | **Proceeds.** Downloading is the thing you asked for. |
 
@@ -432,7 +485,7 @@ and on the platform, which is why the list is not identical everywhere:
 | `Copy path`, `Checksums…` | always (Checksums for files) |
 | `Copy`, `Cut`, `Paste` | always (Paste when something is on the clipboard) |
 | `Copy to…`, `Move to…`, `Open in other pane` | always |
-| `Set as sync source`, `Sync … into this folder…` | folders, Advanced mode only |
+| `Set as sync source`, `Sync … into this folder…` | folders; the second once a source is set |
 | `Compress…` | builds allowed to start another program |
 | `Extract here`, `Extract to…`, `List contents…` | the same builds, and only on a recognised archive. Extracting also needs rclone 1.75.1 or newer, since older versions can write outside the destination folder; Settings says so when yours is older |
 | `Rename`, `Delete` | always |
@@ -443,26 +496,58 @@ rclone's local backend cannot write to, so on a phone you copy the file and past
 folder instead.
 
 Right-clicking or long-pressing **empty space** in a pane gives a shorter menu: `Paste`,
-`New folder`, `Refresh`, `Select all`, plus the sync-source items in Advanced mode.
+`New folder`, `Refresh`, `Select all`, plus the sync-source items.
 
-Deleting always confirms first, and the wording is blunt on purpose:
-"This permanently deletes the folder and everything inside it. This cannot be undone." There is no
-undo and no trash of Airclone's own — what the remote itself does with a deleted file is the
-remote's business.
+A **new folder** is looked for after it was made. If it is not there, because you may not write there
+or the name is not allowed, a message says so and why.
+
+S3 and other bucket storage keeps files only, so an empty folder does not last there. Airclone adds a
+small file called `.airclone` to a folder you make there, and to an empty one you copy or move there.
+It goes along when the folder is renamed, moved or copied, and does not count in the size of a folder.
+You can delete it. If nothing else is in the folder, the folder then goes too. At the top of such a
+remote a new folder is a new **bucket**: it gets no file, and its name has rules, which the dialog says.
+
+**Deleting on a disk of this computer** moves files and folders to the Recycle Bin on Windows, or to the
+Trash on a Mac and on Linux. It asks nothing, a short message says where they went, and you bring them
+back with the system's own bin. To delete for good, press `Shift+Delete`, or `Option+Cmd+Backspace` on a
+Mac: that always asks. Airclone also asks, and says why, when something cannot go to the bin: on a
+network drive, on a stick without a bin, when the bin is switched off, or when a file is too big for it.
+Folders that the system needs, such as your home folder, are not deleted at all.
+
+**Everywhere else deleting is for good and always confirms first:** on a remote, also one that is an
+alias of a folder here, and on phones, tablets and televisions. The question names the folder the item is
+in, `Cancel` has the keyboard, so Enter deletes nothing, and the wording is blunt on purpose:
+"This permanently deletes the folder and everything inside it. This cannot be undone." What the remote
+itself does with a deleted file is the remote's business.
+
+Deleting a **link** to a folder removes the link, never what is in the folder it leads to.
+
+**Renaming** asks the remote first whether the new name is free, so it never replaces another file. If
+the name is taken, or the remote cannot be asked, nothing is renamed and a message says why.
+
+Renaming a **folder** is instant on most remotes. On those without folder renames, such as S3, every
+file in it is moved, which takes a while for a big one. If that stops half way, nothing is lost: the
+message names the folders the files are in now.
+
+Google Drive allows **two items with the same name** in one folder. Airclone cannot tell those apart:
+deleting one says that the other may be deleted instead, renaming one is refused, and
+`Find duplicates` leaves them out and says how many. Selecting one selects all of that name, and
+deleting them all together is safe.
 
 ## Drag and drop
 
 Dragging is a **desktop** gesture. On Android and iOS it is switched off deliberately, because the
-long press that would start a drag is the long press that opens the item menu.
+long press that would start a drag is the long press that opens the item menu. The one exception is a
+mouse attached to a tablet in [Windows Style](#windows-style).
 
 On the desktop you can:
 
 - Drag items from one pane onto the other, or onto a folder tile or row, to copy them there.
 - Drag files in from Explorer, Finder or your Linux file manager to upload them into the folder
   you drop them on.
-- Drag a **local** file out of Airclone onto the desktop or a file manager window to copy it out.
-  This works for files on a local disk only — a file on a cloud remote has no path for the
-  operating system to fetch — and the drag carries the first file of a multiple selection.
+- Drag **local** files and folders out of Airclone onto the desktop or a file manager window to copy
+  them out, all that are selected. This works for files on a local disk only: a file on a cloud remote
+  has no path for the operating system to fetch, and the other program gets no more than its name as text.
 
 Dragging near the top or bottom of a list scrolls it.
 
@@ -480,6 +565,9 @@ The desktop `Tools` menu, and the phone's `⋯` sheet, carry the things that act
 | `Empty trash…` | `Tools` menu | `⋯` → `Tools` |
 
 Copying, moving and syncing are covered in [moving files around](transferring.md).
+
+`Upload from URL…` never replaces a file: if the folder already has one with the name from the address,
+nothing is uploaded and a message says so.
 
 ## When a folder looks empty
 
@@ -518,7 +606,8 @@ time to see the list in the app; this is the whole of it.
 | `Enter` | Open folder / preview file |
 | `Space` | Quick Look |
 | `F2` | Rename |
-| `Del` | Delete |
+| `Del` | Delete, to the Recycle Bin or Trash on a disk of this computer |
+| `Shift + Del` | Delete permanently, after a question |
 | `Ctrl + C` | Copy |
 | `Ctrl + X` | Cut |
 | `Ctrl + V` | Paste |
@@ -527,12 +616,134 @@ Four more are bound but not printed in that dialog: `F1` opens it, `F5` refreshe
 `Ctrl + L` and `Alt + D` focus the address bar for typing a path, and `Backspace` goes up one
 folder.
 
-Typing plain letters jumps to the first item whose name starts with what you typed; the buffer
+Typing plain letters jumps to the first item whose name starts with what you typed, scrolling the list
+only when that item is off screen; the buffer
 clears after about a second of not typing.
 
 None of these fire while you are typing in the search box or the address bar (except `Esc`, which
 steps out of the search there too). The keys belong to the
 field you are in.
+
+In the three styles `F1` lists the keys of that style instead.
+
+## Windows Style
+
+Arranged like Windows Explorer. It is the one a new installation starts with, on every system.
+[Getting started](getting-started.md#choosing-how-airclone-looks) says how to change it.
+
+- **Tabs** run along the top of the window, one row for everything. A tab shows one folder, or two side
+  by side with **View → Split view**. Drag tabs to reorder them; `Ctrl+Shift+T` brings back a closed one.
+  On Windows they stand in the title bar, and the empty part beside them moves the window. **Settings →
+  Appearance → Use the Windows title bar** puts them below an ordinary one. In a narrow or very low
+  window, and with a Windows contrast theme, the title bar is always the ordinary one.
+  **Settings → Appearance → Restore tabs when Airclone starts** opens the folders and split tabs of last
+  time again. It is on for phones and tablets and off on a computer until you turn it on; switched off,
+  Airclone keeps no list of them.
+- **The address row** has back, forward, up, refresh, the path and the search box. Above the top folder
+  of a remote is **This PC**, a page with your folders, disks and remotes, and it is a step like any
+  other: Back returns from it. While a folder loads, refresh becomes a stop button, and `Esc` stops it too.
+- **The command bar** has `New`, the clipboard, `Rename`, `Share`, `Delete`, `Sort`, `View` and
+  `Transfer`. In split view it also has `Copy to` and `Move to` with the name of the other folder.
+  Everything without a button is under `More` (`...`), and a button that cannot be used says why when you
+  point at it.
+- **Transfers** is a button of its own at the right, beside `Details`. It shows how far your transfers are
+  and what failed. When you start one, its list opens by itself, without taking the keyboard; a click on
+  the files closes it. The check box `Open this when a transfer starts` in that list turns this off, and so
+  does **Settings → Transfers**. `Show all` in the list opens the full transfers panel.
+- **The navigation pane** on the left has your pinned folders, This PC and your remotes. A folder is
+  listed only when you open or expand it. Drag its edge to resize it.
+- **The preview pane** on the right shows the selected file itself: `Alt+P`, or **View → Show → Preview
+  pane**. It takes the place of Details, needs a window at least 960 pixels wide, and is not there on a
+  phone or a television. A file from a remote that is over 10 MB, or any file from one while you are on
+  mobile data, is only downloaded after you press **Show preview**. Sound and video wait for **Play**.
+- **The status bar** counts items and what is selected, and has the bandwidth limit and two views.
+- **In a smaller window**, under 960 pixels wide, the navigation pane opens over the files from the
+  button before Back, and Details opens over them too. Two panes need 840 pixels; a tab that is split
+  shows one side at a time below that, with both names above to switch. In a very low window all the
+  bars share one row, and the tabs are under the button with their number.
+- **On a tablet** everything to press is larger. A long press on a file starts picking files: each then
+  has a circle, a tap picks one more or lets it go, and Back or `...` → `Select none` ends it. The menu
+  is under the `⋮` button of each file and place. With a mouse attached the tablet becomes a desktop
+  window, and the mouse can drag files inside Airclone. The first touch brings the larger sizes back.
+
+What works differently from the Airclone design:
+
+- A click selects only that item. `Ctrl` adds or removes one, `Shift` selects a range, and dragging from
+  an empty spot draws a box.
+- `Backspace` goes **back**; `Alt+↑` goes up. The mouse's back and forward buttons work.
+- `Ctrl+Tab` and `Ctrl+1` to `Ctrl+9` switch tabs. `F4` edits the address and `F3` searches.
+- `Ctrl+Shift+1` to `Ctrl+Shift+8` choose the view, `Ctrl+D` deletes as `Delete` does, `Shift+Delete` deletes for good,
+  `Ctrl+E` searches and `Ctrl+R` refreshes.
+- On a Mac, an iPad and in a browser on a Mac, `Cmd` takes the place of `Ctrl`, and `Ctrl` keeps working.
+  `Cmd+Backspace` deletes and `Cmd+D` does nothing. Tabs stay on `Ctrl+Tab`, and the views of
+  `Ctrl+Shift+3` to `6` keep `Ctrl`, because a Mac takes pictures of the screen with `Cmd`. While
+  dragging, `Option` copies and `Cmd` moves. In a browser, menus and `F1` leave out the keys the browser keeps for itself,
+  such as `Ctrl+T`.
+- **Open** comes first in the menu of a file. A file on this computer opens in its own app, and `Preview`
+  is the row below. A file on a remote opens in the preview.
+- **Right-click on a column title** fits that column or all of them to what is in them, and shows or hides
+  `Date modified`, `Type` and `Size`. This and the widths are remembered, the same for every folder.
+- **View → Show** has `Compact view` and `Item check boxes` for a mouse, and `File name extensions` and
+  `Hidden items`. Without those, hidden files and folders are in no list, navigation pane or address
+  menu, and the status bar counts them. **Sort → Group by** puts the rows of `Details` and `Content` in groups.
+- Dates are written the way your system does: as the region settings of Windows say, elsewhere as is
+  usual in your language.
+- Typing a name on This PC goes to that place. Files can be dropped on a folder in the address, too.
+- `Ctrl+K` finds every command of the menus, by the same name.
+- In split view, two folders of the same name also say which remote they are on.
+- `F6` goes to the next part of the window (tabs, address, commands, navigation pane, files, status bar)
+  and `Shift+F6` to the one before.
+- What you paste, drop or make is selected when it arrives. After a delete the next item is selected, and
+  after going back or up the folder you came from.
+- When Quick Look closes, the file you went on to in it is the selected one.
+- `F2` edits the name in place.
+- There are four more ways to look at files: `List`, `Tiles`, `Content` and sorting by `Type`. The view is
+  remembered per remote, separately from the Airclone design's.
+- Dragging files to another folder **on the same remote moves them** when the remote can do that itself.
+  A label beside the pointer says `Move to` or `Copy to` before you let go; hold `Ctrl` to copy or
+  `Shift` to move. Between two folders of this computer it moves when both are surely on one disk, also
+  onto the navigation pane or This PC. Everywhere else it copies.
+
+`Delete` works as everywhere in Airclone: to the bin on a disk of this computer, otherwise for good, after a
+question.
+
+## macOS Style
+
+Arranged like the Finder on a Mac. You can have it on Windows, Linux and Android too, but not in the versions from
+Apple's stores or the `.ipa`. Keys are written for a Mac here; elsewhere `Ctrl` takes the place of `Cmd`.
+
+- **`Enter` renames** the selected file. To open it, double-click or press `Cmd+↓`. If you would rather
+  have `Enter` open files, turn on **Enter opens** in **Settings → Appearance**; `F2` renames then.
+- **Four views** are in the toolbar: icons, list, columns and gallery (`Cmd+1` to `Cmd+4`). In the **column view** a
+  folder you click opens in a new column to the right, so you see where you are and what is beside it.
+- **Quick Look:** the space bar shows the selected file, and the arrow keys go on to the next one.
+- **The side bar** has your favorites, disks and clouds. In a window under 960 pixels wide it opens over the files.
+- **The path bar** at the bottom shows the folders above the one you are in. Click one to go there.
+- **`Cmd+I`** opens Get Info, and **`Cmd+Shift+G`** asks for a folder to go to.
+- **Hidden files**, whose names start with a dot, are shown paler. `Cmd+Shift+.` or **View → Show Hidden Files** hides
+  them and brings them back. While they are hidden the status bar says how many there are, and nothing you do to
+  all files touches them. Only a folder you copy, move or delete still takes everything that is in it.
+- **`Cmd+↑`** goes to the folder around this one. From Documents, Downloads and other places in your own folder that is your
+  own folder, and from there the page with all places.
+- **The `...` button** has every command, sorted like the menu bar of a Mac: File, Edit, View, Go and Window.
+- **On a Mac `Cmd+Backspace` deletes**; elsewhere `Delete` does. As in the Finder there is no cut on a Mac: copy, then
+  `Cmd+Option+V` moves the files here.
+- **On a phone** one page is shown at a time, with **Browse**, **Recents** and **Transfers** at the bottom. Hold a file
+  for its menu, or use **Select** to pick several.
+
+## Linux Style
+
+Arranged like Nautilus, the Files app of GNOME. You can have it on every system.
+
+- **One bar at the top** has back and forward, the path, search and the view. Press `Ctrl+L` to type a path.
+- **Just start typing** to search the open folder.
+- **Two views:** a list (`Ctrl+1`) and icons (`Ctrl+2`). `Ctrl` with `+` and `-` makes them larger and smaller.
+- **All locations** lists your disks and clouds, and the side bar has your bookmarks. `Ctrl+D` adds the open
+  folder to them. It does not delete anything.
+- **Transfers** is at the bottom of the side bar while it is shown, otherwise in the top bar.
+- **Hidden files** are shown or not with `Ctrl+H`; on a Mac use the menu. The three styles share this choice.
+- **In a small window and on a phone** the path is at the top and the buttons are at the bottom. Hold a file to
+  begin a selection, or choose **Select items** in the menu.
 
 ## Where next
 

@@ -15,7 +15,10 @@ import '../rclone/models/remote.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import '../rclone/web_rclone_client.dart';
 import '../state/engine_controller.dart';
+import 'commands/window_scope.dart';
 import 'native_drag.dart';
+import 'pane_drag.dart' show joinPath;
+import 'paste_action.dart';
 
 /// Hands each selected file to the browser to save.
 ///
@@ -60,6 +63,8 @@ Future<void> downloadToBrowser(
 
 /// Picks files in the browser and writes them to [remote] under [folderPath].
 ///
+/// A name that is taken is asked about first, as for every other transfer.
+///
 /// Goes through [ObjectUploader], so the UI never learns whether the host
 /// streamed the bytes to rclone or staged them first — that is the engine's
 /// business and it differs between them.
@@ -74,49 +79,60 @@ Future<void> uploadFromBrowser(
   BuildContext context,
   WidgetRef ref,
   Remote remote,
-  String folderPath,
-) async {
-  final picked = await openFiles();
-  if (picked.isEmpty || !context.mounted) return;
+  String folderPath, {
+  @visibleForTesting Future<List<XFile>> Function() pick = openFiles,
+}) async {
+  final w = windowOf(context, ref);
+  final picked = await pick();
+  if (picked.isEmpty || !w.context.mounted) return;
 
-  final client = ref.read(engineControllerProvider).client;
+  final client = w.ref.read(engineControllerProvider).client;
   if (client is! ObjectUploader) {
-    ScaffoldMessenger.of(context).showSnackBar(
+    ScaffoldMessenger.of(w.context).showSnackBar(
       const SnackBar(content: Text('This engine cannot accept uploads.')),
     );
     return;
   }
 
-  final messenger = ScaffoldMessenger.of(context);
+  final messenger = ScaffoldMessenger.of(w.context);
   final uploader = client as ObjectUploader;
+  final left = [...picked];
   var done = 0;
   final failed = <String>[];
-  for (final file in picked) {
-    final name = file.name;
-    final dest = folderPath.isEmpty ? name : '$folderPath/$name';
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          picked.length == 1
-              ? 'Uploading $name…'
-              : 'Uploading $name (${done + 1} of ${picked.length})…',
+  await uploadNamesIntoFolder(
+    w.context,
+    w.ref,
+    names: [for (final f in picked) f.name],
+    remote: remote,
+    folderPath: folderPath,
+    send: (step) async {
+      final file = left.removeAt(left.indexWhere((f) => f.name == step.src));
+      final name = step.dst;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            picked.length == 1
+                ? 'Uploading $name…'
+                : 'Uploading $name (${done + 1} of ${picked.length})…',
+          ),
         ),
-      ),
-    );
-    try {
-      await uploader.putObject(
-        remote.fs,
-        dest,
-        file.openRead(),
-        length: await file.length(),
       );
-      done++;
-    } catch (_) {
-      // One bad file does not abandon the rest of the pick - the standing rule
-      // for anything batched here. What failed is named at the end.
-      failed.add(name);
-    }
-  }
+      try {
+        await uploader.putObject(
+          remote.fs,
+          joinPath(folderPath, name),
+          file.openRead(),
+          length: await file.length(),
+        );
+        done++;
+      } catch (_) {
+        // One bad file does not abandon the rest of the pick - the standing rule
+        // for anything batched here. What failed is named at the end.
+        failed.add(name);
+      }
+    },
+  );
+  if (done == 0 && failed.isEmpty) return; // cancelled, or all skipped
   if (failed.isEmpty) {
     messenger.showSnackBar(
       SnackBar(
@@ -149,28 +165,37 @@ Future<void> uploadDroppedBytes(
   Remote remote,
   String folderPath,
 ) async {
-  final client = ref.read(engineControllerProvider).client;
+  final w = windowOf(context, ref);
+  final client = w.ref.read(engineControllerProvider).client;
+  final messenger = ScaffoldMessenger.of(w.context);
   if (client is! ObjectUploader) {
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
+    messenger.showSnackBar(
       const SnackBar(content: Text('This engine cannot accept uploads.')),
     );
     return;
   }
-  final dest = folderPath.isEmpty ? file.name : '$folderPath/${file.name}';
-  final messenger = ScaffoldMessenger.of(context);
-  messenger.showSnackBar(SnackBar(content: Text('Uploading ${file.name}...')));
-  try {
-    await (client as ObjectUploader).putObject(
-      remote.fs,
-      dest,
-      file.bytes,
-      length: file.size,
-    );
-    messenger.showSnackBar(SnackBar(content: Text('Uploaded ${file.name}.')));
-  } catch (e) {
-    messenger.showSnackBar(
-      SnackBar(content: Text('Upload failed: ${file.name}: $e')),
-    );
-  }
+  await uploadNamesIntoFolder(
+    w.context,
+    w.ref,
+    names: [file.name],
+    remote: remote,
+    folderPath: folderPath,
+    send: (step) async {
+      final name = step.dst;
+      messenger.showSnackBar(SnackBar(content: Text('Uploading $name...')));
+      try {
+        await (client as ObjectUploader).putObject(
+          remote.fs,
+          joinPath(folderPath, name),
+          file.bytes,
+          length: file.size,
+        );
+        messenger.showSnackBar(SnackBar(content: Text('Uploaded $name.')));
+      } catch (e) {
+        messenger.showSnackBar(
+          SnackBar(content: Text('Upload failed: $name: $e')),
+        );
+      }
+    },
+  );
 }

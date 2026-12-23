@@ -9,6 +9,7 @@ import '../state/diagnostics.dart';
 import '../state/remote_summary.dart';
 import 'dialog_body.dart';
 import 'theme/tokens.dart';
+import 'overflow_name.dart';
 
 /// Opens the config Import wizard (plan §3): pick a file → (decrypt if needed) →
 /// preview the incoming remotes with collision renames → merge, or replace. This
@@ -768,10 +769,8 @@ class _ConfigImportDialogState extends ConsumerState<_ConfigImportDialog> {
                 Row(
                   children: [
                     Flexible(
-                      child: Text(
+                      child: OverflowName(
                         d.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: c.text,
                           fontSize: 13,
@@ -806,10 +805,8 @@ class _ConfigImportDialogState extends ConsumerState<_ConfigImportDialog> {
                       Icon(Icons.swap_horiz, size: 13, color: c.error),
                       const SizedBox(width: Space.x1),
                       Expanded(
-                        child: Text(
+                        child: OverflowName(
                           'Replaces your existing "${d.name}"',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(color: c.error, fontSize: 11),
                         ),
                       ),

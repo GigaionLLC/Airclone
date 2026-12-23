@@ -34,7 +34,7 @@ last outcome, surfaces a tripped circuit breaker (§5.3), and opens the full pan
 
 | Gate | Effect | Status |
 | :--- | :--- | :--- |
-| **Advanced mode** (`state/advanced_mode.dart`, default **off**) | The toolbar and command-palette doors to Saved tasks are behind `if (advanced)` (`ui/home_screen.dart`). | **Closed.** Settings → Automation is ungated and opens the panel, and nothing on the path from there to a saved, scheduled task reads advanced mode. The two old doors still exist for people who already use them. |
+| **Advanced mode** (`state/advanced_mode.dart`) | The toolbar and command-palette doors to Saved tasks were behind it, and it was off by default. | **Closed.** Settings → Automation was never gated, and since 2026-12-22 Advanced mode is always on, so everybody has the other two doors as well. |
 | **Two panes** | "New task" used to read the source from the active pane and the destination from the other, and refuse if either was empty. | **Closed.** `ui/from_to_picker.dart` asks for both ends directly; the panes now only pre-fill it. |
 | **Shell width** | Below 700 dp there is no toolbar and no command palette. | **Bypassed** — Settings reaches a phone. But see the caveat below. On Android there is now a background poll to schedule *into* (§4.2); on iOS there is not. |
 

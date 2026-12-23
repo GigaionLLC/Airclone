@@ -4,12 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:airclone_rc/airclone_rc.dart';
 import '../rclone/models/remote.dart';
 import '../state/browser_controller.dart';
+import '../state/diagnostics.dart' show redactSensitive;
 import 'column_header.dart';
+import 'commands/entry_target.dart' show dragOf;
 import 'file_row.dart';
 import 'pane_drag.dart';
+import 'reveal_row.dart';
 import 'theme/tokens.dart';
 import 'touch.dart';
 
@@ -75,7 +77,9 @@ class TreeView extends ConsumerStatefulWidget {
   final void Function(TreeRow row) onPreview;
   final void Function(TreeRow row, Offset globalPosition) onContextMenu;
   final void Function(TreeRow row, PaneDragData data) onDropInto;
-  final VoidCallback onDeleteKey;
+
+  /// With Shift it is `forGood`, past the bin.
+  final void Function({required bool forGood}) onDeleteKey;
   final VoidCallback onRenameKey;
   final void Function({required bool cut}) onClipKey;
   final ScrollPhysics? physics;
@@ -112,25 +116,11 @@ class _TreeViewState extends ConsumerState<TreeView> {
   }
 
   void _revealCursor() {
-    final i = _cursorIndex;
-    if (i < 0) return;
-    final sc = widget.scrollController;
-    if (!sc.hasClients) return;
-    final rowH = AircloneTheme.tokensOf(context).rowHeight;
-    final top = i * rowH;
-    final bottom = top + rowH;
-    final pos = sc.position;
-    double? target;
-    if (top < pos.pixels) {
-      target = top;
-    } else if (bottom > pos.pixels + pos.viewportDimension) {
-      target = bottom - pos.viewportDimension;
-    }
-    if (target == null) return;
-    sc.animateTo(
-      target.clamp(0.0, pos.maxScrollExtent),
-      duration: const Duration(milliseconds: 150),
-      curve: Curves.easeOut,
+    revealRow(
+      context,
+      widget.scrollController,
+      index: _cursorIndex,
+      rowHeight: AircloneTheme.rowHeightOf(context),
     );
   }
 
@@ -156,6 +146,11 @@ class _TreeViewState extends ConsumerState<TreeView> {
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    // A click in the other pane leaves the keyboard here. The keys are for the
+    // pane that is lit, whose files the window acts on.
+    if (ref.read(activePaneProvider) != widget.index) {
+      return KeyEventResult.ignored;
+    }
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return KeyEventResult.ignored;
     }
@@ -175,10 +170,18 @@ class _TreeViewState extends ConsumerState<TreeView> {
       }
       return KeyEventResult.ignored;
     }
-    if (!plain) return KeyEventResult.ignored;
-
     final i = _cursorIndex;
     final row = i >= 0 ? widget.rows[i] : null;
+    if (key == LogicalKeyboardKey.delete && !ctrl && !hk.isAltPressed) {
+      if (row == null) return KeyEventResult.ignored;
+      // Not while it is held: a bin asks nothing that would stop it.
+      if (event is KeyDownEvent) {
+        widget.onDeleteKey(forGood: hk.isShiftPressed);
+      }
+      return KeyEventResult.handled;
+    }
+    if (!plain) return KeyEventResult.ignored;
+
     if (key == LogicalKeyboardKey.arrowDown) {
       _moveTo(i < 0 ? _firstEntry() : _step(i, 1));
       return KeyEventResult.handled;
@@ -232,10 +235,6 @@ class _TreeViewState extends ConsumerState<TreeView> {
       }
       return KeyEventResult.handled;
     }
-    if (key == LogicalKeyboardKey.delete) {
-      widget.onDeleteKey();
-      return KeyEventResult.handled;
-    }
     if (key == LogicalKeyboardKey.f2) {
       widget.onRenameKey();
       return KeyEventResult.handled;
@@ -245,21 +244,15 @@ class _TreeViewState extends ConsumerState<TreeView> {
 
   // ── rows ───────────────────────────────────────────────────────────────────
 
-  /// What dragging [row] carries: the selected rows that share ITS folder when
-  /// it is selected (one source folder — the shape a drop target can take),
-  /// else the row alone. Rows selected in other folders are not silently
-  /// included under the wrong parent.
-  PaneDragData _dragData(TreeRow row) {
-    final files = <RcloneFile>[row.file];
-    if (widget.state.isTreeSelected(row.path)) {
-      files.clear();
-      for (final r in widget.state.selectedTreeRows) {
-        if (r.parentPath == row.parentPath) files.add(r.file);
-      }
-      if (files.isEmpty) files.add(row.file);
-    }
-    return PaneDragData(widget.paneRemote, row.parentPath, files);
-  }
+  /// What dragging [row] carries: the selected rows when it is one of them, each
+  /// from the folder it is in, else the row alone.
+  PaneDragData _dragData(TreeRow row) => dragOf(
+    widget.paneRemote,
+    row,
+    widget.state.isTreeSelected(row.path)
+        ? widget.state.selectedTreeRows
+        : [row],
+  );
 
   Widget _disclosure(TreeRow row, AircloneColors c) {
     if (!row.isDir) return const SizedBox(width: _disclosureWidth);
@@ -290,16 +283,18 @@ class _TreeViewState extends ConsumerState<TreeView> {
         child: Center(child: glyph),
       ),
     );
-    if (error != null) arrow = Tooltip(message: error, child: arrow);
+    if (error != null) {
+      arrow = Tooltip(message: redactSensitive(error), child: arrow);
+    }
     return arrow;
   }
 
   Widget _placeholder(TreeRow row, double indent, AircloneColors c) {
-    final t = AircloneTheme.tokensOf(context);
     final isError = row.kind == TreeRowKind.error;
+    final why = redactSensitive(row.message);
     return SizedBox(
       key: ValueKey(row.key),
-      height: t.rowHeight,
+      height: AircloneTheme.rowHeightOf(context),
       child: Padding(
         padding: EdgeInsets.only(
           left: Space.x3 + indent + _disclosureWidth + 22 + Space.x2,
@@ -308,7 +303,12 @@ class _TreeViewState extends ConsumerState<TreeView> {
         child: Align(
           alignment: Alignment.centerLeft,
           child: Text(
-            isError ? "Couldn't list this folder: ${row.message}" : 'Empty',
+            !isError
+                ? 'Empty'
+                : row.stale
+                ? "May be out of date. Couldn't refresh this folder: "
+                      '$why'
+                : "Couldn't list this folder: $why",
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
@@ -331,6 +331,16 @@ class _TreeViewState extends ConsumerState<TreeView> {
     return Focus(
       focusNode: _focus,
       onKeyEvent: _onKey,
+      // Reached with Tab this is where the keys go, so its pane is the active one.
+      // Not when a dialog gives the keyboard back: the other one may be by now.
+      onFocusChange: (has) {
+        if (has &&
+            HardwareKeyboard.instance.logicalKeysPressed.contains(
+              LogicalKeyboardKey.tab,
+            )) {
+          ref.read(activePaneProvider.notifier).state = widget.index;
+        }
+      },
       child: LayoutBuilder(
         builder: (context, cons) {
           // On a narrow pane the Size and Modified columns are dropped. They

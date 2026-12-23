@@ -13,6 +13,7 @@ import '../state/jobs_controller.dart';
 import '../state/scheduler_controller.dart';
 import '../state/scheduler_pause.dart';
 import '../state/settings_controller.dart';
+import '../state/settings_file.dart';
 import '../state/task_kind.dart';
 import '../state/task_run_gate.dart';
 import '../state/tasks_controller.dart';
@@ -289,6 +290,12 @@ Future<int> _runHeadless(
   // for an engine start (bad task id → 2).
   if (!request.runDue && request.taskId == null) {
     diagnostics.add('airclone: $kRunTaskFlag requires a task id.');
+    return kExitCannotStart;
+  }
+
+  final problem = await settingsProblemUnattended();
+  if (problem != null) {
+    diagnostics.add('airclone: nothing was run: $problem');
     return kExitCannotStart;
   }
 

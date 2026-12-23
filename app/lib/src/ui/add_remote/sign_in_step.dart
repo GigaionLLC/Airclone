@@ -14,6 +14,7 @@ import 'package:airclone_rc/airclone_rc.dart';
 
 import '../../state/add_remote_controller.dart';
 import '../theme/tokens.dart';
+import '../tv.dart' show TvFirst;
 import 'fields.dart';
 
 /// The screen that starts a sign-in: a name, one button, and a way out.
@@ -84,11 +85,13 @@ class SignInStart extends ConsumerWidget {
         // they have seen whether the simple thing works.
         SizedBox(
           width: double.infinity,
-          child: FilledButton.icon(
-            key: const ValueKey('sign-in-primary'),
-            onPressed: () => ctrl.signIn(SignInMethod.thisDevice),
-            icon: const Icon(Icons.lock_open_outlined, size: 18),
-            label: Text('Sign in with $label'),
+          child: TvFirst(
+            child: FilledButton.icon(
+              key: const ValueKey('sign-in-primary'),
+              onPressed: () => ctrl.signIn(SignInMethod.thisDevice),
+              icon: const Icon(Icons.lock_open_outlined, size: 18),
+              label: Text('Sign in with $label'),
+            ),
           ),
         ),
         const SizedBox(height: Space.x2),

@@ -1,3 +1,3 @@
-Airclone 1.1: retrying a failed transfer now re-runs it in the same row, ending as "Done (retried)" or "Failed (N tries)". New Clear menu on the Transfers list: clear completed, failed or canceled transfers. Engine updated to rclone 1.76.1, a security release.
+Airclone 1.2: choose how Airclone looks, on every screen size. Files are safer: deleting a link to a folder no longer empties the real folder, deleting from search removes exactly the file you picked, and replacing keeps the old file until the new one has arrived. A guide helps with the Google Drive change of April 2027.
 
 Full release notes: https://github.com/GigaionLLC/Airclone/releases

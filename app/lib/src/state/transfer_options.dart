@@ -305,6 +305,15 @@ String _modeVerb(TransferMode m) => switch (m) {
   TransferMode.bisync => 'bisync',
 };
 
+/// Whether files that are in the destination already stay as they are.
+///
+/// The engine deletes the source of a move also where it skipped it because the
+/// one in the destination is newer, and then the older one is nowhere. So with a
+/// move, [TransferOptions.skipNewer] leaves whatever is there already alone, and
+/// its source too.
+bool leavesExisting(TransferOptions o) =>
+    o.skipExisting || o.skipNewer && o.mode == TransferMode.move;
+
 /// Builds the read-only command shown on the preview tab.
 ///
 /// Mirrors what [buildRcCall] sends, in CLI form — purely for display.
@@ -313,8 +322,10 @@ String rcloneCmdPreview(TransferOptions o, String src, String dst) {
 
   final parts = <String>['rclone', _modeVerb(o.mode), '"$src"', '"$dst"'];
 
-  if (o.skipNewer) parts.add('--update');
-  if (o.skipExisting) parts.add('--ignore-existing');
+  final moves = o.mode == TransferMode.move;
+  if (o.skipNewer && !moves) parts.add('--update');
+  if (leavesExisting(o)) parts.add('--ignore-existing');
+  if (moves) parts.add('--ignore-times');
   switch (o.compare) {
     case CompareMode.size:
       parts.add('--size-only');
@@ -417,8 +428,12 @@ List<String> _clean(List<String> patterns) => [
 
   final config = <String, dynamic>{};
   if (o.dryRun) config['DryRun'] = true;
-  if (o.skipExisting) config['IgnoreExisting'] = true;
-  if (o.skipNewer) config['UpdateOlder'] = true;
+  final moves = o.mode == TransferMode.move;
+  if (leavesExisting(o)) config['IgnoreExisting'] = true;
+  if (o.skipNewer && !moves) config['UpdateOlder'] = true;
+  // What looks the same is not sent, and a move would delete it all the same.
+  // The contents can differ, so a move sends everything.
+  if (moves) config['IgnoreTimes'] = true;
   // Recoverable transfer: rename (don't delete/overwrite) replaced files.
   if (o.keepReplaced) {
     config['Suffix'] = '.replaced';
@@ -477,6 +492,30 @@ Map<String, dynamic>? filterBlock(TransferOptions o) {
   if (exc.isNotEmpty) filter['ExcludeRule'] = exc;
   if (flt.isNotEmpty) filter['FilterRule'] = flt;
   return filter.isEmpty ? null : filter;
+}
+
+/// [filter] (see [filterBlock]) with a rule in front of all others that leaves
+/// the folder [name] at the top of both sides alone. The rules are written in
+/// the order in which the engine reads the lists: first one that fits, wins.
+Map<String, dynamic> filterLeavingOut(Object? filter, String name) {
+  List<String> rules(String key) => [
+    if (filter is Map)
+      if (filter[key] case final List<Object?> l) ...l.whereType<String>(),
+  ];
+  final includes = rules('IncludeRule');
+  final all = [
+    for (final r in includes) '+ $r',
+    for (final r in rules('ExcludeRule')) '- $r',
+    ...rules('FilterRule'),
+  ];
+  return {
+    'FilterRule': [
+      '- /$name/**',
+      // A `!` forgets the rules before it.
+      ...all.skip(all.lastIndexOf('!') + 1),
+      if (includes.isNotEmpty) '- /**',
+    ],
+  };
 }
 
 /// Builds the `sync/bisync` call. bisync params are TOP-LEVEL (not `_config`);

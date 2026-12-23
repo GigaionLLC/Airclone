@@ -21,6 +21,18 @@ Settings → Tray → **Closing the window keeps Airclone running in the tray**.
 running in the tray*, *Quit Airclone* or *Cancel*. Your answer is saved as the setting above, so you
 are not asked again. Closing an idle window just quits.
 
+**Quitting while transfers are running or waiting asks first**, whichever way you quit. The question
+says how many there are, and names any mounted drive that quitting would disconnect. *Keep running*
+leaves everything as it is; *Quit anyway* stops them, and they do not carry on by themselves next
+time. You are asked once per quit: *Quit Airclone* in the question above already counts as your
+answer. Airclone does not ask about transfers when it can tell that Windows or macOS is logging off
+or shutting down, or while an update is waiting for it to close. When the system is logging off or
+shutting down it does not stay in the tray either.
+
+While files are being sent, both questions also warn that one of
+them can be left at the destination unfinished, under its normal name: some remotes, such as WebDAV,
+show a file before all of it is there. Airclone does not delete it. The original is not changed.
+
 The switch is greyed out when there is no tray to hide in. Closing the window then always quits,
 so Airclone never ends up running with no window and no icon. See [Linux needs a tray
 host](#linux-needs-a-tray-host).
@@ -48,7 +60,7 @@ Everything that runs while the window is open keeps running while it is hidden:
 | **Open Airclone** | Shows the window again. |
 | **Pause all** / **Resume all** | Pauses the queue. Transfers waiting in the queue wait. Transfers already running finish, because stopping one halfway would leave a partial file. **Resume all** lets the queue go again. |
 | **Bandwidth limit** | Sets the speed limit for every transfer: Unlimited, 1, 5, 10, 50 or 100 MB/s. A limit you set elsewhere in the app shows up here as well, ticked. It is greyed out while the engine is still starting. |
-| **Quit Airclone** | Quits for real, the same as quitting with the window open. If a drive is mounted, you are asked first. |
+| **Quit Airclone** | Quits for real, the same as quitting with the window open. If transfers are running or waiting, or a drive is mounted, you are asked first. |
 
 On **Windows** a left click opens the window and a right click opens the menu. Hovering over the icon
 shows the same status as the status line. On **macOS** any click opens the menu. On **Linux** your

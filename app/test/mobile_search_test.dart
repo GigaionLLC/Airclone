@@ -59,7 +59,6 @@ void main() {
         remotesProvider.overrideWith((ref) => const [_remote]),
       ],
     );
-    addTearDown(container.dispose);
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
@@ -99,5 +98,8 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(container.read(browserAProvider).path, isEmpty);
+    // The clock of the jobs would still be running.
+    await tester.pumpWidget(const SizedBox());
+    container.dispose();
   });
 }

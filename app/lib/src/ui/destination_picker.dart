@@ -8,7 +8,9 @@ import '../state/local_locations.dart';
 import '../state/remotes_provider.dart';
 import 'home_view.dart' show localKindIcon;
 import 'dialog_body.dart';
+import 'overflow_name.dart';
 import 'theme/tokens.dart';
+import 'tv.dart' show TvFirst, TvStep;
 
 /// Opens a modal dialog that lets the user pick a destination folder for a
 /// "Copy to…" / "Move to…" operation.
@@ -86,6 +88,9 @@ class _DestinationPickerDialogState
     await _goToSegment(_segments.length - 2);
   }
 
+  /// The system's Back: one folder up, then to the list of places.
+  void _back() => _segments.isEmpty ? _backToRemotes() : _up();
+
   /// Back out of the open remote to the remote-selection step.
   void _backToRemotes() {
     setState(() {
@@ -105,6 +110,10 @@ class _DestinationPickerDialogState
       _loading = true;
       _error = null;
     });
+    final path = _currentPath;
+    // Back can be quicker than the listing, which then is of another folder.
+    bool gone() =>
+        !mounted || _selectedRemote != remote || _currentPath != path;
     final client = ref.read(engineControllerProvider).client;
     if (client == null) {
       if (!mounted) return;
@@ -118,16 +127,16 @@ class _DestinationPickerDialogState
     try {
       final entries = await RcApi(
         client,
-      ).operations.list(remote.listFs, _currentPath, opt: Remote.listOpt);
+      ).operations.list(remote.listFs, path, opt: Remote.listOpt);
       final dirs = entries.where((f) => f.isDir).toList()
         ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-      if (!mounted) return;
+      if (gone()) return;
       setState(() {
         _dirs = dirs;
         _loading = false;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (gone()) return;
       setState(() {
         _dirs = const [];
         _loading = false;
@@ -147,19 +156,36 @@ class _DestinationPickerDialogState
   @override
   Widget build(BuildContext context) {
     final c = AircloneTheme.of(context);
-    return Dialog(
-      backgroundColor: c.surfaceRaised,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(Radii.lg),
-      ),
-      child: DialogBody(
-        width: 520,
-        height: 560,
-        child: Padding(
-          padding: const EdgeInsets.all(Space.x5),
-          child: _selectedRemote == null
-              ? _buildRemoteStep(c)
-              : _buildBrowseStep(c),
+    final system = Theme.of(context).platform == TargetPlatform.android;
+    return PopScope(
+      // Only where there is a Back of the system: Escape and a click beside the
+      // dialog come this way too, and on a computer they close it.
+      canPop: !system || _selectedRemote == null,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) _back();
+      },
+      child: TvStep(
+        step: (
+          _selectedRemote,
+          _currentPath,
+          _loading,
+          _selectedRemote == null && ref.watch(remotesProvider).isLoading,
+        ),
+        child: Dialog(
+          backgroundColor: c.surfaceRaised,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(Radii.lg),
+          ),
+          child: DialogBody(
+            width: 520,
+            height: 560,
+            child: Padding(
+              padding: const EdgeInsets.all(Space.x5),
+              child: _selectedRemote == null
+                  ? _buildRemoteStep(c)
+                  : _buildBrowseStep(c),
+            ),
+          ),
         ),
       ),
     );
@@ -204,7 +230,7 @@ class _DestinationPickerDialogState
               if (rows.isEmpty) {
                 return _empty(c, 'Nothing to copy to yet.');
               }
-              return ListView(children: rows);
+              return TvFirst(child: ListView(children: rows));
             },
             // A failed remote list must not hide the local disks, which need no
             // engine and are always available. Losing the cloud section is bad;
@@ -298,7 +324,7 @@ class _DestinationPickerDialogState
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    OverflowName(
                       remote.name,
                       style: TextStyle(
                         color: c.text,
@@ -351,7 +377,7 @@ class _DestinationPickerDialogState
         const SizedBox(height: Space.x3),
         _breadcrumbBar(c, remote),
         const SizedBox(height: Space.x3),
-        Expanded(child: _folderList(c)),
+        Expanded(child: TvFirst(child: _folderList(c))),
         const SizedBox(height: Space.x3),
         Row(
           mainAxisAlignment: MainAxisAlignment.end,
@@ -361,9 +387,13 @@ class _DestinationPickerDialogState
               child: const Text('Cancel'),
             ),
             const SizedBox(width: Space.x2),
-            FilledButton(
-              onPressed: _confirm,
-              child: const Text('Select this folder'),
+            // With no folder to go into, this is what comes next.
+            TvFirst(
+              when: !_loading && _error == null && _dirs.isEmpty,
+              child: FilledButton(
+                onPressed: _confirm,
+                child: const Text('Select this folder'),
+              ),
             ),
           ],
         ),

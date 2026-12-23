@@ -5,16 +5,24 @@ import '../state/encrypt_remote_controller.dart';
 import '../state/remotes_provider.dart';
 import 'dialog_body.dart';
 import 'theme/tokens.dart';
+import 'overflow_name.dart';
 
 /// Opens the "Encrypt a remote" wizard. [baseRemoteName] pre-selects the remote
 /// to wrap (e.g. when launched from a remote's menu).
 Future<void> showEncryptRemoteDialog(
   BuildContext context, {
   String? baseRemoteName,
-}) => showDialog<void>(
-  context: context,
-  builder: (_) => _EncryptRemoteDialog(baseRemoteName: baseRemoteName),
-);
+}) {
+  // Here, because no provider may change while a widget is being built.
+  ProviderScope.containerOf(
+    context,
+    listen: false,
+  ).read(encryptRemoteControllerProvider.notifier).reset();
+  return showDialog<void>(
+    context: context,
+    builder: (_) => _EncryptRemoteDialog(baseRemoteName: baseRemoteName),
+  );
+}
 
 class _EncryptRemoteDialog extends ConsumerStatefulWidget {
   const _EncryptRemoteDialog({this.baseRemoteName});
@@ -44,7 +52,6 @@ class _EncryptRemoteDialogState extends ConsumerState<_EncryptRemoteDialog> {
   void initState() {
     super.initState();
     _base = widget.baseRemoteName;
-    ref.read(encryptRemoteControllerProvider.notifier).reset();
   }
 
   @override
@@ -177,13 +184,18 @@ class _EncryptRemoteDialogState extends ConsumerState<_EncryptRemoteDialog> {
           DropdownButtonFormField<String>(
             initialValue: _base,
             isExpanded: true,
+            // As high as the longest name needs.
+            itemHeight: null,
             dropdownColor: c.surfaceRaised,
             decoration: _dec(c, 'Pick a remote'),
             items: [
               for (final b in bases)
                 DropdownMenuItem(
                   value: b,
-                  child: Text(b, style: TextStyle(color: c.text, fontSize: 13)),
+                  child: OverflowName(
+                    b,
+                    style: TextStyle(color: c.text, fontSize: 13),
+                  ),
                 ),
             ],
             onChanged: (v) => setState(() => _base = v),

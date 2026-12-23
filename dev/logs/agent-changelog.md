@@ -13,6 +13,14 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-23] - Notes of the final 1.2.0
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `dev/releases/v1.2.0.md` (new), `docs/store/store-release-notes.txt`, this changelog
+**Database/API Changes:** None
+**Summary:** Jake asked for the full 1.2.0. The app is the one of v1.2.0-rc1 (build 171, never sent to a store). The
+store text names no style, because Apple's stores get it too and have no macOS Style.
+
 ## [2026-12-23] - Invented names in examples, and a check for it
 
 **Agent:** Claude Code (Claude Opus 5.6)
@@ -23,6 +31,760 @@ test, `.githooks/` (new), `.github/workflows/ci.yml`, `AGENT.md` rule 21, `CONTR
 **Summary:** Jake asked to replace the real names left in a comment and in tests, and to stop new ones. CI now fails
 on home folders, computer names and remotes in log lines that are not on a short list of invented ones; the git hooks
 compare each commit with a private list that is not in git. No behaviour of the app changes. History stays as it is.
+
+## [2026-12-23 08:55] - The crash while starting on a Mac
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/mac_start.dart` (new), `app/lib/main.dart`, `app/macos/Runner/SecurityScopedBookmarks.swift`, `app/test/mac_start_test.dart` (new), `.github/workflows/macos-runner.yml`, `dev/releases/v1.2.0-rc1.md`
+**Database/API Changes:** None. New method `pluginsReady` on the channel `airclone/native`, macOS only.
+**Summary:** `irondash_engine_context` 0.5.5, which is under drag and drop, notes the view of an engine with `dispatch_async` on the main queue. `+getFlutterView:` does not check that the note is there: asked too early it reads address 8 of nothing (`EXC_BAD_ACCESS` in `objc_loadWeakRetained`). There is no newer version. `main()` now asks `pluginsReady` first, which is answered through the same queue and so after the note, also in the window of a pop-out picture. On an Intel Mac of GitHub 7 of 8 launches crashed before and 0 of 8 after (runs 51368825754 and 51376332841). An Apple silicon Mac started 8 of 8 times with the fix (run 51376371418).
+The Mac check can run on an Intel Mac now, and moves files to the Trash with `integration_test/recycle_bin_test.dart`; that passed.
+
+## [2026-12-23 06:50] - What the tests found on Linux, and a Mac check that shows crashes
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/{jobs_dock,jobs_panel,thumbnail_load_status}.dart`, `ui/shell/status_bar.dart`, `ui/explorer/explorer_command_bar.dart`, `ui/mac/mac_{compact_folder,touch_select}.dart`; tests `explorer_command_bar`, `mac_touch_pictures`, `mount_point_dialog`, `transfer_overwrite`; `dev/macos/test-webui-window.sh`
+**Database/API Changes:** None.
+**Summary:** Ten tests passed on Windows and failed on Linux, where the letters of the tests are wider. The rows of the transfers dock, its list, the status bar, the command bar of Windows Style and the bar for picked items in macOS Style on a phone ran over the edge with large text in a small window; they now shorten what matters least. Two tests did not wait for the real disk, and one of them would have made a folder in the home of whoever runs it.
+`test-webui-window.sh` starts the app eight times instead of once and prints the crash report. Airclone has sometimes crashed while starting on the Mac of GitHub since 2026-10-10 at the latest, and the check called that "this runner cannot see windows". The cause is not known yet.
+
+## [2026-12-23 05:55] - The pictures of the README taken again
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `docs/screenshots/{style-linux,style-macos,transfers}-{light,dark}.png`
+**Database/API Changes:** None.
+**Summary:** Taken with `tool/headless/readme.sh` from the version with everything of the first test build. Windows Style and the two folders beside each other came out the same as before.
+
+## [2026-12-23 05:30] - The three styles used for real on an Android phone, a tablet and a television
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/{android_native,device_form}.dart`, `ui/{engine_gate,mobile_home,settings_screen,thumbnail_settings,tv}.dart`, `ui/commands/{thumbnail_commands,touch_commands}.dart`, `ui/shell/sidebar.dart`, `ui/layout_kit/kit_tv_{files,home,parts,shell}.dart`, `ui/explorer/` (compact shell, content, file area), `ui/linux/` (content, facts, menus, message, places page, preview, properties, search field, touch, tv), `ui/mac/` (compact browse and folder, search field, start page, touch shell); tests `file_access_hint`, `settings_large_text` (new), `explorer_compact`, `explorer_tablet`, `explorer_tv_walk`, `linux_narrow`, `linux_touch`, `linux_tv`, `mac_compact`, `mac_tv`, `thumbnail_commands`; `docs/screenshots/android-*.png`, `README.md`, `docs/guide/{backup,getting-started}.md`
+**Database/API Changes:** None. New: `needsFileAccessProvider`, `StorageAccessHint`, `DeviceForm.thisOne`.
+**Summary:** Until now these forms had only run in widget tests. Each style was used on an emulator of each device, by touch or by remote control alone, and after every copy, move, rename and delete the files on the device were compared. No file was lost or changed by mistake.
+Repaired in every style: without Android's "All files access" a folder of the device showed its folders and left out its files, and nothing said so; the banner of the start page is now in the folder too, and the folder is read again once access is given. Settings with the largest text ran over the edge of a phone, or broke words in two. A phone, a tablet or a television is no longer called "this computer", and the message after sending several files says the right number.
+Windows Style on a tablet: holding a file to select it also selected the folder one had come back from; the tick covered the size while renaming; the menu button of a file could not be seen on dark pictures.
+macOS Style on a phone: the search needed a second tap before the keyboard came.
+Linux Style under fingers: Settings was a small window on a phone and is a page now, as in the other two; Back got stuck in an empty search; Cut and Copy left the selection on, so there was nowhere to paste; messages covered the buttons at the bottom; the menus of those buttons pointed at the wrong one.
+Television: the word about a transfer covered the file that has the focus, so OK acted on something out of sight; Enter in the search went to the second result; macOS and Linux Style started on "Add a remote" instead of the first remote; in the design from before, Down passed over every switch in Settings. The first two are in shared code (`kit_tv_shell`, `TvFocusSeed`).
+
+## [2026-12-23 03:55] - Version 1.2.0 and the notes of its first test build
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/pubspec.yaml` (1.2.0+171), `dev/releases/v1.2.0-rc1.md`
+**Database/API Changes:** None
+**Summary:** The notes name one more fault of versions up to 1.1.0, shown with rclone 1.76.1 itself: moving a file over one with the same name, size and date deletes the source and keeps the old file, because rclone takes the two for the same. Also new in them: the betas of rclone, and who still has the design from before. Nothing is tagged. The complete suite on 8772f155: 5,556 passed, 42 skipped, none failed.
+
+## [2026-12-23 07:25] - A fourth look at the keys of a drag, the preview and the ring
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/layout_kit/drag.dart`, `state/folder_outcome.dart`, `ui/commands/file_actions.dart`, `ui/mac/mac_quick_look.dart`, `ui/linux/linux_preview.dart`, `ui/explorer/explorer_nav_pane.dart`; tests `drop_keys`, `mac_quick_look_lost`, `nav_ring_paste` (new), `linux_real_use`, `mac_quick_look`
+**Database/API Changes:** None. `FolderOutcome.deleted` names what was deleted.
+**Summary:** A drop right after Shift was swapped for Ctrl, or after both were let go of with Ctrl first, moved files that "Copy" was said of. A key that is pressed now ends what the one before it said, and of two keys the first one let go of counts. The previews of macOS and Linux Style go on to the next file only when the user deleted the one shown, not when they deleted another one while the remote lost this one. Ctrl+V in the navigation pane of Windows Style goes to the row with the ring from the moment the ring is there, as Enter does.
+
+## [2026-12-23 06:50] - macOS Style: a file that disappears by itself does not bring up the next one
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/mac/mac_quick_look.dart`; test `mac_quick_look`
+**Database/API Changes:** None
+**Summary:** Quick Look went on to the next file, and selected it, also when the remote had lost the one shown. The next Delete would have been about a file nobody picked. It goes on only after the user deleted something in that folder, as in Linux Style.
+
+## [2026-12-23 06:10] - The complete suite on everything together, and what it found
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/app.dart`, `ui/layouts/layout_spec.dart`, `ui/path_bar.dart`, `ui/browser_pane.dart`, `ui/linux/` (message, spec, dialog, side bar), `ui/mac/mac_column_strip.dart`; tests `look_intro_page`, `linux_real_use`, `explorer_keyboard`, `error_redaction_ui`, `file_click`
+**Database/API Changes:** None. `LayoutSpec.messageWidth`: how wide a message at the bottom is. It is not in the theme, which fades between layouts and breaks on a width halfway.
+**Summary:** Path bar of the old design: where even the shortest trail does not fit it shows its end and scrolls, instead of running over the edge; the console button is back from 500 wide. The switch in dialogs, the side bar that slides in and the columns follow "Reduce motion" the way everything else does. Five tests described what was changed on purpose: the Airclone design is not offered to who has left it, and a failed refresh says why in words, with the engine's own message in the tooltip.
+## [2026-12-23 02:23] - Ctrl let go of together with the button still copies, in every style
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/layout_kit/{drag,place_drop}.dart`, `ui/linux/linux_file_area*.dart`, `ui/explorer/explorer_file_area*.dart`, `ui/mac/{mac_file_area,mac_columns}*.dart`; tests `drop_moment`, `same_disk`, `linux_real_use`, `mac_quick_look`
+**Database/API Changes:** None. `KitLastDrop` holds what the label of a drag said last; every area that takes drops goes by it.
+**Summary:** A hand lets go of Ctrl and the button at once, and the system may tell of the key first: files that "Copy to" was said of were then moved. Linux Style had a rule for this in its file area only. It is shared now, and holds for the side bar, the tabs, the path bar and the files of all three styles: what the label said up to 200 ms before still counts when only a key was let go of, never when the pointer is over another folder. Checked in the app on Linux, in all three styles.
+
+## [2026-12-23 05:00] - A third look at drops, pasting with the keyboard, and hidden files
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/native_drag.dart`, `ui/browser_pane.dart`, `ui/tree_view.dart`, `ui/layout_kit/place_drop.dart`, `ui/explorer/`, `ui/mac/`, `ui/linux/linux_file_area.dart`, `ui/shell/sidebar.dart`; tests `drop_moment`, `ring_and_tab_keys`, `mac_hidden_note` (new)
+**Database/API Changes:** None. `NativePaneDropRegion` has `onOsDrop` in place of `onOsFiles` and `onOsFileData`: it is asked once, at the moment of the drop, where the files go.
+**Summary:** The tree of Windows Style scrolled away under a drag that was held still, so a folder could not be aimed at. Files from another app that were let go right after they came in could go to the folder of the drag before. Ctrl+V in the navigation pane of Windows Style pastes into the row with the ring, and into the open folder when there is no ring; since the entry below it could go to a row that was clicked earlier. In the design from before a tree reached with Tab has its keys again. A folder that holds only hidden files says so in the list of macOS Style; it said "Empty folder".
+## [2026-12-23 01:25] - Linux Style: used as a real app, and repaired
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/linux/*`; shared: `state/browser_controller.dart`, `ui/native_drag.dart`, `ui/archive_dialogs.dart`, `ui/mount_panel.dart`, `ui/commands/app_commands.dart`; tests `linux_real_use` (new), `archive_dialogs` (new), `linux_safety`, `linux_select`, `linux_search`, `linux_preview`, `linux_rename`, `mount_point_dialog`
+**Database/API Changes:** None
+**Summary:** Every action that writes was done in the app on Linux and compared with the disk. A drag takes what is selected in every folder that is open in place, not only in one. A drop goes where its label says or nowhere: over the titles and an empty gallery too, with Ctrl let go of together with the button, and for all files that come from outside. A deleted file leaves the results of a search in subfolders and the other tabs. The preview no longer takes a new file for the one that disappeared, nor a folder for the file with its path. Shift+Delete on a place in the side bar takes no files. Compress and "Extract to" accept a folder of this computer on Linux and macOS. "Mount as drive" has the remote picked that it was opened on. Messages are a bar in the middle, reasons are in words, Escape closes the transfers that opened by themselves, and a place that opens under the pointer is no longer black. A refused password offers "Edit remote…". Of a file and a folder with one path among the results, the one that was clicked is selected.
+
+## [2026-12-23 04:10] - A drop, a key and a paste are about what is shown, in every style
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/paste_action.dart`, `ui/browser_pane.dart`, `ui/tree_view.dart`, `ui/explorer/`, `ui/mac/`, `ui/layout_kit/place_drop.dart`, `ui/commands/`, `state/pane_search.dart`, `state/browser_controller.dart`; tests `paste_own_files`, `explorer_targets`, `classic_and_mac_targets` (new), `transfer_overwrite`, `tree_controller`, `review_pane_state`
+**Database/API Changes:** None. `PaneSearch` has `selectedIsDir`, `selectedHit` and `isSelected`; use `selectHit` to select a result.
+**Summary:** A second review, of the repairs below and of the same faults elsewhere. "Replace" still overwrote a file just moved in when the names differed by case on a disk that ignores it, and a file picked in the folder it was pasted into. In the design from before, with two panes, Delete, Cut and Rename were about the tree in one pane after a click in the other, and Delete, "Copy to" and "Move to" in the menu took one of several selected files. Windows Style: files let go over the column titles went into the last folder the drag had passed, without saying so; now all that takes a drop shows where it goes. Ctrl+V with the keyboard on a folder of the navigation pane pastes there. Windows and macOS Style: Shift+Delete with the keyboard on a place takes nothing. Of a file and a folder with one path among search results the one that was clicked is taken. All files of one drop go to one folder, also when the last is read minutes later. The narrow window of the design from before gives the path the room of the console button.
+
+## [2026-12-23 02:50] - Files selected in several folders: none lost, none taken along
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/paste_action.dart`, `state/name_conflict.dart`, `state/browser_controller.dart`, `state/tree_state.dart`; `ui/commands/file_actions.dart`; `ui/layout_kit/kit_tv_*`; `ui/mac/`, `ui/explorer/explorer_file_area_tree.dart`, `ui/linux/linux_file_area_follow.dart`; tests `several_folders`, `kit_tv_moved_focus`, `mac_touch_drop` (new)
+**Database/API Changes:** None. `setTreeSelection` has `toggled` and `left`; `planPaste` has `ours`.
+**Summary:** A review of what was merged for v1.2.0, only about wrong or lost files. Two files of one name cut from two folders: "Replace" for the second deleted the first, which had just been moved in. Now the second gets a name of its own, all questions come before anything is sent, and Cancel cancels all of it. "Copy to", "Move to", Download, Duplicate and the advanced transfer sent what is inside a selected open folder a second time, loose. In a tree with a filter a range or "Select all" also took the folders that were shown only for what was found in them, with all they hold; and a file taken out of the selection went along with the folder around it. On a television a second OK on "Clear" pressed "Paste", and the keys of a keyboard acted on the search result whose details were open last. On a tablet a drag let go at once went to the folder of the drag before it.
+
+## [2026-12-23 01:26] - macOS Style: hidden files, the way up, and a refused password
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/mac/*`; `app/lib/src/state/{hidden_files,column_lister,column_view,pane_columns,browser_controller,sign_in_failure}.dart`; `app/lib/src/ui/`: `commands/{app_commands,home_folder,primary_key}.dart`, `layouts/layout_spec.dart`, `layout_kit/{folder_failed,kit_tv_files,kit_tv_menus}.dart`; tests `mac_hidden` and `enclosing_folder` (new), `hidden_files`, `explorer_together`, `sign_in_failure`, `mac_keys`; guide and wiki
+**Database/API Changes:** None. The choice for hidden files is the one the other two styles share (`layout_options_v1`).
+**Summary:** Hidden files can be left out in macOS Style: Cmd+Shift+. or Ctrl+Shift+., and "Show Hidden Files" in the View menu. The status bar, the end of the files on a phone and the header on a television say how many are not shown. What is left out is in no selection, delete, count, column, search, Quick Look or typing, also when it was selected before; the columns do this in the pane itself, and ask Windows for its hidden flags before the rows show. A file renamed to a hidden name in the columns is no longer selected. Up from Documents and other places in the user's own folder goes to that folder. When a remote refuses the password, Windows and macOS Style and the television form offer "Edit remote…" and list the folder again afterwards; Linux Style has a message of its own and does not have it yet.
+
+## [2026-12-23 00:46] - The three styles are the choice, on every device
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/{app_layout,look_intro,look_preview,restore_tabs}.dart`; `app/lib/src/ui/{look_intro,look_intro_preview,settings_screen,tv}.dart`, `layout_kit/kit_tv_look.dart`; tests `look_intro*`, `app_layout`, `layout_*`, `explorer_shell`, `explorer_title_bar`; guide, wiki, release notes
+**Database/API Changes:** None. `layoutStatusProvider` is new, for tests. `layout_phone` also counts on a tablet that has no choice of its own, and the other way round.
+**Summary:** Windows, macOS and Linux Style are confirmed on computers, web, phones, tablets and televisions, one line per form in `AppLayout.status`. A new user gets Windows Style selected and keeps it by closing the page; someone who had the colors of a system finds that style selected; the Airclone design is only offered to who has it. "Show experimental layouts" is gone from Settings while nothing is experimental. Three faults of the page fixed: trying a style on a phone or tablet wrote down the open tabs, on a television it moved the focused card off the screen, and a foldable had the old design on its other screen.
+
+## [2026-12-22 23:50] - macOS Style on phones and tablets
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/mac/*`; tests `mac_compact`, `mac_tablet`, `mac_touch_*`
+**Database/API Changes:** None
+**Summary:** A phone and a very narrow window show one page at a time: Browse with every place, Recents and Transfers at the bottom, a folder with a large title that goes into the bar, and menus as sheets. Select picks several files, and the bar then has what can be done with them. A tablet has the window with larger parts, and fingers in the columns. Holding a file opens its menu. Tested with random use on a slow and changing remote.
+
+## [2026-12-22 23:40] - Linux Style: small windows, phones and tablets
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/linux/*`; `wiki/core/05-app-structure.md`; tests `linux_touch_walk` (new), `linux_touch`, `linux_narrow_pictures`, `linux_preview`, `shell_harness`
+**Database/API Changes:** None
+**Summary:** A phone shows the open folder with the whole name of its remote below it, and the path has a row of its own with large text. "Select items" begins a selection without holding, and a tablet has the strip that ends one. A finger is about what it came down on, or about nothing when that is gone. The preview closes when the remote loses the file it shows; it went on to the next one by itself, which Delete would then have been about. Everything for a finger is at least 48 high. Checked at 320 to 1024 wide, light, dark, 200% text, from right to left and beside the bars of the system.
+
+## [2026-12-22 22:20] - Linux Style: level with the other two styles, and a first form for small windows
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/linux/*`; `ui/commands/more_commands.dart`, `ui/icons/command_glyphs.dart`; `docs/guide/platforms.md`, `wiki/core/05-app-structure.md`; tests `linux_*`, `transfers_list`, `google_sign_in`, `new_folder_note`, `shell_harness`
+**Database/API Changes:** None. The command for hidden files in Linux Style has the id `hiddenFiles`; two commands had the same one.
+**Summary:** Joined with the newest shared work. The side bar opens as wide as the longest name of a remote needs, and names of remotes are whole in it, on All locations, in menus, sheets and transfers; in the path the folders give way first, and what is left of a remote has its end. Transfers is always in sight with its name, opens by itself once per batch without taking the keyboard, and has the check box; the main menu is one press away with the side bar hidden too. Delete says "Move to Trash" where that is so, and Shift+Delete always asks. The notice about Google's shared sign-in stands below the files. A press or an arrow key between a change and its picture hits nothing, and Delete right after F2 waits for the name box. Windows up to 682 wide, phones and tablets have a form of their own; a television does not yet.
+
+## [2026-12-22 19:08] - Linux Style: what Delete hits after a search, and names for screen readers
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/linux/*`; tests `linux_safety`, `linux_names` (new), `linux_jobs`
+**Database/API Changes:** None
+**Summary:** A result that was picked stays the selected one when the folders are looked through again; a folder that only holds a result is not selected with it; of a file and a folder with one path neither can be selected among results. A failed job is in the bubble however many are running. Sidebar rows, cards and bubbles are one named button each.
+
+## [2026-12-22 18:55] - Linux Style: one working layout for desktop windows
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/linux/*`; `app/lib/src/state/{bookmarks_controller,browser_controller}.dart`; `app/lib/src/ui/`: `commands/app_commands.dart`, `layouts/layout_spec.dart`, `layout_kit/{menu_panel,place_drop,rename_field}.dart`, `explorer/explorer_regions.dart`, `folder_tools.dart`, `preview_dialog.dart`, `shortcuts_dialog.dart`, `encrypt_remote_dialog.dart`, `network_stream_dialog.dart`; tests `linux_*`; wiki and guide
+**Database/API Changes:** None
+**Summary:** The four parts of Linux Style are joined: header with path, search and tabs; side bar, All locations and jobs; grid, list, search results and rename; menus, properties and preview. Tests go from one part to the next, press every row of every menu, and check the exact path each delete, move, paste and rename hits.
+Empty trash can be about a remote that was right-clicked in the side bar. Still experimental: not tried by hand, and a window up to 682 wide is Airclone's.
+
+## [2026-12-22 17:15] - Linux Style: the frame, the order of its files, and its commands
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/linux/*`; `app/lib/src/state/` (new `linux_options`, `listing_order`; `arranged_layout`, `browser_controller`, `explorer_view`, `hidden_files`, `mount_controller`, `pane_tabs`, `title_bar`, `view_memory`, `window_tabs`); `app/lib/src/ui/` (new `commands/more_commands`, `commands/unmount_action`; `commands/`, `layout_kit/menu*`, `layouts/layout_spec`, `icons/`, `column_header`, `title_bar_row`, `window_buttons`, `shortcuts_dialog`); tests `linux_*`
+**Database/API Changes:** New preference `linux_options_v1`; `listSize` in the view memory; `SortKey` has a fourth value, `type`, stored by Linux Style only
+**Summary:** Linux Style has a window of its own, with a simple version of every part. Folders stand between its files and hidden ones come last, in the pane itself, so what is on screen is what a range, Select all and a delete take. Its keys are written out in full: Ctrl+D pins and never deletes.
+
+## [2026-12-23] - Drags take every file out of the app, and move within one disk
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** new `app/lib/src/ui/drag_out.dart`, `state/same_disk.dart`; `ui/native_drag.dart`, `ui/layout_kit/` (`drag`, `drag_keys_io`, `place_drop`, `places`), `native/recycle_bin_paths.dart`, `pubspec.yaml` (`super_clipboard`, which was there already through the drag library); tests, new `drag_out_test`, `same_disk_test`; guide, wiki, `dev/headless-lab.md`
+**Database/API Changes:** None
+**Summary:** Several local files dragged into another program arrived there as only the first one, without a word; now all of them do, from every folder they were selected in, and 5,000 start as fast as five. A drop between two places of this computer (Documents, a pin, a disk) moves when both are surely on one disk, and copies as before when that is not certain; the label at the pointer says which, and the drop does what it said. On Linux, Ctrl and Shift are now seen during a drag. Open: not tried on Windows or a Mac; a Mac takes one item per file, which may be slow with thousands; files of a cloud dropped on GNOME Files leave a text file with their names.
+
+## [2026-12-22] - The rclone path in Settings counts from the start
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/engine_controller.dart`, test `beta_engine_switch_test.dart`
+**Database/API Changes:** None
+**Summary:** An own rclone program named in Settings was only used after the engine was restarted by hand; at every start of Airclone the managed one ran.
+
+## [2026-12-22] - macOS Style on a television, and the look of Linux Style for one
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/`: new `layout_kit/kit_tv_*.dart` (moved from `explorer/explorer_tv_*.dart`, whose names stay for the tests) and `transfer_line.dart`, `explorer/explorer_tv_style.dart`, `mac/mac_tv.dart`, `linux/linux_tv.dart`; `mac/mac_spec.dart`, `mac/mac_panels.dart`, `layouts/layout_spec.dart` (`tvText`), `app.dart`, `tv.dart` (`TvTextScaler`), `icons/glyphs.dart` (`unticked`); `state/browser_controller.dart`; tests, new `mac_tv_test`, `mac_tv_sizes_test`, `linux_tv_test`, `kit_tv_safety_test`, `support/tv_pages.dart`; guide, wiki
+**Database/API Changes:** None
+**Summary:** The television form of Windows Style is a shared part that takes the colors, shapes, icons, words, places and menus of a layout; Windows Style looks the same to the pixel, macOS Style uses it, and Linux Style has its look ready but is not joined. A press of OK does nothing when a late listing put another item under it, in all of them. Not tried on a television or an emulator.
+
+## [2026-12-22] - macOS Style used as a real app
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/mac/` (Quick Look, search field, status bar, menus, sizes, theme, drags), `state/` (`clipboard_controller`, `column_view`), `ui/` (`pane_drag`, `paste_action`, `commands/`, `layout_kit/`, `explorer/` file area, `shell/sidebar_actions`); tests, new `mac_real_use_test`
+**Database/API Changes:** None
+**Summary:** Used on the virtual desktop with real files, slow, read-only and failing remotes and a full disk. Copy, Cut and drags took only the files of one folder when several folders are folded out; now they take all of them, in Windows Style too. Also fixed: Quick Look in search results, clearing a search, counts of folded-out rows, a pasted file that was not selected in columns, names at 200% text. Open: undo, hiding dot files, moving instead of copying between folders of one disk.
+
+## [2026-12-22] - A README for people who never heard of rclone, with the three styles
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `README.md`, `docs/guide/` (new `installing.md`; pictures and details moved to the pages they belong to), `docs/screenshots/` (new `style-*`, `two-folders-*`, `transfers-*`; six old ones removed), `tool/headless/` (new `readme.sh` and `readme/`; `LAB_CPUS`), `dev/headless-lab.md`, `dev/backlog/feature-backlog.md`
+**Database/API Changes:** None
+**Summary:** The README says in plain words what Airclone is, shows Windows, macOS and Linux Style and links the details, and `tool/headless/readme.sh BUILD` takes its pictures again from any build with invented clouds and photos; the pictures here are drafts, and the text describes 1.2.0, so both go public only with it.
+
+## [2026-12-22] - A beta of rclone, in Settings and in test releases
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** new `app/lib/src/rclone/{beta_engine,rclone_version}.dart`, `state/engine_use.dart`, `ui/{beta_engine_section,engine_restart_dialog}.dart`; `rclone_engine`, `engine_controller`, `settings_screen`, `home_screen`, `cli_info`, the engine lines; new `tool/beta_pin.py`, `dev/rclone-beta-pin.json`, `dev/beta-engine.md`; `release.yml`, `ci.yml`, `ship.yml`, `submit-msstore.yml`, `carveout_paths.py`; tests, new `beta_engine_test`, `beta_engine_switch_test`, `beta_engine_section_test`, `rclone_version_test`, `beta_engine_host_test` (opt-in, downloads), `test_beta_pin.py`; guide, wiki, PRIVACY.md
+**Database/API Changes:** New folder `engine-beta` beside `engine` in the app's support folder; `airclone --version` has a second line when the engine is a beta, on Windows only
+**Summary:** Settings, Engine can run the newest or a certain beta of rclone instead of the stable engine, which stays installed and comes back by itself when the beta does not start. A beta now sorts before its release. A test release can carry a beta from a pin of its own; a final tag, `main` and the stores refuse one. Updating the engine or changing its mode now asks first when transfers, drives or shares would stop. Open: `--version` on Linux and macOS is answered by the native runner, which does not name the beta; the workflows have not run yet; the macOS download has no program inside, so a test release brings it no beta.
+
+## [2026-12-22] - Deleting on this computer goes to the Recycle Bin or Trash
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** new `app/lib/src/state/recycle_bin.dart`, `native/recycle_bin{,_io,_web,_paths,_windows,_linux}.dart`, `webui/webui_bin{,_client}.dart`, `macos/Runner/RecycleBinChannel.swift`; `state/` (`delete_service`, `file_ops`), `ui/` (`delete_action`, `file_op_dialogs`, `quick_look`, `dedupe_dialog`, `tree_view`, commands and keys of all layouts), `webui_server`; tests, new `recycle_bin_test`, `webui_bin_test`, `delete_links_test`, `recycle_bin_host_test` (opt-in, real bin), `integration_test/recycle_bin_test` (for a Mac); guide, wiki
+**Database/API Changes:** New Web UI path `/api/bin`
+**Summary:** A delete on a disk of this computer goes to the bin of the system without a question; Shift+Delete, or Option+Cmd+Backspace, deletes for good after one. Whatever has no bin or does not fit asks first, and says that it is permanent. Fixed with it: deleting a link to a folder for good emptied the folder it led to. Open: a folder that contains links cannot be deleted for good completely, because the engine leaves the links; the macOS side has not run yet.
+
+## [2026-12-22] - Long names of remotes, compact
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/overflow_name.dart`, `ui/explorer/explorer_nav_pane{,_row}.dart`, `ui/mac/mac_sidebar{,_row}.dart`, `mac_drawer`, `mac_style`; `DESIGN.md`; tests
+**Database/API Changes:** None
+**Summary:** Whole names took up to six lines each, which looked like no file manager. The side bar now opens as wide as the longest name needs, a name shrinks a little before it breaks, and two lines fit in the height of a normal row.
+
+## [2026-12-22] - Google Drive and Photos: say what Google changes, and why
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/google_sign_in.dart` (new), `remotes_provider`, `rclone/models/remote`; `ui/add_remote/own_client_id_step`, `ui/listing_notices`, `ui/layout_kit/folder_failed`, `ui/mac/mac_message`, the file areas; `docs/guide/google-drive.md` (new), `dev/google-shared-client-id.md`; test `google_sign_in_test`
+**Database/API Changes:** New preference `google_shared_notice_closed`
+**Summary:** The setup said the shared sign-in stops working during 2026. It stays, limited by Google from April 1, 2027. The screens now say that, that it is Google's decision, and link to rclone's announcement. Remotes already on it get one line below their files and an offer to change over.
+
+## [2026-12-22] - The names of remotes are never cut
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/overflow_name.dart`; `ui/explorer/` (side bar, start page, address, search box, tabs, narrow and television forms, transfers); `ui/mac/` (side bar, start page, Info, path bar, tabs, toolbar, transfers); `ui/layout_kit/` (menus, drags, transfers); `command_palette` and the shared pickers, dialogs and lists; tests, new `whole_names_test`, `whole_names_rows_test`; DESIGN.md, wiki
+**Database/API Changes:** None
+**Summary:** In Windows Style and macOS Style the name of a remote, a drive or a pinned place goes on below in smaller type instead of ending in "...", at every width and text size. In the address, the path bar and tabs it is the last thing to give way: folders in the middle go first, and in Windows Style the search box folds to its icon. Where it still does not fit, its end stays and the tooltip has all of it. `whole_names_test` asks every layout. Linux Style follows.
+
+## [2026-12-22] - Licenses page
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/licenses.dart` (new), `settings_screen.dart`, `main.dart`; test `licenses_test.dart`
+**Database/API Changes:** None
+**Summary:** Settings > About > Licenses lists everything Airclone is made of: the Dart packages, which Flutter knows, and rclone, mpv and FFmpeg, which it does not. It also says that Airclone is not connected with the makers of the file managers its styles are modelled on.
+
+## [2026-12-22] - Advanced mode always on, Windows Style as the default look
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/` (`advanced_mode`, `look_intro`, `build_flavor`, `mount_policy`, `serve_policy`); `app/lib/src/ui/` (`settings_screen`, `look_intro`, `browser_pane`, `context_menu`, `transfer_options_dialog`); tests, new `advanced_mode_test`; guide, wiki, README
+**Database/API Changes:** `advanced_mode` is no longer read or written
+**Summary:** Everybody has what Advanced mode hid; its switch and the simple mode stay in the code, deprecated, behind `advancedModeSwitchProvider`. Windows Style is the default look and the Airclone design is retired on each kind of device where Windows Style is confirmed (none yet); whoever uses it keeps it and still finds it in the list. Faults that this showed to everybody, fixed with it: Mount and Serve buttons on phones and tablets, engine flags on iOS, the Mac App Store build and the Web UI, where they do nothing, a console button that pushed the path out of a narrow pane, a file menu whose end could not be reached in a low window, and a Serve dialog that broke when the engine named no protocol. The platform checklist has no Advanced column any more, and engine flags are ❌ for the App Store builds.
+
+## [2026-12-22] - Transfers that show themselves, and menus people find
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/` (new `transfers_list`; `jobs_controller`, `transfer_service`, `scheduler_controller`), `rclone/models/job`; `ui/layout_kit/` (new `transfers_open`, `transfers_strip`); `ui/explorer/` (command bar, transfers, narrow and television forms, status bar); `ui/mac/` (toolbar, transfers); `ui/commands/`, `jobs_dock`, `mobile_home`, `settings_screen`; tests, new `transfers_list_test`, `transfers_sizes_test`; guide
+**Database/API Changes:** New preference `open_transfers_on_start`, on by default; `Job.inBackground`
+**Summary:** The list of transfers opens by itself when the user starts one, once per batch and without taking the keyboard, with a check box to turn that off. In Windows Style Transfers is one named button beside Details instead of an icon in the status bar, and in the narrow form "..." is at the top right with every row the wide one has, and Settings in the bar at the bottom.
+
+## [2026-12-22] - New folders on S3 and other bucket storage
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** new `app/lib/src/state/bucket_folders.dart`; `app/lib/src/state/` (`file_ops`, `transfer_service`, `name_conflict`, `remote_nature`), `app/lib/src/ui/` (`file_op_dialogs`, `new_folder_action`, `mac/mac_file_area`), `app/lib/src/webui/webui_param_guards.dart`; tests, new `bucket_folders_test`, `bucket_folders_engine_test` (opt-in, real engine), `new_folder_note_test`; guide
+**Database/API Changes:** A file `.airclone` (small JSON) in new and in copied empty folders on storage that has no folders. The Web UI admits `directory_markers` as an inline option, for removing folders of other tools.
+**Summary:** A new folder on bucket storage was reported as made and was not there. It is now kept by a small `.airclone` file, said in one line, and every new folder is looked for afterwards, with the reason in plain words when it is missing. Empty folders are copied to a bucket too, and a folder that another tool keeps with a marker can be deleted. A source with nothing but that file counts as empty before a Sync.
+
+## [2026-12-22] - The web version carries its own fonts
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/tool/` (new `web_fonts.dart`, `web_fonts.sha256`); `app/web/` (new `flutter_bootstrap.js`, `fallback-fonts/OFL.txt`); `app/lib/src/webui/` (new `web_font_licenses`; `webui_assets`, `webui_server`), `main.dart`; `ci.yml`, `release.yml`, `mas-release.yml`; tests `web_fonts_test` (new), `webui_server_test`; guide, CI triage playbook
+**Database/API Changes:** None
+**Summary:** File names in Chinese, Arabic, Hindi, emoji and so on were boxes in a browser, because Flutter's web engine asks Google's server for those fonts and our Content-Security-Policy blocks that. The engine now gets them from Airclone itself: 724 files, 21.7 MB, fetched at build time, checked against committed sums, and required in every packaged copy. Desktop downloads grow by about 22 MB; phones do not.
+
+## [2026-12-22] - Thumbnail tests that do not depend on how busy the PC is
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/` (`folder_preview`, `thumbnail_service`, `thumbnail_disk`, `thumbnail_queue`), `app/lib/src/ui/thumbnail_settings.dart`; `app/test/support/` (new `real_work`; `thumb_harness`, `slow_cloud`, `shell_harness`, `explorer_shot`) and the thumbnail tests
+**Database/API Changes:** None
+**Summary:** The thumbnail tests let app time run on while files, the crypto isolate and the codec worked in real time; now app time stands still until that work is done. Three faults in the app fixed with it: a folder was listed again, and a file downloaded again, when the first answer came while a second tile was still looking on disk; and Clear in Settings left the pictures in memory when Settings was closed before it was done.
+
+## [2026-12-22] - Explorer: the files, the preview pane and restored tabs, joined with the menus
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/` (new `hidden_files`, `explorer_groups`; `browser_controller`, `pane_search`, `name_conflict`, `window_tabs`); `app/lib/src/ui/explorer/` (file area, navigation pane, address menus, preview pane, status bar, sheets); `ui/layout_kit/known_folders`, `facts`; `ui/commands/`, `paste_action`, `copy_conflict_dialog`, `quick_look`, `restore_tabs_row`; `native/native_probes*`; tests, new `explorer_together_test`; guide and wiki
+**Database/API Changes:** New preferences for restored tabs, the preview pane and a hidden navigation pane
+**Summary:** Explorer can leave out hidden items (never selected, deleted or copied unseen, and always counted) and name ends, tick items with boxes, group files, and has the Content view and a preview pane that asks before a large download. A double-click opens a file of this computer in its app. Tabs can come back after a restart. A file and a folder of one name are never offered to replace each other, and outside the Airclone layout the question about a name that exists says copy or move, and where to.
+
+## [2026-12-22] - Explorer: menus, column titles, dates, and the words of a Mac and a browser
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/commands/` (`app_commands`, `command`, `command_menus`, `layout_keys`, `primary_key`, new `palette_commands`); `app/lib/src/ui/explorer/` (new `explorer_columns`; menus, keys, shell, This PC, navigation pane, tabs, address, captions, file area); new `app/lib/src/state/system_dates*.dart`, `app/lib/src/ui/change_failure.dart`, `ui/layout_kit/drag_keys_held.dart`; `layout_spec`, `place_drop`, `op_failure`, `home_screen`, `shortcuts_dialog`; tests; guide
+**Database/API Changes:** New preference `explorer_columns_v1` (widths and hidden columns)
+**Summary:** Explorer's menus have Open, Group by, Content and the four switches of Show, its column titles have a menu and are remembered, dates follow the system, and tooltips and F1 name the keys of a Mac and leave out those a browser keeps. The palette has the menus' commands in every layout with its own shell; Airclone's stays as it was.
+
+## [2026-12-22] - Windows Style: nothing is changed that was not picked
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/explorer/`: `explorer_file_area{,_changes,_follow,_keyboard,_pointer,_tree,_views}.dart`, `explorer_tv_files.dart`; `app/lib/src/ui/layout_kit/press_gate.dart` (new); `app/lib/src/ui/media_gallery.dart`; tests `explorer_wrong_target_test.dart`, `explorer_attack_test.dart`, `support/explorer_files.dart` (new)
+**Database/API Changes:** None
+**Summary:** The search for wrong targets of macOS Style, done for Windows Style. A click on another tab while a name was being typed gave that name to the file of the same name on the other remote. F2 and then Delete at once asked about the file instead of waiting for the name box. A click, an arrow or a finger just before a change was drawn could take a neighbor, or a file of the same path in another tab. Files dropped from another app one after the other all go to the folder they were dropped on, also when another one is opened meanwhile. `explorer_attack_test.dart` uses the layout at random on a slow, failing and changing remote and checks every call that writes; more walks with `--dart-define=WALKS=100`.
+
+## [2026-12-22] - macOS Style: nothing is changed that was not picked
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/mac/`: `mac_columns{,_changes,_pointer}.dart`, `mac_file_area{,_changes,_keyboard,_pointer,_views}.dart`, `mac_quick_look.dart`; `app/lib/src/ui/layout_kit/`: `rename_field.dart`, `place_drop.dart`; tests `mac_safety_test.dart`, `mac_walk_test.dart` (new)
+**Database/API Changes:** None
+**Summary:** A search for ways to hit the wrong file. A name typed while another tab came to the front was given to the file of that name on the other remote. Delete right after Enter asked about the file instead of waiting for the name box. A click, a menu or Quick Look's Delete could be about a neighbor for the moment before a change was drawn. In every layout with names edited in place, a name with a space at an end was renamed although nobody had typed, and files dropped on a place that had changed meanwhile did not go where the label said.
+
+## [2026-12-22] - macOS Style: one working layout
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/mac/*` (new: `mac_drawer.dart`, and the parts of the toolbar, tabs, side bar, start page, path and status bar, list, icons, gallery, search results, menus, Quick Look, Get Info, preview and transfers); `app/lib/src/state/`: `file_order.dart` (new), `browser_controller.dart`, `pane_columns.dart`, `column_view.dart`, `bookmarks_controller.dart`; `app/lib/src/ui/`: `column_header.dart`, `commands/app_commands.dart`, `layouts/layout_spec.dart`, `layout_kit/place_drop.dart`, `preview_dialog.dart`, `settings_screen.dart`, `network_stream_dialog.dart`, `encrypt_remote_dialog.dart`, `explorer/explorer_file_area_views.dart`; tests `mac_*`; guide and wiki
+**Database/API Changes:** New preferences `mac_list_columns_v1`, `mac_folded_sections`, `mac_enter_opens` and `mac_enter_hint_seen`. `SortKey` has a fourth value, `type`, which can be stored in the view memory of macOS Style.
+**Summary:** The parts of macOS Style are joined and work as one window from 600 px on. Below 960 the side bar is a drawer. All views show files in one order, New Folder starts with its name being edited in every view, and after a search the columns select again what they show, so that Delete never takes an item that does not look selected. Two dialogs, for a network stream and for encrypting a remote, threw errors in debug builds of every layout. Still experimental; other layouts look and work as before.
+
+## [2026-12-22] - macOS Style: the column view
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/mac/mac_column{,s,s_pointer,s_changes,_strip,_grip}.dart`, `mac_style.dart`, `mac_message.dart`; `app/lib/src/state/`: `pane_columns.dart` (new), `browser_controller.dart`, `pane_history.dart`, `pane_tabs.dart`, `column_view.dart`, `column_widths.dart`, `window_tabs.dart`; `app/lib/src/ui/layout_kit/places.dart`, `app/lib/src/ui/explorer/explorer_regions.dart`; tests; wiki
+**Database/API Changes:** None. A column is now at least 150 wide, also one that was saved narrower.
+**Summary:** Folders side by side, drawn in macOS Style's own look, with widths that can be dragged, fitted and are remembered per remote. What is selected and which folder is open now come from one engine and change together. A slow, empty or failed folder says so in its own column while the others stay usable. A favorite opens as the first column. Still experimental; no other layout changes.
+
+## [2026-12-22] - macOS Style: the frame, with stand-ins for every part
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/mac/*`; `app/lib/src/state/`: `arranged_layout.dart`, `browser_controller.dart`, `explorer_view.dart`; `app/lib/src/ui/`: `commands/app_commands.dart`, `layouts/layout_spec.dart`, `layouts/layout_session.dart`, `layout_kit/menu_panel.dart`, `icons/command_glyphs.dart`, `shortcuts_dialog.dart`, `browser_pane.dart`, `mobile_home.dart`; `app/test/mac_{style,item,shell}_test.dart`, `app/test/support/mac_rig.dart`, `app/test/{layout_switch,app_commands}_test.dart`; wiki
+**Database/API Changes:** None. `ViewMode` has a sixth value, `gallery`, which can be stored in the view memory of macOS Style.
+**Summary:** macOS Style has a window of its own instead of Airclone's: side bar, toolbar, tabs, path bar, status bar and preview, with sizes and colors in one file and our own icons. The files in it are still drawn by Airclone's views. Its list folds folders open in place, a new sort by date or size starts with the newest or largest, and F6 goes round the window. It is still experimental; no other layout changes.
+
+## [2026-12-22] - Remembered answers that had become wrong, and tasks that start while files are put back
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/`: `disk_identity.dart` (new), `same_place.dart`, `remote_nature.dart`, `places_apart.dart`, `transfer_service.dart`, `leftovers.dart`, `add_remote_controller.dart`, `config_transfer_controller.dart`; `app/lib/src/native/native_probes_io.dart`, `native_probes_web.dart`; `write_safety_test.dart`, `reconnect_remote_test.dart`; `wiki/features/feat-file-browser.md`
+**Database/API Changes:** The hashes in `places_apart` hold more, so earlier answers are asked for once more.
+**Summary:** "These are two places" was kept for 30 days also when the path led to another disk by then, when a remote behind a chunker or union was edited, or after signing in to another account. With an old listing on the server, a move then destroyed the only copy.
+A folder needs one mark online, not two. A task that starts while old files are put back waits for that.
+
+## [2026-12-22] - Fewer marks online, leftovers offered at the start, faster local moves
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/`: `remote_nature.dart`, `places_apart.dart`, `leftovers.dart` (new), `same_place.dart`, `set_aside.dart`, `transfer_service.dart`, `file_ops.dart`, `archive_service.dart`, `file_type_label.dart`; `app/lib/src/ui/`: `leftovers_dialog.dart` (new), `app.dart`; `write_safety_test.dart`, `transfer_overwrite_test.dart`; `wiki/features/feat-file-browser.md`, `docs/guide/transferring.md`
+**Database/API Changes:** `places_apart` is used by every transfer, and its hashes include the settings of the remotes. New folder `leftovers/` in the app's own folder.
+**Summary:** The check for one place under two names asks a disk first and mostly leaves clouds alone. After a crash the app offers to put old files back or to remove them. A task move that replaces 1,000 local files takes about 6 seconds instead of 25 to 32.
+A folder moved within one file server that shows an old listing no longer goes over the files there without setting them aside.
+
+## [2026-12-22] - The layout foundation joined, and columns act on the open folder
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/{explorer/explorer,mac/mac,linux/linux}_{spec,keys}.dart` (new, moved out of `ui/layouts/layout_spec.dart` and `ui/commands/layout_keys.dart`); `app/lib/src/state/`: `browser_controller.dart`, `window_tabs.dart`, `column_view.dart`, `column_lister.dart`, `column_widths.dart` (the last three new); `ui/commands/app_commands.dart`, `ui/commands/file_actions.dart`, `ui/folder_tools.dart`, `ui/tasks_panel.dart`, `ui/layout_kit/facts.dart`, `ui/go_to_folder_dialog.dart`; tests; wiki
+**Database/API Changes:** New preference for column widths
+**Summary:** In columns, Upload, Sync, Compare, Folder size, Find duplicates and copies to the other pane used the first column instead of the open one, and a deleted folder stayed open so that Paste made it again. Both are fixed; no other view changes. Each layout keeps its registration and keys beside its shell. The engine of the column view is in, without a screen yet.
+
+## [2026-12-22] - Room for more layouts: one registration and one key table each
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/`: `app_layout.dart`, `arranged_layout.dart`, `browser_controller.dart`, `build_flavor.dart`, `look_preview.dart`, `pane_layout.dart`, `shell_layout.dart`, `tree_state.dart`, `window_tabs.dart`;
+`app/lib/src/ui/`: `layouts/`, `mac/`, `linux/`, `commands/`, `title_bar_row.dart`, `go_to_folder_dialog.dart`, `window_buttons.dart`, `shortcuts_dialog.dart`, `home_screen.dart`, `app.dart`, `settings_screen.dart`; `ios-release.yml`, `release.yml`; tests; guide and wiki
+**Database/API Changes:** New preferences `mac_*` and `linux_*`; `view_memory_v1` gets keys such as `mac:work` beside `work`. Nothing stored before changes.
+**Summary:** Two experimental layouts, macOS Style and Linux Style, with placeholder shells, and everything they need: a spec, a session, keys, sizes and views of their own, a column view mode and a title bar row.
+The Explorer layout gets Command on Apple keyboards and more keys. Builds for Apple's stores do not contain macOS Style.
+
+## [2026-12-22] - Layouts: a shared kit, and options for how files are shown
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/layout_kit/` (moved out of `ui/explorer/`); `app/lib/src/ui/explorer/`; `app/lib/src/state/`: `layout_options.dart` (new), `explorer_view.dart`, `shell_layout.dart`; `ui/commands/side_panes.dart`; `pubspec.yaml` (`intl`, already locked); tests `layout_kit_test.dart`, `layout_options_test.dart`, `explorer_options_test.dart`, `support/explorer_names.dart`
+**Database/API Changes:** New preference `layout_options_v1`; `explorer_view_v1` may hold `groupBy`
+**Summary:** The parts every layout needs have neutral names and take their look from the layout. Options, grouping, a Content view, a preview pane and check boxes have their place in the code; no menu offers them yet, so nothing looks different.
+
+## [2026-12-22] - A copy or sync onto itself under two names
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/`: `transfer_service.dart`, `same_place.dart`, `jobs_controller.dart`; `write_safety_test.dart`, `transfer_overwrite_test.dart`; `wiki/features/feat-file-browser.md`
+**Database/API Changes:** New preference `places_apart` (hashes of folder pairs, kept for 30 days).
+**Summary:** A copy, folder copy, or copy or sync task from a disk to a server on the same folder destroyed new files while the server showed an old listing. They are refused like moves now. The job no longer says that the new files are still in the source without looking, and names where the old ones are when the engine goes away.
+
+## [2026-12-22] - Moves with options, one place under two names, two transfers to one name
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/`: `same_place.dart` (new), `transfer_service.dart`, `transfer_options.dart`, `file_ops.dart`, `archive_service.dart`, `jobs_controller.dart`, `scheduler_controller.dart`, `name_conflict.dart`; `app/lib/src/rclone/models/job.dart`; `app/lib/src/ui/transfer_options_dialog.dart`; `write_safety_test.dart`, `transfer_overwrite_test.dart`, `transfer_options_dialog_test.dart`; `wiki/features/feat-file-browser.md`, `docs/guide/transferring.md`
+**Database/API Changes:** None
+**Summary:** Saved, scheduled and headless moves keep what they replace and send everything. A file or folder is not moved onto itself through a second remote. The second of two transfers to one name waits.
+A failed or stopped upload says which old files went with it. Extracting over a folder changes nothing until the archive is complete. Names that differ in case only are told when one was not copied.
+
+## [2026-12-22] - Replace no longer loses a new file that looks like the old one
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/`: `transfer_service.dart`, `jobs_controller.dart`, `archive_service.dart`; `write_safety_test.dart`; `wiki/features/feat-file-browser.md`
+**Database/API Changes:** None
+**Summary:** Replace sends a file of the same size and time too; a move used to delete it instead. An alias counts as the remote it leads to. A retry does not go over a file that was set aside.
+Pressing Stop twice does not end a job early. A stopped archive job, and a failed copy that took the old file with it, say so.
+
+## [2026-12-22] - Nothing is replaced, renamed over or deleted without a word
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/`: `set_aside.dart` and `delete_service.dart` (new), `transfer_service.dart`, `file_ops.dart`, `archive_service.dart`, `jobs_controller.dart`, `name_conflict.dart`; `app/lib/src/ui/`: `paste_action.dart`, `delete_action.dart`, `jobs_panel.dart`, `commands/archive_actions.dart`, `explorer/explorer_transfers_parts.dart`; `write_safety_test.dart` (new) and three tests; `wiki/features/feat-file-browser.md`, `wiki/core/11-validation-standards.md`
+**Database/API Changes:** None
+**Summary:** Extract and Compress ask before they write over something. A move that replaces inside one remote keeps the old file until the new one is there.
+A rename leaves alone what came in between. Deleting several things is a job with a count and Stop. A merging move that leaves files behind says so.
+
+## [2026-12-22] - Explorer layout: what a second pass on Android emulators found
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/android/` (`MainActivity.kt`); `app/lib/src/ui/`: `native_drag.dart`, `explorer/explorer_file_area.dart`, `explorer/explorer_tv_files.dart`, `explorer/explorer_tv_rail.dart`; tests `explorer_compact_test.dart`, `explorer_tablet_test.dart`, `explorer_tv_walk_test.dart`
+**Database/API Changes:** None
+**Summary:** A window that takes over a kept engine also takes over the color of the status bar icons. No keyboard ring after a delete with fingers.
+No grey veil over the files while something is dragged over them. On a television the first Down after an unused search moves, and the rail no longer fades the row it marks.
+
+## [2026-12-22] - Phones: leaving with Back, the command bar, the bandwidth timetable and small dialogs
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/android/` (`MainActivity.kt`, `TransferService.kt`, `NativeChannel.kt`, `DueTasksWorker.kt`, the app's name in the manifest);
+`app/lib/src/state/`: `android_transfer_service.dart`, `bandwidth_controller.dart`, `bw_schedule_controller.dart`, `pane_search.dart`;
+`app/lib/src/ui/`: `file_op_dialogs.dart`, `copy_conflict_dialog.dart`, `home_screen.dart`, `commands/`, `explorer/explorer_{back,messages,compact_*}.dart`; their tests; `docs/guide/{browsing,transferring}.md`
+**Database/API Changes:** None
+**Summary:** Back goes to This PC, then to the tab used before, then out; while transfers run that is the background, and an Activity that Android
+takes down leaves its engine to the next one. A bandwidth limit reaches every engine that starts. The Kotlin side has not been run on a device yet.
+
+## [2026-12-22] - Television: previews, transport keys, dialogs and the Explorer form
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/`: `quick_look.dart`, `preview_dialog.dart`, `media_preview.dart`, `tv.dart`, `tv_player_keys.dart`, `add_remote_dialog.dart`, `add_remote/`, `destination_picker.dart`, `look_intro_choice.dart`, `photo_backup_section.dart`, `explorer/explorer_tv_*.dart`; tests `tv_preview_test.dart`, `tv_dialogs_test.dart`, `explorer_tv_walk_test.dart`; `dev/android-tv.md`
+**Database/API Changes:** None
+**Summary:** One press of Play/Pause, Pause or Stop is one press. Texts begin below the title bar on every touch device and scroll with a remote;
+Left and Right go through photos. Back is one step in the folder picker and in Add a remote (Android only), no text field takes the focus by
+itself on a television, and the picture moves up when its keyboard would cover the field.
+
+## [2026-12-22] - Thumbnails: review fixes
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/{thumbnail_rule,thumbnail_download,thumbnail_reload,folder_preview}.dart`, `app/lib/src/ui/{thumbnail_image,folder_thumbnail,browser_pane}.dart`,
+`ui/commands/thumbnail_commands.dart`, `ui/explorer/explorer_file_area.dart` (pull to refresh), `thumbnail_slow_remote_test.dart`, `thumbnail_download_test.dart`, `docs/guide/browsing.md`, wiki 14
+**Database/API Changes:** None
+**Summary:** Every tile waits for the phone's answer about mobile data, not only the first. A folder keeps its stored picture on mobile data. "Pictures only" removes the pictures of videos at once. Pulling down to refresh asks a
+silent remote again, as F5 does. "Load missing" and "Make thumbnails again" act only on the place whose menu it is. A file that turns out to be over 128 MB is downloaded once, not four times.
+
+## [2026-12-22] - Thumbnails: slow remotes, whole pictures, and options people can find
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/thumbnail_{prefs,queue,reload,service}.dart`, new `thumbnail_{disk,download,load,rule}.dart`, `folder_preview.dart`, `cache_crypto.dart`, `android_native.dart`,
+`app/lib/src/ui/{thumbnail_image,folder_thumbnail,browser_pane,inspector_panel,settings_screen,mobile_action_sheets,context_menu}.dart`, new `ui/{thumbnail_settings,thumbnail_load_status}.dart`, `ui/commands/thumbnail_commands.dart`,
+`ui/explorer/explorer_item_art.dart`, `NativeChannel.kt`, `AndroidManifest.xml` (`ACCESS_NETWORK_STATE`), their tests, `docs/guide/{browsing,troubleshooting,platforms}.md`, wiki 07, 10, 12, 14, 20
+**Database/API Changes:** New preferences `thumb_never`, `thumb_pictures_only`, `thumb_folder_pictures`, `thumb_save_mobile_data`; `thumb_disabled` keeps its meaning. Folder pictures have a new cache key.
+**Summary:** A download for a thumbnail ends after 20 s without a byte, not after 20 s, and then really stops; it is asked again only by hand. One tested rule decides what is downloaded: not over 10 MB or of unknown size from a remote, not a
+kind this device cannot decode, and on mobile data only small pictures. Each remote has its own places in the line. Both sizes come from one download. The Explorer layout shows whole pictures, never enlarged; a folder shows one picture
+inside a folder shape, on this computer only unless asked. Choices per place, a Settings group, "Load all" with a question, progress and Stop, and a disk limit.
+
+## [2026-12-22] - Explorer layout: the tabs stand in the Windows title bar
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/windows/runner/title_bar.{h,cpp}` (new), `app/windows/runner/{flutter_window.{h,cpp},CMakeLists.txt}`,
+`app/lib/src/state/title_bar.dart`, `app/lib/src/ui/window_buttons.dart`, `app/lib/src/ui/explorer/explorer_title_bar.dart` (new),
+`app/lib/src/state/{desktop_window,window_backdrop}.dart`, `app/lib/src/ui/{app,home_screen,quick_look,settings_screen}.dart`,
+`app/lib/src/ui/explorer/explorer_frame.dart`, `app/test/explorer_title_bar_test.dart` (new), docs
+**Database/API Changes:** `airclone/window` on Windows also answers `setTitleBar`, `setTitleBarRegions`, `setTitleBarGlass`, `minimize`,
+`toggleMaximize` and `close`, and sends `titleBarState`. New preference `windows_title_bar`.
+**Summary:** Only while the Explorer layout shows its row of tabs, and switched while running. Our minimize, maximize and close are above
+every dialog. Setting: Use the Windows title bar. Checked by script on a real window (styles, rectangles, hit tests, maximize, tray, full
+screen); how it looks, Snap Layouts, Narrator and a second monitor at another scale still need a person.
+
+## [2026-12-22] - Big paste, after review: empty folders, forgotten jobs
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/{jobs_controller,transfer_service}.dart`, `app/lib/src/ui/{app,close_to_tray_dialog}.dart`, tests, `docs/guide/tray.md`
+**Database/API Changes:** None
+**Summary:** The engine makes nothing for a folder with nothing in it and calls that done, and a move to another remote then removed the old one: the
+folder is now made, or the job fails and the old one stays. A job the engine has dropped fails instead of running for ever and holding one of the 100
+slots. Without any numbers from the engine, the files say whether one was left alone. The keep-in-tray question has the unfinished-file warning too.
+
+## [2026-12-22] - Pasting thousands of files does not freeze the window
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/{jobs_controller,transfer_service,quit_guard}.dart`, `app/lib/src/ui/{paste_action,copy_conflict_dialog,quit_dialog}.dart`,
+`app/test/big_paste_test.dart` (new) and the tests of those files, `docs/guide/{transferring,troubleshooting,tray}.md`, `wiki/core/07-state-context.md`,
+`wiki/components/components-index.md`
+**Database/API Changes:** None
+**Summary:** In every layout, a list of more than 100 jobs tells its listeners four times a second instead of at every change, the engine is asked
+about 16 jobs at a time and never twice at once, and it gets 100 plain copies or moves at a time. A file the engine left alone is reported even when
+its numbers are forgotten. A copied folder keeps its empty subfolders where the remote can hold them. Quitting warns about a file that may stay behind
+unfinished; the conflict question reads right for one item and focuses "Keep both".
+
+## [2026-12-22] - Airclone starts with a damaged settings file, and small fixes at the start
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/main.dart`; `app/lib/src/state/{settings_file,sign_in_failure}.dart`, `app/lib/src/ui/{settings_notice,escape_cancels}.dart` (new);
+`app/lib/src/state/{settings_controller,engine_controller,view_memory,tasks_controller,scheduler_registration,android_work_registration,android_work_entrypoint,ios_background}.dart`,
+`app/lib/src/headless/headless_runner.dart`, `app/lib/src/webui/webui_{runner,controller}.dart`,
+`app/lib/src/ui/{home_screen,look_intro,look_intro_choice,quit_dialog,close_with_mounts_dialog,close_to_tray_dialog,listing_notices,connection_test_dialog}.dart`,
+`app/lib/src/ui/shell/status_bar.dart`, their tests, `docs/guide/troubleshooting.md`, `wiki/core/{07-state-context,12-utility-standards}.md`
+**Database/API Changes:** New preference `settings_damaged_copy`
+**Summary:** A damaged settings file no longer leaves the app on "Starting Airclone" for ever: it is kept under another name, the app starts with
+defaults and says so once. One that is only locked is left alone and nothing is stored in that run. The remembered config password is read only
+with its opt-in stored, so losing the settings cannot skip the fingerprint prompt. Also: Escape cancels the questions about closing; on the look page
+Tab goes through every choice before the button, nothing moves when another layout is picked and the button shows the keyboard; the first remote opened
+has its remembered view; a wrong password and the engine's state are said in plain words.
+**Review:** A file counts as damaged only when two reads in a row find the same bytes, so one that another program is still writing is never
+renamed or replaced; the copy is named also when nothing can be stored after it; a click beside the message no longer closes it unread.
+
+## [2026-12-22] - The choice of look: after two reviews
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/{app_layout,look_intro,look_preview,skin}.dart`, `app/lib/src/ui/look_intro{,_choice,_preview}.dart`,
+`app/lib/src/ui/settings_screen.dart`, `app/lib/src/ui/theme/tokens.dart` and the readers of the row height (`browser_pane`, `file_row`, `tree_view`,
+`home_screen`, `commands/app_commands`), `app/test/file_row_height_test.dart` (new), `app/test/{look_intro,look_intro_page,typeahead_jump,explorer_keyboard}_test.dart`,
+`README.md`, `docs/guide/{getting-started,platforms}.md`, `wiki/core/{05,06,07}`, `dev/backlog/feature-backlog.md`, this changelog
+**Database/API Changes:** None
+**Summary:** Nobody is asked before the look meant for their device is confirmed there, so Windows and Android (not TV) wait for the Explorer layout.
+Choosing a look also replaces a stored layout that is hidden, which used to come back later. File rows are at least 36 px on Android and iOS and grow with
+the text, in every skin. On the page the second name has its own line, the sentences are plainer, the drawings show what differs between the skins on phones and TV,
+a phone on its side shows both buttons, and the selected card is scrolled into view. In Settings, Layout comes first with "Choose with pictures…" below it.
+
+## [2026-12-22] - One choice of look: Windows, macOS, Linux or Airclone
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/{app_layout,look_intro,look_preview,skin}.dart`, `app/lib/src/ui/look_intro{,_choice,_preview}.dart`,
+`app/lib/src/ui/{app,home_screen,settings_screen}.dart`, `app/lib/src/ui/theme/tokens.dart`,
+`app/test/{look_intro,look_intro_page,look_intro_shots,app_layout,skin,explorer_shell,explorer_keyboard,explorer_tv}_test.dart`,
+`docs/guide/{getting-started,platforms,browsing}.md`, `wiki/core/{05,06,07}`, `DESIGN.md`, `dev/backlog/feature-backlog.md`, this changelog
+**Database/API Changes:** None. `skin`, `skin_explorer` and `layout_*` keep their names and meaning
+**Summary:** A layout and a skin are chosen together, from one table (`kLookRows`) and in one order, on the page and under Settings >
+Appearance > Layout; the separate Skin choice is gone. The look for the system is selected for new and existing users unless they
+picked one before; a television gets Airclone. "Keep what I have now", or closing the page, changes nothing, and a combination that is no
+row stays as an extra entry in Settings. The Explorer layout is still experimental on every device, so `Windows` is neither offered nor
+suggested without that switch, and Airclone is suggested in its place.
+
+## [2026-12-22] - Explorer layout: no rows of files that are gone
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/browser_controller.dart`, `app/lib/src/ui/explorer/explorer_{file_area,regions}.dart`, `app/test/explorer_keyboard_test.dart`
+**Database/API Changes:** None
+**Summary:** After a delete, a rename or a new folder, the other side of a split that shows the same folder is listed again too. A tab that was
+in the background is listed again when it is shown, if anything was changed or refreshed since; otherwise it asks the remote nothing. F6 no longer lands on the edge that resizes the details pane.
+
+## [2026-12-22] - Explorer layout: dialogs, wording, search results and the transfers list
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/explorer/` (new `explorer_{bandwidth,search_results,theme}.dart`; `explorer_{transfers,transfers_parts,status_bar,file_area,file_area_tile,file_area_failed}.dart`),
+`app/lib/src/ui/{app,bandwidth_control,copy_conflict_dialog,delete_action,file_op_dialogs,format,jobs_panel,look_intro,paste_action,quick_look}.dart`,
+their tests, `docs/guide/{transferring,browsing}.md`
+**Database/API Changes:** None
+**Summary:** The transfers list no longer stops updating under a resting pointer; subfolder results are file rows with a Folder column; every
+dialog has one look in the Explorer layout and messages float above its status bar. In both layouts the conflict question says "Merge" for a
+folder, and the delete question names the folder and focuses Cancel.
+
+## [2026-12-22] - Keyboard, focus and selection in the Explorer layout, and no keys behind a dialog
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/keys_on_top.dart`, `app/lib/src/ui/explorer/explorer_regions.dart`, `app/lib/src/state/folder_outcome.dart` (new);
+`app/lib/src/ui/{home_screen,look_intro,engine_gate,paste_action,new_folder_action,shortcuts_dialog}.dart`, `app/lib/src/ui/commands/`,
+`app/lib/src/ui/explorer/`, `app/lib/src/state/explorer_view.dart`, `app/test/explorer_keyboard_test.dart` (new)
+**Database/API Changes:** None
+**Summary:** In every layout, nothing on the home screen can have the keyboard while a dialog or page is on top of it, also after the layout was
+switched from inside that dialog. In the Explorer layout a new tab has the keyboard and a selection of its own on This PC, F6 goes round the
+window, what was pasted, dropped or made is selected instead of the originals, and so is the next item after a delete and the folder left after
+Back or Up. Sorted by size, folders go by name.
+
+## [2026-12-22] - The Explorer layout with large text, and while it is resized
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/explorer/explorer_{content,details_pane,file_area,file_area_details,menu_panel,nav_pane,nav_row_search,style,this_pc}.dart`,
+`app/test/explorer_resize_test.dart` (new), `app/test/explorer_form_test.dart`, `app/test/support/explorer_sizes.dart`
+**Database/API Changes:** None
+**Summary:** At 200% text, columns, This PC tiles and the navigation pane widen where there is room, details put a value under its label, and
+the menu's top buttons wrap instead of overflowing. A new test drags the window from 320 to 3840 and back with a selection, a rename, a menu
+and transfers. Simulated sizes only.
+
+## [2026-12-22] - The Explorer layout takes a form for every size
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/explorer/` (new `explorer_{form,content,frame,back,side_overlay,simple_bar,tabs_button}.dart` and
+`explorer_{wide,medium,compact,tv}_shell.dart`; every region reads its sizes), `app/lib/src/ui/commands/{side_panes,app_commands,command}.dart`,
+`app/lib/src/state/{app_layout,explorer_view}.dart`, `app/lib/src/ui/{home_screen,settings_screen,bandwidth_control}.dart`,
+`app/test/explorer_{form,medium,sizes,sizes_large}_test.dart` and `support/explorer_sizes.dart` (new), `docs/guide/`, `wiki/core/{05,07}`.
+**Database/API Changes:** None
+**Summary:** Explorer no longer needs 700 x 470. Medium windows and tablets have side panes over the files, finger sizes and long-press
+menus; low windows put all bars in one row. Phone and television are experimental with a simple bar. The Airclone layout is unchanged.
+Checked at simulated sizes only, not on a real tablet, phone or television.
+
+## [2026-12-22] - Choose how Airclone looks
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/look_{intro,preview}.dart`, `app/lib/src/ui/look_intro{,_choice,_preview}.dart` (new),
+`app/lib/src/ui/{app,home_screen,settings_screen}.dart`, `app/lib/main.dart`, `app/test/look_intro_*test.dart` (new),
+`app/test/support/shell_harness.dart`, `app/integration_test/store_screenshots_test.dart`,
+`.github/workflows/{mas,linux}-screenshot*.yml`, `docs/guide/{getting-started,platforms}.md`, `wiki/core/{05,07}`, this changelog.
+**Database/API Changes:** New preferences `look_intro_seen` (the revision answered) and `look_intro_new` (a new install that has not
+answered yet)
+**Summary:** A page with pictures to choose layout, skin and theme, shown once to new and existing users and from Settings >
+Appearance. The app wears a choice while it is tried on and stores it only when the button is pressed. Explorer is on the page
+where it is confirmed, or with experimental layouts on. A new layout needs one row in `kLookRows`. The screenshot workflows
+close the page first; those two changes have not been run. Reviewed the same day: an answer now covers only the news that
+counted on that device, a stored look always means an existing user, the app's own config is checked for remotes on phones and
+the App Store build, a second press closes nothing behind the page, and Airclone is not called the suggestion for a system
+whose own layout is still experimental.
+
+## [2026-12-22] - Our own icon set, drawn in code
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/icons/` (new), `app/test/{app_glyph,icon_sheets}_test.dart`,
+`wiki/components/{app-glyphs,components-index}.md`, `wiki/core/04-directory-structure.md`, this changelog.
+**Database/API Changes:** None
+**Summary:** Line icons (`AppGlyph`) and colored pictures (`AppArt`) of our own, for every platform and layout, in a sharp and a
+soft style from the same drawings. Lines are fitted to device pixels, and the icon itself is moved onto whole ones, so they stay
+clear at 16 and at 125% and 150%. A second pass redrew 33 glyphs and 2 pictures that were unclear when small or too close to
+another set's drawing. No screen uses them yet:
+`wiki/components/app-glyphs.md` lists which glyph replaces which icon. Contact sheets go to `app/build/icon_sheets`.
+
+## [2026-12-22] - A headless lab for the desktop app
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `tool/headless/` (new), `dev/headless-lab.md` (new), `dev/README.md`, this changelog.
+**Database/API Changes:** None
+**Summary:** `tool/headless/build.sh` builds the Linux release app from any checkout in a container, and `run.sh` runs it on a
+virtual display with sample files and remotes (one slow, one read only, one failing), without network. Scripts click, type and
+drag, save numbered pictures and a contact sheet, and check the files on disk. Several builds and runs side by side. Checked
+by copying between two remotes in the Explorer layout, with a name conflict, a rename and a delete, alone and six at once.
+
+## [2026-12-22] - No transfer replaces a file without asking
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/{paste_action,browser_transfer_actions}.dart`, `app/lib/src/ui/commands/file_actions.dart`,
+`app/lib/src/state/{name_conflict,transfer_service,jobs_controller,file_ops}.dart`, `app/lib/src/rclone/models/job.dart`,
+`app/test/{transfer_overwrite,name_conflict,scheduler_empty_source}_test.dart`, `docs/guide/transferring.md`, `wiki/features/feat-file-browser.md`,
+this changelog.
+**Database/API Changes:** None
+**Summary:** In both layouts every copy, move, drop, paste, send to the other pane and browser upload asks the destination for its
+names right before sending, and counts names that waiting and running transfers will write. Names are compared as the
+destination compares them. Nothing goes onto or into itself. A moved folder takes its empty folders along and leaves no empty
+source behind, checked against rclone 1.75.1. A name that was not answered with Replace is sent with an rclone override that
+leaves an existing file alone, so a file that arrives while a transfer waits, or before Retry, survives. Retry looks at the
+source again. Jobs end when their engine does, and Stop holds before the engine has given a job number. The dialog with
+options refuses two selected items of one name.
+
+## [2026-12-22] - The Explorer layout can be tried
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/explorer/` (the regions, and new `explorer_{shell,session,pane_caption}.dart`),
+`app/lib/src/ui/shell/{work_area,with_jobs_dock}.dart`, `app/lib/src/ui/commands/`,
+`app/lib/src/ui/{home_screen,settings_screen,shortcuts_dialog,jobs_dock,inspector_panel,listing_notices,browser_pane}.dart`,
+`app/lib/src/state/{app_layout,explorer_view,window_tabs,pane_history,browser_controller}.dart`, `app/test/explorer_*_test.dart`,
+`docs/guide/{getting-started,browsing,platforms}.md`, `wiki/core/{04,05,07}`, this changelog.
+**Database/API Changes:** New preferences `explorer_nav_width`, `explorer_details`, `explorer_view_v1`
+**Summary:** Settings > Appearance has "Show experimental layouts" and, with it, a Layout picker; the Skin picker shows the skins of
+the chosen layout. The Explorer layout is tabs with one or two panes each, address row, command bar, navigation pane, This PC,
+details, and transfers in the status bar, over the same panes and actions. The classic layout looks and works as before.
+Finished transfers now re-list a folder at most once a second, in every layout. Not yet tried by hand with real remotes.
+
+## [2026-12-22] - One command list, and one copy of every file action
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/commands/` (new), `app/lib/src/ui/{browser_pane,home_screen}.dart`,
+`app/lib/src/state/browser_controller.dart`, `app/test/app_commands_test.dart` (new), `app/test/support/shell_harness.dart`,
+`wiki/core/04-directory-structure.md`, this changelog; and the merges of `layout/window-tabs` and `layout/shell-split`.
+**Database/API Changes:** None
+**Summary:** The file actions that were private to the browser pane are shared functions, which the pane now calls. On top of
+them is a list of commands (label, icon, keys, when it applies, why not, what it does) with the menus of the Explorer layout in
+order. No shell shows it yet, and the current toolbar and menus are as before.
+
+## [2026-12-22] - Desktop shell split into files, and the seam for a second layout
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/home_screen.dart`, `app/lib/src/ui/shell/` (new), `app/lib/src/ui/explorer/explorer_shell.dart` (new),
+`app/lib/src/state/shell_layout.dart` (new), `app/lib/src/state/{app_layout,pane_layout}.dart`, `app/lib/src/ui/app.dart`, `app/lib/main.dart`,
+`app/test/layout_shell_test.dart` (new), `app/test/support/shell_harness.dart`, `app/test/edit_remote_test.dart`, `wiki/`, this changelog.
+**Database/API Changes:** New preference `show_experimental_layouts` (off; not in Settings yet)
+**Summary:** The desktop shell's regions moved out of `home_screen.dart` unchanged, one file each; `HomeScreen` now picks the shell
+from the saved layout, which is read before the first frame. The Explorer shell is a stand-in that shows the current one.
+Nobody who has not chosen a layout sees a difference.
+
+## [2026-12-22] - Renaming a folder works
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/file_ops.dart`, `app/lib/src/ui/{browser_pane,home_screen,quick_look}.dart`,
+`app/test/folder_rename_test.dart` (new), `docs/guide/browsing.md`, `wiki/core/{10,11}`, this changelog.
+**Database/API Changes:** None
+**Summary:** `FileOps.rename` moves folders with `sync/move` as a job, since `operations/movefile` takes files only. A change of
+case goes through a temporary name where the remote treats both as one, and is undone if the second step fails. A partial
+failure deletes nothing and names the folders that hold the files. Checked against rclone 1.75.1 on a Windows disk and crypt.
+
+---
+
+## [2026-12-22] - Review of the merged layout branches
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** the merge of the last commit of `fix/delete-and-tab-loading`; `app/lib/src/state/file_ops.dart`,
+`app/lib/src/rclone/models/remote.dart`, `app/lib/src/ui/{browser_pane,tree_view,paste_action,sync_here_action}.dart`,
+`packages/airclone_rc/lib/src/rc_api.dart`, their tests (two new files), `docs/guide/browsing.md`, this changelog.
+**Database/API Changes:** `RcApi.operations.copyUrl` takes `noClobber`.
+**Summary:** The branch had been merged one commit short: clicking a file now makes its pane the active one, and tests can
+no longer reach the real Task Scheduler. Upload from URL never replaces a file; the name checks before a rename or a paste
+ask for names only (times cost a request per file on some backends); "Open in other pane" no longer takes the active pane
+back later; a folder's listing error is shown without credentials; a folder size or a sync count that failed says so.
+
+## [2026-12-22] - Layout branches merged; no more ways to overwrite or delete the wrong file
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** the merges of `layout/{browsing,sizes,thumbnails,selection-model}`; `app/lib/src/state/{file_ops,browser_controller,dedupe}.dart`,
+`app/lib/src/ui/{op_failure,new_folder_action}.dart` (new), `app/lib/src/ui/{browser_pane,home_screen,quick_look,preview_dialog,inspector_panel,delete_action,file_op_dialogs,dedupe_dialog,folder_tools,mobile_action_sheets,selection_actions,backup_actions}.dart`,
+six new test files, `docs/guide/browsing.md`, `wiki/core/{07,11,12}`, this changelog.
+**Database/API Changes:** None
+**Summary:** Rename lists the folder first and never overwrites; a delete, rename or duplicate scan says when two items
+share one name; new folder, rename and upload from URL report every failure, without credentials; a folder opened from the
+palette or a backup, and "Show in folder", no longer act on another tab or folder. Known: renaming a FOLDER fails in the
+engine (`operations/movefile` takes files only), which is now shown instead of silent.
+
+## [2026-12-21] - File list: refresh, type-to-jump and click fixes
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/{browser_controller,tree_state}.dart`, `app/lib/src/state/listing_error.dart` (new),
+`app/lib/src/ui/{browser_pane,file_grid,file_row,home_screen,media_gallery,pane_search_box,paste_action,tree_view}.dart`,
+`app/lib/src/ui/{file_tap,reveal_row}.dart` (new), three new test files, `docs/guide/browsing.md`,
+`wiki/core/07-state-context.md`, this changelog.
+**Database/API Changes:** None
+**Summary:** A failed refresh keeps the rows under a "may be out of date" bar with Try again (rows go only when the
+folder is gone), the column header stays during a refresh, names that are gone leave the selection, type-to-jump uses
+the skin's row height and scrolls only when needed, and a mouse click acts at once instead of waiting for a double-click.
+A paste or drop into a pane whose listing is not fresh now lists the folder before checking for name collisions. Review
+follow-up: that also covers Paste from the right-click menus and folders only cached by the tree, and Try again keeps its
+focus on a TV.
+
+## [2026-12-21] - Honest totals, one quit question, reduced motion
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/size_total.dart`, `app/lib/src/ui/quit_dialog.dart`, `app/lib/src/state/quit_guard.dart`,
+`app/lib/src/ui/theme/motion.dart` (all new), `app/lib/src/ui/app.dart`, their callers, the Windows and macOS runners, tests, docs.
+**Database/API Changes:** None. `airclone/window` answers a new `sessionEnding` call on Windows and macOS.
+**Summary:** Size totals say "at least" when an item has no known size; quitting with transfers running or waiting asks once,
+together with the mounts question; the app's own animations honour reduced motion. Also fixed: the first close after a launch
+ignored a saved close-to-tray choice, because nothing had loaded it yet. The macOS runner change has not been compiled.
+
+## [2026-12-21] - Thumbnails: cheap on cloud remotes
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/{thumbnail_queue (new),thumbnail_service,folder_preview,thumbnail_prefs,browser_controller}.dart`,
+`app/lib/src/ui/{folder_thumbnail,thumbnail_image,browser_pane,inspector_panel,settings_screen}.dart`, 4 new test files and
+`app/test/support/thumb_harness.dart`, `wiki/core/{07,10,12,14,20}`, `docs/guide/{browsing,troubleshooting}.md`, this changelog.
+**Database/API Changes:** Folder covers get a new cache key and a small header inside the sealed file; old ones are taken over.
+**Summary:** One queue for file thumbnails and folder covers: newest screen first, and a request whose tile is gone never
+starts. Folder covers are looked up before the folder is listed, "no images" is remembered, at most 3 remote covers are
+made at once, and covers are checked again after 15 minutes, or sooner when a pane listed the folder and saw other
+images. Measured in a test, 200 folders on a slow remote, scroll to
+the end: 200 -> about 80 listings, 768 -> about 300 downloads; coming back: 72 -> 0 listings. Also fixed: a reused tile
+kept the old picture; a remote with thumbnails off was still read just after startup; nothing was saved to disk after
+Clear cache until a restart.
+
+## [2026-12-21] - Selection, keyboard and grid core for the new layout
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/` `entry_selection.dart`, `list_navigation.dart`, `type_to_find.dart`,
+`name_order.dart`, `text_fold.dart`, `file_type_label.dart`, `app/lib/src/ui/fixed_pitch_grid.dart` (all new), one new
+test file for each, `wiki/core/07-state-context.md`, `wiki/core/12-utility-standards.md`, this changelog.
+**Database/API Changes:** None
+**Summary:** The rules a desktop file list needs, as code without widgets: click, Ctrl, Shift and box selection, arrow and
+page keys, typing to jump to a name, natural name order, type names, and a grid with fixed column spacing. Nothing uses
+them yet, so the app behaves as before.
+
+## [2026-12-22] - Window tabs: one tab row over both panes (state only)
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/{window_tabs,pane_tabs}.dart` (new), `app/lib/src/state/{browser_controller,pane_layout}.dart`,
+`app/lib/src/ui/home_screen.dart`, `app/test/window_tabs_test.dart` (new), `wiki/core/07-state-context.md`,
+`wiki/core/20-explorer-design.md`, this changelog.
+**Database/API Changes:** None
+**Summary:** `WindowTabs` keeps the tab lists of both panes in step, for a layout whose tabs belong to the window. No shell
+turns it on yet, so nothing changes for users. A tab can now move between panes with its listing, and one opened in the
+background is listed when first shown. `singlePaneProvider` moved from `home_screen.dart` to `pane_layout.dart`.
+**Review fixes:** what a pane listener asks for while the panes are being written (a tab action, the split switch, leaving,
+coming back) is now done right after instead of being lost or breaking the panes; tabs keep their ids across leaving and
+entering, so reopening finds the old place.
 
 ## [2026-12-14] - v1.1.0 release notes and store notes
 

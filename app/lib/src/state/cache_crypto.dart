@@ -289,21 +289,24 @@ final cacheMemoryOnlyProvider = NotifierProvider<CacheMemoryOnly, bool>(
 /// Clear cache covers it (#45). See LibrcloneObjectServer.
 const String previewCacheDirName = 'airclone_preview';
 
-/// The cache directories Airclone writes: thumbnails, folder previews, preview
-/// copies, and files staged for opening in another app (open_external.dart).
-const List<String> _cacheDirNames = [
-  'airclone_thumbs',
-  'airclone_folderthumbs',
-  previewCacheDirName,
-  'airclone_open',
+/// Where thumbnails and folder pictures are stored.
+const String thumbCacheDirName = 'airclone_thumbs';
+const String folderThumbCacheDirName = 'airclone_folderthumbs';
+const List<String> thumbCacheDirNames = [
+  thumbCacheDirName,
+  folderThumbCacheDirName,
 ];
+
+/// Preview copies, and files staged for opening in another app
+/// (open_external.dart).
+const List<String> _copyDirNames = [previewCacheDirName, 'airclone_open'];
 
 /// Before #45 the preview copies went straight into the OS temp dir, named by
 /// a SHA-1 hex digest, and were never deleted: a phone that played videos kept
 /// every one in full. They are still counted and cleared, so updating frees it.
 final _legacyPreviewName = RegExp(r'^[0-9a-f]{40}(\.part)?$');
 
-Future<Directory> _cacheBase() async {
+Future<Directory> cacheBase() async {
   try {
     return await getApplicationCacheDirectory();
   } catch (_) {
@@ -313,7 +316,7 @@ Future<Directory> _cacheBase() async {
 
 /// The directory for the in-process engine's preview copies.
 Future<String> previewCacheDir() async =>
-    '${(await _cacheBase()).path}/$previewCacheDirName';
+    '${(await cacheBase()).path}/$previewCacheDirName';
 
 Future<List<File>> _legacyPreviewFiles() async {
   final out = <File>[];
@@ -356,13 +359,13 @@ Future<int> _dirSize(Directory dir) async {
   return total;
 }
 
-/// Total bytes currently used by the on-disk caches.
-Future<int> diskCacheSize() async {
-  final base = await _cacheBase();
-  var total = 0;
-  for (final name in _cacheDirNames) {
-    total += await _dirSize(Directory('${base.path}/$name'));
-  }
+/// Bytes used by stored thumbnails.
+Future<int> thumbCacheSize() => _sizeOf(thumbCacheDirNames);
+
+/// Bytes used by the other caches: copies of files that were previewed or
+/// opened in another app.
+Future<int> copyCacheSize() async {
+  var total = await _sizeOf(_copyDirNames);
   for (final f in await _legacyPreviewFiles()) {
     try {
       total += await f.length();
@@ -371,17 +374,30 @@ Future<int> diskCacheSize() async {
   return total;
 }
 
-/// Deletes every on-disk cache (see [_cacheDirNames]) and the pre-#45 preview
-/// copies. Returns bytes freed.
-Future<int> clearDiskCaches() async {
-  final before = await diskCacheSize();
-  final base = await _cacheBase();
-  for (final name in _cacheDirNames) {
+Future<int> _sizeOf(List<String> names) async {
+  final base = await cacheBase();
+  var total = 0;
+  for (final name in names) {
+    total += await _dirSize(Directory('${base.path}/$name'));
+  }
+  return total;
+}
+
+/// Deletes the stored thumbnails. The services also hold some in RAM.
+Future<void> clearThumbCache() => _clear(thumbCacheDirNames);
+
+/// Deletes the copies counted by [copyCacheSize].
+Future<void> clearCopyCache() async {
+  await _clear(_copyDirNames);
+  await sweepLegacyPreviewFiles();
+}
+
+Future<void> _clear(List<String> names) async {
+  final base = await cacheBase();
+  for (final name in names) {
     try {
       final dir = Directory('${base.path}/$name');
       if (await dir.exists()) await dir.delete(recursive: true);
     } catch (_) {}
   }
-  await sweepLegacyPreviewFiles();
-  return before;
 }

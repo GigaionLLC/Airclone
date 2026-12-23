@@ -341,6 +341,19 @@ void main() {
         'autoFilename': true,
       });
 
+      await api.operations.copyUrl(
+        fs: 'gdrive:',
+        remote: 'inbox/a.pdf',
+        url: 'https://example.com/a.pdf',
+        noClobber: true,
+      );
+      expectCall('operations/copyurl', {
+        'fs': 'gdrive:',
+        'remote': 'inbox/a.pdf',
+        'url': 'https://example.com/a.pdf',
+        'noClobber': true,
+      });
+
       // Without autoFilename the flag is absent, not false, and `remote` is
       // the full destination path.
       await api.operations.copyUrl(

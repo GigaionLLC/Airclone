@@ -59,10 +59,29 @@ void main() {
     await _open(tester);
     // Skip rules carry their flag in the help line.
     expect(find.textContaining('--update'), findsOneWidget);
+    await tester.drag(find.byType(ListView).first, const Offset(0, -150));
+    await tester.pumpAndSettle();
     expect(find.textContaining('--ignore-existing'), findsOneWidget);
     // Dry run is a first-class footer button next to Run.
     expect(find.widgetWithText(OutlinedButton, 'Dry run'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'Run'), findsOneWidget);
+  });
+
+  testWidgets('Move says that it sends everything and skips what is there', (
+    tester,
+  ) async {
+    await _open(tester);
+    expect(find.textContaining('A move sends every file'), findsNothing);
+    await tester.tap(find.text('Move'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('stays in the source'), findsOneWidget);
+    await tester.drag(find.byType(ListView).first, const Offset(0, -350));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('A move sends every file'), findsOneWidget);
+    expect(
+      find.text('(default) — size + mod-time', skipOffstage: false),
+      findsNothing,
+    );
   });
 
   testWidgets('Sync mode reveals the --max-delete cap field', (tester) async {

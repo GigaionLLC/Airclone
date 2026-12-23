@@ -230,6 +230,7 @@ class SchedulerController extends Notifier<SchedulerStatus> {
         dstFs: t.dstFs,
         srcLabel: t.srcLabel,
         dstLabel: t.dstLabel,
+        inBackground: true,
         // Two run-time enforcements, both for the same reason: a task saved
         // before a constraint existed, or edited through the raw advanced dialog,
         // must not be able to run as something other than what its name says.
@@ -510,7 +511,9 @@ Future<void> recordRunOutcome({
     }
     try {
       final status = await RcApi(client).job.status(rcJobid);
-      if (status['finished'] == true) {
+      // Where something is left to do, the job itself says when it is over: what
+      // a move has set aside is put back only now.
+      if (status['finished'] == true && !(localJob()?.settles ?? false)) {
         final err = status['error'];
         record(
           ok: status['success'] == true,

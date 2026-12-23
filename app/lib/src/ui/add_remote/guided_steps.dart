@@ -13,6 +13,7 @@ import '../../state/reconnect.dart';
 import '../../state/remote_setup_recipes.dart';
 import '../../state/remotes_provider.dart';
 import '../theme/tokens.dart';
+import '../tv.dart' show TvFirst;
 import 'fields.dart';
 
 /// Whether rclone will run an OAuth sign-in for this backend. The rule lives
@@ -258,9 +259,11 @@ class _GuidedQuestionState extends ConsumerState<GuidedQuestion> {
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              FilledButton(
-                onPressed: () => ctrl.answer(_value),
-                child: const Text('Continue'),
+              TvFirst(
+                child: FilledButton(
+                  onPressed: () => ctrl.answer(_value),
+                  child: const Text('Continue'),
+                ),
               ),
             ],
           ),
@@ -384,16 +387,20 @@ class SuccessStep extends ConsumerWidget {
                       child: const Text('Sign in again'),
                     ),
                   TextButton(onPressed: onDone, child: const Text('Done')),
-                  FilledButton(
-                    onPressed: () => onOpen(name),
-                    child: const Text('Open it'),
+                  TvFirst(
+                    child: FilledButton(
+                      onPressed: () => onOpen(name),
+                      child: const Text('Open it'),
+                    ),
                   ),
                 ]
               : failed
               ? [
-                  TextButton(
-                    onPressed: ctrl.switchToAdvanced,
-                    child: const Text('Fix settings'),
+                  TvFirst(
+                    child: TextButton(
+                      onPressed: ctrl.switchToAdvanced,
+                      child: const Text('Fix settings'),
+                    ),
                   ),
                   FilledButton(
                     onPressed: ctrl.keepUnverified,
@@ -406,9 +413,11 @@ class SuccessStep extends ConsumerWidget {
                     child: const Text('Add another'),
                   ),
                   TextButton(onPressed: onDone, child: const Text('Done')),
-                  FilledButton(
-                    onPressed: () => onOpen(name),
-                    child: const Text('Open it'),
+                  TvFirst(
+                    child: FilledButton(
+                      onPressed: () => onOpen(name),
+                      child: const Text('Open it'),
+                    ),
                   ),
                 ],
         ),

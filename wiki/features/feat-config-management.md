@@ -25,6 +25,7 @@ around them — the ones that create, overwrite or remove a remote in bulk.
 
 | Surface | Actions |
 | :--- | :--- |
+| **A folder that cannot be listed** because the user name, password or keys were refused ([`looksLikeWrongPassword`](../../app/lib/src/state/sign_in_failure.dart)) | "Edit remote…" in Windows and macOS Style and on televisions; the folder is listed again when the dialog closes. Which repair is offered: `folderRepair` in [layout_kit/folder_failed.dart](../../app/lib/src/ui/layout_kit/folder_failed.dart) |
 | **Sidebar** (a remote's ⋯ menu) | Test connection · Edit · Sign in again (OAuth backends, `config/update` — see [Add a Cloud](feat-add-a-cloud.md)) · Duplicate · Delete remote (a sidebar *location* offers "Remove from sidebar" instead — it is not in the config) |
 | **+ Add a cloud** | The guided flow, with the dynamic form kept as **Advanced** — see [Add a Cloud](feat-add-a-cloud.md). Both drive `config/create`. |
 | **Settings → Config** | Import · Export · Import/Export QR · **Remove all remotes** · Restore a backup · **Use a different config file…** (desktop) · **Encrypt this config… / Change password… / Remove encryption…** (§6, desktop) · the opt-in **external config backup** (§7, Android) |

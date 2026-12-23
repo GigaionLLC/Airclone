@@ -79,6 +79,59 @@ void main() {
     expect(result, 'a.txt');
   });
 
+  Future<void> open(WidgetTester t, Future<void> Function(BuildContext) show) {
+    return t
+        .pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: Builder(
+              builder: (ctx) => TextButton(
+                onPressed: () => show(ctx),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        )
+        .then((_) => t.tap(find.text('open')))
+        .then((_) => t.pumpAndSettle());
+  }
+
+  for (final (name, folder, selected) in [
+    ('notes.v2.txt', false, 'notes.v2'),
+    ('.profile', false, '.profile'),
+    ('Year 20.26', true, 'Year 20.26'),
+  ]) {
+    testWidgets('renaming $name starts with $selected selected', (t) async {
+      await open(t, (c) => showRenameDialog(c, name, isFolder: folder));
+      final text = t.widget<TextField>(find.byType(TextField)).controller!;
+      expect(text.selection.textInside(text.text), selected);
+    });
+  }
+
+  testWidgets('on a phone on its side it fits above the keyboard', (t) async {
+    t.view
+      ..physicalSize = const Size(800, 360)
+      ..devicePixelRatio = 1
+      ..viewInsets = const FakeViewPadding(bottom: 210);
+    addTearDown(t.view.reset);
+    await open(t, (c) => showRenameDialog(c, 'a.txt'));
+    expect(t.takeException(), isNull);
+    final field = t.getRect(find.byType(TextField));
+    expect(field.height, greaterThanOrEqualTo(40));
+    expect(field.bottom, lessThanOrEqualTo(150));
+    for (final word in ['Cancel', 'Rename']) {
+      final button = t.getRect(
+        find.ancestor(
+          of: find.text(word),
+          matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+        ),
+      );
+      expect(button.height, greaterThanOrEqualTo(48));
+      expect(button.bottom, lessThanOrEqualTo(150));
+      expect(button.overlaps(field), isFalse);
+    }
+  });
+
   testWidgets('new folder with an existing name is blocked', (tester) async {
     await tester.pumpWidget(
       MaterialApp(

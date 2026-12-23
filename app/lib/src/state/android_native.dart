@@ -54,6 +54,14 @@ final allFilesAccessProvider = FutureProvider<bool>((ref) async {
   }
 });
 
+/// Android leaves the files out of the folders of the device until the user
+/// allows more. The folders are there, so nothing looks wrong.
+final needsFileAccessProvider = Provider<bool>(
+  (ref) =>
+      HostPlatform.isAndroid &&
+      ref.watch(allFilesAccessProvider).valueOrNull == false,
+);
+
 /// PNG bytes of a representative frame from the video at [url] (fetched with
 /// [headers], scaled into a [size]-px box), or null when Android can't decode
 /// one — or off Android entirely.
@@ -78,6 +86,17 @@ Future<Uint8List?> androidVideoThumbnail(
     // Undecodable media, a dead engine, an old build without the method —
     // all mean the same thing here: no thumbnail.
     return null;
+  }
+}
+
+/// Whether the phone reaches the internet over mobile data right now. False off
+/// Android and whenever it cannot say. The iPhone app cannot tell yet.
+Future<bool> androidOnMobileData() async {
+  if (!HostPlatform.isAndroid) return false;
+  try {
+    return await _channel.invokeMethod<bool>('onMobileData') ?? false;
+  } catch (_) {
+    return false;
   }
 }
 

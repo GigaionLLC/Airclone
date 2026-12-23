@@ -261,6 +261,9 @@ jobs:
             cliclick "dc:$(( LEFT + $1 )),$(( TOP + $2 ))" || echo "::warning::double-click failed"
           }
 
+          # A fresh install opens on "Choose how Airclone looks". Escape closes it.
+          cliclick kp:esc || echo "::warning::escape failed"
+          sleep 2
           shot 01-home
 
           # Coordinates are read off the previous run's frames. The toolbar

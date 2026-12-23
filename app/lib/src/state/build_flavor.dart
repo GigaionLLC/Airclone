@@ -29,6 +29,17 @@ import 'host_platform.dart';
 /// True only in a Mac App Store build (`--dart-define=AIRCLONE_MAS=true`).
 const bool kMacAppStoreBuild = bool.fromEnvironment('AIRCLONE_MAS');
 
+/// The same for iPhone and iPad (`--dart-define=AIRCLONE_IOS_STORE=true`).
+///
+/// Only for what an Apple review decides. What iOS itself allows is a runtime
+/// question, see [subprocessAllowedFor].
+const bool kIosAppStoreBuild = bool.fromEnvironment('AIRCLONE_IOS_STORE');
+
+/// Whether the macOS Style layout is in this binary at all. Apple does not take
+/// apps that could be confused with its own, so its stores get a build without
+/// the code, not one that hides it.
+const bool kMacLayoutInBuild = !kMacAppStoreBuild && !kIosAppStoreBuild;
+
 /// True when this process is running inside a Flatpak sandbox.
 ///
 /// Flatpak exports `FLATPAK_ID` into every sandboxed process; nothing outside
@@ -81,8 +92,8 @@ const String kReleasesPageUrl =
 /// The console's answer to `rclone mount` inside a Flatpak.
 ///
 /// The generic answer points at the toolbar's Mount button, which is the wrong
-/// place to send a Flatpak user twice over: it is hidden without Advanced mode,
-/// and inside the sandbox it can only explain that mounting is impossible.
+/// place to send a Flatpak user: inside the sandbox it can only explain that
+/// mounting is impossible.
 const String kFlatpakMountConsoleHint =
     'In the Flatpak, mounting needs a permission that lets Airclone run commands '
     'outside its sandbox. "Mount as a drive" explains how to grant it; the '
@@ -111,6 +122,9 @@ const String kFlatpakMountConsoleHint =
 /// inside the sandbox would still mount into the sandbox's own namespace, where
 /// nothing else can see it.
 ///
+/// Nor can anything be mounted on Android or iOS ([mobile]), which give an app no
+/// filesystem driver.
+///
 /// Gating it here means every entry point — the toolbar button, the dialog, and
 /// `MountController.mount()` — already honours it, and the build hides the
 /// feature instead of failing at run time.
@@ -118,7 +132,14 @@ bool mountPossibleFor({
   required bool macAppStore,
   required bool flatpak,
   bool flatpakHostMount = false,
-}) => !macAppStore && (!flatpak || flatpakHostMount);
+  bool mobile = false,
+}) => !mobile && !macAppStore && (!flatpak || flatpakHostMount);
+
+/// Whether serving to the network can work here. Not on a phone, a tablet or a
+/// television, which stop an app nobody is looking at, and the Mac App Store
+/// build has no permission for it. Pure - unit-tested.
+bool servePossibleFor({required bool macAppStore, required bool mobile}) =>
+    !macAppStore && !mobile;
 
 /// Whether a live QR scan is possible here, for importing a config by camera.
 ///

@@ -50,7 +50,7 @@ data with no engine, no `BuildContext`, no I/O, so its every branch is covered i
 | :--- | :--- | :--- |
 | Remote name — **import / scan rename** | must match `^[A-Za-z0-9_.-]+$`, be non-empty, not collide with another final name in the same batch, and not collide with an existing remote | [config_import_dialog.dart#L67](../../app/lib/src/ui/config_import_dialog.dart#L67), [scan_from_desktop_sheet.dart#L99](../../app/lib/src/ui/scan_from_desktop_sheet.dart#L99) |
 | Remote name — **add-remote wizard** | non-empty after `trim()` only; the charset is enforced by rclone's `config/create` and surfaced as an RC error | [add_remote_controller.dart#L98](../../app/lib/src/state/add_remote_controller.dart#L98) |
-| New-folder / rename leaf | non-empty after `trim()`; refused inline when it collides with a sibling name passed in as `taken` | [file_op_dialogs.dart#L146](../../app/lib/src/ui/file_op_dialogs.dart#L146) |
+| New-folder / rename leaf | non-empty after `trim()`; refused inline when it collides with a sibling name passed in as `taken`. A rename is checked again by `FileOps.rename`, which lists the folder right before `operations/movefile` (that call overwrites silently) and fails closed: a taken name, a name with `/`, or a folder it cannot list throws. Both calls carry `IgnoreExisting`, and the old name is looked for afterwards, because rclone calls a skipped file a success. A folder goes through `sync/move` instead, which also asks the target itself first, because moving a folder onto itself deletes it. A name that differs only in case is taken unless `operations/fsinfo` says the backend is case-sensitive | [file_op_dialogs.dart#L146](../../app/lib/src/ui/file_op_dialogs.dart#L146) |
 | Pasted / dropped names | resolved by [`planPaste`](../../app/lib/src/state/name_conflict.dart#L14) under a `ConflictChoice`; *keep both* routes each name through [`uniqueName`](../../app/lib/src/state/name_conflict.dart#L40) against a **running** taken-set, so newly assigned names can't collide with each other either |
 | File leaf staged for another app | [`_safeLeaf`](../../app/lib/src/state/open_external.dart#L334) strips `\ / : * ? " < > |` plus control characters and leading dots, so a name can never escape the staging directory |
 
@@ -149,12 +149,13 @@ surfaced as `notes`, never silently dropped.
 
 | Action | Gate | Where |
 | :--- | :--- | :--- |
-| Delete a file or folder | `showDeleteConfirm` — folder copy states that contents go too | [file_op_dialogs.dart#L45](../../app/lib/src/ui/file_op_dialogs.dart#L45) |
+| Delete a file or folder for good | `showDeleteConfirm` — folder copy states that contents go too | [file_op_dialogs.dart#L45](../../app/lib/src/ui/file_op_dialogs.dart#L45) |
+| Delete on a disk of this computer | none when it goes to the bin of the system, because it can be brought back; the question above for whatever the bin does not take. Everything goes through `confirmAndDelete` | [delete_action.dart](../../app/lib/src/ui/delete_action.dart), [recycle_bin.dart](../../app/lib/src/state/recycle_bin.dart) |
 | Real (non-dry) one-way **Sync** | `_showSyncConfirm` — Cancel / **Dry run first** / Run. Fires only for run-now consumers; never at task-definition time, because persisting the dry-run choice would make every scheduled run a silent no-op | [transfer_options_dialog.dart#L160](../../app/lib/src/ui/transfer_options_dialog.dart#L160) |
 | First **bisync** (`--resync` baseline) | `showBisyncBaselineConfirm` — Cancel / Dry run first / Establish | [bisync_confirm.dart](../../app/lib/src/ui/bisync_confirm.dart) |
 | Changing a **`crypt`** remote's password | `_confirmCryptPasswordChange` — everything already uploaded becomes permanently undecryptable; **Cancel is autofocused** so a stray Enter cannot re-key | [add_remote_dialog.dart#L82](../../app/lib/src/ui/add_remote_dialog.dart#L82) |
 | Destructive console verb | `_confirmDestructive`, showing `redactedPreview(cmd)` | [console_pane.dart#L215](../../app/lib/src/ui/console_pane.dart#L215) |
-| Dedupe / folder cleanup / closing with mounts | dedicated confirms | [dedupe_dialog.dart](../../app/lib/src/ui/dedupe_dialog.dart), [folder_tools.dart](../../app/lib/src/ui/folder_tools.dart), [close_with_mounts_dialog.dart](../../app/lib/src/ui/close_with_mounts_dialog.dart) |
+| Dedupe / folder cleanup / closing with mounts or running transfers | dedicated confirms | [dedupe_dialog.dart](../../app/lib/src/ui/dedupe_dialog.dart), [folder_tools.dart](../../app/lib/src/ui/folder_tools.dart), [close_with_mounts_dialog.dart](../../app/lib/src/ui/close_with_mounts_dialog.dart), [quit_dialog.dart](../../app/lib/src/ui/quit_dialog.dart) |
 
 Nobody is watching a repeating or scheduled run, so its gate cannot be a dialog. It is a **cap or an
 outright refusal instead, applied where the work is dispatched** — and for a scheduled task that

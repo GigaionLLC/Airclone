@@ -404,6 +404,7 @@ class SearchResultsList extends StatelessWidget {
     required this.onOpen,
     required this.onPreview,
     required this.onSelect,
+    required this.onRestoreSelected,
     required this.onContextMenu,
     this.physics,
   });
@@ -412,6 +413,11 @@ class SearchResultsList extends StatelessWidget {
   final void Function(SearchHit hit) onOpen;
   final void Function(SearchHit hit) onPreview;
   final void Function(SearchHit hit) onSelect;
+
+  /// Highlight the result at this full path again, or none. One result is
+  /// highlighted at a time, so a double-click has to put back the one its
+  /// first click replaced.
+  final void Function(SearchHit? hit) onRestoreSelected;
   final void Function(SearchHit hit, Offset globalPosition) onContextMenu;
   final ScrollPhysics? physics;
 
@@ -495,7 +501,7 @@ class SearchResultsList extends StatelessWidget {
             return FileRow(
               key: ValueKey(h.absPath),
               file: h.entry,
-              selected: search.selectedPath == h.absPath,
+              selected: search.isSelected(h),
               selectionMode: false,
               subtitle: h.relParent.isEmpty ? _folderLabel(state) : h.relParent,
               // No header lines these up, and the scan skips modification
@@ -506,6 +512,7 @@ class SearchResultsList extends StatelessWidget {
               dragData: PaneDragData(remote, h.parentPath, [h.entry]),
               onOpen: () => onOpen(h),
               onToggle: () => onSelect(h),
+              undoToggle: () => onRestoreSelected(search.selectedHit),
               onPreview: () => onPreview(h),
               onContextMenu: (pos) => onContextMenu(h, pos),
               // A drop onto a result folder is a copy into it; the pane offers

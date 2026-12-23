@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -6,6 +8,7 @@ import '../state/jobs_controller.dart';
 import '../state/transfer_service.dart';
 import 'format.dart';
 import 'theme/tokens.dart';
+import 'overflow_name.dart';
 
 /// Recognizes the class of rclone bisync failure that means its two saved
 /// listings (the "baseline") are missing or unusable, so the only recovery is a
@@ -157,17 +160,40 @@ class _Header extends ConsumerWidget {
       ),
       child: Row(
         children: [
-          Text(
-            'Transfers',
-            style: TextStyle(
-              color: colors.text,
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
+          // Large text in a narrow window: the counts give way first, then the
+          // title, not the buttons.
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, box) => Row(
+                children: [
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: max(0, box.maxWidth - Space.x3),
+                    ),
+                    child: Text(
+                      'Transfers',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: colors.text,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: Space.x3),
+                  Expanded(
+                    child: Text(
+                      counts,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: colors.textMuted, fontSize: 12),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-          const SizedBox(width: Space.x3),
-          Text(counts, style: TextStyle(color: colors.textMuted, fontSize: 12)),
-          const Spacer(),
           IconButton(
             tooltip: paused
                 ? 'Resume queue'
@@ -286,27 +312,40 @@ class _JobRowState extends ConsumerState<_JobRow> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '${job.source}  →  ${job.dest}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: colors.text,
-                          fontSize: 12,
-                          fontFamily: 'monospace',
-                          fontFamilyFallback: const ['Consolas', 'Menlo'],
+                LayoutBuilder(
+                  builder: (context, box) => Row(
+                    children: [
+                      Expanded(
+                        child: OverflowName(
+                          job.dest.isEmpty
+                              ? job.source
+                              : '${job.source}  →  ${job.dest}',
+                          style: TextStyle(
+                            color: colors.text,
+                            fontSize: 12,
+                            fontFamily: 'monospace',
+                            fontFamilyFallback: const ['Consolas', 'Menlo'],
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: Space.x3),
-                    Text(
-                      _sizes(job),
-                      style: TextStyle(color: colors.textMuted, fontSize: 11),
-                    ),
-                  ],
+                      const SizedBox(width: Space.x3),
+                      // In a very narrow list some of the name stays.
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: box.maxWidth * .6,
+                        ),
+                        child: Text(
+                          _sizes(job),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: colors.textMuted,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: Space.x2),
                 ClipRRect(
@@ -376,7 +415,8 @@ class _JobRowState extends ConsumerState<_JobRow> {
                       ),
                     ),
                 ],
-                if (failed && job.error != null) ...[
+                if ((failed || job.status == JobStatus.canceled) &&
+                    job.error != null) ...[
                   const SizedBox(height: Space.x1),
                   Text(
                     job.error!,
@@ -465,6 +505,7 @@ class _JobRowState extends ConsumerState<_JobRow> {
   }
 
   static String _sizes(Job job) {
+    if (job.type == JobType.delete) return '${job.bytes} of ${job.total}';
     final done = humanSize(job.bytes);
     if (job.total <= 0) return done;
     return '$done / ${humanSize(job.total)}';

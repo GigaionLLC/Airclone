@@ -1,11 +1,10 @@
 # What works on each platform
 
-<!-- Maintainers: AGENT.md rule 20. Any change to which platform, build or Advanced-mode setting
+<!-- Maintainers: AGENT.md rule 20. Any change to which platform or build
      gets a feature updates this page in the same commit, marked from the gate in code. -->
 
 Airclone is one app on every platform, but each operating system and each store puts limits on it.
-This page shows what you get on each build. It also shows which features need **Advanced mode**, and
-explains *why* a feature is missing where it is.
+This page shows what you get on each build, and explains *why* a feature is missing where it is.
 
 A missing feature is usually missing for one of three reasons:
 
@@ -22,7 +21,6 @@ A missing feature is usually missing for one of three reasons:
 | ⚠️ | Available, with a condition. The notes under the table say what it is. |
 | ⏳ | Not yet. The platform allows it, but it has not been built. |
 | ❌ | Not available on this platform or build, and the [reasons below](#why-some-features-are-missing) say why. |
-| 🔧 | Hidden until you turn on **Advanced mode** (Settings, at the top). |
 
 **The columns are builds, not just operating systems.** The same operating system can have two
 builds with different limits:
@@ -43,32 +41,55 @@ builds with different limits:
   or Sideloadly signs with your own Apple ID. All three are the same app; only updates differ: the
   App Store and TestFlight update it, and a sideloaded copy tells you when a new version is out.
 
-**The layout follows the screen, not the device.** A window narrower than 700 pixels gets the phone
+**The layout follows the screen, not the device.** Windows, macOS and Linux Style each fit themselves to the size
+of the window. In the Airclone design from before, a window narrower than 700 pixels gets the phone
 layout, with three tabs along the bottom. A wider one gets the desktop layout, with a sidebar, two
 panes and a top bar. So an iPad or an Android tablet gets the desktop layout, and a desktop window
 dragged narrow gets the phone layout. The ⚠️ marks for tablets below are about this.
 
 ## Browsing and files
 
-| Feature | Advanced | Windows | Windows (MS Store) | macOS | macOS (App Store) | Linux | Linux (Flatpak) | Android | Android TV | iPhone / iPad |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Browse every remote, previews, thumbnails, video and audio | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Search, find duplicates, get a public link | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Desktop layout (sidebar, two panes, top bar) | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ tablets | ❌ | ⚠️ iPad |
-| Interface size (80–250%, and `AIRCLONE_SCALE`) | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
-| Tree view | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
-| Drag and drop (between panes and to or from the OS) | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
-| Keyboard shortcuts and the Ctrl+K command palette | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ tablets | ❌ | ⚠️ iPad |
-| Open a file in another app / share sheet | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ Quick Look |
-| Choose the audio track and subtitles; subtitle files beside a video | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Image subtitles (Blu-ray PGS, DVD VobSub) | | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
-| Show in File Explorer / Finder / file manager | | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
-| Compress, extract and list archives | | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ |
-| Window backdrop (Mica / Acrylic) | | ✅ Win 11 | ✅ Win 11 | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Feature | Windows | Windows (MS Store) | macOS | macOS (App Store) | Linux | Linux (Flatpak) | Android | Android TV | iPhone / iPad |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Browse every remote, previews, thumbnails, video and audio | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Save mobile data: only small thumbnails load | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ❌ | ⏳ |
+| Search, find duplicates, get a public link | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Deleting on this computer's disk goes to the Recycle Bin or Trash | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| Choose your style, when you first start and in Settings | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Windows Style and Linux Style | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| macOS Style | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ |
+| Desktop layout of the Airclone design (sidebar, two panes, top bar) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ | ⚠️ | ⚠️ |
+| Interface size (80–250%, and `AIRCLONE_SCALE`) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| Tree view | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| Drag and drop (between panes and to or from the OS) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| Keyboard shortcuts and the Ctrl+K command palette | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ | ⚠️ | ⚠️ |
+| Open a file in another app / share sheet | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ Quick Look |
+| Choose the audio track and subtitles; subtitle files beside a video | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Image subtitles (Blu-ray PGS, DVD VobSub) | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
+| Show in File Explorer / Finder / file manager | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| Compress, extract and list archives | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ |
+| Window backdrop (Mica / Acrylic) | ✅ Win 11 | ✅ Win 11 | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 
+- **Save mobile data** matters on phones and tablets only (❌ is "not needed"). The iPhone app cannot
+  tell yet whether it is on mobile data, so it loads thumbnails as usual. See
+  [Thumbnails](browsing.md#thumbnails).
+- **The Recycle Bin or Trash** is that of the system. Phones, tablets and televisions have none that an app
+  could use for this, so there a delete is permanent and says so. In the Web UI it is the bin of the
+  computer that runs the Airclone app; a server without a desktop has none. See
+  [The item menu](browsing.md#the-item-menu).
 - **Tablets** (⚠️) get these only in the desktop layout, which needs a window at least 700 pixels
-  wide. Android TV always uses the phone layout, with the tabs as a side rail, and you drive it with
-  the remote.
+  wide. In the Airclone design, Android TV always uses the phone layout, with the tabs as a side rail, and you drive
+  it with the remote.
+- **Choose your style** is shown once when you first open Airclone, and any time from Settings →
+  Appearance. Windows Style is selected at first, on every system. See
+  [Choosing how Airclone looks](getting-started.md#choosing-how-airclone-looks).
+- **The three styles** have a form for every size of window on computers and in the Web UI, for phones, for tablets
+  and, with large tiles and rows, for the remote control of a television. What each one has is under
+  [Windows Style](browsing.md#windows-style), [macOS Style](browsing.md#macos-style) and
+  [Linux Style](browsing.md#linux-style).
+- **macOS Style** (❌) is not in the versions from Apple's stores, nor in the `.ipa`: Apple does not accept apps that
+  could be confused with its own. The macOS download from GitHub has it, and so does the Web UI.
+- **The Airclone design** from before is only there for people who had it.
 - **Open in another app** on a desktop opens a file straight from a drive you have already mounted
   for that remote, with no download first. Without a mount, and on phones, it downloads a copy
   first, as before. This follows wherever mounting works; see
@@ -82,19 +103,22 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 
 ## Copying, syncing and transfers
 
-| Feature | Advanced | Windows | Windows (MS Store) | macOS | macOS (App Store) | Linux | Linux (Flatpak) | Android | Android TV | iPhone / iPad |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Copy, Move and Sync, with filters and dry run | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Two-way sync (bisync) | 🔧 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Set as sync source, then Sync … into this folder | 🔧 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Transfer concurrency and engine flags | 🔧 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Bandwidth limit control | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ tablets | ❌ | ⚠️ iPad |
-| Default downloads folder | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
-| Transfers keep going when you switch to another app | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ about 30 s |
+| Feature | Windows | Windows (MS Store) | macOS | macOS (App Store) | Linux | Linux (Flatpak) | Android | Android TV | iPhone / iPad |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Copy, Move and Sync, with filters and dry run | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Two-way sync (bisync) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Set as sync source, then Sync … into this folder | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Transfer concurrency | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Engine flags | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ |
+| Bandwidth limit control | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ | ⚠️ | ⚠️ |
+| Default downloads folder | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| Transfers keep going when you switch to another app | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ about 30 s |
 
-- **Copy, Move and Sync do not need Advanced mode.** The transfer dialog, including Sync, filters
-  and dry run, is always reachable from the desktop `Tools` menu and the phone's **⋯** sheet.
-  Advanced mode adds only the Two-way mode.
+- **Copy, Move, Sync and Two-way sync** are in the transfer dialog, with filters and dry run. It is in
+  the desktop `Tools` menu and the phone's **⋯** sheet.
+- **Engine flags** are given to rclone when Airclone starts it as a program of its own. The iPhone, iPad
+  and Mac App Store builds run rclone inside the app, and the Web UI uses the engine of the computer that
+  hosts it, so they do not have the setting.
 - **Android** keeps a transfer running in the background, with a notification. **iOS** suspends an
   app shortly after you leave it: a transfer gets about 30 seconds to finish, then waits until you
   come back. Settings → Transfers → `Keep the screen on during transfers` (on by default) stops the
@@ -104,17 +128,17 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 
 ## Backup and scheduling
 
-| Feature | Advanced | Windows | Windows (MS Store) | macOS | macOS (App Store) | Linux | Linux (Flatpak) | Android | Android TV | iPhone / iPad |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Back up a folder (the wizard) and saved tasks | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Scheduled tasks run while Airclone is open | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Scheduled tasks run with Airclone closed | | ✅ | ✅ | ⏳ | ⏳ | ⏳ | ⏳ | ✅ | ✅ | ⚠️ when iOS allows |
-| Camera-roll (photo) backup | | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ⚠️ | ❌ |
-| Keep running in the tray with the window closed | | ✅ | ✅ | ✅ | ✅ | ⚠️ tray host | ⚠️ tray host | ❌ | ❌ | ❌ |
-| Start in the tray when you sign in | | ✅ | ⏳ | ⚠️ macOS 13+ | ⚠️ macOS 13+ | ⚠️ tray host | ⏳ | ❌ | ❌ | ❌ |
+| Feature | Windows | Windows (MS Store) | macOS | macOS (App Store) | Linux | Linux (Flatpak) | Android | Android TV | iPhone / iPad |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Back up a folder (the wizard) and saved tasks | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Scheduled tasks run while Airclone is open | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Scheduled tasks run with Airclone closed | ✅ | ✅ | ⏳ | ⏳ | ⏳ | ⏳ | ✅ | ✅ | ⚠️ when iOS allows |
+| Camera-roll (photo) backup | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ⚠️ | ❌ |
+| Keep running in the tray with the window closed | ✅ | ✅ | ✅ | ✅ | ⚠️ tray host | ⚠️ tray host | ❌ | ❌ | ❌ |
+| Start in the tray when you sign in | ✅ | ⏳ | ⚠️ macOS 13+ | ⚠️ macOS 13+ | ⚠️ tray host | ⏳ | ❌ | ❌ | ❌ |
 
-- **Saved tasks and Back up a folder do not need Advanced mode.** They are always in Settings →
-  Automation. Advanced mode also puts a `Saved tasks` button in the desktop top bar.
+- **Saved tasks and Back up a folder** are in Settings → Automation. The desktop top bar has a
+  `Saved tasks` button too.
 - **On macOS and Linux**, a schedule runs while Airclone is open. A run missed while it was closed
   starts once on the next launch. Hidden in the tray counts as open: turn on Settings → Tray →
   `Closing the window keeps Airclone running in the tray` and schedules keep running with the window
@@ -135,18 +159,18 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 
 ## Drives, sharing and remote access
 
-| Feature | Advanced | Windows | Windows (MS Store) | macOS | macOS (App Store) | Linux | Linux (Flatpak) | Android | Android TV | iPhone / iPad |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Mount a remote as a drive | 🔧 | ⚠️ WinFsp | ⚠️ WinFsp | ⚠️ macFUSE | ❌ | ⚠️ FUSE | ⚠️ permission | ❌ | ❌ | ❌ |
-| Serve a remote on your network (HTTP, WebDAV, FTP, SFTP, DLNA) | 🔧 | ✅ | ✅ | ✅ | ⏳ | ✅ | ✅ | ❌ | ❌ | ❌ |
-| Host the Web UI for other devices | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
-| *Open* someone else's Web UI in your browser | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Feature | Windows | Windows (MS Store) | macOS | macOS (App Store) | Linux | Linux (Flatpak) | Android | Android TV | iPhone / iPad |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Mount a remote as a drive | ⚠️ WinFsp | ⚠️ WinFsp | ⚠️ macFUSE | ❌ | ⚠️ FUSE | ⚠️ permission | ❌ | ❌ | ❌ |
+| Serve a remote on your network (HTTP, WebDAV, FTP, SFTP, DLNA) | ✅ | ✅ | ✅ | ⏳ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| Host the Web UI for other devices | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| *Open* someone else's Web UI in your browser | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 
 - **Mounting needs a driver you install yourself.** On Windows that is [WinFsp](https://winfsp.dev/).
   On macOS it is macFUSE or FUSE-T, and mounting on macOS has not yet been tested end to end. On
   Linux it is FUSE (`sudo apt install fuse3`). The Flatpak also needs one permission that you grant
   it; see [Mounting from the Flatpak](mount-and-share.md#mounting-from-the-flatpak-needs-one-permission).
-- **Hosting the Web UI does not need Advanced mode.** It is in Settings → Remote access, or run
+- **Hosting the Web UI** is in Settings → Remote access, or run
   `airclone --webui` on a desktop build. Any device with a browser can open it, phones included. You
   then see and control the *host's* files, disks and transfers; see [The Web UI](web-ui.md).
 - **Docker** (from v0.24.0) is the Linux build serving the Web UI, for x86_64 and ARM64, so it has
@@ -155,18 +179,18 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 
 ## Your remotes, security and the console
 
-| Feature | Advanced | Windows | Windows (MS Store) | macOS | macOS (App Store) | Linux | Linux (Flatpak) | Android | Android TV | iPhone / iPad |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Sign in to a remote again (replace an expired sign-in) | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Command console | 🔧 | ✅ | ✅ | ✅ | ⚠️ subset | ✅ | ✅ | ✅ | ✅ | ⚠️ subset |
-| Encrypt the config with a password | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Remember the config password in the OS vault | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Unlock with fingerprint or face | | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ✅ | ❌ | ✅ |
-| Choose where the config file lives | | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
-| Export a config as a file or a QR code | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Import a QR by scanning it with the camera | | ⚠️ image | ⚠️ image | ✅ | ❌ | ⚠️ image | ⚠️ image | ✅ | ❌ | ✅ |
-| Keep an encrypted config backup that survives uninstalling | | — | — | — | — | — | — | ✅ | ✅ | ❌ |
-| Recent locations list | 🔧 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Feature | Windows | Windows (MS Store) | macOS | macOS (App Store) | Linux | Linux (Flatpak) | Android | Android TV | iPhone / iPad |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Sign in to a remote again (replace an expired sign-in) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Command console | ✅ | ✅ | ✅ | ⚠️ subset | ✅ | ✅ | ✅ | ✅ | ⚠️ subset |
+| Encrypt the config with a password | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Remember the config password in the OS vault | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Unlock with fingerprint or face | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ✅ | ❌ | ✅ |
+| Choose where the config file lives | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| Export a config as a file or a QR code | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Import a QR by scanning it with the camera | ⚠️ image | ⚠️ image | ✅ | ❌ | ⚠️ image | ⚠️ image | ✅ | ❌ | ✅ |
+| Keep an encrypted config backup that survives uninstalling | — | — | — | — | — | — | ✅ | ✅ | ❌ |
+| Recent locations list | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 
 - **The console on iPhone, iPad and the Mac App Store build** runs a translated subset of commands,
   not the full rclone command line, because those builds run rclone inside the app. See
@@ -180,18 +204,22 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 
 ## The rclone engine and updates
 
-| Feature | Advanced | Windows | Windows (MS Store) | macOS | macOS (App Store) | Linux | Linux (Flatpak) | Android | Android TV | iPhone / iPad |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| rclone engine included, nothing to download | | ✅ | ✅ | ⚠️ one click | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Update the rclone engine from Settings | | ✅ | ❌ | ✅ | ❌ | ✅ | ⚠️ | ❌ | ❌ | ❌ |
-| Choose the engine (separate process or in-app) | | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
-| The app updates itself | | ✅ | ✅ Store | ✅ | ✅ Store | ✅ | ⚠️ | ⚠️ Play only | ⚠️ Play only | ✅ Store |
+| Feature | Windows | Windows (MS Store) | macOS | macOS (App Store) | Linux | Linux (Flatpak) | Android | Android TV | iPhone / iPad |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| rclone engine included, nothing to download | ✅ | ✅ | ⚠️ one click | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Update the rclone engine from Settings | ✅ | ❌ | ✅ | ❌ | ✅ | ⚠️ | ❌ | ❌ | ❌ |
+| Try a beta of rclone | ✅ | ❌ | ✅ | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ |
+| Choose the engine (separate process or in-app) | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| The app updates itself | ✅ | ✅ Store | ✅ | ✅ Store | ✅ | ⚠️ | ⚠️ Play only | ⚠️ Play only | ✅ Store |
 
 - **macOS (downloaded build)** looks for an rclone already on your Mac. If it finds none, it offers
   a **Download rclone engine** button on first launch.
 - **Engine updates.** Every store build updates its engine only when the app itself updates, through
   the store. The Flatpak from the Releases page can update its engine in Settings; the Flathub
   Flatpak cannot. Android and iOS always use the engine that shipped with the app.
+- **A beta of rclone** can be chosen in Settings where Airclone may bring its own engine: the Windows,
+  macOS and Linux downloads. A store or a Flatpak delivers the engine with the app. See
+  [Trying a beta of rclone](getting-started.md#trying-a-beta-of-rclone).
 - **App updates.** The Windows installer, the Windows portable zip, the macOS download, the Linux
   AppImage and the tar.gz can replace themselves from inside the app. The Flatpak from the Releases
   page and the Android APK tell you a new version is out, and you install it yourself. Flathub,
@@ -211,14 +239,14 @@ point other devices at. The phone is where you *open* the Web UI, not where it r
 
 **iPhone and iPad cannot start another program.** iOS gives apps no way to run a separate process,
 so Airclone runs rclone inside the app itself. That rules out anything rclone offers only as a
-separate command: archives, the full command-line console, and swapping in a different rclone. iOS
+separate command: archives, the full command-line console, engine flags, and swapping in a different rclone. iOS
 also pauses an app shortly after you leave it, so there is no scheduling with the app closed, and a
 transfer only runs while Airclone is on screen.
 
 **The Mac App Store build runs in Apple's App Sandbox.** A sandboxed app may only run code that was
 signed with it, may only open the folders you choose for it, and cannot load a filesystem driver.
 So that build runs rclone inside the app, like iOS, and cannot mount, show a file in Finder, work
-with archives, or download a newer engine. Serving to your network is turned off in that build to
+with archives, take engine flags, or download a newer engine. Serving to your network is turned off in that build to
 keep Apple's review simple; the sandbox would allow it. **If you need these on a Mac, use the signed
 download from the Releases page.** It is the same app without the sandbox.
 
@@ -231,6 +259,10 @@ mounted inside its own sandbox would be visible only to Airclone, so mounting us
 the sandbox, which needs a permission you grant once. The Flathub build also does not download
 engines, because Flathub reviews and delivers what runs.
 
+**macOS Style is missing in the versions from Apple's stores.** Apple's review rules do not allow an app that
+looks like one of Apple's own. The `.ipa` is made the same way as the App Store version, so it is without it too.
+Everywhere else you can choose it, also on a Mac with the download from GitHub.
+
 **Android TV has no camera, and usually no file picker.** QR scanning and the camera-roll backup
 have nothing to work with on a television. A stock Android TV also has no file picker, so
 `Import File Config` works only on TVs whose maker added a file manager.
@@ -242,7 +274,8 @@ fonts. Until then those tracks are listed in the subtitle menu as *can't be show
 whose default subtitle is a picture plays with subtitles off rather than showing nothing.
 
 **Drag and drop, and the tree view, are desktop features.** On a touch screen, long-pressing an item
-opens its menu, which is the same gesture a drag would need. A tree with indentation and three
+opens its menu, which is the same gesture a drag would need. In Windows Style a mouse attached to
+a tablet can drag files inside Airclone, but not to or from other apps. A tree with indentation and three
 columns does not fit on a phone.
 
 **Background scheduling on macOS and Linux is not built yet.** Windows uses Task Scheduler and
@@ -254,17 +287,13 @@ gap: it stays open with no window on screen, so schedules keep running.
 **Phones, tablets and the Web UI have no tray.** Android and iOS have no tray area for apps to sit
 in, and the Web UI is a browser tab. On Android, a running transfer shows a notification instead.
 
-## Why Advanced mode exists
+## Features that need some care
 
-Airclone starts in a deliberately small mode, and the 🔧 features stay hidden until you switch
-Advanced mode on at the top of Settings. The features behind it either **can delete files** (Two-way
-sync, Sync into a marked folder), **expose your storage beyond the app** (mounting, serving), or
-**run rclone directly** (the console, engine flags). None of that belongs in front of someone who
-just wants to drag a folder to a cloud drive.
-
-Advanced mode is per device, and it only hides things. Turning it off does not undo a mount, a
-server or a task you already set up. The full list is in
-[Getting started → Advanced mode](getting-started.md#advanced-mode).
+Older versions hid some features behind a switch in Settings. Now everybody has them, and there is no
+switch. The list is in [Getting started → Every feature is there](getting-started.md#every-feature-is-there).
+Some of them **can delete or overwrite files** (Two-way sync, Sync into a marked folder, commands in the
+console); Airclone asks before it runs those. Others **expose your storage beyond the app** (mounting,
+serving).
 
 ## Related pages
 

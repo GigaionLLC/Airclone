@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 
 import 'package:airclone_rc/airclone_rc.dart';
 import '../ui/pane_drag.dart' show joinPath;
+import 'file_type_label.dart';
+import 'name_order.dart';
 
 /// One pane search box, two reaches (dev/plans/search-scope-plan.md).
 ///
@@ -33,9 +35,20 @@ const Map<String, Object?> kRecursiveScanOpt = {
   'showHash': false,
 };
 
-/// One entry found by a recursive scan, already placed in the remote: rclone
-/// answers with paths RELATIVE to the folder it listed, and that is resolved
-/// once here so nothing downstream builds a path from the pane's folder.
+/// The part of [path] below [folder], or null when it is not in there.
+///
+/// `operations/list` gives every entry with its whole path from the top of the
+/// `fs`, whatever folder was listed. Joining the folder on again points at
+/// another file, and a delete then takes that one. (`rclone lsjson` differs: it
+/// makes the folder the `fs`.)
+String? pathBelow(String folder, String path) {
+  if (folder.isEmpty) return path;
+  return path.startsWith('$folder/') ? path.substring(folder.length + 1) : null;
+}
+
+/// One entry found by a recursive scan, with its place in the remote. That is
+/// worked out once here so nothing downstream builds a path from the pane's
+/// folder.
 @immutable
 class SearchHit {
   const SearchHit({
@@ -58,16 +71,22 @@ class SearchHit {
 }
 
 /// The scan's answer as [SearchHit]s rooted at [basePath], capped at [cap].
-/// Returns the hits and whether the cap cut the list short.
+/// Returns the hits and whether some are missing: the cap cut the list short, or
+/// an entry is not in [basePath], and a guess where it is could hit another file.
 (List<SearchHit>, bool) hitsFromListing(
   List<RcloneFile> files,
   String basePath, {
   int cap = kSearchScanCap,
 }) {
   final out = <SearchHit>[];
+  var missing = false;
   for (final f in files) {
     if (out.length >= cap) return (out, true);
-    final rel = f.path.isEmpty ? f.name : f.path;
+    final rel = pathBelow(basePath, f.path);
+    if (rel == null || rel.isEmpty) {
+      missing = true;
+      continue;
+    }
     final slash = rel.lastIndexOf('/');
     final relParent = slash < 0 ? '' : rel.substring(0, slash);
     out.add(
@@ -80,7 +99,7 @@ class SearchHit {
       ),
     );
   }
-  return (out, false);
+  return (out, missing);
 }
 
 /// The words of [query], lower-cased. Every one of them has to match.
@@ -109,7 +128,7 @@ bool matchesName(String name, String query) {
 List<SearchHit> matchHits(List<SearchHit> all, String query) {
   final tokens = queryTokens(query);
   if (tokens.isEmpty) return const [];
-  final ranked = <(int, SearchHit, String)>[];
+  final ranked = <(int, SearchHit, List<NameKey>)>[];
   for (final h in all) {
     final name = h.entry.name.toLowerCase();
     final rel = h.relParent.toLowerCase();
@@ -125,16 +144,64 @@ List<SearchHit> matchHits(List<SearchHit> all, String query) {
     }
     if (!ok) continue;
     final rank = !inName ? 2 : (name.startsWith(tokens.first) ? 0 : 1);
-    ranked.add((rank, h, '$rel/$name'));
+    // Folder by folder, each in the order a folder lists its files.
+    ranked.add((
+      rank,
+      h,
+      [for (final part in h.absPath.split('/')) NameKey(part)],
+    ));
   }
   ranked.sort((a, b) {
     final r = a.$1.compareTo(b.$1);
     if (r != 0) return r;
     final da = a.$2.entry.isDir, db = b.$2.entry.isDir;
     if (da != db) return da ? -1 : 1;
-    return a.$3.compareTo(b.$3);
+    final pa = a.$3, pb = b.$3;
+    for (var i = 0; i < pa.length && i < pb.length; i++) {
+      final byName = pa[i].compareTo(pb[i]);
+      if (byName != 0) return byName;
+    }
+    return pa.length.compareTo(pb.length);
   });
   return [for (final r in ranked) r.$2];
+}
+
+/// What results can be sorted by. There are no dates (see [kRecursiveScanOpt]).
+enum HitColumn { name, folder, type, size }
+
+/// The order the user has given the results.
+typedef HitOrder = ({HitColumn by, bool up});
+
+/// [hits], which are the best ones first, in [order]. Like files, folders come
+/// first and names go the way people count; equal ones go by name and then by
+/// folder.
+List<SearchHit> orderHits(List<SearchHit> hits, HitOrder? order) {
+  if (order == null) return hits;
+  final rows = [
+    for (final h in hits)
+      (
+        hit: h,
+        name: NameKey(h.entry.name),
+        folder: NameKey(h.relParent),
+        type: order.by == HitColumn.type
+            ? NameKey(fileTypeLabel(h.entry))
+            : null,
+      ),
+  ];
+  rows.sort((a, b) {
+    final (x, y) = (a.hit.entry, b.hit.entry);
+    if (x.isDir != y.isDir) return x.isDir ? -1 : 1;
+    final by = switch (order.by) {
+      HitColumn.name => a.name.compareTo(b.name),
+      HitColumn.folder => a.folder.compareTo(b.folder),
+      HitColumn.type => a.type!.compareTo(b.type!),
+      HitColumn.size => x.isDir ? 0 : x.size.compareTo(y.size),
+    };
+    if (by != 0) return order.up ? by : -by;
+    final name = a.name.compareTo(b.name);
+    return name != 0 ? name : a.folder.compareTo(b.folder);
+  });
+  return [for (final r in rows) r.hit];
 }
 
 /// The entries of [parentPath] among [all] — a result's folder-mates, which a
@@ -157,9 +224,12 @@ class PaneSearch {
     this.scanned = 0,
     this.truncated = false,
     this.hiddenNames = 0,
+    this.leftOut = 0,
     this.error,
     this.startedAt,
     this.selectedPath,
+    this.selectedIsDir,
+    this.order,
   });
 
   final SearchScope scope;
@@ -183,6 +253,10 @@ class PaneSearch {
   /// missing them, and the search says so instead of a confident "No matches".
   final int hiddenNames;
 
+  /// Matches that are not in [hits] because they are hidden items and the
+  /// layout does not show those.
+  final int leftOut;
+
   final String? error;
 
   /// When the running scan began, for the elapsed clock.
@@ -191,6 +265,22 @@ class PaneSearch {
   /// The highlighted result (full path). One at a time: bulk operations on
   /// results are a later phase of the plan.
   final String? selectedPath;
+
+  /// Whether that is a folder, or null when nobody said. An object store can
+  /// have a file and a folder of one path.
+  final bool? selectedIsDir;
+
+  bool isSelected(SearchHit hit) =>
+      selectedPath != null && isSelectedAs(hit.absPath, hit.entry.isDir);
+
+  bool isSelectedAs(String path, bool isDir) =>
+      path == selectedPath && isDir == (selectedIsDir ?? isDir);
+
+  SearchHit? get selectedHit =>
+      selectedPath == null ? null : hits.where(isSelected).firstOrNull;
+
+  /// How [hits] are sorted; the best matches come first when null.
+  final HitOrder? order;
 
   bool get inSubfolders => scope == SearchScope.subfolders;
 
@@ -202,11 +292,14 @@ class PaneSearch {
     int? scanned,
     bool? truncated,
     int? hiddenNames,
+    int? leftOut,
     String? error,
     bool clearError = false,
     DateTime? startedAt,
     String? selectedPath,
+    bool? selectedIsDir,
     bool clearSelected = false,
+    HitOrder? order,
   }) => PaneSearch(
     scope: scope ?? this.scope,
     open: open ?? this.open,
@@ -215,9 +308,17 @@ class PaneSearch {
     scanned: scanned ?? this.scanned,
     truncated: truncated ?? this.truncated,
     hiddenNames: hiddenNames ?? this.hiddenNames,
+    leftOut: leftOut ?? this.leftOut,
     error: clearError ? null : (error ?? this.error),
     startedAt: startedAt ?? this.startedAt,
     selectedPath: clearSelected ? null : (selectedPath ?? this.selectedPath),
+    // About that path only.
+    selectedIsDir: clearSelected
+        ? null
+        : selectedPath == null
+        ? this.selectedIsDir
+        : selectedIsDir,
+    order: order ?? this.order,
   );
 }
 

@@ -59,13 +59,17 @@ class BwScheduleController extends Notifier<BwSchedule> {
 
   /// Applies the active rate if it changed (or [force]). Skips when disabled —
   /// leaving whatever the user set manually.
-  void _apply({bool force = false}) {
+  /// A rate the engine did not take is tried again at the next tick.
+  Future<void> _apply({bool force = false}) async {
     if (!state.enabled || state.windows.isEmpty) return;
     final rate = activeRate(state.windows, DateTime.now());
     if (rate == null) return;
     if (!force && rate == _lastApplied) return;
     _lastApplied = rate;
-    ref.read(bandwidthControllerProvider.notifier).setLimit(rate);
+    final took = await ref
+        .read(bandwidthControllerProvider.notifier)
+        .setLimit(rate);
+    if (!took && _lastApplied == rate) _lastApplied = null;
   }
 }
 

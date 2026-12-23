@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'package:airclone_rc/airclone_rc.dart' show librcloneLibraryAvailable;
 import '../rclone/rclone_engine.dart';
+import '../rclone/rclone_version.dart';
 import '../state/advanced_mode.dart';
 import '../state/android_native.dart';
 import '../state/app_info.dart';
@@ -42,17 +43,26 @@ import '../state/mount_defaults.dart';
 import '../state/mount_policy.dart';
 import '../state/remotes_provider.dart';
 import '../state/settings_controller.dart';
-import '../state/skin.dart';
-import '../state/thumbnail_service.dart';
+import '../state/app_layout.dart';
+import '../state/device_form.dart';
+import '../state/look_intro.dart';
+import '../state/look_preview.dart';
 import '../state/tray_controller.dart';
+import '../state/title_bar.dart';
 import '../state/window_backdrop.dart';
+import 'beta_engine_section.dart';
 import 'config_encryption_dialog.dart';
 import 'config_export_dialog.dart';
+import 'format.dart';
+import '../state/transfers_list.dart';
 import 'photo_backup_section.dart';
 import 'tray_settings_section.dart';
 import 'config_import_dialog.dart';
 import 'dialog_body.dart';
+import 'layouts/layout_spec.dart';
+import 'engine_restart_dialog.dart';
 import 'external_backup_dialogs.dart';
+import 'licenses.dart';
 import 'media_capabilities_dialog.dart';
 import 'mount_options_editor.dart';
 import 'offline_qr_dialog.dart';
@@ -60,7 +70,9 @@ import 'remove_all_remotes.dart';
 import 'scan_from_desktop_sheet.dart';
 import 'tasks_panel.dart';
 import 'theme/tokens.dart';
+import 'thumbnail_settings.dart';
 import 'webui_section.dart';
+import 'look_intro.dart';
 import 'mount_panel.dart';
 
 /// Opens the app settings dialog (theme, engine path override, update check).
@@ -112,24 +124,33 @@ class SettingsContent extends ConsumerWidget {
     final advanced = ref.watch(advancedModeProvider);
     final desktop =
         HostPlatform.isWindows || HostPlatform.isMacOS || HostPlatform.isLinux;
+    // Only an engine that Airclone starts itself takes them: not the one inside
+    // the app (iOS, the Mac App Store), nor the host's, seen from a browser.
+    final engineFlags =
+        advanced && !HostPlatform.isWeb && subprocessAllowedHere;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _Header(showClose: !embedded),
         const SizedBox(height: Space.x4),
-        // Advanced mode pinned at the top so it's easy to find/toggle.
-        _ModeSection(),
-        const SizedBox(height: Space.x5),
-        const _GroupHeader('Appearance'),
-        _ThemeSection(),
-        const SizedBox(height: Space.x4),
-        _SkinSection(),
-        if (desktop) ...[
-          const SizedBox(height: Space.x4),
-          _InterfaceSizeSection(),
+        // Deprecated and hidden: Advanced mode is always on.
+        if (ref.watch(advancedModeSwitchProvider)) ...[
+          _ModeSection(),
+          const SizedBox(height: Space.x5),
         ],
+        const _GroupHeader('Appearance'),
+        const LayoutSettingsSection(),
+        const SizedBox(height: Space.x4),
+        _ThemeSection(),
+        // The rows of the layout in use.
+        const SizedBox(height: Space.x4),
+        ...layoutSpec(ref.watch(chosenLayoutProvider)).settings,
+        if (desktop) _InterfaceSizeSection(),
         if (desktop) ...[const SizedBox(height: Space.x4), _BackdropSection()],
+        const SizedBox(height: Space.x5),
+        const _GroupHeader('Thumbnails and previews'),
+        const ThumbnailSettingsSection(),
         // Tray (#54): close-to-tray and the sign-in launch. Desktop only.
         if (desktop) ...[
           const SizedBox(height: Space.x5),
@@ -139,6 +160,7 @@ class SettingsContent extends ConsumerWidget {
         if (desktop || advanced || HostPlatform.isIOS) ...[
           const SizedBox(height: Space.x5),
           const _GroupHeader('Transfers'),
+          const _OpenTransfersRow(),
           if (HostPlatform.isIOS) const _IosKeepScreenOnRow(),
           // Desktop only: Android's directory picker returns SAF content://
           // URIs, which can't be a default download folder for the engine.
@@ -173,7 +195,7 @@ class SettingsContent extends ConsumerWidget {
           const _GroupHeader('Remote access'),
           const WebUiSection(),
         ],
-        if (desktop || advanced) ...[
+        if (desktop || engineFlags) ...[
           const SizedBox(height: Space.x5),
           const _GroupHeader('Engine'),
           if (desktop) ...[
@@ -183,7 +205,7 @@ class SettingsContent extends ConsumerWidget {
             const SizedBox(height: Space.x4),
             _EngineVersionSection(),
           ],
-          if (advanced) ...[
+          if (engineFlags) ...[
             if (desktop) const SizedBox(height: Space.x4),
             _EngineFlagsSection(),
           ],
@@ -198,8 +220,8 @@ class SettingsContent extends ConsumerWidget {
         const _GroupHeader('Security'),
         _RememberPasswordSection(),
         _BiometricUnlockSection(),
-        // Advanced-gated because it is opt-IN: the default is that nothing is
-        // remembered, and someone who wants a trail can go and ask for one.
+        // Opt-IN: the default is that nothing is remembered, and someone who
+        // wants a trail can go and ask for one.
         if (advanced) ...[const SizedBox(height: Space.x4), _RecentsSection()],
         // Config: visible on every platform (mobile is read-only — the path
         // picker/switch is desktop-only, but everyone sees where their remotes
@@ -222,16 +244,18 @@ class SettingsContent extends ConsumerWidget {
           // nothing, reasonably concludes Airclone is broken. The limit is the
           // PACKAGE's, and this says so where they are already looking.
           //
-          // Not gated on Advanced mode, unlike the Mount button, because this
-          // group never was: an AppImage user sees Mounts here in either mode.
+          // Also in the simple mode, unlike the Mount button.
           const SizedBox(height: Space.x5),
           const _GroupHeader('Mounts'),
           const _FlatpakMountNotice(),
         ],
         const SizedBox(height: Space.x5),
         const _GroupHeader('Storage & updates'),
-        _CacheSection(),
-        const SizedBox(height: Space.x4),
+        // A browser has no folder to keep copies in.
+        if (!HostPlatform.isWeb) ...[
+          _CacheSection(),
+          const SizedBox(height: Space.x4),
+        ],
         _UpdatesSection(),
         // Diagnostics last: it exists to be found AFTER something has gone
         // wrong, and it is the only supported way to get evidence out of the
@@ -239,9 +263,27 @@ class SettingsContent extends ConsumerWidget {
         const SizedBox(height: Space.x5),
         const _GroupHeader('Diagnostics'),
         const _DiagnosticsSection(),
+        const SizedBox(height: Space.x5),
+        const _GroupHeader('About'),
+        const _AboutSection(),
       ],
     );
   }
+}
+
+/// Settings → About: what Airclone is made of, and under which terms.
+class _AboutSection extends ConsumerWidget {
+  const _AboutSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Align(
+    alignment: AlignmentDirectional.centerStart,
+    child: OutlinedButton.icon(
+      onPressed: () => openLicenses(context, ref),
+      icon: const Icon(Icons.description_outlined, size: 16),
+      label: const Text('Licenses'),
+    ),
+  );
 }
 
 /// A small all-caps label that groups the settings sections below it.
@@ -331,7 +373,8 @@ class _GroupHeader extends StatelessWidget {
   }
 }
 
-/// Easy vs advanced mode toggle — pinned at the top of Settings as a prominent
+/// Deprecated and hidden, see [advancedModeSwitchProvider]: the easy vs
+/// advanced mode toggle, pinned at the top of Settings as a prominent
 /// card so power-user features (Sync, filters, dry-run, saved + scheduled
 /// tasks) are easy to discover and switch on.
 class _ModeSection extends ConsumerWidget {
@@ -464,7 +507,7 @@ class _DownloadsSection extends ConsumerWidget {
   }
 }
 
-/// Preview-cache controls: size, clear, and a memory-only privacy toggle.
+/// The copies of files that were previewed or opened: size and clear.
 class _CacheSection extends ConsumerStatefulWidget {
   @override
   ConsumerState<_CacheSection> createState() => _CacheSectionState();
@@ -481,83 +524,39 @@ class _CacheSectionState extends ConsumerState<_CacheSection> {
   }
 
   Future<void> _refreshSize() async {
-    final s = await diskCacheSize();
+    final s = await copyCacheSize();
     if (mounted) setState(() => _size = s);
   }
 
   Future<void> _clear() async {
     setState(() => _clearing = true);
-    await clearDiskCaches();
-    // The in-RAM half too, or the thumbnails just deleted keep showing.
-    ref.read(thumbnailServiceProvider).clearMemoryCache();
+    await clearCopyCache();
     if (!mounted) return;
     setState(() => _clearing = false);
     _refreshSize();
   }
 
-  static String _human(int b) {
-    if (b < 1024) return '$b B';
-    const u = ['KB', 'MB', 'GB'];
-    var v = b / 1024;
-    var i = 0;
-    while (v >= 1024 && i < u.length - 1) {
-      v /= 1024;
-      i++;
-    }
-    return '${v.toStringAsFixed(1)} ${u[i]}';
-  }
-
   @override
   Widget build(BuildContext context) {
-    final c = AircloneTheme.of(context);
-    final memoryOnly = ref.watch(cacheMemoryOnlyProvider);
-    final ctrl = ref.read(cacheMemoryOnlyProvider.notifier);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const _SectionLabel(
           'Cache',
           help:
-              'Thumbnails, and copies of files you previewed or opened in '
-              'another app (those are trimmed on their own). Clear '
-              'cache empties it now. Thumbnails are encrypted at rest — bound '
-              'to your rclone config password when the config is encrypted.',
+              'Copies of files you previewed or opened in another app. They are '
+              'trimmed on their own; Clear cache empties it now. Stored '
+              'thumbnails are under Thumbnails and previews.',
         ),
-        Row(
-          children: [
-            Icon(Icons.image_outlined, size: 16, color: c.textMuted),
-            const SizedBox(width: Space.x2),
-            Text(
-              _size == null ? 'Calculating…' : 'On disk: ${_human(_size!)}',
-              style: TextStyle(color: c.textMuted, fontSize: 13),
-            ),
-            const Spacer(),
-            TextButton(
-              onPressed: _clearing ? null : _clear,
-              child: Text(_clearing ? 'Clearing…' : 'Clear cache'),
-            ),
-          ],
-        ),
-        const SizedBox(height: Space.x1),
-        Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Keep cache in memory only',
-                    style: TextStyle(color: c.text, fontSize: 13),
-                  ),
-                  Text(
-                    'Never write previews to disk (highest privacy).',
-                    style: TextStyle(color: c.textFaint, fontSize: 11),
-                  ),
-                ],
-              ),
-            ),
-            Switch(value: memoryOnly, onChanged: ctrl.set),
-          ],
+        _LineAndButton(
+          icon: Icons.image_outlined,
+          line: _size == null
+              ? 'Calculating…'
+              : 'On disk: ${humanSize(_size!)}',
+          button: TextButton(
+            onPressed: _clearing ? null : _clear,
+            child: Text(_clearing ? 'Clearing…' : 'Clear cache'),
+          ),
         ),
       ],
     );
@@ -839,9 +838,11 @@ class _ConfigSectionState extends ConsumerState<_ConfigSection> {
               color: c.textFaint,
             ),
             const SizedBox(width: Space.x2),
-            Text(
-              '${encrypted ? 'Encrypted' : 'Not encrypted'}  ·  $countLabel',
-              style: TextStyle(color: c.textFaint, fontSize: 12),
+            Flexible(
+              child: Text(
+                '${encrypted ? 'Encrypted' : 'Not encrypted'}  ·  $countLabel',
+                style: TextStyle(color: c.textFaint, fontSize: 12),
+              ),
             ),
           ],
         ),
@@ -865,23 +866,27 @@ class _ConfigSectionState extends ConsumerState<_ConfigSection> {
           const SizedBox(height: Space.x3),
           Row(
             children: [
-              FilledButton.icon(
-                onPressed: _switching ? null : _useDifferentConfig,
-                icon: const Icon(Icons.folder_open_outlined, size: 16),
-                label: const Text('Use a different config file…'),
-                style: FilledButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  backgroundColor: c.primary,
+              Expanded(
+                child: Wrap(
+                  spacing: Space.x2,
+                  children: [
+                    FilledButton.icon(
+                      onPressed: _switching ? null : _useDifferentConfig,
+                      icon: const Icon(Icons.folder_open_outlined, size: 16),
+                      label: const Text('Use a different config file…'),
+                      style: FilledButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        backgroundColor: c.primary,
+                      ),
+                    ),
+                    if (hasOverride)
+                      TextButton(
+                        onPressed: _switching ? null : _backToDefault,
+                        child: const Text('Back to default'),
+                      ),
+                  ],
                 ),
               ),
-              if (hasOverride) ...[
-                const SizedBox(width: Space.x2),
-                TextButton(
-                  onPressed: _switching ? null : _backToDefault,
-                  child: const Text('Back to default'),
-                ),
-              ],
-              const Spacer(),
               if (_switching)
                 const SizedBox(
                   height: 14,
@@ -1148,9 +1153,11 @@ class _ConfigToolsHookState extends ConsumerState<_ConfigToolsHook> {
                   color: c.textMuted,
                 ),
                 const SizedBox(width: Space.x1),
-                Text(
-                  'Restore a backup…',
-                  style: TextStyle(color: c.textMuted, fontSize: 12),
+                Flexible(
+                  child: Text(
+                    'Restore a backup…',
+                    style: TextStyle(color: c.textMuted, fontSize: 12),
+                  ),
                 ),
                 if (_restoring) ...[
                   const SizedBox(width: Space.x2),
@@ -1295,6 +1302,48 @@ class _SectionLabel extends StatelessWidget {
   }
 }
 
+/// Something to read and its button, which goes below it where the two do not fit
+/// beside each other: on a phone with large text.
+class _LineAndButton extends StatelessWidget {
+  const _LineAndButton({
+    required this.icon,
+    required this.line,
+    required this.button,
+  });
+  final IconData icon;
+  final String line;
+  final Widget button;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AircloneTheme.of(context);
+    return SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: Space.x2,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 16, color: c.textMuted),
+              const SizedBox(width: Space.x2),
+              Flexible(
+                child: Text(
+                  line,
+                  style: TextStyle(color: c.textMuted, fontSize: 13),
+                ),
+              ),
+            ],
+          ),
+          button,
+        ],
+      ),
+    );
+  }
+}
+
 /// Desktop engine choice: spawn `rclone rcd` (Binary), embed rclone in-process
 /// via librclone (In-process), or Auto (pick per platform + availability).
 /// Changing it tears down + restarts the engine ([switchEngineAndStart]). The
@@ -1311,6 +1360,8 @@ class _EngineModeSectionState extends ConsumerState<_EngineModeSection> {
 
   Future<void> _select(EngineMode mode) async {
     if (_switching) return;
+    final container = ProviderScope.containerOf(context, listen: false);
+    if (!await confirmEngineRestart(context, container) || !mounted) return;
     setState(() => _switching = true);
     try {
       await ref.read(settingsControllerProvider.notifier).setEngineMode(mode);
@@ -1378,33 +1429,69 @@ class _EngineModeSectionState extends ConsumerState<_EngineModeSection> {
   }
 }
 
+/// The rows of the list above it with pictures: the page everybody sees once.
+class _ChooseLookButton extends StatelessWidget {
+  const _ChooseLookButton();
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.centerLeft,
+    child: OutlinedButton.icon(
+      onPressed: () => showLookIntro(context, LookIntroReason.settings),
+      icon: const Icon(Icons.palette_outlined, size: 16),
+      label: const Text('Choose with pictures…'),
+    ),
+  );
+}
+
 class _ThemeSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final mode = ref.watch(
       settingsControllerProvider.select((s) => s.themeMode),
     );
+    // The words alone fit then. On the smallest phones they shrink a little
+    // rather than break in two.
+    final large = hasLargeText(context);
     final ctrl = ref.read(settingsControllerProvider.notifier);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const _SectionLabel('Theme', help: 'How Airclone looks.'),
+        const _SectionLabel(
+          'Theme',
+          help: 'Light, dark, or the same as your system.',
+        ),
         SegmentedButton<ThemeMode>(
-          segments: const [
+          segments: [
             ButtonSegment(
               value: ThemeMode.system,
-              icon: Icon(Icons.brightness_auto_outlined, size: 16),
-              label: Text('System'),
+              icon: large
+                  ? null
+                  : const Icon(Icons.brightness_auto_outlined, size: 16),
+              label: const FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text('System'),
+              ),
             ),
             ButtonSegment(
               value: ThemeMode.light,
-              icon: Icon(Icons.light_mode_outlined, size: 16),
-              label: Text('Light'),
+              icon: large
+                  ? null
+                  : const Icon(Icons.light_mode_outlined, size: 16),
+              label: const FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text('Light'),
+              ),
             ),
             ButtonSegment(
               value: ThemeMode.dark,
-              icon: Icon(Icons.dark_mode_outlined, size: 16),
-              label: Text('Dark'),
+              icon: large
+                  ? null
+                  : const Icon(Icons.dark_mode_outlined, size: 16),
+              label: const FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text('Dark'),
+              ),
             ),
           ],
           selected: {mode},
@@ -1416,41 +1503,161 @@ class _ThemeSection extends ConsumerWidget {
   }
 }
 
-/// Desktop window background material (Mica/Acrylic on Windows 11).
-/// Optional visual skin: Airclone (default brand look) + native-feel OS skins.
-class _SkinSection extends ConsumerWidget {
+/// Which look the app has: the rows of [kLookRows], as on the page with pictures.
+class LayoutSettingsSection extends ConsumerWidget {
+  const LayoutSettingsSection({super.key});
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = AircloneTheme.of(context);
-    final skin = ref.watch(skinProvider);
+    final form = ref.watch(deviceFormProvider);
+    final rows = ref.watch(lookRowsProvider);
+    final statusOn = ref.watch(layoutStatusProvider);
+    final offered = ref.watch(offeredLooksProvider);
+    final now = ref.watch(currentLookProvider);
+    final hasExperimental = rows.any(
+      (row) => statusOn(row.layout, form) == LayoutStatus.experimental,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const _SectionLabel(
-          'Skin',
-          help:
-              'Airclone is the default look; the others approximate each '
-              "OS's native file manager (optional).",
+          'Layout',
+          help: 'How Airclone is arranged, and its colors and shapes.',
         ),
         Align(
           alignment: Alignment.centerLeft,
-          child: DropdownButton<Skin>(
-            value: skin,
-            dropdownColor: c.surfaceRaised,
-            underline: const SizedBox.shrink(),
-            borderRadius: BorderRadius.circular(Radii.md),
-            items: [
-              for (final s in Skin.values)
-                DropdownMenuItem(value: s, child: Text(s.label)),
-            ],
-            onChanged: (v) {
-              if (v != null) ref.read(skinProvider.notifier).set(v);
-            },
+          child: _Named(
+            'Layout',
+            child: DropdownButton<Look>(
+              value: now,
+              // The names are long for a phone: up to two lines there.
+              isExpanded: true,
+              itemHeight: null,
+              dropdownColor: c.surfaceRaised,
+              underline: const SizedBox.shrink(),
+              borderRadius: BorderRadius.circular(Radii.md),
+              items: [
+                for (final row in offered)
+                  DropdownMenuItem(
+                    value: row.look,
+                    child: Text(
+                      statusOn(row.layout, form) == LayoutStatus.experimental
+                          ? '${row.fullName} - experimental'
+                          : row.fullName,
+                    ),
+                  ),
+                // What some people have from before is no row. It stays theirs
+                // until they choose one.
+                if (!offered.any((row) => row.look == now))
+                  DropdownMenuItem(
+                    value: now,
+                    child: Text(lookName(now, rows: rows)),
+                  ),
+              ],
+              onChanged: (look) {
+                if (look != null && look != now) {
+                  ref.read(lookPreviewProvider.notifier).use(look);
+                }
+              },
+            ),
           ),
         ),
+        const _ChooseLookButton(),
+        if (hasExperimental) ...[
+          const SizedBox(height: Space.x2),
+          MergeSemantics(
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Show experimental layouts',
+                        style: TextStyle(color: c.text, fontSize: 13),
+                      ),
+                      Text(
+                        'Layouts that are still being tested on this kind of '
+                        'device. Turning this off goes back to a finished one.',
+                        style: TextStyle(color: c.textFaint, fontSize: 11),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: Space.x2),
+                Switch(
+                  value: ref.watch(showExperimentalLayoutsProvider),
+                  onChanged: ref
+                      .read(showExperimentalLayoutsProvider.notifier)
+                      .set,
+                ),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: Space.x4),
       ],
     );
   }
+}
+
+/// Whether a layout with a row in the title bar leaves that to Windows. Not
+/// there where that is not a choice.
+class TitleBarSettingsRow extends ConsumerWidget {
+  const TitleBarSettingsRow({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final look = layoutSpec(ref.watch(chosenLayoutProvider)).titleBar;
+    if (!ref.watch(titleBarSupportedProvider) || look == null) {
+      return const SizedBox.shrink();
+    }
+    final c = AircloneTheme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Space.x4),
+      child: MergeSemantics(
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Use the Windows title bar',
+                    style: TextStyle(color: c.text, fontSize: 13),
+                  ),
+                  Text(
+                    look.holdsTabs
+                        ? 'The tabs then go below the title bar instead of in it.'
+                        : 'The toolbar then goes below the title bar instead of in it.',
+                    style: TextStyle(color: c.textFaint, fontSize: 11),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: Space.x2),
+            Switch(
+              value: ref.watch(useWindowsTitleBarProvider),
+              onChanged: ref.read(useWindowsTitleBarProvider.notifier).set,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Tells a screen reader what a picker without a label of its own is for.
+class _Named extends StatelessWidget {
+  const _Named(this.name, {required this.child});
+  final String name;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Semantics(label: name, child: child),
+  );
 }
 
 /// Airclone's own zoom (issue #32), on top of the OS's display scale. Desktop
@@ -1544,8 +1751,11 @@ class _BackdropSection extends ConsumerWidget {
             backdrop == WindowBackdrop.acrylic) ...[
           const SizedBox(height: 2),
           Text(
-            'Tip: the effect shows behind the app. Some surfaces stay solid for '
-            'readability.',
+            layoutSpec(ref.watch(chosenLayoutProvider)).isSolid
+                ? 'The ${ref.watch(chosenLayoutProvider).label} layout is '
+                      'solid, so this does not show there yet.'
+                : 'Tip: the effect shows behind the app. Some surfaces stay '
+                      'solid for readability.',
             style: TextStyle(color: c.textFaint, fontSize: 11),
           ),
         ],
@@ -1659,6 +1869,8 @@ class _EngineVersionSectionState extends ConsumerState<_EngineVersionSection> {
   }
 
   Future<void> _update() async {
+    final container = ProviderScope.containerOf(context, listen: false);
+    if (!await confirmEngineRestart(context, container) || !mounted) return;
     setState(() {
       _updating = true;
       _error = null;
@@ -1693,6 +1905,10 @@ class _EngineVersionSectionState extends ConsumerState<_EngineVersionSection> {
         _latest != null &&
         RcloneEngine.compareRcloneVersions(_latest!, running) > 0;
     final busy = _checking || _updating;
+    final runsBeta =
+        running != null && (RcloneVersion.parse(running)?.isBeta ?? false);
+    final choseBeta =
+        ref.watch(betaChoiceProvider).valueOrNull?.version != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1704,12 +1920,22 @@ class _EngineVersionSectionState extends ConsumerState<_EngineVersionSection> {
           children: [
             Icon(Icons.memory_outlined, size: 16, color: c.textMuted),
             const SizedBox(width: Space.x2),
-            Text(
-              running != null ? 'rclone $running' : 'rclone (not running)',
-              style: TextStyle(color: c.textMuted, fontSize: 13),
+            Expanded(
+              child: Text(
+                running != null
+                    ? engineLabel(
+                        running,
+                        built: ref.watch(engineBuiltProvider).valueOrNull,
+                      )
+                    : 'rclone (not running)',
+                style: TextStyle(color: c.textMuted, fontSize: 13),
+              ),
             ),
-            const Spacer(),
-            if (_bundled)
+            const SizedBox(width: Space.x2),
+            // The section below looks for newer ones then.
+            if (choseBeta)
+              const SizedBox.shrink()
+            else if (_bundled)
               Text(
                 'Bundled with the app',
                 style: TextStyle(color: c.textMuted, fontSize: 12),
@@ -1737,6 +1963,14 @@ class _EngineVersionSectionState extends ConsumerState<_EngineVersionSection> {
               ),
           ],
         ),
+        if (runsBeta && !choseBeta) ...[
+          const SizedBox(height: Space.x1),
+          Text(
+            'This is a test version of Airclone, which comes with a beta of '
+            'rclone.',
+            style: TextStyle(color: c.textMuted, fontSize: 12),
+          ),
+        ],
         // Not a block - the engine still runs - but the one feature 1.75.1
         // made safe is off until it is updated, and this is where the user
         // can do that. See RcloneEngine.secureRcloneVersion.
@@ -1781,6 +2015,7 @@ class _EngineVersionSectionState extends ConsumerState<_EngineVersionSection> {
             ],
           ),
         ],
+        if (ref.watch(betaEngineAllowedProvider)) const BetaEngineSection(),
       ],
     );
   }
@@ -2011,44 +2246,50 @@ class _ConcurrencySection extends ConsumerWidget {
     final value = ref.watch(transferConcurrencyProvider);
     // Guard against a persisted value that isn't in the preset list.
     final current = _options.contains(value) ? value : 0;
-    return Row(
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Concurrent transfers',
-                style: TextStyle(
-                  color: c.text,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              Text(
-                'Run a limited number of transfers at once; the rest wait in '
-                'the queue.',
-                style: TextStyle(color: c.textFaint, fontSize: 11),
-              ),
-            ],
+        Text(
+          'Concurrent transfers',
+          style: TextStyle(
+            color: c.text,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
           ),
         ),
-        const SizedBox(width: Space.x3),
-        DropdownButton<int>(
-          value: current,
-          dropdownColor: c.surfaceRaised,
-          underline: const SizedBox.shrink(),
-          borderRadius: BorderRadius.circular(Radii.md),
-          items: [
-            for (final v in _options)
-              DropdownMenuItem(value: v, child: Text(_label(v))),
-          ],
-          onChanged: (v) {
-            if (v != null) {
-              ref.read(transferConcurrencyProvider.notifier).set(v);
-            }
-          },
+        Text(
+          'Run a limited number of transfers at once; the rest wait in '
+          'the queue.',
+          style: TextStyle(color: c.textFaint, fontSize: 11),
         ),
+      ],
+    );
+    final choice = DropdownButton<int>(
+      value: current,
+      dropdownColor: c.surfaceRaised,
+      underline: const SizedBox.shrink(),
+      borderRadius: BorderRadius.circular(Radii.md),
+      items: [
+        for (final v in _options)
+          DropdownMenuItem(value: v, child: Text(_label(v))),
+      ],
+      onChanged: (v) {
+        if (v != null) {
+          ref.read(transferConcurrencyProvider.notifier).set(v);
+        }
+      },
+    );
+    if (hasLargeText(context)) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [words, choice],
+      );
+    }
+    return Row(
+      children: [
+        Expanded(child: words),
+        const SizedBox(width: Space.x3),
+        choice,
       ],
     );
   }
@@ -2461,12 +2702,13 @@ class _DiagnosticsSectionState extends ConsumerState<_DiagnosticsSection> {
     final version = await ref.read(appVersionProvider.future);
     final source = await ref.read(installSourceProvider.future);
     final engine = ref.read(engineControllerProvider);
+    final built = await ref.read(engineBuiltProvider.future);
     return buildDiagnosticsReport(
       describeEnvironment(
         appVersion: version,
         installChannel: source.channel.name,
         buildKind: currentBuildKind(width: size?.width, height: size?.height),
-        engineVersion: engine.version,
+        engineVersion: engineLabelInFull(engine.version, built: built),
         engineMode: ref.read(settingsControllerProvider).engineMode.name,
       ),
       ref.read(diagnosticsProvider),
@@ -2626,9 +2868,8 @@ class _DiagnosticsSectionState extends ConsumerState<_DiagnosticsSection> {
               ),
             ),
             // A maintainer's tool (player format plan, A0.1): what this
-            // build's libmpv can open, for dev/media-support-matrix.md. Behind
-            // Advanced mode so Settings stays readable, and absent on the web
-            // build, where the browser is the decoder and there is no libmpv.
+            // build's libmpv can open, for dev/media-support-matrix.md. Not in
+            // the simple mode, and absent on the web build, where the browser is the decoder and there is no libmpv.
             if (ref.watch(advancedModeProvider) && !HostPlatform.isWeb)
               OutlinedButton.icon(
                 onPressed: () => showMediaCapabilitiesDialog(context),
@@ -2722,26 +2963,18 @@ class _UpdatesSectionState extends ConsumerState<_UpdatesSection> {
 
   @override
   Widget build(BuildContext context) {
-    final c = AircloneTheme.of(context);
     final version = ref.watch(appVersionProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const _SectionLabel('Updates'),
-        Row(
-          children: [
-            Icon(Icons.info_outline, size: 16, color: c.textMuted),
-            const SizedBox(width: Space.x2),
-            Text(
-              'Airclone ${version.valueOrNull ?? '…'}',
-              style: TextStyle(color: c.textMuted, fontSize: 13),
-            ),
-            const Spacer(),
-            TextButton(
-              onPressed: () => setState(() => _checking = true),
-              child: const Text('Check for updates'),
-            ),
-          ],
+        _LineAndButton(
+          icon: Icons.info_outline,
+          line: 'Airclone ${version.valueOrNull ?? '…'}',
+          button: TextButton(
+            onPressed: () => setState(() => _checking = true),
+            child: const Text('Check for updates'),
+          ),
         ),
         if (_checking) ...[const SizedBox(height: Space.x2), _UpdateResult()],
       ],
@@ -2984,7 +3217,7 @@ class _InstallUpdateButton extends ConsumerWidget {
 /// Settings → Mounts in a Flatpak: why the group has no controls.
 ///
 /// Deliberately the same message as the toolbar's dialog, reached from the one
-/// place a user looks without needing Advanced mode to find the button first.
+/// place a user looks without finding the button first.
 class _FlatpakMountNotice extends StatelessWidget {
   const _FlatpakMountNotice();
 
@@ -3018,6 +3251,41 @@ class _FlatpakMountNotice extends StatelessWidget {
 
 /// iOS: keep the screen on while a transfer runs (#52). iOS suspends an app
 /// shortly after the phone locks, so without this a long sync stops there.
+class _OpenTransfersRow extends ConsumerWidget {
+  const _OpenTransfersRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = AircloneTheme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Space.x3),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Open the list when a transfer starts',
+                  style: TextStyle(color: c.text, fontSize: 13),
+                ),
+                Text(
+                  'When this is off, the Transfers button shows how far it is.',
+                  style: TextStyle(color: c.textFaint, fontSize: 11),
+                ),
+              ],
+            ),
+          ),
+          Switch(
+            value: ref.watch(openTransfersProvider),
+            onChanged: ref.read(openTransfersProvider.notifier).set,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _IosKeepScreenOnRow extends ConsumerWidget {
   const _IosKeepScreenOnRow();
 

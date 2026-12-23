@@ -33,8 +33,10 @@ class Job {
     this.rcParams,
     this.transferring = const [],
     this.work = 0,
+    this.settles = false,
     this.attempts = 1,
     this.previousError,
+    this.inBackground = false,
   });
 
   /// Local, app-assigned id (stable for the life of the job).
@@ -50,24 +52,27 @@ class Job {
 
   final JobStatus status;
 
-  /// Bytes transferred so far.
+  /// Bytes transferred so far; for a [JobType.delete], how many items are done.
   final int bytes;
 
-  /// Total bytes expected; `0` until known.
+  /// Total bytes expected; `0` until known. Items for a [JobType.delete].
   final int total;
 
   /// Current speed in bytes per second.
   final double speedBps;
 
-  /// Error text for a [JobStatus.failed] job, if any.
+  /// Error text for a [JobStatus.failed] job, if any: what the engine said, and
+  /// after a [note] what that means for the files.
   final String? error;
+  static const note = '\n\n';
 
   /// rclone async job id (from the `{jobid}` response). Null until assigned.
   final int? jobid;
 
-  /// The resolved RC method + params this job dispatched, retained so the job
-  /// can be replayed. Null until dispatch (or for jobs that failed before it),
-  /// which also means the job isn't retryable.
+  /// The RC method + params of this job, retained so the job can be replayed;
+  /// without them it isn't retryable. A waiting transfer has them already, for
+  /// where it is going to write. Until its source has been looked at, the method
+  /// is the one for folders.
   final String? rcMethod;
   final Map<String, dynamic>? rcParams;
 
@@ -84,6 +89,11 @@ class Job {
   /// is still working.
   final int work;
 
+  /// Whether there is something left to do or to check when the engine is done
+  /// with this attempt. The job then ends some time after the engine's, and may
+  /// end otherwise.
+  final bool settles;
+
   /// How many times this row has been dispatched. `1` for a first run; a Retry
   /// re-runs the SAME row (it does not add a new one) and bumps this, so a
   /// transfer that failed and then worked reads "Done (retried)" instead of
@@ -93,6 +103,10 @@ class Job {
   /// The error of the attempt before this one, kept after a retry so the row
   /// can still say why the earlier run failed. Null on a first run.
   final String? previousError;
+
+  /// Whether the app started it by itself, such as a scheduled task. What the
+  /// user starts shows the list of transfers.
+  final bool inBackground;
 
   /// Whether this row has been retried at least once.
   bool get wasRetried => attempts > 1;
@@ -156,6 +170,7 @@ class Job {
     Map<String, dynamic>? rcParams,
     List<TransferItem>? transferring,
     int? work,
+    bool? settles,
     int? attempts,
     String? previousError,
   }) => Job(
@@ -173,8 +188,10 @@ class Job {
     rcParams: rcParams ?? this.rcParams,
     transferring: transferring ?? this.transferring,
     work: work ?? this.work,
+    settles: settles ?? this.settles,
     attempts: attempts ?? this.attempts,
     previousError: previousError ?? this.previousError,
+    inBackground: inBackground,
   );
 
   /// This job reset for another attempt: queued, progress and error cleared,

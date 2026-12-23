@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/stats_controller.dart';
 import 'jobs_panel.dart';
+import 'layout_kit/text_size.dart';
+import 'layout_kit/transfers_open.dart';
 import 'recent_activity_panel.dart';
 import 'stats_panel.dart';
 import 'theme/tokens.dart';
@@ -15,12 +17,16 @@ class JobsDock extends ConsumerStatefulWidget {
     super.key,
     required this.atMaxHeight,
     required this.onToggleHeight,
+    this.onClose,
   });
 
   /// Whether the dock is already as tall as the shell allows — the chevron
   /// flips to "put it back" rather than offering a no-op.
   final bool atMaxHeight;
   final VoidCallback onToggleHeight;
+
+  /// Null shows no close button.
+  final VoidCallback? onClose;
 
   @override
   ConsumerState<JobsDock> createState() => _JobsDockState();
@@ -32,47 +38,85 @@ class _JobsDockState extends ConsumerState<JobsDock> {
   @override
   Widget build(BuildContext context) {
     final c = AircloneTheme.of(context);
-    return Column(
-      children: [
-        SizedBox(
-          height: 30,
-          child: Row(
-            children: [
-              _tabButton(c, 0, 'Transfers'),
-              _tabButton(c, 1, 'Recent activity'),
-              const Spacer(),
-              // Sized explicitly: the tab strip is 30px tall and an IconButton's
-              // default 48px minimum would be squeezed by the parent rather than
-              // fitting it.
-              IconButton(
-                onPressed: widget.onToggleHeight,
-                icon: Icon(
-                  widget.atMaxHeight
-                      ? Icons.keyboard_double_arrow_down
-                      : Icons.keyboard_double_arrow_up,
-                  size: 16,
+    return LayoutBuilder(
+      builder: (context, box) => Column(
+        children: [
+          SizedBox(
+            height: 30,
+            child: Row(
+              children: [
+                // With little room the switch is in Settings only.
+                if (box.maxWidth < 560 * textScaleOf(context))
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Flexible(child: _tabButton(c, 0, 'Transfers')),
+                        Flexible(child: _tabButton(c, 1, 'Recent activity')),
+                      ],
+                    ),
+                  )
+                else ...[
+                  _tabButton(c, 0, 'Transfers'),
+                  _tabButton(c, 1, 'Recent activity'),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: SizedBox(
+                        width: 240 * textScaleOf(context),
+                        child: KitOpenTransfersSwitch(
+                          style: TextStyle(fontSize: 12, color: c.textMuted),
+                          accent: c.primary,
+                          height: 26,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+                // Sized explicitly: the tab strip is 30px tall and an IconButton's
+                // default 48px minimum would be squeezed by the parent rather than
+                // fitting it.
+                IconButton(
+                  onPressed: widget.onToggleHeight,
+                  icon: Icon(
+                    widget.atMaxHeight
+                        ? Icons.keyboard_double_arrow_down
+                        : Icons.keyboard_double_arrow_up,
+                    size: 16,
+                  ),
+                  color: c.textMuted,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 30,
+                    height: 26,
+                  ),
+                  tooltip: widget.atMaxHeight
+                      ? 'Shrink the transfers dock'
+                      : 'Expand the transfers dock',
                 ),
-                color: c.textMuted,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints.tightFor(
-                  width: 30,
-                  height: 26,
-                ),
-                tooltip: widget.atMaxHeight
-                    ? 'Shrink the transfers dock'
-                    : 'Expand the transfers dock',
-              ),
-              const SizedBox(width: Space.x1),
-            ],
+                if (widget.onClose case final close?)
+                  IconButton(
+                    onPressed: close,
+                    icon: const Icon(Icons.close, size: 16),
+                    color: c.textMuted,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(
+                      width: 30,
+                      height: 26,
+                    ),
+                    tooltip: 'Hide transfers',
+                  ),
+                const SizedBox(width: Space.x1),
+              ],
+            ),
           ),
-        ),
-        Divider(height: 1, color: c.border),
-        Expanded(
-          child: _tab == 0
-              ? const TransfersTabBody()
-              : const RecentActivityPanel(),
-        ),
-      ],
+          Divider(height: 1, color: c.border),
+          Expanded(
+            child: _tab == 0
+                ? const TransfersTabBody()
+                : const RecentActivityPanel(),
+          ),
+        ],
+      ),
     );
   }
 
@@ -93,6 +137,8 @@ class _JobsDockState extends ConsumerState<JobsDock> {
         ),
         child: Text(
           label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
             color: on ? c.primary : c.textMuted,
             fontSize: 12,

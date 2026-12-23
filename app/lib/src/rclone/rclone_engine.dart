@@ -12,11 +12,19 @@ import 'package:path_provider/path_provider.dart';
 import '../native/native_probes.dart';
 import '../state/build_flavor.dart';
 import '../state/host_platform.dart';
+import 'beta_engine.dart';
+import 'rclone_version.dart';
 
 /// Locates — and, on first run, downloads + verifies — the `rclone` binary used by
 /// the desktop [HttpRcloneClient]. Mirrors the provisioning design in
 /// `wiki/core/08-core-architecture.md` (download → SHA256-verify → extract).
 class RcloneEngine {
+  /// The engine to run: the beta that was chosen in Settings, or [findStable].
+  /// The beta comes before [overridePath], because it is the later choice.
+  static Future<String?> findExisting({String? overridePath}) async =>
+      await (await BetaEngines.here())?.chosenProgram() ??
+      await findStable(overridePath: overridePath);
+
   /// Resolution order for an existing binary:
   ///   1. explicit override (settings) — passed in by the caller,
   ///   2. Android: the engine bundled in the APK (nothing else can exist),
@@ -35,7 +43,7 @@ class RcloneEngine {
   /// exist; a tie, or a bundled engine that cannot say, keeps the managed one,
   /// which is the old behaviour. See [pickNewerEngine]. Whether an update is
   /// even *offered* is a separate question — see [isStoreManaged].
-  static Future<String?> findExisting({String? overridePath}) async {
+  static Future<String?> findStable({String? overridePath}) async {
     if (overridePath != null && overridePath.isNotEmpty) {
       if (await File(overridePath).exists()) return overridePath;
     }
@@ -224,7 +232,7 @@ class RcloneEngine {
         'updates when the app itself updates.',
       );
     }
-    final triple = _targetTriple();
+    final triple = targetTriple();
     onStatus?.call('Resolving latest rclone version…');
     final version = await _latestVersion();
 
@@ -418,7 +426,7 @@ class RcloneEngine {
   }
 
   /// rclone's release triple, e.g. `windows-amd64`, `osx-arm64`, `linux-amd64`.
-  static String _targetTriple() {
+  static String targetTriple() {
     final os = HostPlatform.isWindows
         ? 'windows'
         : HostPlatform.isMacOS
@@ -465,7 +473,7 @@ class RcloneEngine {
     return null;
   }
 
-  /// Which of two present engines [findExisting] should run.
+  /// Which of two present engines [findStable] should run.
   ///
   /// The bundled one only when it is STRICTLY newer. A managed engine that
   /// cannot report a version (a broken download) loses to a bundled one that
@@ -478,10 +486,10 @@ class RcloneEngine {
   }) {
     final m = managedVersion == null
         ? null
-        : _parseVersionTriple(managedVersion);
+        : RcloneVersion.parse(managedVersion);
     final b = bundledVersion == null
         ? null
-        : _parseVersionTriple(bundledVersion);
+        : RcloneVersion.parse(bundledVersion);
     if (b == null) return EngineSource.managed;
     if (m == null) return EngineSource.bundled;
     return compareRcloneVersions(bundledVersion!, managedVersion!) > 0
@@ -517,7 +525,7 @@ class RcloneEngine {
       }
       await proc.exitCode.timeout(timeout, onTimeout: () => -1);
       final line = text.split('\n').first.trim();
-      return _parseVersionTriple(line) == null ? null : line;
+      return RcloneVersion.parse(line) == null ? null : line;
     } catch (_) {
       return null;
     }
@@ -539,7 +547,7 @@ class RcloneEngine {
   /// unknown counts as NOT secure, the same fail-closed stance as
   /// [meetsMinRclone].
   static bool meetsSecureRclone(String? reported) {
-    if (reported == null || _parseVersionTriple(reported) == null) return false;
+    if (reported == null || RcloneVersion.parse(reported) == null) return false;
     return compareRcloneVersions(reported, secureRcloneVersion) >= 0;
   }
 
@@ -549,38 +557,22 @@ class RcloneEngine {
   /// this; keep it in sync with `.github/workflows/release.yml`'s RCLONE_VERSION.
   static const minRcloneVersion = '1.73.5';
 
-  /// Parses a MAJOR.MINOR.PATCH triple out of a reported rclone version string,
-  /// tolerating the shapes rclone emits: `v1.74.4`, `rclone v1.74.4`,
-  /// `1.74.4-beta.1234.abcdef`. Returns null when no triple can be found.
-  static (int, int, int)? _parseVersionTriple(String v) {
-    final m = RegExp(r'(\d+)\.(\d+)\.(\d+)').firstMatch(v);
-    if (m == null) return null;
-    return (
-      int.parse(m.group(1)!),
-      int.parse(m.group(2)!),
-      int.parse(m.group(3)!),
-    );
-  }
-
-  /// Compares two rclone version strings by MAJOR.MINOR.PATCH, tolerant of the
-  /// `v`/`rclone ` prefixes and `-beta`/`-DEV` suffixes rclone attaches. Returns
-  /// `<0` if `a < b`, `0` if equal, `>0` if `a > b`. Unparseable input on either
-  /// side yields 0 (callers that must not proceed on garbage should check
-  /// parseability first, e.g. via [meetsMinRclone]).
+  /// Compares two rclone versions, tolerant of the `v`/`rclone ` prefixes. A
+  /// beta is older than the release it leads to, and betas of one release go by
+  /// their number. Returns `<0` if `a < b`, `0` if equal, `>0` if `a > b`.
+  /// Unparseable input on either side yields 0 (callers that must not proceed
+  /// on garbage should check parseability first, e.g. via [meetsMinRclone]).
   static int compareRcloneVersions(String a, String b) {
-    final pa = _parseVersionTriple(a);
-    final pb = _parseVersionTriple(b);
-    if (pa == null || pb == null) return 0;
-    if (pa.$1 != pb.$1) return pa.$1.compareTo(pb.$1);
-    if (pa.$2 != pb.$2) return pa.$2.compareTo(pb.$2);
-    return pa.$3.compareTo(pb.$3);
+    final pa = RcloneVersion.parse(a);
+    final pb = RcloneVersion.parse(b);
+    return pa == null || pb == null ? 0 : pa.compareTo(pb);
   }
 
   /// True when [reported] is at least [minRcloneVersion]. An unparseable version
   /// is treated as NOT meeting the minimum (fail-closed — we would rather prompt
   /// an engine update than run a build we cannot vet).
   static bool meetsMinRclone(String reported) {
-    if (_parseVersionTriple(reported) == null) return false;
+    if (RcloneVersion.parse(reported) == null) return false;
     return compareRcloneVersions(reported, minRcloneVersion) >= 0;
   }
 
@@ -618,5 +610,5 @@ class RcloneEngine {
       path.replaceAll('\\', '/').split('/').last;
 }
 
-/// Where [RcloneEngine.findExisting] found the engine, when it had a choice.
+/// Where [RcloneEngine.findStable] found the engine, when it had a choice.
 enum EngineSource { managed, bundled }

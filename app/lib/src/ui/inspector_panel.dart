@@ -12,14 +12,17 @@ import '../state/os_integration.dart';
 import '../state/remote_features.dart';
 import '../state/thumbnail_prefs.dart';
 import '../state/thumbnail_service.dart';
+import 'browser_pane.dart' show buildThumbRequest;
 import 'file_icon.dart';
 import 'format.dart';
 import 'pane_drag.dart';
 import 'preview_dialog.dart';
 import 'public_link_dialog.dart';
+import 'size_total.dart';
 import 'theme/tokens.dart';
 import 'thumbnail_image.dart';
 import 'paste_action.dart';
+import 'overflow_name.dart';
 
 /// Whether the right-rail inspector is shown (off by default).
 final inspectorVisibleProvider = StateProvider<bool>((ref) => false);
@@ -27,7 +30,10 @@ final inspectorVisibleProvider = StateProvider<bool>((ref) => false);
 /// Right-rail details panel reflecting the ACTIVE pane's current selection:
 /// a single-file detail card, a multi-select summary, or an empty/folder state.
 class InspectorPanel extends ConsumerStatefulWidget {
-  const InspectorPanel({super.key});
+  const InspectorPanel({super.key, this.background});
+
+  /// Null is the color of a raised surface.
+  final Color? background;
 
   @override
   ConsumerState<InspectorPanel> createState() => _InspectorPanelState();
@@ -45,7 +51,7 @@ class _InspectorPanelState extends ConsumerState<InspectorPanel> {
 
     return Container(
       decoration: BoxDecoration(
-        color: c.surfaceRaised,
+        color: widget.background ?? c.surfaceRaised,
         border: Border(left: BorderSide(color: c.border)),
       ),
       child: Column(
@@ -168,10 +174,8 @@ class _InspectorPanelState extends ConsumerState<InspectorPanel> {
               Icon(Icons.folder_rounded, size: 20, color: c.primary),
               const SizedBox(width: Space.x2),
               Expanded(
-                child: Text(
+                child: OverflowName(
                   remote.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: c.text,
                     fontSize: 13,
@@ -247,34 +251,23 @@ class _InspectorPanelState extends ConsumerState<InspectorPanel> {
   Widget _preview(AircloneColors c, BrowserState state, RcloneFile f) {
     final remote = state.remote!;
     final client = ref.read(engineControllerProvider).client;
-    final thumbsOn =
-        thumbnailsOn(remote, ref.watch(thumbnailsDisabledProvider)) &&
-        isThumbnailable(f) &&
-        client != null &&
-        // Don't hydrate an online-only cloud placeholder just to preview it.
-        !wouldHydrateOnRead(remote, joinPath(state.path, f.name), entry: f);
+    final request = thumbnailsOn(remote, ref.watch(thumbnailPrefsProvider))
+        ? buildThumbRequest(
+            state,
+            client,
+            f,
+            size: kLargeThumbPx,
+            hydrationAllowed: ref.watch(thumbnailOptInProvider),
+          )
+        : null;
 
     final placeholder = Center(
       child: Icon(iconFor(f), color: iconColorFor(f, c), size: 56),
     );
 
     Widget inner = placeholder;
-    if (thumbsOn) {
-      final ObjectRef oref = client.objectRef(
-        remote.fs,
-        joinPath(state.path, f.name),
-      );
-      inner = ThumbnailImage(
-        request: ThumbRequest(
-          url: oref.url,
-          headers: oref.headers,
-          cacheKey: thumbCacheKey(remote.fs, f.path, f.modTime, f.size, 512),
-          cacheSecret: remote.name,
-          size: 512,
-          isVideo: isVideoThumbnailable(f),
-        ),
-        placeholder: placeholder,
-      );
+    if (request != null) {
+      inner = ThumbnailImage(request: request, placeholder: placeholder);
     }
 
     return AspectRatio(
@@ -302,7 +295,19 @@ class _InspectorPanelState extends ConsumerState<InspectorPanel> {
       alignment: WrapAlignment.center,
       children: [
         _pill(c, Icons.visibility, 'Preview', () {
-          showPreviewDialog(context, ref, remote, state.path, f);
+          final ctrl = ref.read(
+            paneProvider(ref.read(activePaneProvider)).notifier,
+          );
+          final tab = ctrl.currentTab;
+          showPreviewDialog(
+            context,
+            ref,
+            remote,
+            state.path,
+            f,
+            siblings: state.entries,
+            onChanged: () => ctrl.refresh(tab: tab),
+          );
         }),
         // Local files: open in the default app + reveal in the OS file manager.
         if (localPath != null) ...[
@@ -428,10 +433,9 @@ class _InspectorPanelState extends ConsumerState<InspectorPanel> {
   // ── Multi-select ──────────────────────────────────────────────────────────
 
   Widget _multi(AircloneColors c, BrowserState state, List<RcloneFile> sel) {
-    var total = 0;
-    for (final f in sel) {
-      if (f.size >= 0) total += f.size;
-    }
+    final total = SizeTotal.ofFiles(sel);
+    final size = total.label;
+    final missing = size == null ? null : total.missing;
 
     if (_tab == 1) {
       return ListView(
@@ -439,7 +443,8 @@ class _InspectorPanelState extends ConsumerState<InspectorPanel> {
         children: [
           _card(c, [
             _row(c, 'Selected', '${sel.length} items'),
-            _row(c, 'Total', humanSize(total)),
+            _row(c, 'Total', size ?? 'Size unknown'),
+            if (missing != null) _row(c, 'Left out', missing),
           ]),
         ],
       );
@@ -459,9 +464,11 @@ class _InspectorPanelState extends ConsumerState<InspectorPanel> {
           ),
           const SizedBox(height: Space.x1),
           Text(
-            'Total ${humanSize(total)}',
+            size == null ? 'Total size unknown' : 'Total $size',
             style: TextStyle(color: c.textMuted, fontSize: 12),
           ),
+          if (missing != null)
+            Text(missing, style: TextStyle(color: c.textFaint, fontSize: 11)),
           const SizedBox(height: Space.x3),
           Align(
             alignment: Alignment.centerLeft,

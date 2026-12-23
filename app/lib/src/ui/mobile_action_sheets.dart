@@ -6,7 +6,6 @@ import '../rclone/models/remote.dart';
 import '../state/browser_controller.dart';
 import '../state/clipboard_controller.dart';
 import '../state/engine_controller.dart';
-import '../state/file_ops.dart';
 import '../state/pane_layout.dart';
 import '../state/reconnect.dart';
 import '../state/remotes_provider.dart';
@@ -15,14 +14,16 @@ import '../state/thumbnail_reload.dart';
 import 'add_remote_dialog.dart';
 import 'browser_pane.dart';
 import 'column_header.dart';
+import 'commands/thumbnail_commands.dart' show loadAllThumbnails, refreshPane;
 import 'connection_test_dialog.dart';
 import 'encrypt_remote_dialog.dart';
-import 'file_op_dialogs.dart';
 import 'folder_tools.dart';
+import 'new_folder_action.dart';
 import 'paste_action.dart';
 import 'scan_from_desktop_sheet.dart';
 import 'storage_breakdown.dart';
 import 'theme/tokens.dart';
+import 'overflow_name.dart';
 
 /// Phone action surfaces, all as modal BOTTOM SHEETS (big touch targets, a drag
 /// handle, one tap to reach) rather than the desktop's small anchored dropdowns:
@@ -123,17 +124,9 @@ Future<void> showMobileCreateSheet(
         'New folder',
         remote == null
             ? null
-            : () async {
+            : () {
                 close();
-                final name = await showNewFolderDialog(
-                  context,
-                  taken: state.entries.map((e) => e.name).toSet(),
-                );
-                if (name == null) return;
-                await ref
-                    .read(fileOpsProvider)
-                    .newFolder(remote, state.path, name);
-                await ref.read(paneProvider(index).notifier).refresh();
+                createFolderIn(context, ref, index);
               },
       ),
       _tile(
@@ -191,9 +184,9 @@ Future<void> showMobileActionsSheet(
       final hasRemote = remote != null;
       final split = wref.watch(mobileSplitProvider);
       final orientation = wref.watch(paneSplitOrientationProvider);
-      final disabled = wref.watch(thumbnailsDisabledProvider);
-      final thumbsToggleable = hasRemote && !remote.isLocal;
-      final thumbsOn = hasRemote && thumbnailsOn(remote, disabled);
+      final prefs = wref.watch(thumbnailPrefsProvider);
+      final thumbsToggleable = hasRemote && !prefs.never;
+      final thumbsOn = hasRemote && thumbnailsOn(remote, prefs);
       void close() => Navigator.pop(sheetCtx);
 
       Widget viewItem(String name, IconData icon, ViewMode mode) => _tile(
@@ -235,7 +228,7 @@ Future<void> showMobileActionsSheet(
               if (hasRemote) ...[
                 _tile(c, Icons.refresh, 'Refresh', () {
                   close();
-                  ctrl.refresh();
+                  refreshPane(ref, index);
                 }),
                 if (compact)
                   _tile(c, Icons.search, 'Search', () {
@@ -260,15 +253,15 @@ Future<void> showMobileActionsSheet(
                   'Thumbnails',
                   thumbsToggleable
                       ? () => wref
-                            .read(thumbnailsDisabledProvider.notifier)
-                            .toggle(remote.fs)
+                            .read(thumbnailPrefsProvider.notifier)
+                            .toggle(thumbPlaceOf(remote))
                       : null,
                   trailing: Switch(
                     value: thumbsOn,
                     onChanged: thumbsToggleable
                         ? (_) => wref
-                              .read(thumbnailsDisabledProvider.notifier)
-                              .toggle(remote.fs)
+                              .read(thumbnailPrefsProvider.notifier)
+                              .toggle(thumbPlaceOf(remote))
                         : null,
                   ),
                 ),
@@ -424,7 +417,7 @@ class _AdvancedSectionState extends State<_AdvancedSection> {
               Icons.download_for_offline_outlined,
               'Load all in this folder',
               () => _run(
-                () => prewarmFolderThumbnails(
+                () => loadAllThumbnails(
                   widget.callerContext,
                   widget.callerRef,
                   widget.index,
@@ -519,10 +512,8 @@ Future<void> showMobileRemoteSheet(
     children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(Space.x4, 0, Space.x4, Space.x2),
-        child: Text(
+        child: OverflowName(
           remote.name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
           style: TextStyle(
             color: c.text,
             fontSize: 16,

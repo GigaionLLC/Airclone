@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../state/android_native.dart';
 import '../state/host_platform.dart';
 import '../state/open_external.dart';
+import 'theme/motion.dart';
 import 'theme/tokens.dart';
 import '../state/build_flavor.dart';
 
@@ -89,7 +90,7 @@ Future<FileMenuAction?> showFileContextMenu(
   bool canPublicLink = false,
   bool isLocal = false,
   bool isArchive = false,
-  bool onlineOnly = false,
+  String? showThumbnailLabel,
   bool canSelect = false,
   bool showInFolder = false,
   bool advanced = false,
@@ -160,14 +161,14 @@ Future<FileMenuAction?> showFileContextMenu(
     _item(FileMenuAction.copyPath, Icons.content_copy_outlined, 'Copy path'),
     if (!isDir)
       _item(FileMenuAction.checksums, Icons.tag_outlined, 'Checksums…'),
-    // Only for a file whose contents are not on this device. The default is to
-    // draw no thumbnail rather than download one silently; this is how a user
-    // asks for that one file anyway.
-    if (onlineOnly)
+    // Only for a file whose thumbnail is not made unasked: it is not on this
+    // device, or large. The default is to draw none rather than download it
+    // silently; this is how a user asks for that one file anyway.
+    if (showThumbnailLabel != null)
       _item(
         FileMenuAction.showThumbnail,
         Icons.cloud_download_outlined,
-        'Show thumbnail (downloads it)',
+        showThumbnailLabel,
       ),
     const _Entry.divider(),
     _item(FileMenuAction.copy, Icons.copy_outlined, 'Copy'),
@@ -297,6 +298,10 @@ Future<T?> _show<T>(
       position: globalPosition,
       colors: AircloneTheme.of(context),
       entries: entries,
+      transitionDuration: motionDuration(
+        context,
+        const Duration(milliseconds: 60),
+      ),
     ),
   );
 }
@@ -309,6 +314,7 @@ class _ContextMenuRoute<T> extends PopupRoute<T> {
     required this.position,
     required this.colors,
     required this.entries,
+    required this.transitionDuration,
   });
 
   final Offset position;
@@ -325,7 +331,7 @@ class _ContextMenuRoute<T> extends PopupRoute<T> {
   String get barrierLabel => 'Dismiss menu';
 
   @override
-  Duration get transitionDuration => const Duration(milliseconds: 60);
+  final Duration transitionDuration;
 
   @override
   Duration get reverseTransitionDuration => Duration.zero;
@@ -365,7 +371,9 @@ class _MenuLayout extends SingleChildLayoutDelegate {
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
-      BoxConstraints.loose(constraints.biggest);
+      BoxConstraints.loose(
+        constraints.biggest,
+      ).deflate(const EdgeInsets.all(4));
 
   @override
   Offset getPositionForChild(Size size, Size childSize) {
@@ -414,27 +422,30 @@ class _MenuPanel<T> extends StatelessWidget {
           ],
         ),
         padding: const EdgeInsets.symmetric(vertical: Space.x1),
-        child: IntrinsicWidth(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final e in entries)
-                if (e.isDivider)
-                  Divider(
-                    height: 9,
-                    thickness: 1,
-                    color: colors.border,
-                    indent: Space.x2,
-                    endIndent: Space.x2,
-                  )
-                else
-                  _MenuRow<T>(
-                    colors: colors,
-                    entry: e,
-                    onTap: () => onSelected(e.value as T),
-                  ),
-            ],
+        // In a low window, or with large text, its end would be out of reach.
+        child: SingleChildScrollView(
+          child: IntrinsicWidth(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final e in entries)
+                  if (e.isDivider)
+                    Divider(
+                      height: 9,
+                      thickness: 1,
+                      color: colors.border,
+                      indent: Space.x2,
+                      endIndent: Space.x2,
+                    )
+                  else
+                    _MenuRow<T>(
+                      colors: colors,
+                      entry: e,
+                      onTap: () => onSelected(e.value as T),
+                    ),
+              ],
+            ),
           ),
         ),
       ),

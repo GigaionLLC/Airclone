@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart' show Tracks;
 
 import '../state/media_tracks.dart';
+import 'theme/motion.dart';
 import 'theme/tokens.dart';
 import 'track_picker.dart';
 import 'tv.dart' show tvOverscan;
@@ -184,7 +185,7 @@ class _TvVideoControlsState extends State<TvVideoControls> {
         // Text subtitles, drawn here rather than by media_kit so the line can
         // clear the transport row while it is up (see TvSubtitleLine).
         AnimatedPositioned(
-          duration: const Duration(milliseconds: 160),
+          duration: motionDuration(context, const Duration(milliseconds: 160)),
           left: tvOverscan.left,
           right: tvOverscan.right,
           bottom:
@@ -202,7 +203,10 @@ class _TvVideoControlsState extends State<TvVideoControls> {
             ignoring: !controller.controlsVisible,
             child: AnimatedOpacity(
               opacity: controller.controlsVisible ? 1 : 0,
-              duration: const Duration(milliseconds: 160),
+              duration: motionDuration(
+                context,
+                const Duration(milliseconds: 160),
+              ),
               child: _Scrim(
                 child: Padding(
                   // Overscan: a television crops the edge of the picture by an

@@ -27,6 +27,9 @@ yourself.
 
 One purchase on the Apple App Store covers iPhone, iPad and Mac.
 
+Not sure which file to take, or whether your Linux system is supported? See
+[Which download to pick](installing.md).
+
 ## First launch: the engine
 
 Airclone needs the rclone engine before it can do anything. What you see on first launch depends on
@@ -40,8 +43,9 @@ your platform.
 | macOS (direct download) | Airclone looks for an rclone on your machine. If it does not find one, it shows a card headed **Set up the rclone engine** with a **Download rclone engine** button. Press it once; there is nothing else to install. |
 | iPhone, iPad, Mac App Store | The engine runs inside the app itself. Nothing to download. |
 
-If the engine fails to start, the card is headed **Engine error** and offers **Retry download** and
-**Re-check for a local rclone**. See [troubleshooting](troubleshooting.md).
+If the engine stops by itself while you work, Airclone starts it again. If it cannot be started, the
+card is headed **Engine error** and offers **Start again**, and where Airclone can download the
+engine, **Download a new rclone engine**. See [troubleshooting](troubleshooting.md).
 
 If you already have an rclone config that is password-protected, you get a card headed **Unlock your
 config** with a **Config password** field. Type the password and press **Unlock**. The password is
@@ -55,10 +59,57 @@ without it; only local browsing needs it.
 
 Once the engine is up, the desktop status bar along the bottom reads `engine ok · rclone <version>`.
 
-## Which layout you get
+## Choosing how Airclone looks
 
-Airclone has two shells, and which one you see depends on **window width**, not on the operating
-system:
+The first time you open Airclone it asks how it should look and work. If you already had Airclone, it asks
+once after the update. There is one choice to make, with a picture of each, and the window behind the page
+changes as you try them:
+
+| Style | What it is like |
+|---|---|
+| **Windows Style** (like Windows Explorer) | Tabs at the top, a row of buttons below them, and your folders and clouds on the left |
+| **macOS Style** (like Finder) | A side bar, round buttons, and folders side by side in columns. `Enter` renames, as in Finder |
+| **Linux Style** (like Nautilus, the Files app of GNOME) | One slim bar with the path in the middle, and large icons |
+
+Every style works on every system: on a computer, in the browser, on phones and tablets, and on a television
+with its remote control. Only the versions from Apple's stores, and the `.ipa` for iPhone and iPad, are without
+macOS Style, because Apple does not accept apps that look like its own.
+
+**Windows Style** is already selected. Pick another one if you like it better, and press **Use this look**.
+On a new installation, closing the page without choosing gives you Windows Style.
+
+### If you had Airclone before
+
+Nothing changes until you press **Use this look**. **Keep what I have now** leaves everything as it is, and so
+does closing the page with **✕**, `Esc` or Back, including your tabs.
+
+- If you had chosen the Windows, macOS or Linux colors in an older version, that style is the one selected.
+- The **Airclone** design from before is no longer offered. If you chose it, it is still in your list, and you keep it
+  until you choose another. After that it is gone from the list.
+- The old arrangement in the colors of a system is not in the list either. If you keep it, Settings shows it under a name
+  such as `Airclone with Windows colors`.
+
+### Changing it later
+
+Choose again at any time under **Settings → Appearance → Layout**, or with pictures through
+**Choose with pictures…** below it. Your tabs, folders and selections stay open. Light, dark or the same as your
+system is a separate setting, **Theme**, and works with every style.
+
+Airclone remembers one choice for each kind of device. On a foldable phone, what you choose folded also holds when it
+is open, until you choose something else there.
+
+Airclone only asks by itself again when there is a new style for your device. If you start Airclone in the tray,
+it waits until you open the window. In the Web UI, each browser is asked once.
+
+## Large and small windows
+
+**The three styles** arrange themselves for the size of the window. In a small one, and on a phone, the list of
+places on the left becomes a page or a drawer, and the main buttons move to the bottom. On a tablet everything you
+press is larger, and on a television there is a list on the left for the remote control.
+[Browsing your files](browsing.md#windows-style) describes what is special in each style.
+
+**The Airclone design** from before has two arrangements, and which one you see depends on **window width**, not on
+the operating system:
 
 - **Below 700 logical pixels wide** — the phone shell: three tabs along the bottom, `Files`,
   `Transfers` and `Settings`.
@@ -69,7 +120,8 @@ So an Android tablet and an iPad get the desktop layout, and a desktop window yo
 switches to the phone layout while it stays narrow. An Android TV always uses the phone shell, with
 the three tabs shown as a side rail on the left instead of along the bottom.
 
-This guide says "on the desktop" to mean the wide layout and "on the phone" to mean the narrow one.
+This guide says "on the desktop" to mean a wide window and "on the phone" to mean a narrow one. Where it names
+a button of only one design, it is the Airclone design unless a style is named.
 
 ### Making everything bigger or smaller
 
@@ -142,7 +194,7 @@ Picking a type takes you to a form headed **Set up &lt;type&gt;**. It asks for:
   default as grey placeholder text.
 - **Advanced** — a collapsed section at the foot of the form holding the type's rarely-needed
   options. It is closed by default; open it only if you know you need something in it. This is a
-  per-type disclosure and is unrelated to Airclone's own Advanced mode, further down this page.
+  disclosure of the remote type, for settings most people leave as they are.
 
 Press **Create remote** when you are done.
 
@@ -160,6 +212,10 @@ Providers that sign you in through a web browser, and providers that ask which d
 use, arrive this way. Airclone runs the sign-in step for you as part of this flow. There is no
 separate command to run: the console deliberately blocks rclone's `authorize` and `config` commands
 and points you back at this dialog, because those commands handle your secrets in the open.
+
+**Google Drive and Google Photos** ask one more thing: whether to use a sign-in of your own or the one
+that every app with rclone shares. Google limits the shared one from April 1, 2027.
+[Your own Google sign-in](google-drive.md) explains why, and shows the steps.
 
 ### If it fails
 
@@ -244,47 +300,35 @@ on the way down; the underlying storage only ever holds ciphertext. Keep the pas
 if you set one. Nobody can reset them, and a wrong or extra salt makes the folder list as empty
 rather than as an error.
 
-## Advanced mode
+## Every feature is there
 
-Airclone opens in a deliberately small mode. **Advanced mode** is a switch pinned at the top of
-Settings, described there as *Power-user features: Sync, include/exclude/filter, dry-run, and saved
-+ scheduled tasks.* It is **off by default**, and the setting is per device.
-
-It is off by default because the features behind it can delete files. Sync makes a destination match
-a source, which means removing what the source no longer has. Mounting and serving expose your
-storage to the rest of the machine or to the local network. None of that belongs in front of someone
-who wants to drag a folder to a cloud drive.
-
-Turning it on reveals:
+There is nothing to turn on first. Older versions hid some features until you switched on a mode for
+them in Settings; now everybody has them, whatever that switch was set to:
 
 | Feature | Where it appears |
 | :--- | :--- |
-| **Saved tasks** | Desktop top-bar button. |
-| **Serve / Share on LAN** | Desktop top-bar button, where serving is available. See [mount and share](mount-and-share.md). |
-| **Mount as a drive** | Desktop top-bar button, where mounting is available. Desktop only. See [mount and share](mount-and-share.md). |
-| **The command console** | Tab strip, the desktop pane's address row, and the phone's `Airclone` header. Available on every platform. See [console](console.md). |
-| **Two-way sync** | The extra transfer mode in the Copy / Move / Sync dialog. |
+| **Saved tasks** | Desktop top-bar button, and Settings → Automation on every platform. See [scheduling](scheduling.md). |
+| **Serve / Share on LAN** | Desktop top-bar button, on computers. See [mount and share](mount-and-share.md). |
+| **Mount as a drive** | Desktop top-bar button, on computers. See [mount and share](mount-and-share.md). |
+| **The command console** | Tab strip, the desktop pane's address row, and the phone's `Airclone` header. See [console](console.md). |
+| **Two-way sync** | The fourth mode in the Copy / Move / Sync dialog. See [transferring](transferring.md#two-way-sync-and-its-baseline). |
 | **Set as sync source** and **Sync … into this folder…** | The file list's right-click menu. |
-| **Transfer concurrency**, **Engine flags**, **Recents** | Settings. |
+| **Transfer concurrency**, **Engine flags**, **Remember recent folders** | Settings. |
 
-Two things the description above gets wrong, and you should know about:
+You can leave all of them alone. Three deserve some care:
 
-- The **Copy / Move / Sync** dialog — including Sync, include/exclude filters and dry run — is
-  reachable **without** Advanced mode, from the desktop `Tools` menu and from the phone's **⋯**
-  sheet. Only **Two-way sync** is genuinely hidden. See [transferring](transferring.md).
-- **Settings → Automation** is not gated either, on any platform. **Back up a folder** and
-  **Saved tasks** are reachable there in the default mode. On a phone that is the only route to
-  them. See [backup](backup.md) and [scheduling](scheduling.md).
-
-Turn Advanced mode off again at any time. It hides features; it does not undo anything you set up
-while it was on. A saved task keeps running on its schedule whether or not the button that created
-it is visible.
+- **Sync** and **Two-way sync** can delete or overwrite files. Airclone asks before it runs either, and
+  offers a dry run that changes nothing.
+- **The console** runs rclone commands as you type them. It asks before one that deletes or overwrites.
+- **Serve** lets other devices on your network reach a remote, for as long as it runs.
 
 ## Opening Settings
 
 - **On the desktop**: the gear button at the right of the top bar (tooltip: *Settings*). It opens as
   a dialog over the app.
 - **On the phone**: the `Settings` tab at the bottom. It is a full scrolling page.
+- **On the phone, in the other styles**: the Settings button at the bottom in Windows Style, the gear on
+  the Browse page in macOS Style, and the main menu at the top right in Linux Style.
 
 Both show the same content in the same order, so a path like "Settings → Automation → Back up a
 folder" is valid on either. Groups that make no sense on a platform are simply absent — there is no
@@ -316,6 +360,20 @@ install a file it cannot prove came from this project. When it is on, it will:
 
 Until then, and for any package that cannot replace itself, the answer stays what it is today: a
 link to the release page.
+
+### Trying a beta of rclone
+
+When a problem is already fixed in a beta of rclone, you can use that beta before the release: **Settings → Engine**,
+**Beta**, then `Use the newest beta`, or type the version that somebody gave you, such as
+`1.77.0-beta.10947.8c7410122`. Settings then shows which one runs and when it was built.
+
+A beta can have faults of its own. rclone publishes no checksums for betas, so Airclone can only check that the file
+comes from rclone.org over a secure connection, and that it is the version you asked for. The stable engine stays
+installed: `Back to stable` works at any time, also without the internet. If a beta does not start, Airclone goes back
+to stable by itself and tells you.
+
+This is only in the Windows, macOS and Linux downloads, not in store versions, the Flatpak or on phones. The
+In-process engine has no betas.
 
 ## Finding your way around
 

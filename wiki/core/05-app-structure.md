@@ -50,10 +50,10 @@ folder row**, exactly like dragging into a folder in a native explorer.
   toggle · the inspector toggle (Ctrl+I) · the transfers-dock toggle · then, **only in Advanced
   mode**, Saved tasks, Serve / Share on LAN and Mount as a drive — the last two also hidden outright
   where policy forbids them (the sandboxed Mac App Store build) · keyboard shortcuts (F1) · Settings,
-  which is where theme and skin live. The **file verbs are not here**, on purpose: they sit next to
+  which is where the look and the theme live. The **file verbs are not here**, on purpose: they sit next to
   the rows they act on. Add-remote is on the sidebar's CLOUD header; Copy / Move to other pane,
   "Copy / Move / Sync…" and Compare are on the pane's command bar and its row context menus.
-  [home_screen.dart](../../app/lib/src/ui/home_screen.dart) (`_TopBar`).
+  [top_bar.dart](../../app/lib/src/ui/shell/top_bar.dart).
 - **Left sidebar (240px default, collapsible *and* drag-resizable):** three labelled, collapsible
   sections, in this order — **LOCATIONS** (folders the user added, with its own `+` picker and an
   OS-folder drop target; no `+` on iOS, which has no filesystem to pick from), **DISKS**
@@ -71,7 +71,7 @@ folder row**, exactly like dragging into a folder in a native explorer.
 - **Browser (center stage):** one pane, or two independent ones side by side over a draggable,
   persisted divider. Each has **tabs**, and a tab has a *kind* — a **browser** tab (a remote + path)
   or a **console** tab running the rclone command console, opened from the `+`-adjacent terminal
-  button on the tab strip in Advanced mode (`PaneKind` in
+  button on the tab strip (`PaneKind` in
   [browser_controller.dart](../../app/lib/src/state/browser_controller.dart),
   [tab_strip.dart](../../app/lib/src/ui/tab_strip.dart)). A browser tab carries its own provider
   switcher + editable path bar + breadcrumb, sortable columns (Name / Size / Modified / Status), and
@@ -141,12 +141,14 @@ folder row**, exactly like dragging into a folder in a native explorer.
 | :--- | :--- |
 | OS file → empty pane area | Upload to the current pane path (border glows; ghost row in Jobs) |
 | **OS file → a folder row** | Upload **into that folder** (row highlights on hover — like dropping into a folder in a native explorer) |
-| **Local** pane row → OS | Copy the file out to the OS location (a real `Formats.fileUri` payload) |
+| **Local** pane row → OS | Copy the file out to the OS location (all that are selected) |
 | Pane row → a folder row (same or other pane) | **Copy into that folder** (server-side within a remote; streamed across remotes) |
 | Pane A → Pane B (empty area) | **Copy** to the other pane's path |
 | Multi-select + drag | Batch copy (onto a folder or pane) |
 
-**Every drag is a copy.** The drag session declares `DropOperation.copy` and nothing in the drop path
+**Every drag is a copy in the Airclone layout.** (The layouts built on `ui/layout_kit/` also move: see
+`dropMoves` in [drag.dart](../../app/lib/src/ui/layout_kit/drag.dart), and
+[same_disk.dart](../../app/lib/src/state/same_disk.dart) for two local places on one disk.) The drag session declares `DropOperation.copy` and nothing in the drop path
 reads a modifier key: there is no Shift-to-move and no Alt/right-drag menu, so a dropped row can
 never be the one that removed the original. Move is a named verb instead — "Move to other pane" on
 the pane command bar, cut-then-paste, or "Copy / Move / Sync…" for the full options dialog. Drops are
@@ -155,9 +157,9 @@ the pane path. Every drag produces a real `_async` job in the Job panel — neve
 and within a single remote uses **server-side** copy so no bytes round-trip through your machine.
 
 Dragging *out* to the OS is narrower than it looks and the table row above is literal: a drag carries
-a real file payload only when the source row is on a **local** remote, and only for the **first** file
-of a selection — a cloud row is not downloaded by dragging it to the desktop.
-[native_drag.dart](../../app/lib/src/ui/native_drag.dart).
+real files only when the source row is on a **local** remote (then all that are selected, from every
+folder) — a cloud row is not downloaded by dragging it to the desktop; only its name goes along as text.
+[drag_out.dart](../../app/lib/src/ui/drag_out.dart) says how each system wants several files.
 
 **Nothing here overwrites silently.** Every drop, paste and "Copy/Move to…" goes through the one
 conflict-aware routine (`transferNamesIntoFolder` in
@@ -217,7 +219,7 @@ nothing.
 **Mark-then-sync ("Set as sync source" → "Sync … to here").** A sync's two endpoints no longer have
 to be on screen together: right-click a folder to mark it, navigate anywhere — another folder,
 another remote — and the destination's context menu offers to sync the marked folder into it, named
-so the row itself says what is about to overwrite this folder. Advanced mode only, folders only.
+so the row itself says what is about to overwrite this folder. Folders only.
 The gesture's hazard is the gap between its halves, so it preflights before offering any options:
 an **overlapping** source/destination pair is refused outright (either direction, compared
 case-insensitively), and an **unreadable or empty source** is refused too — a one-way sync from an
@@ -226,7 +228,7 @@ empty folder deletes everything at the destination, and "0 files" is indistingui
 [sync_source.dart](../../app/lib/src/state/sync_source.dart) ·
 [sync_here_action.dart](../../app/lib/src/ui/sync_here_action.dart).
 
-**Saved tasks** (the Tasks dialog, top bar, Advanced mode) lists saved transfers as rows: name,
+**Saved tasks** (the Tasks dialog, top bar) lists saved transfers as rows: name,
 source→dest, the schedule in prose, last/next run, and run/pause/edit. **There is no cron.** A
 schedule is one of three kinds — **Interval**, **Daily**, **Weekly** (`ScheduleKind` in
 [task_schedule.dart](../../app/lib/src/state/task_schedule.dart)) — and the editor is a picker over
@@ -260,6 +262,161 @@ set" step, no seeded dual pane and no coach-mark. As soon as one remote exists t
 by the pane's `HomeView` quick-access screen. Both states are pinned by
 [onboarding_test.dart](../../app/test/onboarding_test.dart); `_empty` in
 [browser_pane.dart](../../app/lib/src/ui/browser_pane.dart) is the branch.
+
+---
+
+## 🧩 Layouts and what each one registers
+
+Every `AppLayout` has one `LayoutSpec` in
+[layout_spec.dart](../../app/lib/src/ui/layouts/layout_spec.dart), written beside its shell (`explorer_spec.dart`,
+`mac_spec.dart`, `linux_spec.dart`): its shell, the device forms that shell
+has, whether it uses window tabs, its key table, its parts (path bar, preview pane, column view ...), its
+rows in Settings, its theme and title bar. **Ask the spec, never "is this Explorer?"**; a command finds it
+as `CommandScope.spec`.
+
+- A form the shell does not have shows the Airclone layout, with Airclone's keys and tabs.
+- [`arrangeWindow`](../../app/lib/src/ui/layouts/layout_session.dart) switches layouts just after the frame.
+  Between two layouts with window tabs, the tabs are not touched. Until it has run, `arrangedLayoutProvider`
+  still names the layout before.
+- Keys: one table per layout, by command id, beside its shell (`mac_keys.dart` ...). Airclone's, and what
+  others share, are in [layout_keys.dart](../../app/lib/src/ui/commands/layout_keys.dart). Menus, tooltips, F1 and the keyboard read the same table. `primary: true` is Command on Apple
+  keyboards and Ctrl elsewhere.
+- `AppLayout.mac` is left out of a build with `AIRCLONE_MAS` or `AIRCLONE_IOS_STORE`
+  (`kMacLayoutInBuild`). A test checks that every iOS release lane sets the second one.
+- `explorer`, `mac` and `linux` have a form for every device and every size of window, and are `confirmed` on all of
+  them since 2026-12-23. To take one back on one kind of device, set that line of `AppLayout.status` to `experimental`:
+  it is then offered there only with **Show experimental layouts**, which Settings shows while there is such a layout.
+  Without Windows Style on a device nobody is asked there and the Airclone design is the default again.
+- In `mac` the side bar stands beside the files from 960 px and is a drawer below
+  ([mac_drawer.dart](../../app/lib/src/ui/mac/mac_drawer.dart)), through the same `sidePanesProvider` as
+  Explorer's. What leaves a narrow toolbar is on top of its (...) menu, the list of transfers included.
+- Lists, columns and Quick Look have one order, [`fileOrder`](../../app/lib/src/state/file_order.dart).
+  `SortKey.type` is only for a layout with `sortsByType`; going to another one falls back to the name.
+- `test/mac_whole_test.dart` runs every row of every menu and every key in every view;
+  `test/mac_pictures_test.dart` draws the window at three widths into `build/explorer_shots/`.
+
+## 🪟 The Explorer layout (Windows Style)
+
+A second arrangement over the same state, and what a new user gets. `HomeScreen` picks the shell from `chosenLayoutProvider`
+([app_layout.dart](../../app/lib/src/state/app_layout.dart)). It has no minimum window: the phone shell
+and its 700 px rule belong to the Airclone layout.
+
+It takes one of four **forms** from the device, the window and the input
+([explorer_form.dart](../../app/lib/src/ui/explorer/explorer_form.dart), pure and tested):
+
+| Form | When | Shell |
+|---|---|---|
+| wide | a mouse, 960 px and wider | `ExplorerWideShell`, drawn below |
+| medium | a mouse from 600 px; tablets by finger | `ExplorerMediumShell`: side panes over the files, navigation docked from 960 |
+| compact | narrower than 600 px; every phone | `ExplorerCompactShell` |
+| tv | televisions | `ExplorerTvShell`: the shared form `KitTvShell` (`ui/layout_kit/kit_tv_*.dart`) in the look of `ExplorerTvStyle`. macOS Style shows the same form with `MacTvStyle` |
+
+```
+tab strip                                   ExplorerTabStrip        windowTabsProvider
+back forward up refresh | address | search  ExplorerNavRow          the active pane
+New | clipboard | Sort View | Transfer ...  ExplorerCommandBar      ui/commands/
+navigation | This PC, files or a console,   ExplorerNavPane, ExplorerThisPc,
+pane       | one pane or two with captions  ExplorerFileArea, ConsolePane    | InspectorPanel
+           | JobsDock, opened from the bar
+counts, transfers, bandwidth, engine        ExplorerStatusBar
+```
+
+- [`ExplorerShell`](../../app/lib/src/ui/explorer/explorer_shell.dart) picks the form and holds what all
+  forms share: keys, the system's Back (`KitBack`), and the one `ExplorerContent`, whose global key
+  keeps the file area alive when the form changes. A form only places that content. Its keys come from the command list (`runCommandKey`), **not** from the shortcuts in
+  `HomeScreen`, which belong to the classic shell: Backspace is Back here and Up there.
+- A region never compares the window's width or holds a row height: it reads `ExplorerFormScope` and
+  `ExplorerSizing`. Commands show and hide side panes through
+  [`sidePanesProvider`](../../app/lib/src/ui/commands/side_panes.dart), which knows whether a pane docks
+  or floats now. `explorer_sizes*_test.dart` walk every size, theme and text size.
+- **On Windows the row of tabs is the title bar.** `ExplorerTitleBar` holds `titleBarProvider` while it is
+  on screen, and [`title_bar.cpp`](../../app/windows/runner/title_bar.cpp) takes the caption away for that
+  long; every form or layout without the row has the ordinary one, and so does a runner that does not
+  answer. [`WindowButtons`](../../app/lib/src/ui/window_buttons.dart) is above the Navigator, so a dialog
+  never covers it, and gives everything below the height of the bar as `MediaQuery` padding: **a dialog or
+  page that fills the window has to respect that padding.** Windows answers for the pointer over the maximize
+  button (Snap Layouts) and over the empty part, in rectangles sent after each frame.
+  While a page covers the tabs, the whole bar beside the buttons moves the window.
+- [`ExplorerSession`](../../app/lib/src/ui/explorer/explorer_session.dart) is the switch between the two.
+  Window tabs are on exactly while this layout is shown, so `windowTabsProvider.enabled` is how a shared
+  command knows to use this layout's views, orders and history (`goTo`, `goHome`, `upOrHome`).
+- An action goes into [`ui/commands/`](../../app/lib/src/ui/commands/) and a menu, never into a region.
+  [explorer_shell_test.dart](../../app/test/explorer_shell_test.dart) walks every surface of the classic
+  shell and fails when one has no place here.
+- **What another layout can use is in [`ui/layout_kit/`](../../app/lib/src/ui/layout_kit/)**: menus, places and drops on
+  them, addresses, item geometry, the selection box, drags, the rename field, transfers, facts and the "could not
+  open this folder" card. The kit imports no layout (`layout_kit_test.dart` checks it): colors, icons and words like "This PC" are
+  passed in, as `explorer_menu.dart` does. `ExplorerFileArea` is not shared; it is one class in six files.
+- **The name of a remote is never cut**, in any layout: "Names of remotes" in [DESIGN.md](../../DESIGN.md).
+
+---
+
+## 🐧 The Linux Style layout
+
+[`ui/linux/`](../../app/lib/src/ui/linux/), one region per file, put together in `linux_shell.dart`. Which form a window
+gets says `linux_fit.dart`: up to 682 wide, and always on a phone, it is `linux_narrow_shell.dart` (path on top, a strip
+at the bottom, the side bar over the files, sheets for a finger). A tablet has the wide form with larger parts. A television has `KitTvShell`, as the other two. Every color and size is in `linux_style.dart`.
+
+- **Who takes a key**: the files first (`linux_file_area_keys.dart`: arrows, Ctrl+Space, the menu key), then the window
+  (`linux_shell.dart`): commands by `linux_keys.dart`, and last a letter, which begins a search. After every way to another
+  folder or tab the keyboard is on the files.
+- **A search is remembered once, by tab**, in the file area: what was selected and the scroll position before it. The first
+  result is selected by itself; when the search ends that one is let go of, and one the user picked stays selected.
+- **The selection is the pane's**, never a copy in the view. A row (`LinuxRow`) knows the folder it was listed in, and
+  delete, rename, drag and Properties use that one: in results and open folders it is not the open folder.
+- **Transfers** (`linux_jobs_row.dart`) is always in sight: at the bottom of the side bar, or in the header or the strip while
+  that is hidden. The list hangs from it and opens by itself without the keyboard; a narrow window has the shared strip.
+- **A press is about what is drawn**: between a change of the pane and the next picture the file area takes presses and
+  arrow keys for itself (`_seen` in `linux_file_area.dart`), and after F2 every key until the name box is there.
+- **Fingers** (`linux_touch.dart`): a tap opens, holding or "Select items" in a menu begins a selection, and then taps add.
+  What a finger is about is taken when it comes down. Nothing is selected by itself: not the next file, not a first result.
+  [linux_touch_walk_test.dart](../../app/test/linux_touch_walk_test.dart) uses it at random on a slow and changing remote.
+- [linux_whole_test.dart](../../app/test/linux_whole_test.dart) uses it from one part to the next;
+  [linux_every_row_test.dart](../../app/test/linux_every_row_test.dart) presses every row of every menu;
+  `flutter test --dart-define=shots=true test/linux_pictures_test.dart` writes pictures to `build/explorer_shots/`.
+
+---
+
+## 🎨 "Choose how Airclone looks"
+
+One page with one choice, a **look**: a layout and a skin together. [`look_intro.dart`](../../app/lib/src/ui/look_intro.dart), with its cards in
+[`look_intro_choice.dart`](../../app/lib/src/ui/look_intro_choice.dart) and drawn previews in
+[`look_intro_preview.dart`](../../app/lib/src/ui/look_intro_preview.dart). `LookIntroGate` wraps the home screen in
+`app.dart` and shows it once; Settings → Appearance → **Choose with pictures…** opens the same page.
+
+- **One table**, `kLookRows` ([`look_intro.dart`](../../app/lib/src/state/look_intro.dart)): Windows, macOS, Linux, Airclone,
+  always in that order, here and in Settings → Appearance → Layout. A row has its layout, skin, names, sentence, drawing, the
+  systems it is suggested on, and its `LookNews`. Each style is a layout of its own in its own skin. Light and dark are not
+  part of a look. In a build without macOS Style (`AppLayout.isInBuild`) its row is never offered.
+- **The Airclone design is retired** (`LookRow.isRetired`, 2026-12-22), and Windows Style is the default (`defaultLook()`)
+  wherever the Explorer layout is confirmed, which is everywhere. `offeredLooksProvider` has the old one only for whoever
+  wears it, and a new user who closes the page gets the suggested look (`newUserLookProvider`) rather than a design that is
+  not on offer. Its code stays: it is what people have who never chose a layout, and what `resolveLayout()` falls back to.
+- **A look is offered where its layout is confirmed**, else only with experimental layouts shown, and then it is never the
+  suggestion. When one becomes confirmed where people have already answered, add a `LookNews` with the next revision for
+  those devices, or they never hear of it.
+- **Nobody is asked before the look meant for their device is confirmed there** (`lookIsReady()`): that is Windows Style
+  on every system. The question comes once, and agreeing with what stands in would be stored as their own choice. Opened from Settings the page works as ever, selects Airclone without calling it the suggestion,
+  and does not count as having been asked.
+- **What is selected**: the look someone picked before (`pickedLook()`: a stored layout, or the stored skin alone, as version
+  1.1.0 left it, which means the row with that skin), else Windows Style, on every system (`suggestLook()`; owner's decision,
+  2026-12-22). Somebody with the macOS colors in a build without that style gets the suggestion.
+- **A foldable is asked once.** The choice made folded holds open too, and the other way round, until there is another one for
+  that side (`savedLayoutFor()`).
+- **Existing users never lose their look.** `startLookIntro()` decides new or existing in `main()`, before anything is stored:
+  existing if there is any preference or a remote in rclone's config, and whenever in doubt. Someone who has
+  chosen a layout, skin or theme is never new. When the selected look is not theirs there is "Keep what I have now". A
+  combination that is no row, such as the Airclone layout with the Windows skin, stays in use and has an entry of its own in
+  Settings (`lookName()`). Only what differs is written, and only by the button "Use this look". A stored layout that is not in
+  use (hidden, or of a newer version) stays when the look being worn is confirmed, and is replaced by any other, or it would
+  come back by itself later. Preferences that cannot be read mean nobody is asked.
+- **Trying a look on stores nothing.** `lookPreviewProvider` goes before the stored look in `HomeScreen` and `app.dart`.
+  Window tabs merge the tabs of both panes, so `LookPreview` keeps each pane's list and puts it back afterwards. Meanwhile
+  `TabKeeper` neither writes the open tabs down nor opens those of last time. The page itself does not move when another look
+  is tried: on a television it takes its letters from `TvOwnText`, not from the layout behind it.
+- **It waits its turn**: for the window of a tray start, and for any dialog that is open. It does not wait for the engine; the
+  password card and the download card are behind it, and it keeps the focus until it is closed. The offer to restore a backup
+  waits for the page (`LookIntro.done`).
 
 ---
 

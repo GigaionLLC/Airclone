@@ -60,8 +60,9 @@ and use it everywhere — never invent a local constant or a raw hex.
 Airclone ships four skins — `Skin.airclone`, `.windows`, `.macos`, `.gnome` — each in light and dark,
 so the app can read like the file manager the user already knows. `Skin.forHost()` picks the default:
 Windows → `windows`, macOS → `macos`, Linux → `gnome`, everything else (Android, iOS) → `airclone`,
-because the phone shell has its own Material grammar. The user can override it in Settings
-(`skinProvider`, `app/lib/src/state/skin.dart`), and light/dark defaults to `ThemeMode.system`.
+because the phone shell has its own Material grammar. The user chooses a skin only together with a
+layout, as one look (`kLookRows`, `app/lib/src/state/look_intro.dart`); light/dark is a separate
+setting and defaults to `ThemeMode.system`.
 
 A skin is three things at once — `AircloneColors.forSkin(skin, brightness)`, `SkinTokens.of(skin)`
 and `SkinChrome.of(skin)` — and `AppTheme.build` installs all three. So:
@@ -70,8 +71,25 @@ and `SkinChrome.of(skin)` — and `AppTheme.build` installs all three. So:
   for `AppTheme` to select between; a widget that references one has pinned itself to one skin and
   will look wrong in the other seven combinations. Always go through `AircloneTheme.of(context)`.
 - **Never branch on `Platform.isWindows` for looks.** The host OS only chooses the *default* skin; the
-  active skin is a setting. Branch on `SkinChrome` instead, and add a field to it if the decision you
+  active skin comes with the look the user chose. Branch on `SkinChrome` instead, and add a field to it if the decision you
   need is not there yet.
+
+## Names of remotes
+
+The name of a remote is never cut, in any layout, form, window or text size. People have several that
+differ only at the end, and this outranks what the file manager that a layout resembles does. Drives
+and pinned places in a side bar follow it too.
+
+- It must not cost height either: a side bar still has to look like a file manager. A side bar opens as
+  wide as its longest name needs, within reason (`widestName`), until the user drags it.
+- Show it with `OverflowName` ([`overflow_name.dart`](app/lib/src/ui/overflow_name.dart)) and give it the
+  height of the row. It takes one line, then one in slightly smaller type, then two tight lines that fit
+  in the same row, and more only when nothing else is left. No "..." and no limit of lines. A list that
+  must know its heights beforehand asks `OverflowNameSizer`.
+- In a place with one line by nature (address, path bar, tab) the remote is the last to give way: the
+  folders in the middle go first, and the search beside the address folds. Where it still does not fit,
+  its middle goes, so that the end stays, and the tooltip has all of it.
+- `test/whole_names_test.dart` asks every layout in `layoutSpecs`, so a new one too.
 
 ## ✅ Rules
 
@@ -85,4 +103,5 @@ and `SkinChrome.of(skin)` — and `AppTheme.build` installs all three. So:
 `--max-delete` field does - never as the label itself.
 5. **Responsive + accessible** — meet WCAG AA against the *active* skin's palette; full keyboard
    operability on desktop; 44px touch targets on mobile; honor the platform light/dark setting, and
-   consult `MediaQuery.disableAnimationsOf(context)` before adding motion that matters.
+   honor `MediaQuery.disableAnimationsOf(context)` by taking every animation's duration from
+   `motionDuration` in [`motion.dart`](app/lib/src/ui/theme/motion.dart).

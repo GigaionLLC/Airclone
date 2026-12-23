@@ -1,17 +1,19 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:super_drag_and_drop/super_drag_and_drop.dart';
 
 import '../state/host_platform.dart';
+import 'drag_out.dart';
 import 'pane_drag.dart';
 import 'touch.dart';
 
 /// Wraps [child] so the WHOLE widget can be dragged. The drag carries the in-app
 /// [PaneDragData] as `localData` (read back by [NativePaneDropRegion]) AND, for
-/// local files, a real `Formats.fileUri` — so the SAME gesture can be dropped
+/// local files, all of the real files — so the SAME gesture can be dropped
 /// in-app (copy into a folder/pane) OR onto the OS (Explorer/Finder/desktop) to
-/// copy the file out.
+/// copy the files out.
 ///
 /// Replaces Flutter's `Draggable`. Besides enabling OS drag-out, this fixes the
 /// "list jumps to the top when you start dragging" behavior that Flutter's
@@ -20,44 +22,221 @@ class NativePaneDraggable extends StatelessWidget {
   const NativePaneDraggable({
     super.key,
     required this.data,
+    this.picture,
     required this.child,
   });
 
   final PaneDragData data;
+
+  /// Goes along beside the mouse where the app drags by itself, which without
+  /// this it does not.
+  final Widget Function(PaneDragData files)? picture;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     // Phones don't drag between panes — and DraggableWidget's long-press drag
     // recognizer would swallow the long-press that opens the context menu.
-    if (isTouchPrimary) return child;
-    return DragItemWidget(
-      allowedOperations: () => const [DropOperation.copy],
-      canAddItemToExistingSession: true,
-      dragItemProvider: (request) async {
-        final item = DragItem(
-          localData: data.toJson(),
-          suggestedName: data.files.length == 1 ? data.files.first.name : null,
-        );
-        // Plain text doubles as the in-app marker: it makes our DropRegions
-        // engage, while OS-file drops (which carry no plain text) are routed to
-        // the OS-file branch instead.
-        item.add(Formats.plainText(data.files.map((f) => f.name).join('\n')));
-        // Local files also carry a real file URI, so the drag can drop OUT to
-        // the OS as a copy. (v1 carries the first file; in-app drops still get
-        // ALL files via localData.)
-        if (data.remote.isLocal && data.files.isNotEmpty) {
-          final f = data.files.first;
-          final os = '${data.remote.fs}${joinPath(data.parentPath, f.name)}';
-          final native = HostPlatform.isWindows ? os.replaceAll('/', r'\') : os;
-          item.add(
-            Formats.fileUri(Uri.file(native, windows: HostPlatform.isWindows)),
-          );
-        }
-        return item;
-      },
-      child: DraggableWidget(child: child),
-    );
+    if (dragsInApp) {
+      final picture = this.picture;
+      return picture == null
+          ? child
+          : InAppDraggable(
+              canStart: () => true,
+              start: () => data,
+              picture: picture,
+              child: child,
+            );
+    }
+    return SystemFilesDraggable(start: () => data, child: child);
+  }
+}
+
+/// Lets the system drag files, in the app and out of it.
+class SystemFilesDraggable extends StatefulWidget {
+  const SystemFilesDraggable({
+    super.key,
+    this.canStart,
+    required this.start,
+    this.picture,
+    this.hitTestBehavior = HitTestBehavior.deferToChild,
+    required this.child,
+  });
+
+  /// Whether the press going on now is on something to drag. Null: always.
+  final bool Function()? canStart;
+
+  /// Called once when a drag starts; what it carries.
+  final PaneDragData? Function() start;
+
+  /// What is under the pointer meanwhile; null shows [child].
+  final Widget Function(PaneDragData files)? picture;
+  final HitTestBehavior hitTestBehavior;
+  final Widget child;
+
+  @override
+  State<SystemFilesDraggable> createState() => _SystemFilesDraggableState();
+}
+
+class _SystemFilesDraggableState extends State<SystemFilesDraggable> {
+  /// What the drag going on now carries, and where it is on this computer.
+  PaneDragData? _data;
+  List<String> _paths = const [];
+
+  @override
+  Widget build(BuildContext context) => DragItemWidget(
+    // Copy only, though a drop inside the app may move: another app offered a
+    // move would take the files out of this folder unasked.
+    allowedOperations: () => const [DropOperation.copy],
+    dragItemProvider: (_) async {
+      final files = widget.start();
+      if (files == null || files.files.isEmpty) return null;
+      final paths = await pathsToDrag(files);
+      _data = files;
+      _paths = paths;
+      return dragItemFor(files, paths);
+    },
+    dragBuilder: widget.picture == null
+        ? null
+        : (_, _) => SnapshotSettings(
+            constraintsTransform: (_) => const BoxConstraints(maxWidth: 260),
+            translation: (_, at) => at + const Offset(8, 8),
+            child: _data == null ? const SizedBox() : widget.picture!(_data!),
+          ),
+    child: DraggableWidget(
+      hitTestBehavior: widget.hitTestBehavior,
+      isLocationDraggable: (_) => widget.canStart?.call() ?? true,
+      onDragConfiguration: (first, _) => withOtherFiles(first, _paths),
+      child: widget.child,
+    ),
+  );
+}
+
+/// What a drag made by the app itself carries, where [dragsInApp].
+class InAppDrag {
+  PaneDragData? files;
+}
+
+/// Drags files with a mouse where [dragsInApp]. Fingers and pens never start
+/// one: they scroll, and hold things.
+class InAppDraggable extends StatefulWidget {
+  const InAppDraggable({
+    super.key,
+    required this.canStart,
+    required this.start,
+    required this.picture,
+    required this.child,
+  });
+
+  /// Whether the press going on now is on something to drag.
+  final bool Function() canStart;
+
+  /// Called once when a drag starts; what it carries.
+  final PaneDragData? Function() start;
+
+  /// Goes along beside the pointer.
+  final Widget Function(PaneDragData files) picture;
+  final Widget child;
+
+  @override
+  State<InAppDraggable> createState() => _InAppDraggableState();
+}
+
+class _InAppDraggableState extends State<InAppDraggable> {
+  final _drag = InAppDrag();
+
+  @override
+  Widget build(BuildContext context) => _MouseDraggable(
+    drag: _drag,
+    // The recognizer is made once, and outlives the widget of today.
+    canStart: () => widget.canStart(),
+    start: () => widget.start(),
+    feedback: Transform.translate(
+      offset: const Offset(8, 8),
+      child: Builder(
+        builder: (_) => switch (_drag.files) {
+          final files? => widget.picture(files),
+          null => const SizedBox(),
+        },
+      ),
+    ),
+    child: widget.child,
+  );
+}
+
+class _MouseDraggable extends Draggable<InAppDrag> {
+  const _MouseDraggable({
+    required InAppDrag drag,
+    required this.canStart,
+    required this.start,
+    required super.feedback,
+    required super.child,
+  }) : super(
+         data: drag,
+         maxSimultaneousDrags: 1,
+         rootOverlay: true,
+         dragAnchorStrategy: pointerDragAnchorStrategy,
+       );
+
+  final bool Function() canStart;
+  final PaneDragData? Function() start;
+
+  @override
+  MultiDragGestureRecognizer createRecognizer(
+    GestureMultiDragStartCallback onStart,
+  ) {
+    final drag = data!;
+    return _MouseDragRecognizer(canStart)
+      ..onStart = (at) {
+        final files = start();
+        if (files == null || files.files.isEmpty) return null;
+        drag.files = files;
+        return onStart(at);
+      };
+  }
+}
+
+class _MouseDragRecognizer extends MultiDragGestureRecognizer {
+  _MouseDragRecognizer(this.canStart)
+    : super(
+        debugOwner: null,
+        supportedDevices: const {PointerDeviceKind.mouse},
+      );
+  final bool Function() canStart;
+
+  @override
+  bool isPointerAllowed(PointerDownEvent event) =>
+      super.isPointerAllowed(event) && canStart();
+
+  @override
+  MultiDragPointerState createNewPointerState(PointerDownEvent event) =>
+      _MouseDragState(event.position, event.kind, gestureSettings);
+
+  @override
+  String get debugDescription => 'mouse drag of files';
+}
+
+class _MouseDragState extends MultiDragPointerState {
+  _MouseDragState(super.initialPosition, super.kind, super.gestureSettings);
+
+  /// Set once nothing else wants the pointer, which can be as soon as it is
+  /// down: a click must not start a drag.
+  GestureMultiDragStartCallback? _starter;
+
+  @override
+  void checkForResolutionAfterMove() {
+    // Flutter's own starts after one pixel, which a click can make too.
+    if (pendingDelta!.distance <= 4) return;
+    final starter = _starter;
+    starter == null
+        ? resolve(GestureDisposition.accepted)
+        : starter(initialPosition);
+  }
+
+  @override
+  void accepted(GestureMultiDragStartCallback starter) {
+    _starter = starter;
+    checkForResolutionAfterMove();
   }
 }
 
@@ -78,11 +257,19 @@ class DroppedBytes {
   final Stream<List<int>> bytes;
 }
 
+/// What becomes of files from another app: `paths` gets their absolute paths, and
+/// `data` each file as bytes where there are none. Both are about one place, fixed
+/// when the files are let go of.
+typedef OsDrop = ({
+  void Function(List<String> paths)? paths,
+  Future<void> Function(DroppedBytes file)? data,
+});
+
 /// Wraps [child] as a drop target. Handles two kinds of drops:
 /// - **In-app** drags carrying [PaneDragData] in `localData` → [onDrop].
-/// - **OS files** dragged in from Explorer/Finder → [onOsFiles] (their absolute
-///   paths). Provide this only where uploads make sense (the pane / locations);
-///   omit it and OS-file drops are ignored.
+/// - **OS files** dragged in from Explorer/Finder → [onOsDrop]. Provide this only
+///   where uploads make sense (the pane / locations); omit it and OS-file drops
+///   are ignored.
 ///
 /// Since `super_native_extensions` owns native drops once any DropRegion exists,
 /// OS-file drops are handled here rather than via a separate `desktop_drop`.
@@ -93,16 +280,22 @@ class NativePaneDropRegion extends StatefulWidget {
     super.key,
     required this.child,
     this.onDrop,
-    this.onOsFiles,
-    this.onOsFileData,
+    this.onOsDrop,
     this.scrollController,
     this.highlightColor,
     this.borderRadius,
   });
 
   final void Function(PaneDragData data)? onDrop;
-  final void Function(List<String> paths)? onOsFiles;
-  final Future<void> Function(DroppedBytes file)? onOsFileData;
+
+  /// Asked once for a drop, at the moment of it.
+  final OsDrop Function()? onOsDrop;
+
+  @visibleForTesting
+  void Function(List<String> paths)? get onOsFiles => onOsDrop?.call().paths;
+  @visibleForTesting
+  Future<void> Function(DroppedBytes file)? get onOsFileData =>
+      onOsDrop?.call().data;
   final ScrollController? scrollController;
   final Widget child;
   final Color? highlightColor;
@@ -179,15 +372,16 @@ class _NativePaneDropRegionState extends State<NativePaneDropRegion> {
     return paths;
   }
 
-  /// Reads each dropped item as BYTES and hands it to [onOsFileData].
+  /// Reads each dropped item as BYTES and hands it to [OsDrop]'s `data`.
   ///
   /// Sequential, and awaited INSIDE the `onFile` callback, because the reader
   /// contract says the stream must be requested there and may be taken only
   /// once. Passing the stream outwards to consume later yields a closed one,
   /// which would look exactly like the silent failure this replaces.
-  Future<void> _readDroppedData(List<DropItem> items) async {
-    final sink = widget.onOsFileData;
-    if (sink == null) return;
+  Future<void> _readDroppedData(
+    List<DropItem> items,
+    Future<void> Function(DroppedBytes file) sink,
+  ) async {
     for (final item in items) {
       final reader = item.dataReader;
       if (reader == null) continue;
@@ -218,18 +412,38 @@ class _NativePaneDropRegionState extends State<NativePaneDropRegion> {
 
   @override
   Widget build(BuildContext context) {
-    // No drags can start on touch (see NativePaneDraggable), so the drop
-    // machinery is dead weight there — skip it entirely.
-    if (isTouchPrimary) return widget.child;
+    // No drag of the system can start on touch (see NativePaneDraggable), so its
+    // drop machinery is dead weight there. A mouse can drag inside the app.
+    if (dragsInApp) {
+      return DragTarget<InAppDrag>(
+        onWillAcceptWithDetails: (_) {
+          if (widget.onDrop == null) return false;
+          _setOver(true);
+          return true;
+        },
+        onMove: (d) {
+          final box = context.findRenderObject()! as RenderBox;
+          _updateAutoScroll(box.globalToLocal(d.offset).dy);
+        },
+        onLeave: (_) {
+          _setOver(false);
+          _stopAutoScroll();
+        },
+        onAcceptWithDetails: (d) {
+          _setOver(false);
+          _stopAutoScroll();
+          if (d.data.files case final files?) widget.onDrop?.call(files);
+        },
+        builder: (_, _, _) => _highlighted(),
+      );
+    }
     return DropRegion(
-      formats: widget.onOsFiles != null || widget.onOsFileData != null
+      formats: widget.onOsDrop != null
           ? const [Formats.plainText, Formats.fileUri]
           : const [Formats.plainText],
       hitTestBehavior: HitTestBehavior.opaque,
       onDropOver: (event) {
-        final items = event.session.items;
-        final isInApp = items.isNotEmpty && items.first.localData is Map;
-        if (isInApp) {
+        if (isOwnDrag(event.session)) {
           if (widget.onDrop == null) return DropOperation.none;
           _updateAutoScroll(event.position.local.dy);
           return DropOperation.copy;
@@ -238,7 +452,7 @@ class _NativePaneDropRegionState extends State<NativePaneDropRegion> {
         // BOTH routes count. Promising copy when only the PATH route exists is
         // what made a browser drop vanish: the badge said it would work, the
         // format was never provided, and nothing happened.
-        return widget.onOsFiles != null || widget.onOsFileData != null
+        return widget.onOsDrop != null
             ? DropOperation.copy
             : DropOperation.none;
       },
@@ -252,47 +466,52 @@ class _NativePaneDropRegionState extends State<NativePaneDropRegion> {
         _stopAutoScroll();
         final items = event.session.items;
         if (items.isEmpty) return;
-        final ld = items.first.localData;
-        if (ld is Map) {
-          widget.onDrop?.call(
-            PaneDragData.fromJson(Map<String, dynamic>.from(ld)),
-          );
+        // A drag of the app has the real files as well. Not to be read here:
+        // they are what it carries anyway.
+        if (ownDragIn(event.session) case final own?) {
+          widget.onDrop?.call(own);
           return;
         }
+        // Asked now, not when this was drawn, which can be a movement ago, and not
+        // later: while the files are read this can be about another folder, or
+        // gone.
+        final to = widget.onOsDrop?.call();
+        final toPaths = to?.paths;
+        final toData = to?.data;
         // PATHS FIRST wherever they exist: the host then has rclone copy the
         // file itself and no bytes travel through the UI at all.
-        if (widget.onOsFiles != null) {
+        if (toPaths != null) {
           final paths = await _readDroppedPaths(items);
-          if (paths.isNotEmpty) {
-            widget.onOsFiles!(paths);
-            return;
-          }
+          if (paths.isNotEmpty) return toPaths(paths);
         }
         // Nothing gave up a path. In a BROWSER nothing ever will - a page is
         // handed a File object and deliberately never the local path behind it -
         // so the Web UI reached exactly here on every drop and silently did
         // nothing, having already shown a copy badge. Read the bytes instead.
-        await _readDroppedData(items);
+        if (toData != null) await _readDroppedData(items, toData);
       },
-      child: Stack(
-        children: [
-          widget.child,
-          if (_over)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color:
-                        (widget.highlightColor ??
-                                Theme.of(context).colorScheme.primary)
-                            .withValues(alpha: 0.12),
-                    borderRadius: widget.borderRadius,
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
+      child: _highlighted(),
     );
   }
+
+  Widget _highlighted() => Stack(
+    children: [
+      widget.child,
+      // Transparent is no highlight. With an opacity it would be a black veil.
+      if (_over && widget.highlightColor?.a != 0)
+        Positioned.fill(
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color:
+                    (widget.highlightColor ??
+                            Theme.of(context).colorScheme.primary)
+                        .withValues(alpha: 0.12),
+                borderRadius: widget.borderRadius,
+              ),
+            ),
+          ),
+        ),
+    ],
+  );
 }

@@ -71,6 +71,7 @@ void main() {
   Future<void> pumpDialog(
     WidgetTester tester, {
     List<Override> extra = const [],
+    String? remote,
   }) async {
     mounts = _RecordingMounts();
     final container = ProviderContainer(
@@ -95,7 +96,7 @@ void main() {
           home: Builder(
             builder: (context) => Scaffold(
               body: TextButton(
-                onPressed: () => showMountDialog(context),
+                onPressed: () => showMountDialog(context, remote: remote),
                 child: const Text('open'),
               ),
             ),
@@ -106,6 +107,30 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('opened on a remote it is about that remote', (tester) async {
+    await pumpDialog(tester, remote: 'drive');
+    final mount = find.widgetWithText(FilledButton, 'Mount');
+    await tester.ensureVisible(mount);
+    if (mountsOntoDriveLetters(windows: Platform.isWindows)) {
+      await tester.tap(mount);
+      await tester.pumpAndSettle();
+      expect(mounts.mountPoints, hasLength(1));
+    } else {
+      // Mount would make a folder in the home of whoever runs this.
+      final folder = defaultMountFolder(
+        home: Platform.environment['HOME']!,
+        fs: 'drive:',
+      );
+      expect(find.widgetWithText(TextField, folder), findsOneWidget);
+      expect(tester.widget<FilledButton>(mount).onPressed, isNotNull);
+    }
+    // One that is gone by now is not picked.
+    await tester.pumpWidget(const SizedBox());
+    await pumpDialog(tester, remote: 'gone');
+    expect(tester.takeException(), isNull);
+    expect(find.text('Pick a remote'), findsOneWidget);
+  });
 
   testWidgets('the dialog offers the kind of mount point this platform takes', (
     tester,

@@ -1,4 +1,8 @@
+import 'package:airclone/src/rclone/models/remote.dart';
+import 'package:airclone/src/state/app_layout.dart';
+import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/view_memory.dart';
+import 'package:airclone/src/ui/column_header.dart' show SortKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -20,6 +24,32 @@ void main() {
     expect(restored.sortKey, 'modified');
     expect(restored.ascending, false);
     expect(restored.gridSize, 140);
+  });
+
+  test('the first remote opened after a start has its view', () async {
+    SharedPreferences.setMockInitialValues({
+      'view_memory_v1':
+          '{"work":{"viewMode":"grid","sortKey":"size","ascending":false,'
+          '"gridSize":140}}',
+    });
+    final c = ProviderContainer(
+      overrides: [
+        // As main() does it.
+        layoutPreferencesProvider.overrideWithValue(
+          await SharedPreferences.getInstance(),
+        ),
+      ],
+    );
+    addTearDown(c.dispose);
+    final opened = c
+        .read(browserAProvider.notifier)
+        .open(const Remote(name: 'work', type: 'drive', fs: 'work:'));
+    final s = c.read(browserAProvider);
+    expect(s.viewMode, ViewMode.grid);
+    expect(s.sortKey, SortKey.size);
+    expect(s.ascending, isFalse);
+    expect(s.gridSize, 140);
+    await opened;
   });
 
   test('ViewPref.fromJson tolerates a malformed/partial map', () {

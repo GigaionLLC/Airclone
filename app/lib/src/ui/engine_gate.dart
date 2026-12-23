@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/android_native.dart';
+import '../state/browser_controller.dart';
 import '../state/engine_controller.dart';
 import '../state/host_platform.dart';
 import 'theme/tokens.dart';
@@ -21,6 +24,7 @@ class EngineGate extends ConsumerWidget {
     }
     final notInstalled = engine.phase == EnginePhase.notInstalled;
     final error = engine.phase == EnginePhase.error;
+    final ctrl = ref.read(engineControllerProvider.notifier);
     final busy =
         engine.phase == EnginePhase.locating ||
         engine.phase == EnginePhase.provisioning ||
@@ -84,25 +88,30 @@ class EngineGate extends ConsumerWidget {
                   width: 22,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 ),
-              if ((notInstalled || error) && canDownload)
+              if (notInstalled && canDownload ||
+                  error && canDownload && engine.needsDownload)
                 FilledButton.icon(
-                  onPressed: () => ref
-                      .read(engineControllerProvider.notifier)
-                      .installAndStart(),
+                  onPressed: ctrl.installAndStart,
                   icon: const Icon(Icons.download, size: 18),
-                  label: Text(
-                    error ? 'Retry download' : 'Download rclone engine',
-                  ),
+                  label: const Text('Download rclone engine'),
+                )
+              else if (error)
+                FilledButton.icon(
+                  onPressed: ctrl.startAgain,
+                  icon: const Icon(Icons.refresh, size: 18),
+                  label: const Text('Start again'),
                 ),
-              if (error) ...[
+              if (error && canDownload) ...[
                 const SizedBox(height: Space.x2),
-                TextButton(
-                  onPressed: () =>
-                      ref.read(engineControllerProvider.notifier).bootstrap(),
-                  child: Text(
-                    canDownload ? 'Re-check for a local rclone' : 'Try again',
-                  ),
-                ),
+                engine.needsDownload
+                    ? TextButton(
+                        onPressed: ctrl.bootstrap,
+                        child: const Text('Look for rclone on this computer'),
+                      )
+                    : TextButton(
+                        onPressed: ctrl.installAndStart,
+                        child: const Text('Download a new rclone engine'),
+                      ),
               ],
             ],
           ),
@@ -124,9 +133,20 @@ class _PasswordGate extends ConsumerStatefulWidget {
 
 class _PasswordGateState extends ConsumerState<_PasswordGate> {
   final _c = TextEditingController();
+  final _focus = FocusNode(debugLabel: 'config password');
+
+  @override
+  void initState() {
+    super.initState();
+    // Autofocus gives way to a window that has the focus already.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focus.requestFocus();
+    });
+  }
 
   @override
   void dispose() {
+    _focus.dispose();
     _c.dispose();
     super.dispose();
   }
@@ -174,8 +194,8 @@ class _PasswordGateState extends ConsumerState<_PasswordGate> {
               const SizedBox(height: Space.x5),
               TextField(
                 controller: _c,
+                focusNode: _focus,
                 obscureText: true,
-                autofocus: true,
                 decoration: InputDecoration(
                   isDense: true,
                   hintText: 'Config password',
@@ -199,6 +219,34 @@ class _PasswordGateState extends ConsumerState<_PasswordGate> {
         ),
       ),
     );
+  }
+}
+
+/// [StorageAccessBanner] on top of the start page of [pane] and of every folder
+/// of the device, for as long as Android leaves the files out of those.
+class StorageAccessHint extends ConsumerWidget {
+  const StorageAccessHint({super.key, required this.pane});
+  final int pane;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen(needsFileAccessProvider, (was, now) {
+      final s = ref.read(paneProvider(pane));
+      if (was == true && !now && (s.remote?.isLocal ?? false)) {
+        unawaited(ref.read(paneProvider(pane).notifier).refresh());
+      }
+    });
+    final here = ref.watch(
+      paneProvider(
+        pane,
+      ).select((s) => !s.activeIsConsole && (s.remote?.isLocal ?? true)),
+    );
+    return here && ref.watch(needsFileAccessProvider)
+        ? const Padding(
+            padding: EdgeInsets.symmetric(horizontal: Space.x3),
+            child: StorageAccessBanner(),
+          )
+        : const SizedBox.shrink();
   }
 }
 
@@ -243,6 +291,7 @@ class _StorageAccessBannerState extends ConsumerState<StorageAccessBanner>
         borderRadius: BorderRadius.circular(Radii.md),
         onTap: requestAllFilesAccess,
         child: Container(
+          constraints: const BoxConstraints(minHeight: 48),
           padding: const EdgeInsets.all(Space.x3),
           decoration: BoxDecoration(
             color: c.primary.withValues(alpha: 0.10),

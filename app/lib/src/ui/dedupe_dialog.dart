@@ -4,15 +4,28 @@ import 'package:flutter/material.dart';
 import '../rclone/models/remote.dart';
 import '../state/cloud_placeholder.dart';
 import '../state/dedupe.dart';
+import '../state/pane_search.dart' show pathBelow;
+import '../state/tree_state.dart' show leafOf, parentOf;
+import 'delete_action.dart' show DeleteDone, DeleteItem;
 import 'dialog_body.dart';
 import 'format.dart';
+import 'op_failure.dart';
+import 'size_total.dart';
 import 'theme/tokens.dart';
+import 'overflow_name.dart';
+
+/// Deletes copies on a disk of this computer. Null when the user said no.
+typedef DedupeDelete =
+    Future<DeleteDone?> Function(BuildContext context, List<DeleteItem> copies);
 
 /// Finds content-identical files (same size + hash) under [basePath] and lets
 /// the user keep one copy per group and delete the rest. Deletion targets each
-/// copy by its unique path via `operations/deletefile`, so it is unambiguous
-/// (unlike same-name Drive duplicates, which share a path). [onChanged] is
+/// copy by its path via `operations/deletefile`, so files that share one path
+/// (Google Drive allows it) are left out, and counted. [onChanged] is
 /// called after any deletion so the caller can refresh the pane.
+///
+/// [deleteLocal] does the deleting instead, questions included, on a disk of this
+/// computer, where copies go to the bin.
 Future<void> showDedupeDialog(
   BuildContext context, {
   required RcloneClient client,
@@ -21,6 +34,7 @@ Future<void> showDedupeDialog(
   required String label,
   required String basePath,
   required Future<void> Function() onChanged,
+  DedupeDelete? deleteLocal,
 }) => showDialog<void>(
   context: context,
   // Closed only via the (busy-guarded) X — never scrim-tap mid-delete.
@@ -32,6 +46,7 @@ Future<void> showDedupeDialog(
     label: label,
     basePath: basePath,
     onChanged: onChanged,
+    deleteLocal: deleteLocal,
   ),
 );
 
@@ -43,6 +58,7 @@ class _DedupeDialog extends StatefulWidget {
     required this.label,
     required this.basePath,
     required this.onChanged,
+    this.deleteLocal,
   });
   final RcloneClient client;
   final Remote remote;
@@ -50,6 +66,7 @@ class _DedupeDialog extends StatefulWidget {
   final String label;
   final String basePath;
   final Future<void> Function() onChanged;
+  final DedupeDelete? deleteLocal;
 
   @override
   State<_DedupeDialog> createState() => _DedupeDialogState();
@@ -60,7 +77,11 @@ class _DedupeDialogState extends State<_DedupeDialog> {
   bool _deleting = false;
   String? _error;
   String? _status;
+  bool _statusFailed = false;
   List<DupGroup>? _groups;
+
+  /// Files that share a path with another one; see [sharedPaths].
+  int _leftOut = 0;
 
   /// Per-group index of the copy to KEEP (default 0); the rest are deleted.
   final _keep = <int, int>{};
@@ -70,13 +91,17 @@ class _DedupeDialogState extends State<_DedupeDialog> {
 
   int _gen = 0;
 
-  Future<void> _scan() async {
+  /// [status] stays up as the outcome of what was done just before, in the
+  /// error colour when some of it [failed].
+  Future<void> _scan({String? status, bool failed = false}) async {
     final g = ++_gen;
     setState(() {
       _scanning = true;
       _error = null;
-      _status = null;
+      _status = status;
+      _statusFailed = failed;
       _groups = null;
+      _leftOut = 0;
       _keep.clear();
       _skip.clear();
     });
@@ -107,21 +132,24 @@ class _DedupeDialogState extends State<_DedupeDialog> {
         );
         if (g != _gen || !mounted) return;
         var count = 0;
-        var bytes = 0;
+        final sizes = <int>[];
         for (final f in probe) {
           if (f.isDir) continue;
           count++;
-          // f.size is an int on the model, so the old "is num" guard went
-          // with the Map it was guarding.
-          if (f.size > 0) bytes += f.size;
+          sizes.add(f.size);
         }
         if (g != _gen || !mounted) return;
         if (count > 0) {
-          final ok = await _confirmHydrate(count, bytes, wrapper: true);
+          final ok = await _confirmHydrate(
+            count,
+            SizeTotal.ofSizes(sizes),
+            wrapper: true,
+          );
           if (!ok || g != _gen || !mounted) {
             if (mounted && g == _gen) {
               setState(() {
                 _scanning = false;
+                _statusFailed = false;
                 _status = 'Scan cancelled - nothing was downloaded.';
               });
             }
@@ -137,7 +165,7 @@ class _DedupeDialogState extends State<_DedupeDialog> {
         });
         if (g != _gen || !mounted) return;
         var onlineCount = 0;
-        var onlineBytes = 0;
+        final onlineSizes = <int>[];
         // How many entries we could actually resolve to a filesystem path, and
         // the totals if we could not. A named local remote configured without a
         // root (`localdisk:`) has no root to join onto, so a RELATIVE browse
@@ -147,48 +175,53 @@ class _DedupeDialogState extends State<_DedupeDialog> {
         // typical Windows setup, so it is the case that matters most.
         var resolved = 0;
         var allCount = 0;
-        var allBytes = 0;
+        final allSizes = <int>[];
         for (final item in (probe['list'] as List? ?? const [])) {
           final m = (item as Map).cast<String, dynamic>();
           if ((m['IsDir'] ?? false) as bool) continue;
-          final p = (m['Path'] ?? '') as String;
-          final within = widget.basePath.isEmpty ? p : '${widget.basePath}/$p';
-          final s = m['Size'];
+          // The whole path from the top of the remote, see [pathBelow].
+          final within = (m['Path'] ?? '') as String;
+          final entry = RcloneFile.fromJson(m);
           allCount++;
-          if (s is num && s > 0) allBytes += s.toInt();
+          allSizes.add(entry.size);
           if (localAbsolutePath(widget.remote, within) != null) resolved++;
           // The map came straight from operations/list, so on web it
           // already carries the host's answer; rebuilding the entry is how
           // that reaches the guard instead of being discarded here.
-          if (wouldHydrateOnRead(
-            widget.remote,
-            within,
-            entry: RcloneFile.fromJson(m),
-          )) {
+          if (wouldHydrateOnRead(widget.remote, within, entry: entry)) {
             onlineCount++;
-            if (s is num && s > 0) onlineBytes += s.toInt();
+            onlineSizes.add(entry.size);
           }
         }
         if (g != _gen || !mounted) return;
         if (resolved == 0 && allCount > 0) {
           // We proved nothing. Ask about the whole scan rather than report a
           // confident zero we never established.
-          final ok = await _confirmHydrate(allCount, allBytes, wrapper: true);
+          final ok = await _confirmHydrate(
+            allCount,
+            SizeTotal.ofSizes(allSizes),
+            wrapper: true,
+          );
           if (!ok || g != _gen || !mounted) {
             if (mounted && g == _gen) {
               setState(() {
                 _scanning = false;
+                _statusFailed = false;
                 _status = 'Scan cancelled - nothing was downloaded.';
               });
             }
             return;
           }
         } else if (onlineCount > 0) {
-          final ok = await _confirmHydrate(onlineCount, onlineBytes);
+          final ok = await _confirmHydrate(
+            onlineCount,
+            SizeTotal.ofSizes(onlineSizes),
+          );
           if (!ok || g != _gen || !mounted) {
             if (mounted && g == _gen) {
               setState(() {
                 _scanning = false;
+                _statusFailed = false;
                 _status = 'Scan cancelled — nothing was downloaded.';
               });
             }
@@ -202,21 +235,30 @@ class _DedupeDialogState extends State<_DedupeDialog> {
         'opt': {'recurse': true, 'showHash': true, 'noModTime': true},
       });
       if (g != _gen || !mounted) return;
+      final items = [
+        for (final item in (res['list'] as List? ?? const []))
+          (item as Map).cast<String, dynamic>(),
+      ];
+      final shared = sharedPaths(items);
       final files = <DupFile>[];
-      for (final item in (res['list'] as List? ?? const [])) {
-        final f = DupFile.fromJson((item as Map).cast<String, dynamic>());
-        if (f != null) files.add(f);
+      var leftOut = 0;
+      for (final m in items) {
+        final f = DupFile.fromJson(m);
+        // Not in this folder: nothing to offer for a delete.
+        if (f == null || pathBelow(widget.basePath, f.path) == null) continue;
+        shared.contains(f.path) ? leftOut++ : files.add(f);
       }
       final groups = findDuplicateGroups(files);
       setState(() {
         _scanning = false;
+        _leftOut = leftOut;
         _groups = groups;
       });
     } catch (e) {
       if (g != _gen || !mounted) return;
       setState(() {
         _scanning = false;
-        _error = e is RcloneException ? e.message : '$e';
+        _error = failureReason(e);
       });
     }
   }
@@ -224,11 +266,14 @@ class _DedupeDialogState extends State<_DedupeDialog> {
   /// Consent gate shown when a scan would hydrate online-only cloud files.
   Future<bool> _confirmHydrate(
     int count,
-    int bytes, {
+    SizeTotal total, {
     bool wrapper = false,
   }) async {
     final c = AircloneTheme.of(context);
-    final n = count == 1 ? '1 file' : '$count files';
+    final size = total.label;
+    final n =
+        '${count == 1 ? '1 file' : '$count files'} in this folder'
+        '${size == null ? '' : ' ($size)'}';
     return await showDialog<bool>(
           context: context,
           builder: (_) => AlertDialog(
@@ -236,13 +281,13 @@ class _DedupeDialogState extends State<_DedupeDialog> {
             title: const Text('Download online-only files?'),
             content: Text(
               wrapper
-                  ? '$n in this folder (${humanSize(bytes)}) sit on local '
+                  ? '$n sit on local '
                         'storage through this remote. If that storage is a '
                         'sync folder (Proton Drive, OneDrive, iCloud), files '
                         'kept online-only will be DOWNLOADED in full. Which '
                         'ones cannot be told apart from here, so this counts '
                         'all of them. Continue?'
-                  : '$n in this folder (${humanSize(bytes)}) live only in the '
+                  : '$n live only in the '
                         'cloud. Comparing file contents to find duplicates '
                         'will DOWNLOAD them in full to this device. Continue?',
             ),
@@ -276,9 +321,49 @@ class _DedupeDialogState extends State<_DedupeDialog> {
     return out;
   }
 
+  /// The copies through [_DedupeDialog.deleteLocal].
+  Future<void> _deleteLocal(DedupeDelete delete, List<DupFile> targets) async {
+    setState(() {
+      _deleting = true;
+      _error = null;
+      _status = null;
+    });
+    DeleteDone? done;
+    try {
+      done = await delete(context, [
+        for (final t in targets)
+          (
+            parentPath: parentOf(t.path),
+            file: RcloneFile(
+              name: leafOf(t.path),
+              path: t.path,
+              isDir: false,
+              size: t.size,
+            ),
+          ),
+      ]);
+      if (done?.report != null) await widget.onChanged();
+    } catch (_) {
+      // Refreshing the pane must not leave this dialog busy.
+    }
+    if (!mounted) return;
+    setState(() => _deleting = false);
+    if (done == null) return;
+    final deleted = done.report?.deleted ?? 0;
+    await _scan(
+      status:
+          done.said ??
+          'Deleted $deleted duplicate ${deleted == 1 ? 'copy' : 'copies'}.',
+      failed: done.problem != null,
+    );
+  }
+
   Future<void> _delete() async {
     final targets = _targets();
     if (targets.isEmpty) return;
+    if (widget.deleteLocal case final delete?) {
+      return _deleteLocal(delete, targets);
+    }
     final ok = await _confirm(targets.length);
     if (!ok || !mounted) return;
     setState(() {
@@ -291,14 +376,11 @@ class _DedupeDialogState extends State<_DedupeDialog> {
     String? firstError;
     for (final t in targets) {
       try {
-        final remote = widget.basePath.isEmpty
-            ? t.path
-            : '${widget.basePath}/${t.path}';
-        await RcApi(widget.client).operations.deleteFile(widget.fs, remote);
+        await RcApi(widget.client).operations.deleteFile(widget.fs, t.path);
         done++;
       } catch (e) {
         failed++;
-        firstError ??= e is RcloneException ? e.message : '$e';
+        firstError ??= failureReason(e);
       }
     }
     // Pane refresh is best-effort — never let it strand the dialog as busy.
@@ -308,14 +390,14 @@ class _DedupeDialogState extends State<_DedupeDialog> {
       /* ignore */
     }
     if (!mounted) return;
-    setState(() {
-      _deleting = false;
-      _status = failed == 0
+    setState(() => _deleting = false);
+    // Re-scan so the list reflects what's left, and keep saying what happened.
+    await _scan(
+      status: failed == 0
           ? 'Deleted $done duplicate ${done == 1 ? 'copy' : 'copies'}.'
-          : 'Deleted $done; $failed could not be removed'
-                '${firstError != null ? ' ($firstError)' : ''}.';
-    });
-    await _scan(); // re-scan so the list reflects what's left
+          : 'Deleted $done; $failed could not be removed ($firstError).',
+      failed: failed > 0,
+    );
   }
 
   Future<bool> _confirm(int n) async {
@@ -375,14 +457,13 @@ class _DedupeDialogState extends State<_DedupeDialog> {
                     ),
                     const SizedBox(width: Space.x2),
                     Expanded(
-                      child: Text(
+                      child: OverflowName(
                         'Find duplicates in ${widget.label}',
                         style: TextStyle(
                           color: c.text,
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
                         ),
-                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     IconButton(
@@ -400,6 +481,15 @@ class _DedupeDialogState extends State<_DedupeDialog> {
                   'that expose no file hashes can’t be scanned.',
                   style: TextStyle(color: c.textFaint, fontSize: 11),
                 ),
+                if (_leftOut > 0) ...[
+                  const SizedBox(height: Space.x1),
+                  Text(
+                    '${_leftOut == 1 ? '1 file was' : '$_leftOut files were'} '
+                    'left out: another file in the same folder has the same '
+                    'name, so the wrong one could be deleted.',
+                    style: TextStyle(color: c.warning, fontSize: 12),
+                  ),
+                ],
                 const SizedBox(height: Space.x3),
                 Expanded(child: _body(c)),
                 const SizedBox(height: Space.x2),
@@ -452,8 +542,10 @@ class _DedupeDialogState extends State<_DedupeDialog> {
               children: [
                 Expanded(
                   child: Text(
-                    '${g.files.length} copies · ${humanSize(g.size)} each · '
-                    '${humanSize(g.reclaimable)} reclaimable',
+                    g.size < 0
+                        ? '${g.files.length} copies · size unknown'
+                        : '${g.files.length} copies · ${humanSize(g.size)} each · '
+                              '${humanSize(g.reclaimable)} reclaimable',
                     style: TextStyle(color: c.textMuted, fontSize: 11),
                   ),
                 ),
@@ -509,7 +601,7 @@ class _DedupeDialogState extends State<_DedupeDialog> {
             ),
             Expanded(
               child: Text(
-                f.path,
+                pathBelow(widget.basePath, f.path) ?? f.path,
                 style: TextStyle(
                   color: willDelete ? c.textFaint : c.text,
                   fontSize: 12,
@@ -536,20 +628,27 @@ class _DedupeDialogState extends State<_DedupeDialog> {
   Widget _footer(AircloneColors c) {
     final groups = _groups;
     final targets = groups == null ? const <DupFile>[] : _targets();
-    final reclaim = targets.fold<int>(0, (s, f) => s + f.size);
+    final reclaim = SizeTotal.ofSizes(targets.map((f) => f.size)).label;
     return Row(
       children: [
         if (_status != null)
           Expanded(
             child: Text(
               _status!,
-              style: TextStyle(color: c.success, fontSize: 12),
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: _statusFailed ? c.error : c.success,
+                fontSize: 12,
+              ),
             ),
           )
         else if (groups != null && groups.isNotEmpty)
           Expanded(
             child: Text(
-              '${targets.length} marked · ${humanSize(reclaim)} to free',
+              reclaim == null
+                  ? '${targets.length} marked'
+                  : '${targets.length} marked · $reclaim to free',
               style: TextStyle(color: c.textMuted, fontSize: 12),
             ),
           )

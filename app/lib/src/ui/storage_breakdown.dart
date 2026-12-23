@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../state/browser_controller.dart';
 import '../state/file_ops.dart';
 import 'dialog_body.dart';
-import 'format.dart';
+import 'size_total.dart';
 import 'theme/tokens.dart';
 
 /// Shows where space goes in the current folder: each subfolder sized via
@@ -19,10 +19,11 @@ Future<void> showStorageBreakdown(
 );
 
 class _Row {
-  const _Row(this.name, this.bytes, this.count);
+  const _Row(this.name, this.bytes, this.count, this.size);
   final String name;
   final int bytes;
   final int count;
+  final SizeTotal size;
 }
 
 class _StorageBreakdownDialog extends ConsumerStatefulWidget {
@@ -51,7 +52,11 @@ class _StorageBreakdownDialogState
       setState(() => _error = 'No remote open.');
       return;
     }
-    final dirs = state.visibleEntries.where((e) => e.isDir).toList();
+    // Hidden folders too: they take room like any other.
+    final dirs = [
+      for (final e in state.entries)
+        if (e.isDir && matchesName(e.name, state.filter)) e,
+    ];
     final ops = ref.read(fileOpsProvider);
     try {
       final sizes = await Future.wait(
@@ -62,7 +67,12 @@ class _StorageBreakdownDialogState
       );
       final rows = <_Row>[
         for (var i = 0; i < dirs.length; i++)
-          _Row(dirs[i].name, sizes[i].$2, sizes[i].$1),
+          _Row(
+            dirs[i].name,
+            sizes[i].$2,
+            sizes[i].$1,
+            SizeTotal.measured(sizes[i].$2, sizeless: sizes[i].sizeless),
+          ),
       ]..sort((a, b) => b.bytes.compareTo(a.bytes));
       if (mounted) setState(() => _rows = rows);
     } catch (e) {
@@ -77,8 +87,12 @@ class _StorageBreakdownDialogState
     final maxBytes = (rows != null && rows.isNotEmpty && rows.first.bytes > 0)
         ? rows.first.bytes
         : 1;
-    final total =
-        rows?.fold<int>(0, (s, r) => s + (r.bytes < 0 ? 0 : r.bytes)) ?? 0;
+    final total = SizeTotal.sum([
+      for (final r in rows ?? const <_Row>[]) r.size,
+    ]);
+    final totalLabel = total.label == null
+        ? 'total size unknown'
+        : '${total.label} total';
     return AlertDialog(
       backgroundColor: c.surfaceRaised,
       title: const Text('Storage breakdown'),
@@ -106,7 +120,7 @@ class _StorageBreakdownDialogState
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '${rows.length} folders · ${humanSize(total)} total',
+                    '${rows.length} folders · $totalLabel',
                     style: TextStyle(color: c.textMuted, fontSize: 12),
                   ),
                   const SizedBox(height: Space.x2),
@@ -150,7 +164,7 @@ class _StorageBreakdownDialogState
                 ),
               ),
               Text(
-                r.bytes < 0 ? '—' : humanSize(r.bytes),
+                r.size.label ?? '—',
                 style: TextStyle(color: c.textMuted, fontSize: 11),
               ),
             ],

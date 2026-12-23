@@ -2,7 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:airclone_rc/airclone_rc.dart';
 import '../rclone/models/remote.dart';
+import 'bucket_folders.dart';
 import 'engine_controller.dart';
+import 'set_aside.dart';
+import 'transfer_options.dart';
 
 /// Joins a remote-relative parent path with a leaf [name], avoiding a leading
 /// slash when [parent] is empty (the remote root).
@@ -16,7 +19,23 @@ String _parentOf(String path) {
   return i < 0 ? '' : path.substring(0, i);
 }
 
-/// Cancels a long [FileOps.compare].
+/// [path] within [r] as an fs of its own, for the `sync/*` calls, which take
+/// whole folders.
+///
+/// Always ends in a slash: a bucket can hold a file and a folder with one name,
+/// and without the slash the backend looks for the file first.
+String folderFs(Remote r, String path) {
+  final fs = r.fs;
+  final joined = fs.isEmpty || fs.endsWith(':') || fs.endsWith('/');
+  return '$fs${joined ? '' : '/'}$path/';
+}
+
+/// The engine stopped answering about a job it may still be running.
+class _LostJob extends RcloneException {
+  _LostJob(super.method, super.message);
+}
+
+/// Cancels a long [FileOps.compare] or the delete of a folder.
 ///
 /// A comparison over a large tree runs for minutes, and until now the dialog
 /// offered no way out: closing it left the job running on the engine. Holding
@@ -96,8 +115,9 @@ class CompareResult {
 ///
 /// These are the quick, non-streaming mutations the browser issues directly
 /// (create / rename / delete). Long-running transfers belong to the jobs module.
-/// Every method resolves once rclone reports success and throws [RcloneException]
-/// on failure; callers refresh the browser afterwards.
+/// Every method that changes something resolves once rclone reports success and
+/// throws [RcloneException] on failure, a missing engine included; callers
+/// refresh the browser afterwards.
 class FileOps {
   FileOps(this._ref);
 
@@ -106,42 +126,623 @@ class FileOps {
   /// The live engine client, or `null` when the engine is not ready.
   RcloneClient? get _client => _ref.read(engineControllerProvider).client;
 
+  /// The live engine client, for an operation that must not look done when
+  /// there is no engine to do it.
+  RcloneClient _clientFor(String method) =>
+      _client ?? (throw RcloneException(method, 'Engine not ready'));
+
   /// Creates a new folder named [name] under [parentPath] within [r].
   ///
-  /// Maps to `operations/mkdir {fs, remote}` where `remote` is the full
-  /// remote-relative path of the new folder.
+  /// Returning normally means that it is there: see [BucketFolders.make].
   Future<void> newFolder(Remote r, String parentPath, String name) async {
-    final client = _client;
-    if (client == null) return;
-    await RcApi(client).operations.mkdir(r.fs, join(parentPath, name));
+    final client = _clientFor('operations/mkdir');
+    await BucketFolders(client).make((fs: r.fs, path: join(parentPath, name)));
   }
+
+  /// What a new folder in [parentPath] would be to the service, `bucket` or
+  /// `container`, or null when it is a plain folder.
+  Future<String?> bucketIn(Remote r, String parentPath) async {
+    final client = _client;
+    // Only the first two folders can be the top of what is behind a remote.
+    if (client == null || r.isLocal || parentPath.contains('/')) return null;
+    try {
+      return await BucketFolders(client).bucketIn((fs: r.fs, path: parentPath));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// What to know before making a folder in [parentPath], in a line, or null.
+  Future<String?> newFolderNote(Remote r, String parentPath) async {
+    final client = _client;
+    if (client == null || r.isLocal) return null;
+    try {
+      return await BucketFolders(client).noteFor((fs: r.fs, path: parentPath));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Whether there is anything called [name] in the folder [parentPath].
+  Future<bool> isThere(Remote r, String parentPath, String name) async =>
+      await RcApi(
+        _clientFor('operations/stat'),
+      ).operations.stat(r.fs, join(parentPath, name)) !=
+      null;
 
   /// Renames the entry at [path] within [r] to [newName], keeping it in place.
   ///
-  /// Maps to `operations/movefile` within a single remote (src/dst fs equal).
-  Future<void> rename(Remote r, String path, String newName) async {
-    final client = _client;
-    if (client == null) return;
+  /// A file maps to `operations/movefile` within a single remote (src/dst fs
+  /// equal), which overwrites whatever already has the new name without a word.
+  /// So the folder it is in is listed first, and a name that is taken, or a
+  /// folder that cannot be listed, throws and renames nothing. The engine is
+  /// told to leave alone what has the name by then; it calls that a success, so
+  /// the old name is looked for afterwards. What remains is the moment between
+  /// the engine's own look and the rename.
+  ///
+  /// `movefile` refuses folders, so those go through [_renameFolder]. [isDir]
+  /// says which one is meant where a file and a folder share the name; without
+  /// it the listing decides.
+  Future<void> rename(
+    Remote r,
+    String path,
+    String newName, {
+    bool? isDir,
+  }) async {
+    const method = 'operations/movefile';
+    final client = _clientFor(method);
+    final parent = _parentOf(path);
+    final oldName = path.substring(path.lastIndexOf('/') + 1);
+    if (newName == oldName) return;
+    if (const {'', '.', '..'}.contains(newName) || newName.contains('/')) {
+      throw RcloneException(method, '"$newName" cannot be used as a name.');
+    }
+    final there = await RcApi(
+      client,
+    ).operations.listOrNull(r.listFs, parent, opt: Remote.namesOpt);
+    if (there == null) {
+      throw RcloneException(
+        method,
+        'Could not check whether the name is free.',
+      );
+    }
+    // Google Drive allows two files with one name; a path cannot say which.
+    for (final dir in [false, true]) {
+      if (there.where((e) => e.name == oldName && e.isDir == dir).length > 1) {
+        throw RcloneException(
+          method,
+          'There are several here with the name "$oldName", and they '
+          "can't be told apart by it.",
+        );
+      }
+    }
+    final taken = await _takenBy(client, r, there, oldName, newName);
+    if (taken != null) {
+      throw RcloneException(
+        method,
+        'A file or folder named "$taken" already exists here.',
+      );
+    }
+    final kinds = {
+      for (final e in there)
+        if (e.name == oldName) e.isDir,
+    };
+    if (isDir == null && kinds.length > 1) {
+      throw RcloneException(
+        method,
+        'There is both a file and a folder with the name "$oldName".',
+      );
+    }
+    if (isDir ?? kinds.contains(true)) {
+      final names = {for (final e in there) e.name};
+      await _renameFolder(client, r, parent, oldName, newName, names);
+      return;
+    }
     await RcApi(client).operations.moveFile(
       srcFs: r.fs,
       srcRemote: path,
       dstFs: r.fs,
-      dstRemote: join(_parentOf(path), newName),
+      dstRemote: join(parent, newName),
+      options: const RcOptions(config: {'IgnoreExisting': true}),
     );
+    if (await _stillCalled(client, r, path, newName)) {
+      throw RcloneException(
+        method,
+        'It was not renamed. There may be a file named "$newName" here by now, '
+        'which was not replaced.',
+      );
+    }
+  }
+
+  /// Whether the file at [path] has kept its name. Where only the case was to
+  /// change, the remote may find it by either name, so its folder has to say.
+  Future<bool> _stillCalled(
+    RcloneClient client,
+    Remote r,
+    String path,
+    String newName,
+  ) async {
+    final ops = RcApi(client).operations;
+    final oldName = path.substring(path.lastIndexOf('/') + 1);
+    try {
+      if (oldName.toLowerCase() != newName.toLowerCase()) {
+        return await ops.stat(r.fs, path) != null;
+      }
+      final there = await ops.listOrNull(
+        r.listFs,
+        _parentOf(path),
+        opt: Remote.namesOpt,
+      );
+      if (there != null) return there.any((e) => e.name == oldName);
+    } catch (_) {
+      // Said below.
+    }
+    throw RcloneException(
+      'operations/movefile',
+      'Could not check the result. Refresh to see what it is called now.',
+    );
+  }
+
+  /// Renames a folder with `sync/move`, which renames on the remote where the
+  /// backend can and otherwise moves file by file.
+  ///
+  /// The danger is a target that already IS this folder, as `Photos` is
+  /// `photos` on Windows: moving file by file then finds every file in place
+  /// and deletes the "source". So the target is asked for first, and a change
+  /// of case only goes through a temporary name when the target answers.
+  Future<void> _renameFolder(
+    RcloneClient client,
+    Remote r,
+    String parent,
+    String oldName,
+    String newName,
+    Set<String> names,
+  ) async {
+    const method = 'sync/move';
+    // An engine on Windows reads a backslash in an fs as a path separator, so
+    // this would move another folder, or move this one into a new folder.
+    if ('$parent$oldName$newName'.contains(r'\')) {
+      final about = await RcApi(client).core.send('core/version', const {});
+      if (about['os'] == 'windows') {
+        throw RcloneException(
+          method,
+          r'A folder with "\" in its path or name cannot be renamed here.',
+        );
+      }
+    }
+    String at(String name) => folderFs(r, join(parent, name));
+    final inUse = await _answers(client, at(newName));
+    if (inUse && newName.toLowerCase() != oldName.toLowerCase()) {
+      throw RcloneException(
+        method,
+        'A file or folder named "$newName" already exists here.',
+      );
+    }
+
+    String? temp;
+    if (inUse) {
+      var n = DateTime.now().millisecondsSinceEpoch;
+      do {
+        temp = 'airclone-rename-${(n++).toRadixString(36)}';
+      } while (names.contains(temp));
+    }
+    final candidates = [oldName, newName, ?temp];
+    // Object storage does not move folders, only the files in them.
+    final folders = BucketFolders(client);
+    final from = (fs: r.fs, path: join(parent, oldName));
+    final inside = await folders.needsKeeper(from)
+        ? ['', ...await folders.foldersIn(from)]
+        : null;
+    try {
+      if (temp == null) {
+        await _moveFolder(client, at(oldName), at(newName));
+      } else {
+        await _moveFolder(client, at(oldName), at(temp));
+        if (await _answers(client, at(newName))) {
+          throw RcloneException(method, '"$newName" is still in use.');
+        }
+        await _moveFolder(client, at(temp), at(newName));
+      }
+    } on _LostJob catch (e) {
+      // Not undone: two moves of one folder at a time could lose files.
+      final now = await _present(client, r, parent, candidates);
+      throw RcloneException(method, '${e.message} ${_whereabouts(now)}'.trim());
+    } catch (e) {
+      var now = await _present(client, r, parent, candidates);
+      if (temp != null && (now == null || now.contains(temp))) {
+        try {
+          await _moveFolder(client, at(temp), at(oldName));
+        } catch (_) {
+          // The message below says where it is.
+        }
+        now = await _present(client, r, parent, candidates);
+      }
+      final why = _reason(e);
+      if (now != null && now.length == 1 && now.single == oldName) {
+        throw RcloneException(method, why);
+      }
+      throw RcloneException(
+        method,
+        '${_whereabouts(now, orElse: candidates)} ($why)',
+      );
+    }
+    if (inside != null) {
+      final lost = await folders.keep((
+        fs: r.fs,
+        path: join(parent, newName),
+      ), inside);
+      if (lost.isNotEmpty) {
+        final now = await _present(client, r, parent, candidates);
+        if (now != null && !now.contains(newName)) {
+          throw RcloneException(
+            method,
+            '"$oldName" was not renamed, because "$newName" could not be made. '
+            'You may not have the right to write here.',
+          );
+        }
+        throw RcloneException(
+          method,
+          'The files are in "$newName" now, but the empty folders could not be '
+          'made there. They are still in "$oldName".',
+        );
+      }
+      await folders.removeEmpty(from);
+    }
+    // A move that skipped something still counts as a success for the engine.
+    final now = await _present(client, r, parent, candidates);
+    if (now != null && now.contains(oldName)) {
+      throw RcloneException(
+        method,
+        'Not everything was moved. ${_whereabouts(now)}',
+      );
+    }
+  }
+
+  /// Whether [fs] leads to a folder. Throws when that is not clear.
+  ///
+  /// Asked with the very fs the move will use, so it sees what the move sees:
+  /// the engine keeps an fs, and what it knows about it, for some minutes.
+  Future<bool> _answers(RcloneClient client, String fs) async {
+    final unclear = RcloneException(
+      'sync/move',
+      'Could not check whether the name is free.',
+    );
+    final List<RcloneFile>? inside;
+    try {
+      inside = await RcApi(client).operations.listOrNull(
+        fs,
+        '',
+        opt: const {'noModTime': true, 'showHash': false},
+      );
+    } on RcloneException catch (e) {
+      if (e.message.contains('directory not found')) return false;
+      throw unclear;
+    }
+    if (inside == null) throw unclear;
+    if (inside.isNotEmpty) return true;
+    // A bucket lists any name at all as an empty folder.
+    try {
+      final info = await RcApi(client).operations.fsInfo(fs);
+      final features = info['Features'];
+      return !(features is Map && features['CanHaveEmptyDirectories'] == false);
+    } catch (_) {
+      return true;
+    }
+  }
+
+  /// Moves everything in [srcFs] to [dstFs], empty folders included, and waits.
+  /// What has the same name there is left alone, and its twin stays in [srcFs].
+  Future<void> _moveFolder(
+    RcloneClient client,
+    String srcFs,
+    String dstFs, {
+    Map<String, Object?> config = const {'IgnoreExisting': true},
+    Map<String, Object?>? filter,
+    CompareJob? stop,
+  }) async {
+    const method = 'sync/move';
+    final int jobid;
+    try {
+      final job = await RcApi(client).sync.move(
+        srcFs: srcFs,
+        dstFs: dstFs,
+        // Both, or a backend that moves file by file drops the empty ones.
+        extra: const {'createEmptySrcDirs': true, 'deleteEmptySrcDirs': true},
+        options: RcOptions(async: true, config: config, filter: filter),
+      );
+      jobid = job.id;
+    } catch (e) {
+      // rclone itself says 500 at most. Anything else, such as no answer or a
+      // proxy's error page, leaves open whether it has started.
+      final status = e is RcloneException ? e.statusCode : null;
+      if (status != null && status <= 500) rethrow;
+      throw _LostJob(method, 'The engine did not answer (${_reason(e)}).');
+    }
+    stop?._attach(client, jobid);
+    if (stop?.cancelled ?? false) await stop!.cancel();
+    await _finished(client, method, jobid, patience: 10);
+  }
+
+  /// Moves what is in the folder [from] at the top of [r] to the top itself,
+  /// over what has the same names there. With [aside], what it replaces is kept
+  /// in the folder of that name meanwhile, and what did not get its new one is
+  /// put back when this fails. Neither folder is left when it works.
+  Future<void> moveUp(
+    Remote r,
+    String from, {
+    String? aside,
+    CompareJob? stop,
+  }) async {
+    final client = _clientFor('sync/move');
+    var filter = filterLeavingOut(null, from);
+    if (aside != null) filter = filterLeavingOut(filter, aside);
+    try {
+      await _moveFolder(
+        client,
+        folderFs(r, from),
+        r.fs,
+        config: {
+          'IgnoreTimes': true,
+          ...oneByOne(r.fs, r.fs),
+          if (aside != null) 'BackupDir': folderFs(r, aside),
+        },
+        filter: filter,
+        stop: stop,
+      );
+    } on _LostJob {
+      rethrow; // It may still be busy with it.
+    } catch (_) {
+      if (aside != null) await putFolderBack(r, aside, '');
+      rethrow;
+    }
+    if (aside != null) await removeFolder(r, aside);
+    await removeFolder(r, from);
+  }
+
+  /// Puts the files in folder [aside] back into [path] on [r], except those that
+  /// have another one in their place, and removes [aside] with these. An empty
+  /// [path] is the top of [r], where [aside] is then too.
+  ///
+  /// With [keepsRest] those stay in [aside], and it goes only when it is empty.
+  Future<void> putFolderBack(
+    Remote r,
+    String aside,
+    String path, {
+    bool keepsRest = false,
+  }) async {
+    final client = _clientFor('sync/move');
+    final ops = RcApi(client).operations;
+    if (await ops.stat(r.fs, aside) == null) return;
+    // A server may still be busy with a rename that was stopped, and put one
+    // more file there. So a remote is looked at again before the rest goes.
+    for (final _ in [1, if (!r.isLocal && !keepsRest) 2]) {
+      await _moveFolder(
+        client,
+        folderFs(r, aside),
+        path.isEmpty ? r.fs : folderFs(r, path),
+        config: {'IgnoreExisting': true, ...oneByOne(r.fs, r.fs)},
+        filter: path.isEmpty ? filterLeavingOut(null, aside) : null,
+      );
+      if (await ops.stat(r.fs, aside) == null) return;
+    }
+    if (!keepsRest) return removeFolder(r, aside);
+    try {
+      await ops.rmdir(r.fs, aside);
+    } on RcloneException {
+      // There is something in it.
+    }
+  }
+
+  /// Removes the folder [path] with everything in it, if there is one.
+  Future<void> removeFolder(Remote r, String path) async {
+    if (path.isEmpty) return;
+    final client = _clientFor('operations/purge');
+    if (await RcApi(client).operations.stat(r.fs, path) == null) return;
+    if (r.isDisk) return _deleteDiskFolder(client, r, path, null);
+    await _purge(client, r.fs, path, null);
+  }
+
+  /// Which of [candidates] are folders in [parent] now, or null when it can't be
+  /// read.
+  Future<List<String>?> _present(
+    RcloneClient client,
+    Remote r,
+    String parent,
+    List<String> candidates,
+  ) async {
+    try {
+      final there = await RcApi(
+        client,
+      ).operations.listOrNull(r.listFs, parent, opt: Remote.namesOpt);
+      if (there == null) return null;
+      final names = {
+        for (final e in there)
+          if (e.isDir) e.name,
+      };
+      return [
+        for (final c in candidates)
+          if (names.contains(c)) c,
+      ];
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// [e] in a few words. The text of a failed decode is a piece of the answer.
+  String _reason(Object e) => switch (e) {
+    RcloneException() => e.message,
+    FormatException() => 'unreadable answer',
+    _ => '$e',
+  };
+
+  /// Tells the user where to look for a folder whose rename went wrong.
+  String _whereabouts(List<String>? names, {List<String> orElse = const []}) {
+    String quoted(List<String> l) => l.map((n) => '"$n"').join(' and ');
+    if (names == null) {
+      return orElse.isEmpty
+          ? 'Refresh to see what the folder is called now.'
+          : 'The folder may now be called one of these: ${quoted(orElse)}.';
+    }
+    return switch (names.length) {
+      0 => 'The folder is no longer listed here.',
+      1 => 'The folder is now called ${quoted(names)}.',
+      _ => 'Its contents are now split between ${quoted(names)}.',
+    };
+  }
+
+  /// The name in [there] that a rename from [oldName] to [newName] would land
+  /// on, or null when it is free. The entry's own old name does not count, so
+  /// changing only the case of a name works.
+  Future<String?> _takenBy(
+    RcloneClient client,
+    Remote r,
+    List<RcloneFile> there,
+    String oldName,
+    String newName,
+  ) async {
+    String? otherCase;
+    for (final e in there) {
+      if (e.name == newName) return e.name;
+      if (e.name != oldName && e.name.toLowerCase() == newName.toLowerCase()) {
+        otherCase = e.name;
+      }
+    }
+    if (otherCase == null || !await _ignoresCase(client, r)) return null;
+    return otherCase;
+  }
+
+  /// Whether names on [r] that differ only in case are one name: two files on
+  /// one backend, the same file on another. Without a clear answer they are.
+  Future<bool> ignoresCase(Remote r) async {
+    final client = _client;
+    return client == null || await _ignoresCase(client, r);
+  }
+
+  Future<bool> _ignoresCase(RcloneClient client, Remote r) async {
+    try {
+      final info = await RcApi(client).operations.fsInfo(r.fs);
+      final features = info['Features'];
+      return !(features is Map && features['CaseInsensitive'] == false);
+    } catch (_) {
+      return true;
+    }
   }
 
   /// Deletes [f] (located under [parentPath]) within [r].
   ///
   /// Directories use `operations/purge` (recursive, removes contents); files use
-  /// `operations/deletefile`.
-  Future<void> deleteEntry(Remote r, RcloneFile f, String parentPath) async {
-    final client = _client;
-    if (client == null) return;
+  /// `operations/deletefile`. Returning normally means it is gone: anything
+  /// else throws, a missing engine included. [job] can stop it half way through
+  /// a folder.
+  Future<void> deleteEntry(
+    Remote r,
+    RcloneFile f,
+    String parentPath, {
+    CompareJob? job,
+  }) async {
+    final method = f.isDir ? 'operations/purge' : 'operations/deletefile';
+    final client = _clientFor(method);
+    // Any of these joined to a folder names that folder or the one above it.
+    if (const {'', '.', '..'}.contains(f.name)) {
+      throw RcloneException(method, 'This entry has no usable name.');
+    }
     final remote = join(parentPath, f.name);
-    if (f.isDir) {
-      await RcApi(client).operations.purge(r.fs, remote);
-    } else {
-      await RcApi(client).operations.deleteFile(r.fs, remote);
+    if (!f.isDir) {
+      // On a disk the way it is listed: otherwise a link is not found. It is the
+      // link that goes.
+      final fs = r.isDisk ? r.listFs : r.fs;
+      await RcApi(client).operations.deleteFile(fs, remote);
+      return;
+    }
+    if (r.isDisk) return _deleteDiskFolder(client, r, remote, job);
+    await _purge(client, r.fs, remote, job);
+    // The engine leaves the markers of other tools, and the folder with them.
+    final folders = BucketFolders(client);
+    final at = (fs: r.fs, path: remote);
+    if (await folders.needsKeeper(at) &&
+        await RcApi(client).operations.stat(r.fs, remote) != null) {
+      await folders.removeEmpty(at);
+    }
+  }
+
+  /// A purge of a link to a folder empties the folder that it leads to. So this
+  /// first removes [remote] as if it were empty, which takes a link and nothing
+  /// else, and goes on only for what is certain to be a folder itself.
+  Future<void> _deleteDiskFolder(
+    RcloneClient client,
+    Remote r,
+    String remote,
+    CompareJob? job,
+  ) async {
+    final fs = r.unlinkedFs;
+    final ops = RcApi(client).operations;
+    try {
+      await ops.rmdir(fs, remote);
+      return;
+    } on RcloneException catch (e) {
+      // No system says that of a link. Another answer is not clear enough.
+      if (!e.message.toLowerCase().contains('not empty') &&
+          (await ops.stat(fs, remote))?.isDir != true) {
+        rethrow;
+      }
+    }
+    if (job?.cancelled ?? false) {
+      throw RcloneException('operations/purge', 'Stopped.');
+    }
+    await _purge(client, fs, remote, job);
+  }
+
+  Future<void> _purge(
+    RcloneClient client,
+    String fs,
+    String remote,
+    CompareJob? job,
+  ) async {
+    const method = 'operations/purge';
+    // As a job: a big folder outlives the 30-second rpc timeout, which would
+    // report "couldn't delete" while the engine is still deleting it.
+    final started = await RcApi(
+      client,
+    ).operations.purge(fs, remote, options: const RcOptions(async: true));
+    final jobid = (started['jobid'] as num?)?.toInt();
+    if (jobid == null) return; // answered inline
+    job?._attach(client, jobid);
+    if (job?.cancelled ?? false) await job!.cancel();
+    await _finished(client, method, jobid, patience: 10);
+  }
+
+  /// Waits for job [jobid] and throws when it failed. The engine may leave up to
+  /// [patience] status calls in a row unanswered before this gives up on it.
+  Future<void> _finished(
+    RcloneClient client,
+    String method,
+    int jobid, {
+    int patience = 0,
+  }) async {
+    var wait = const Duration(milliseconds: 50);
+    var missed = 0;
+    while (true) {
+      Map<String, dynamic>? st;
+      try {
+        st = await RcApi(client).job.status(jobid);
+        missed = 0;
+      } catch (e) {
+        if (patience == 0) rethrow;
+        if (++missed > patience) {
+          throw _LostJob(
+            method,
+            'The engine stopped answering, and may still be busy with it '
+            '(${_reason(e)}).',
+          );
+        }
+      }
+      if (st != null && st['finished'] == true) {
+        if (st['success'] == true) return;
+        final err = (st['error'] ?? '').toString();
+        throw RcloneException(method, err.isEmpty ? 'failed' : err);
+      }
+      await Future<void>.delayed(wait);
+      if (wait < const Duration(seconds: 1)) wait *= 2;
     }
   }
 
@@ -219,6 +820,9 @@ class FileOps {
   /// One listing answers the cases that actually happen (the source was deleted,
   /// renamed, or emptied) at the cost of one round trip.
   ///
+  /// A file that only keeps the folder ([kFolderKeeper]) is nothing: a sync from
+  /// there deletes as much as one from an empty folder.
+  ///
   /// What it does NOT catch is a source that is a tree of empty directories: its
   /// root lists non-empty while it holds no files, so a one-way sync from it
   /// still deletes everything at the destination. That case is caught later, on
@@ -235,40 +839,44 @@ class FileOps {
         '',
         opt: const {'noModTime': true, 'showHash': false},
       );
-      return entries?.isEmpty;
+      return entries?.every((e) => e.name == kFolderKeeper && !e.isDir);
     } catch (_) {
       return null; // unreadable - the caller refuses rather than guesses
     }
   }
 
   /// File count + total byte size of [fs] (`operations/size`). [fs] is a full
-  /// `remote:path` filesystem spec; `bytes` may be negative when unknown.
-  Future<(int count, int bytes)> folderSize(String fs) async {
-    final client = _client;
-    if (client == null) return (0, 0);
-    final res = await RcApi(client).operations.size(fs);
+  /// `remote:path` filesystem spec; `bytes` may be negative when unknown, and
+  /// leaves out the `sizeless` files, whose size the backend does not know. A
+  /// file that only keeps a folder ([kFolderKeeper]) does not count.
+  Future<(int count, int bytes, {int sizeless})> folderSize(String fs) async {
+    final client = _clientFor('operations/size');
+    final res = await RcApi(
+      client,
+    ).operations.size(fs, extra: const {'_filter': kNoFolderKeepers});
     int n(Object? v) => v is num ? v.toInt() : 0;
-    return (n(res['count']), n(res['bytes']));
+    return (n(res['count']), n(res['bytes']), sizeless: n(res['sizeless']));
   }
 
   /// Streams [url] straight into [r] at [folderPath] (`operations/copyurl`),
-  /// deriving the filename from the URL — no local round-trip.
+  /// deriving the filename from the URL — no local round-trip. Throws when the
+  /// folder already has a file of that name: only rclone knows the name it
+  /// derives, so there is nothing to ask the user about beforehand.
   Future<void> copyUrl(Remote r, String folderPath, String url) async {
-    final client = _client;
-    if (client == null) return;
+    final client = _clientFor('operations/copyurl');
     await RcApi(client).operations.copyUrl(
       fs: r.fs,
       remote: folderPath,
       url: url,
       autoFilename: true,
+      noClobber: true,
     );
   }
 
   /// Empties the backend trash / aborts incomplete uploads (`operations/cleanup`).
   /// Throws [RcloneException] when the backend doesn't support it.
   Future<void> cleanup(Remote r) async {
-    final client = _client;
-    if (client == null) return;
+    final client = _clientFor('operations/cleanup');
     await RcApi(client).operations.cleanup(r.fs);
   }
 }

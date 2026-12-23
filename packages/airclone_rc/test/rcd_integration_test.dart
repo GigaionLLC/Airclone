@@ -79,6 +79,26 @@ void main() {
       expect(remotes['remotes'], anyOf(isNull, isEmpty));
     });
 
+    // The search and the duplicate finder delete by these paths. Joining the
+    // listed folder on again points at another file.
+    test('a listing of a folder gives paths from the top of the fs', () async {
+      File(sep(home.path, 'top/Holiday/Holiday/a.jpg'))
+        ..createSync(recursive: true)
+        ..writeAsStringSync('deeper');
+      File(sep(home.path, 'top/Holiday/a.jpg')).writeAsStringSync('meant');
+      await client.start();
+      final listed = await RcApi(client).operations.list(
+        '${home.path.replaceAll(Platform.pathSeparator, '/')}/top',
+        'Holiday',
+        opt: const {'recurse': true, 'noModTime': true},
+      );
+      expect(listed.map((f) => f.path).toSet(), {
+        'Holiday/Holiday',
+        'Holiday/Holiday/a.jpg',
+        'Holiday/a.jpg',
+      });
+    });
+
     test('rpc round-trips: core/version, rc/noop echo', () async {
       await client.start();
 

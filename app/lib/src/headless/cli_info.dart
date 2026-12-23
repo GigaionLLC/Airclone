@@ -21,6 +21,8 @@ import 'dart:io';
 
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../rclone/beta_engine.dart';
+
 /// `--version`: print the version and exit 0.
 const String kVersionFlag = '--version';
 
@@ -97,6 +99,17 @@ interface, not here.
 Documentation: https://github.com/GigaionLLC/Airclone
 ''';
 
+/// What `--version` prints. The engine gets a line only when it is a [beta]:
+/// one that is stable came with this version of Airclone, or can be asked.
+///
+/// Windows only for now: on Linux and macOS the native runner answers
+/// `--version` before Dart starts, and knows nothing of betas.
+String versionText(String version, {String? beta}) => [
+  'Airclone $version',
+  if (beta != null) 'Engine: rclone $beta',
+  '',
+].join('\n');
+
 /// Answers `--version` / `--help` on stdout and exits.
 ///
 /// Never returns. Exits 0 in both cases: being asked for the version is not an
@@ -113,6 +126,16 @@ Future<Never> runCliInfo(List<String> args) async {
     // A build where the bundle metadata is unreadable should still answer, and
     // "unknown" is a better answer than a stack trace on stderr.
   }
-  stdout.write(wantsHelp(args) ? usageText(version) : 'Airclone $version\n');
+  if (wantsHelp(args)) {
+    stdout.write(usageText(version));
+    exit(0);
+  }
+  String? beta;
+  try {
+    beta = await BetaEngines.inUse();
+  } catch (_) {
+    // The version of Airclone is what was asked for.
+  }
+  stdout.write(versionText(version, beta: beta));
   exit(0);
 }

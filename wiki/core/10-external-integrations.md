@@ -51,7 +51,7 @@ Supporting types in the same file: `ObjectRef`, `enum EngineState {stopped, star
 [`preview_dialog.dart`](../../app/lib/src/ui/preview_dialog.dart),
 [`quick_look.dart`](../../app/lib/src/ui/quick_look.dart),
 [`inspector_panel.dart`](../../app/lib/src/ui/inspector_panel.dart),
-[`folder_thumbnail.dart`](../../app/lib/src/ui/folder_thumbnail.dart),
+[`folder_preview.dart`](../../app/lib/src/state/folder_preview.dart),
 [`browser_pane.dart`](../../app/lib/src/ui/browser_pane.dart) and
 [`open_external_action.dart`](../../app/lib/src/ui/open_external_action.dart), none of which knows which
 engine is live.
@@ -142,7 +142,8 @@ every entry point already checks, rather than failing at runtime.
 ### 1.3 Locating and provisioning the binary
 
 `RcloneEngine.findExisting()` ([`rclone_engine.dart#L31`](../../app/lib/src/rclone/rclone_engine.dart#L31)) —
-first hit wins:
+first hit wins. A **beta** that the user chose in Settings comes before all of them; `findStable()` is the
+list without it:
 
 1. explicit settings override,
 2. **Android** → `bundledAndroidBinary()` and nothing else,
@@ -161,6 +162,7 @@ months ago outranked every newer, security-fixed engine later app releases bundl
 | **Store-managed gate** | `isStoreManaged()` calls kernel32 `GetCurrentPackageFullName` with a null name buffer: `APPMODEL_ERROR_NO_PACKAGE` (15700) ⇒ unpackaged, anything else ⇒ MSIX. Needed because the MSIX repackages the **identical** compiled exe (`msix:create --build-windows false`), so nothing at compile time tells them apart. `downloadLatestToStaging()` throws for a Store build and for Android. A future sandboxed macOS App Store build must add its own check here before shipping. |
 | **Download is fail-closed** | Resolves `downloads.rclone.org/version.txt`, fetches `rclone-<ver>-<os>-<arch>.zip`, and refuses to install if the official `SHA256SUMS` cannot be fetched, parsed for that zip name, or matched — a `StateError`, never an unverified engine. |
 | **Swap is recoverable** | Downloads land in a `.new` staging file; `installStaged` renames the current binary to `<managed>.old` (undone by `rollbackEngine`), with a 10×200 ms rename retry because Windows briefly holds a handle on a just-exited process's image. |
+| **A beta of rclone** | [`beta_engine.dart`](../../app/lib/src/rclone/beta_engine.dart): only where `BetaEngines.allowedHere` (the desktop downloads; no store, no Flatpak). It lives in `<applicationSupport>/engine-beta/<version>/`, and `choice.json` there is the only record of the choice, read by the app, scheduled runs and `--version` alike (the last on Windows only: the Linux and macOS runners answer that flag natively). Upstream has no checksums for betas: the version is validated strictly, redirects to another host are refused, the size is limited, and the program must report exactly that version. One that does not start while the stable one does is given up (`EngineController._startWith`). Betas sort before their release (`RcloneVersion`). Test releases: [dev/beta-engine.md](../../dev/beta-engine.md). |
 | **Minimum version** | `minRcloneVersion = '1.73.5'`, enforced fail-closed — an unparseable version does **not** meet the minimum. |
 | **Security version** | `secureRcloneVersion = '1.75.1'` (archive zip-slip, listing and symlink escapes). Not a start gate — raising the floor would strand PATH, Store and Flatpak users with no in-app download — so below it only `archive extract` is refused (`ArchiveService.runJob` asks the binary it is about to spawn) and Settings shows a warning under the engine version. |
 
@@ -199,10 +201,10 @@ per-method options.
 | :--- | :--- | :--- |
 | `config/dump` | Every configured remote (sidebar list); source of a scoped export; **and the duplicate-name probe every `config/create` caller must run first** (`existingRemoteNames`) | [`remotes_provider.dart#L22`](../../app/lib/src/state/remotes_provider.dart#L22), `#L36` · [`config_transfer_controller.dart#L495`](../../app/lib/src/state/config_transfer_controller.dart#L495) |
 | `config/providers` | The backend catalogue that drives the provider picker + dynamic forms | [`providers_provider.dart#L11`](../../app/lib/src/state/providers_provider.dart#L11) |
-| `config/create` | Add a remote; answer an interactive question (when not editing); import merge and replace; create a `crypt` remote; duplicate a remote. **It silently REPLACES a section of the same name** — see §6 — so the add-remote and encrypt wizards refuse a taken name first, and import has to make replacing an explicit choice | [`add_remote_controller.dart#L139`](../../app/lib/src/state/add_remote_controller.dart#L139), `#L232` · [`config_transfer_controller.dart#L165`](../../app/lib/src/state/config_transfer_controller.dart#L165), `#L264` · [`encrypt_remote_controller.dart#L94`](../../app/lib/src/state/encrypt_remote_controller.dart#L94) · [`home_screen.dart#L1550`](../../app/lib/src/ui/home_screen.dart#L1550) |
+| `config/create` | Add a remote; answer an interactive question (when not editing); import merge and replace; create a `crypt` remote; duplicate a remote. **It silently REPLACES a section of the same name** — see §6 — so the add-remote and encrypt wizards refuse a taken name first, and import has to make replacing an explicit choice | [`add_remote_controller.dart#L139`](../../app/lib/src/state/add_remote_controller.dart#L139), `#L232` · [`config_transfer_controller.dart#L165`](../../app/lib/src/state/config_transfer_controller.dart#L165), `#L264` · [`encrypt_remote_controller.dart#L94`](../../app/lib/src/state/encrypt_remote_controller.dart#L94) · [`remote_actions.dart#L70`](../../app/lib/src/ui/shell/remote_actions.dart#L70) |
 | `config/update` | Save an edit; answer an interactive question **during** an edit (never `config/create`, which would recreate) | [`add_remote_controller.dart#L215`](../../app/lib/src/state/add_remote_controller.dart#L215), `#L232` |
-| `config/get` | Prefill the edit form (password fields blanked — an obscured token is never surfaced); read a remote for duplication | [`add_remote_controller.dart#L177`](../../app/lib/src/state/add_remote_controller.dart#L177) · [`home_screen.dart#L1544`](../../app/lib/src/ui/home_screen.dart#L1544) |
-| `config/delete` | Remove a remote; prune remotes absent from an incoming config during a replace; **remove every remote at once** (Settings → Remove all remotes), which backs the config up first and refuses if it cannot | [`home_screen.dart#L1526`](../../app/lib/src/ui/home_screen.dart#L1526) · [`mobile_action_sheets.dart#L583`](../../app/lib/src/ui/mobile_action_sheets.dart#L583) · [`config_transfer_controller.dart#L216`](../../app/lib/src/state/config_transfer_controller.dart#L216) (remove all), `#L292` (replace prune) |
+| `config/get` | Prefill the edit form (password fields blanked — an obscured token is never surfaced); read a remote for duplication | [`add_remote_controller.dart#L177`](../../app/lib/src/state/add_remote_controller.dart#L177) · [`remote_actions.dart#L64`](../../app/lib/src/ui/shell/remote_actions.dart#L64) |
+| `config/delete` | Remove a remote; prune remotes absent from an incoming config during a replace; **remove every remote at once** (Settings → Remove all remotes), which backs the config up first and refuses if it cannot | [`remote_actions.dart#L46`](../../app/lib/src/ui/shell/remote_actions.dart#L46) · [`mobile_action_sheets.dart#L583`](../../app/lib/src/ui/mobile_action_sheets.dart#L583) · [`config_transfer_controller.dart#L216`](../../app/lib/src/state/config_transfer_controller.dart#L216) (remove all), `#L292` (replace prune) |
 | `config/paths` | Probe for the config file location — for the in-process engine's encryption gate, and for `engineConfigPath()`, which pins the engine's own config onto every re-exec'd child (§6) | [`engine_controller.dart#L528`](../../app/lib/src/state/engine_controller.dart#L528) · [`http_rclone_client.dart#L427`](../../packages/airclone_rc/lib/src/http_rclone_client.dart#L427) |
 | `config/setpath` | Point librclone at an explicit config **after** `RcloneInitialize` | [`librclone_ffi.dart#L324`](../../packages/airclone_rc/lib/src/librclone_ffi.dart#L324) |
 | `config/listremotes` 🖥️ | console `listremotes` | [`console_rc_translate.dart#L302`](../../app/lib/src/state/console/console_rc_translate.dart#L302) |
@@ -219,7 +221,7 @@ per-method options.
 | `operations/rmdir` | Crypt probe cleanup; console `rmdir` | [`encrypt_remote_controller.dart#L228`](../../app/lib/src/state/encrypt_remote_controller.dart#L228) |
 | `operations/purge` | Delete a **directory** (recursive); console `purge` | [`file_ops.dart#L113`](../../app/lib/src/state/file_ops.dart#L113) |
 | `operations/deletefile` | Delete a **file**; dedupe delete; console `deletefile` | [`file_ops.dart#L115`](../../app/lib/src/state/file_ops.dart#L115) · [`dedupe_dialog.dart#L290`](../../app/lib/src/ui/dedupe_dialog.dart#L290) |
-| `operations/movefile` | Rename in place (src/dst fs equal); single-**file** move | [`file_ops.dart#L96`](../../app/lib/src/state/file_ops.dart#L96) · [`transfer_service.dart#L79`](../../app/lib/src/state/transfer_service.dart#L79) |
+| `operations/movefile` | Rename a **file** in place (src/dst fs equal); single-**file** move. It refuses folders: those are renamed with `sync/move` (`FileOps._renameFolder`) | [`file_ops.dart#L96`](../../app/lib/src/state/file_ops.dart#L96) · [`transfer_service.dart#L79`](../../app/lib/src/state/transfer_service.dart#L79) |
 | `operations/copyfile` | Single-**file** copy; the librclone preview bridge's materialisation | [`transfer_service.dart#L79`](../../app/lib/src/state/transfer_service.dart#L79) · [`librclone_object_server.dart#L132`](../../packages/airclone_rc/lib/src/librclone_object_server.dart#L132) |
 | `operations/copyurl` | Stream a URL straight into a remote (`autoFilename`) — no local round-trip | [`file_ops.dart#L165`](../../app/lib/src/state/file_ops.dart#L165) |
 | `operations/check` | Compare two paths, returning match / missing-on-src / missing-on-dst / differ / error buckets. **This is what the sync dry-run preview is built on** (`missingOnSrc` is exactly what a one-way Sync would delete) — it runs under the same `_config`/`_filter` the transfer will use, because `--size-only`/`--checksum` change what counts as "differs" | [`file_ops.dart#L135`](../../app/lib/src/state/file_ops.dart#L135) · [`folder_tools.dart#L75`](../../app/lib/src/ui/folder_tools.dart#L75) (the "Compare with other pane" tool) · [`sync_preview.dart`](../../app/lib/src/state/sync_preview.dart) · [`sync_here_action.dart`](../../app/lib/src/ui/sync_here_action.dart) |
@@ -309,6 +311,7 @@ run** — add it here.
 | `installerPackage` | The package that installed us (`com.android.vending` for Play, null for a sideload), via `getInstallSourceInfo` on R+ | [`install_source.dart`](../../app/lib/src/state/install_source.dart) |
 | `deviceName` | `Settings.Global.DEVICE_NAME` — what the phone calls itself over Bluetooth/Wi-Fi Direct — falling back to make + model. Names the per-device folder a camera-roll backup writes into (`deviceFolderName` in [`task_kind.dart`](../../app/lib/src/state/task_kind.dart)). Off Android `Platform.localHostname` stands in, and any failure yields the placeholder `Android` rather than throwing inside a setup flow | [`photo_backup.dart#L243`](../../app/lib/src/state/photo_backup.dart#L243) (`photoBackupDeviceName()`) |
 | `videoThumbnail` | PNG bytes of a keyframe, via `MediaMetadataRetriever` on a single background thread (never the platform thread — decoding blocks). Tries ~10% in, then 1 s, then 0, and prefers the first frame that isn't one flat shade | [`android_native.dart`](../../app/lib/src/state/android_native.dart) → [`thumbnail_service.dart`](../../app/lib/src/state/thumbnail_service.dart) |
+| `onMobileData` | Whether the active network is a cellular one (`ACCESS_NETWORK_STATE`). A VPN reports the network it runs over; a failure answers false | [`android_native.dart`](../../app/lib/src/state/android_native.dart) → `mobileDataProvider` in [`thumbnail_rule.dart`](../../app/lib/src/state/thumbnail_rule.dart) |
 | `startTransferService` | Starts **or updates** the `dataSync` foreground service notification (same call does both) | [`android_transfer_service.dart#L55`](../../app/lib/src/state/android_transfer_service.dart#L55) |
 | `stopTransferService` | Stops it | [`android_transfer_service.dart#L36`](../../app/lib/src/state/android_transfer_service.dart#L36) |
 | `requestNotificationPermission` | Tiramisu+ `POST_NOTIFICATIONS` request | [`android_transfer_service.dart#L50`](../../app/lib/src/state/android_transfer_service.dart#L50) |
@@ -418,7 +421,8 @@ Everything else that crosses into native code does so through a **pub plugin's o
 [`release.yml`](../../.github/workflows/release.yml) — the value bundled on Windows, built into
 librclone, and built as the Android jniLib. [`ci.yml`](../../.github/workflows/ci.yml) greps that line
 and warns when any of the three build scripts drift from it, or when the pin falls behind the latest
-upstream release (rclone ships security fixes in patch releases).
+upstream release (rclone ships security fixes in patch releases). A test release can carry a beta, from a pin of
+its own that is empty otherwise: [dev/beta-engine.md](../../dev/beta-engine.md).
 
 Release/packaging mechanics — signing, notarization, Store submission — belong to
 [dev/README.md](../../dev/README.md), not here.

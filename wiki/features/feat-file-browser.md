@@ -97,7 +97,7 @@ long-press multi-select + the action sheet instead.
 
 Implementation note (desktop/Flutter): the Rust-backed `super_drag_and_drop` plugin carries the
 in-app [`PaneDragData`](../../app/lib/src/ui/pane_drag.dart) as `localData` and, for local files, a
-real `Formats.fileUri` — one gesture serving both an in-app drop and an OS drag-out. Plain text rides
+the real files ([`drag_out.dart`](../../app/lib/src/ui/drag_out.dart)) — one gesture serving both an in-app drop and an OS drag-out. Plain text rides
 along as the in-app marker, which is how a drop region tells our own drag from an OS one.
 
 ## 5. The transfer engine (stat-then-dispatch)
@@ -141,13 +141,27 @@ One routine owns every "put these named items into that folder" transfer:
 overwrites by default** — a same-named file at the destination is replaced with no prompt, no warning
 and no undo.
 
-What it does, in order: take the destination's names (from a pane whose listing is already loaded, or
-by listing it with `operations/list`), intersect them with the incoming names, and if anything
+What it does, in order: ask the remote for the destination's names (one `operations/list` for each
+user action, right before sending; the rows on screen only add to it), add the names that waiting and
+running transfers are about to write there, compare them with the incoming names, and if anything
 collides, ask — *"N of M already exist here"*, with the colliding names listed, and four answers:
 **Cancel · Skip these · Replace · Keep both**. "Keep both" renames through `uniqueName`, which puts
 the counter before the extension the way desktop file managers do (`report.pdf` → `report (2).pdf`;
 a dotfile or an extension-less name gets it at the end) and counts up against names it has already
-assigned in the same batch, so a plan never collides with itself.
+assigned in the same batch, so a plan never collides with itself. Names that differ only in case are
+one name unless the remote says that it tells them apart. Files a browser uploads go through the same
+question (`uploadNamesIntoFolder`). Nothing is moved onto itself, a copy beside the original keeps both
+without asking, and no folder is put inside itself, also when the same folder is reached as a disk and as
+a pinned location. A moved folder takes its empty folders along, and its own emptied folder is removed
+before the job counts as done (`JobsController.onEnded`).
+
+The question covers what was there when it was asked. For what comes later, a transfer of a name that was
+not answered with Replace carries an override that makes rclone leave an existing file alone
+(`TransferService.transfer`, `replaces`), and a retry carries it too. It is `IgnoreExisting` for single
+files and moves, and `Immutable` for copied folders: `copyfile` and `movefile` ignore `Immutable`, and a
+`sync/move` with it could delete a source it has not copied. rclone calls a skipped file a success, so the
+job checks and ends as Failed. When the engine goes away its jobs fail at once, because a new engine
+numbers its jobs from 1 again.
 
 Three properties hold the whole thing together:
 
@@ -167,18 +181,125 @@ context menu, from the [inspector](../../app/lib/src/ui/inspector_panel.dart) an
 and the **"Copy / Move to other pane" buttons**. Downloading a file you already have, and dragging one
 into a folder that holds that name, are ordinary actions, not exotic edges. All five now share the
 helper.
-Two details of that fix are load-bearing: the pane-to-pane transfer hands over the *other pane's*
-loaded listing, so the check costs no extra round trip; and an OS drop that carries paths from
-several source folders is grouped by folder and checked once per group (a drag out of a single
-Explorer window — the normal case — is still one prompt). The two pickers pass no listing on purpose:
-"Copy to…" can land anywhere, so its destination has to be read rather than assumed.
+An OS drop that carries paths from several source folders is grouped by folder and asked about once
+per group (a drag out of a single Explorer window — the normal case — is still one prompt).
 
 **What this does not cover**, so nobody assumes more than is there: the prompt guards transfers of
 *named items into a folder*. A whole-folder Copy/Move/**Sync** from the options dialog is a different
 shape of operation and is governed by its own confirm and by the §5.2 preview — a sync has no list of
-incoming names to intersect, which is exactly why it needs a change-set instead. Archive extraction
-sidesteps the question differently: *Extract here* creates a new subfolder named after the archive, so
-members can never land on top of what is already in the folder.
+incoming names to intersect, which is exactly why it needs a change-set instead.
+
+**A move that replaces, inside one remote.** rclone deletes the old file there before it asks the remote
+for the move, so a move that then failed left neither. With Replace such a move now sets the old one aside
+first ([`set_aside.dart`](../../app/lib/src/state/set_aside.dart)): `Suffix` for a file, `BackupDir` for a
+folder. It is deleted when the new one is there, and put back after a failure or a Stop. That is one rename
+and one delete per replaced file, only where the backend has `Move`. An alias counts as the remote it leads
+to. If the app or the engine is killed in between, the old file is still there under a name with
+`airclone-old-` in it; a retry that cannot put it back stops there, so that it does not go over it.
+
+**What looks alike is sent all the same.** rclone takes two files of one size and time for the same file, and
+of one size alone where a backend has no times (plain WebDAV). It then copies nothing, but a move still
+deletes the source, which was the only copy of the new contents. So Replace sends `IgnoreTimes` with every
+move, with a copy of one file, and with a copy of a folder where one side has no times.
+
+**A Move with options**, ad hoc, saved, scheduled or headless, has the same protection
+(`transferAdvancedRaw`). `IgnoreTimes` goes with every one of them, whatever *Compare by* says. The kept files
+go into `airclone-old-…` *inside* the destination, because that can be a whole remote; a filter rule in front
+of the user's own (`filterLeavingOut`) makes rclone accept that. *Skip newer files* would let rclone delete
+the older source without sending it, so a move with it runs with `IgnoreExisting`: what both sides have stays
+on both, and the job says how many. *Skip existing* and *Immutable* replace nothing. *Keep replaced files*
+keeps the old ones under `.replaced`, also after a failure. The scheduler waits until the job has put things
+right (`Job.settles`) before it records a run.
+
+**One thing under two names.** A disk and a WebDAV server on it, or a remote and the drive it is mounted as,
+are two remotes to rclone: it would send the file over itself and then delete it as the source.
+[`same_place.dart`](../../app/lib/src/state/same_place.dart) finds out before every transfer, tasks
+of all kinds included. A copy or sync needs it as much as a move: while the server shows an old listing, rclone
+takes the file for missing there and empties the one it is reading. When the names or contents suggest it, it
+makes an empty folder `airclone-check-…` (a tiny file on object storage) in one folder and looks for it in the
+other. Many services keep that in their trash and may tell others, so it starts with a disk and goes online only
+for the rest. **A mark is still made online** when:
+
+- a disk is compared with a file server (WebDAV, SFTP, FTP, SMB), a bucket or a remote of unknown type, and the
+  mark on the disk was not seen there (it may show an old listing);
+- a disk is compared with a cloud service and the disk cannot be written to;
+- both sides are online: on one of them (the server, if one is), and on both when neither is a known service that
+  always shows what it has, or one is of a type that is not known;
+- the "disk" is really a drive mounted by another program, or a folder that a sync client watches.
+
+It is never made between two different services (Google Drive and OneDrive), nor in a cloud service that is
+compared with a disk that can be written to. A drive that this engine has mounted counts as its remote
+([`remote_nature.dart`](../../app/lib/src/state/remote_nature.dart)). An answer that needed a mark online is kept
+for 30 days per pair of folders ([`places_apart.dart`](../../app/lib/src/state/places_apart.dart), hashes only), for
+every kind of transfer. The hash holds everything that could make it wrong: the settings of both remotes and of those
+they lead to (a chunker, union or combine), the lasting part of the sign-in where a service has one, and for a disk
+which folder of which volume it is ([`disk_identity.dart`](../../app/lib/src/state/disk_identity.dart)). So another
+disk under the same letter, a link that leads elsewhere, an edit, a rename or a mount asks again. What cannot be told
+is not kept: a crypt on a disk, and any disk on iOS. Signing in, editing or importing remotes in the app forgets all
+answers. What a server itself serves at one address can change without any of this showing. This does not notice a
+chunker or union over the other side, nor a server whose top folder is involved while its listing is still an old
+one.
+
+**A server that does not show a folder yet.** A folder moved within one WebDAV, SFTP, FTP or SMB server to a name
+that it says is free: rclone asks for one rename of the whole folder, and `rclone serve` then puts it over files
+that are there on its disk. Nothing was set aside, and Stop did not reach it. `_lookAgain` makes the folder first,
+which makes the server read it, and removes it again when it is empty. Files that are there are then set aside like
+others. WebDAV servers with a database of their own (Nextcloud, ownCloud, SharePoint) are not asked to look again,
+because the empty folder would go to their trash. In a folder that the server shows with an old listing, single files it does not show are still replaced
+without being set aside, each at the moment when the new one is there.
+
+**Speed.** On one Windows drive a move with old files set aside runs with one transfer and one checker
+(`oneByOne`), unless the task sets its own numbers: renames between folders hold each other up there.
+
+**The engine goes away** in the middle of a move that replaces: the job names the folder or file with the old
+ones, and Retry puts them back first.
+
+**The app goes away.** What is about to be set aside or extracted is written down first, one small file each in
+`leftovers/` of the app's own folder ([`leftovers.dart`](../../app/lib/src/state/leftovers.dart)), and struck out when
+it is over. At the next start [a dialog](../../app/lib/src/ui/leftovers_dialog.dart) offers to put the old files back or to
+remove the leftovers. Nothing happens by itself. Every run of the app, headless ones too, holds a lock that the
+system releases when it ends; what belongs to a run that is alive is not offered. While old files are put back, a
+transfer to the same folder waits (`whileOthersWait`): tasks that are due begin at the same start. Putting back replaces nothing:
+old files that have a new one in their place stay where they are until they are removed. Not written down, and so
+not offered: a remote written out with its options, because these can hold a password. The Type column calls the
+names `airclone-old-…` and `airclone-extract-…` what they are.
+
+**Two transfers to one name.** The second waits until the first is over, also when they reach the place under
+two remote names. Without Replace it then leaves the first one alone and ends as Failed. This is inside one
+app only; a headless run beside it is another process.
+
+**A folder with `A.txt` and `a.txt`** copied to where these are one name: rclone takes one and calls it a
+success. The job ends as Failed and names them. This lists the source once more, only for such a pair of
+remotes and up to 50,000 entries.
+
+**Not protected:** an upload to another remote that fails on a full WebDAV server. rclone deletes what is left
+of it, and the old file with it. Every kind of transfer says then what is gone (of a folder, among the last
+100 files) and that the new one is still in the source. rclone also looks for a file with the name
+only when a transfer starts, so what another program writes there during a long copy is replaced.
+
+**Archives.** *Extract here* (into a subfolder named after the archive), *Extract to…* and *Compress…* ask
+the same question (`askWhereToWrite`). The archive commands ignore `--ignore-existing` and `--immutable`,
+so `ArchiveService.runJob` looks once more right before it starts them; what appears after that is not
+protected. rclone 1.75.1 and later (older ones are refused) stops at a member with `..` in its path and
+puts absolute paths inside the chosen folder. Over an existing folder an archive is extracted into a new
+folder `airclone-extract-…` inside it and moved into place when it is complete, so a Stop or a full disk
+changes nothing there. A remote that can neither move nor copy by itself is written to directly, and the job
+names the file that may be cut off. Members that get one name overwrite each other; the job then
+ends as Failed and names them.
+
+**Deletes** of several things, or of a folder, are one job with a count and a Stop
+([`delete_service.dart`](../../app/lib/src/state/delete_service.dart)). It ends with what is gone and what is not.
+
+On a disk of this computer (`Remote.isLocal`, never an alias or a crypt over one) they go to the bin of the
+system without a question: [`recycle_bin.dart`](../../app/lib/src/state/recycle_bin.dart) and
+`native/recycle_bin_*.dart`, `IFileOperation` on Windows, `FileManager.trashItem` on macOS, GIO on Linux.
+`DeleteService.plan` asks the bin about every item first. A bin never deletes for good: it throws
+`BinRefused`, which leads to the question, or `BinFailed`. It gets the one exact path that was picked, and
+the names the engine shows with look-alike signs are looked up on the disk. A browser asks the computer that
+serves it, over `/api/bin`, which takes the same paths as a delete and nothing else.
+
+For good, a folder on a disk is first removed as if it were empty: that takes a link, and fails for a folder
+with something in it. A purge of a link would empty the folder it leads to.
 
 The confirmation catalogue that this belongs to lives in
 [Validation Standards](../core/11-validation-standards.md) — the rule there is that anything which
@@ -261,7 +382,15 @@ nothing. bisync re-uses the existing baseline confirm — an ad-hoc pair has no 
 - Navigation: editable path bar + breadcrumb, back/forward/up, per-tab history.
 - Views: four `ViewMode`s per pane tab — **list** (sortable Name/Size/Modified/Status columns),
   **icons** (grid/thumbnails), **gallery** (`ViewMode.media`) and **tree** (§6.2, desktop only —
-  the switcher hides it on a touch-primary shell). Plus one per-pane **search box** (§6.1).
+  the switcher hides it on a touch-primary shell). A fifth, `columns`, shows folders side by
+  side; only a layout with `LayoutPart.columnView` offers it. The selection and the open folder
+  (`BrowserState.openFolder`) are two folders there: Delete acts on the first, Paste on the second.
+  [`ColumnView`](../../app/lib/src/state/column_view.dart) decides both, in one step, and does the
+  listing; `BrowserState` is its copy, written only in `_columnsChanged`
+  ([`pane_columns.dart`](../../app/lib/src/state/pane_columns.dart)). Never change `tree` or `path` by
+  hand in this view. `path` is the first column, which is where the user started and not always the
+  top of the remote.
+  A sixth, `gallery`, is one folder with one entry large and all in a strip, for `LayoutPart.galleryView`. Plus one per-pane **search box** (§6.1).
 - **Search (`Ctrl+F` / `Ctrl+Shift+F`) is not a backend search.** One box, one string
   (`BrowserState.filter`), two scopes (`PaneSearch.scope` in
   [`pane_search.dart`](../../app/lib/src/state/pane_search.dart)). *This folder* filters the listing

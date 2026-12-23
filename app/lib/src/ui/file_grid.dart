@@ -7,6 +7,7 @@ import '../rclone/models/remote.dart';
 import '../state/browser_controller.dart';
 import '../state/thumbnail_service.dart';
 import 'file_icon.dart';
+import 'file_tap.dart';
 import 'folder_thumbnail.dart';
 import 'native_drag.dart';
 import 'thumbnail_image.dart';
@@ -153,7 +154,8 @@ class _GridTile extends StatelessWidget {
       onSecondaryTapUp: (d) => onContextMenu(file, d.globalPosition),
       // Touch: long-press = context menu; single tap opens/previews.
       onLongPressStart: (d) => onContextMenu(file, d.globalPosition),
-      child: InkWell(
+      child: FileTapTarget(
+        id: (remote.fs, state.path, file.name),
         borderRadius: BorderRadius.circular(Radii.md),
         // Touch selection mode: a tap toggles the tile (folders included).
         onTap: (isTouchPrimary && state.selected.isNotEmpty)
@@ -163,10 +165,8 @@ class _GridTile extends StatelessWidget {
                   : (isTouchPrimary
                         ? () => onPreview(file)
                         : () => onToggle(file))),
-        // Touch: no double-tap — it would delay every single tap ~300 ms.
-        onDoubleTap: isTouchPrimary
-            ? null
-            : (file.isDir ? () => onOpen(file) : () => onPreview(file)),
+        undoTap: file.isDir ? null : () => onToggle(file),
+        onDoubleTap: file.isDir ? () => onOpen(file) : () => onPreview(file),
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: selected
@@ -215,6 +215,7 @@ class _GridTile extends StatelessWidget {
     final Widget content = request != null
         ? ThumbnailImage(
             request: request!,
+            extent: gridSize,
             placeholder: Center(child: icon),
           )
         : (file.isDir && folderPreviews && !onlineOnly)

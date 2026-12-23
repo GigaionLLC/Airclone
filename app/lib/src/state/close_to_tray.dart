@@ -22,9 +22,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 class CloseToTray extends Notifier<bool?> {
   static const prefsKey = 'close_to_tray';
 
+  late Future<void> _loaded;
+
+  /// Completes once the saved choice has been read. The close button waits for
+  /// it: until then the state is "never chosen", whatever the user chose.
+  Future<void> ensureLoaded() => _loaded;
+
   @override
   bool? build() {
-    _load();
+    _loaded = _load();
     return null;
   }
 

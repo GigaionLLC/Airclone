@@ -2,6 +2,8 @@
     xmlns:tools="http://schemas.android.com/tools">
     <!-- Cloud remotes: the bundled rclone engine talks to storage providers. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Thumbnails: whether this is mobile data. Granted at install, no prompt. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <!-- Scanning the desktop's "Send to phone" QR (config-portability plan §5).
          Requested in-flow the first time the scanner opens (never at launch);
          declared optional so the app still installs on camera-less devices. -->
@@ -44,7 +46,7 @@
          headless engine can reach nativeLibraryDir, and the Application is what
          tells that worker whether the app is on screen. -->
     <application
-        android:label="airclone"
+        android:label="Airclone"
         android:name=".AircloneApplication"
         android:icon="@mipmap/ic_launcher"
         android:banner="@drawable/tv_banner"

@@ -1,15 +1,19 @@
-/// Google's retiring shared sign-in, put to the user honestly.
+/// Google's limits on the sign-in every rclone app shares, put to the user
+/// honestly.
 ///
 /// rclone 1.75 stopped opening Google Drive and Google Photos straight into
-/// OAuth. It now asks first, because the shared client_id it has always used is
-/// being retired and, in rclone's own words, "will stop working during 2026".
-/// rclone's own default answer is to decline it.
+/// OAuth. It asks first, because the client id it has always shared is "heavily
+/// rate limited" by Google from 1 April 2027. (The text of the question itself
+/// still says it "will stop working during 2026", also in 1.76.1: that was the
+/// plan before, see `state/google_sign_in.dart`.) rclone's own default answer is
+/// to decline it.
 ///
 /// A one-click "Sign in with Google" that quietly answered yes would sign
-/// people up to something with a stated expiry and tell them nothing. So this
-/// is a real screen with two honest choices — and it is driven by the question
-/// rclone asks, not by a hard-coded list of providers, so if rclone adds the
-/// warning elsewhere or drops it, the flow follows.
+/// people up to a cloud that turns slow, and they would blame Airclone. So this
+/// is a real screen with two honest choices and the reason, linked to the
+/// source. It is driven by the question rclone asks, not by a hard-coded list of
+/// providers, so if rclone adds the warning elsewhere or drops it, the flow
+/// follows.
 library;
 
 import 'package:flutter/material.dart';
@@ -19,13 +23,10 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 
 import '../../state/add_remote_controller.dart';
+import '../../state/google_sign_in.dart';
 import '../theme/tokens.dart';
+import '../tv.dart' show TvFirst;
 import 'fields.dart';
-
-/// rclone's own guide. Linked rather than copied: it is maintained, and it
-/// changes when Google's console changes.
-const String kOwnClientIdGuide =
-    'https://rclone.org/drive/#making-your-own-client-id';
 
 /// The question rclone asks before a Google sign-in.
 const String kSharedClientIdQuestion = 'config_shared_client_id';
@@ -46,7 +47,9 @@ class SharedClientIdChoice extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = AircloneTheme.of(context);
     final ctrl = ref.read(addRemoteControllerProvider.notifier);
-    final label = ref.watch(addRemoteControllerProvider).providerLabel;
+    final state = ref.watch(addRemoteControllerProvider);
+    final label = state.providerLabel;
+    final limited = ref.watch(googleLimitsNowProvider);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -64,31 +67,51 @@ class SharedClientIdChoice extends ConsumerWidget {
               ),
               const SizedBox(height: Space.x2),
               Text(
-                'Google is retiring the shared sign-in that rclone has always '
-                'used. rclone says it will stop working during 2026 — and it '
-                'is already 2026.',
+                limited
+                    ? 'Google now limits the sign-in that every app with rclone '
+                          'shares. It is slow and often fails.'
+                    : 'Google will limit the sign-in that every app with rclone '
+                          'shares. From April 1, 2027, it will be slow and often '
+                          'fail.',
                 style: TextStyle(color: c.textMuted, fontSize: 13),
               ),
-              const SizedBox(height: Space.x5),
-              _Choice(
-                key: const ValueKey('own-client-id'),
-                title: 'Set up my own sign-in',
-                recommended: true,
-                body:
-                    'Ten minutes in the Google Cloud console, once. It keeps '
-                    'working, and it is yours rather than shared with every '
-                    'other rclone user.',
-                // FALSE declines the shared id, which is rclone's own default.
-                onTap: () => ctrl.answer('false'),
+              const SizedBox(height: Space.x2),
+              Text(
+                'This is Google\'s decision, and it is the same in every app that '
+                'uses rclone.',
+                style: TextStyle(color: c.textMuted, fontSize: 13),
+              ),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  onPressed: () => _open(kGoogleNewsUrl),
+                  icon: const Icon(Icons.open_in_new, size: 16),
+                  label: const Text('Read what rclone says about it'),
+                ),
+              ),
+              const SizedBox(height: Space.x3),
+              TvFirst(
+                child: _Choice(
+                  key: const ValueKey('own-client-id'),
+                  title: 'Set up my own sign-in',
+                  recommended: true,
+                  body:
+                      'About ten minutes on Google\'s website, once. Airclone '
+                      'shows the steps. It is yours alone, so these limits do '
+                      'not apply to it.',
+                  // FALSE declines the shared id, rclone's own default.
+                  onTap: () => ctrl.answer('false'),
+                ),
               ),
               const SizedBox(height: Space.x3),
               _Choice(
                 key: const ValueKey('shared-client-id'),
                 title: 'Use the shared one for now',
                 body:
-                    'Works today and stops working when Google switches it '
-                    'off. You can change it later under Advanced without '
-                    'adding the cloud again.',
+                    '${limited ? 'Quick to set up, but slow to use.' : 'Quick, and '
+                              'fine until April 1, 2027.'} You can '
+                    'change over later with Sign in again, without adding the '
+                    'cloud again.',
                 onTap: () => ctrl.answer('true'),
               ),
             ],
@@ -118,6 +141,10 @@ class _OwnClientIdStepState extends ConsumerState<OwnClientIdStep> {
   Widget build(BuildContext context) {
     final c = AircloneTheme.of(context);
     final ctrl = ref.read(addRemoteControllerProvider.notifier);
+    final type = ref.watch(addRemoteControllerProvider).provider?.name;
+    final api = type == kGooglePhotosType
+        ? 'Photos Library API'
+        : 'Google Drive API';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -141,22 +168,33 @@ class _OwnClientIdStepState extends ConsumerState<OwnClientIdStep> {
                 ),
                 const SizedBox(height: Space.x2),
                 const _Step(1, 'Create a project (any name).'),
-                const _Step(2, 'Enable the Google Drive API for it.'),
+                _Step(2, 'Enable the $api for it.'),
                 const _Step(
                   3,
-                  'Configure the consent screen, and add your own Google '
-                  'account as a test user.',
+                  'Set up the consent screen: choose External, and add your own '
+                  'Google account as a test user.',
                 ),
                 const _Step(
                   4,
-                  'Create an OAuth client ID of type Desktop app.',
+                  'Create an OAuth client of type Desktop app. Keep its ID and '
+                  'secret for the next two boxes.',
+                ),
+                const _Step(
+                  5,
+                  'Under Audience, press Publish app, or Google signs you out '
+                  'every 7 days. If the button is gray, first fill in a home '
+                  'page and a privacy policy under Branding.',
+                ),
+                const SizedBox(height: Space.x1),
+                Text(
+                  'When you sign in, Google says that it has not verified this '
+                  'app. The app is the one you just made: choose Advanced, and '
+                  'go on.',
+                  style: TextStyle(color: c.textMuted, fontSize: 12),
                 ),
                 const SizedBox(height: Space.x2),
                 TextButton.icon(
-                  onPressed: () => launchUrl(
-                    Uri.parse(kOwnClientIdGuide),
-                    mode: LaunchMode.externalApplication,
-                  ),
+                  onPressed: () => _open(ownClientIdGuide(type)),
                   icon: const Icon(Icons.open_in_new, size: 16),
                   label: const Text('Full instructions'),
                 ),
@@ -200,6 +238,9 @@ class _OwnClientIdStepState extends ConsumerState<OwnClientIdStep> {
     );
   }
 }
+
+Future<void> _open(String url) =>
+    launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
 
 class _Choice extends StatelessWidget {
   const _Choice({

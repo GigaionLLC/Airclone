@@ -23,21 +23,21 @@ class _FakeClient implements RcloneClient {
     return {
       'list': [
         {
-          'Path': 'a/dup.txt',
+          'Path': 'Work/a/dup.txt',
           'Name': 'dup.txt',
           'Size': 10,
           'IsDir': false,
           'Hashes': {'MD5': 'h1'},
         },
         {
-          'Path': 'b/dup.txt',
+          'Path': 'Work/b/dup.txt',
           'Name': 'dup.txt',
           'Size': 10,
           'IsDir': false,
           'Hashes': {'MD5': 'h1'},
         },
         {
-          'Path': 'c/uniq.txt',
+          'Path': 'Work/c/uniq.txt',
           'Name': 'uniq.txt',
           'Size': 99,
           'IsDir': false,

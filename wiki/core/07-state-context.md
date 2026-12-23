@@ -68,7 +68,7 @@ Paths are relative to `app/lib/src/`. Line numbers are the declaration site at t
 | `pathEditRequestProvider` | [state/browser_controller.dart:873](../../app/lib/src/state/browser_controller.dart) | `StateProvider.family<int, int>` | A monotonic tick bumped by Ctrl+L / Alt+D to pop the address bar into edit mode. |
 | `paneScrollProvider` | [state/browser_controller.dart:879](../../app/lib/src/state/browser_controller.dart) | `Provider.family<ScrollController, int>` | App-lifetime `ScrollController` per pane; disposes it in `ref.onDispose`. |
 | `viewMemoryProvider` | [state/view_memory.dart:96](../../app/lib/src/state/view_memory.dart) | `NotifierProvider<ViewMemory, Map<String, ViewPref>>` | Per-remote last view mode / sort / density. `remember(name, pref)` (skips a no-change write), `prefFor(name)`. |
-| `clipboardControllerProvider` | [state/clipboard_controller.dart:82](../../app/lib/src/state/clipboard_controller.dart) | `NotifierProvider<ClipboardController, ClipboardItems>` | Copy/cut staging shared by both panes. `copy`, `cut`, `clear`. Pure state — the paste integrator performs the transfer. |
+| `clipboardControllerProvider` | [state/clipboard_controller.dart:82](../../app/lib/src/state/clipboard_controller.dart) | `NotifierProvider<ClipboardController, ClipboardItems>` | Copy/cut staging shared by both panes. Holds what was taken from each folder (`folders`), as a selection can span several. `copy`, `cut`, `clear`. Pure state — the paste integrator performs the transfer. |
 | `recentsEnabledProvider` | [state/recent_locations.dart:46](../../app/lib/src/state/recent_locations.dart) | `NotifierProvider<RecentsEnabled, bool>` | Whether visited folders are remembered at all. **Opt-in, default off** — a trail nobody asked for puts remote and folder names on the Home screen. The *choice* is persisted; the trail is not. |
 | `recentLocationsProvider` | [state/recent_locations.dart:94](../../app/lib/src/state/recent_locations.dart) | `NotifierProvider<RecentLocations, List<RecentLocation>>` | Session-only MRU, capped at 12. `record(remote, path)` is a **no-op while `recentsEnabledProvider` is off** — nothing is collected and filtered later. A `ref.listen` on that switch clears the list the moment it goes off. |
 | `syncSourceProvider` | [state/sync_source.dart:50](../../app/lib/src/state/sync_source.dart) | `NotifierProvider<SyncSourceController, SyncSource>` | The folder a later "Sync to here" syncs **from**. Session-only, and deliberately **not** a third state on the clipboard: `ClipboardItems.isNotEmpty` drives whether Paste appears, and the two gestures are orthogonal. `mark(remote, path)`, `clear()`. The pure `syncTargetRefusal()` beside it refuses an overlapping source/destination pair outright (case-insensitively) rather than warning. |
@@ -84,23 +84,45 @@ Paths are relative to `app/lib/src/`. Line numbers are the declaration site at t
 | `paneSplitRatioProvider` | [state/pane_layout.dart:128](../../app/lib/src/state/pane_layout.dart) | `NotifierProvider<PaneSplitRatio, double>` | Persisted, clamped. |
 | `paneSplitOrientationProvider` | [state/pane_layout.dart:216](../../app/lib/src/state/pane_layout.dart) | `NotifierProvider<…, PaneSplitOrientation>` | `adaptive` / `sideBySide` / `stacked`, persisted. |
 | `mobileSplitProvider` | [state/pane_layout.dart:224](../../app/lib/src/state/pane_layout.dart) | `StateProvider<bool>` | Phone-only second-pane opt-in; session only. |
-| `singlePaneProvider` | [ui/home_screen.dart:67](../../app/lib/src/ui/home_screen.dart) | `StateProvider<bool>` | Desktop single vs dual pane (default `true`). |
-| `sidebarVisibleProvider` | [ui/home_screen.dart:70](../../app/lib/src/ui/home_screen.dart) | `StateProvider<bool>` | |
-| `sidebarWidthProvider` | [ui/home_screen.dart:73](../../app/lib/src/ui/home_screen.dart) | `StateProvider<double>` | Default 240. |
+| `singlePaneProvider` | [state/pane_layout.dart](../../app/lib/src/state/pane_layout.dart) | `StateProvider<bool>` | Desktop single vs dual pane (default `true`). Follows the window tab in front while `windowTabsProvider` is on. |
+| `windowTabsProvider` | [state/window_tabs.dart](../../app/lib/src/state/window_tabs.dart) | `NotifierProvider<WindowTabs, WindowTabsState>` | One tab row for the whole window, each tab one or two panes. On exactly while the Explorer layout is shown (`explorerSessionProvider`); **off, it listens to nothing and changes nothing**, so it is also how shared code asks which layout is up. After `enter()` it keeps the tab lists of both panes in step (tab *i* of A with tab *i* of B) and accepts what other code does to a pane directly by comparing afterwards; `leave()` gives the panes their own tabs back. Closed tabs are remembered as remote and path only, in memory. |
+| `sidebarVisibleProvider` | [state/shell_layout.dart](../../app/lib/src/state/shell_layout.dart) | `StateProvider<bool>` | |
+| `sidebarWidthProvider` | [state/shell_layout.dart](../../app/lib/src/state/shell_layout.dart) | `StateProvider<double>` | Default 240. |
+| `jobsDockExpandedProvider` | [state/shell_layout.dart](../../app/lib/src/state/shell_layout.dart) | `StateProvider<bool>` | Transfers dock open (default `true`); session only. |
 | `inspectorVisibleProvider` | [ui/inspector_panel.dart:26](../../app/lib/src/ui/inspector_panel.dart) | `StateProvider<bool>` | |
 | `columnWidthsProvider` | [ui/column_header.dart:141](../../app/lib/src/ui/column_header.dart) | `NotifierProvider<ColumnWidthsController, ColumnWidths>` | Persisted Size / Modified column widths (clamped on load). |
 | `jobsDockHeightProvider` | [state/pane_layout.dart:172](../../app/lib/src/state/pane_layout.dart) | `NotifierProvider<JobsDockHeight, double>` | Height of the bottom Transfers dock, persisted **unclamped by viewport** — the widget re-clamps against the live layout every build via the pure `clampJobsDockHeight`, so a dock dragged tall on a big monitor cannot swallow a small one. |
-| `skinProvider` | [state/skin.dart:47](../../app/lib/src/state/skin.dart) | `NotifierProvider<SkinController, Skin>` | Defaults to `Skin.forHost()`; a persisted choice always wins. |
+| `savedSkinProvider` | [state/skin.dart](../../app/lib/src/state/skin.dart) | `NotifierProvider<SavedSkin, Skin?>` | The skin picked for the Airclone layout; null until one is. |
+| `skinProvider` | [state/skin.dart](../../app/lib/src/state/skin.dart) | `Provider<Skin>` | The skin of the Airclone layout: the saved one, else `Skin.forHost()`. |
+| `savedLayoutsProvider` | [state/app_layout.dart](../../app/lib/src/state/app_layout.dart) | `NotifierProvider<SavedLayouts, Map<DeviceForm, String>>` | The layout chosen per device form, as stored names; empty until one is chosen, which means Airclone. A phone and a tablet without one of their own take each other's (`savedLayoutFor()`: a foldable). `resolveLayout()` turns it into the layout to show, and `HomeScreen` picks the shell. A fallback is never written back. |
+| `showExperimentalLayoutsProvider` | [state/app_layout.dart](../../app/lib/src/state/app_layout.dart) | `NotifierProvider<ShowExperimentalLayouts, bool>` | Persisted, default off; Settings → Appearance, where the switch is only shown while a layout is experimental on this device (none is today). Off, a layout not confirmed on this device is not used even when saved. |
+| `layoutStatusProvider` | [state/app_layout.dart](../../app/lib/src/state/app_layout.dart) | `Provider<LayoutStatusOn>` | How far each layout is proven on each device form: `AppLayout.statusOn`. Only tests replace it. |
+| `chosenLayoutProvider` | [state/app_layout.dart](../../app/lib/src/state/app_layout.dart) | `Provider<AppLayout>` | The layout in use: the saved one, or Airclone where that cannot be used. |
+| `arrangedLayoutProvider` | [state/arranged_layout.dart](../../app/lib/src/state/arranged_layout.dart) | `StateProvider<AppLayout>` | The layout the window is arranged for: what keys, commands, remembered views and stored sizes follow. Written only by `arrangeWindow`. Airclone and Explorer share remembered views, the split and the dock height, as before; every later layout stores its own (`viewScopeOf`, `sizeKey`). |
+| `shownLayoutProvider` | [state/look_preview.dart](../../app/lib/src/state/look_preview.dart) | `Provider<AppLayout>` | The chosen layout, or the one being tried on. |
+| `layoutSessionProvider(layout)` | [ui/layouts/layout_session.dart](../../app/lib/src/ui/layouts/layout_session.dart) | `NotifierProvider.family<LayoutSession, bool, AppLayout>` | Which panes and bars a layout shows and how wide they are, stored as `<layout>_sidebar`, `<layout>_nav_width` ... Explorer has `explorerSessionProvider` instead. |
+| `sidePanesProvider` | [ui/commands/side_panes.dart](../../app/lib/src/ui/commands/side_panes.dart) | `NotifierProvider<SidePanes, SidePanesState>` | The switch for the navigation and details panes in every size. Beside the files it is `sidebarVisibleProvider` / `inspectorVisibleProvider`; where a pane comes over the files it is open for a moment only and those are left alone. Only the Explorer layout calls `arrange()`. Also says whether two panes fit. |
+| `layoutOptionsProvider` | [state/layout_options.dart](../../app/lib/src/state/layout_options.dart) | `NotifierProvider<LayoutOptionsController, LayoutOptions>` | Hidden items, extensions, check boxes and the compact view, for every layout with its own file views (persisted, `layout_options_v1`). `shownName` is the name to show for a file, `hiddenEnd` what that leaves out. A layout offers a switch in its menus by naming its `LayoutPart`. |
+| `hiddenModeProvider` | [state/hidden_files.dart](../../app/lib/src/state/hidden_files.dart) | `Provider<HiddenMode>` | What the layout in use does with hidden items: `ignore` (it knows nothing of them, as Airclone), `show` (paler) or `leaveOut`. A layout takes part once it is in `kLayoutsThatHide`, and then has to say how many it leaves out. The panes apply it: `BrowserState.visibleEntries`, `treeRows`, the selection and search results are without them; draw or count any other listing through `shownIn(folder, files)`. The columns (`ColumnView`) do so in their `rows`; `files` has every one. The navigation pane and `KnownFolders` (address menus) apply it themselves. `knownNamesIn` still has every name. |
+| `explorerSessionProvider` | [ui/explorer/explorer_session.dart](../../app/lib/src/ui/explorer/explorer_session.dart) | `NotifierProvider<ExplorerSession, bool>` | Whether the window is arranged for the Explorer layout. `HomeScreen` calls `enter()` and `leave()` after the frame that changed the shell. It turns window tabs on and off, puts the classic views back, and keeps this layout's own details pane (persisted, `explorer_details`), transfers dock (session) and navigation pane width (persisted, `explorer_nav_width`). |
+| `titleBarProvider` | [state/title_bar.dart](../../app/lib/src/state/title_bar.dart) | `NotifierProvider<TitleBar, TitleBarState>` | Whether Airclone draws the title bar NOW, as the Windows runner last said, and whether the window is maximized, active or full screen. Whoever shows tabs that belong in the bar calls `hold()` / `release()`; `useWindowsTitleBarProvider` (persisted, `windows_title_bar`) and `titleBarSupportedProvider` (Windows only, override seam) can say no. |
+| `shownSkinProvider` | [state/app_layout.dart](../../app/lib/src/state/app_layout.dart) | `Provider<Skin>` | What `app.dart` paints with: the skin of the chosen layout. Equals `skinProvider` for the Airclone layout. |
+| `currentLookProvider` | [state/app_layout.dart](../../app/lib/src/state/app_layout.dart) | `Provider<Look>` | The layout and skin in use, whatever is being tried on. |
+| `offeredLooksProvider` | [state/look_intro.dart](../../app/lib/src/state/look_intro.dart) | `Provider<List<LookRow>>` | The rows of `kLookRows` this device may choose from, for the page and for Settings. A retired one only while it is the default here, or for whoever wears it. |
+| `lookIntroProvider` | [state/look_intro.dart](../../app/lib/src/state/look_intro.dart) | `NotifierProvider<LookIntro, bool>` | True until "Choose how Airclone looks" has been answered or closed, when this run has to show it, and never before the look meant for the device is confirmed there. The answer is a revision number (`look_intro_seen`). `lookStartProvider` holds what `main()` found at the start; not overridden, nobody is asked. |
+| `lookPreviewProvider` | [state/look_preview.dart](../../app/lib/src/state/look_preview.dart) | `NotifierProvider<LookPreview, Look?>` | The look being tried on; never stored. `HomeScreen` and `app.dart` put it before the stored layout and skin. Its `use()` is what stores a look, also from Settings. |
+| `layoutPreferencesProvider` | [state/app_layout.dart](../../app/lib/src/state/app_layout.dart) | `Provider<SharedPreferences?>` | Overridden by `main()` with preferences read **before the first frame**, so the layout never changes on screen at start. |
+| `settingsStartProvider` | [state/settings_file.dart](../../app/lib/src/state/settings_file.dart) | `Provider<SettingsStart>` | How `main()` could open the stored settings. `stored` is false while others are stored than these defaults: then nothing outside the app (OS scheduler entries, the password vault) may be changed to match. |
 | `windowBackdropProvider` | [state/window_backdrop.dart:99](../../app/lib/src/state/window_backdrop.dart) | `NotifierProvider<…, WindowBackdrop>` | Desktop Mica/Acrylic. `loadSavedBackdrop()` reads the same key **before the provider graph exists**, to apply the effect pre-first-frame. |
-| `advancedModeProvider` | [state/advanced_mode.dart:35](../../app/lib/src/state/advanced_mode.dart) | `NotifierProvider<AdvancedMode, bool>` | Gates advanced affordances (Serve/Mount entry points, etc.). |
+| `advancedModeProvider` | [state/advanced_mode.dart](../../app/lib/src/state/advanced_mode.dart) | `NotifierProvider<AdvancedMode, bool>` | Always true since 2026-12-22: everybody has what it used to hide (Serve/Mount entry points, the console, Two-way, etc.). The switch in Settings and the simple mode are deprecated and hidden behind `advancedModeSwitchProvider`, which only tests override (`test/advanced_mode_test.dart`). What a device cannot do is gated by its own policy instead: `mountEnabledProvider`, `serveEnabledProvider`, `subprocessAllowedHere`. |
 
 ### Jobs, transfers & stats
 
 | Provider | File | Kind → state | Owns / mutated by |
 | :--- | :--- | :--- | :--- |
-| `jobsControllerProvider` | [state/jobs_controller.dart:280](../../app/lib/src/state/jobs_controller.dart) | `NotifierProvider<JobsController, List<Job>>` | The **one 1 Hz job poller** + the transfer concurrency queue. `add`, `enqueue`, `update`, `markDone`, `remove`, `clearFinished`, `clear(statuses)`, `beginRetry` (retry re-runs the same row, per-attempt stats group `Job.statsGroup`), `stop`, `pumpQueue`, `registerCancel`/`unregisterCancel`. |
+| `jobsControllerProvider` | [state/jobs_controller.dart:280](../../app/lib/src/state/jobs_controller.dart) | `NotifierProvider<JobsController, List<Job>>` | The **one 1 Hz job poller** + the transfer concurrency queue. `add`, `enqueue`, `update`, `markDone`, `remove`, `clearFinished`, `clear(statuses)`, `beginRetry` (retry re-runs the same row, per-attempt stats group `Job.statsGroup`), `stop`, `pumpQueue`, `registerCancel`/`unregisterCancel`. Above 100 jobs listeners are told at most every 250 ms (`ref.read` is always current, `prev` is what they were told last), so a paste of thousands does not rebuild everything per file. |
 | `queuePausedProvider` | [state/jobs_controller.dart:298](../../app/lib/src/state/jobs_controller.dart) | `NotifierProvider<QueuePaused, bool>` | Session only — deliberately **not** persisted (a paused queue surviving a restart is a trap). `toggle()`. |
-| `transferConcurrencyProvider` | [state/jobs_controller.dart:336](../../app/lib/src/state/jobs_controller.dart) | `NotifierProvider<TransferConcurrency, int>` | `0` = unlimited. Persisted; `set()` re-pumps the queue. |
+| `transferConcurrencyProvider` | [state/jobs_controller.dart:336](../../app/lib/src/state/jobs_controller.dart) | `NotifierProvider<TransferConcurrency, int>` | `0` = unlimited, though plain copies and moves (`enqueue(many: true)`) stay at `JobsController.atOnce` = 100 at the engine, which forgets the stats of all but its last 1000 groups. Persisted; `set()` re-pumps the queue. |
 | `statsProvider` | [state/stats_controller.dart:83](../../app/lib/src/state/stats_controller.dart) | `NotifierProvider<StatsController, CoreStats>` | 1 Hz `core/stats`; keeps the last good snapshot on any failure. |
 | `transferServiceProvider` | [state/transfer_service.dart:220](../../app/lib/src/state/transfer_service.dart) | `Provider<TransferService>` | Dispatches transfers with `_async: true` and `_group: 'airclone/<local jobId>'`. |
 | `recentTransfersProvider` | [state/recent_activity_controller.dart:10](../../app/lib/src/state/recent_activity_controller.dart) | `FutureProvider.autoDispose<List<TransferredItem>>` | `core/transferred`. The **only** autoDispose provider; the panel refreshes by invalidating it. |
@@ -169,10 +191,14 @@ Threat model and the full secrets posture live in [15-security.md](15-security.m
 
 | Provider | File | Kind → state | Notes |
 | :--- | :--- | :--- | :--- |
-| `thumbnailServiceProvider` | [state/thumbnail_service.dart:428](../../app/lib/src/state/thumbnail_service.dart) | `Provider<ThumbnailService>` | Bounded concurrency + in-flight dedup + a session-scoped "undecodable" negative cache. Two gates: a general one and a stricter video-keyframe one, always taken in that order. |
-| `thumbnailReloadProvider` | [state/thumbnail_reload.dart:67](../../app/lib/src/state/thumbnail_reload.dart) | `NotifierProvider<…, ThumbnailReloadSignal>` | Carries only a `tick` + `force` epoch — deliberately **not** per-item progress, so tiles wake rarely. `reload()`, `rebuild()`, `prewarm()` (batched). |
-| `thumbnailsDisabledProvider` | [state/thumbnail_prefs.dart:59](../../app/lib/src/state/thumbnail_prefs.dart) | `NotifierProvider<ThumbnailPrefs, Set<String>>` | Per-remote **opt-out** keyed by fs — thumbnails are on by default. `toggle(fs)`, `isDisabled(fs)`. |
-| `folderPreviewServiceProvider` | [state/folder_preview.dart:223](../../app/lib/src/state/folder_preview.dart) | `Provider<FolderPreviewService>` | Composites a folder's images into a 2×2 card thumbnail, sealed + disk-cached. |
+| `thumbnailServiceProvider` | [state/thumbnail_service.dart](../../app/lib/src/state/thumbnail_service.dart) | `Provider<ThumbnailService>` | RAM and disk cache for file thumbnails + session-scoped lists of files that cannot be decoded and of downloads that were given up. Asks `thumbRuleProvider` before anything is downloaded, then goes through `thumbQueueProvider`. |
+| `thumbQueueProvider` | [state/thumbnail_queue.dart](../../app/lib/src/state/thumbnail_queue.dart) | `Provider<ThumbQueue>` | The one line file thumbnails and folder covers wait in: newest screen first, one job per key, unwanted work dropped. Gates: each place its own files and folders, video, all. |
+| `thumbnailReloadProvider` | [state/thumbnail_reload.dart](../../app/lib/src/state/thumbnail_reload.dart) | `NotifierProvider<…, ThumbnailReloadSignal>` | Carries only a `tick` + `force` epoch — deliberately **not** per-item progress, so tiles wake rarely. `reload()`, `refreshed()` (only what was given up), `rebuild()`. |
+| `thumbnailPrefsProvider` | [state/thumbnail_prefs.dart](../../app/lib/src/state/thumbnail_prefs.dart) | `NotifierProvider<ThumbnailPrefsController, ThumbnailPrefs>` | What each place shows (keyed by fs; `kThisComputer` for all local disks), never at all, folder pictures, save mobile data. Its state reads as "on everywhere" until the saved choices are in, so whoever uses the network awaits `ready` first. |
+| `thumbRuleProvider` | [state/thumbnail_rule.dart](../../app/lib/src/state/thumbnail_rule.dart) | `Provider<ThumbRule>` | Decides for each file whether its thumbnail may be made: the prefs, `decodableKindsProvider` (HEIC, AVIF and TIFF tried once per start) and `mobileDataProvider`. Pure `refuses(ThumbSource)`. |
+| `thumbDiskProvider` | [state/thumbnail_disk.dart](../../app/lib/src/state/thumbnail_disk.dart) | `Provider<ThumbDisk>` | The stored thumbnails and folder pictures, under one limit. |
+| `thumbnailLoadProvider` | [state/thumbnail_load.dart](../../app/lib/src/state/thumbnail_load.dart) | `NotifierProvider<ThumbnailLoader, ThumbLoadProgress?>` | "Load all in this folder": progress, `stop()`, and stops by itself when the pane shows another folder. |
+| `folderPreviewServiceProvider` | [state/folder_preview.dart](../../app/lib/src/state/folder_preview.dart) | `Provider<FolderPreviewService>` | The first image of a folder, whole, kept in RAM and sealed on disk. Looks in the cache before listing the folder. |
 | `repeatPlaybackProvider` | [state/media_prefs.dart:47](../../app/lib/src/state/media_prefs.dart) | `NotifierProvider<RepeatPlayback, bool>` | Whether a previewed video/audio file restarts at the end. Persisted, app-wide (a "how I like my player to behave" choice), default **off**. Applied *after* `Player.open` and re-applied mid-playback from a `ref.listen` — see [14 §4](14-performance-standards.md). |
 
 Exact slot counts, timeouts and batch sizes are budgets, not state — they belong to
@@ -251,6 +277,7 @@ over inside a `Notifier` — the test suite reaches these directly:
 [task_kind.dart](../../app/lib/src/state/task_kind.dart) (`backupOptions` / `isBackupShaped` — the three constraints that make a task a backup) ·
 [task_schedule.dart](../../app/lib/src/state/task_schedule.dart) ·
 [tree_state.dart](../../app/lib/src/state/tree_state.dart) (the tree view's forest + row flattening; nothing in it reads `state.path`) ·
+[entry_selection.dart](../../app/lib/src/state/entry_selection.dart) · [list_navigation.dart](../../app/lib/src/state/list_navigation.dart) · [type_to_find.dart](../../app/lib/src/state/type_to_find.dart) (selection, arrow keys and type-to-find for the coming desktop layout; **not wired to the UI yet**, the live selection is still in `BrowserState`) ·
 [undecryptable_names.dart](../../app/lib/src/state/undecryptable_names.dart) (a session counter, not a provider) ·
 [transfer_options.dart](../../app/lib/src/state/transfer_options.dart) ·
 plus the console helpers in [state/console/](../../app/lib/src/state/console/).
@@ -271,13 +298,14 @@ plus the console helpers in [state/console/](../../app/lib/src/state/console/).
 | `BrowserState` field | Meaning |
 | :--- | :--- |
 | `remote`, `path` | Current location. `null` remote = nothing open (**or** a console tab — check `activeIsConsole`). In `ViewMode.tree` this is the folder the tree is *rooted* at, not the folder any given row lives in. |
-| `entries`, `loading`, `error` | The listing from `operations/list`. In the tree it is the top level only; deeper levels live in `tree`. |
-| `selected` (`Set<String>`), `filter` | Multi-selection by name; live client-side Ctrl+F filter. |
-| `sortKey`, `ascending`, `viewMode`, `gridSize` | Per-pane view; persisted per remote via `viewMemoryProvider`. `viewMode == tree` is coerced back to `list` on a touch-primary device (`_allowedHere`), so "tree" always means the tree is what is showing. |
+| `entries`, `loading`, `error` | The listing from `operations/list`. In the tree it is the top level only; deeper levels live in `tree`. `error` **with** `entries` is a refresh that failed over rows still on screen (`isStale`): the pane marks them and keeps `error` until a listing succeeds. A failure that says the folder is gone ([state/listing_error.dart](../../app/lib/src/state/listing_error.dart)) drops the rows. |
+| `selected` (`Set<String>`), `filter` | Multi-selection by name, cut down to the rows on screen by every successful listing, filter and view change; live client-side Ctrl+F filter. |
+| `sortKey`, `ascending`, `viewMode`, `gridSize` | Per-pane view; persisted per remote via `viewMemoryProvider`. In a layout whose list folds its folders open (`listFoldsIn`: macOS Style, and Linux Style while its switch is on) `list` and `tree` are one view: `_allowedHere` makes it `tree` with a mouse and `list` on touch. `listSize` is the same for the icons of the list, in a layout with several sizes. A form too narrow for columns has views of its own, remembered apart (`narrowViewsProvider`, `arrangeViews`). |
+| `order` | `ListingOrder` ([state/listing_order.dart](../../app/lib/src/state/listing_order.dart)): what `entries` and the listings of the tree are sorted by, besides the column. Folders first everywhere; in Linux Style folders stand between the files unless `linuxOptionsProvider` says otherwise, and hidden items and unknown sizes are last. Rows, ranges, Select all and the item after a deleted one all follow the order of the pane, so a view never sorts again. |
 | `tree` | The tree view's forest ([state/tree_state.dart](../../app/lib/src/state/tree_state.dart)): one cached listing per expanded folder, keyed by full path relative to the remote root, plus that view's own expansion, in-flight/error sets, multi-selection and cursor. Expansion is **session-only** (a tree that reopened forty folders at launch would issue forty listings); the cache survives navigation and a view-mode switch, and is cleared when the remote changes. |
 | `tabs`, `activeTab` | Overlaid tab metadata (see above). |
 | `hiddenUndecryptable` | How many entries rclone silently dropped from this listing because a `crypt` remote could not decrypt their names. Sampled either side of the request from the counter in [state/undecryptable_names.dart](../../app/lib/src/state/undecryptable_names.dart); a listing that came back short renders "N items hidden" instead of "Empty folder". |
-| derived | `segments`, `visibleEntries`, `selectedEntries`, `isSelected(name)`, `activeIsConsole`; and for the tree `hasSelection`, `selectionCount`, `childrenOf(folder)`, `isTreeSelected(path)`, `selectedTreeRows`. |
+| derived | `isStale`; `knownNamesIn(folder)`, and `knownNames` for `path` (the names for a transfer's collision check, or null when the listing is not fresh enough to trust, so the transfer lists the folder itself); `segments`, `visibleEntries`, `selectedEntries`, `isSelected(name)`, `activeIsConsole`; and for the tree `hasSelection`, `selectionCount`, `childrenOf(folder)`, `isTreeSelected(path)`, `selectedTreeRows`. |
 
 **`selectedEntries` is empty in tree mode, always.** Every consumer of it builds a target as
 `state.path + entry.name`, which is right for one flat folder and wrong for a row three levels down —
@@ -300,11 +328,11 @@ Explorer-level design intent for these panes lives in [20-explorer-design.md](20
 
 Three backing stores, plus rclone's own config which this layer does **not** own.
 
-### SharedPreferences (37 keys)
+### SharedPreferences (38 keys)
 
 | Key | Provider | Encoding |
 | :--- | :--- | :--- |
-| `advanced_mode` | `advancedModeProvider` | bool |
+| `advanced_mode` | `advancedModeProvider` | bool — deprecated: Advanced mode is always on, and this is neither read nor written unless `advancedModeSwitchProvider` is overridden |
 | `android_work_unmetered`, `android_work_charging` | `androidWorkSettingsProvider` | bool — unmetered defaults **on** |
 | `backup_retention_days` | `backupRetentionProvider` | int — days, clamped on load |
 | `biometric_unlock` | `biometricUnlockOptInProvider` | bool |
@@ -312,6 +340,7 @@ Three backing stores, plus rclone's own config which this layer does **not** own
 | `bw_schedule` | `bwScheduleControllerProvider` | JSON string |
 | `cache_memory_only` | `cacheMemoryOnlyProvider` | bool |
 | `col_w_size`, `col_w_modified` | `columnWidthsProvider` | double |
+| `column_view_widths_v1` | `columnWidthsProvider` in `state/column_widths.dart`: the columns of the column view, by remote | JSON string |
 | `collapsed_sidebar_sections` | `collapsedSectionsProvider` | JSON string |
 | `configPath` | `settingsControllerProvider` | string; **removed** when cleared |
 | `download_dir` | `downloadDirProvider` | string |
@@ -331,14 +360,24 @@ Three backing stores, plus rclone's own config which this layer does **not** own
 | `remember_config_password` | `rememberConfigPasswordProvider` | bool |
 | `scheduler_paused` | `schedulerPausedProvider` | JSON string — the tripped circuit breaker, persisted so a restart does not quietly resume it |
 | `scheduler_poll_minutes` | `pollCadenceProvider` | int — clamped, because the OS registration built from it outlives the process |
-| `skin` | `skinProvider` | enum name |
+| `settings_damaged_copy` | `settingsStartProvider` | string - where a damaged settings file was kept, until the user has been told |
+| `skin` | `savedSkinProvider` | enum name |
 | `themeMode` | `settingsControllerProvider` | enum name |
-| `thumb_disabled` | `thumbnailsDisabledProvider` | JSON string (list of fs) |
+| `thumb_disabled` | `thumbnailPrefsProvider` | JSON string (list of places that are off; older versions read it too) |
+| `thumb_folder_pictures` | `thumbnailPrefsProvider` | enum name |
+| `thumb_never` | `thumbnailPrefsProvider` | bool |
+| `thumb_pictures_only` | `thumbnailPrefsProvider` | JSON string (list of places) |
+| `thumb_save_mobile_data` | `thumbnailPrefsProvider` | bool |
 | `transfer_concurrency` | `transferConcurrencyProvider` | int |
 | `transfer_tasks` | `tasksProvider` | JSON string |
 | `user_locations` | `userLocationsProvider` | JSON string |
 | `view_memory_v1` | `viewMemoryProvider` | JSON string |
 | `window_backdrop` | `windowBackdropProvider` | enum name |
+
+`openSettings()` runs in `main()` before anything reads a key. On Windows and Linux it checks the plugin's JSON file
+first: a damaged one is renamed (never overwritten), one that cannot be opened is left alone and the run uses a store in
+memory. Headless runs and `--webui` refuse to start instead and change nothing. Never log the exception: it quotes the
+file, and engine flags can hold a password.
 
 Every read and write is wrapped in a swallowing `try/catch`: a preferences failure degrades to the
 default, it never surfaces as an error. Enum values persist by `.name` and resolve with an
@@ -380,7 +419,7 @@ Six app-lifetime timers exist. Every one is created in `build()` and cancelled i
 
 | Provider | Interval | Work |
 | :--- | :--- | :--- |
-| `jobsControllerProvider` | 1 s | `core/stats` (per job group) + `job/status` for every running job |
+| `jobsControllerProvider` | 1 s | `job/status` + `core/stats` (per job group) for every running job, 16 at a time and never two rounds at once; sooner than 1 s while small files end and others wait |
 | `statsProvider` | 1 s | global `core/stats` |
 | `mountControllerProvider` | 2 s | `mount/listmounts` |
 | `serveControllerProvider` | 2 s | `serve/list` |
@@ -418,7 +457,8 @@ tasks and the Wi-Fi/charging settings; a no-op elsewhere) and
    *start-time decision* on a persisted value must `await ensureLoaded()` first — this is exactly why
    `EngineController._platformSetup` awaits `settingsControllerProvider.notifier.ensureLoaded()`
    before reading `configPathOverride` (otherwise a cold boot spawns against the *default* config).
-   The same applies to `rememberConfigPasswordProvider` and `biometricUnlockOptInProvider`.
+   The same applies to `rememberConfigPasswordProvider`, `biometricUnlockOptInProvider` and
+   `closeToTrayProvider` (the first close after a launch).
 3. **`consoleControllerProvider` is a non-autoDispose family keyed by a monotonic id.** Dropping a
    console tab without `ref.read(p.notifier).stop()` + `ref.invalidate(p)` leaks the subscription and
    its scrollback for the app's lifetime and orphans a running command. `BrowserController.closeTab`

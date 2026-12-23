@@ -128,6 +128,9 @@ bool FlutterWindow::OnCreate() {
       std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
           flutter_controller_->engine()->messenger(), "airclone/window",
           &flutter::StandardMethodCodec::GetInstance());
+  title_bar_ = std::make_unique<TitleBar>(
+      GetHandle(), flutter_controller_->view()->GetNativeWindow(),
+      window_channel_.get());
   window_channel_->SetMethodCallHandler(
       [this](const flutter::MethodCall<flutter::EncodableValue>& call,
              std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
@@ -144,6 +147,8 @@ bool FlutterWindow::OnCreate() {
         } else if (method == "trayHostAvailable") {
           // The notification area is always there on Windows.
           result->Success(flutter::EncodableValue(true));
+        } else if (method == "sessionEnding") {
+          result->Success(flutter::EncodableValue(session_ending_));
         } else if (method == "setInterceptClose") {
           // Nothing to do: WM_CLOSE already reaches Dart as an exit request.
           result->Success();
@@ -168,6 +173,8 @@ bool FlutterWindow::OnCreate() {
             return;
           }
           result->Success(flutter::EncodableValue(AutostartEnabled()));
+        } else if (title_bar_ && title_bar_->HandleCall(call, *result)) {
+          // Answered there.
         } else {
           result->NotImplemented();
         }
@@ -194,6 +201,7 @@ void FlutterWindow::ShowAndFocus() {
 }
 
 void FlutterWindow::OnDestroy() {
+  title_bar_ = nullptr;
   window_channel_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
@@ -210,6 +218,22 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       message == WM_SIZE && wparam == SIZE_MINIMIZED && minimize_to_tray_;
   if (hide_on_minimize) {
     ::ShowWindow(hwnd, SW_HIDE);
+  }
+
+  // Remembered for Dart, whose question about running transfers must not hold
+  // this up. WM_ENDSESSION with FALSE means another app called it off.
+  if (message == WM_QUERYENDSESSION) {
+    session_ending_ = true;
+  } else if (message == WM_ENDSESSION && wparam == FALSE) {
+    session_ending_ = false;
+  }
+
+  if (title_bar_) {
+    std::optional<LRESULT> result =
+        title_bar_->HandleMessage(message, wparam, lparam);
+    if (result) {
+      return *result;
+    }
   }
 
   // Give Flutter, including plugins, an opportunity to handle window messages.

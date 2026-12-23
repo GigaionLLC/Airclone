@@ -89,6 +89,26 @@ Two limits to expect:
 
 ---
 
+## Airclone started with default settings
+
+If the file with your settings is damaged, for example after a power cut, Airclone starts with default
+settings and tells you so once. The damaged file is kept beside the original, with `-damaged-` and the
+date in its name; the message shows where. Your scheduled tasks and favorites were in that file, so set
+them up again. Remotes are in rclone's own config and are not affected; if you had chosen another config
+file than rclone's usual one, choose it again in Settings.
+
+If the message says your settings **could not be opened**, nothing is damaged: another program was using
+the file. Airclone left it alone, and what you change in Settings during that run is not kept. Quit
+Airclone and start it again.
+
+Scheduled runs with the app closed, and `--webui`, do not start in either case. They say why and leave
+the file as it is.
+
+On macOS, iPhone, iPad, Android and in a browser the system looks after the settings. Airclone starts
+there too, but if the system throws damaged settings away it cannot keep a copy or tell you.
+
+---
+
 ## A scheduled task did not run
 
 Scheduling behaves genuinely differently per platform, and most "it did not run"
@@ -100,7 +120,7 @@ reports are one of the rows below rather than a fault.
 | Android | Scheduled tasks run in the background, even with Airclone closed. |
 | macOS | Scheduled tasks run while Airclone is open. A run missed while it was closed starts once on next launch. |
 | Linux | Scheduled tasks run while Airclone is open. A run missed while it was closed starts once on next launch. |
-| iOS | Scheduling is not available on this device yet — saved tasks still run when you start them by hand. |
+| iOS | Scheduled tasks run while Airclone is open, and iOS runs them in the background when it allows, usually while charging on Wi-Fi. A run iOS does not get to starts once on next launch. |
 
 Settings → **Automation** prints the line for the device you are holding. Work
 through the checks below in order.
@@ -109,17 +129,18 @@ through the checks below in order.
 
 On **macOS and Linux** nothing fires with the app closed. A missed slot is
 caught up once on the next launch — once, not once per missed slot. On **iOS**
-there is no scheduling at all; saved tasks are still there and still run from
-`Run` in the `Saved tasks` dialog.
+the system decides when a closed app may run, usually while charging on Wi-Fi; a
+run it did not get to starts once on the next launch. `Run` in the `Saved tasks`
+dialog starts one at once.
 
 ### 2. Is `Also run while Airclone is closed` ticked?
 
-This checkbox only exists on **Windows and Android** — the two platforms with
-background execution. Without it, even those two run the task only while the app
+This checkbox only exists on **Windows, Android, iPhone and iPad**, the platforms with
+background execution. Without it, even those run the task only while the app
 is open. Find it in the schedule editor: Settings → Automation → `Saved tasks` →
 a task's `Edit…` → the schedule section.
 
-The `Back up a folder` wizard ticks it by default on Windows and Android.
+The `Back up a folder` wizard ticks it by default.
 
 ### 3. Is scheduling paused?
 
@@ -217,28 +238,37 @@ More on all of this in [scheduling](scheduling.md) and [backup](backup.md).
 Thumbnail tiles fetch when they scroll into view, and a single fetch can fail
 transiently — a cold backend, an engine restarting under you. A tile retries on
 its own, four attempts with a growing gap, before giving up and showing the file
-kind icon. So the first thing worth doing is waiting a moment.
+kind icon. So the first thing worth doing is waiting a moment. A remote that sends
+nothing at all for 20 seconds is not tried again until you refresh the folder.
 
 After that there are three different actions, and picking the wrong one wastes
-time.
+time. In Windows Style they are under `View` → `Thumbnails` and called
+`Load missing thumbnails`, `Load all in this folder` and `Make thumbnails again`.
 
 | Action | Desktop location | Phone location | What it does |
 |---|---|---|---|
 | `Reload thumbnails` | pane `View` menu | `⋯` → `ADVANCED` | Re-attempts only the tiles that never loaded. Cached ones stay instant. |
-| `Load all in this folder` | pane `View` menu | `⋯` → `ADVANCED` | Fetches every image and video in the current listing, not just the ones on screen, so scrolling is instant afterwards. |
+| `Load all in this folder` | pane `View` menu | `⋯` → `ADVANCED` | Asks first, then loads every image and video in the current listing, not just the ones on screen, so scrolling is instant afterwards. |
 | `Rebuild (clear cache)` — on the phone, `Rebuild thumbnails (clear cache)` | pane `View` menu | `⋯` → `ADVANCED` | Re-fetches every tile, ignoring and overwriting the cache. |
 
 Use **Reload** when some tiles are stuck as placeholders. Use **Rebuild** when a
-thumbnail is *wrong* — showing the previous contents of a replaced file, for
-instance. Rebuild is the expensive one; it re-downloads.
+thumbnail is *wrong* — showing the previous contents of a replaced file, or a
+folder picture that does not include images you just added. Rebuild is the expensive one; it re-downloads.
 
 Other reasons a thumbnail may never appear:
 
-- **Thumbnails are off for that remote.** The pane's `View` menu has a
-  `Thumbnails` item with a tick; the phone's `⋯` sheet has a `Thumbnails`
-  switch. It is per remote. For a local folder the item reads
-  `Thumbnails (always on)` and cannot be turned off, because there is no
-  bandwidth to save.
+- **Thumbnails are off for that place, or everywhere.** Each remote has its own
+  choice and so has this computer: the `View` menu, or `Thumbnails` in the
+  phone's `⋯` sheet. Settings → **Thumbnails and previews** has a switch that
+  turns them off for all places, and the menu says so when it is on.
+- **The picture is over 10 MB, or you are on mobile data.** Neither is
+  downloaded from a remote unasked. Right-click → `Show thumbnail` makes one
+  anyway; `Save mobile data` is in Settings → **Thumbnails and previews**.
+- **It is a folder on a remote.** Folders show a picture on this computer only,
+  unless `Pictures on folders` in the same place says `Everywhere`.
+- **This device cannot decode the picture.** SVG and camera raw files never
+  get one from a remote. HEIC, AVIF and TIFF depend on the system; Windows needs Microsoft's
+  HEIF and AV1 extensions for the first two.
 - **The file is an online-only cloud placeholder.** On Windows and macOS a file
   inside a OneDrive, iCloud, Proton Drive, Dropbox or Google Drive sync folder
   can be a placeholder whose contents are not on the disk. Reading it would make
@@ -252,15 +282,14 @@ Other reasons a thumbnail may never appear:
   frame is not tried again for the rest of the session either.
 - **It is a disc rip or a broadcast recording.** `.vob`, `.m2ts`, `.mts`,
   `.m2t` and `.asf` files play, but always show the film icon: finding a frame in them over a cloud remote takes too long.
-- **`Keep cache in memory only` is on.** In Settings → **Storage & updates** →
-  `Cache`. With it on, nothing is written to disk, so every thumbnail is
+- **`Keep in memory only` is on.** In Settings → **Thumbnails and previews**. With it on, nothing is written to disk, so every thumbnail is
   regenerated each session by design.
 - **You changed the rclone config password.** Cached previews are encrypted at
   rest and bound to that password. Blobs that no longer decrypt are simply
   regenerated, with no error — the first visit to a folder is slow again.
 
-The same `Cache` section shows how much is on disk and has a
-`Clear cache` button.
+The same place shows how much is on disk and has a `Clear` button. The oldest
+thumbnails go by themselves at 1 GB, or 250 MB on phones and televisions.
 
 ---
 
@@ -288,7 +317,17 @@ Press **Sign in again**. It is on the error itself, on a failed **Test connectio
 remote's **⋯** menu. It replaces only the sign-in and keeps every other setting. You do not need to
 delete and re-add the remote. See [Signing in again](getting-started.md#signing-in-again).
 
+A remote with a user name and password (SFTP, WebDAV, FTP…) says *did not accept the user name or
+password* instead. Correct them with **Edit remote…** under the message, and the folder is
+listed again. Where there is no such button, use **Edit** in the menu of the remote, then press **Try again**.
+
 ---
+
+## Google Drive or Google Photos is slow, or says there are too many requests
+
+From April 1, 2027, Google limits the sign-in that every app with rclone shares. A sign-in of your own is
+not affected: [Google Drive and Google Photos: your own sign-in](google-drive.md) says why this happens
+and how to change over.
 
 ## A crypt folder says it is empty, or is missing files
 
@@ -348,7 +387,11 @@ inside one, and they still do.
 
 Two things this is **not**, if a folder is still missing after updating:
 
-- **A hidden file setting.** Airclone has none; it shows what the engine reports.
+- **A hidden file setting**, if you use the Airclone design from before: it has none and shows what the
+  engine reports. The three styles do have one, and say how many files are not shown. In Windows Style it is
+  **View → Show → Hidden items**, in macOS Style **View → Show Hidden Files** or `Cmd+Shift+.`
+  (`Ctrl+Shift+.` on Windows and Linux), and in Linux Style **Show hidden files** in the menu of the view
+  button, or `Ctrl+H`.
 - **A permission problem.** The legacy compatibility junctions in your home
   folder (`Application Data`, `Cookies`, `My Documents` and friends) are now
   visible too, and Windows genuinely refuses to open them. They are a quirk of
@@ -410,7 +453,7 @@ a whole folder you downloaded together, or one you produced yourself.
 - **The video will not play at all.** Use `Open in another app` on the error
   card. On a desktop where that remote is mounted, the other app opens it
   straight from the mounted drive. To see exactly which formats this device's
-  player supports, turn on Advanced mode and open **Settings → Diagnostics →
+  player supports, open **Settings → Diagnostics →
   `Media capabilities`**, then `Copy` the list into a bug report.
 
 ---
@@ -429,7 +472,8 @@ the desktop status bar, bottom left:
 | `engine ok · rclone <version>` | Running. |
 | `engine error` | It failed; the work area shows why. |
 | `engine not installed` | rclone was not found. |
-| `engine starting…`, `engine locating…`, `engine provisioning…` | Still coming up. Wait. |
+| `engine starting…`, `setting up the engine…` | Still coming up. Wait. |
+| `engine needs your password` | Your rclone config is encrypted. Type its password in the work area. |
 
 While the engine is not ready, the work area (and the phone's `Files` tab) shows
 a card instead of your files:
@@ -439,10 +483,12 @@ a card instead of your files:
   now — nothing else to install." with a `Download rclone engine` button. This
   never appears on **Windows or Android**, where the engine ships inside the
   app.
-- **`Engine error`** — with `Retry download` and `Re-check for a local rclone`.
-  If the message says the engine stopped unexpectedly, start it again from here.
-  If it says the installed rclone is older than the minimum Airclone supports,
-  the same button updates it.
+- **`Engine error`** — with `Start again`. An engine that stops by itself is
+  started again without asking; this card comes up when it stops a second time
+  within a minute, or does not start. If the message says the installed rclone is
+  older than the minimum Airclone supports, the button is `Download rclone
+  engine`, which updates it. A [beta of rclone](getting-started.md#trying-a-beta-of-rclone)
+  that does not start never gets here: Airclone goes back to the stable engine.
 - **`Unlock your config`** — see the next item.
 
 **Your rclone config is encrypted and locked.** The card reads `Unlock your
@@ -461,9 +507,9 @@ session-only and is cleared by a restart, on purpose — a paused queue that
 survived a restart would be a trap.
 
 **A concurrency limit is holding it.** Settings → Transfers →
-`Concurrent transfers` (Advanced mode). The default is `Unlimited`, in which
-case everything dispatches at once and the pause control has little visible
-effect. If you set a limit, the rest wait at `Queued` until a slot frees.
+`Concurrent transfers`. The default is `Unlimited`, in which
+case only what comes after the first 100 pasted or dropped items has to wait, and
+the pause control has little visible effect. If you set a limit, the rest wait at `Queued` until a slot frees.
 
 **A confirmation is waiting for you.** A real one-way `Sync` started from the
 run-now dialog always raises a dialog headed **`Sync deletes destination
@@ -489,7 +535,7 @@ works the row reads `Done (retried)`, so the old failure is not left behind. Mor
 
 ## Mounting and sharing
 
-Both are **desktop only** in practice, and both live behind **Advanced mode**.
+Both are for computers only, and their buttons are in the desktop layout's top bar.
 
 - **Mounting needs a filesystem driver.** On Windows, if WinFsp is not
   installed the mount panel shows: "Mounting on Windows needs WinFsp. Install it
@@ -565,7 +611,7 @@ Two things worth trying before filing anything:
 2. **The command console**, if you are comfortable with rclone's own vocabulary.
    It runs real rclone commands against the same engine and prints what rclone
    prints, which is often more specific than a dialog can be. It is available on
-   every platform with Advanced mode on. See [console](console.md).
+   every platform. See [console](console.md).
 
 Then export the Problem report as described at the top of this page and attach
 it to a bug report. That is the only supported way to get evidence out of

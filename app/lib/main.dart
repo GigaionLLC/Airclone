@@ -5,15 +5,21 @@ import 'package:media_kit/media_kit.dart';
 import 'src/headless/cli_info.dart';
 import 'src/headless/headless_runner.dart';
 import 'src/state/android_native.dart';
+import 'src/state/app_layout.dart';
 import 'src/state/host_platform.dart';
 import 'src/state/interface_scale.dart';
 import 'src/state/local_locations.dart';
+import 'src/state/look_intro.dart';
+import 'src/state/mac_start.dart';
+import 'src/state/settings_file.dart';
 import 'src/state/window_backdrop.dart';
 import 'src/ui/app.dart';
 import 'src/ui/error_surface.dart';
 import 'src/ui/popout_image_app.dart';
 import 'src/headless/update_cli.dart';
 import 'src/ui/input_log.dart';
+import 'src/ui/licenses.dart';
+import 'src/webui/web_font_licenses.dart';
 import 'src/webui/webui_options.dart';
 import 'src/webui/webui_runner.dart';
 
@@ -56,6 +62,7 @@ Future<void> main(List<String> args) async {
   // plain one here rather than wrapping it. The size is read before anything
   // paints, so the window never shows at the wrong size first. Phones follow
   // the system display size; the browser has its own zoom.
+  ScaledFlutterBinding? scaled;
   if (!HostPlatform.isWeb &&
       (HostPlatform.isWindows ||
           HostPlatform.isMacOS ||
@@ -63,16 +70,16 @@ Future<void> main(List<String> args) async {
     // Binding first: reading the saved size needs the plugin channels. Null
     // when a test harness installed its own binding before main() ran: then
     // that one is used, unscaled.
-    final binding = ScaledFlutterBinding.ensureInitialized();
-    if (binding != null) {
-      binding.scale = await loadInitialInterfaceScale();
-    } else {
-      WidgetsFlutterBinding.ensureInitialized();
-    }
+    scaled = ScaledFlutterBinding.ensureInitialized();
+    if (scaled == null) WidgetsFlutterBinding.ensureInitialized();
   } else {
     WidgetsFlutterBinding.ensureInitialized();
   }
+  // Before any window of ours is built, a pop-out included.
+  await macPluginsReady();
   installVisibleErrorWidget();
+  registerAppLicenses();
+  if (HostPlatform.isWeb) registerWebFontLicenses();
   // Pop-out image sub-window (desktop only). desktop_multi_window spins up a
   // SECOND FlutterEngine in THIS process for each popped-out image; that engine
   // re-runs main(), but its payload arrives via the plugin channel
@@ -87,10 +94,15 @@ Future<void> main(List<String> args) async {
   if (HostPlatform.isWindows || HostPlatform.isMacOS || HostPlatform.isLinux) {
     final popoutArgs = await readPopoutImageArgs();
     if (popoutArgs != null) {
+      scaled?.scale = await loadInitialInterfaceScale();
       runApp(PopoutImageApp(args: popoutArgs));
       return;
     }
   }
+  // Before anything reads a setting: a damaged file must not stop the app. Not
+  // in a pop-out, which leaves that to the window it came from.
+  final settingsStart = await openSettings();
+  scaled?.scale = await loadInitialInterfaceScale();
   MediaKit.ensureInitialized(); // libmpv backend for video/audio previews
   // Android: resolve the real shared-storage root (multi-user aware) before
   // the location providers build. No-op elsewhere.
@@ -111,5 +123,22 @@ Future<void> main(List<String> args) async {
   // --log-input: report every key event and where focus is, for working out
   // why a machine cannot type. Watches only; never consumes an event.
   if (inputLoggingRequested(args)) startInputLogging();
-  runApp(const ProviderScope(child: AircloneApp()));
+  // The chosen layout has to be known before the first frame, or the window
+  // would open in one layout and change to another.
+  final layoutPreferences = await loadLayoutPreferences();
+  // Whether this is a new install has to be known before anything is stored.
+  // When the stored ones cannot be read that is not known, and nobody is asked.
+  final lookStart = settingsStart.stored
+      ? await startLookIntro(layoutPreferences)
+      : null;
+  runApp(
+    ProviderScope(
+      overrides: [
+        layoutPreferencesProvider.overrideWithValue(layoutPreferences),
+        lookStartProvider.overrideWithValue(lookStart),
+        settingsStartProvider.overrideWithValue(settingsStart),
+      ],
+      child: const AircloneApp(),
+    ),
+  );
 }

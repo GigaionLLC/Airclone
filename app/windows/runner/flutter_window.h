@@ -8,6 +8,7 @@
 
 #include <memory>
 
+#include "title_bar.h"
 #include "win32_window.h"
 
 // The registered message a second launch broadcasts to ask the running
@@ -46,13 +47,20 @@ class FlutterWindow : public Win32Window {
   // The Flutter instance hosted by this window.
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
 
-  // 'airclone/window' (#54): hide/show, start-hidden, the sign-in launch.
+  // 'airclone/window' (#54): hide/show, start-hidden, the sign-in launch, and
+  // the title bar.
   // Dart side: lib/src/state/desktop_window.dart.
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       window_channel_;
 
+  // Tabs in the title bar, while Dart asks for it. Reports through
+  // |window_channel_|.
+  std::unique_ptr<TitleBar> title_bar_;
+
   bool start_hidden_ = false;
   bool minimize_to_tray_ = false;
+  // Windows is logging off, or an installer is closing apps.
+  bool session_ending_ = false;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

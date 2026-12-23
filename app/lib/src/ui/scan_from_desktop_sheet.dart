@@ -11,6 +11,7 @@ import '../state/offline_qr.dart';
 import '../state/remote_summary.dart';
 import 'dialog_body.dart';
 import 'theme/tokens.dart';
+import 'overflow_name.dart';
 
 /// Opens the phone-side "Import QR Config" flow (reworked 2026-07):
 ///  1. This phone GENERATES a one-time unlock code and shows it.
@@ -756,10 +757,8 @@ class _ScanFromDesktopScreenState
                 Row(
                   children: [
                     Flexible(
-                      child: Text(
+                      child: OverflowName(
                         d.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: c.text,
                           fontSize: 14,

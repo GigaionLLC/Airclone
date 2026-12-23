@@ -425,12 +425,14 @@ class RcOperations extends _Namespace {
   ///
   /// With [autoFilename], `remote` is the DESTINATION DIRECTORY and rclone
   /// takes the file name from the URL; without it, `remote` is the full
-  /// destination path including the name.
+  /// destination path including the name. With [noClobber] the call fails
+  /// instead of replacing a file that is already there.
   Future<Map<String, dynamic>> copyUrl({
     required String fs,
     required String remote,
     required String url,
     bool autoFilename = false,
+    bool noClobber = false,
     Map<String, dynamic>? extra,
     RcOptions options = RcOptions.none,
   }) => send(
@@ -440,6 +442,7 @@ class RcOperations extends _Namespace {
       'remote': remote,
       'url': url,
       if (autoFilename) 'autoFilename': true,
+      if (noClobber) 'noClobber': true,
     },
     extra: extra,
     options: options,

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'build_flavor.dart';
 import 'flatpak_host_access.dart';
+import 'host_platform.dart';
 
 /// Enterprise kill-switch for the Mount feature (parallels [serveEnabledProvider]).
 /// Defaults to enabled; a managed-config/MDM source can override it to disable
@@ -21,5 +22,6 @@ final mountEnabledProvider = Provider<bool>(
     macAppStore: kMacAppStoreBuild,
     flatpak: kRunningInFlatpak,
     flatpakHostMount: kFlatpakHostCommandsAllowed,
+    mobile: HostPlatform.isMobile,
   ),
 );

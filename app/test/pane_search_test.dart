@@ -20,11 +20,13 @@ void main() {
   });
 
   group('hitsFromListing', () {
-    test('resolves rclone\'s relative paths against the search root once', () {
+    // Checked with rclone 1.75.1: a listing of Media in `work:` answers with
+    // Media/a.txt, not with a.txt.
+    test('takes rclone\'s paths, which start at the top of the remote', () {
       final (hits, truncated) = hitsFromListing([
-        _f('a.txt'),
-        _f('Photos', dir: true),
-        _f('Photos/2024/beach.jpg'),
+        _f('Media/a.txt'),
+        _f('Media/Photos', dir: true),
+        _f('Media/Photos/2024/beach.jpg'),
       ], 'Media');
       expect(truncated, isFalse);
       expect(hits.map((h) => h.absPath), [
@@ -40,6 +42,29 @@ void main() {
       final (hits, _) = hitsFromListing([_f('x/y.txt')], '');
       expect(hits.single.absPath, 'x/y.txt');
       expect(hits.single.parentPath, 'x');
+    });
+
+    test('a folder in a folder of the same name is itself', () {
+      final (hits, _) = hitsFromListing([
+        _f('Holiday/IMG_1002.jpg'),
+        _f('Holiday/Holiday/IMG_1002.jpg'),
+      ], 'Holiday');
+      expect(hits.map((h) => h.absPath), [
+        'Holiday/IMG_1002.jpg',
+        'Holiday/Holiday/IMG_1002.jpg',
+      ]);
+      expect(hits.map((h) => h.relParent), ['', 'Holiday']);
+    });
+
+    test('leaves out what is not in the folder, and says that some are '
+        'missing', () {
+      final (hits, missing) = hitsFromListing([
+        _f('a.txt'),
+        _f('Holidays/b.txt'),
+        _f('Holiday/c.txt'),
+      ], 'Holiday');
+      expect(hits.map((h) => h.absPath), ['Holiday/c.txt']);
+      expect(missing, isTrue);
     });
 
     test('stops at the cap and says so', () {
@@ -86,6 +111,17 @@ void main() {
       expect(matchHits(all, 'report beach'), isEmpty);
     });
 
+    test('numbers in names count, as in a folder', () {
+      final (hits, _) = hitsFromListing([
+        for (final n in [10, 2, 11, 3]) _f('B/notes $n.txt'),
+        _f('A/notes 12.txt'),
+      ], '');
+      expect(matchHits(hits, 'notes').map((h) => h.absPath), [
+        'A/notes 12.txt',
+        for (final n in [2, 3, 10, 11]) 'B/notes $n.txt',
+      ]);
+    });
+
     test('the search root itself is not part of what is matched', () {
       final (hits, _) = hitsFromListing([_f('a.txt')], 'Holiday');
       expect(matchHits(hits, 'holiday'), isEmpty);
@@ -94,11 +130,49 @@ void main() {
 
   test('siblingsIn returns a folder\'s entries from the scan', () {
     final (all, _) = hitsFromListing([
-      _f('A/x.txt'),
-      _f('A/y.txt'),
-      _f('B/x.txt'),
+      _f('root/A/x.txt'),
+      _f('root/A/y.txt'),
+      _f('root/B/x.txt'),
     ], 'root');
     expect(siblingsIn(all, 'root/A').map((f) => f.name), ['x.txt', 'y.txt']);
     expect(siblingsIn(all, 'root/C'), isEmpty);
+  });
+
+  test('results go in the order of a column', () {
+    SearchHit hit(String path, int size, {bool dir = false}) {
+      final slash = path.lastIndexOf('/');
+      final parent = slash < 0 ? '' : path.substring(0, slash);
+      return SearchHit(
+        entry: RcloneFile(
+          name: path.substring(slash + 1),
+          path: path,
+          isDir: dir,
+          size: size,
+        ),
+        parentPath: parent,
+        relParent: parent,
+      );
+    }
+
+    final hits = [
+      hit('b/r10.txt', 5),
+      hit('a/r2.pdf', 9),
+      hit('r1.txt', 7),
+      hit('c/r', -1, dir: true),
+    ];
+    List<String> by(HitColumn column, {bool up = true}) => [
+      for (final h in orderHits(hits, (by: column, up: up))) h.absPath,
+    ];
+    expect(orderHits(hits, null), hits, reason: 'the best first');
+    expect(by(HitColumn.name), ['c/r', 'r1.txt', 'a/r2.pdf', 'b/r10.txt']);
+    expect(by(HitColumn.name, up: false), [
+      'c/r',
+      'b/r10.txt',
+      'a/r2.pdf',
+      'r1.txt',
+    ]);
+    expect(by(HitColumn.folder), ['c/r', 'r1.txt', 'a/r2.pdf', 'b/r10.txt']);
+    expect(by(HitColumn.size), ['c/r', 'b/r10.txt', 'r1.txt', 'a/r2.pdf']);
+    expect(by(HitColumn.type).last, 'b/r10.txt');
   });
 }

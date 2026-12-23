@@ -61,12 +61,10 @@ String? validateStreamUrl(String raw) {
 /// The engine's credentials protect a loopback port on this machine and have no
 /// business travelling to a host the user named.
 Future<void> showNetworkStreamDialog(BuildContext context) async {
-  final controller = TextEditingController();
   final url = await showDialog<String>(
     context: context,
-    builder: (ctx) => _NetworkStreamPrompt(controller: controller),
+    builder: (ctx) => const _NetworkStreamPrompt(),
   );
-  controller.dispose();
   if (url == null || !context.mounted) return;
   await showDialog<void>(
     context: context,
@@ -75,18 +73,25 @@ Future<void> showNetworkStreamDialog(BuildContext context) async {
 }
 
 class _NetworkStreamPrompt extends StatefulWidget {
-  const _NetworkStreamPrompt({required this.controller});
-  final TextEditingController controller;
+  const _NetworkStreamPrompt();
 
   @override
   State<_NetworkStreamPrompt> createState() => _NetworkStreamPromptState();
 }
 
 class _NetworkStreamPromptState extends State<_NetworkStreamPrompt> {
+  /// Its own: the dialog is still on screen, fading, once it was answered.
+  final _address = TextEditingController();
   String? _error;
 
+  @override
+  void dispose() {
+    _address.dispose();
+    super.dispose();
+  }
+
   void _submit() {
-    final text = widget.controller.text.trim();
+    final text = _address.text.trim();
     final problem = validateStreamUrl(text);
     if (problem != null) {
       setState(() => _error = problem);
@@ -106,7 +111,7 @@ class _NetworkStreamPromptState extends State<_NetworkStreamPrompt> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             TextField(
-              controller: widget.controller,
+              controller: _address,
               autofocus: true,
               decoration: InputDecoration(
                 labelText: 'Stream address',

@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.1.0+169
+version: 1.2.0+171
 
 environment:
   sdk: ^3.12.0
@@ -34,6 +34,12 @@ dependencies:
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
+
+  # Microsoft's Fluent icons (MIT), for the Explorer layout.
+  fluentui_system_icons: 1.1.273
+
+  # Dates and times the way the system writes them, where Flutter does not know.
+  intl: ^0.20.3
 
   # State management (server-state cache + client-state stores).
   flutter_riverpod: ^2.6.1
@@ -98,6 +104,8 @@ dependencies:
   # side (super_native_extensions) builds a Rust crate via cargokit, so DESKTOP
   # builds need a Rust toolchain on PATH (CI installs it; see release.yml).
   super_drag_and_drop: ^0.9.1
+  # Its formats: a drag names all of its files in one list (ui/drag_out.dart).
+  super_clipboard: ^0.9.1
 
   # Scan an Offline QR with the phone camera to import a config (the camera
   # counterpart to the desktop's image-decode). The permission is requested

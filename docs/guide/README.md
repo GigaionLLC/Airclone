@@ -16,8 +16,10 @@ your first cloud connection.
 
 | Page | What it covers |
 | :--- | :--- |
-| **[What works on each platform](platforms.md)** | A checklist of every feature on every build (Windows, Microsoft Store, macOS, Mac App Store, Linux, Flatpak, Android, Android TV, iPhone and iPad), which features need Advanced mode, and why some are missing. |
-| [Getting started](getting-started.md) | Installing Airclone on each platform, the first-launch engine setup, what a remote is, adding and testing your first one, and what Advanced mode turns on. |
+| **[What works on each platform](platforms.md)** | A checklist of every feature on every build (Windows, Microsoft Store, macOS, Mac App Store, Linux, Flatpak, Android, Android TV, iPhone and iPad), and why some are missing. |
+| [Which download to pick](installing.md) | Store or direct download, the three Linux files, the systems Airclone is known to work on, and what the version numbers mean. |
+| [Getting started](getting-started.md) | Installing Airclone on each platform, the first-launch engine setup, what a remote is, adding and testing your first one, and where the features for more experienced users are. |
+| [Your own Google sign-in](google-drive.md) | Why Google Drive and Google Photos get slow from April 1, 2027, and how to avoid it. |
 | [Browsing your files](browsing.md) | Panes, tabs, view modes, sorting, filter versus search, selection, the details panel, Quick Look, thumbnails and drag-and-drop. |
 | [Copying, moving and syncing](transferring.md) | The four transfer modes and why only Sync can lose data, dry runs and the preview, the conflict prompt, and the transfers list — including what pause really does. |
 | [Backing up a folder](backup.md) | The Back up a folder wizard, where the files land, why a backup only ever copies, how replaced files are kept as versions, the retention window, and how to restore. |
@@ -37,7 +39,12 @@ Airclone is one application on Windows, macOS, Linux, Android (phone, tablet and
 the platforms genuinely differ. These are the differences worth knowing before you plan anything
 around them.
 
-**The layout follows the window, not the operating system.** Below 700 logical pixels wide you get
+**You choose the style, on any system.** Windows Style, macOS Style and Linux Style each have a form for
+computers, phones, tablets and television, and the size of the window decides which form you see. Only the versions
+from Apple's stores and the `.ipa` are without macOS Style. [Getting started](getting-started.md#choosing-how-airclone-looks)
+shows how to choose.
+
+**The Airclone design from before**, if you kept it, follows the window too. Below 700 logical pixels wide you get
 the phone shell — three tabs along the bottom, `Files`, `Transfers` and `Settings`. At 700 or wider
 you get the desktop shell — a top bar, a sidebar, one or two panes and a status bar. So an Android
 tablet and an iPad get the desktop layout, a desktop window dragged narrow switches to the phone
@@ -46,8 +53,7 @@ compared in [Browsing your files](browsing.md).
 
 **The full platform-by-platform checklist is on its own page: [What works on each
 platform](platforms.md).** It covers every build, including the Microsoft Store, Mac App Store,
-Flatpak, Google Play and Android TV builds. It marks which features need Advanced mode and explains
-why each missing feature is missing.
+Flatpak, Google Play and Android TV builds, and explains why each missing feature is missing.
 
 Two more differences that catch people out: the rclone engine ships inside the app on Windows,
 Android and Linux, is downloaded on first launch on the macOS direct-download build, and runs inside

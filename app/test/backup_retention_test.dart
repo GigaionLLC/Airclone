@@ -277,23 +277,6 @@ void main() {
     });
   });
 
-  group('versionBytes', () {
-    test('counts versions only, so the cost is visible', () {
-      expect(
-        versionBytes([
-          f('a.txt', size: 1000),
-          f('a.replaced.txt', size: 300),
-          f('b.replaced.txt', size: 200),
-        ]),
-        500,
-      );
-    });
-
-    test('an unknown size counts as zero rather than -1', () {
-      expect(versionBytes([f('a.replaced.txt', size: -1)]), 0);
-    });
-  });
-
   group('BackupRetention', () {
     test('defaults to 30 days, which is one of the choices', () {
       expect(kRetentionDayChoices, contains(kDefaultRetentionDays));

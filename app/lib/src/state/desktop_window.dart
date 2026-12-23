@@ -1,7 +1,8 @@
 /// The desktop runners' own window channel (#54): hide and show the main
 /// window, ask whether this launch should start hidden in the tray, whether a
-/// tray host exists at all (Linux), and the sign-in launch entry on Windows and
-/// macOS.
+/// tray host exists at all (Linux), the sign-in launch entry on Windows and
+/// macOS, and on Windows a title bar that Airclone draws itself (use
+/// `title_bar.dart` for that).
 ///
 /// Implemented by hand in each runner, not by a plugin:
 ///   * windows/runner/flutter_window.cpp
@@ -42,6 +43,12 @@ class DesktopWindow {
   static Future<bool> trayHostAvailable() async =>
       await _call<bool>('trayHostAvailable') ?? false;
 
+  /// True while the system is logging off, restarting or shutting down, or (on
+  /// Windows) an installer is closing apps. A quit that arrives then must not
+  /// wait on a question that can be skipped. Linux cannot tell, and reads false.
+  static Future<bool> sessionEnding() async =>
+      await _call<bool>('sessionEnding') ?? false;
+
   /// macOS: route the window's close button to [onCloseRequested] instead of
   /// closing (which there quits the app). Ignored elsewhere, where the close
   /// already arrives as an exit request Dart can answer.
@@ -65,15 +72,60 @@ class DesktopWindow {
   /// macOS: the window's close button was pressed while close is intercepted.
   static void onCloseRequested(Future<void> Function()? handler) {
     _onCloseRequested = handler;
+    _listen();
+  }
+
+  static void _listen() {
     if (_handlerInstalled) return;
     _handlerInstalled = true;
     _channel.setMethodCallHandler((call) async {
-      if (call.method == 'closeRequested') {
-        await _onCloseRequested?.call();
+      switch (call.method) {
+        case 'closeRequested':
+          await _onCloseRequested?.call();
+        case 'titleBarState':
+          final said = call.arguments;
+          if (said is Map) _onTitleBarState?.call(said);
       }
       return null;
     });
   }
+
+  // -- Windows: the title bar ---------------------------------------------
+
+  static void Function(Map<Object?, Object?> said)? _onTitleBarState;
+
+  /// What the window is like now, whenever that changes while the title bar is
+  /// ours.
+  static void onTitleBarState(
+    void Function(Map<Object?, Object?> said)? handler,
+  ) {
+    _onTitleBarState = handler;
+    if (handler != null) _listen();
+  }
+
+  /// Takes the title bar away from Windows, or gives it back. Answers what the
+  /// window is like now, or null when the runner cannot do it.
+  static Future<Map<Object?, Object?>?> setTitleBar(bool ours) async {
+    final said = await _call<Object>('setTitleBar', ours);
+    return said is Map ? said : null;
+  }
+
+  /// Left, top, right and bottom, in physical pixels of the Flutter view.
+  static Future<void> setTitleBarRegions({
+    required Int32List drag,
+    required Int32List maximize,
+  }) => _call<void>('setTitleBarRegions', {'drag': drag, 'max': maximize});
+
+  /// Has to follow every change of the window's material, which decides how the
+  /// frame is drawn.
+  static Future<void> setTitleBarGlass(bool on) =>
+      _call<void>('setTitleBarGlass', on);
+
+  /// The same as the buttons of an ordinary title bar: a close, for one, still
+  /// arrives as an exit request.
+  static Future<void> minimize() => _call<void>('minimize');
+  static Future<void> toggleMaximize() => _call<void>('toggleMaximize');
+  static Future<void> close() => _call<void>('close');
 
   static Future<T?> _call<T>(String method, [Object? args]) async {
     try {

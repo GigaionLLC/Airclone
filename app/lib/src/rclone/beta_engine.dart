@@ -1,0 +1,482 @@
+/// A beta of rclone that the user chose to run instead of the stable engine.
+///
+/// Everything about it is in the folder `engine-beta`, beside the one of the
+/// stable engine, which is never touched: one folder for each version with the
+/// program and its date, and `choice.json`, which says which one is used. That
+/// file is the only place that knows, so that the app, a scheduled run and
+/// `airclone --version` always agree.
+///
+/// rclone publishes no checksums for betas. What protects the user instead: the
+/// file comes from [_host] over HTTPS and from nowhere else, its name is built
+/// from a version that was checked strictly, and the program has to report
+/// exactly that version before it is used.
+library;
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:isolate';
+import 'dart:typed_data';
+
+import 'package:archive/archive.dart';
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
+
+import '../state/build_flavor.dart';
+import '../state/host_platform.dart';
+import 'rclone_engine.dart';
+import 'rclone_version.dart';
+
+/// Where betas can be offered at all: only where Airclone may bring a program
+/// of its own. A store or a Flatpak delivers the engine with the app, a phone
+/// and the Mac App Store may not run one, and a browser has none.
+bool betaEngineAllowedFor({
+  required bool desktop,
+  required bool storeManaged,
+  required bool mayRunPrograms,
+  required Map<String, String> environment,
+}) =>
+    desktop &&
+    !storeManaged &&
+    mayRunPrograms &&
+    !runningInFlatpak(environment) &&
+    (environment['SNAP'] ?? '').isEmpty;
+
+/// The file beside a beta that says which one it is and when it was built. A
+/// test release of Airclone has it beside the engine that it brings.
+const kBetaNoteFile = 'rclone-beta.json';
+
+/// Why a beta is not used, in words for the user.
+class BetaEngineError implements Exception {
+  const BetaEngineError(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
+/// What `choice.json` says.
+@immutable
+class BetaChoice {
+  const BetaChoice({
+    this.version,
+    this.left,
+    this.why,
+    this.told = false,
+    this.agreed = false,
+  });
+
+  factory BetaChoice._read(Object? data) {
+    if (data is! Map) return const BetaChoice();
+    String? name(Object? v) => v is String ? betaVersionName(v) : null;
+    return BetaChoice(
+      version: name(data['version']),
+      left: name(data['left']),
+      why: switch (data['why']) {
+        final String s => s,
+        _ => null,
+      },
+      told: data['told'] == true,
+      agreed: data['agreed'] == true,
+    );
+  }
+
+  /// The beta to use, as [betaVersionName] writes it. Null for stable.
+  final String? version;
+
+  /// The beta that Airclone stopped using by itself, and the reason.
+  final String? left;
+  final String? why;
+
+  /// Whether the user has seen that.
+  final bool told;
+
+  /// Whether the user has read what a beta is and wanted one.
+  final bool agreed;
+
+  Map<String, Object> _json() => {
+    'version': ?version,
+    'left': ?left,
+    'why': ?why,
+    if (told) 'told': true,
+    if (agreed) 'agreed': true,
+  };
+}
+
+class BetaEngines {
+  BetaEngines(this.root, {String? triple})
+    : _triple = triple ?? RcloneEngine.targetTriple();
+
+  final Directory root;
+
+  /// `windows-amd64` and so on, as in the names of the downloads.
+  final String _triple;
+
+  static bool get allowedHere => betaEngineAllowedFor(
+    desktop: HostPlatform.isDesktop,
+    storeManaged: HostPlatform.isDesktop && RcloneEngine.isStoreManaged(),
+    mayRunPrograms: subprocessAllowedHere,
+    environment: HostPlatform.environment,
+  );
+
+  /// Null where there are no betas.
+  static Future<BetaEngines?> here() async {
+    if (!allowedHere) return null;
+    try {
+      final support = await getApplicationSupportDirectory();
+      return BetaEngines(Directory(_in(support.path, 'engine-beta')));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static const _host = 'beta.rclone.org';
+  static const _maxText = 4 * 1024;
+  static const _maxZip = 150 * 1024 * 1024;
+  static const _maxProgram = 400 * 1024 * 1024;
+  static const _patience = Duration(seconds: 30);
+
+  @visibleForTesting
+  static http.Client Function() newClient = http.Client.new;
+
+  /// Asks a program which rclone it is.
+  @visibleForTesting
+  static Future<String?> Function(String path, {Duration timeout}) askVersion =
+      RcloneEngine.binaryVersion;
+
+  static String _in(String folder, String name) =>
+      '$folder${HostPlatform.pathSeparator}$name';
+
+  static String get _program =>
+      HostPlatform.isWindows ? 'rclone.exe' : 'rclone';
+
+  /// [version] is always one that [betaVersionName] gave.
+  String programPath(String version) => _in(_in(root.path, version), _program);
+
+  // --- The choice ------------------------------------------------------------
+
+  File get _choice => File(_in(root.path, 'choice.json'));
+
+  /// Stable when there is none, or it cannot be read.
+  Future<BetaChoice> choice() async {
+    try {
+      return BetaChoice._read(jsonDecode(await _choice.readAsString()));
+    } catch (_) {
+      return const BetaChoice();
+    }
+  }
+
+  Future<void> _write(BetaChoice choice) async {
+    await root.create(recursive: true);
+    final next = File('${_choice.path}.new');
+    await next.writeAsString(jsonEncode(choice._json()), flush: true);
+    await next.rename(_choice.path);
+  }
+
+  Future<void> choose(String version) async =>
+      _write(BetaChoice(version: version, agreed: true));
+
+  /// Back to stable. With [because] it was Airclone that decided it, which the
+  /// user has to be told. The program stays, for the next time.
+  Future<void> leave({String? because}) async {
+    final now = await choice();
+    if (now.version == null && because == null && now.left == null) return;
+    await _write(
+      BetaChoice(
+        left: because == null ? null : now.version,
+        why: because,
+        agreed: now.agreed,
+      ),
+    );
+  }
+
+  /// The user was told. Settings goes on showing it until [leave].
+  Future<void> markTold() async {
+    final now = await choice();
+    if (now.left == null || now.told) return;
+    await _write(
+      BetaChoice(left: now.left, why: now.why, told: true, agreed: now.agreed),
+    );
+  }
+
+  /// The program of the chosen beta, if there is one and it is still there.
+  Future<String?> chosenProgram() async {
+    final version = (await choice()).version;
+    if (version == null) return null;
+    final path = programPath(version);
+    return await File(path).exists() ? path : null;
+  }
+
+  /// Whether the program is there, runs, and is [version].
+  Future<bool> works(String version) async =>
+      await askVersion(programPath(version), timeout: _patience) ==
+      'rclone $version';
+
+  // --- The download ----------------------------------------------------------
+
+  /// The newest beta there is.
+  static Future<String> newest() async {
+    final (body, _) = await _get('/version.txt', _maxText);
+    final version = betaVersionName(utf8.decode(body, allowMalformed: true));
+    if (version == null) {
+      throw const BetaEngineError(
+        "rclone's server did not say which beta is the newest. Try again "
+        'later.',
+      );
+    }
+    return version;
+  }
+
+  /// Downloads [version] and checks it. Afterwards it is in a folder of its own
+  /// and nothing uses it yet.
+  Future<void> install(
+    String version, {
+    void Function(String message)? onStatus,
+  }) async {
+    if (betaVersionName(version) != version) {
+      throw const BetaEngineError(kBetaVersionHint);
+    }
+    final label = engineLabel(version);
+    if (!RcloneEngine.meetsMinRclone(version)) {
+      throw BetaEngineError(
+        '$label is too old. Airclone needs rclone '
+        '${RcloneEngine.minRcloneVersion} or newer.',
+      );
+    }
+    if (await works(version)) return;
+
+    onStatus?.call('Downloading $label…');
+    final folder = 'rclone-$version-$_triple';
+    final (zip, built) = await _get(
+      '/$version/$folder.zip',
+      _maxZip,
+      missing:
+          '$label was not found for this computer. rclone removes old betas '
+          'after a while, so try the newest one.',
+    );
+    onStatus?.call('Checking $label…');
+    final inZip = '$folder/$_program';
+    final Uint8List? program;
+    try {
+      program = await Isolate.run(() => _unpack(zip, inZip));
+    } catch (_) {
+      throw const BetaEngineError('The download is damaged. Try again.');
+    }
+    if (program == null) {
+      throw const BetaEngineError(
+        'There is no rclone in the download, so it is not used.',
+      );
+    }
+
+    // Under another name until it has shown that it is the right one.
+    final part = Directory(_in(root.path, '$version.part'));
+    await _delete(part);
+    try {
+      await part.create(recursive: true);
+      final path = _in(part.path, _program);
+      await File(path).writeAsBytes(program, flush: true);
+      if (!HostPlatform.isWindows) {
+        await Process.run('chmod', ['+x', path]);
+      }
+      final says = await askVersion(path, timeout: _patience);
+      if (says == null) {
+        throw BetaEngineError('$label does not run on this computer.');
+      }
+      if (says != 'rclone $version') {
+        throw BetaEngineError(
+          'The download says that it is "$says" and not $version, so it is '
+          'not used.',
+        );
+      }
+      await File(_in(part.path, kBetaNoteFile)).writeAsString(
+        jsonEncode({
+          'version': version,
+          if (built != null) 'built': built.toIso8601String().substring(0, 10),
+        }),
+      );
+      final done = Directory(_in(root.path, version));
+      await _delete(done);
+      await _rename(part, done.path);
+    } on FileSystemException catch (e) {
+      throw BetaEngineError(
+        '$label could not be saved: ${e.osError?.message ?? e.message}',
+      );
+    } finally {
+      await _delete(part);
+    }
+  }
+
+  static Uint8List? _unpack(Uint8List zip, String name) {
+    final entry = ZipDecoder().decodeBytes(zip).findFile(name);
+    if (entry == null || !entry.isFile || entry.size > _maxProgram) return null;
+    return entry.content;
+  }
+
+  /// Removes every beta but [version], as far as none of them is running.
+  Future<void> removeOthers(String version) async {
+    try {
+      await for (final entry in root.list(followLinks: false)) {
+        final name = entry.uri.pathSegments.lastWhere((s) => s.isNotEmpty);
+        // Nothing that Airclone did not put there.
+        if (entry is Directory &&
+            name != version &&
+            betaVersionName(name) == name) {
+          await _delete(entry);
+        }
+      }
+    } catch (_) {
+      // They only take up space.
+    }
+  }
+
+  static Future<void> _delete(Directory folder) async {
+    try {
+      if (await folder.exists()) await folder.delete(recursive: true);
+    } catch (_) {}
+  }
+
+  /// Windows holds on to a program for a moment after it has ended.
+  static Future<void> _rename(Directory from, String to) async {
+    for (var left = 10; ; left--) {
+      try {
+        await from.rename(to);
+        return;
+      } on FileSystemException {
+        if (left == 0) rethrow;
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      }
+    }
+  }
+
+  /// What is at [path] on rclone's server for betas, and when it was put there.
+  static Future<(Uint8List, DateTime?)> _get(
+    String path,
+    int max, {
+    String? missing,
+  }) async {
+    const tooBig = BetaEngineError(
+      'The download is far bigger than rclone is, so it was stopped.',
+    );
+    final client = newClient();
+    try {
+      var url = Uri.https(_host, path);
+      for (var hops = 0; hops < 4; hops++) {
+        final reply = await client
+            .send(http.Request('GET', url)..followRedirects = false)
+            .timeout(_patience);
+        if (reply.statusCode >= 300 && reply.statusCode < 400) {
+          final next = url.resolve(reply.headers['location'] ?? '');
+          if (next.scheme != 'https' ||
+              next.host != _host ||
+              next.port != 443 ||
+              next.userInfo.isNotEmpty) {
+            throw const BetaEngineError(
+              "rclone's server pointed to another address, so the download was "
+              'stopped.',
+            );
+          }
+          url = next;
+          continue;
+        }
+        if (reply.statusCode == 404 && missing != null) {
+          throw BetaEngineError(missing);
+        }
+        if (reply.statusCode != 200) {
+          throw BetaEngineError(
+            "rclone's server for betas answered with an error "
+            '(${reply.statusCode}). Try again later.',
+          );
+        }
+        if ((reply.contentLength ?? 0) > max) throw tooBig;
+        final bytes = BytesBuilder(copy: false);
+        await for (final part in reply.stream.timeout(_patience)) {
+          bytes.add(part);
+          if (bytes.length > max) throw tooBig;
+        }
+        return (bytes.takeBytes(), _date(reply.headers['last-modified']));
+      }
+      throw const BetaEngineError(
+        "rclone's server for betas sent Airclone in circles. Try again later.",
+      );
+    } on BetaEngineError {
+      rethrow;
+    } catch (_) {
+      throw const BetaEngineError(
+        "rclone's server for betas could not be reached. Check your internet "
+        'connection and try again.',
+      );
+    } finally {
+      client.close();
+    }
+  }
+
+  static DateTime? _date(String? header) {
+    if (header == null) return null;
+    try {
+      return HttpDate.parse(header);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // --- The date --------------------------------------------------------------
+
+  /// When the beta that reports [version] was built. Null for a stable engine
+  /// and when nothing says so.
+  static Future<DateTime?> builtOn(String? version) async {
+    final name = version == null ? null : betaVersionName(version);
+    if (name == null) return null;
+    final betas = await here();
+    for (final folder in [
+      if (betas != null) _in(betas.root.path, name),
+      ?_appFolder,
+    ]) {
+      final note = await betaNoteIn(folder);
+      if (note?.version == name) return note?.built;
+    }
+    return null;
+  }
+
+  /// Where a test release has its engine.
+  static String? get _appFolder => HostPlatform.isDesktop
+      ? File(Platform.resolvedExecutable).parent.path
+      : null;
+
+  /// The beta that Airclone runs, for `airclone --version`: the version and its
+  /// date. Null for a stable engine. Starts no engine, and asks a program for
+  /// its version only in a test release, where the note can be one that an
+  /// older installation left behind.
+  static Future<String?> inUse() async {
+    final betas = await here();
+    if (betas != null && await betas.chosenProgram() != null) {
+      final version = (await betas.choice()).version;
+      return engineLabelInFull(version, built: await builtOn(version));
+    }
+    final app = _appFolder;
+    if (app == null || await betaNoteIn(app) == null) return null;
+    final path = await RcloneEngine.findExisting();
+    final says = path == null ? null : await askVersion(path);
+    if (says == null || !RcloneVersion.parse(says)!.isBeta) return null;
+    final version = says.replaceFirst('rclone ', '');
+    return engineLabelInFull(version, built: await builtOn(version));
+  }
+}
+
+/// What [kBetaNoteFile] in [folder] says. Null without one.
+Future<({String version, DateTime? built})?> betaNoteIn(String folder) async {
+  try {
+    final data = jsonDecode(
+      await File(BetaEngines._in(folder, kBetaNoteFile)).readAsString(),
+    );
+    if (data is! Map) return null;
+    final version = betaVersionName('${data['version']}');
+    if (version == null) return null;
+    return (version: version, built: DateTime.tryParse('${data['built']}'));
+  } catch (_) {
+    return null;
+  }
+}
+
+/// What to type.
+const kBetaVersionHint =
+    'Type the whole version, for example 1.77.0-beta.10947.8c7410122.';

@@ -81,7 +81,7 @@ there:
 | # | Call site | What it does on a hit |
 | :--- | :--- | :--- |
 | 1 | `buildThumbRequest` — [browser_pane.dart:77](../../app/lib/src/ui/browser_pane.dart) | Returns null; the tile shows the kind icon. |
-| 2 | Folder cover composition — [folder_thumbnail.dart:75](../../app/lib/src/ui/folder_thumbnail.dart) | Filters the file out (a cover would hydrate up to 4 files *per folder*). |
+| 2 | Folder cover composition — [folder_preview.dart:311](../../app/lib/src/state/folder_preview.dart) | Filters the file out (a cover would hydrate up to 4 files *per folder*). |
 | 3 | Inspector preview box — [inspector_panel.dart:256](../../app/lib/src/ui/inspector_panel.dart) | Falls back to the kind icon. |
 | 4 | Checksum dialog — [checksum_dialog.dart:103](../../app/lib/src/ui/checksum_dialog.dart) | Sets `_needsConsent` in `initState` instead of fetching on open. |
 | 5 | Dedupe scan — [dedupe_dialog.dart:103](../../app/lib/src/ui/dedupe_dialog.dart) | Metadata-only recursive list first, then a consent dialog naming file count + total bytes before the content-hash pass. |
@@ -96,65 +96,96 @@ there:
 - **Check:** the probe list must not set `showHash`; cancelling must leave the status text saying
   nothing was downloaded.
 
-### 1.2 Bound image originals by size
+### 1.2 One rule decides what is downloaded for a thumbnail
 
-**RULE — Cap IMAGE originals fetched for a thumbnail at `kMaxPreviewImageBytes` (128 MiB); do not size-gate videos.**
+**RULE — `ThumbRule.refuses` is the only place that decides; `ThumbnailService` asks it before every download, whoever wants the picture.**
 
-- **Why:** a cross-platform net for absurd originals on backends where the placeholder probe does not
-  apply. Videos stream a keyframe rather than a full read, so they rely on the placeholder check
-  instead — size-gating them would drop legitimate previews.
-- **Enforced in:** [file_icon.dart:143](../../app/lib/src/ui/file_icon.dart) (the constant),
-  [browser_pane.dart:80](../../app/lib/src/ui/browser_pane.dart),
-  [folder_thumbnail.dart:74](../../app/lib/src/ui/folder_thumbnail.dart).
+- **What it says, in order:** the place or everything is off; a kind this device cannot decode; an
+  online-only placeholder nobody asked for (§1.1); an image over 128 MiB. Then, only for a remote and
+  unless the user asked for this very file: size unknown; over 10 MB; and on mobile data over 1 MB or
+  any video (`MobileData.check` makes every caller wait for the phone's answer). Videos are not size-gated, because a keyframe is streamed. What is stored already is shown whatever
+  the rule says, unless thumbnails are off.
+- **Kinds:** HEIC, AVIF and TIFF depend on the system and what is installed on it, so `DecodableKinds`
+  tries a tiny built-in sample of each once per start. Never a list per platform: that was wrong on
+  the first machine it was checked on.
+- **Enforced in:** [thumbnail_rule.dart](../../app/lib/src/state/thumbnail_rule.dart). Covered by
+  [thumbnail_rule_test.dart](../../app/test/thumbnail_rule_test.dart).
 
 **RULE — Build thumbnail requests through `buildThumbRequest`, not by constructing a `ThumbRequest` inline.**
 
-- **Why:** the helper is the single place that applies *both* the placeholder guard and the size cap,
-  and it derives the identical URL + cache key used by the per-tile builder and the whole-folder
-  pre-warm — divergence there silently doubles the cache.
-- **Enforced in:** [browser_pane.dart](../../app/lib/src/ui/browser_pane.dart) — list, grid and
-  gallery tiles all funnel through `thumbReqFor` → `buildThumbRequest`.
-- **Known gap:** `_preview` in [inspector_panel.dart](../../app/lib/src/ui/inspector_panel.dart)
-  builds its own `ThumbRequest` (size 512). It checks the placeholder guard, `thumbnailsOn`,
-  `isThumbnailable` and a non-null client, but has **no** `kMaxPreviewImageBytes` check. Route it
-  through the helper if you touch that code.
+- **Why:** it carries the `ThumbSource` the rule judges, and derives the identical URL and cache keys
+  for the tiles, the details pane and "Load all" — divergence there silently doubles the cache.
+- **Enforced in:** [browser_pane.dart](../../app/lib/src/ui/browser_pane.dart).
 
 ---
 
 ## 2. Thumbnail concurrency and caching
 
-Budgets live in [thumbnail_service.dart](../../app/lib/src/state/thumbnail_service.dart):
+How many run at once is set in [thumbnail_queue.dart](../../app/lib/src/state/thumbnail_queue.dart), the timeouts in
+[thumbnail_service.dart](../../app/lib/src/state/thumbnail_service.dart):
 
 | Budget | Value | Applies to |
 | :--- | :--- | :--- |
-| `_maxConcurrent` | 4 | General gate — images **and** videos |
-| `_maxConcurrentVideo` | iOS 1 / Android 2 / desktop 2 | Video keyframe captures only |
+| `ThumbPlace.files` | 4 | Everything that reads files, for each remote and for this computer |
+| `ThumbPlace.folders` | 3 | Folder pictures, for each place |
+| `ThumbQueue.all` | 8 | All of it together |
+| `ThumbQueue.video` | iOS 1 / Android 2 / desktop 2 | Video keyframe captures only |
+| Folder listing timeout | 60 s | `FolderPreviewService`, so a listing that hangs gives its slot back |
+| `FolderPreviewService.recheckAfter` | 15 min | Age at which a remote folder's cover is checked again (§2.8) |
 | `_videoFirstFrameTimeout` | mobile 30 s / desktop 12 s | `waitUntilFirstFrameRendered` (libmpv) — and the whole native call on Android |
 | `screenshot()` timeout | 6 s | Keyframe grab after the first frame |
-| Image HTTP GET timeout | 20 s | `_fetchAndDecodeImage` |
-| Pre-warm batch | 16 | [thumbnail_reload.dart](../../app/lib/src/state/thumbnail_reload.dart) `_batch` |
+| `kThumbPatience` | 20 s without a byte | [thumbnail_download.dart](../../app/lib/src/state/thumbnail_download.dart); not a limit on the whole download |
+| Sizes made | 256 and 512 px, from one download | `kThumbPx`, `kLargeThumbPx` |
+| Disk | 1 GB; phones and televisions 250 MB | [thumbnail_disk.dart](../../app/lib/src/state/thumbnail_disk.dart), least recently looked at first |
+| "Load all" at once | 8 asked, 4 running | [thumbnail_load.dart](../../app/lib/src/state/thumbnail_load.dart) |
 | Tile retry | 4 attempts, backoff 400 ms / 1.2 s / 3 s (last repeats) | [thumbnail_image.dart](../../app/lib/src/ui/thumbnail_image.dart) |
 
 `_isMobile` is `Platform.isAndroid || Platform.isIOS`.
 
-### 2.1 Two gates, video first
+### 2.1 Special gate first, then the place, then all
 
-**RULE — A video capture acquires the VIDEO gate before the general gate and releases in mirror order; images never take the video gate.**
+**RULE — Take gates from `ThumbQueue.gates(place, …)`, which lists them as video, folder, files of the place, all.**
 
 - **Why:** each video keyframe spins a whole libmpv `Player` that streams and decodes real media.
   Several at once starve the player the user is actually watching — the recorded cause of unreliable
-  cloud video previews on Android. The fixed ordering (plus images never taking the video gate) is
-  what makes the two-gate scheme deadlock-free.
-- **Enforced in:** `_generateAndCache` in
-  [thumbnail_service.dart](../../app/lib/src/state/thumbnail_service.dart) —
-  `if (req.isVideo) await _acquireVideo(); await _acquire();` with `_release(); if (req.isVideo)
-  _releaseVideo();` inside a `finally`.
-- **Check:** any new acquire must keep video-before-general, and every release must sit in a
-  `finally` (a throw between the two gates otherwise leaks a permit and wedges all thumbnails).
+  cloud video previews on Android. Each remote has its own places, so one that hangs holds up only
+  itself. One fixed order for every caller is what makes the scheme deadlock-free.
+- **Enforced in:** [thumbnail_queue.dart](../../app/lib/src/state/thumbnail_queue.dart), which releases
+  in a `finally` and hands a freed slot straight to the next job, so a limit is never exceeded.
+
+### 2.1.1 What is on screen goes first, and what is not wanted never starts
+
+**RULE — A tile takes a `ThumbWant` when it starts loading, passes it to every attempt, and releases it in `dispose` and when it moves to another file.**
+
+- **Why:** with a first-come line, a fast scroll through 200 folders made 200 listings and 768
+  downloads, and the tiles in view were served last. With wants it is about 80 listings and 300
+  downloads for the same scroll, and the visible tiles come first.
+- **How the line is ordered:** the newest batch (tiles built in one frame) first, top to bottom inside
+  a batch. A retry reuses its want, so it keeps its place. "Load all" takes one want with
+  `last: true`, which waits behind everything on screen.
+- **What is dropped:** a job that is still waiting when its last want is released. A download
+  that is running is stopped too, unless more than half has arrived: then finishing is cheaper than
+  starting over. A folder picture also stops between listing the folder and downloading.
+- **Enforced in:** [thumbnail_queue.dart](../../app/lib/src/state/thumbnail_queue.dart). Covered by
+  [thumbnail_queue_test.dart](../../app/test/thumbnail_queue_test.dart), and counted in network calls by
+  [thumbnail_scroll_cost_test.dart](../../app/test/thumbnail_scroll_cost_test.dart).
+
+### 2.1.2 Giving up really stops
+
+**RULE — Download for a thumbnail only through `downloadThumbSource`; never put a `.timeout` on an `http.get`.**
+
+- **Why:** `.timeout` stops the waiting, not the download. On a slow remote the abandoned downloads
+  went on beside their retries: 8 photos of 90 s each made 32 requests, 20 at once, and no picture.
+- **What it does:** aborts after 20 s without a byte, however long the whole takes. The service then
+  remembers the file and does not ask again until the user refreshes or picks "Load missing
+  thumbnails".
+- **Enforced in:** [thumbnail_download.dart](../../app/lib/src/state/thumbnail_download.dart). Covered
+  by [thumbnail_download_test.dart](../../app/test/thumbnail_download_test.dart) over a real
+  connection and [thumbnail_slow_remote_test.dart](../../app/test/thumbnail_slow_remote_test.dart).
 
 ### 2.2 Do not collapse the mobile/desktop split
 
-**RULE — Keep the platform-split video budgets (`_maxConcurrentVideo`, `_videoFirstFrameTimeout`) as separate mobile/desktop values.**
+**RULE — Keep the platform-split video budgets (`ThumbQueue.video`, `_videoFirstFrameTimeout`) as separate mobile/desktop values.**
 
 - **Why:** on a phone the bytes come from a cloud backend over a phone connection, and a capture that
   times out costs the same work again on the next scroll — so mobile gets a *longer* budget and
@@ -203,44 +234,41 @@ Budgets live in [thumbnail_service.dart](../../app/lib/src/state/thumbnail_servi
 **RULE — When bytes download fine but will not decode, record the cache key in `_undecodable`; only a forced rebuild clears it.**
 
 - **Why:** without it the 4-attempt retry loop and every scroll re-mount re-download a multi-MB
-  original that will never render (e.g. HEIC/SVG that pass `isThumbnailable` but Flutter's image
-  codec rejects). This is a permanent failure, not a transient one.
-- **Enforced in:** `_fetchAndDecodeImage` sets it when `_downscale` returns null; `_captureVideoFrame`
+  original that will never render (a damaged file, or a kind the rule in §1.2 could not know about). This is a permanent failure, not a transient one.
+- **Enforced in:** `_fetchAndDecodeImage` sets it when `scaleThumb` returns null; `_captureVideoFrame`
   sets it when the captured frame has no picture in it (§2.2.2); `load()` checks it first and
   `force: true` removes it.
 - **Check:** the mark means "we got the bytes and there is nothing to show". A video capture that
-  *fails* — a timeout, a dead engine, a slow remote — must stay retryable and must not be marked.
+  *fails* — a timeout, a dead engine, a slow remote — must not be marked here; a timeout goes to `_gaveUp`, the rest is retried.
   Keep it session-scoped (an in-memory `Set`); persisting it would strand files a codec update later
   fixes.
 
 ### 2.4 Dedup in flight; key the cache on identity + size
 
-**RULE — Share one future per `cacheKey` while a generation is in flight, and remove the entry in a `finally`.**
+**RULE — One job per key at a time: everyone who asks for the same picture shares its result.**
 
 - **Why:** a grid scroll fires many identical requests; without dedup each one re-downloads.
-- **Enforced in:** `_inFlight` in
-  [thumbnail_service.dart](../../app/lib/src/state/thumbnail_service.dart).
+- **Enforced in:** `ThumbQueue.run` in
+  [thumbnail_queue.dart](../../app/lib/src/state/thumbnail_queue.dart). A dropped job leaves the table in the same
+  step, so a tile that asks again right after starts a new one.
 - **Check:** the key is `sha1('fs|path|modTime|size|px')` (`thumbCacheKey`), so any change to
   mod-time or size invalidates the cached thumb automatically — do not drop components from it.
   Cache blobs are AES-GCM sealed via `CacheCrypto`; with `cacheMemoryOnlyProvider` on, both the
-  cache read and the cache write are skipped and nothing touches disk.
+  cache read and the cache write are skipped and nothing touches disk. Both sizes have their own key
+  but one job.
 
-### 2.5 Pre-warm in bounded batches
+### 2.5 Load a whole folder a few at a time
 
-**RULE — Warm a folder's thumbnails in batches of `_batch` (16); never a single `Future.wait` over the whole listing.**
+**RULE — "Load all" keeps `_atOnce` (8) requests going; never a single `Future.wait` over the whole listing.**
 
-- **Why:** two independent failure modes. (a) A whole-folder `Future.wait` pins every decoded
-  thumbnail in RAM simultaneously — the results are unused here, only the disk-cache side effect is
-  wanted — risking an OOM on a large photo folder. (b) The service's semaphore gates *generation*,
-  not cache reads/decrypts, so an unbounded fan-out escapes the gate entirely.
-- **Enforced in:** `prewarm` in
-  [thumbnail_reload.dart](../../app/lib/src/state/thumbnail_reload.dart).
-- **Check:** batching must `await` each batch before starting the next, so each thumbnail's bytes are
-  freed as it completes.
+- **Why:** a whole-folder `Future.wait` pins every decoded thumbnail in RAM at the same time, and the
+  queue gates *generation*, not cache reads and decrypts, so those would all run at once.
+- **Enforced in:** [thumbnail_load.dart](../../app/lib/src/state/thumbnail_load.dart). It asks first,
+  shows how far it is, and ends on Stop or when the pane shows another folder.
 
 ### 2.6 The reload signal carries an epoch, nothing else
 
-**RULE — `ThumbnailReloadSignal` carries only `tick` + `force`; tiles `ref.listen` it, never `ref.watch`.**
+**RULE — `ThumbnailReloadSignal` carries only `tick`, `force` and `failedOnly`; tiles `ref.listen` it, never `ref.watch`.**
 
 - **Why:** a per-completion progress counter on this provider would fan thousands of no-op
   notifications across every mounted tile. Reload epochs are rare, and listening avoids rebuilding
@@ -248,7 +276,7 @@ Budgets live in [thumbnail_service.dart](../../app/lib/src/state/thumbnail_servi
 - **Enforced in:** [thumbnail_reload.dart](../../app/lib/src/state/thumbnail_reload.dart) and
   [thumbnail_image.dart](../../app/lib/src/ui/thumbnail_image.dart).
 - **Check:** `reload()` is soft (re-attempts only tiles still showing a placeholder); `rebuild()`
-  sets `force` (bypass **and** overwrite the disk cache). Covered by
+  sets `force` (bypass **and** overwrite the disk cache); `refreshed()` is for a refresh by hand and wakes only what was given up. Covered by
   [thumbnail_reload_test.dart](../../app/test/thumbnail_reload_test.dart).
 
 ### 2.7 Guard every async write-back
@@ -261,7 +289,39 @@ Budgets live in [thumbnail_service.dart](../../app/lib/src/state/thumbnail_servi
 - **Enforced in:** `_ThumbnailImageState._start` bumps `_gen` and returns early whenever
   `!mounted || gen != _gen` — including after the backoff delay. `didUpdateWidget` drops stale bytes
   and refetches when the recycled tile's `cacheKey` changes.
+- **Also:** both tile widgets key their `AnimatedSwitcher` on the file or folder, or the old picture
+  would fade out under the new name.
 - **Check:** each `await` in such a method must be followed by the guard, not just the first one.
+
+### 2.8 A folder cover is looked up before anything is listed
+
+**RULE — Look a folder cover up by `sha1('cover3|fs|path')`, which needs no listing, and list the folder only when there is no cover or it is due for a check.**
+
+- **Why:** the old key included the number of files, so every folder tile listed its folder on the
+  remote each time it appeared, cached or not.
+- **When a cover is checked again:** the folder's modification time in its parent's listing changed;
+  or the last check is more than 15 minutes old (many cloud backends never change a folder's time when
+  a file is added to it); or a pane has listed the folder since and seen other images
+  (`folderListed`, which costs no request); or the folder is local, which is checked whenever its tile
+  appears. The old
+  cover stays up meanwhile. A check costs one listing, and downloads an image only when the first one
+  that may be shown is not the same file (name, size, time). `Rebuild` redraws from scratch; `Reload` checks the tiles
+  that have no picture. So a cover on a cloud
+  remote can be up to 15 minutes behind, and longer if the tile stays on screen, because the age is
+  looked at when a tile appears.
+- **"Nothing to draw" is cached too.** Most folders hold no images. A failed listing is not cached.
+- **Mobile data is no answer.** Which image a cover is made from does not depend on the network. One that may not
+  be downloaded now leaves the stored cover as it is, and the folder is not listed again until the
+  phone is back on Wi-Fi.
+- **Off on remotes by default.** A screen of 66 albums used to list 88 folders and download 352 photos.
+  `ThumbnailPrefs.showsFolderPictures` decides, and is asked again before the listing.
+- **The choices come before the network.** They load a moment after startup, so anything about to use
+  the network awaits `ThumbnailPrefsController.ready`; the state reads as "on everywhere" until then.
+- **File format:** sealed by `CacheCrypto` as before; inside is one line of JSON (`checked`, `mod`,
+  `picked`), then the PNG. The 2x2 covers of 1.1.0 and older are not read any more; the disk
+  limit removes them.
+- **Enforced in:** [folder_preview.dart](../../app/lib/src/state/folder_preview.dart). Covered by
+  [folder_thumbnail_test.dart](../../app/test/folder_thumbnail_test.dart).
 
 ---
 
@@ -635,7 +695,6 @@ Recorded so they are not mistaken for intent:
 | Gap | Detail |
 | :--- | :--- |
 | Inspector preview bypasses `buildThumbRequest` | Gets the hydration guard, but not the 128 MiB image cap — see §1.2. |
-| `prewarmFolderThumbnails` is not gated on `thumbnailsOn` | The whole-folder pre-warm in [browser_pane.dart](../../app/lib/src/ui/browser_pane.dart) builds requests directly, so it warms thumbnails for a remote whose per-remote thumbnail opt-out is off. Plausibly intentional for an explicit user action — **intent unverified**. |
 
 ---
 

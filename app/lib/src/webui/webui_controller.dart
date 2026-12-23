@@ -20,6 +20,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../state/diagnostics.dart';
 import '../state/engine_controller.dart';
 import '../state/host_platform.dart';
+import '../state/recycle_bin.dart';
 import 'webui_assets.dart';
 import 'webui_credentials.dart';
 import 'webui_options.dart';
@@ -121,14 +122,14 @@ class WebUiController extends Notifier<WebUiUi> {
     if (_loaded) return;
     _loaded = true;
     final prefs = await SharedPreferences.getInstance();
-    final bind = prefs.getString(_prefBind);
-    final port = prefs.getInt(_prefPort);
+    final bind = prefs.get(_prefBind);
+    final port = prefs.get(_prefPort);
     state = state.copyWith(
       options: WebUiOptions(
-        bindAddress: (bind != null && resolveBindAddress(bind) != null)
+        bindAddress: (bind is String && resolveBindAddress(bind) != null)
             ? bind
             : kDefaultWebUiBind,
-        port: (port != null && port > 0 && port < 65536)
+        port: (port is int && port > 0 && port < 65536)
             ? port
             : kDefaultWebUiPort,
       ),
@@ -192,6 +193,7 @@ class WebUiController extends Notifier<WebUiUi> {
         credentials: creds.credentials,
         engineClient: () => ref.read(engineControllerProvider).client!,
         bundle: bundle,
+        bin: ref.read(recycleBinProvider),
         tlsDir: '${supportDir.path}${Platform.pathSeparator}webui',
         log: (level, message, {detail}) =>
             _toDiagnostics(diag, level, message, detail),

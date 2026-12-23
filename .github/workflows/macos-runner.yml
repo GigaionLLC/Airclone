@@ -35,17 +35,24 @@ on:
       - 'dev/macos/**'
       - '.github/workflows/macos-runner.yml'
   workflow_dispatch:
+    inputs:
+      runner:
+        description: 'Which Mac. The Intel one is often free when the others are not'
+        required: true
+        default: 'macos-latest'
+        type: choice
+        options: [macos-latest, macos-15-intel]
 
 permissions:
   contents: read
 
 concurrency:
-  group: macos-runner-${{ github.ref }}
+  group: macos-runner-${{ github.ref }}-${{ inputs.runner }}
   cancel-in-progress: true
 
 jobs:
   window-behaviour:
-    runs-on: macos-latest
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
@@ -73,7 +80,8 @@ jobs:
           set -euo pipefail
           ver="$(grep -oE 'RCLONE_VERSION: v[0-9.]+' ../.github/workflows/release.yml | head -1 | awk '{print $2}')"
           [ -n "$ver" ] || { echo "::error::could not read the rclone pin"; exit 1; }
-          zip="rclone-${ver}-osx-arm64.zip"
+          case "$(uname -m)" in arm64) arch=arm64 ;; *) arch=amd64 ;; esac
+          zip="rclone-${ver}-osx-${arch}.zip"
           base="https://downloads.rclone.org/${ver}"
           curl -fsSL --retry 3 -o "$zip" "$base/$zip"
           curl -fsSL --retry 3 -o SHA256SUMS.txt "$base/SHA256SUMS"
@@ -83,7 +91,7 @@ jobs:
           [ "$actual" = "$expected" ] || { echo "::error::rclone checksum mismatch"; exit 1; }
           unzip -q "$zip" -d rclone-extract
           app="build/macos/Build/Products/Release/Airclone.app"
-          cp "rclone-extract/rclone-${ver}-osx-arm64/rclone" "$app/Contents/MacOS/rclone"
+          cp "rclone-extract/rclone-${ver}-osx-${arch}/rclone" "$app/Contents/MacOS/rclone"
           chmod +x "$app/Contents/MacOS/rclone"
           echo "bundled rclone $ver"
 
@@ -105,3 +113,9 @@ jobs:
       # counts windows and why a plain launch has to show one.
       - name: --webui serves without a window
         run: bash dev/macos/test-webui-window.sh app/build/macos/Build/Products/Release/Airclone.app
+
+      # Last, because it builds the app again with a test in it.
+      - name: The Trash, through the app's own Swift code
+        if: ${{ !cancelled() }}
+        working-directory: app
+        run: flutter test integration_test/recycle_bin_test.dart -d macos

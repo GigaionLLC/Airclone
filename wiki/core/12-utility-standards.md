@@ -26,6 +26,9 @@ to a shared file only when a second consumer appears. The current inventory:
 | [ui/format.dart](../../app/lib/src/ui/format.dart) | `humanSize`, `relativeTime` — the shared display formatters |
 | [ui/pane_drag.dart](../../app/lib/src/ui/pane_drag.dart) | `joinPath`, the `PaneDragData` drag payload |
 | [state/file_ops.dart](../../app/lib/src/state/file_ops.dart) | `join` (same implementation as `joinPath`), `CompareResult` |
+| [ui/op_failure.dart](../../app/lib/src/ui/op_failure.dart) | `failureReason` (an engine error, redacted, to show a person), `runOrReport` (run an operation and say when it failed) |
+| [state/sign_in_failure.dart](../../app/lib/src/state/sign_in_failure.dart) | `signInFailureReason` (a wrong password or refused sign-in, in plain words) |
+| [ui/escape_cancels.dart](../../app/lib/src/ui/escape_cancels.dart) | `EscapeCancels`, around a dialog with `barrierDismissible: false` |
 | [state/name_conflict.dart](../../app/lib/src/state/name_conflict.dart) | `planPaste`, `uniqueName` |
 | [state/remote_summary.dart](../../app/lib/src/state/remote_summary.dart) | `remoteEndpointSummary` |
 | [state/archive_command.dart](../../app/lib/src/state/archive_command.dart) | `escapeRcloneGlob`, `archiveFormatForName`, `looksLikeArchive`, `defaultArchiveName`, `buildArchiveCommand` |
@@ -37,13 +40,16 @@ to a shared file only when a second consumer appears. The current inventory:
 | [state/console/console_command.dart](../../app/lib/src/state/console/console_command.dart) | `flagName` |
 | [state/console/console_rc_translate.dart](../../app/lib/src/state/console/console_rc_translate.dart) | `splitFsRemote` |
 | [state/config_io.dart](../../app/lib/src/state/config_io.dart) | `remotePrefix`, `remoteDependencies`, `dependencyClosure`, `parseIni`, `serializeIni` |
-| [state/thumbnail_service.dart](../../app/lib/src/state/thumbnail_service.dart) · [state/folder_preview.dart](../../app/lib/src/state/folder_preview.dart) | `thumbCacheKey`, `folderThumbCacheKey` |
+| [state/thumbnail_service.dart](../../app/lib/src/state/thumbnail_service.dart) | `thumbCacheKey`, `scaleThumb` |
 | [state/task_schedule.dart](../../app/lib/src/state/task_schedule.dart) · [state/bw_schedule.dart](../../app/lib/src/state/bw_schedule.dart) | `TaskSchedule.describe`, `isDue`, `nextRun`, `activeRate` |
 | [state/task_kind.dart](../../app/lib/src/state/task_kind.dart) | `kReplacedSuffix`, `backupOptions`, `isBackupShaped`, `deviceFolderName` |
 | [state/backup_retention.dart](../../app/lib/src/state/backup_retention.dart) | `clampRetentionDays`, `isReplacedVersion`, `liveNameFor`, `prunableVersions`, `prunableVersionsRecursive`, `versionBytes` |
 | [state/photo_backup.dart](../../app/lib/src/state/photo_backup.dart) | `videoExcludeRules`, `photoFolderRule`, `photoFolderOfRule`, `buildPhotoFilterRules`, `relativePhotoFolder`, `photoBackupDestination`, `describePhotoSources`, `buildPhotoBackupTask` |
 | [state/registration_policy.dart](../../app/lib/src/state/registration_policy.dart) | `registrationShapeFor`, `clampPollMinutes`, `desiredRegistrations`, `registrationExplanation`, `planReconcile`, `parseRegisteredNames` |
 | [state/scheduling_policy.dart](../../app/lib/src/state/scheduling_policy.dart) | `schedulingSupportFor`, `schedulingSummaryFor` |
+| [state/text_fold.dart](../../app/lib/src/state/text_fold.dart) | `foldName`, `foldedStartsWith` — case and accent folding for comparing names, never for paths |
+| [state/name_order.dart](../../app/lib/src/state/name_order.dart) | `NameKey`, `sortedByName`, `compareNames` — natural order (not used by the UI yet) |
+| [state/file_type_label.dart](../../app/lib/src/state/file_type_label.dart) | `fileTypeLabel` (not used by the UI yet) |
 | [state/tree_state.dart](../../app/lib/src/state/tree_state.dart) | `flattenTree`, `visibleExpandedFolders`, `groupByParent`, `parentOf`, `leafOf`, `isUnder` |
 
 One known collision: `parentOf(path)` is declared **identically** in `tree_state.dart` and
@@ -192,14 +198,17 @@ names — longest-extension-wins matching so `.tar.gz` beats `.gz`
 
 ## 8. 🔑 Cache keys
 
-`thumbCacheKey(fs, path, modTime, size, px)` and `folderThumbCacheKey(fs, path, modTime, childCount)`
-are both **SHA-1 hex over pipe-joined components**, with a missing `modTime` rendered as an empty
-string ([thumbnail_service.dart#L82](../../app/lib/src/state/thumbnail_service.dart#L82),
-[folder_preview.dart#L212](../../app/lib/src/state/folder_preview.dart#L212)).
+`thumbCacheKey(fs, path, modTime, size, px)` is **SHA-1 hex over pipe-joined components**, with a missing
+`modTime` rendered as an empty string
+([thumbnail_service.dart#L104](../../app/lib/src/state/thumbnail_service.dart#L104)).
 
 **Rule:** a cache key must include *every* input that changes the output. A thumbnail's key includes
-the pixel size because a 64px and a 256px render of the same object are different blobs; a folder
-preview's includes the child count because adding a file changes the collage.
+the pixel size because a 64px and a 256px render of the same object are different blobs.
+
+**The exception is a folder cover.** What changes it can only be learned by listing the folder, which is
+the cost the cache is there to avoid. So `FolderCoverRequest.key` names only the place (`fs` and path),
+and what the cover was made from is stored inside the entry and compared: see
+[performance standards §2.8](14-performance-standards.md).
 
 ---
 

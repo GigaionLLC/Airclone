@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../rclone/models/remote.dart';
 import '../state/browser_controller.dart';
 import '../state/file_ops.dart';
 import 'dialog_body.dart';
-import 'format.dart';
+import 'op_failure.dart';
+import 'size_total.dart';
 import 'theme/tokens.dart';
 
 // ── Compare / verify two locations ──────────────────────────────────────────
@@ -28,10 +30,10 @@ Future<void> showCompareDialog(BuildContext context, WidgetRef ref) async {
   await showDialog<void>(
     context: context,
     builder: (_) => _CompareDialog(
-      srcFs: '${src.remote!.fs}${src.path}',
-      dstFs: '${dst.remote!.fs}${dst.path}',
-      srcLabel: '${src.remote!.name}:${src.path}',
-      dstLabel: '${dst.remote!.name}:${dst.path}',
+      srcFs: '${src.remote!.fs}${src.openFolder}',
+      dstFs: '${dst.remote!.fs}${dst.openFolder}',
+      srcLabel: '${src.remote!.name}:${src.openFolder}',
+      dstLabel: '${dst.remote!.name}:${dst.openFolder}',
     ),
   );
 }
@@ -240,6 +242,10 @@ Future<void> showCopyUrlDialog(
 ) async {
   final state = ref.read(paneProvider(index));
   if (state.remote == null) return;
+  final folder = state.openFolder;
+  // Taken now: another tab may be in front by the time the upload ends.
+  final ctrl = ref.read(paneProvider(index).notifier);
+  final tab = ctrl.currentTab;
   final controller = TextEditingController();
   final url = await showDialog<String>(
     context: context,
@@ -280,13 +286,16 @@ Future<void> showCopyUrlDialog(
   );
   if (url == null || !context.mounted) return;
   final messenger = ScaffoldMessenger.of(context);
-  try {
-    await ref.read(fileOpsProvider).copyUrl(state.remote!, state.path, url);
-    await ref.read(paneProvider(index).notifier).refresh();
-    messenger.showSnackBar(const SnackBar(content: Text('Uploaded from URL.')));
-  } catch (e) {
-    messenger.showSnackBar(SnackBar(content: Text('Upload failed: $e')));
-  }
+  final ops = ref.read(fileOpsProvider);
+  final ok = await runOrReport(
+    context,
+    "Couldn't upload from that URL",
+    () => ops.copyUrl(state.remote!, folder, url),
+  );
+  if (!ok) return;
+  await ctrl.reloadFolders([folder], tab: tab);
+  if (!messenger.mounted) return;
+  messenger.showSnackBar(const SnackBar(content: Text('Uploaded from URL.')));
 }
 
 // ── Folder size ─────────────────────────────────────────────────────────────
@@ -300,11 +309,11 @@ Future<void> showFolderSizeDialog(
 ) async {
   final state = ref.read(paneProvider(index));
   if (state.remote == null) return;
-  final fs = '${state.remote!.fs}${state.path}';
+  final fs = '${state.remote!.fs}${state.openFolder}';
   await showDialog<void>(
     context: context,
     builder: (dctx) =>
-        _SizeDialog(fs: fs, label: '${state.remote!.name}:${state.path}'),
+        _SizeDialog(fs: fs, label: '${state.remote!.name}:${state.openFolder}'),
   );
 }
 
@@ -318,7 +327,7 @@ class _SizeDialog extends ConsumerStatefulWidget {
 }
 
 class _SizeDialogState extends ConsumerState<_SizeDialog> {
-  (int, int)? _size;
+  (int, int, {int sizeless})? _size;
   String? _error;
 
   @override
@@ -369,7 +378,8 @@ class _SizeDialogState extends ConsumerState<_SizeDialog> {
               )
             else ...[
               Text(
-                s.$2 < 0 ? 'Size unknown' : humanSize(s.$2),
+                SizeTotal.measured(s.$2, sizeless: s.sizeless).label ??
+                    'Size unknown',
                 style: TextStyle(
                   color: c.text,
                   fontSize: 22,
@@ -402,10 +412,13 @@ class _SizeDialogState extends ConsumerState<_SizeDialog> {
 Future<void> confirmEmptyTrash(
   BuildContext context,
   WidgetRef ref,
-  int index,
-) async {
-  final state = ref.read(paneProvider(index));
-  if (state.remote == null) return;
+  int index, {
+
+  /// Another remote than the one open in pane [index].
+  Remote? of,
+}) async {
+  final remote = of ?? ref.read(paneProvider(index)).remote;
+  if (remote == null) return;
   final c = AircloneTheme.of(context);
   final ok = await showDialog<bool>(
     context: context,
@@ -413,7 +426,7 @@ Future<void> confirmEmptyTrash(
       backgroundColor: c.surfaceRaised,
       title: const Text('Empty trash'),
       content: Text(
-        'Permanently remove "${state.remote!.name}"\'s trashed files and '
+        'Permanently remove "${remote.name}"\'s trashed files and '
         'incomplete uploads to reclaim space? This cannot be undone.',
         style: TextStyle(color: c.textMuted, fontSize: 13),
       ),
@@ -431,14 +444,11 @@ Future<void> confirmEmptyTrash(
   );
   if (ok != true || !context.mounted) return;
   final messenger = ScaffoldMessenger.of(context);
-  try {
-    await ref.read(fileOpsProvider).cleanup(state.remote!);
-    messenger.showSnackBar(const SnackBar(content: Text('Trash emptied.')));
-  } catch (e) {
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text('This remote can\'t empty trash, or it failed: $e'),
-      ),
-    );
-  }
+  final done = await runOrReport(
+    context,
+    "Couldn't empty the trash (not every remote has one)",
+    () => ref.read(fileOpsProvider).cleanup(remote),
+  );
+  if (!done || !messenger.mounted) return;
+  messenger.showSnackBar(const SnackBar(content: Text('Trash emptied.')));
 }

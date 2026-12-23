@@ -14,6 +14,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 import '../state/media_prefs.dart';
 import '../state/media_tracks.dart';
 import '../state/sidecar_subs.dart';
+import 'preview_failure.dart';
 import 'theme/tokens.dart';
 import 'track_picker.dart';
 import 'tv_now_playing.dart';
@@ -33,6 +34,15 @@ const Duration _startTimeout = Duration(seconds: 45);
 /// local engine and tight for an HLS source on a slow link, so a stream gets
 /// its own, longer budget rather than inheriting one tuned for a different job.
 const Duration _networkStartTimeout = Duration(seconds: 120);
+
+/// Whether a video in [state] is on screen: its picture has a size, or it plays
+/// and has no picture.
+@visibleForTesting
+bool showsSomething(PlayerState state) =>
+    (state.width ?? 0) > 0 ||
+    state.position > Duration.zero &&
+        state.tracks.audio.any((t) => t.id != 'auto' && t.id != 'no') &&
+        state.tracks.video.every((t) => t.id == 'auto' || t.id == 'no');
 
 /// Whether libmpv draws subtitles itself (libass) instead of media_kit's
 /// Flutter text overlay. **Off until plan spike A0.2 passes** — see
@@ -135,6 +145,7 @@ class MediaPreviewBody extends ConsumerStatefulWidget {
     this.onNext,
     this.title = '',
     this.loadSidecars,
+    this.onControls,
   });
 
   /// Direct/streamable URL of the media to play.
@@ -179,6 +190,11 @@ class MediaPreviewBody extends ConsumerStatefulWidget {
   /// the host has no folder to look in, and for audio.
   final Future<List<SidecarSource>> Function()? loadSidecars;
 
+  /// Told when the controls over a video come and go on a television, so that
+  /// the host's own title bar can go with them: a remote has no tap to hide it.
+  /// Until the film plays, and when it cannot, they count as shown.
+  final ValueChanged<bool>? onControls;
+
   @override
   ConsumerState<MediaPreviewBody> createState() => _MediaPreviewBodyState();
 }
@@ -200,6 +216,7 @@ class _MediaPreviewBodyState extends ConsumerState<MediaPreviewBody> {
   StreamSubscription<String>? _errorSub;
   StreamSubscription<bool>? _bufferingSub;
   StreamSubscription<bool>? _playingSub;
+  List<StreamSubscription<Object?>> _pictureSubs = const [];
   Timer? _watchdog;
 
   /// Non-null once anything has gone wrong; drives the error card.
@@ -274,17 +291,20 @@ class _MediaPreviewBodyState extends ConsumerState<MediaPreviewBody> {
         ),
       );
       _player = player;
-      _tv = TvPlaybackController(
-        target: MediaKitPlaybackTarget(player),
-        onPrevious: widget.onPrevious,
-        onNext: widget.onNext,
-        // The audio screen's controls ARE the screen, so they never hide and
-        // the arrows belong to focus traversal. A video overlay hides, and its
-        // arrows scrub.
-        alwaysVisible: widget.audioOnly,
-        tvKeysEnabled: tvPlayerEnabled,
-        imageSubsRenderable: _imageSubsRenderable,
-      )..onTrackPicked = _onTrackPicked;
+      _tv =
+          TvPlaybackController(
+              target: MediaKitPlaybackTarget(player),
+              onPrevious: widget.onPrevious,
+              onNext: widget.onNext,
+              // The audio screen's controls ARE the screen, so they never hide and
+              // the arrows belong to focus traversal. A video overlay hides, and its
+              // arrows scrub.
+              alwaysVisible: widget.audioOnly,
+              tvKeysEnabled: tvPlayerEnabled,
+              imageSubsRenderable: _imageSubsRenderable,
+            )
+            ..onTrackPicked = _onTrackPicked
+            ..addListener(_reportControls);
       if (!widget.audioOnly) {
         controller = VideoController(player);
         _controller = controller;
@@ -316,11 +336,27 @@ class _MediaPreviewBodyState extends ConsumerState<MediaPreviewBody> {
       // EGL_BAD_ATTRIBUTE and every frame is dropped), and trusting `playing`
       // there would cancel the watchdog and hand the user the very black
       // rectangle this class exists to eliminate.
+      //
+      // On Linux the empty surface that is there before the file is read counts
+      // as one, and what libmpv says about a damaged file would be ignored. So
+      // the picture must have a size as well.
+      var frame = false;
+      void look() {
+        if (frame && showsSomething(player.state)) _markStarted(generation);
+      }
+
       controller.waitUntilFirstFrameRendered
-          .then((_) => _markStarted(generation))
+          .then((_) {
+            frame = true;
+            look();
+          })
           // Swallowed on purpose: if the first frame never arrives, the
           // watchdog is what surfaces it, with Retry + the app hand-off.
           .catchError((_) {});
+      _pictureSubs = [
+        player.stream.width.listen((_) => look()),
+        player.stream.position.listen((_) => look()),
+      ];
     } else {
       // AUDIO: there is no frame to wait for, so `playing` IS the signal.
       _playingSub = player.stream.playing.listen((playing) {
@@ -553,7 +589,9 @@ class _MediaPreviewBodyState extends ConsumerState<MediaPreviewBody> {
       url: widget.url,
       isNetworkStream: widget.isNetworkStream,
     );
-    final body = clean.isEmpty ? 'Playback failed.' : clean;
+    final body = clean.isEmpty
+        ? 'Playback failed.'
+        : previewFailure(clean).detail;
     _error = hint == null ? body : [body, hint].join('\n\n');
     _loading = false;
   }
@@ -566,6 +604,10 @@ class _MediaPreviewBodyState extends ConsumerState<MediaPreviewBody> {
     _generation++;
     _watchdog?.cancel();
     _watchdog = null;
+    for (final sub in _pictureSubs) {
+      unawaited(sub.cancel());
+    }
+    _pictureSubs = const [];
     await _errorSub?.cancel();
     await _bufferingSub?.cancel();
     await _playingSub?.cancel();
@@ -614,6 +656,22 @@ class _MediaPreviewBodyState extends ConsumerState<MediaPreviewBody> {
     return true;
   }
 
+  bool? _reported;
+
+  void _reportControls() {
+    if (!mounted || widget.onControls == null) return;
+    if (!tvPlayerEnabled || widget.audioOnly) return;
+    final shown = _error != null || !_started || (_tv?.controlsVisible ?? true);
+    if (shown == _reported) return;
+    _reported = shown;
+    // It can come from a build, and the host builds anew because of it.
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        if (mounted) widget.onControls?.call(shown);
+      })
+      ..scheduleFrame();
+  }
+
   Future<void> _retry() async {
     setState(() {
       _error = null;
@@ -632,6 +690,7 @@ class _MediaPreviewBodyState extends ConsumerState<MediaPreviewBody> {
       final player = _player;
       if (player != null) _applyRepeat(player, repeat);
     });
+    _reportControls();
     final colors = AircloneTheme.of(context);
     if (_error != null) return _errorCard(colors, _error!);
     try {

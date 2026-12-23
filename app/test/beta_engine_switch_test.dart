@@ -1,0 +1,272 @@
+/// Changing between the stable engine and a beta, and back when it fails.
+@TestOn('vm')
+library;
+
+import 'dart:io';
+
+import 'package:airclone/src/rclone/beta_engine.dart';
+import 'package:airclone/src/state/cache_crypto.dart';
+import 'package:airclone/src/state/diagnostics.dart';
+import 'package:airclone/src/state/engine_controller.dart';
+import 'package:airclone/src/state/engine_mode.dart';
+import 'package:airclone/src/state/settings_controller.dart';
+import 'package:airclone_rc/airclone_rc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/beta_harness.dart';
+
+/// Starts when [_World.starts] says so, and reports what its file says.
+class _Client implements RcloneClient {
+  _Client(this.world, this.says, this.password);
+  final _World world;
+  final String says;
+  final String? password;
+  final calls = <String>[];
+
+  @override
+  Future<void> start() async {
+    world.log.add('start $says');
+    if (!world.starts(says, password)) throw StateError('$says cannot start');
+  }
+
+  @override
+  Future<EngineStatus> status() async =>
+      EngineStatus(EngineState.running, version: says);
+
+  @override
+  Future<void> quit() async => world.log.add('stop $says');
+
+  @override
+  Future<Map<String, dynamic>> rpc(
+    String method, [
+    Map<String, dynamic>? params,
+  ]) async {
+    calls.add(method);
+    return {};
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Controller extends EngineController {
+  _Controller(this.world);
+  final _World world;
+
+  @override
+  RcloneClient programClient(
+    String path, {
+    String? configPath,
+    String? password,
+    Map<String, String> extraEnv = const {},
+  }) => _Client(
+    world,
+    File(path).readAsStringSync().replaceFirst('rclone ', ''),
+    password,
+  );
+}
+
+class _World {
+  bool Function(String version, String? password) starts = (_, _) => true;
+  final log = <String>[];
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late _World world;
+  late ProviderContainer c;
+  late Directory support;
+
+  ProviderContainer open() {
+    final c = ProviderContainer(
+      overrides: [
+        engineControllerProvider.overrideWith(() => _Controller(world)),
+      ],
+    );
+    addTearDown(c.dispose);
+    c.listen(engineControllerProvider, (_, _) {});
+    c.listen(betaChoiceProvider, (_, _) {});
+    return c;
+  }
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    fakePrograms();
+    support = useSupportFolder();
+    world = _World();
+    c = open();
+  });
+
+  EngineController engine() => c.read(engineControllerProvider.notifier);
+  EngineUi now() => c.read(engineControllerProvider);
+  Future<BetaChoice> choice() => c.read(betaChoiceProvider.future);
+  Future<bool> use(String version, {bool agree = true}) =>
+      engine().useBeta(version, mayRestart: () async => agree);
+
+  test('to a beta, on to a newer one, and back without internet', () async {
+    serveVersions([kBeta, kNewerBeta]);
+    await engine().bootstrap();
+    expect(now().version, kStable);
+
+    expect(await use(kBeta), isTrue);
+    expect((now().phase, now().version), (EnginePhase.ready, kBeta));
+    expect(world.log, ['start $kStable', 'stop $kStable', 'start $kBeta']);
+    expect(await c.read(engineBuiltProvider.future), DateTime(2026, 12, 21));
+
+    expect(await use(kNewerBeta), isTrue);
+    expect(now().version, kNewerBeta);
+    expect((await choice()).version, kNewerBeta);
+    expect(Directory('${support.path}/engine-beta/$kBeta').existsSync(), false);
+
+    serveBetas((_) => throw const SocketException('no internet'));
+    await engine().useStable();
+    expect((now().phase, now().version), (EnginePhase.ready, kStable));
+    expect((await choice()).version, isNull);
+    expect((await choice()).left, isNull);
+    expect(await c.read(engineBuiltProvider.future), isNull);
+  });
+
+  test('the program named in Settings is used from the start', () async {
+    final own = File('${support.path}/mine')
+      ..writeAsStringSync('rclone v1.76.9');
+    SharedPreferences.setMockInitialValues({'rclonePath': own.path});
+    await open().read(engineControllerProvider.notifier).bootstrap();
+    expect(world.log, ['start v1.76.9']);
+  });
+
+  test('it stays the choice when Airclone starts again', () async {
+    serveVersions([kBeta]);
+    await use(kBeta);
+    // As after an update of Airclone, with a stable engine that is newer.
+    File(
+      '${support.path}/engine/$programName',
+    ).writeAsStringSync('rclone v1.78.0');
+    c = open();
+    await engine().bootstrap();
+    expect(now().version, kBeta);
+  });
+
+  test('without the yes, or without the download, nothing changes', () async {
+    serveVersions([kBeta]);
+    await engine().bootstrap();
+    expect(await use(kBeta, agree: false), isFalse);
+    await expectLater(
+      use('v1.77.0-beta.1.000000000'),
+      throwsA(isA<BetaEngineError>()),
+    );
+    expect(world.log, ['start $kStable']);
+    expect(now().isReady, isTrue);
+    expect((await choice()).version, isNull);
+  });
+
+  test('a beta that does not start is given up, and it says so', () async {
+    serveVersions([kBeta]);
+    attachGlobalDiagnostics(c.read(diagnosticsProvider.notifier));
+    await engine().bootstrap();
+    world.starts = (version, _) => version == kStable;
+    expect(await use(kBeta), isTrue);
+    expect((now().phase, now().version), (EnginePhase.ready, kStable));
+    final it = await choice();
+    expect((it.version, it.left, it.told), (null, kBeta, false));
+    expect(it.why, contains('cannot start'));
+    expect(
+      c.read(diagnosticsProvider).last.message,
+      contains('1.77.0 beta 10947'),
+    );
+  });
+
+  test('so is one that is gone or damaged when Airclone starts', () async {
+    serveVersions([kBeta]);
+    for (final harm in <void Function(File)>[
+      (f) => f.deleteSync(),
+      (f) => f.writeAsStringSync('broken'),
+      (f) => f.writeAsStringSync('rclone $kNewerBeta'),
+    ]) {
+      await use(kBeta);
+      expect(now().version, kBeta);
+      harm(File('${support.path}/engine-beta/$kBeta/$programName'));
+      world.log.clear();
+      c = open();
+      await engine().bootstrap();
+      expect(world.log, ['start $kStable']);
+      expect(now().isReady, isTrue);
+      expect((await choice()).left, kBeta);
+    }
+  });
+
+  test('and one that is older than Airclone needs', () async {
+    const old = 'v1.70.0-beta.8000.0123456789';
+    final file = File('${support.path}/engine-beta/$old/$programName')
+      ..createSync(recursive: true);
+    file.writeAsStringSync('rclone $old');
+    await (await BetaEngines.here())!.choose(old);
+    await engine().bootstrap();
+    expect(now().version, kStable);
+    expect((await choice()).left, old);
+  });
+
+  test('a wrong password is not the fault of the beta', () async {
+    serveVersions([kBeta]);
+    await use(kBeta);
+    world.starts = (_, password) => password == 'right';
+    await engine().unlockAndStart('wrong');
+    expect(now().phase, EnginePhase.needsPassword);
+    expect((await choice()).version, kBeta);
+    await engine().unlockAndStart('right');
+    expect((now().phase, now().version), (EnginePhase.ready, kBeta));
+  });
+
+  test('the config stays unlocked across a change', () async {
+    serveVersions([kBeta]);
+    world.starts = (_, password) => password == 'right';
+    await engine().bootstrap();
+    await engine().unlockAndStart('right');
+    await use(kBeta);
+    expect((now().phase, now().version), (EnginePhase.ready, kBeta));
+    await engine().useStable();
+    expect((now().phase, now().version), (EnginePhase.ready, kStable));
+    expect(c.read(cachePassphraseProvider), 'right');
+  });
+
+  test('when nothing starts any more, the old choice comes back', () async {
+    serveVersions([kBeta]);
+    await engine().bootstrap();
+    world.starts = (_, _) => false;
+    await expectLater(use(kBeta), throwsA(isA<BetaEngineError>()));
+    expect((await choice()).version, isNull);
+    expect((await choice()).left, isNull);
+  });
+
+  test('a beta that stops twice in a minute is given up', () async {
+    serveVersions([kBeta]);
+    await use(kBeta);
+    engine().engineDied(now().client!);
+    await pumpEventQueue(times: 200);
+    expect(now().version, kBeta, reason: 'once can happen');
+    engine().engineDied(now().client!);
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    expect((now().phase, now().version), (EnginePhase.ready, kStable));
+    expect((await choice()).why, contains('twice'));
+  });
+
+  test('drives are disconnected before the engine stops', () async {
+    serveVersions([kBeta]);
+    await engine().bootstrap();
+    final before = now().client! as _Client;
+    await use(kBeta);
+    expect(before.calls, contains('mount/unmountall'));
+  });
+
+  test('In-process without its library keeps the beta', () async {
+    serveVersions([kBeta]);
+    await use(kBeta);
+    await c
+        .read(settingsControllerProvider.notifier)
+        .setEngineMode(EngineMode.inProcess);
+    expect(librcloneLibraryAvailable(), isFalse);
+    await engine().switchEngineAndStart();
+    expect(now().version, kBeta);
+  });
+}

@@ -6,6 +6,7 @@ import '../rclone/models/remote.dart';
 import '../state/browser_controller.dart';
 import '../state/thumbnail_service.dart';
 import 'file_icon.dart';
+import 'file_tap.dart';
 import 'native_drag.dart';
 import 'thumbnail_image.dart';
 import 'touch.dart';
@@ -43,6 +44,7 @@ class MediaGallery extends ConsumerWidget {
     required this.onPreview,
     required this.onContextMenu,
     required this.onDropInto,
+    this.dragPicture,
     required this.thumbRequestFor,
     this.physics,
   });
@@ -68,6 +70,9 @@ class MediaGallery extends ConsumerWidget {
   final void Function(RcloneFile) onPreview;
   final void Function(RcloneFile file, Offset globalPosition) onContextMenu;
   final void Function(RcloneFile dir, PaneDragData data) onDropInto;
+
+  /// See [NativePaneDraggable.picture].
+  final Widget Function(PaneDragData files)? dragPicture;
 
   /// Null => render an icon only (no thumbnail).
   final ThumbRequest? Function(RcloneFile) thumbRequestFor;
@@ -171,6 +176,9 @@ class MediaGallery extends ConsumerWidget {
             gridDelegate: gridDelegate,
             delegate: SliverChildBuilderDelegate(
               (context, i) => _MediaTile(
+                // A press on one file must not end on another that takes its
+                // place meanwhile.
+                key: ValueKey(files[i].name),
                 file: files[i],
                 c: c,
                 state: state,
@@ -178,6 +186,7 @@ class MediaGallery extends ConsumerWidget {
                 onToggle: onToggle,
                 onPreview: onPreview,
                 onContextMenu: onContextMenu,
+                dragPicture: dragPicture,
                 request: thumbRequestFor(files[i]),
               ),
               childCount: files.length,
@@ -238,6 +247,7 @@ class _DateHeaderDelegate extends SliverPersistentHeaderDelegate {
 /// One square media tile (all files — no DragTarget needed).
 class _MediaTile extends StatelessWidget {
   const _MediaTile({
+    super.key,
     required this.file,
     required this.c,
     required this.state,
@@ -245,6 +255,7 @@ class _MediaTile extends StatelessWidget {
     required this.onToggle,
     required this.onPreview,
     required this.onContextMenu,
+    this.dragPicture,
     required this.request,
   });
 
@@ -255,6 +266,7 @@ class _MediaTile extends StatelessWidget {
   final void Function(RcloneFile) onToggle;
   final void Function(RcloneFile) onPreview;
   final void Function(RcloneFile file, Offset globalPosition) onContextMenu;
+  final Widget Function(PaneDragData files)? dragPicture;
   final ThumbRequest? request;
 
   @override
@@ -270,6 +282,7 @@ class _MediaTile extends StatelessWidget {
     final Widget thumb = request != null
         ? ThumbnailImage(
             request: request!,
+            extent: state.gridSize,
             placeholder: Center(
               child: Icon(iconFor(file), color: iconColorFor(file, c)),
             ),
@@ -320,18 +333,23 @@ class _MediaTile extends StatelessWidget {
       onSecondaryTapUp: (d) => onContextMenu(file, d.globalPosition),
       // Touch: long-press = context menu; single tap previews.
       onLongPressStart: (d) => onContextMenu(file, d.globalPosition),
-      child: InkWell(
+      child: FileTapTarget(
+        id: (remote.fs, state.path, file.name),
         borderRadius: BorderRadius.circular(Radii.sm),
         // Touch selection mode: a tap toggles the tile instead of previewing.
         onTap: (isTouchPrimary && state.selected.isNotEmpty)
             ? () => onToggle(file)
             : (isTouchPrimary ? () => onPreview(file) : () => onToggle(file)),
-        // Touch: no double-tap — it would delay every single tap ~300 ms.
-        onDoubleTap: isTouchPrimary ? null : () => onPreview(file),
+        undoTap: () => onToggle(file),
+        onDoubleTap: () => onPreview(file),
         child: framed,
       ),
     );
 
-    return NativePaneDraggable(data: payload, child: gestures);
+    return NativePaneDraggable(
+      data: payload,
+      picture: dragPicture,
+      child: gestures,
+    );
   }
 }

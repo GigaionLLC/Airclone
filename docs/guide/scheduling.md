@@ -10,8 +10,8 @@ platform you are on. That is the part most worth reading, and it starts at
 
 ## Where to find it
 
-**Settings → Automation**, on every platform. It is not hidden behind Advanced
-mode, and it is the only route to saved tasks on a phone.
+**Settings → Automation**, on every platform. It is the only route to saved
+tasks on a phone.
 
 - On Windows, macOS and Linux, Settings is a dialog. Open it with the
   **Settings** button at the right of the top bar.
@@ -26,9 +26,8 @@ themselves." — which lists what is already scheduled, and two buttons:
 | `Back up a folder` | A short wizard: which folder, where to keep it, how often. See [Backing up a folder](backup.md). |
 | `Saved tasks` | The full list of saved tasks, where schedules are edited. |
 
-On Windows, macOS and Linux there are two more doors to the same list, both of
-which need **Advanced mode** turned on: the `Saved tasks` button in the top bar,
-and `Ctrl + K` → "Saved tasks". Settings → Automation needs nothing.
+The desktop layout has two more doors to the same list: the `Saved tasks` button in
+the top bar, and `Ctrl + K` → "Saved tasks".
 
 On Android, Settings → Automation also holds **Back up your photos** and
 **Background on this phone**. Those are covered in
@@ -43,8 +42,8 @@ turn:
    a destination in the other one, the picker starts there — but it is only a
    starting point. You do not have to arrange your panes first, and you do not
    need a second pane at all.
-2. **Options** — the transfer mode (`Copy`, `Move`, `Sync`, and `Two-way sync`
-   under Advanced mode) and anything else the transfer dialog offers. These are
+2. **Options** — the transfer mode (`Copy`, `Move`, `Sync` or `Two-way sync`)
+   and anything else the transfer dialog offers. These are
    the same options described in [Copying, moving and syncing](transferring.md).
 3. **A name**, in a `Save task as` box. It is pre-filled with
    `source → destination`.
@@ -98,7 +97,7 @@ the sentence for the device you are holding.
 | Android | Runs | Runs, if you opt in | Started at the next background wake |
 | macOS | Runs | Nothing runs | One missed run starts on next launch |
 | Linux | Runs | Nothing runs | One missed run starts on next launch |
-| iOS, iPadOS | Not supported | Nothing runs | — |
+| iOS, iPadOS | Runs | Runs when iOS allows it, if you opt in | One missed run starts on next launch |
 
 The exact wording Airclone uses:
 
@@ -106,10 +105,9 @@ The exact wording Airclone uses:
   Airclone closed."
 - macOS and Linux: "Scheduled tasks run while Airclone is open. A run missed
   while it was closed starts once on next launch."
-- iPhone and iPad: "Scheduling is not available on this device yet — saved tasks
-  still run when you start them by hand." Settings → Automation adds: "Saved
-  tasks still work here — open one and run it when you want it. Background
-  scheduling on this platform is planned."
+- iPhone and iPad: "Scheduled tasks run while Airclone is open, and iOS runs
+  them in the background when it allows, usually while charging on Wi-Fi. A run
+  iOS does not get to starts once on next launch."
 
 While Airclone is open, on any platform that schedules at all, it checks its
 schedules every 30 seconds.
@@ -119,8 +117,8 @@ not run for four days, it runs once when Airclone next opens — not four times.
 
 ## "Also run while Airclone is closed"
 
-This checkbox appears **only on Windows and Android**, because those are the only
-platforms where ticking it can do anything. The `Back up a folder` wizard ticks
+This checkbox appears on **Windows, Android, iPhone and iPad**, because those are
+the platforms where ticking it can do anything. The `Back up a folder` wizard ticks
 it for you; the schedule editor leaves it as you last set it for that task, and
 off for a task that has never had it.
 
@@ -167,8 +165,11 @@ so you can see it work rather than wait for one.
 
 ### Everywhere else
 
-macOS, Linux and iOS show no checkbox, because there is nothing behind it yet. On
-macOS and Linux a schedule still works — it just needs Airclone to be open.
+On iPhone and iPad the checkbox hands the task to iOS, which picks the moment: usually
+while the device is charging on Wi-Fi. Do not count on an exact time.
+
+macOS and Linux show no checkbox, because there is nothing behind it yet. A schedule
+still works there; it just needs Airclone to be open.
 
 ## A background run can start late
 
@@ -310,7 +311,8 @@ schedules. See [Copying, moving and syncing](transferring.md).
 
 ## What scheduling will not do
 
-- It will not run anything on an iPhone or iPad without you.
+- It will not run at a time you can count on with Airclone closed on an iPhone or iPad.
+  iOS decides when.
 - It will not run on macOS or Linux with Airclone closed. Closing the app there
   stops the schedule until you open it again.
 - It will not catch up more than one missed slot per task.

@@ -10,6 +10,7 @@ import '../state/transfer_options.dart';
 import '../state/transfer_service.dart';
 import 'bisync_confirm.dart';
 import 'dialog_body.dart';
+import 'op_failure.dart';
 import 'sync_preview_dialog.dart';
 import 'theme/tokens.dart';
 import 'transfer_options_dialog.dart';
@@ -148,11 +149,22 @@ Future<void> runMarkedSyncInto(
     // ask the expensive question here — after they have chosen a destructive
     // Sync, where a wait is expected, and cancellable.
     if (effective.mode == TransferMode.sync && !effective.dryRun) {
-      final n = await _withProgress<int?>(
-        context,
-        ref.read(fileOpsProvider).folderSize(src.fs).then((r) => r.$1),
-        label: 'Counting what is in ${src.label}…',
-      );
+      final int? n;
+      try {
+        n = await _withProgress<int?>(
+          context,
+          ref.read(fileOpsProvider).folderSize(src.fs).then((r) => r.$1),
+          label: 'Counting what is in ${src.label}…',
+        );
+      } catch (e) {
+        if (!context.mounted) return;
+        await _refuse(
+          context,
+          "Couldn't count what is in ${src.label}, so nothing was run. "
+          '(${failureReason(e)})',
+        );
+        return;
+      }
       if (n == null || !context.mounted) return; // cancelled, or gone
       if (n == 0) {
         await _refuse(

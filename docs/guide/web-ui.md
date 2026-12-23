@@ -16,6 +16,10 @@ box in a cupboard with no monitor — and you reaching it from wherever you happ
 
 Your browser draws the picture and sends your intent. It does not touch a single file.
 
+<p align="center">
+  <img src="../screenshots/webui-desktop.png" alt="The wide layout of Airclone in a web browser" width="760">
+</p>
+
 ## Starting it
 
 ### From the app
@@ -80,8 +84,13 @@ finds the port.
 
 ## Signing in
 
+<p align="center">
+  <img src="../screenshots/webui-login.png" alt="The sign-in page of the Web UI" width="560">
+</p>
+
 There is always a password. There is no setting, flag or build that turns authentication off,
-because the thing behind that password is every remote you have configured.
+because the thing behind that password is every remote you have configured. Somebody who is not signed in
+gets the sign-in page and nothing else.
 
 The first time the Web UI starts, it generates a long random password and saves it next to your
 rclone config, in a file called `webui.env`:
@@ -116,9 +125,28 @@ is per-address, so somebody guessing at your front door cannot lock you out of y
 
 ## Phone or desktop, automatically
 
+<p align="center">
+  <img src="../screenshots/webui-phone.png" alt="The Web UI in a narrow browser window, with the phone layout" width="260">
+</p>
+
 There is one address and one app. The layout follows the screen: a narrow window gets the phone
 interface, with the bottom bar and the touch-sized rows, and a wide one gets the desktop interface,
 with the sidebar and the two panes. Resizing the window switches between them.
+
+## File names in other scripts
+
+A browser gives a web page none of the computer's own fonts to draw with, so Airclone brings its own:
+Chinese, Japanese, Korean, Arabic, Hebrew, Hindi, Thai and well over a hundred other scripts, plus
+symbols and emoji. They come from the machine running Airclone, never from Google or anybody else, so
+names look right with no internet at all. Your browser fetches only the pieces a folder needs, when it
+first needs them; until they arrive, a moment later, those characters are boxes.
+
+They are Google's Noto fonts, under the SIL Open Font License 1.1. License and copyright notices are in
+`webui/fallback-fonts/OFL.txt` beside the app.
+
+The desktop and phone apps use the fonts of the system instead. On a small Linux installation some may
+be missing there, and names show as boxes: install `fonts-noto-core`, `fonts-noto-cjk` and
+`fonts-noto-color-emoji` (Debian and Ubuntu names).
 
 ## Moving files between your browser and the server
 
@@ -187,6 +215,9 @@ imports every other remote and reports that one as failed.
 
 **"This build does not include the web interface files."** You are signed in, but the app itself was
 not packaged. Use a release build, or point `AIRCLONE_WEBUI_ROOT` at a `build/web` directory.
+
+**Names in other scripts stay boxes, in a build you made yourself.** `flutter build web` alone does not
+include the fonts: run `dart tool/web_fonts.dart fetch` in `app/` after it.
 
 **The page will not load at all.** Check the address is the one Airclone printed. If you bound to
 `127.0.0.1`, it is not reachable from another device by design.

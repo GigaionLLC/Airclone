@@ -6,6 +6,7 @@ import 'dialog_body.dart';
 import '../state/advanced_mode.dart';
 import '../state/transfer_options.dart';
 import 'theme/tokens.dart';
+import 'overflow_name.dart';
 
 /// Shows the advanced Copy/Move/Sync dialog (the power path).
 ///
@@ -255,10 +256,8 @@ class _TransferOptionsDialogState extends State<_TransferOptionsDialog> {
         child: Text(label, style: TextStyle(color: c.textFaint, fontSize: 12)),
       ),
       Expanded(
-        child: Text(
+        child: OverflowName(
           value,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
           style: TextStyle(
             color: c.textMuted,
             fontSize: 12,
@@ -327,8 +326,8 @@ class _SettingsTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = AircloneTheme.of(context);
-    // Two-way sync is destructive on its first run, so only expose it in
-    // advanced mode (this dialog is itself reachable without advanced mode).
+    // The simple mode leaves out Two-way. It overwrites on its first run, which
+    // whoever dispatches it confirms first (showBisyncBaselineConfirm).
     final advanced = ref.watch(advancedModeProvider);
     final bisync = options.mode == TransferMode.bisync;
     return ListView(
@@ -350,7 +349,11 @@ class _SettingsTab extends ConsumerWidget {
     _check(
       c,
       'Skip newer files',
-      'Don\'t overwrite files newer on the destination (--update).',
+      options.mode == TransferMode.move
+          ? 'With Move, a file that is already in the destination is not '
+                'replaced and stays in the source, whichever is newer '
+                '(--ignore-existing).'
+          : 'Don\'t overwrite files newer on the destination (--update).',
       options.skipNewer,
       (v) => onChanged(options.copyWith(skipNewer: v)),
     ),
@@ -385,7 +388,15 @@ class _SettingsTab extends ConsumerWidget {
     const SizedBox(height: Space.x4),
     _label(c, 'Compare by'),
     const SizedBox(height: Space.x2),
-    _compareDropdown(c),
+    if (options.mode == TransferMode.move)
+      Text(
+        'A move sends every file and does not compare, because one that only '
+        'looks the same would be deleted from the source. A file it replaces '
+        'on the same remote is kept until the new one is there.',
+        style: TextStyle(color: c.textFaint, fontSize: 11),
+      )
+    else
+      _compareDropdown(c),
     const SizedBox(height: Space.x4),
     _label(c, 'Performance'),
     const SizedBox(height: Space.x2),
@@ -560,9 +571,10 @@ class _SettingsTab extends ConsumerWidget {
           const SizedBox(width: Space.x2),
           Expanded(
             child: Text(
-              'Two-way: changes flow both ways. The first run establishes a '
-              'baseline (one side wins on conflicts) and overwrites differing '
-              'files — save this as a task to run it with a confirmation.',
+              'Two-way: changes and deletions go both ways. The first run makes '
+              'both sides the same: where a file differs, one side overwrites '
+              'the other. Airclone asks before it does that. To keep the two in '
+              'step, save it as a task.',
               style: TextStyle(color: c.textMuted, fontSize: 11),
             ),
           ),

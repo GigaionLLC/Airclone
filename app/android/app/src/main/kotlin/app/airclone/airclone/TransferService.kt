@@ -28,6 +28,26 @@ class TransferService : Service() {
         const val EXTRA_TITLE = "title"
         const val EXTRA_TEXT = "text"
 
+        /// Whether transfers are under way, as Dart last said. Not the same as
+        /// [shown]: Android can refuse the service or end it early.
+        @Volatile
+        var wanted = false
+
+        /// Whether the service is in the foreground with its notification.
+        @Volatile
+        private var shown = false
+
+        /// Change the notification of the running service. False when it is not
+        /// running.
+        fun update(context: Context, title: String?, text: String?): Boolean {
+            if (!shown) return false
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            manager.notify(NOTIFICATION_ID, buildNotification(context, title ?: TITLE, text ?: ""))
+            return true
+        }
+
+        private const val TITLE = "Transferring files"
+
         /// Idempotent: creating a channel that already exists is a no-op.
         fun ensureChannel(context: Context) {
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -67,7 +87,7 @@ class TransferService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val title = intent?.getStringExtra(EXTRA_TITLE) ?: "Transferring files"
+        val title = intent?.getStringExtra(EXTRA_TITLE) ?: TITLE
         val text = intent?.getStringExtra(EXTRA_TEXT) ?: ""
         val notification = buildNotification(this, title, text)
         try {
@@ -80,6 +100,7 @@ class TransferService : Service() {
             } else {
                 startForeground(NOTIFICATION_ID, notification)
             }
+            shown = true
         } catch (e: Exception) {
             // If the platform refuses the foreground promotion (e.g. the API 31+
             // background-start restriction races us here), bail out cleanly
@@ -90,6 +111,11 @@ class TransferService : Service() {
         return START_NOT_STICKY
     }
 
+    override fun onDestroy() {
+        shown = false
+        super.onDestroy()
+    }
+
     // Android 15+ caps a dataSync foreground service at ~6 cumulative hours per
     // day; when the cap is hit the system calls onTimeout and requires us to
     // stop within seconds. Comply (the transfer's rclone child keeps running,
@@ -97,10 +123,12 @@ class TransferService : Service() {
     // Both overloads exist as of the compile SDK; only the matching one fires
     // per device API level.
     override fun onTimeout(startId: Int) {
+        shown = false
         stopSelf()
     }
 
     override fun onTimeout(startId: Int, fgsType: Int) {
+        shown = false
         stopSelf()
     }
 }

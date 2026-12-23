@@ -4,6 +4,7 @@ import '../rclone/models/remote.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'cloud_placeholder.dart';
 import 'engine_controller.dart';
+import 'google_sign_in.dart' show sharesGoogleSignIn;
 import 'host_platform.dart';
 
 /// Names already present in the rclone config, or null when they cannot be read.
@@ -38,7 +39,14 @@ final remotesProvider = FutureProvider<List<Remote>>((ref) async {
     final type = (cfg is Map && cfg['type'] is String)
         ? cfg['type'] as String
         : 'unknown';
-    remotes.add(Remote(name: name, type: type, fs: '$name:'));
+    remotes.add(
+      Remote(
+        name: name,
+        type: type,
+        fs: '$name:',
+        sharesGoogleSignIn: cfg is Map && sharesGoogleSignIn(cfg),
+      ),
+    );
   });
   // Resolve every wrapper remote (crypt/alias/...) to the local path it is
   // ultimately backed by, and hand the map to the placeholder guard. Without
