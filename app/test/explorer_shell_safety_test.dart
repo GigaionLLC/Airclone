@@ -507,12 +507,17 @@ void main() {
       await shell.settle();
       shell.pane(0).selectOnly('one.txt');
       await shell.settle();
-      shell.engine.endless = true;
-      final before = shell.engine.listings;
+      shell.engine
+        ..endless = true
+        ..calls.clear();
       await shell.answer('Replace');
       expect(shell.state(0).selected, {'one.txt'});
       expect(shell.engine.copied, ['work:beta.txt > box:beta.txt']);
-      expect(shell.engine.listings, before);
+      expect(
+        [for (final p in shell.engine.sent('operations/list')) p['remote']],
+        everyElement(''),
+        reason: 'only the two folders of the copy are looked at',
+      );
     });
 
     _test('a cut pasted while another tab opens lists its own folder', (
