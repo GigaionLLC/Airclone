@@ -1,0 +1,7 @@
+#!/bin/sh
+# No real names in what this commit adds, nor in who it is from. Turn on once
+# per clone: git config core.hooksPath .githooks
+here=$(dirname "$0")
+git var GIT_AUTHOR_IDENT | sh "$here/names.sh" "the author of this commit" || exit 1
+git diff --cached --no-color --no-ext-diff --diff-filter=d -U0 | grep -aE '^\+' |
+  sh "$here/names.sh" "this commit"

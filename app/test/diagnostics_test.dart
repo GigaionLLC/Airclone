@@ -57,15 +57,15 @@ pass = zX9_obscured_value
 
     test('replaces the home-directory NAME but keeps the rest of the path', () {
       expect(
-        redactSensitive(r'C:\Users\jbraun\AppData\Roaming\rclone\rclone.conf'),
+        redactSensitive(r'C:\Users\someone\AppData\Roaming\rclone\rclone.conf'),
         r'C:\Users\<user>\AppData\Roaming\rclone\rclone.conf',
       );
       expect(
-        redactSensitive('/home/jbraun/.config/rclone/rclone.conf'),
+        redactSensitive('/home/someone/.config/rclone/rclone.conf'),
         '/home/<user>/.config/rclone/rclone.conf',
       );
       expect(
-        redactSensitive('/Users/jbraun/Library/Application Support/x'),
+        redactSensitive('/Users/someone/Library/Application Support/x'),
         '/Users/<user>/Library/Application Support/x',
       );
     });

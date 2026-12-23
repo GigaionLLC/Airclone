@@ -68,6 +68,7 @@ add: `grep -rn "<name>" app/lib packages/airclone_rc/lib` often finds a helper t
 | :--- | :--- | :--- |
 | Tool scripts | `python3 -m unittest discover -s tool -p 'test_*.py'` | Must exit 0 |
 | Docs | `python3 tool/check-docs.py` | 0 broken links |
+| Names in examples | `python3 tool/check_names.py` | 0 findings. Invented names only (rule 21) |
 | Workflows (if touched) | `python3 tool/check-workflows.py` | |
 | Carve-outs | `python3 tool/carveout_paths.py --base origin/main` | Exit 3 = STOP, see §5 |
 | Dart analyze / tests (optional) | `docker compose run --rm -T flutter flutter analyze` and `... flutter test test/<file>_test.dart` | The local image's Flutter **lags the CI pin**, so CI is the real gate. **Don't run `dart format` from it.** It leaves root-owned files in the worktree (the cleanup is in the coordinator playbook's traps) |

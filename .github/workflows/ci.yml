@@ -195,6 +195,13 @@ jobs:
       - name: Check the doc library
         working-directory: .
         run: python tool/check-docs.py
+      - name: No real names in examples
+        working-directory: .
+        # Comments and tests that began as a paste from a real session put home
+        # folders and the names of remotes here, in public (AGENT.md rule 21).
+        run: |
+          python tool/test_check_names.py
+          python tool/check_names.py
       - name: Byte-compile the store scripts
         working-directory: .
         run: python -m compileall -q tool/

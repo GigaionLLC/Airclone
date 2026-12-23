@@ -105,9 +105,9 @@ void main() {
           photoBackupDestination(
             remoteFs: 'gdrive:',
             path: '/Backups/',
-            deviceName: 'Jake\'s: phone/2',
+            deviceName: 'Sam\'s: phone/2',
           ),
-          'gdrive:Backups/Airclone/Photos/${deviceFolderName('Jake\'s: phone/2')}',
+          'gdrive:Backups/Airclone/Photos/${deviceFolderName('Sam\'s: phone/2')}',
         );
         expect(
           photoBackupDestination(
