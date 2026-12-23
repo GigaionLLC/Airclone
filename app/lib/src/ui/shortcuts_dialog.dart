@@ -50,18 +50,27 @@ const _groups = <(String, List<(String, String)>)>[
 ];
 
 /// A line of the list for a layout that takes its keys from the commands: a
-/// command with all of its keys, or a key of Explorer that no command has.
-typedef _Line = ({AppCommand? command, String? keys, String? label});
+/// command with all of its keys, or a key of some layouts that no command has.
+typedef _Line = ({
+  AppCommand? command,
+  String? keys,
+  String? label,
+  Set<AppLayout> layouts,
+});
 
 _Line _of(AppCommand c, [String? label]) =>
-    (command: c, keys: null, label: label);
-_Line _key(String keys, String label) =>
-    (command: null, keys: keys, label: label);
+    (command: c, keys: null, label: label, layouts: const {});
+_Line _key(
+  String keys,
+  String label, {
+  Set<AppLayout> layouts = const {AppLayout.explorer},
+}) => (command: null, keys: keys, label: label, layouts: layouts);
+
+const _both = {AppLayout.explorer, AppLayout.linux};
 
 /// Every layout but Airclone's takes its keys from the commands, and so does
 /// this list: it cannot say anything else than the menus do. A command without a
-/// key in the layout is left out. The rest are keys of Explorer's file area and
-/// tabs.
+/// key in the layout is left out. The rest are keys of a file area or of tabs.
 final _commandGroups = <(String, List<_Line>)>[
   (
     'Navigate',
@@ -78,6 +87,7 @@ final _commandGroups = <(String, List<_Line>)>[
       _of(AppCommands.searchSubfolders),
       _of(AppCommands.palette),
       _key('Type a name', 'Go to it'),
+      _key('Type a letter', 'Search this folder', layouts: {AppLayout.linux}),
     ],
   ),
   (
@@ -114,16 +124,17 @@ final _commandGroups = <(String, List<_Line>)>[
       _of(AppCommands.openItem),
       _of(AppCommands.preview),
       _key('Enter', 'Open'),
-      _key('Shift+Arrows', 'Select more'),
-      _key('Ctrl+Space', 'Select or deselect'),
+      _key('Shift+Arrows', 'Select more', layouts: _both),
+      _key('Ctrl+Space', 'Select or deselect', layouts: _both),
       _of(AppCommands.selectAll),
       _of(AppCommands.selectNone),
       _of(AppCommands.invertSelection),
       _of(MoreCommands.selectPattern),
       _of(AppCommands.openNewTab, 'Open in new tab'),
       _key('Esc', 'Select none'),
-      _key('Shift+F10', 'Open the menu'),
-      _key('Ctrl+Wheel', 'Larger or smaller icons'),
+      _key('Esc', 'End the search', layouts: {AppLayout.linux}),
+      _key('Shift+F10', 'Open the menu', layouts: _both),
+      _key('Ctrl+Wheel', 'Larger or smaller icons', layouts: _both),
     ],
   ),
   (
@@ -165,7 +176,7 @@ List<(String, List<(String, String)>)> layoutShortcuts(CommandScope s) => [
               if (c.isIn(s.spec))
                 for (final keys in s.spec.keys.wordsOf(c.id))
                   (keys, line.label ?? c.label(s)),
-            ] else if (s.layout == AppLayout.explorer)
+            ] else if (line.layouts.contains(s.layout))
               (line.keys!, line.label!),
         ]
         case final rows when rows.isNotEmpty)
