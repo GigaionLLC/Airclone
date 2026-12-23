@@ -152,7 +152,7 @@ void main() {
     await t.pumpAndSettle();
     final now = _rows(shell.scope(), MacMenu.view);
     expect(now, containsAll(['Icon Size >', 'Show Sidebar']));
-    // One tick, and none beside "Hide".
+    // One view has the tick, and no "Hide" does. Hidden files are shown.
     expect(
       [
         for (final r in macMenuRows(
@@ -161,7 +161,7 @@ void main() {
         ).whereType<KitMenuItem>())
           if (r.on) r.label,
       ],
-      ['as Icons'],
+      ['as Icons', 'Show Hidden Files'],
     );
     expect(_under(s, MacMenu.more, 'Edit').first, 'Cut');
   }, variant: shellPlatform);

@@ -58,6 +58,7 @@ List<String> _openBelow(BrowserState s) {
   bool seen(String folder) {
     for (var at = folder; at != s.path; at = parentOf(at)) {
       if (at.isEmpty || !open.contains(at)) return false;
+      if (s.hidden.leavesOut(s.remote, parentOf(at), leafOf(at))) return false;
     }
     return true;
   }

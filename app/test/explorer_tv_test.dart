@@ -15,7 +15,7 @@ import 'package:airclone/src/ui/explorer/explorer_details_pane.dart';
 import 'package:airclone/src/ui/explorer/explorer_shell.dart';
 import 'package:airclone/src/ui/explorer/explorer_tv_menu.dart';
 import 'package:airclone/src/ui/explorer/explorer_tv_transfers.dart';
-import 'package:airclone/src/ui/mobile_home.dart';
+import 'package:airclone/src/ui/linux/linux_tv.dart';
 import 'package:airclone/src/ui/settings_screen.dart';
 import 'package:airclone/src/ui/tv.dart';
 import 'package:flutter/material.dart';
@@ -265,7 +265,7 @@ void main() {
     }
   });
 
-  tvTest('changes a setting, then goes back to the Airclone layout', (r) async {
+  tvTest('changes a setting, then goes to another style', (r) async {
     await r.left();
     await r.goTo('Settings');
     await r.ok();
@@ -286,12 +286,14 @@ void main() {
     await r.shot('settings_light');
     await r.goTo('Windows Style (like Windows Explorer)');
     await r.ok();
-    await r.goTo('Airclone');
+    // The design from before is not offered to who has another one.
+    expect(find.text('Airclone'), findsNothing);
+    await r.goTo('Linux Style (like Nautilus)');
     await r.ok();
     await r.settle();
     expect(find.byType(ExplorerShell), findsNothing);
-    expect(find.byType(MobileHomeScreen), findsOneWidget);
-    r.expectFocus('in the Airclone layout');
+    expect(find.byType(LinuxTvOr), findsOneWidget);
+    r.expectFocus('in Linux Style');
     await r.down();
     // A page of the other layout must not be left for Back to close.
     expect(await r.back(), isFalse);

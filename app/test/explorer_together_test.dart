@@ -198,14 +198,14 @@ void main() {
     expect({
       for (final MapEntry(:key, :value) in layoutSpecs.entries)
         if (of(value).isNotEmpty) key,
-    }, kLayoutsThatHide);
+    }, kLayoutsThatHide.where((l) => l.isInBuild).toSet());
     for (final MapEntry(:key, :value) in layoutSpecs.entries) {
       expect(of(value).length, lessThan(2), reason: key.name);
     }
   });
 
   // Naming a command is not enough: it has to be in a menu.
-  for (final layout in kLayoutsThatHide) {
+  for (final layout in kLayoutsThatHide.where((l) => l.isInBuild)) {
     testWidgets('${layout.name}: the switch is reached and works', (t) async {
       final shell = await pumpShell(
         t,

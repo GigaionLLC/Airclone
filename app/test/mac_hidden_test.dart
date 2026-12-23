@@ -291,6 +291,21 @@ void main() {
     expect(find.textContaining('1 hidden item is not shown'), findsOneWidget);
   }, variant: shellPlatform);
 
+  testWidgets('a hidden folder that was folded out goes with all it has', (
+    t,
+  ) async {
+    final shell = await _pump(t, ViewMode.tree, prefs: const {});
+    await shell.pane(0).expandNode('.cache');
+    await t.pumpAndSettle();
+    shell.pane(0).selectTreeOnly('.cache/one.txt');
+    await t.pumpAndSettle();
+    expect(_names(t), contains('one.txt'));
+    await shell.press(_K.period, ctrl: true, shift: true);
+    expect(_names(t), _shown.toSet());
+    expect(shell.state(0).hasSelection, isFalse);
+    expect(_status(t), startsWith('4 items, 3 hidden'));
+  }, variant: shellPlatform);
+
   testWidgets('a name that is taken by a hidden file is refused', (t) async {
     final shell = await _pump(t, ViewMode.tree);
     shell.pane(0).selectOnly('beta.txt');
