@@ -527,10 +527,26 @@ class ExplorerCompactMoreButton extends ConsumerWidget {
   }
 }
 
-/// What is on its way, in as few characters as possible.
+/// Always under its own name. Beside the icon is what is on its way.
 class _TransfersButton extends ConsumerWidget {
   const _TransfersButton({required this.words});
   final bool words;
+
+  /// With the [note] only where the button has a width of its own.
+  Widget _noted(String note, AircloneColors c, Widget icon) =>
+      !words || note.isEmpty
+      ? icon
+      : FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              icon,
+              const SizedBox(width: 3),
+              Text(note, style: TextStyle(fontSize: 11, color: c.text)),
+            ],
+          ),
+        );
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -553,24 +569,28 @@ class _TransfersButton extends ConsumerWidget {
           sum.mood == TransferMood.failed || sum.mood == TransferMood.done,
       child: _CompactButton(
         key: const ValueKey('compact transfers'),
-        icon: part == null
-            ? Icon(icon, size: 22, color: color)
-            : Stack(
-                alignment: Alignment.center,
-                children: [
-                  Icon(icon, size: 12, color: color),
-                  SizedBox.square(
-                    dimension: 22,
-                    child: CircularProgressIndicator(
-                      value: part,
-                      strokeWidth: 2.5,
-                      color: color,
-                      backgroundColor: c.border,
+        icon: _noted(
+          sum.note,
+          c,
+          part == null
+              ? Icon(icon, size: 22, color: color)
+              : Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Icon(icon, size: 12, color: color),
+                    SizedBox.square(
+                      dimension: 22,
+                      child: CircularProgressIndicator(
+                        value: part,
+                        strokeWidth: 2.5,
+                        color: color,
+                        backgroundColor: c.border,
+                      ),
                     ),
-                  ),
-                ],
-              ),
-        label: sum.short.isEmpty ? 'Transfers' : sum.short,
+                  ],
+                ),
+        ),
+        label: 'Transfers',
         tooltip: sum.text.isEmpty ? 'Transfers' : 'Transfers: ${sum.text}',
         words: words,
         color: sum.mood == TransferMood.failed ? c.error : null,

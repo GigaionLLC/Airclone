@@ -185,17 +185,7 @@ class _MobileHomeScreenState extends ConsumerState<MobileHomeScreen> {
                     ),
                   ),
                 )
-              : _tab == 1
-              ? tabBody
-              : Column(
-                  children: [
-                    Expanded(child: tabBody),
-                    KitTransfersStrip(
-                      closeIcon: const Icon(Icons.close, size: 16),
-                      touch: isTouchPrimary,
-                    ),
-                  ],
-                ),
+              : tabBody,
         ),
         floatingActionButton: fabVisible
             ? FloatingActionButton(
@@ -207,35 +197,46 @@ class _MobileHomeScreenState extends ConsumerState<MobileHomeScreen> {
         // Replaced by the side rail on a TV (see above).
         bottomNavigationBar: tv
             ? null
-            : NavigationBar(
-                selectedIndex: _tab,
-                onDestinationSelected: (i) {
-                  // Tapping Files while already on it goes Home, the list of
-                  // locations, from however deep you are (#47).
-                  if (i == 0 && _tab == 0) {
-                    final active = ref.read(activePaneProvider);
-                    final pane = ref.read(paneProvider(active));
-                    if (pane.remote != null && !pane.activeIsConsole) {
-                      ref.read(paneProvider(active).notifier).clear();
-                    }
-                  }
-                  if (i == 1) closeTransfersList(ref);
-                  setState(() => _tab = i);
-                },
-                destinations: const [
-                  NavigationDestination(
-                    icon: Icon(Icons.folder_outlined),
-                    selectedIcon: Icon(Icons.folder),
-                    label: 'Files',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.swap_vert),
-                    label: 'Transfers',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.settings_outlined),
-                    selectedIcon: Icon(Icons.settings),
-                    label: 'Settings',
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Below the Add button, which would stand on it.
+                  if (_tab != 1)
+                    KitTransfersStrip(
+                      closeIcon: const Icon(Icons.close, size: 16),
+                      touch: isTouchPrimary,
+                    ),
+                  NavigationBar(
+                    selectedIndex: _tab,
+                    onDestinationSelected: (i) {
+                      // Tapping Files while already on it goes Home, the list of
+                      // locations, from however deep you are (#47).
+                      if (i == 0 && _tab == 0) {
+                        final active = ref.read(activePaneProvider);
+                        final pane = ref.read(paneProvider(active));
+                        if (pane.remote != null && !pane.activeIsConsole) {
+                          ref.read(paneProvider(active).notifier).clear();
+                        }
+                      }
+                      if (i == 1) closeTransfersList(ref);
+                      setState(() => _tab = i);
+                    },
+                    destinations: const [
+                      NavigationDestination(
+                        icon: Icon(Icons.folder_outlined),
+                        selectedIcon: Icon(Icons.folder),
+                        label: 'Files',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.swap_vert),
+                        label: 'Transfers',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.settings_outlined),
+                        selectedIcon: Icon(Icons.settings),
+                        label: 'Settings',
+                      ),
+                    ],
                   ),
                 ],
               ),

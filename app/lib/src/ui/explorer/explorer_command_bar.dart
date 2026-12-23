@@ -152,7 +152,7 @@ class ExplorerCommandBar extends ConsumerWidget {
     }
 
     final newLabel = dense && room < 400 ? null : AppCommands.newMenu.label(s);
-    final detailsLabel = room > 680 ? 'Details' : null;
+    final detailsLabel = room > 780 ? 'Details' : null;
     // A bar of its own always has the name of these two in it.
     const transfers = ExplorerTransfersButton.label;
     final named = !dense || room > 520;
