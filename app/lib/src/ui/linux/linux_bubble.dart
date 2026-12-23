@@ -5,6 +5,7 @@ library;
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -17,11 +18,13 @@ import 'linux_style.dart';
 /// Completes with null when it was closed by Escape, by the system's Back or by a
 /// press beside it, which does nothing else.
 ///
-/// The keyboard goes into it, and back to where it was afterwards.
+/// The keyboard goes into it, and back to where it was afterwards. What it points
+/// at can move: [follow] then has its place, and null while that is not known.
 Future<T?> showLinuxBubble<T>(
   BuildContext context, {
   required Rect anchor,
   required double width,
+  ValueListenable<Rect?>? follow,
   required Widget Function(BuildContext context, ValueChanged<T?> close)
   builder,
   String? label,
@@ -43,11 +46,18 @@ Future<T?> showLinuxBubble<T>(
       LinuxScope(
         windowActive: look.windowActive,
         input: look.input,
-        child: _BubbleHost(
-          anchor: box.globalToLocal(anchor.topLeft) & anchor.size,
-          width: width,
-          label: label,
-          close: leave,
+        child: ValueListenableBuilder(
+          valueListenable: follow ?? const AlwaysStoppedAnimation<Rect?>(null),
+          builder: (_, now, child) {
+            final at = now ?? anchor;
+            return _BubbleHost(
+              anchor: box.globalToLocal(at.topLeft) & at.size,
+              width: width,
+              label: label,
+              close: leave,
+              child: child!,
+            );
+          },
           child: Builder(builder: (context) => builder(context, close)),
         ),
       ),
