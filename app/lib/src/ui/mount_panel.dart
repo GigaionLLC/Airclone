@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../rclone/models/mount_options.dart';
 import 'package:airclone_rc/airclone_rc.dart';
+import '../rclone/models/remote.dart';
 import '../state/mount_controller.dart';
 import '../state/mount_defaults.dart';
 import '../state/mount_letters.dart';
@@ -23,9 +24,10 @@ import '../state/mount_point.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-/// Opens the Mount manager (mount remotes as drives + list/unmount running ones).
-Future<void> showMountDialog(BuildContext context) =>
-    showDialog<void>(context: context, builder: (_) => const _MountDialog());
+/// Opens the Mount manager (mount remotes as drives + list/unmount running ones),
+/// with [remote] picked where it was opened on one.
+Future<void> showMountDialog(BuildContext context, {String? remote}) =>
+    showDialog<void>(context: context, builder: (_) => _MountDialog(remote));
 
 /// Mounting in a Flatpak, before the user has granted the permission it needs.
 ///
@@ -145,7 +147,9 @@ Future<void> showMountUnavailableInFlatpakDialog(BuildContext context) {
 }
 
 class _MountDialog extends ConsumerStatefulWidget {
-  const _MountDialog();
+  const _MountDialog(this.remote);
+  final String? remote;
+
   @override
   ConsumerState<_MountDialog> createState() => _MountDialogState();
 }
@@ -197,6 +201,7 @@ class _MountDialogState extends ConsumerState<_MountDialog> {
     // has to re-check for a pin, not just picking the remote.
     _subdir.addListener(_applyPinnedDrive);
     _subdir.addListener(_refreshDefaultFolder);
+    if (widget.remote != null) unawaited(_pickFirst());
     // After a restart the pins are still loading from disk when this opens, so
     // a remote picked before they arrive finds none - and the Mount that
     // follows, box unticked, erases the stored pin. Check again once they are
@@ -207,6 +212,18 @@ class _MountDialogState extends ConsumerState<_MountDialog> {
         if (mounted) _applyPinnedDrive();
       }),
     );
+  }
+
+  /// The remote this was opened on, unless it is gone or another was picked.
+  Future<void> _pickFirst() async {
+    final remotes = await ref
+        .read(remotesProvider.future)
+        .catchError((_) => const <Remote>[]);
+    if (!mounted || _remote != null) return;
+    if (!remotes.any((r) => r.name == widget.remote)) return;
+    setState(() => _remote = widget.remote);
+    _refreshDefaultFolder();
+    _applyPinnedDrive();
   }
 
   /// Keeps the suggested folder in step with the remote and subfolder, until
