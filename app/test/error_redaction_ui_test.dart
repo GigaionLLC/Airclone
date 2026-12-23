@@ -154,9 +154,17 @@ void main() {
       await ctrl.refresh();
       await t.pumpAndSettle();
       expect(find.text('a.txt'), findsOneWidget);
-      expectRedacted();
-      for (final tip in t.widgetList<Tooltip>(find.byType(Tooltip))) {
-        expect(tip.message ?? '', isNot(contains('hunter2')));
+      // The bar says it in words; what the engine said is in the tooltip.
+      expect(find.textContaining("Couldn't refresh"), findsOneWidget);
+      final said = [
+        for (final text in t.widgetList<Text>(find.byType(Text)))
+          text.data ?? '',
+        for (final tip in t.widgetList<Tooltip>(find.byType(Tooltip)))
+          tip.message ?? '',
+      ];
+      expect(said, contains(contains('EOF')));
+      for (final secret in ['hunter2', 'abc123']) {
+        expect(said, isNot(contains(contains(secret))));
       }
     });
 

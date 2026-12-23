@@ -455,7 +455,7 @@ class _AircloneAppState extends ConsumerState<AircloneApp> {
         final letters = form == DeviceForm.tv
             ? layoutSpec(layout).tvText
             : null;
-        final scaled = MediaQuery(
+        Widget scaled = MediaQuery(
           data: letters == null
               ? media
               : media.copyWith(
@@ -463,6 +463,18 @@ class _AircloneAppState extends ConsumerState<AircloneApp> {
                 ),
           child: WindowButtons(routes: _routes, child: app),
         );
+        final messageWidth = layoutSpec(layout).messageWidth?.call(form);
+        final theme = Theme.of(context);
+        final messages = theme.snackBarTheme;
+        if (messageWidth != null &&
+            messages.behavior == SnackBarBehavior.floating) {
+          scaled = Theme(
+            data: theme.copyWith(
+              snackBarTheme: messages.copyWith(width: messageWidth),
+            ),
+            child: scaled,
+          );
+        }
         return androidIsTelevision ? TvShell(child: scaled) : scaled;
       },
       home: const LookIntroGate(child: LeftoversGate(child: HomeScreen())),

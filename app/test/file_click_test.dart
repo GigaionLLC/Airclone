@@ -184,7 +184,7 @@ void main() {
         onOpen: (_) {},
         onPreview: (h) => log.add('preview ${h.absPath}'),
         onSelect: (h) => log.add('select ${h.absPath}'),
-        onRestoreSelected: (path) => log.add('restore $path'),
+        onRestoreSelected: (h) => log.add('restore ${h?.absPath}'),
         onContextMenu: (_, _) {},
       ),
     );

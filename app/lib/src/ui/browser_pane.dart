@@ -1129,7 +1129,7 @@ class _PaneToolbar extends ConsumerWidget {
                 // reachable from the tab strip + Ctrl+K, but the strip is hidden
                 // with a single tab — so surface it here where it's discoverable.
                 // A narrow pane needs the room for its path.
-                if (cons.maxWidth >= 640 &&
+                if (cons.maxWidth >= 500 &&
                     (HostPlatform.isWindows ||
                         HostPlatform.isMacOS ||
                         HostPlatform.isLinux) &&

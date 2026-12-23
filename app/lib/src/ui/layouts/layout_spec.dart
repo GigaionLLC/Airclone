@@ -82,6 +82,7 @@ class LayoutSpec {
     this.enter,
     this.leave,
     this.theme,
+    this.messageWidth,
     this.titleBar,
     this.tvText,
     this.isSolid = false,
@@ -133,6 +134,11 @@ class LayoutSpec {
 
   /// What it changes about the theme of the whole app.
   final ThemeData Function(ThemeData base, DeviceForm form)? theme;
+
+  /// How wide a message at the bottom is, where it is not as wide as the window.
+  /// Not in [theme]: that fades from one layout to the other, and halfway a width
+  /// without the floating behavior is an error.
+  final double? Function(DeviceForm form)? messageWidth;
 
   /// Null while no row of it stands in the title bar.
   final TitleBarLook? titleBar;

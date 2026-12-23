@@ -166,13 +166,14 @@ class MacColumnStripState extends State<MacColumnStrip> {
       _going = null;
       return;
     }
-    if (jump || motionDuration(context, MacStyle.slide) == Duration.zero) {
+    final time = jump ? Duration.zero : motionDuration(context, MacStyle.slide);
+    if (time == Duration.zero) {
       _scroll.jumpTo(to);
       _going = null;
       return;
     }
-    _scroll
-        .animateTo(to, duration: MacStyle.slide, curve: Curves.easeOutCubic)
+    _scroll.position
+        .moveTo(to, duration: time, curve: Curves.easeOutCubic)
         .whenComplete(() {
           if (_going == to) _going = null;
         });

@@ -15,6 +15,7 @@ import 'package:airclone/src/state/look_preview.dart';
 import 'package:airclone/src/state/window_tabs.dart';
 import 'package:airclone/src/ui/explorer/explorer_shell.dart';
 import 'package:airclone/src/ui/home_screen.dart';
+import 'package:airclone/src/ui/linux/linux_message.dart';
 import 'package:airclone/src/ui/linux/linux_shell.dart';
 import 'package:airclone/src/ui/mac/mac_shell.dart';
 import 'package:airclone/src/ui/inspector_panel.dart'
@@ -538,6 +539,38 @@ void main() {
       ));
     }, variant: shellPlatform);
   });
+
+  testWidgets('a message of Linux Style covers neither the side bar nor the '
+      'edges of a small window', (tester) async {
+    await _start(
+      tester,
+      start: null,
+      prefs: {'layout_desktop': 'linux', 'skin': 'gnome', kLookSeenKey: 1},
+    );
+    expect(find.byType(LinuxShell), findsOneWidget);
+    for (final width in [1280.0, 420.0]) {
+      tester.view.physicalSize =
+          Size(width, 800) * tester.view.devicePixelRatio;
+      await tester.pumpAndSettle();
+      showLinuxMessage(
+        tester.element(find.byType(LinuxShell)),
+        'It is already in this folder.',
+      );
+      await tester.pumpAndSettle();
+      final bar = tester.getRect(
+        find
+            .descendant(
+              of: find.byType(SnackBar),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      expect(bar.left, greaterThan(width == 1280 ? 264 : 0));
+      expect(bar.right, lessThan(width));
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pumpAndSettle();
+    }
+  }, variant: shellPlatform);
 
   group('trying it on', () {
     testWidgets('the app changes at once and nothing is stored', (

@@ -2,20 +2,17 @@
 /// thing somebody ran into.
 library;
 
-import 'package:airclone/src/state/device_form.dart';
 import 'package:airclone/src/state/folder_outcome.dart';
 import 'package:airclone/src/state/transfers_list.dart';
 import 'package:airclone/src/ui/layout_kit/drag.dart';
 import 'package:airclone/src/ui/linux/linux_drag.dart';
 import 'package:airclone/src/ui/linux/linux_file_area.dart';
 import 'package:airclone/src/ui/linux/linux_jobs_bubble.dart';
-import 'package:airclone/src/ui/linux/linux_message.dart';
 import 'package:airclone/src/ui/linux/linux_places_page.dart';
 import 'package:airclone/src/ui/linux/linux_preview.dart';
 import 'package:airclone/src/ui/linux/linux_sidebar.dart';
 import 'package:airclone/src/ui/linux/linux_sidebar_drop.dart';
 import 'package:airclone/src/ui/linux/linux_sidebar_row.dart';
-import 'package:airclone/src/ui/linux/linux_spec.dart';
 import 'package:airclone/src/ui/native_drag.dart';
 import 'package:airclone/src/ui/pane_drag.dart';
 import 'package:airclone_rc/airclone_rc.dart' show RcloneFile;
@@ -275,37 +272,6 @@ void main() {
     expect(color, greaterThan(0xC0));
     await mouse.removePointer();
   }, variant: shellPlatform);
-
-  testWidgets('a message covers neither the side bar nor the edges of a small '
-      'window', (t) async {
-    addTearDown(t.view.reset);
-    t.view.devicePixelRatio = 1;
-    await t.pumpWidget(
-      MaterialApp(
-        theme: linuxSpec.theme!(ThemeData(), DeviceForm.desktop),
-        home: const Scaffold(),
-      ),
-    );
-    for (final width in [1280.0, 360.0]) {
-      t.view.physicalSize = Size(width, 600);
-      await t.pump();
-      showLinuxMessage(
-        t.element(find.byType(Scaffold)),
-        'It is already in this folder.',
-      );
-      await t.pumpAndSettle();
-      final bar = t.getRect(
-        find
-            .descendant(
-              of: find.byType(SnackBar),
-              matching: find.byType(Material),
-            )
-            .first,
-      );
-      expect(bar.left, greaterThan(width == 1280 ? 264 : 0));
-      expect(bar.right, lessThan(width));
-    }
-  });
 
   testWidgets('the preview goes along with a new name, and not to another file '
       'that came in as this one went', (t) async {

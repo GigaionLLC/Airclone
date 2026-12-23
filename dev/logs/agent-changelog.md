@@ -13,6 +13,13 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-23 06:10] - The complete suite on everything together, and what it found
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/app.dart`, `ui/layouts/layout_spec.dart`, `ui/path_bar.dart`, `ui/browser_pane.dart`, `ui/linux/` (message, spec, dialog, side bar), `ui/mac/mac_column_strip.dart`; tests `look_intro_page`, `linux_real_use`, `explorer_keyboard`, `error_redaction_ui`, `file_click`
+**Database/API Changes:** None. `LayoutSpec.messageWidth`: how wide a message at the bottom is. It is not in the theme, which fades between layouts and breaks on a width halfway.
+**Summary:** Path bar of the old design: where even the shortest trail does not fit it shows its end and scrolls, instead of running over the edge; the console button is back from 500 wide. The switch in dialogs, the side bar that slides in and the columns follow "Reduce motion" the way everything else does. Five tests described what was changed on purpose: the Airclone design is not offered to who has left it, and a failed refresh says why in words, with the engine's own message in the tooltip.
+
 ## [2026-12-23 05:00] - A third look at drops, pasting with the keyboard, and hidden files
 
 **Agent:** Claude Code (Claude Opus 5.6)
