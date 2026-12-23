@@ -77,6 +77,11 @@ class _MacSearchFieldState extends ConsumerState<MacSearchField> {
     if (e is! KeyDownEvent || _text.value.isComposingRangeValid) {
       return KeyEventResult.ignored;
     }
+    // With one of these held it is another key, such as Ctrl+Down.
+    final keys = HardwareKeyboard.instance;
+    if (keys.isControlPressed || keys.isMetaPressed || keys.isAltPressed) {
+      return KeyEventResult.ignored;
+    }
     switch (e.logicalKey) {
       // First the folder comes back, then the field closes.
       case LogicalKeyboardKey.escape:
