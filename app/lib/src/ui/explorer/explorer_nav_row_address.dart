@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:airclone_rc/airclone_rc.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,6 +8,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
+import '../../state/engine_controller.dart';
+import '../../state/listing_error.dart';
+import '../commands/entry_target.dart';
+import '../commands/file_actions.dart';
 import '../layout_kit/address.dart';
 import '../layout_kit/places.dart';
 import '../theme/tokens.dart';
@@ -48,6 +53,9 @@ class _ExplorerAddressBarState extends ConsumerState<ExplorerAddressBar> {
   final _link = LayerLink();
   final _portal = OverlayPortalController()..show();
   bool _editing = false;
+
+  /// Finding out whether there is what was typed.
+  bool _looking = false;
   String? _problem;
 
   @override
@@ -82,7 +90,7 @@ class _ExplorerAddressBarState extends ConsumerState<ExplorerAddressBar> {
   }
 
   void _reset() {
-    _editing = false;
+    _editing = _looking = false;
     _problem = null;
   }
 
@@ -123,9 +131,74 @@ class _ExplorerAddressBarState extends ConsumerState<ExplorerAddressBar> {
       _focus.requestFocus();
       return;
     }
+    if (same || path.isEmpty) {
+      _leave();
+      final ctrl = ref.read(provider.notifier);
+      unawaited(same ? ctrl.refresh() : ctrl.goTo(remote, path));
+      return;
+    }
+    unawaited(_goIfThere(remote, path));
+  }
+
+  /// Goes to the folder [path], or opens it when it is a file. When there is no
+  /// such thing, what was typed stays to be put right.
+  Future<void> _goIfThere(Remote remote, String path) async {
+    final client = ref.read(engineControllerProvider).client;
+    final text = _text.text;
+    setState(() => _looking = true);
+    RcloneFile? there;
+    var missing = false;
+    if (client != null) {
+      final ops = RcApi(client).operations;
+      try {
+        there = await ops.stat(remote.fs, path);
+        // Some remotes hold folders that the one above does not show.
+        if (there == null) {
+          await ops.listOrNull(remote.fs, path, opt: Remote.namesOpt);
+        }
+      } catch (e) {
+        // Any other failure is told in the place of the files.
+        missing = looksLikeMissingFolder('$e');
+      }
+    }
+    // Left, changed or closed meanwhile.
+    if (!mounted || !_looking) return;
+    if (missing) {
+      final name = path.split('/').last;
+      setState(() {
+        _looking = false;
+        if (_text.text != text) return;
+        _problem =
+            'There is no "$name" there. Check the spelling and try '
+            'again.';
+      });
+      _focus.requestFocus();
+      return;
+    }
     _leave();
-    final ctrl = ref.read(provider.notifier);
-    unawaited(same ? ctrl.refresh() : ctrl.goTo(remote, path));
+    final ctrl = ref.read(paneProvider(widget.pane).notifier);
+    if (there == null || there.isDir) return ctrl.goTo(remote, path);
+    final slash = path.lastIndexOf('/');
+    final folder = slash < 0 ? '' : path.substring(0, slash);
+    await ctrl.goTo(remote, folder);
+    if (!mounted) return;
+    final now = ref.read(paneProvider(widget.pane));
+    final name = path.substring(slash + 1);
+    final file = now.entries.where((f) => f.name == name).firstOrNull;
+    if (now.remote != remote || now.path != folder || file == null) return;
+    ctrl.selectOnly(name);
+    await openFileEntry(
+      context,
+      now,
+      EntryLoc(
+        file: file,
+        parentPath: folder,
+        siblings: now.entries,
+        visibleSiblings: now.visibleEntries,
+      ),
+      ref: ref,
+      index: widget.pane,
+    );
   }
 
   KeyEventResult _key(FocusNode _, KeyEvent e) {
@@ -156,7 +229,12 @@ class _ExplorerAddressBarState extends ConsumerState<ExplorerAddressBar> {
               enableSuggestions: false,
               decoration: null,
               onChanged: (_) {
-                if (_problem != null) setState(() => _problem = null);
+                if (_problem != null || _looking) {
+                  setState(() {
+                    _problem = null;
+                    _looking = false;
+                  });
+                }
               },
               // Replaces the default, which would drop focus and the text.
               onEditingComplete: () {},
@@ -261,7 +339,7 @@ class _ExplorerAddressBarState extends ConsumerState<ExplorerAddressBar> {
           child: ExplorerFieldBox(
             focused: _editing,
             error: _problem != null,
-            line: widget.loading && !_editing
+            line: _looking || widget.loading && !_editing
                 ? ExplorerCreepingLine(
                     key: ValueKey((widget.pane, widget.remote, widget.path)),
                   )

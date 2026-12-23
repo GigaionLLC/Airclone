@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../rclone/models/job.dart';
 import '../../state/jobs_controller.dart';
+import '../../state/transfers_list.dart';
+
+export '../../state/transfers_list.dart';
 
 /// What a layout shows as one transfer: the jobs that one user
 /// action started.
@@ -32,7 +35,12 @@ class KitTransfer {
 
   bool get isActive => jobs.any((j) => j.isActive);
   bool get isRunning => jobs.any((j) => j.isRunning);
-  bool get canceled => !isActive && done == 0 && failed.isEmpty;
+
+  /// Over, and not all of it was done because the user stopped it.
+  bool get canceled =>
+      !isActive &&
+      failed.isEmpty &&
+      jobs.any((j) => j.status == JobStatus.canceled);
 
   /// Console commands and archives are jobs too, but not of a kind that the
   /// queue holds back, and commands are not transfers at all.
@@ -82,7 +90,11 @@ class KitTransfer {
       _ => ('Copying', 'Copied', 'copy'),
     };
     if (isActive) return '$doing $what';
-    if (canceled) return 'Canceled ${doing.toLowerCase()} $what';
+    if (canceled) {
+      return done == 0
+          ? 'Canceled ${doing.toLowerCase()} $what'
+          : 'Canceled: ${did.toLowerCase()} $done of ${jobs.length} items';
+    }
     if (done == jobs.length) return '$did $what';
     if (one || done == 0) return 'Could not $verb $what';
     return '$did $done of ${jobs.length} items';
@@ -200,11 +212,6 @@ final transfersProvider = NotifierProvider<KitTransfers, List<KitTransfer>>(
   KitTransfers.new,
 );
 
-/// The clock, so a test can move it.
-final transferClockProvider = Provider<DateTime Function()>(
-  (_) => DateTime.now,
-);
-
 /// The finished jobs the user has looked at, as `id/attempt`. Kept for the
 /// session, like the jobs themselves.
 class SeenTransfers extends Notifier<Set<String>> {
@@ -231,8 +238,13 @@ enum TransferMood { quiet, busy, paused, done, canceled, failed }
 /// What a transfer button in one line says.
 @immutable
 class TransferSummary {
-  const TransferSummary(this.mood, this.text, {String? short, this.progress})
-    : short = short ?? text;
+  const TransferSummary(
+    this.mood,
+    this.text, {
+    String? short,
+    this.progress,
+    this.note = '',
+  }) : short = short ?? text;
 
   final TransferMood mood;
 
@@ -244,6 +256,10 @@ class TransferSummary {
 
   /// 0 to 1, or null when there is nothing to draw.
   final double? progress;
+
+  /// What stands behind the name of the button: how many, how far, and what
+  /// failed. Empty when there is nothing to say.
+  final String note;
 
   static const quiet = TransferSummary(TransferMood.quiet, '');
 
@@ -273,12 +289,17 @@ class TransferSummary {
           TransferMood.failed,
           failed == 1 ? '1 transfer failed' : '$failed transfers failed',
           short: '$failed failed',
+          note: '$failed failed',
         );
       }
       if (fresh.isEmpty) return quiet;
-      return fresh.any((j) => j.status == JobStatus.success)
-          ? const TransferSummary(TransferMood.done, 'All done')
-          : const TransferSummary(TransferMood.canceled, 'Canceled');
+      // What came last is what the user is waiting for.
+      final last = transfers.lastWhere(
+        (t) => t.jobs.any((j) => j.isFinished && !seen(j)),
+      );
+      return last.canceled
+          ? const TransferSummary(TransferMood.canceled, 'Canceled')
+          : const TransferSummary(TransferMood.done, 'All done');
     }
 
     final progress = transferProgress([for (final t in active) ...t.jobs]);
@@ -304,6 +325,11 @@ class TransferSummary {
       ].join(', '),
       short: bad ?? (held ? 'Paused' : percent ?? '${active.length}'),
       progress: progress,
+      note: [
+        if (active.length > 1 || percent == null) '${active.length}',
+        ?percent,
+        ?bad,
+      ].join(' \u00b7 '),
     );
   }
 }

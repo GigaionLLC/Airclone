@@ -4,7 +4,6 @@ library;
 
 import 'package:airclone/src/rclone/models/job.dart';
 import 'package:airclone/src/rclone/models/remote.dart';
-import 'package:airclone/src/state/advanced_mode.dart';
 import 'package:airclone/src/state/app_layout.dart';
 import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/device_form.dart';
@@ -394,7 +393,7 @@ void main() {
     expect(shell.client.sent('operations/list'), hasLength(before + 1));
   });
 
-  _test('a transfer shows in the status bar, and Show all opens the dock', (
+  _test('a transfer opens its list, and Show all opens the dock', (
     t,
   ) async {
     final shell = await _pump(t, dual: true, size: const Size(1600, 800));
@@ -404,7 +403,6 @@ void main() {
     await shell.click(_button('copyToOther'));
     await t.pump(const Duration(seconds: 2));
     await shell.settle();
-    await shell.click(find.byTooltip('Show transfers'));
     await shell.click(find.textContaining('Show all'));
     expect(find.byType(JobsDock), findsOneWidget);
     await shell.click(find.byTooltip('Hide transfers').first);
@@ -513,7 +511,6 @@ void main() {
 
   _test('a console is a tab of the window', (t) async {
     final shell = await _pump(t);
-    await shell.container.read(advancedModeProvider.notifier).set(true);
     await shell.settle();
     await shell.click(_button('more'));
     await shell.choose('New console tab');
@@ -655,7 +652,6 @@ void main() {
       size: const Size(1920, 1600),
       client: ShellClient()..features = {'PublicLink': true, 'CleanUp': true},
     );
-    await shell.container.read(advancedModeProvider.notifier).set(true);
     for (final r in [kDrive, kBox]) {
       await shell.container.read(remoteFeaturesProvider(r.fs).future);
     }
@@ -750,7 +746,7 @@ void main() {
       'Saved tasks',
       'Back up a folder',
       'Bandwidth schedule',
-      'Transfers',
+      'Show transfers',
       'Command palette',
       'Keyboard shortcuts',
       'Settings',
@@ -770,8 +766,8 @@ void main() {
     );
     await shell.click(_in(left, 'alpha.txt'));
     expect(_button('share'), findsOneWidget);
-    // The status bar: transfers, bandwidth and the engine.
-    expect(find.byTooltip('Show transfers'), findsOneWidget);
+    // The transfers beside Details, and bandwidth in the status bar.
+    expect(find.byTooltip('Transfers\nShow transfers'), findsOneWidget);
     expect(find.byTooltip(RegExp('[Bb]andwidth')), findsWidgets);
     // Keys that still work.
     await shell.key(LogicalKeyboardKey.f1);

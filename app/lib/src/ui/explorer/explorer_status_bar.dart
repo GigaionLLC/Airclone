@@ -18,7 +18,6 @@ import '../thumbnail_load_status.dart';
 import 'explorer_bandwidth.dart';
 import 'explorer_form.dart';
 import 'explorer_style.dart';
-import 'explorer_transfers.dart';
 import 'explorer_transfers_parts.dart';
 
 /// The left side of the status bar. A null part is not shown.
@@ -140,16 +139,8 @@ final _paneTextsProvider = Provider.autoDispose<ExplorerStatusTexts>(
 
 /// Parts of the bar in the order they are given up when space runs out. Each
 /// one is also somewhere else: the views in the View menu, the size in the
-/// details pane. The transfer button, the bandwidth limit and the engine's
-/// icon always stay.
-enum ExplorerStatusPart {
-  transferText,
-  size,
-  engineText,
-  views,
-  items,
-  selected,
-}
+/// details pane. The bandwidth limit and the engine's icon always stay.
+enum ExplorerStatusPart { size, engineText, views, items, selected }
 
 /// Which parts to leave out so that [widths] fit in [room].
 Set<ExplorerStatusPart> explorerStatusDropped(
@@ -180,15 +171,12 @@ Set<ExplorerStatusPart> explorerStatusDropped(
       EnginePhase.error => ('Engine error', true),
     };
 
-/// Counts, engine, transfers, bandwidth limit and view switches.
+/// Counts, engine, bandwidth limit and view switches.
 class ExplorerStatusBar extends ConsumerWidget {
-  const ExplorerStatusBar({super.key, this.landing, this.onShowAllTransfers});
+  const ExplorerStatusBar({super.key, this.landing});
 
   /// Shown instead of the pane's own counts, for a page that is not a folder.
   final ExplorerStatusTexts? landing;
-
-  /// Opens the jobs dock with the recent activity.
-  final VoidCallback? onShowAllTransfers;
 
   static const _pad = Space.x3;
   static const _gap = Space.x3;
@@ -211,7 +199,6 @@ class ExplorerStatusBar extends ConsumerWidget {
       ),
     );
     final ExplorerStatusTexts texts = landing ?? ref.watch(_paneTextsProvider);
-    final sum = ref.watch(transferSummaryProvider);
     final (phase, message) = ref.watch(
       engineControllerProvider.select((e) => (e.phase, e.message)),
     );
@@ -254,8 +241,6 @@ class ExplorerStatusBar extends ConsumerWidget {
         builder: (context, box) {
           final gone = explorerStatusDropped(
             {
-              ExplorerStatusPart.transferText:
-                  measure(sum.text) - measure(sum.short),
               if (texts.size case final t?)
                 ExplorerStatusPart.size: measure(t) + divider,
               if (engine != null)
@@ -270,10 +255,6 @@ class ExplorerStatusBar extends ConsumerWidget {
             box.maxWidth -
                 _pad * 2 -
                 _gap -
-                1 - // the announcer
-                measure(sum.short) -
-                ExplorerTransferChip.frameOf(sum) -
-                Space.x1 -
                 bandwidth -
                 (loading == null
                     ? 0
@@ -337,13 +318,6 @@ class ExplorerStatusBar extends ConsumerWidget {
               ),
               const SizedBox(width: _gap),
               ThumbnailLoadStatus(style: font),
-              ExplorerTransferChip(
-                summary: sum,
-                short: !has(ExplorerStatusPart.transferText),
-                barWidth: box.maxWidth,
-                onShowAll: onShowAllTransfers,
-              ),
-              const SizedBox(width: Space.x1),
               const ExplorerBandwidthButton(),
               if (view != null && has(ExplorerStatusPart.views)) ...[
                 const SizedBox(width: Space.x1),

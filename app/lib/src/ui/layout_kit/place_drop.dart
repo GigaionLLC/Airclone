@@ -34,14 +34,15 @@ Future<void> dropOnPlace(
   bool? move,
   KitChangesComing? changesComing,
 }) async {
-  if (!canDropOn(files, to)) return;
+  final keys = dragModifiers();
+  if (!canDropOn(files, to, copies: move == false || keys.ctrl)) return;
   final moves =
       move ??
       dropMoves(
         files,
         to.remote,
         movesItself: files.remote == to.remote && _movesItself(ref, to.remote),
-        keys: dragModifiers(),
+        keys: keys,
       );
   // Said first, because a small file can be there before this returns.
   changesComing?.call(ref, to.remote, to.path);

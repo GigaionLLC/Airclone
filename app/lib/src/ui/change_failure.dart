@@ -22,13 +22,7 @@ String? changeFailureReason(
       case final why?) {
     return why;
   }
-  if (says(const [
-        'method not allowed',
-        'read only',
-        'read-only',
-        'readonly',
-      ]) ||
-      _status405.hasMatch(e)) {
+  if (looksReadOnly(error)) {
     return '$remote can only be read, not changed.';
   }
   if (says(const [
@@ -60,6 +54,18 @@ String? changeFailureReason(
     return isLocal ? 'It did not answer.' : '$remote did not answer.';
   }
   return null;
+}
+
+/// Whether the engine's [error] says that something can only be read.
+bool looksReadOnly(String error) {
+  final e = error.toLowerCase();
+  return const [
+        'method not allowed',
+        'read only',
+        'read-only',
+        'readonly',
+      ].any(e.contains) ||
+      _status405.hasMatch(e);
 }
 
 /// A bare 405 can be part of a file name.

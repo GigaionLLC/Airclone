@@ -144,6 +144,36 @@ void main() {
       expect(launched, isFalse);
     });
 
+    test('on Linux it knows when there is no application', () async {
+      final tmp = File('${Directory.systemTemp.path}/airclone_open_none.txt')
+        ..writeAsStringSync('x');
+      addTearDown(tmp.deleteSync);
+      for (final (runner, opened, launches)
+          in [
+                (
+                  (_, _) async => ProcessResult(0, 2, '', 'no application'),
+                  false,
+                  0,
+                ),
+                ((_, _) async => ProcessResult(0, 0, '', ''), true, 0),
+                // No such command.
+                ((e, a) async => throw ProcessException(e, a), true, 1),
+              ]
+              as List<(ProcessRunner, bool, int)>) {
+        var launched = 0;
+        final os = OsIntegration(
+          platform: TargetPlatform.linux,
+          runner: runner,
+          launch: (_) async {
+            launched++;
+            return true;
+          },
+        );
+        expect(await os.openWithDefaultApp(tmp.path), opened);
+        expect(launched, launches);
+      }
+    });
+
     test('launches a file:// URI for an existing file', () async {
       final tmp = File('${Directory.systemTemp.path}/airclone_open_test.txt')
         ..writeAsStringSync('x');

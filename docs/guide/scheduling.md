@@ -26,9 +26,8 @@ themselves." — which lists what is already scheduled, and two buttons:
 | `Back up a folder` | A short wizard: which folder, where to keep it, how often. See [Backing up a folder](backup.md). |
 | `Saved tasks` | The full list of saved tasks, where schedules are edited. |
 
-On Windows, macOS and Linux there are two more doors to the same list, both of
-which need **Advanced mode** turned on: the `Saved tasks` button in the top bar,
-and `Ctrl + K` → "Saved tasks". Settings → Automation needs nothing.
+The desktop layout has two more doors to the same list: the `Saved tasks` button in
+the top bar, and `Ctrl + K` → "Saved tasks".
 
 On Android, Settings → Automation also holds **Back up your photos** and
 **Background on this phone**. Those are covered in
@@ -43,8 +42,8 @@ turn:
    a destination in the other one, the picker starts there — but it is only a
    starting point. You do not have to arrange your panes first, and you do not
    need a second pane at all.
-2. **Options** — the transfer mode (`Copy`, `Move`, `Sync`, and `Two-way sync`
-   under Advanced mode) and anything else the transfer dialog offers. These are
+2. **Options** — the transfer mode (`Copy`, `Move`, `Sync` or `Two-way sync`)
+   and anything else the transfer dialog offers. These are
    the same options described in [Copying, moving and syncing](transferring.md).
 3. **A name**, in a `Save task as` box. It is pre-filled with
    `source → destination`.

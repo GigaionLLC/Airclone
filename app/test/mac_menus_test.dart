@@ -182,7 +182,7 @@ void main() {
   testWidgets(
     'right-click and the (...) menu offer all there is for a target',
     (t) async {
-      final shell = await pumpMac(t, prefs: {'advanced_mode': true});
+      final shell = await pumpMac(t);
       shell.client.features = {
         'PublicLink': true,
         'CleanUp': true,

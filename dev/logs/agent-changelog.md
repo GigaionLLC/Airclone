@@ -13,6 +13,25 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22] - Advanced mode always on, Windows Style as the default look
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/` (`advanced_mode`, `look_intro`, `build_flavor`, `mount_policy`, `serve_policy`); `app/lib/src/ui/` (`settings_screen`, `look_intro`, `browser_pane`, `context_menu`, `transfer_options_dialog`); tests, new `advanced_mode_test`; guide, wiki, README
+**Database/API Changes:** `advanced_mode` is no longer read or written
+**Summary:** Everybody has what Advanced mode hid; its switch and the simple mode stay in the code, deprecated, behind `advancedModeSwitchProvider`. Windows Style is the default look and the Airclone design is retired on each kind of device where Windows Style is confirmed (none yet); whoever uses it keeps it and still finds it in the list. Faults that this showed to everybody, fixed with it: Mount and Serve buttons on phones and tablets, engine flags on iOS, the Mac App Store build and the Web UI, where they do nothing, a console button that pushed the path out of a narrow pane, a file menu whose end could not be reached in a low window, and a Serve dialog that broke when the engine named no protocol. The platform checklist has no Advanced column any more, and engine flags are ❌ for the App Store builds.
+## [2026-12-22] - Transfers that show themselves, and menus people find
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/` (new `transfers_list`; `jobs_controller`, `transfer_service`, `scheduler_controller`), `rclone/models/job`; `ui/layout_kit/` (new `transfers_open`, `transfers_strip`); `ui/explorer/` (command bar, transfers, narrow and television forms, status bar); `ui/mac/` (toolbar, transfers); `ui/commands/`, `jobs_dock`, `mobile_home`, `settings_screen`; tests, new `transfers_list_test`, `transfers_sizes_test`; guide
+**Database/API Changes:** New preference `open_transfers_on_start`, on by default; `Job.inBackground`
+**Summary:** The list of transfers opens by itself when the user starts one, once per batch and without taking the keyboard, with a check box to turn that off. In Windows Style Transfers is one named button beside Details instead of an icon in the status bar, and in the narrow form "..." is at the top right with every row the wide one has, and Settings in the bar at the bottom.
+## [2026-12-22] - New folders on S3 and other bucket storage
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** new `app/lib/src/state/bucket_folders.dart`; `app/lib/src/state/` (`file_ops`, `transfer_service`, `name_conflict`, `remote_nature`), `app/lib/src/ui/` (`file_op_dialogs`, `new_folder_action`, `mac/mac_file_area`), `app/lib/src/webui/webui_param_guards.dart`; tests, new `bucket_folders_test`, `bucket_folders_engine_test` (opt-in, real engine), `new_folder_note_test`; guide
+**Database/API Changes:** A file `.airclone` (small JSON) in new and in copied empty folders on storage that has no folders. The Web UI admits `directory_markers` as an inline option, for removing folders of other tools.
+**Summary:** A new folder on bucket storage was reported as made and was not there. It is now kept by a small `.airclone` file, said in one line, and every new folder is looked for afterwards, with the reason in plain words when it is missing. Empty folders are copied to a bucket too, and a folder that another tool keeps with a marker can be deleted. A source with nothing but that file counts as empty before a Sync.
+
 ## [2026-12-22] - Thumbnail tests that do not depend on how busy the PC is
 
 **Agent:** Claude Code (Claude Opus 5.6)
@@ -33,6 +52,13 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
 **Files Modified:** `app/lib/src/ui/commands/` (`app_commands`, `command`, `command_menus`, `layout_keys`, `primary_key`, new `palette_commands`); `app/lib/src/ui/explorer/` (new `explorer_columns`; menus, keys, shell, This PC, navigation pane, tabs, address, captions, file area); new `app/lib/src/state/system_dates*.dart`, `app/lib/src/ui/change_failure.dart`, `ui/layout_kit/drag_keys_held.dart`; `layout_spec`, `place_drop`, `op_failure`, `home_screen`, `shortcuts_dialog`; tests; guide
 **Database/API Changes:** New preference `explorer_columns_v1` (widths and hidden columns)
 **Summary:** Explorer's menus have Open, Group by, Content and the four switches of Show, its column titles have a menu and are remembered, dates follow the system, and tooltips and F1 name the keys of a Mac and leave out those a browser keeps. The palette has the menus' commands in every layout with its own shell; Airclone's stays as it was.
+## [2026-12-22] - Windows Style: nothing is changed that was not picked
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/explorer/`: `explorer_file_area{,_changes,_follow,_keyboard,_pointer,_tree,_views}.dart`, `explorer_tv_files.dart`; `app/lib/src/ui/layout_kit/press_gate.dart` (new); `app/lib/src/ui/media_gallery.dart`; tests `explorer_wrong_target_test.dart`, `explorer_attack_test.dart`, `support/explorer_files.dart` (new)
+**Database/API Changes:** None
+**Summary:** The search for wrong targets of macOS Style, done for Windows Style. A click on another tab while a name was being typed gave that name to the file of the same name on the other remote. F2 and then Delete at once asked about the file instead of waiting for the name box. A click, an arrow or a finger just before a change was drawn could take a neighbor, or a file of the same path in another tab. Files dropped from another app one after the other all go to the folder they were dropped on, also when another one is opened meanwhile. `explorer_attack_test.dart` uses the layout at random on a slow, failing and changing remote and checks every call that writes; more walks with `--dart-define=WALKS=100`.
+
 ## [2026-12-22] - macOS Style: nothing is changed that was not picked
 
 **Agent:** Claude Code (Claude Opus 5.6)
@@ -328,6 +354,15 @@ soft style from the same drawings. Lines are fitted to device pixels, and the ic
 clear at 16 and at 125% and 150%. A second pass redrew 33 glyphs and 2 pictures that were unclear when small or too close to
 another set's drawing. No screen uses them yet:
 `wiki/components/app-glyphs.md` lists which glyph replaces which icon. Contact sheets go to `app/build/icon_sheets`.
+## [2026-12-22] - A headless lab for the desktop app
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `tool/headless/` (new), `dev/headless-lab.md` (new), `dev/README.md`, this changelog.
+**Database/API Changes:** None
+**Summary:** `tool/headless/build.sh` builds the Linux release app from any checkout in a container, and `run.sh` runs it on a
+virtual display with sample files and remotes (one slow, one read only, one failing), without network. Scripts click, type and
+drag, save numbered pictures and a contact sheet, and check the files on disk. Several builds and runs side by side. Checked
+by copying between two remotes in the Explorer layout, with a name conflict, a rename and a delete, alone and six at once.
 
 ## [2026-12-22] - No transfer replaces a file without asking
 

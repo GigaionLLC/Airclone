@@ -381,10 +381,7 @@ class _LookIntroPageState extends ConsumerState<LookIntroPage> {
                               // Not on one that only stands in for the look meant
                               // for this device.
                               if (row == suggested && row == meant)
-                                (
-                                  Icons.thumb_up_outlined,
-                                  'Suggested for ${system.labelOn(form)}',
-                                ),
+                                (Icons.thumb_up_outlined, 'Suggested'),
                               if (statusOn(row.layout, form) ==
                                   LayoutStatus.experimental)
                                 (Icons.science_outlined, 'Experimental'),

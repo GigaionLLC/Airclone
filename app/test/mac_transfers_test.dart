@@ -62,6 +62,8 @@ Future<(Shell, _Jobs)> _start(WidgetTester t) async {
     t,
     overrides: [jobsControllerProvider.overrideWith(() => jobs)],
   );
+  // Most of these press the button themselves.
+  await shell.container.read(openTransfersProvider.notifier).set(false);
   return (shell, jobs);
 }
 
@@ -73,7 +75,7 @@ Finder _ring() => find.descendant(
 );
 
 void main() {
-  testWidgets('the ring fills, and the list never opens by itself', (t) async {
+  testWidgets('the ring fills, and the list is below it', (t) async {
     final (_, jobs) = await _start(t);
     expect(_ring(), findsNothing);
     jobs.put([_job(1, bytes: _mb, total: 4 * _mb, speed: 1024 * 1024)]);

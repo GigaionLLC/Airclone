@@ -108,8 +108,25 @@ Future<void> macNewFolder(CommandScope s) async {
   final folder = st.openFolder;
   // What is selected from now on was picked by the user.
   ctrl.clearSelection();
+  // A new bucket has rules for its name, and cannot be renamed.
+  final ops = s.ref.read(fileOpsProvider);
+  if (await ops.bucketIn(remote, folder) != null) {
+    // The dialog is for the folder that is open.
+    if (!s.context.mounted || !identical(ctrl.currentTab, tab)) return;
+    final now = s.ref.read(paneProvider(s.pane));
+    if (now.remote != remote || now.openFolder != folder) return;
+    return createFolderIn(s.context, s.ref, s.pane);
+  }
+  if (!s.context.mounted) return;
+  final noting = ops.newFolderNote(remote, folder);
   final path = await _makeFolder(s, remote, folder);
   if (path == null) return;
+  final note = await noting;
+  if (note != null && s.context.mounted) {
+    ScaffoldMessenger.maybeOf(
+      s.context,
+    )?.showSnackBar(SnackBar(content: Text(note)));
+  }
   await ctrl.reloadFolders([folder], tab: tab);
   if (!s.context.mounted || !identical(ctrl.currentTab, tab)) return;
   final now = s.ref.read(paneProvider(s.pane));

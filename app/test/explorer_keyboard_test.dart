@@ -17,6 +17,7 @@ import 'package:airclone/src/ui/explorer/explorer_file_area.dart';
 import 'package:airclone/src/ui/explorer/explorer_nav_pane.dart';
 import 'package:airclone/src/ui/explorer/explorer_status_bar.dart';
 import 'package:airclone/src/ui/explorer/explorer_tabs.dart';
+import 'package:airclone/src/ui/explorer/explorer_tabs_tab.dart';
 import 'package:airclone/src/ui/home_screen.dart';
 import 'package:airclone/src/ui/look_intro.dart';
 import 'package:airclone/src/ui/look_intro_choice.dart';
@@ -394,6 +395,40 @@ void main() {
     expect(find.textContaining('beta.txt'), findsWidgets);
     expect(_dialog, findsOneWidget);
   });
+
+  for (final current in [0, 1, 2]) {
+    _test('F6 goes to the tab in use and on, tab ${current + 1} of 3', (
+      t,
+    ) async {
+      final shell = await _pump(t);
+      await shell.ctrl(LogicalKeyboardKey.keyT);
+      await shell.ctrl(LogicalKeyboardKey.keyT);
+      final tabs = shell.container.read(windowTabsProvider).tabs;
+      shell.container
+          .read(windowTabsProvider.notifier)
+          .select(tabs[current].id);
+      await shell.settle();
+      await shell.pane(0).goTo(kDrive, '');
+      await shell.settle();
+      await shell.ctrl(LogicalKeyboardKey.keyL);
+      t.testTextInput.enterText('work:Photos');
+      await t.pump();
+      await t.testTextInput.receiveAction(TextInputAction.done);
+      await shell.settle();
+      final seen = <FocusNode>{};
+      final chips = <String>[];
+      for (var i = 0; i < 7; i++) {
+        await shell.key(LogicalKeyboardKey.f6);
+        final at = FocusManager.instance.primaryFocus!;
+        if (!seen.add(at)) break;
+        final chip = at.context!
+            .findAncestorWidgetOfExactType<ExplorerTabChip>();
+        if (chip != null) chips.add('${chip.tab.id} ${chip.current}');
+      }
+      expect(chips, ['${tabs[current].id} true']);
+      expect(seen, hasLength(greaterThan(4)));
+    });
+  }
 
   _test('F6 goes into the details pane, not onto its edge', (t) async {
     final shell = await _pump(t);

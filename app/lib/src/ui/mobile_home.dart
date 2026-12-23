@@ -10,9 +10,12 @@ import '../state/host_platform.dart';
 import '../state/local_locations.dart';
 import '../state/pane_layout.dart';
 import '../state/remotes_provider.dart';
+import '../state/transfers_list.dart';
 import 'browser_pane.dart';
 import 'engine_gate.dart';
 import 'jobs_dock.dart';
+import 'layout_kit/transfers_open.dart';
+import 'layout_kit/transfers_strip.dart';
 import 'mobile_action_sheets.dart';
 import 'overflow_name.dart';
 import 'pane_search_box.dart';
@@ -100,6 +103,12 @@ class _MobileHomeScreenState extends ConsumerState<MobileHomeScreen> {
     // False on every phone and every other platform, so everything it gates
     // below is unreachable off a television.
     final tv = androidIsTelevision;
+    // Its list of transfers is a page of its own.
+    ref.listen(transfersListProvider, (_, shown) {
+      if (shown != TransfersShown.asked) return;
+      ref.read(transfersListProvider.notifier).close();
+      setState(() => _tab = 1);
+    });
     final Widget tabBody = switch (_tab) {
       0 => const _MobileFiles(),
       1 => const _MobileTransfers(),
@@ -189,34 +198,46 @@ class _MobileHomeScreenState extends ConsumerState<MobileHomeScreen> {
         // Replaced by the side rail on a TV (see above).
         bottomNavigationBar: tv
             ? null
-            : NavigationBar(
-                selectedIndex: _tab,
-                onDestinationSelected: (i) {
-                  // Tapping Files while already on it goes Home, the list of
-                  // locations, from however deep you are (#47).
-                  if (i == 0 && _tab == 0) {
-                    final active = ref.read(activePaneProvider);
-                    final pane = ref.read(paneProvider(active));
-                    if (pane.remote != null && !pane.activeIsConsole) {
-                      ref.read(paneProvider(active).notifier).clear();
-                    }
-                  }
-                  setState(() => _tab = i);
-                },
-                destinations: const [
-                  NavigationDestination(
-                    icon: Icon(Icons.folder_outlined),
-                    selectedIcon: Icon(Icons.folder),
-                    label: 'Files',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.swap_vert),
-                    label: 'Transfers',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.settings_outlined),
-                    selectedIcon: Icon(Icons.settings),
-                    label: 'Settings',
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Below the Add button, which would stand on it.
+                  if (_tab != 1)
+                    KitTransfersStrip(
+                      closeIcon: const Icon(Icons.close, size: 16),
+                      touch: isTouchPrimary,
+                    ),
+                  NavigationBar(
+                    selectedIndex: _tab,
+                    onDestinationSelected: (i) {
+                      // Tapping Files while already on it goes Home, the list of
+                      // locations, from however deep you are (#47).
+                      if (i == 0 && _tab == 0) {
+                        final active = ref.read(activePaneProvider);
+                        final pane = ref.read(paneProvider(active));
+                        if (pane.remote != null && !pane.activeIsConsole) {
+                          ref.read(paneProvider(active).notifier).clear();
+                        }
+                      }
+                      if (i == 1) closeTransfersList(ref);
+                      setState(() => _tab = i);
+                    },
+                    destinations: const [
+                      NavigationDestination(
+                        icon: Icon(Icons.folder_outlined),
+                        selectedIcon: Icon(Icons.folder),
+                        label: 'Files',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.swap_vert),
+                        label: 'Transfers',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.settings_outlined),
+                        selectedIcon: Icon(Icons.settings),
+                        label: 'Settings',
+                      ),
+                    ],
                   ),
                 ],
               ),

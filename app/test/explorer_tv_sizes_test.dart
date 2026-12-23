@@ -131,7 +131,7 @@ void main() {
   }
 
   testWidgets('everything the app can do has a place', (t) async {
-    final r = await TvRemote.start(t, prefs: {'advanced_mode': true});
+    final r = await TvRemote.start(t);
     r.client.features = {'PublicLink': true, 'CleanUp': true, 'Move': true};
     final reached = <String>{};
     void take(List<ExplorerMenuEntry> rows) {
@@ -182,6 +182,7 @@ void main() {
     // explorer_tv_commands.dart.
     final elsewhere = {
       AppCommands.settings: 'on the rail',
+      AppCommands.showTransfers: 'on the rail',
       AppCommands.transfersPanel: 'on the rail',
       AppCommands.navPane: 'the rail is always there',
       AppCommands.back: 'the Back key',

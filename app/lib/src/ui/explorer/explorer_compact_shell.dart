@@ -13,11 +13,15 @@ import '../../state/pane_layout.dart';
 import '../../state/shell_layout.dart';
 import '../commands/side_panes.dart';
 import '../engine_gate.dart';
+import '../layout_kit/transfers.dart';
+import '../layout_kit/transfers_open.dart';
+import '../layout_kit/transfers_strip.dart';
 import '../theme/motion.dart';
 import '../theme/tokens.dart';
 import 'explorer_compact_bars.dart';
 import 'explorer_compact_home.dart';
 import 'explorer_compact_sheet.dart';
+import 'explorer_compact_transfers.dart';
 import 'explorer_details_pane.dart';
 import 'explorer_form.dart';
 import 'explorer_messages.dart';
@@ -55,6 +59,7 @@ class _ExplorerCompactShellState extends ConsumerState<ExplorerCompactShell>
   @override
   void initState() {
     super.initState();
+    forgetTransfersList(ref);
     WidgetsBinding.instance.addObserver(this);
   }
 
@@ -87,8 +92,18 @@ class _ExplorerCompactShellState extends ConsumerState<ExplorerCompactShell>
     if (_covered.state != height) _covered.state = height;
   });
 
+  /// The whole list is a sheet. It counts as open for as long as that is.
+  Future<void> _transfers() async {
+    final list = ref.read(transfersListProvider.notifier);
+    await showExplorerCompactTransfers(context);
+    list.close();
+  }
+
   @override
   Widget build(BuildContext context) {
+    ref.listen(transfersListProvider, (was, now) {
+      if (now == TransfersShown.asked && was != now) unawaited(_transfers());
+    });
     final fit = ExplorerFormScope.of(context);
     final oneRow = ExplorerCompactTopBar.takesAll(context);
     final pane = ref.watch(activePaneProvider);
@@ -140,31 +155,53 @@ class _ExplorerCompactShellState extends ConsumerState<ExplorerCompactShell>
         HostPlatform.isAndroid &&
         ref.watch(allFilesAccessProvider).valueOrNull == false;
     _measure();
-    return Column(
-      children: [
-        ExplorerCompactTopBar(
-          key: ValueKey(pane),
-          pane: pane,
-          commands: oneRow,
-        ),
-        Expanded(
-          child: _SidePanes(
+    return NotificationListener<SizeChangedLayoutNotification>(
+      onNotification: (_) {
+        _measure();
+        return false;
+      },
+      child: Column(
+        children: [
+          ExplorerCompactTopBar(
+            key: ValueKey(pane),
+            pane: pane,
+            commands: oneRow,
+          ),
+          Expanded(
+            child: _SidePanes(
+              child: Column(
+                children: [
+                  if (needsAccess)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: Space.x3),
+                      child: StorageAccessBanner(),
+                    ),
+                  Expanded(child: main),
+                ],
+              ),
+            ),
+          ),
+          SizeChangedLayoutNotifier(
             child: Column(
+              key: _bar,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                if (needsAccess)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: Space.x3),
-                    child: StorageAccessBanner(),
+                if (!_typing)
+                  KitTransfersStrip(
+                    closeIcon: const Icon(
+                      FluentIcons.dismiss_20_regular,
+                      size: 16,
+                    ),
+                    color: ExplorerStyle.of(context).flyout,
+                    touch: fit.touch,
                   ),
-                Expanded(child: main),
+                // What the keyboard leaves goes to the files.
+                if (!oneRow && !_typing) ExplorerCompactBottomBar(pane: pane),
               ],
             ),
           ),
-        ),
-        // What the keyboard leaves goes to the files.
-        if (!oneRow && !_typing)
-          ExplorerCompactBottomBar(key: _bar, pane: pane),
-      ],
+        ],
+      ),
     );
   }
 }

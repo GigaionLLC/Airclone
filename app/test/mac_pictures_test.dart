@@ -8,11 +8,11 @@ import 'package:airclone/src/state/bookmarks_controller.dart';
 import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/jobs_controller.dart';
 import 'package:airclone/src/state/shell_layout.dart';
+import 'package:airclone/src/state/transfers_list.dart';
 import 'package:airclone/src/state/window_tabs.dart';
 import 'package:airclone/src/ui/commands/app_commands.dart';
 import 'package:airclone/src/ui/mac/mac_sidebar_row.dart';
 import 'package:airclone/src/ui/mac/mac_toolbar.dart';
-import 'package:airclone/src/ui/mac/mac_transfers.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
@@ -96,10 +96,10 @@ void main() {
           await shot('menu_more');
           await shell.press(LogicalKeyboardKey.escape);
           await shell.press(LogicalKeyboardKey.escape);
-          shell.container.read(macTransfersOpenProvider.notifier).state = true;
+          shell.container.read(transfersListProvider.notifier).open();
           await t.pumpAndSettle();
           await shot('transfers');
-          shell.container.read(macTransfersOpenProvider.notifier).state = false;
+          shell.container.read(transfersListProvider.notifier).close();
           await t.pumpAndSettle();
           if (size.width < 960) {
             AppCommands.navPane.call(shell.scope());

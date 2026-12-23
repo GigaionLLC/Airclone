@@ -7,6 +7,7 @@ import '../state/host_platform.dart';
 import 'commands/app_commands.dart';
 import 'commands/primary_key.dart';
 import 'dialog_body.dart';
+import 'layout_kit/text_size.dart';
 import 'theme/tokens.dart';
 
 const _groups = <(String, List<(String, String)>)>[
@@ -195,7 +196,7 @@ class _ShortcutsDialog extends ConsumerWidget {
         borderRadius: BorderRadius.circular(Radii.lg),
       ),
       child: DialogBody(
-        width: 520,
+        width: 520 * textScaleOf(context),
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(Space.x5),
           child: Column(
@@ -206,15 +207,16 @@ class _ShortcutsDialog extends ConsumerWidget {
                 children: [
                   Icon(Icons.keyboard_outlined, size: 20, color: c.primary),
                   const SizedBox(width: Space.x2),
-                  Text(
-                    'Keyboard shortcuts',
-                    style: TextStyle(
-                      color: c.text,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
+                  Expanded(
+                    child: Text(
+                      'Keyboard shortcuts',
+                      style: TextStyle(
+                        color: c.text,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
-                  const Spacer(),
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(),
                     icon: const Icon(Icons.close, size: 18),
@@ -231,7 +233,10 @@ class _ShortcutsDialog extends ConsumerWidget {
                       in layout == AppLayout.airclone
                           ? _groups
                           : layoutShortcuts(CommandScope(context, ref)))
-                    SizedBox(width: 220, child: _group(c, title, rows)),
+                    SizedBox(
+                      width: 220 * textScaleOf(context),
+                      child: _group(c, title, rows),
+                    ),
                 ],
               ),
             ],

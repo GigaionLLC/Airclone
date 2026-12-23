@@ -21,6 +21,7 @@ class EngineGate extends ConsumerWidget {
     }
     final notInstalled = engine.phase == EnginePhase.notInstalled;
     final error = engine.phase == EnginePhase.error;
+    final ctrl = ref.read(engineControllerProvider.notifier);
     final busy =
         engine.phase == EnginePhase.locating ||
         engine.phase == EnginePhase.provisioning ||
@@ -84,25 +85,30 @@ class EngineGate extends ConsumerWidget {
                   width: 22,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 ),
-              if ((notInstalled || error) && canDownload)
+              if (notInstalled && canDownload ||
+                  error && canDownload && engine.needsDownload)
                 FilledButton.icon(
-                  onPressed: () => ref
-                      .read(engineControllerProvider.notifier)
-                      .installAndStart(),
+                  onPressed: ctrl.installAndStart,
                   icon: const Icon(Icons.download, size: 18),
-                  label: Text(
-                    error ? 'Retry download' : 'Download rclone engine',
-                  ),
+                  label: const Text('Download rclone engine'),
+                )
+              else if (error)
+                FilledButton.icon(
+                  onPressed: ctrl.startAgain,
+                  icon: const Icon(Icons.refresh, size: 18),
+                  label: const Text('Start again'),
                 ),
-              if (error) ...[
+              if (error && canDownload) ...[
                 const SizedBox(height: Space.x2),
-                TextButton(
-                  onPressed: () =>
-                      ref.read(engineControllerProvider.notifier).bootstrap(),
-                  child: Text(
-                    canDownload ? 'Re-check for a local rclone' : 'Try again',
-                  ),
-                ),
+                engine.needsDownload
+                    ? TextButton(
+                        onPressed: ctrl.bootstrap,
+                        child: const Text('Look for rclone on this computer'),
+                      )
+                    : TextButton(
+                        onPressed: ctrl.installAndStart,
+                        child: const Text('Download a new rclone engine'),
+                      ),
               ],
             ],
           ),

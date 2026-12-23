@@ -384,7 +384,7 @@ Future<String?> promptTaskName(
 /// The always-visible face of scheduling, for Settings → Automation.
 ///
 /// Scheduling has existed for several releases and almost nobody could find it:
-/// it sits behind advanced mode (default off), behind a 700 dp shell, and behind
+/// it sat behind advanced mode (then off by default), behind a 700 dp shell, and behind
 /// an arranged two-pane layout. This widget is behind none of those. It states
 /// what a schedule means on THIS platform, lists what is already scheduled, and
 /// surfaces a tripped circuit breaker where a user will actually see it rather

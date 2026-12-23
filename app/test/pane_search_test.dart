@@ -137,4 +137,42 @@ void main() {
     expect(siblingsIn(all, 'root/A').map((f) => f.name), ['x.txt', 'y.txt']);
     expect(siblingsIn(all, 'root/C'), isEmpty);
   });
+
+  test('results go in the order of a column', () {
+    SearchHit hit(String path, int size, {bool dir = false}) {
+      final slash = path.lastIndexOf('/');
+      final parent = slash < 0 ? '' : path.substring(0, slash);
+      return SearchHit(
+        entry: RcloneFile(
+          name: path.substring(slash + 1),
+          path: path,
+          isDir: dir,
+          size: size,
+        ),
+        parentPath: parent,
+        relParent: parent,
+      );
+    }
+
+    final hits = [
+      hit('b/r10.txt', 5),
+      hit('a/r2.pdf', 9),
+      hit('r1.txt', 7),
+      hit('c/r', -1, dir: true),
+    ];
+    List<String> by(HitColumn column, {bool up = true}) => [
+      for (final h in orderHits(hits, (by: column, up: up))) h.absPath,
+    ];
+    expect(orderHits(hits, null), hits, reason: 'the best first');
+    expect(by(HitColumn.name), ['c/r', 'r1.txt', 'a/r2.pdf', 'b/r10.txt']);
+    expect(by(HitColumn.name, up: false), [
+      'c/r',
+      'b/r10.txt',
+      'a/r2.pdf',
+      'r1.txt',
+    ]);
+    expect(by(HitColumn.folder), ['c/r', 'r1.txt', 'a/r2.pdf', 'b/r10.txt']);
+    expect(by(HitColumn.size), ['c/r', 'b/r10.txt', 'r1.txt', 'a/r2.pdf']);
+    expect(by(HitColumn.type).last, 'b/r10.txt');
+  });
 }

@@ -95,8 +95,7 @@ abstract final class ExplorerCompactCommands {
         ..showSnackBar(SnackBar(content: Text(text)));
 
   /// The places of [to], which is "Copy to" or "Move to". Once one is chosen
-  /// and the transfer is there, the selection ends: it has done its work, and
-  /// it hides the button that shows the transfers.
+  /// and the transfer is there, the selection ends: it has done its work.
   static ExplorerCommandGroups send(CommandScope s, AppCommand to) => [
     for (final group in to.children!(s))
       [for (final c in group) _sending(c, move: to == AppCommands.moveTo)],
@@ -203,52 +202,56 @@ abstract final class ExplorerCompactCommands {
     ],
   ];
 
-  /// "More": about the selection when there is one, or else about the folder
-  /// and the app.
-  static ExplorerCommandGroups more(CommandScope s, {required bool touch}) =>
-      s.files.isNotEmpty
-      ? [
-          [
-            AppCommands.selectAll,
-            AppCommands.selectNone,
-            AppCommands.invertSelection,
-          ],
-          ..._item(s),
-        ]
-      : [
-          if (s.place != null) ...place(s),
-          if (s.remote != null) ...[
-            [
-              AppCommands.searchSubfolders,
-              AppCommands.paste,
-              AppCommands.pin,
-              AppCommands.copyPath,
-            ],
-            [
-              AppCommands.sync,
-              AppCommands.setSyncSource,
-              AppCommands.syncToHere,
-              AppCommands.compare,
-            ],
-            [
-              AppCommands.folderSize,
-              AppCommands.storageBreakdown,
-              AppCommands.findDuplicates,
-              AppCommands.emptyTrash,
-            ],
-          ],
-          [
-            AppCommands.savedTasks,
-            AppCommands.backupWizard,
-            AppCommands.bandwidth,
-          ],
-          [console, AppCommands.mount, AppCommands.serve],
-          [
-            AppCommands.palette,
-            if (!touch) AppCommands.keyboardHelp,
-            if (s.remote == null) settings,
-          ],
-        ];
+  /// "More": about the selection when there is one, or else about the folder,
+  /// and then about the app. It has every row "See more" has.
+  static ExplorerCommandGroups more(CommandScope s) => [
+    if (s.files.isNotEmpty) ...[
+      [
+        AppCommands.selectAll,
+        AppCommands.selectNone,
+        AppCommands.invertSelection,
+      ],
+      ..._item(s),
+      _tools,
+    ] else ...[
+      if (s.place != null) ...place(s),
+      if (s.remote != null) ...[
+        [
+          AppCommands.searchSubfolders,
+          AppCommands.paste,
+          AppCommands.pin,
+          AppCommands.copyPath,
+        ],
+        [
+          AppCommands.sync,
+          AppCommands.setSyncSource,
+          AppCommands.syncToHere,
+          AppCommands.compare,
+        ],
+        _tools,
+      ],
+    ],
+    [
+      AppCommands.showTransfers,
+      AppCommands.savedTasks,
+      AppCommands.backupWizard,
+      AppCommands.bandwidth,
+    ],
+    [AppCommands.networkStream, console, AppCommands.mount, AppCommands.serve],
+    // Beside the folder's commands it is a button above them.
+    [
+      AppCommands.palette,
+      AppCommands.keyboardHelp,
+      if (s.remote == null || s.files.isNotEmpty) settings,
+    ],
+  ];
+
+  static final _tools = [
+    AppCommands.folderSize,
+    AppCommands.storageBreakdown,
+    AppCommands.findDuplicates,
+    AppCommands.emptyTrash,
+  ];
 
   /// The buttons over [item].
   static final itemStrip = [

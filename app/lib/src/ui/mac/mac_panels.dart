@@ -231,8 +231,12 @@ class MacOwnKeys extends StatefulWidget {
     super.key,
     required this.onClose,
     this.onPress,
+    this.takesKeyboard = true,
     required this.child,
   });
+
+  /// Has the keyboard at once, and not only when it is pressed.
+  final bool takesKeyboard;
 
   /// Esc.
   final VoidCallback onClose;
@@ -260,6 +264,7 @@ class _MacOwnKeysState extends State<MacOwnKeys> {
   @override
   void initState() {
     super.initState();
+    if (!widget.takesKeyboard) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _scope.requestFocus();
     });

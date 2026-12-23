@@ -1,6 +1,7 @@
 import 'package:airclone/src/rclone/models/job.dart';
 import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/jobs_controller.dart';
+import 'package:airclone/src/ui/explorer/explorer_command_bar_button.dart';
 import 'package:airclone/src/ui/explorer/explorer_transfers.dart';
 import 'package:airclone/src/ui/explorer/explorer_transfers_parts.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
@@ -111,7 +112,10 @@ void main() {
       expect(_say([done]), 'All done');
       expect(_say([done, failed]), '1 transfer failed');
       expect(_say([done, failed], seen: {0, 1}), '');
-      expect(_say([_job(0, status: JobStatus.canceled)]), 'Canceled');
+      final stopped = _job(2, status: JobStatus.canceled);
+      expect(_say([stopped]), 'Canceled');
+      expect(_say([done, stopped]), 'Canceled', reason: 'the last one');
+      expect(_say([stopped, _job(3, status: JobStatus.success)]), 'All done');
       expect(
         _say([failed, _job(2, bytes: 1, total: 4)]),
         '1 transfer, 25%, 1 failed',
@@ -170,6 +174,14 @@ void main() {
       contains('1 of'),
     );
     expect(title([_job(0, name: 'a', status: bad)]), 'Could not copy a');
+    const stopped = JobStatus.canceled;
+    expect(title([_job(0, name: 'a', status: stopped)]), 'Canceled copying a');
+    final half = ExplorerTransfer([
+      _job(0, status: ok),
+      _job(1, status: stopped),
+    ]);
+    expect(half.title, 'Canceled: copied 1 of 2 items');
+    expect(half.canceled, isTrue, reason: 'no green tick');
     final moved = ExplorerTransfer([
       _job(0, type: JobType.move, name: 'a', from: 'work:', to: 'box:x/y'),
     ]);
@@ -245,13 +257,12 @@ void main() {
                     return KeyEventResult.ignored;
                   },
                   child: Align(
-                    alignment: Alignment.bottomRight,
-                    child: Consumer(
-                      builder: (_, ref, _) => ExplorerTransferChip(
-                        summary: ref.watch(explorerTransferSummaryProvider),
-                        barWidth: 900,
-                        onShowAll: () => shownAll++,
-                      ),
+                    alignment: Alignment.topRight,
+                    child: ExplorerTransfersButton(
+                      width: 130,
+                      height: 34,
+                      text: const TextStyle(fontSize: 12),
+                      onShowAll: () => shownAll++,
                     ),
                   ),
                 ),
@@ -261,14 +272,11 @@ void main() {
         ),
       );
       return ProviderScope.containerOf(
-        t.element(find.byType(ExplorerTransferChip)),
+        t.element(find.byType(ExplorerTransfersButton)),
       );
     }
 
-    Finder button() => find.descendant(
-      of: find.byType(ExplorerTransferChip),
-      matching: find.byType(TextButton),
-    );
+    Finder button() => find.byType(ExplorerCommandButton);
     Future<void> open(WidgetTester t) async {
       await t.tap(button().first);
       await t.pump();
@@ -294,7 +302,8 @@ void main() {
       t,
     ) async {
       await pump(t, mixed);
-      expect(find.text('1 transfer, 13%, 1 failed'), findsOneWidget);
+      expect(find.text('13% \u00b7 1 failed'), findsOneWidget);
+      expect(find.text('Transfers'), findsOneWidget);
       await open(t);
       expect(find.text('Copying 3 items'), findsOneWidget);
       expect(find.text('4.0 MB of 10 MB, 1.2 MB/s, 2 waiting'), findsOneWidget);
@@ -325,8 +334,7 @@ void main() {
       await t.pump();
       await t.pump(const Duration(milliseconds: 300));
       expect(t.takeException(), isNull);
-      expect(find.text('60%'), findsOneWidget);
-      expect(find.text('1 transfer, 60%'), findsOneWidget);
+      expect(find.text('60%'), findsNWidgets(2), reason: 'button and row');
     });
 
     testWidgets('says why in plain words, and the rest on hover', (t) async {
@@ -343,10 +351,38 @@ void main() {
       expect(transferFailureText('something new'), isNull);
     });
 
-    testWidgets('it sits above its button and inside the window', (t) async {
+    testWidgets('what it means for the files stays beside a known reason', (
+      t,
+    ) async {
+      const raw = 'Method Not Allowed: 405 Method Not Allowed';
+      await pump(t, [
+        _job(
+          0,
+          status: JobStatus.failed,
+          error: '$raw${Job.note}2 files were copied.',
+        ),
+      ]);
+      await open(t);
+      expect(
+        find.text(
+          'One of the two places can only be read, not changed. '
+          '2 files were copied.',
+        ),
+        findsOneWidget,
+      );
+      for (final said in [
+        'unchunked simple update failed: Conflict: 409 Conflict',
+        'rmdir failed: Method Not Allowed: 405 Method Not Allowed',
+        'not deleting directories as there were IO errors',
+      ]) {
+        expect(transferFailureText(said), isNotNull, reason: said);
+      }
+    });
+
+    testWidgets('it sits below its button and inside the window', (t) async {
       await pump(t, mixed);
       await open(t);
-      final chip = t.getRect(find.byType(ExplorerTransferChip));
+      final button = t.getRect(find.byType(ExplorerCommandButton));
       final panel = t.getRect(
         find
             .ancestor(
@@ -355,8 +391,8 @@ void main() {
             )
             .first,
       );
-      expect(panel.bottom, chip.top - 8);
-      expect(panel.right, chip.right);
+      expect(panel.top, button.bottom + 4);
+      expect(panel.right, button.right - 8);
       expect(panel.width, 380);
     });
 
@@ -399,17 +435,18 @@ void main() {
       t,
     ) async {
       await pump(t, [mixed[4]]);
-      expect(find.text('1 transfer failed'), findsOneWidget);
+      expect(find.text('1 failed'), findsOneWidget);
       await open(t);
       await t.sendKeyEvent(LogicalKeyboardKey.escape);
       await t.pump();
-      expect(find.text('1 transfer failed'), findsNothing);
+      expect(find.text('1 failed'), findsNothing);
       await open(t);
       expect(find.text('Could not move report.docx'), findsOneWidget);
       await t.tap(find.text('Clear finished'));
       await t.pump();
       expect(find.text('No transfers'), findsOneWidget);
       await t.tap(find.text('Show all and recent activity'));
+      await t.pump();
       await t.pump();
       expect(shownAll, 1);
       expect(find.text('No transfers'), findsNothing);
@@ -437,6 +474,7 @@ void main() {
 
       await t.sendKeyEvent(LogicalKeyboardKey.escape);
       await t.pump();
+      await t.pump();
       expect(find.text('Clear finished'), findsNothing);
       expect(FocusManager.instance.primaryFocus?.debugLabel, 'Transfers');
     });
@@ -445,6 +483,10 @@ void main() {
       final handle = t.ensureSemantics();
       await pump(t, mixed);
       expect(find.bySemanticsLabel('Transfers: 1 failed'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('Transfers: 1 transfer, 13%, 1 failed'),
+        findsOneWidget,
+      );
       await open(t);
       expect(find.bySemanticsLabel('Transfers'), findsWidgets);
       await expectLater(t, meetsGuideline(labeledTapTargetGuideline));

@@ -506,7 +506,9 @@ void main() {
     client.wait = const Duration(seconds: 2);
     await clickFile(t, 'beta.txt');
     AppCommands.newFolder.call(shell.scope());
-    await t.pump(const Duration(seconds: 7));
+    // What kind of remote it is, the names, making it, a look whether it is
+    // there, and the names again.
+    await t.pump(const Duration(seconds: 11));
     await t.pumpAndSettle();
     // Never the one that was there under that name.
     expect(

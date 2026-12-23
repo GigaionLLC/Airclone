@@ -193,8 +193,8 @@ void main() {
     expect(AppCommands.emptyTrash.blocked(s), isNull);
   }, variant: shellPlatform);
 
-  testWidgets('Advanced mode brings the advanced commands', (tester) async {
-    final shell = await pumpShell(tester);
+  testWidgets('everybody has the advanced commands; the simple mode, which is '
+      'deprecated, leaves them out', (tester) async {
     const advanced = {
       'mount',
       'serve',
@@ -202,7 +202,7 @@ void main() {
       'setSyncSource',
       'console',
     };
-    Set<String> shown() {
+    Set<String> shown(Shell shell) {
       final s = shell.scope(background: true);
       return {
         ..._ids(s, CommandMenus.overflow),
@@ -210,10 +210,20 @@ void main() {
       };
     }
 
-    expect(shown().intersection(advanced), isEmpty);
-    await shell.container.read(advancedModeProvider.notifier).set(true);
-    expect(shown(), containsAll(advanced.difference({'console'})));
-    expect(shown().contains('console'), HostPlatform.isDesktop);
+    void all(Shell shell) {
+      expect(shown(shell), containsAll(advanced.difference({'console'})));
+      expect(shown(shell).contains('console'), HostPlatform.isDesktop);
+    }
+
+    all(await pumpShell(tester));
+    await tester.pumpWidget(const SizedBox());
+    final simple = await pumpShell(
+      tester,
+      overrides: [advancedModeSwitchProvider.overrideWithValue(true)],
+    );
+    expect(shown(simple).intersection(advanced), isEmpty);
+    await simple.container.read(advancedModeProvider.notifier).set(true);
+    all(simple);
   }, variant: shellPlatform);
 
   testWidgets('the menus follow what was clicked', (tester) async {

@@ -4,7 +4,6 @@ import '../state/host_platform.dart';
 import '../state/media_formats.dart';
 import 'dialog_body.dart';
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
@@ -15,12 +14,14 @@ import 'package:pdfrx/pdfrx.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import '../rclone/models/remote.dart';
 import '../state/engine_controller.dart';
+import '../state/text_decoding.dart';
 import '../state/open_external.dart';
 import '../state/sidecar_subs.dart';
 import 'format.dart';
 import 'media_preview.dart';
 import 'open_external_action.dart';
 import 'preview_bytes.dart';
+import 'preview_failure.dart';
 import 'theme/tokens.dart';
 import 'zoomable_network_image.dart';
 
@@ -547,11 +548,15 @@ class _ImageBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AircloneTheme.of(context);
-    Widget failed(BuildContext _, Object error, [StackTrace? _]) => _Message(
-      icon: Icons.broken_image_outlined,
-      title: 'Could not load image',
-      detail: '$error',
-    );
+    Widget failed(BuildContext _, Object error, [StackTrace? _]) {
+      final (:title, :detail) = previewFailure(error);
+      return _Message(
+        icon: Icons.broken_image_outlined,
+        title: title,
+        detail: detail,
+      );
+    }
+
     if (passing) {
       return ColoredBox(
         color: background ?? c.surfaceSunken,
@@ -621,9 +626,7 @@ class _TextBodyState extends State<_TextBody> {
       limit: _maxTextBytes,
       stop: _gone.future,
     );
-    // Lenient decode so a stray non-UTF8 byte never throws.
-    final text = const Utf8Decoder(allowMalformed: true).convert(bytes);
-    return _TextResult(text, truncated);
+    return _TextResult(decodeText(bytes, cut: truncated), truncated);
   }
 
   @override
@@ -636,10 +639,13 @@ class _TextBodyState extends State<_TextBody> {
           return const Center(child: CircularProgressIndicator());
         }
         if (snap.hasError || !snap.hasData) {
+          final (:title, :detail) = previewFailure(
+            snap.error ?? 'Unknown error',
+          );
           return _Message(
             icon: Icons.error_outline,
-            title: 'Could not load file',
-            detail: '${snap.error ?? 'Unknown error'}',
+            title: title,
+            detail: detail,
           );
         }
         final result = snap.data!;
@@ -725,11 +731,15 @@ class _PdfBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AircloneTheme.of(context);
-    Widget failed(BuildContext _, Object error, [_, _]) => _Message(
-      icon: Icons.picture_as_pdf_outlined,
-      title: 'Could not open PDF',
-      detail: '$error',
-    );
+    Widget failed(BuildContext _, Object error, [_, _]) {
+      final (:title, :detail) = previewFailure(error);
+      return _Message(
+        icon: Icons.picture_as_pdf_outlined,
+        title: title,
+        detail: detail,
+      );
+    }
+
     final params = PdfViewerParams(
       loadingBannerBuilder: (context, bytesDownloaded, totalBytes) =>
           const Center(child: CircularProgressIndicator()),

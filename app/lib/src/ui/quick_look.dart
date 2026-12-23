@@ -355,7 +355,10 @@ class _QuickLookState extends ConsumerState<_QuickLook> {
           .deleteEntry(widget.remote, file, widget.parentPath);
     } catch (e) {
       if (!mounted) return;
-      await showOpFailed(context, deleteFailureText([file.name], 1, e));
+      await showOpFailed(
+        context,
+        deleteFailureText([file.name], 1, e, remote: widget.remote),
+      );
       return;
     } finally {
       _deleting = false;

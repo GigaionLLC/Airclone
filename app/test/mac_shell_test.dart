@@ -50,7 +50,7 @@ void main() {
   if (!kMacLayoutInBuild) return;
 
   testWidgets('nothing the app can do is out of reach', (t) async {
-    final shell = await pumpMac(t, prefs: {'advanced_mode': true});
+    final shell = await pumpMac(t);
     shell.client.features = {'PublicLink': true, 'CleanUp': true, 'Move': true};
     shell.pane(0).selectOnly('alpha.txt');
     await t.pumpAndSettle();
@@ -87,12 +87,21 @@ void main() {
       AppCommands.view,
       AppCommands.show,
     };
+    // For layouts with the views of Explorer.
+    final others = {
+      AppCommands.openFile,
+      AppCommands.groupBy,
+      AppCommands.viewContent,
+      ...AppCommands.groupings,
+    };
+    expect(others.where((c) => c.applies(s)), isEmpty);
     expect([
       for (final c in AppCommands.all)
         if (c.isIn(s.spec) &&
             !reached.contains(c) &&
             !keys.contains(c) &&
-            !elsewhere.contains(c))
+            !elsewhere.contains(c) &&
+            !others.contains(c))
           c.id,
     ], isEmpty);
     // And none without an icon, where one is asked for.
@@ -100,6 +109,7 @@ void main() {
       for (final c in AppCommands.all)
         if (c.isIn(s.spec) &&
             c.icon != null &&
+            !others.contains(c) &&
             !kCommandGlyphs.containsKey(c.id) &&
             !c.id.startsWith('sort'))
           c.id,
