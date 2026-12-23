@@ -337,6 +337,7 @@ Three backing stores, plus rclone's own config which this layer does **not** own
 | `bw_schedule` | `bwScheduleControllerProvider` | JSON string |
 | `cache_memory_only` | `cacheMemoryOnlyProvider` | bool |
 | `col_w_size`, `col_w_modified` | `columnWidthsProvider` | double |
+| `column_view_widths_v1` | `columnWidthsProvider` in `state/column_widths.dart`: the columns of the column view, by remote | JSON string |
 | `collapsed_sidebar_sections` | `collapsedSectionsProvider` | JSON string |
 | `configPath` | `settingsControllerProvider` | string; **removed** when cleared |
 | `download_dir` | `downloadDirProvider` | string |

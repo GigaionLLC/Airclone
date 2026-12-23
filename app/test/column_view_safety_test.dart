@@ -146,6 +146,88 @@ void main() {
     expect(targets(), ['Photos/2026']);
   });
 
+  safety('a first column below the top: Left stops there, Up goes on', (
+    tester,
+  ) async {
+    final inside = ColumnView(lister, remote: _work, first: 'Photos/2026')
+      ..openAt('Photos/2026');
+    await tester.pump(const Duration(seconds: 1));
+    expect(inside.state.folders, ['Photos/2026']);
+    inside
+      ..click('Photos/2026/2026')
+      ..leave();
+    expect(inside.state.folders, ['Photos/2026', 'Photos/2026/2026']);
+    expect(inside.state.selection.selected, {'Photos/2026/2026'});
+
+    inside.up();
+    // Nothing is a target before the parent is listed.
+    expect(inside.state.selectedRows, isEmpty);
+    await tester.pump(const Duration(seconds: 1));
+    expect(inside.state.folders, ['Photos', 'Photos/2026']);
+    expect(inside.state.selectedRows.single.parentPath, 'Photos');
+    expect(inside.state.selectedRows.single.file.name, '2026');
+    inside
+      ..up()
+      ..up();
+    await tester.pump(const Duration(seconds: 1));
+    expect(inside.state.folders, ['', 'Photos']);
+    expect(inside.state.selectedRows.single.path, 'Photos');
+    inside.dispose();
+  });
+
+  safety('showing an earlier column takes what is selected in it along', (
+    tester,
+  ) async {
+    await open(tester, ['Photos', 'Photos/2026', 'Photos/2026/a.txt']);
+    view.showColumn('Photos');
+    expect(view.state.openFolder, 'Photos');
+    expect(targets(), isEmpty);
+
+    await open(tester, ['Photos/2026']);
+    view.deselect();
+    expect(targets(), isEmpty);
+    expect(view.state.openFolder, 'Photos/2026');
+    view
+      ..click('Photos/a.txt')
+      ..invertSelection();
+    expect(targets(), ['Photos/2025', 'Photos/2026']);
+    expect(view.state.openFolder, 'Photos');
+  });
+
+  safety(
+    'a column whose folder is gone closes, and nothing in it is a target',
+    (tester) async {
+      await open(tester, ['Photos', 'Photos/2026', 'Photos/2026/a.txt']);
+      engine.errors['Photos/2026'] = 'directory not found';
+      view.reload(['Photos/2026']);
+      await tester.pump(const Duration(seconds: 1));
+      expect(view.state.openFolder, 'Photos');
+      expect(targets(), isEmpty);
+    },
+  );
+
+  safety('files that come in one by one are selected together', (tester) async {
+    await open(tester, ['Photos', 'Photos/2025']);
+    view
+      ..deselect()
+      ..selectAllWhenListed(['Photos/2025/x.txt', 'Photos/2025/y.txt']);
+    engine.folders['Photos/2025'] = ['a.txt', 'x.txt'];
+    view.reload(['Photos/2025']);
+    await tester.pump(const Duration(seconds: 1));
+    expect(targets(), ['Photos/2025/x.txt']);
+    engine.folders['Photos/2025'] = ['a.txt', 'x.txt', 'y.txt'];
+    view.reload(['Photos/2025']);
+    await tester.pump(const Duration(seconds: 1));
+    expect(targets(), ['Photos/2025/x.txt', 'Photos/2025/y.txt']);
+    // Something else picked since: no more.
+    view.selectAllWhenListed(['Photos/2025/z.txt']);
+    view.click('Photos/2025/a.txt');
+    engine.folders['Photos/2025']!.add('z.txt');
+    view.reload(['Photos/2025']);
+    await tester.pump(const Duration(seconds: 1));
+    expect(targets(), ['Photos/2025/a.txt']);
+  });
+
   safety('what disappears from a folder is no longer selected', (tester) async {
     await open(tester, ['Photos', 'Photos/a.txt']);
     engine.folders['Photos'] = ['2025/', '2026/'];

@@ -272,9 +272,14 @@ nothing. bisync re-uses the existing baseline confirm — an ad-hoc pair has no 
 - Navigation: editable path bar + breadcrumb, back/forward/up, per-tab history.
 - Views: four `ViewMode`s per pane tab — **list** (sortable Name/Size/Modified/Status columns),
   **icons** (grid/thumbnails), **gallery** (`ViewMode.media`) and **tree** (§6.2, desktop only —
-  the switcher hides it on a touch-primary shell). A fifth, `columns`, is the tree's state drawn side by
+  the switcher hides it on a touch-primary shell). A fifth, `columns`, shows folders side by
   side; only a layout with `LayoutPart.columnView` offers it. The selection and the open folder
   (`BrowserState.openFolder`) are two folders there: Delete acts on the first, Paste on the second.
+  [`ColumnView`](../../app/lib/src/state/column_view.dart) decides both, in one step, and does the
+  listing; `BrowserState` is its copy, written only in `_columnsChanged`
+  ([`pane_columns.dart`](../../app/lib/src/state/pane_columns.dart)). Never change `tree` or `path` by
+  hand in this view. `path` is the first column, which is where the user started and not always the
+  top of the remote.
   A sixth, `gallery`, is one folder with one entry large and all in a strip, for `LayoutPart.galleryView`. Plus one per-pane **search box** (§6.1).
 - **Search (`Ctrl+F` / `Ctrl+Shift+F`) is not a backend search.** One box, one string
   (`BrowserState.filter`), two scopes (`PaneSearch.scope` in
