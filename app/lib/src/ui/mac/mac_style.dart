@@ -363,8 +363,8 @@ class MacStyle {
       capsuleFloats: on,
       selectedView: pick(0xFFE5E5E6, 0xFFDCDCDD, 0xFF49494A, 0xFF3F3F3F),
       // The tabs are unseen here, only in another program and by eye.
-      tabTrack: pick(0xFFE9E9EA, 0xFFF0F0F0, 0xFF1C1C1D, 0xFF202020),
-      tabPill: pick(0xFFFFFFFF, 0xFFFFFFFF, 0xFF49494A, 0xFF3F3F3F),
+      tabTrack: pick(0xFFE9E9EA, 0xFFF0F0F0, 0xFF303031, 0xFF2A2A2A),
+      tabPill: pick(0xFFFFFFFF, 0xFFFFFFFF, 0xFF535355, 0xFF3F3F3F),
       // The glyphs in dark are unseen: the colors of the texts there.
       glyph: readable(
         pick(0xFF000000, 0xFFA3A4A6, 0xFFE4E4E5, 0xFF949598),
