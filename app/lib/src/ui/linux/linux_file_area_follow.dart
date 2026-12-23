@@ -1,0 +1,507 @@
+part of 'linux_file_area.dart';
+
+/// Following the pane: its listing, its selection, its search and the keyboard
+/// focus.
+extension _Following on _LinuxFileAreaState {
+  void _paneChanged(BrowserState? was, BrowserState now) {
+    if (_selecting) return;
+    if (_place != _placeOf(now)) {
+      _arrive(now);
+    } else {
+      // Taken with the rows from before.
+      final before = was == null ? EntrySelection.empty : _selectionIn(was);
+      _rowsChanged(now);
+      _selectionChanged(was, now);
+      if (was != null) _followSearch(was, now, before);
+    }
+    _watchLoading(now);
+    // A delete that took nothing away says nothing about the next change.
+    if ((was?.isListing ?? false) && !now.isListing) _deleted = false;
+  }
+
+  /// The other side of a split was listed again. When it shows this folder too
+  /// and found something else in it, this side follows: a file that was deleted
+  /// or renamed over there must not stay here to be acted on.
+  void _otherChanged(BrowserState? was, BrowserState now) {
+    if (!(was?.loading ?? false) || now.loading || now.error != null) return;
+    if (ref.read(activePaneProvider) == _pane) return;
+    final s = _state;
+    if (s.remote?.fs != now.remote?.fs || s.path != now.path) return;
+    Set<Object> rows(BrowserState s) => {
+      for (final f in s.entries) (f.name, f.isDir, f.size, f.modTime),
+    };
+    if (setEquals(rows(s), rows(now))) return;
+    _afterFrame(() => unawaited(_ctrl.catchUp(always: true)));
+  }
+
+  /// Another folder or tab is on screen.
+  void _arrive(BrowserState now) {
+    // A tab that was in the background may show what is no longer there.
+    _afterFrame(() => unawaited(_ctrl.catchUp()));
+    final from = _place;
+    final to = _place = _placeOf(now);
+    final below = to.$3.isEmpty ? '' : '${to.$3}/';
+    _cameFrom =
+        from.$1 == to.$1 &&
+            from.$2 == to.$2 &&
+            from.$3 != to.$3 &&
+            from.$3.startsWith(below)
+        ? from.$3.substring(below.length).split('/').first
+        : null;
+    _wasOn = _ctrl.place.focused;
+    _anchor = _focus = null;
+    _added = const {};
+    _deleted = false;
+    _beforeSearch = null;
+    _firstResult = null;
+    _nextResult = null;
+    _press = null;
+    _hover.value = null;
+    _slow = false;
+    _quietTimer?.cancel();
+    _quietTimer = null;
+    _click = null;
+    _endBox();
+    _rows = LinuxRows.of(now, _rows);
+    _scroll.start = _ctrl.place.scroll;
+    _landed();
+    // The path field lets go of the keyboard just after it opens a folder.
+    _afterFrame(() {
+      final at = FocusManager.instance.primaryFocus;
+      if (_node.hasFocus || at == null || at is FocusScopeNode) _takeFocus();
+    });
+  }
+
+  void _rowsChanged(BrowserState now) {
+    final before = _rows;
+    _rows = LinuxRows.of(now, before);
+    if (identical(before, _rows)) return;
+    final moved = EntrySelection(
+      anchor: _anchor,
+      focus: _focus,
+    ).retain(_rows.order, previous: before.order);
+    if (moved.focus != _focus && moved.focus != null && _deleted) {
+      _framed = true;
+      _afterFrame(_revealFocused);
+      _selectSoon({moved.focus!});
+    }
+    if (_rows.isNotEmpty) _deleted = false;
+    _anchor = moved.anchor;
+    _focus = moved.focus;
+    if (_box != null) _boxFrom = _boxFrom.retain(_rows.order);
+    _landed();
+  }
+
+  /// Rows came in: go on where the user left off.
+  void _landed() {
+    if (_rows.isEmpty) return;
+    String id(String name) => joinPath(_place.$3, name);
+    if (_cameFrom case final name? when _rows.has(id(name))) {
+      _focus ??= id(name);
+      _afterFrame(_revealFocused);
+      _selectSoon({id(name)});
+    }
+    _cameFrom = null;
+    if (_wasOn case final name? when _rows.has(id(name))) _focus ??= id(name);
+    _wasOn = null;
+    if (_renamed case (
+      final place,
+      final path,
+    ) when place == _place && _rows.has(path)) {
+      _renamed = null;
+      _selectSoon({path});
+    }
+    _selectAdded();
+  }
+
+  /// Selects [ids] once the pane is done telling what changed, unless something
+  /// was picked meanwhile.
+  void _selectSoon(Set<String> ids) {
+    final place = _place;
+    scheduleMicrotask(() {
+      if (!mounted || place != _place || _picked) return;
+      final there = [
+        for (final id in _rows.order)
+          if (ids.contains(id)) id,
+      ];
+      if (there.isEmpty) return;
+      _select(
+        EntrySelection(
+          selected: there,
+          anchor: there.first,
+          focus: there.first,
+        ),
+      );
+      _afterFrame(_revealFocused);
+    });
+  }
+
+  bool get _picked =>
+      _results ? _state.search.selectedPath != null : _state.hasSelection;
+
+  /// Something the user did is done, or on its way, in some folder.
+  void _outcome(FolderOutcome? o) {
+    if (o == null || o.fs != _state.remote?.fs) return;
+    if (_results) {
+      if (o.added.isEmpty) _nextResult = _rows.at(_focus);
+      return;
+    }
+    final open = o.path == _state.path;
+    if (!open && !(_tree && _state.tree.expanded.contains(o.path))) return;
+    if (o.added.isEmpty) {
+      _deleted = true;
+      return;
+    }
+    // With folders open in place it is not plain where things go.
+    if (_tree && open && _state.tree.expanded.isNotEmpty) {
+      final name = o.path.isEmpty
+          ? _state.remote!.name
+          : o.path.split('/').last;
+      showLinuxMessage(context, 'Put into "$name", the open folder.');
+    }
+    // Delete must not take the originals of a copy.
+    if (_state.hasSelection) _ctrl.clearSelection();
+    _added = o.added;
+    _addedTo = o.path;
+    _selectAdded();
+  }
+
+  /// Selects what has come in of [_added], next to what already had.
+  void _selectAdded() {
+    if (_added.isEmpty) return;
+    final place = _place;
+    scheduleMicrotask(() {
+      if (!mounted || place != _place || _results) return;
+      final added = _added;
+      final there = [
+        for (final r in _rows.all)
+          if (r.file != null &&
+              r.folder == _addedTo &&
+              added.contains(r.file!.name))
+            r.id,
+      ];
+      if (there.isEmpty) return;
+      final first = !_state.hasSelection;
+      _select(
+        EntrySelection(
+          selected: there,
+          anchor: there.first,
+          focus: there.first,
+        ),
+      );
+      if (first) _afterFrame(_revealFocused);
+      _added = there.length < added.length ? added : const {};
+    });
+  }
+
+  /// Something else changed the selection: a menu, "Show in folder", a pattern.
+  void _selectionChanged(BrowserState? was, BrowserState now) {
+    if (identical(was?.selected, now.selected) &&
+        identical(was?.tree.selected, now.tree.selected) &&
+        was?.search.selectedPath == now.search.selectedPath) {
+      return;
+    }
+    final picked = _selectionIn(now);
+    if (picked.isEmpty) return;
+    // A listing only takes away. The user picked something else.
+    if (was == null ||
+        !_selectionIn(was).selected.containsAll(picked.selected)) {
+      _added = const {};
+    }
+    if (picked.contains(_focus ?? '')) return;
+    _focus = _anchor = picked.selected.first;
+    _rememberFocus();
+    if (picked.length == 1) _afterFrame(_revealFocused);
+  }
+
+  void _watchLoading(BrowserState now) {
+    if (linuxFolderState(now) != LinuxFolderState.loading) {
+      _quietTimer?.cancel();
+      _quietTimer = null;
+      _slow = false;
+    } else if (!_slow) {
+      _quietTimer ??= Timer(LinuxFileArea.quiet, () {
+        if (mounted) _redraw(() => _slow = true);
+      });
+    }
+  }
+
+  // ---- A search ----
+
+  /// The first result is selected, so that Enter opens it. At the end of the
+  /// search everything is as it was before, but what was found stays selected.
+  void _followSearch(
+    BrowserState was,
+    BrowserState now,
+    EntrySelection selected,
+  ) {
+    final searches = linuxSearching(now);
+    if (searches && !linuxSearching(was)) {
+      _beforeSearch = (selection: selected, scroll: _offset);
+    }
+    final changed =
+        was.filter != now.filter ||
+        was.search.inSubfolders != now.search.inSubfolders ||
+        now.search.inSubfolders && !identical(was.search.hits, now.search.hits);
+    if (!changed) return;
+    final place = _place;
+    scheduleMicrotask(() {
+      if (!mounted || place != _place) return;
+      if (linuxSearching(_state)) return _selectFirstResult();
+      final before = _beforeSearch;
+      _beforeSearch = null;
+      if (before == null) return;
+      final found = _selection.selected;
+      final asked = found.isNotEmpty && !setEquals(found, {_firstResult});
+      _firstResult = null;
+      _scroll.start = before.scroll;
+      final back = before.selection.retain(_rows.order);
+      if (!asked && back.isNotEmpty) _select(back);
+      final kept = asked || back.isEmpty && found.isNotEmpty;
+      _afterFrame(() {
+        if (!_scroll.hasClients) return;
+        _scroll.jumpTo(
+          before.scroll.clamp(0, _scroll.position.maxScrollExtent),
+        );
+        if (kept) _revealFocused();
+      });
+    });
+  }
+
+  void _selectFirstResult() {
+    _firstResult = null;
+    if (_rows.order.isEmpty) return;
+    // Not the first after a delete, but the one that comes next.
+    final i = math.min(_nextResult ?? 0, _rows.order.length - 1);
+    _nextResult = null;
+    _framed = false;
+    _select(EntrySelection.only(_firstResult = _rows.order[i]));
+    _afterFrame(_revealFocused);
+  }
+
+  // ---- Focus ----
+
+  /// Focus for the active pane, unless a text field or a dialog is in use.
+  void _takeFocus() {
+    if (ref.read(activePaneProvider) != _pane || _renaming != null) return;
+    if (textEditingHasFocus() || _state.remote == null) return;
+    if (ModalRoute.of(context)?.isCurrent ?? true) _node.requestFocus();
+  }
+
+  void _activate() {
+    final active = ref.read(activePaneProvider.notifier);
+    if (active.state != _pane) active.state = _pane;
+  }
+
+  void _focusChanged() {
+    if (_node.hasPrimaryFocus) _activate();
+    if (mounted) _redraw();
+  }
+
+  void _asked((ExplorerFileAsk, int)? ask) {
+    switch (ask?.$1) {
+      case null:
+        return;
+      case ExplorerFileAsk.rename:
+        unawaited(_startRename());
+      case ExplorerFileAsk.focus:
+        _node.requestFocus();
+      case ExplorerFileAsk.focusFirst:
+        _node.requestFocus();
+        if (_isMediaNow || _rows.order.isEmpty) return;
+        _showFrame();
+        if (!_picked) _select(EntrySelection.only(_rows.order.first));
+        _afterFrame(_revealFocused);
+    }
+  }
+
+  bool get _isMediaNow => _LinuxFileAreaState._isMedia(_state);
+
+  // ---- Selection ----
+
+  EntrySelection get _selection => _selectionIn(_state);
+
+  /// What [s] has selected of the rows on screen.
+  EntrySelection _selectionIn(BrowserState s) => EntrySelection(
+    selected: [
+      if (s.hasSelection || s.search.selectedPath != null)
+        for (final r in _rows.all)
+          if (linuxRowSelected(s, r)) r.id,
+    ],
+    anchor: _anchor,
+    focus: _focus,
+  );
+
+  /// Makes [next] the pane's selection. With [toggled], that row was clicked to
+  /// change sides; rows that share its name go with it, because the pane selects
+  /// by name.
+  void _select(EntrySelection next, {String? toggled}) {
+    _added = const {};
+    final ids = next.selected;
+    _selecting = true;
+    try {
+      if (_results) {
+        // One at a time: they live in many folders.
+        final id = ids.contains(next.focus) ? next.focus : ids.firstOrNull;
+        final path = _rows.row(id)?.path;
+        if (path != _state.search.selectedPath) _ctrl.selectSearchHit(path);
+      } else {
+        final byPath = _state.viewMode.byPath;
+        String key(LinuxRow r) => byPath ? r.path : r.file!.name;
+        final keys = {for (final id in ids) ?_keyOf(id, key)};
+        if (toggled != null && !next.contains(toggled)) {
+          keys.remove(_keyOf(toggled, key));
+        }
+        final now = byPath ? _state.tree.selected : _state.selected;
+        if (!setEquals(now, keys)) {
+          if (keys.isEmpty) {
+            _ctrl.clearSelection();
+          } else if (byPath) {
+            _ctrl.setTreeSelection(keys, cursor: _rows.row(next.focus)?.path);
+          } else {
+            _ctrl.setSelection(keys);
+          }
+        }
+      }
+    } finally {
+      _selecting = false;
+    }
+    _redraw(() {
+      _anchor = next.anchor;
+      _focus = next.focus;
+    });
+    _rememberFocus();
+  }
+
+  String? _keyOf(String id, String Function(LinuxRow r) key) =>
+      switch (_rows.row(id)) {
+        final r? when r.file != null => key(r),
+        _ => null,
+      };
+
+  /// For the way back to this folder.
+  void _rememberFocus() {
+    final row = _rows.row(_focus);
+    if (row == null || row.folder != _place.$3 || _results) return;
+    _ctrl.rememberPlace(_ctrl.place.visit, focused: row.file!.name);
+  }
+
+  // ---- Renaming ----
+
+  Future<void> _startRename() async {
+    final s = _state;
+    final ids = _selection.selected;
+    if (s.remote == null || ids.length != 1 || _renaming != null) return;
+    final id = ids.single;
+    final row = _rows.row(id)!;
+    _activate();
+    _reveal(_rows.at(id)!);
+    _redraw(() => _renaming = id);
+    // It may have been scrolled to just now.
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted || _renaming != id) return;
+    _followRename();
+    final at = _renameAt.value;
+    if (at == null || _renameRules.value == null) {
+      return _redraw(() => _renaming = null);
+    }
+    // All taken now: another tab may be in front before the remote answers.
+    final ctrl = _ctrl;
+    final place = _place;
+    final remote = s.remote!;
+    final file = row.file!;
+    final ops = ref.read(fileOpsProvider);
+    var open = true;
+    Future<String?> rename(String name) async {
+      String? why;
+      try {
+        await ops.rename(
+          remote,
+          joinPath(row.folder, file.name),
+          name,
+          isDir: file.isDir,
+        );
+        _renamed = (place, joinPath(row.folder, name));
+      } catch (e) {
+        why = failureReason(e);
+        if (!open && mounted) {
+          showLinuxMessage(context, 'Not renamed: ${file.name}. $why');
+        }
+      }
+      // Also after a failure: what was in the way may not be on screen yet.
+      unawaited(ctrl.reloadFolders([row.folder], tab: place.$1));
+      return why;
+    }
+
+    await showLinuxRename(
+      context,
+      anchor: at,
+      follow: _renameAt,
+      rules: _renameRules,
+      rename: rename,
+    );
+    open = false;
+    if (!mounted) return;
+    _redraw(() => _renaming = null);
+    if (!textEditingHasFocus()) _node.requestFocus();
+  }
+
+  /// Where the tile of [row] is on the window: a short name makes it less high
+  /// than its place.
+  Rect? _tileOf(LinuxRow row) {
+    Rect? found;
+    void look(Element e) {
+      if (found != null) return;
+      if (e.widget case final LinuxGridTile w when w.row.id == row.id) {
+        final box = e.findRenderObject()! as RenderBox;
+        found = box.localToGlobal(Offset.zero) & box.size;
+      } else {
+        e.visitChildren(look);
+      }
+    }
+
+    if (_isGrid) _areaKey.currentContext?.visitChildElements(look);
+    return found;
+  }
+
+  /// Keeps the bubble at its item, found again by its path. While the item is
+  /// not there the bubble stays where it was, and so does what was typed.
+  void _followRename() {
+    final id = _renaming;
+    final i = _rows.at(id);
+    final layout = _layout;
+    final area = _areaBox;
+    if (i == null || layout == null || area == null) return;
+    final row = _rows[i];
+    var r = layout.rect(i).shift(Offset(0, -_offset));
+    if (_list case final list? when !_isGrid) {
+      // A row is as wide as the window: point at its name.
+      final style = LinuxStyle.of(context);
+      final start = list.iconAt(row.depth);
+      final end = math.min(
+        r.width,
+        list.nameAt(row.depth) +
+            linuxTextWidth(context, row.file!.name, style.body),
+      );
+      r = Directionality.of(context) == TextDirection.ltr
+          ? Rect.fromLTRB(r.left + start, r.top, r.left + end, r.bottom)
+          : Rect.fromLTRB(r.right - end, r.top, r.right - start, r.bottom);
+    }
+    _renameAt.value = _tileOf(row) ?? area.localToGlobal(r.topLeft) & r.size;
+    final s = _state;
+    final siblings = _results
+        ? _ctrl.searchSiblingsOf(row.folder)
+        : s.childrenOf(row.folder) ?? const <RcloneFile>[];
+    _renameRules.value = LinuxNameRules(
+      file: row.file!,
+      siblings: siblings,
+      isHidden: (f) => s.shownIn(row.folder, [f]).isEmpty,
+      windowsDisk: LinuxNameRules.windowsDiskOf(s.remote!),
+      ignoresCase:
+          ref
+              .read(remoteFeaturesProvider(s.remote!.fs))
+              .valueOrNull?['CaseInsensitive'] ==
+          true,
+    );
+  }
+}

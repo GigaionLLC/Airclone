@@ -1708,6 +1708,19 @@ class BrowserController extends Notifier<BrowserState> {
   void selectTreeOnly(String fullPath) =>
       _setTree(_s, (t) => t.copyWith(selected: {fullPath}, cursor: fullPath));
 
+  /// Make [paths] the tree selection, less those that are not on screen, with
+  /// the cursor on [cursor] or where it was.
+  void setTreeSelection(Set<String> paths, {String? cursor}) {
+    if (!state.viewMode.byPath || state.search.inSubfolders) return;
+    _set(
+      _selectVisible(
+        state.copyWith(
+          tree: state.tree.copyWith(selected: paths, cursor: cursor),
+        ),
+      ),
+    );
+  }
+
   void setTreeCursor(String? fullPath) => _setTree(
     _s,
     (t) => fullPath == null
