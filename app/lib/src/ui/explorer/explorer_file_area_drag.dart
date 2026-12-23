@@ -16,7 +16,7 @@ class ExplorerDragPicture extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AircloneTheme.of(context);
     return KitDragPicture(
-      count: data.files.length,
+      count: data.count,
       icon: ExplorerFileIcon(file: data.files.first, size: 44),
       badge: c.primary,
       badgeText: c.onPrimary,

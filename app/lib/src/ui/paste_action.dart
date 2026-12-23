@@ -20,7 +20,7 @@ import '../state/transfer_service.dart';
 import 'commands/window_scope.dart';
 import 'copy_conflict_dialog.dart';
 import 'layout_kit/address.dart' show addressOf;
-import 'pane_drag.dart' show joinPath;
+import 'pane_drag.dart' show PaneDragData, joinPath;
 
 /// Completes when the transfer that is being prepared (its question included)
 /// has been sent; null when there is none. A second paste/drop meanwhile is
@@ -95,6 +95,16 @@ List<TransferSource> clipboardSources(ClipboardItems clip) => [
   for (final g in clip.folders)
     (
       remote: clip.remote!,
+      parentPath: g.parentPath,
+      names: [for (final f in g.files) f.name],
+    ),
+];
+
+/// What a drop of [files] sends, by folder.
+List<TransferSource> dragSources(PaneDragData files) => [
+  for (final g in files.folders)
+    (
+      remote: files.remote,
       parentPath: g.parentPath,
       names: [for (final f in g.files) f.name],
     ),

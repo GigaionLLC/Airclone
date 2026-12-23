@@ -2,9 +2,14 @@
 /// thing somebody ran into.
 library;
 
+import 'dart:convert';
+
 import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/clipboard_controller.dart';
 import 'package:airclone/src/state/device_form.dart';
+import 'package:airclone/src/ui/layout_kit/drag.dart';
+import 'package:airclone/src/ui/layout_kit/place_drop.dart';
+import 'package:airclone/src/ui/layout_kit/places.dart';
 import 'package:airclone/src/ui/mac/mac_button.dart';
 import 'package:airclone/src/ui/mac/mac_column.dart';
 import 'package:airclone/src/ui/mac/mac_gallery_view.dart';
@@ -12,8 +17,10 @@ import 'package:airclone/src/ui/mac/mac_icon_view.dart';
 import 'package:airclone/src/ui/mac/mac_quick_look.dart';
 import 'package:airclone/src/ui/mac/mac_spec.dart';
 import 'package:airclone/src/ui/mac/mac_status_bar.dart';
+import 'package:airclone/src/ui/pane_drag.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
 import 'package:airclone/src/ui/theme/tokens.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -141,6 +148,53 @@ void main() {
       expect(shell.container.read(clipboardControllerProvider).isEmpty, cut);
     }, variant: shellPlatform);
   }
+
+  testWidgets('a drag takes what is selected in all folders, as it is on '
+      'screen', (t) async {
+    final client = FilesClient();
+    final shell = await pumpMac(t, client: client);
+    shell.pane(0).setViewMode(ViewMode.tree);
+    await shell.pane(0).expandNode('Photos');
+    await t.pumpAndSettle();
+    await clickFile(t, 'beta.txt');
+    await clickFile(t, 'one.jpg', ctrl: true);
+    await clickFile(t, 'two.jpg', ctrl: true);
+    final mouse = await t.startGesture(
+      t.getCenter(rowText('beta.txt')),
+      kind: PointerDeviceKind.mouse,
+    );
+    final drag = t.widget<KitFilesDraggable>(find.byType(KitFilesDraggable));
+    // The way a drag of the system carries it.
+    final data = PaneDragData.fromJson(
+      jsonDecode(jsonEncode(drag.start()!.toJson())) as Map<String, dynamic>,
+    );
+    await mouse.up();
+    final s = shell.scope();
+    await dropOnPlace(
+      s.context,
+      s.ref,
+      data,
+      const KitPlace(
+        kind: KitPlaceKind.remote,
+        remote: kBox,
+        path: 'Inbox',
+        label: 'Box',
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(
+      [
+        for (final p in client.sent('operations/copyfile'))
+          (p['srcRemote'], p['dstFs'], p['dstRemote']),
+      ],
+      unorderedEquals([
+        ('beta.txt', 'box:', 'Inbox/beta.txt'),
+        ('Photos/one.jpg', 'box:', 'Inbox/one.jpg'),
+        ('Photos/two.jpg', 'box:', 'Inbox/two.jpg'),
+      ]),
+    );
+    expect(shell.client.writes, everyElement('operations/copyfile'));
+  }, variant: shellPlatform);
 
   testWidgets('large text has room for names', (t) async {
     final shell = await pumpMac(t, client: FilesClient(), textScale: 2);

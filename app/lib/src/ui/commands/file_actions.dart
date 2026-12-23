@@ -183,22 +183,7 @@ void stageGroups(
   EntryLoc? clicked, {
   required bool cut,
 }) {
-  final folders = {
-    for (final g in groups)
-      for (final f in g.files)
-        if (f.isDir) joinPath(g.parentPath, f.name),
-  };
-  bool goesAlong(String folder) {
-    for (var at = folder; at.isNotEmpty; at = parentOf(at)) {
-      if (folders.contains(at)) return true;
-    }
-    return false;
-  }
-
-  final own = [
-    for (final g in groups)
-      if (!goesAlong(g.parentPath)) g,
-  ];
+  final own = outermostGroups(groups);
   if (own.isEmpty) return;
   final first = clicked == null ? own.first : clickedGroup(own, clicked);
   final clip = ref.read(clipboardControllerProvider.notifier);
@@ -699,24 +684,27 @@ Future<void> dropOnto(
   final sameRemote = data.remote == dstRemote;
   // No-op: dropping items back into the folder they already live in
   // (e.g. releasing a drag over the current pane) — avoids a copy-to-self.
-  if (sameRemote && data.parentPath == dstPath) return;
-  final names = <String>[];
-  for (final f in data.files) {
-    final srcPath = joinPath(data.parentPath, f.name);
-    // No-op: dropping a folder onto itself or into its own subtree.
-    if (sameRemote && (dstPath == srcPath || dstPath.startsWith('$srcPath/'))) {
-      continue;
+  final sources = <TransferSource>[];
+  for (final g in data.folders) {
+    if (sameRemote && g.parentPath == dstPath) continue;
+    final names = <String>[];
+    for (final f in g.files) {
+      final srcPath = joinPath(g.parentPath, f.name);
+      // No-op: dropping a folder onto itself or into its own subtree.
+      if (sameRemote &&
+          (dstPath == srcPath || dstPath.startsWith('$srcPath/'))) {
+        continue;
+      }
+      names.add(f.name);
     }
-    names.add(f.name);
+    sources.add((remote: data.remote, parentPath: g.parentPath, names: names));
   }
   // Same conflict-aware core as paste: prompt Skip/Replace/Keep-both on any
   // name that already exists at the target.
-  await transferNamesIntoFolder(
+  await transferSourcesInto(
     context,
     ref,
-    srcRemote: data.remote,
-    srcParentPath: data.parentPath,
-    names: names,
+    sources: sources,
     destRemote: dstRemote,
     destPath: dstPath,
     type: JobType.copy,
