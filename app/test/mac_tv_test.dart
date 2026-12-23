@@ -53,6 +53,31 @@ Future<void> _work(TvRemote r) async {
 }
 
 void main() {
+  for (final where in ['a folder', 'the start page']) {
+    testWidgets('$where: the word about a transfer does not cover what has the '
+        'focus', (t) async {
+      final r = await TvRemote.start(t, layout: AppLayout.explorer);
+      if (where == 'a folder') {
+        await r.goTo('work');
+        await r.ok();
+        await r.goTo('Meeting notes 3.md');
+      } else {
+        await r.down(8);
+      }
+      final at = r.at;
+      final id = r.container
+          .read(jobsControllerProvider.notifier)
+          .add(type: JobType.copy, source: 'work:a.mkv', dest: 'box:a.mkv');
+      expect(id, isNotNull);
+      await r.settle();
+      final line = find.byKey(const ValueKey('tv-transfer-line'));
+      expect(line, findsOneWidget);
+      expect(r.at, at);
+      expect(r.rect.bottom, lessThanOrEqualTo(t.getRect(line).top), reason: at);
+      await endTv(t);
+    }, variant: tvPlatform);
+  }
+
   for (final layout in [AppLayout.airclone, AppLayout.explorer]) {
     testWidgets('${layout.name}: Down passes over no switch in Settings, and '
         'the words are those of a television', (t) async {

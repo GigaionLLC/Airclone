@@ -215,6 +215,27 @@ class _KitTvShellState extends ConsumerState<KitTvShell> {
     );
   }
 
+  double? _height;
+
+  /// The word about a transfer takes room from the page. What has the focus is
+  /// not to end up under it, where OK would act on something nobody sees.
+  bool _lower(ScrollMetrics m) {
+    if (m.axis != Axis.vertical) return false;
+    final less = _height != null && m.viewportDimension < _height!;
+    _height = m.viewportDimension;
+    if (less) {
+      WidgetsBinding.instance
+        ..addPostFrameCallback((_) {
+          final context = _page.focusedChild?.context;
+          if (mounted && context != null && context.mounted) {
+            kitTvReveal(context);
+          }
+        })
+        ..scheduleFrame();
+    }
+    return false;
+  }
+
   Widget _form(BuildContext context, KitTvPage page, {required bool details}) {
     final s = KitTvLook.of(context);
     return Focus(
@@ -272,11 +293,15 @@ class _KitTvShellState extends ConsumerState<KitTvShell> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Expanded(
-                          child: switch (page) {
-                            KitTvPage.files => _files(),
-                            KitTvPage.transfers => const KitTvTransfers(),
-                            KitTvPage.settings => const _Settings(),
-                          },
+                          child:
+                              NotificationListener<ScrollMetricsNotification>(
+                                onNotification: (n) => _lower(n.metrics),
+                                child: switch (page) {
+                                  KitTvPage.files => _files(),
+                                  KitTvPage.transfers => const KitTvTransfers(),
+                                  KitTvPage.settings => const _Settings(),
+                                },
+                              ),
                         ),
                         if (page != KitTvPage.transfers)
                           const KitTvTransferLine(),
