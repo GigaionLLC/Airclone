@@ -9,7 +9,6 @@ import '../../state/browser_controller.dart';
 import '../layout_kit/text_size.dart';
 import '../theme/tokens.dart';
 import 'explorer_form.dart';
-import 'explorer_nav_pane_label.dart';
 import 'explorer_nav_row_button.dart';
 import 'explorer_nav_row_menu.dart';
 import 'explorer_style.dart';
@@ -214,8 +213,7 @@ class _ExplorerSearchBoxState extends ConsumerState<ExplorerSearchBox> {
                   children: [
                     if (filter.isEmpty && !collapsed)
                       ExcludeSemantics(
-                        // The end of the name of a remote stays.
-                        child: ExplorerPlaceLabel(
+                        child: _Hint(
                           hint,
                           style: TextStyle(
                             fontSize: 12,
@@ -288,4 +286,35 @@ class _ExplorerSearchBoxState extends ConsumerState<ExplorerSearchBox> {
       ),
     );
   }
+}
+
+/// "Search" and where, or only the first word: a name is not cut here.
+class _Hint extends StatelessWidget {
+  const _Hint(this.text, {required this.style});
+  final String text;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: DefaultTextStyle.of(context).style.merge(style),
+        ),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 1,
+      )..layout();
+      final fits = painter.width <= box.maxWidth;
+      painter.dispose();
+      return Text(
+        fits ? text : 'Search',
+        maxLines: 1,
+        softWrap: false,
+        overflow: TextOverflow.ellipsis,
+        style: style,
+      );
+    },
+  );
 }

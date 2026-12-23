@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../state/browser_controller.dart' show PaneKind;
 import '../../state/window_tabs.dart';
+import '../layout_kit/text_size.dart';
 import '../theme/motion.dart';
 import '../theme/tokens.dart';
 import 'explorer_form.dart';
@@ -50,7 +51,7 @@ double explorerTabWish(BuildContext context, WindowTab tab) {
       (tab.split ? 14 + Space.x1 : 0) +
       ExplorerSizing.of(context).smallButton +
       8;
-  final width = min(name.width + beside + 1, 360.0);
+  final width = min(name.width + beside + 1, 360 * textScaleOf(context));
   name.dispose();
   return width;
 }

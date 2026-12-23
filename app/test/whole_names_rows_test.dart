@@ -3,6 +3,8 @@
 /// where the name of a remote is the last thing to give way.
 library;
 
+import 'dart:io';
+
 import 'package:airclone/src/rclone/models/job.dart';
 import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/app_layout.dart';
@@ -108,7 +110,17 @@ String _pins(List<String> names) =>
     '[${[for (final n in names) '{"name":"$n","type":"s3","fs":"$n:","path":"","isLocal":false}'].join(',')}]';
 
 void main() {
-  setUpAll(_shots ? loadMacFonts : loadNameFonts);
+  setUpAll(() async {
+    if (!_shots) return loadNameFonts();
+    await loadMacFonts();
+    // Under the names of fonts that the looks fall back on.
+    final chinese = File(r'C:\Windows\Fonts\msyh.ttc');
+    if (!chinese.existsSync()) return;
+    final bytes = ByteData.sublistView(chinese.readAsBytesSync());
+    for (final family in ['Inter', '.AppleSystemUIFont']) {
+      await (FontLoader(family)..addFont(Future.value(bytes))).load();
+    }
+  });
 
   Finder row(String name) => find.ancestor(
     of: find.descendant(
@@ -414,9 +426,7 @@ void main() {
     }
   }
 
-  testWidgets('Windows Style: the search box keeps the end of a name', (
-    t,
-  ) async {
+  testWidgets('Windows Style: the search box cuts no name', (t) async {
     await _pump(t, AppLayout.explorer, open: kLongRemotes.first, text: 1.3);
     final hint = find.descendant(
       of: find.byType(ExplorerSearchBox),
@@ -424,7 +434,7 @@ void main() {
         (w) => w is Text && (w.data ?? '').startsWith('Search'),
       ),
     );
-    expect(t.widget<Text>(hint).data, endsWith('disk-c1'));
+    expect(t.widget<Text>(hint).data, 'Search');
   }, variant: shellPlatform);
 
   if (!_shots) return;
@@ -445,7 +455,7 @@ void main() {
             layout,
             brightness: brightness,
             text: text,
-            size: const Size(760, 720),
+            size: const Size(1000, 720),
             open: kLongRemotes[1],
             remotes: [
               for (final n in names) Remote(name: n, type: 's3', fs: '$n:'),
