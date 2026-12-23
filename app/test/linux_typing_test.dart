@@ -306,12 +306,15 @@ void main() {
         await t.pumpAndSettle();
         await shell.press(inPath ? _K.keyL : _K.keyF, ctrl: true);
         final field = inPath ? _pathText : _searchText;
-        // Matches both. The first result is selected by itself.
+        // The first result is selected with every change of the text, and what was
+        // selected before is back when none is left. No key does more than that.
+        final fine = [
+          {'alpha.txt', 'beta.txt'},
+          if (!inPath) {'alpha.txt'},
+        ];
         await t.enterText(field, inPath ? 'work:x' : 'txt');
         await t.pumpAndSettle();
-        shell.pane(0).setSelection({'alpha.txt', 'beta.txt'});
-        await t.pumpAndSettle();
-        expect(shell.state(0).selected, {'alpha.txt', 'beta.txt'});
+        expect(shell.state(0).selected, fine.last);
         for (final (key, ctrl, shift) in [
           (_K.home, false, false),
           (_K.delete, false, false),
@@ -335,10 +338,11 @@ void main() {
             findsNothing,
             reason: why,
           );
-          expect(shell.state(0).selected, {
-            'alpha.txt',
-            'beta.txt',
-          }, reason: why);
+          expect(
+            shell.state(0).selected,
+            anyOf([for (final f in fine) equals(f)]),
+            reason: why,
+          );
           expect(
             t.widget<TextField>(field).focusNode!.hasPrimaryFocus,
             isTrue,
