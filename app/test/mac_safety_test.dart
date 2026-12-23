@@ -198,6 +198,29 @@ void main() {
     }
   });
 
+  check('Delete right after a second click is about the file, not its name', (
+    t,
+  ) async {
+    for (final view in [ViewMode.tree, ViewMode.columns]) {
+      final shell = await pumpMac(t, client: FilesClient());
+      shell.pane(0)
+        ..setViewMode(view)
+        ..selectOnly('beta.txt');
+      await t.pumpAndSettle();
+      final name = view == ViewMode.columns
+          ? shell.nameOf('beta.txt')
+          : t.getTopLeft(rowText('beta.txt')) + const Offset(4, 5);
+      await t.tapAt(name, kind: PointerDeviceKind.mouse);
+      await t.sendKeyEvent(_delete);
+      await t.pump(const Duration(milliseconds: 900));
+      await t.pumpAndSettle();
+      expect(_question, findsOneWidget);
+      expect(find.byType(KitRenameField), findsNothing);
+      await t.tap(find.text('Cancel'));
+      await t.pumpAndSettle();
+    }
+  });
+
   check('Quick Look: Down, then Delete at once, is about the next one', (
     t,
   ) async {

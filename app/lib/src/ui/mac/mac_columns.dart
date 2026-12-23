@@ -272,6 +272,8 @@ class _MacColumnsState extends ConsumerState<MacColumns> {
 
   bool _handleKey(ColumnView view, KeyEvent e) {
     final key = e.logicalKey;
+    // Also Delete and other commands: no name box behind their question.
+    _slow?.cancel();
     // The name box is on its way. A Delete or a letter is meant for the name,
     // and must not reach the files.
     if (_renaming != null) {
