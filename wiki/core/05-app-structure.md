@@ -306,7 +306,7 @@ It takes one of four **forms** from the device, the window and the input
 | wide | a mouse, 960 px and wider | `ExplorerWideShell`, drawn below |
 | medium | a mouse from 600 px; tablets by finger | `ExplorerMediumShell`: side panes over the files, navigation docked from 960 |
 | compact | narrower than 600 px; every phone | `ExplorerCompactShell`, a simple version for now |
-| tv | televisions | `ExplorerTvShell`, a simple version for now |
+| tv | televisions | `ExplorerTvShell`: the shared form `KitTvShell` (`ui/layout_kit/kit_tv_*.dart`) in the look of `ExplorerTvStyle`. macOS Style shows the same form with `MacTvStyle` |
 
 ```
 tab strip                                   ExplorerTabStrip        windowTabsProvider
