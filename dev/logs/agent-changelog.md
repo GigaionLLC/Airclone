@@ -13,6 +13,13 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-23 01:25] - Linux Style: used as a real app, and repaired
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/linux/*`; shared: `state/browser_controller.dart`, `ui/native_drag.dart`, `ui/archive_dialogs.dart`, `ui/mount_panel.dart`, `ui/commands/app_commands.dart`; tests `linux_real_use` (new), `archive_dialogs` (new), `linux_safety`, `linux_select`, `linux_search`, `linux_preview`, `linux_rename`, `mount_point_dialog`
+**Database/API Changes:** None
+**Summary:** Every action that writes was done in the app on Linux and compared with the disk. A drag takes what is selected in every folder that is open in place, not only in one. A drop goes where its label says or nowhere: over the titles and an empty gallery too, with Ctrl let go of together with the button, and for all files that come from outside. A deleted file leaves the results of a search in subfolders and the other tabs. The preview no longer takes a new file for the one that disappeared, nor a folder for the file with its path. Shift+Delete on a place in the side bar takes no files. Compress and "Extract to" accept a folder of this computer on Linux and macOS. "Mount as drive" has the remote picked that it was opened on. Messages are a bar in the middle, reasons are in words, Escape closes the transfers that opened by themselves, and a place that opens under the pointer is no longer black.
+
 ## [2026-12-22 23:40] - Linux Style: small windows, phones and tablets
 
 **Agent:** Claude Code (Claude Opus 5.6)
