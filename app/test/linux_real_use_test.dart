@@ -212,6 +212,28 @@ void main() {
     ]);
   }, variant: shellPlatform);
 
+  testWidgets('what is deleted in a folder open in place is gone in the tab '
+      'that shows this folder', (t) async {
+    final shell = await _opened(t);
+    shell.pane(0).newTab();
+    await shell.pane(0).open(kDrive);
+    await shell.pane(0).navigateTo('Beach');
+    await t.pumpAndSettle();
+    expect(shell.names, contains('Beach/sand.txt'));
+    shell.pane(0).switchTab(0);
+    await t.pumpAndSettle();
+    await shell.click('Beach/sand.txt');
+    await _delete(
+      shell,
+      () => shell.client.folders!['Beach']!.removeWhere(
+        (f) => f['Name'] == 'sand.txt',
+      ),
+    );
+    shell.pane(0).switchTab(1);
+    await t.pumpAndSettle();
+    expect(shell.names, isNot(contains('Beach/sand.txt')));
+  }, variant: shellPlatform);
+
   testWidgets(
     'the second click on a card is not about the file that came under '
     'it',
