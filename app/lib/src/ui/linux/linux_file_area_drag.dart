@@ -43,6 +43,7 @@ extension _Dragging on _LinuxFileAreaState {
 
   void _dragLeft() {
     _edge.stop();
+    _keyGone?.cancel();
     _stopHolding();
     _openedAt = null;
     if (_drop == null && _dropAt == null) return;
@@ -73,8 +74,15 @@ extension _Dragging on _LinuxFileAreaState {
   }
 
   /// A key changes what the drop would do, and the label says so at once.
-  bool _heldKeyChanged(KeyEvent _) {
-    if (_dropAt case final at?) _dragOver(_dragged, at);
+  bool _heldKeyChanged(KeyEvent e) {
+    if (_dropAt case final at?) {
+      _dragOver(_dragged, at);
+      // One that was let go of still counts for a moment.
+      _keyGone?.cancel();
+      _keyGone = Timer(dragKeyLinger, () {
+        if (_dropAt case final at? when mounted) _dragOver(_dragged, at);
+      });
+    }
     return false;
   }
 

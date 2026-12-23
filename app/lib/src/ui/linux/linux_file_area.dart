@@ -35,6 +35,7 @@ import '../commands/primary_key.dart';
 import '../commands/window_scope.dart';
 import '../layout_kit/box_select.dart';
 import '../layout_kit/drag.dart';
+import '../layout_kit/drag_keys_held.dart';
 import '../layout_kit/places.dart';
 import '../layout_kit/press_gate.dart';
 import '../layout_kit/text_size.dart';
@@ -298,7 +299,7 @@ class _LinuxFileAreaState extends ConsumerState<LinuxFileArea> {
   bool _dragSeen = false;
   Offset? _dropAt;
   PaneDragData? _dragged;
-  Timer? _hold;
+  Timer? _hold, _keyGone;
 
   /// The folder that opens when the files stay over it, or null.
   String? _holding;
@@ -387,6 +388,7 @@ class _LinuxFileAreaState extends ConsumerState<LinuxFileArea> {
     GestureBinding.instance.pointerRouter.removeGlobalRoute(_onAnyPointer);
     _quietTimer?.cancel();
     _hold?.cancel();
+    _keyGone?.cancel();
     _edge.stop();
     _node.dispose();
     _scroll.dispose();

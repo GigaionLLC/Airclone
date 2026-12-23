@@ -6,6 +6,7 @@ import 'package:airclone/src/state/device_form.dart';
 import 'package:airclone/src/state/folder_outcome.dart';
 import 'package:airclone/src/state/transfers_list.dart';
 import 'package:airclone/src/ui/layout_kit/drag.dart';
+import 'package:airclone/src/ui/layout_kit/drag_keys_held.dart';
 import 'package:airclone/src/ui/linux/linux_drag.dart';
 import 'package:airclone/src/ui/linux/linux_file_area.dart';
 import 'package:airclone/src/ui/linux/linux_jobs_bubble.dart';
@@ -344,6 +345,36 @@ void main() {
     await shell.press(_K.escape);
     expect(find.byType(LinuxJobsBubble), findsNothing);
     expect(shell.selected, {'dune.txt'});
+  }, variant: shellPlatform);
+
+  testWidgets('Ctrl that is let go of with the button still copies', (t) async {
+    for (final late in [false, true]) {
+      final shell = await _opened(
+        t,
+        client: linuxFiles()..features = {'Move': true},
+      );
+      final files = (await _drag(t, shell, 'dune.txt'))!;
+      final watch = find.byType(KitDragWatch).last;
+      final at = shell.at('Trip');
+      await t.sendKeyDownEvent(_K.controlLeft);
+      t.widget<KitDragWatch>(watch).onOver(files, at - t.getTopLeft(watch), at);
+      await t.pump();
+      expect(find.text('Copy to Trip'), findsOneWidget);
+      // The system tells of the button after the key.
+      await t.sendKeyUpEvent(_K.controlLeft);
+      if (late) {
+        await t.runAsync(() => Future<void>.delayed(dragKeyLinger * 1.5));
+        await t.pump(dragKeyLinger * 1.5);
+        expect(find.text('Move to Trip'), findsOneWidget);
+      }
+      t
+          .widget<NativePaneDropRegion>(find.byType(NativePaneDropRegion).last)
+          .onDrop!(files);
+      await t.pumpAndSettle();
+      expect(shell.client.sent('operations/movefile'), hasLength(late ? 1 : 0));
+      expect(shell.client.sent('operations/copyfile'), hasLength(late ? 0 : 1));
+      await t.pumpWidget(const SizedBox());
+    }
   }, variant: shellPlatform);
 
   testWidgets(
