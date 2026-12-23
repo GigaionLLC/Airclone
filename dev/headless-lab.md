@@ -121,7 +121,9 @@ The image is 3.8 GB, a build 0.8 GB, the package cache 0.3 GB. To remove a build
 - **Windows and macOS.** No Windows title bar, tabs in the title bar, Mica, snap or Explorer drag, and
   nothing of macOS. The Explorer layout is the same Dart code as on Windows, but in another font: Segoe UI
   may not be shipped, so Open Sans stands in and text is a little wider.
-- **Drag to or from other programs.** Drags inside the app work. There is no other program here.
+- **Drag to or from other programs.** Drags inside the app work. There is no other program in the image, but
+  one can be put in: an own image `FROM` this one with a file manager, given to `run.sh` as `LAB_IMAGE`.
+  The app is 1400 wide on a screen of 2560, so the other window goes to its right.
 - **A Linux desktop.** No window frame, compositor, tray, system password store, sound or Wayland.
   `app.log` always starts with a few warnings about sound and accessibility; they mean nothing.
 - **Speed and smoothness.** Everything is drawn by the processor. Do not judge animation here.

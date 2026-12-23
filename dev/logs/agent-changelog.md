@@ -13,6 +13,13 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-23] - Drags take every file out of the app, and move within one disk
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** new `app/lib/src/ui/drag_out.dart`, `state/same_disk.dart`; `ui/native_drag.dart`, `ui/layout_kit/` (`drag`, `drag_keys_io`, `place_drop`, `places`), `native/recycle_bin_paths.dart`, `pubspec.yaml` (`super_clipboard`, which was there already through the drag library); tests, new `drag_out_test`, `same_disk_test`; guide, wiki, `dev/headless-lab.md`
+**Database/API Changes:** None
+**Summary:** Several local files dragged into another program arrived there as only the first one, without a word; now all of them do, from every folder they were selected in, and 5,000 start as fast as five. A drop between two places of this computer (Documents, a pin, a disk) moves when both are surely on one disk, and copies as before when that is not certain; the label at the pointer says which, and the drop does what it said. On Linux, Ctrl and Shift are now seen during a drag. Open: not tried on Windows or a Mac; a Mac takes one item per file, which may be slow with thousands; files of a cloud dropped on GNOME Files leave a text file with their names.
+
 ## [2026-12-22] - The rclone path in Settings counts from the start
 
 **Agent:** Claude Code (Claude Opus 5.6)

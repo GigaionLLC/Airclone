@@ -141,12 +141,14 @@ folder row**, exactly like dragging into a folder in a native explorer.
 | :--- | :--- |
 | OS file → empty pane area | Upload to the current pane path (border glows; ghost row in Jobs) |
 | **OS file → a folder row** | Upload **into that folder** (row highlights on hover — like dropping into a folder in a native explorer) |
-| **Local** pane row → OS | Copy the file out to the OS location (a real `Formats.fileUri` payload) |
+| **Local** pane row → OS | Copy the file out to the OS location (all that are selected) |
 | Pane row → a folder row (same or other pane) | **Copy into that folder** (server-side within a remote; streamed across remotes) |
 | Pane A → Pane B (empty area) | **Copy** to the other pane's path |
 | Multi-select + drag | Batch copy (onto a folder or pane) |
 
-**Every drag is a copy.** The drag session declares `DropOperation.copy` and nothing in the drop path
+**Every drag is a copy in the Airclone layout.** (The layouts built on `ui/layout_kit/` also move: see
+`dropMoves` in [drag.dart](../../app/lib/src/ui/layout_kit/drag.dart), and
+[same_disk.dart](../../app/lib/src/state/same_disk.dart) for two local places on one disk.) The drag session declares `DropOperation.copy` and nothing in the drop path
 reads a modifier key: there is no Shift-to-move and no Alt/right-drag menu, so a dropped row can
 never be the one that removed the original. Move is a named verb instead — "Move to other pane" on
 the pane command bar, cut-then-paste, or "Copy / Move / Sync…" for the full options dialog. Drops are
@@ -155,9 +157,9 @@ the pane path. Every drag produces a real `_async` job in the Job panel — neve
 and within a single remote uses **server-side** copy so no bytes round-trip through your machine.
 
 Dragging *out* to the OS is narrower than it looks and the table row above is literal: a drag carries
-a real file payload only when the source row is on a **local** remote, and only for the **first** file
-of a selection — a cloud row is not downloaded by dragging it to the desktop.
-[native_drag.dart](../../app/lib/src/ui/native_drag.dart).
+real files only when the source row is on a **local** remote (then all that are selected, from every
+folder) — a cloud row is not downloaded by dragging it to the desktop; only its name goes along as text.
+[drag_out.dart](../../app/lib/src/ui/drag_out.dart) says how each system wants several files.
 
 **Nothing here overwrites silently.** Every drop, paste and "Copy/Move to…" goes through the one
 conflict-aware routine (`transferNamesIntoFolder` in
