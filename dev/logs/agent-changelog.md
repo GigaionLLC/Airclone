@@ -13,6 +13,13 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-23 05:00] - A third look at drops, pasting with the keyboard, and hidden files
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/native_drag.dart`, `ui/browser_pane.dart`, `ui/tree_view.dart`, `ui/layout_kit/place_drop.dart`, `ui/explorer/`, `ui/mac/`, `ui/linux/linux_file_area.dart`, `ui/shell/sidebar.dart`; tests `drop_moment`, `ring_and_tab_keys`, `mac_hidden_note` (new)
+**Database/API Changes:** None. `NativePaneDropRegion` has `onOsDrop` in place of `onOsFiles` and `onOsFileData`: it is asked once, at the moment of the drop, where the files go.
+**Summary:** The tree of Windows Style scrolled away under a drag that was held still, so a folder could not be aimed at. Files from another app that were let go right after they came in could go to the folder of the drag before. Ctrl+V in the navigation pane of Windows Style pastes into the row with the ring, and into the open folder when there is no ring; since the entry below it could go to a row that was clicked earlier. In the design from before a tree reached with Tab has its keys again. A folder that holds only hidden files says so in the list of macOS Style; it said "Empty folder".
+
 ## [2026-12-23 04:10] - A drop, a key and a paste are about what is shown, in every style
 
 **Agent:** Claude Code (Claude Opus 5.6)

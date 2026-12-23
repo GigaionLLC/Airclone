@@ -439,11 +439,6 @@ class _LinuxFileAreaState extends ConsumerState<LinuxFileArea> {
     }
     _rows = LinuxRows.of(s, _rows);
     if (_renaming != null) _afterFrame(_followRename);
-    // Files of another app all go where the label says when they are let go of,
-    // though the last can come in minutes after the first, with another folder
-    // open or this view gone. Every drag draws this anew.
-    final drop = _lastDrop;
-    final w = _window;
     return Listener(
       behavior: HitTestBehavior.translucent,
       onPointerDown: (_) => _activate(),
@@ -451,20 +446,20 @@ class _LinuxFileAreaState extends ConsumerState<LinuxFileArea> {
         color: style.color.content,
         child: NativePaneDropRegion(
           onDrop: _dropped,
-          onOsFiles: (paths) {
+          onOsDrop: () {
             _heldFrom = null;
-            if (drop == null) return;
-            uploadLocal(w.context, w.ref, paths, drop.remote, drop.path);
-          },
-          onOsFileData: (file) async {
-            _heldFrom = null;
-            if (drop == null) return;
-            await uploadDroppedBytes(
-              w.context,
-              w.ref,
-              file,
-              drop.remote,
-              drop.path,
+            // Files of another app all go where the label says when they are let
+            // go of, though the last can come in minutes after the first, with
+            // another folder open or this view gone.
+            final drop = _lastDrop;
+            if (drop == null) return (paths: (_) {}, data: (_) async {});
+            final KitDropTarget(:remote, :path) = drop;
+            final w = _window;
+            return (
+              paths: (paths) =>
+                  uploadLocal(w.context, w.ref, paths, remote, path),
+              data: (file) =>
+                  uploadDroppedBytes(w.context, w.ref, file, remote, path),
             );
           },
           // The files show the target themselves.

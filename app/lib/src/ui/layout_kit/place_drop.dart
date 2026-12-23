@@ -245,30 +245,32 @@ class KitPlaceDropAreaState extends ConsumerState<KitPlaceDropArea> {
     });
     // Asked only when files come over this, which may be before there is a place.
     final takes = widget.place != null || widget.onHold != null;
-    // Of the files of one drop the last can come in minutes after the first.
-    // Taken now, because every drag draws this anew: they all go to one folder.
-    final place = _shown(widget.place);
     return NativePaneDropRegion(
       onDrop: takes ? _dropped : null,
-      onOsFiles: !takes
+      onOsDrop: !takes
           ? null
-          : (paths) => _upload(
-              place,
-              (w, to) =>
-                  uploadLocal(w.context, w.ref, paths, to.remote, to.path),
-            ),
-      onOsFileData: !takes
-          ? null
-          : (file) => _upload(
-              place,
-              (w, to) => uploadDroppedBytes(
-                w.context,
-                w.ref,
-                file,
-                to.remote,
-                to.path,
-              ),
-            ),
+          : () {
+              // One folder for all files of a drop: the last can come in minutes
+              // after the first.
+              final place = _shown(widget.place);
+              return (
+                paths: (paths) => _upload(
+                  place,
+                  (w, to) =>
+                      uploadLocal(w.context, w.ref, paths, to.remote, to.path),
+                ),
+                data: (file) => _upload(
+                  place,
+                  (w, to) => uploadDroppedBytes(
+                    w.context,
+                    w.ref,
+                    file,
+                    to.remote,
+                    to.path,
+                  ),
+                ),
+              );
+            },
       highlightColor: _target == null
           ? Colors.transparent
           : widget.highlight ?? AircloneTheme.of(context).primary,

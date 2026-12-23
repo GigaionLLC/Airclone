@@ -10,20 +10,19 @@ extension _Drawing on _MacFileAreaState {
     final canMove =
         ref.watch(remoteFeaturesProvider(remote.fs)).valueOrNull?['Move'] ==
         true;
-    // Taken now: see _uploadTo.
-    final (to, path) = _uploadTo;
-    final w = _window;
     return Material(
       color: style.content,
       child: NativePaneDropRegion(
         onDrop: (files) => unawaited(_dropped(files)),
-        onOsFiles: (paths) {
+        onOsDrop: () {
           _forgetHeld();
-          uploadLocal(w.context, w.ref, paths, to, path);
-        },
-        onOsFileData: (file) {
-          _forgetHeld();
-          return uploadDroppedBytes(w.context, w.ref, file, to, path);
+          final (to, path) = _uploadTo;
+          final w = _window;
+          return (
+            paths: (paths) => uploadLocal(w.context, w.ref, paths, to, path),
+            data: (file) =>
+                uploadDroppedBytes(w.context, w.ref, file, to, path),
+          );
         },
         // The target shows itself.
         highlightColor: Colors.transparent,
@@ -171,6 +170,7 @@ extension _Drawing on _MacFileAreaState {
                             ? MacListRow(item: _item(s, i), columns: _columns)
                             : MacListNote(
                                 row: _rows[i],
+                                leftOut: s.leftOutIn(_rows[i].parentPath),
                                 onAgain: () => unawaited(
                                   _ctrl.reloadTreeFolder(_rows[i].parentPath),
                                 ),

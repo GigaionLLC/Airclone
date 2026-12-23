@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../state/browser_controller.dart' show TreeRow, TreeRowKind;
 import '../../state/diagnostics.dart' show redactSensitive;
+import '../layout_kit/facts.dart' show countOf;
 import 'mac_entries.dart';
 import 'mac_item.dart';
 import 'mac_list_header.dart';
@@ -158,8 +159,16 @@ class MacListRow extends StatelessWidget {
 /// In the place of the files of a folded-out folder that has none, or that could
 /// not be listed.
 class MacListNote extends StatelessWidget {
-  const MacListNote({super.key, required this.row, required this.onAgain});
+  const MacListNote({
+    super.key,
+    required this.row,
+    this.leftOut = 0,
+    required this.onAgain,
+  });
   final TreeRow row;
+
+  /// How many files in the folder are hidden, and not shown.
+  final int leftOut;
   final VoidCallback onAgain;
 
   @override
@@ -170,7 +179,7 @@ class MacListNote extends StatelessWidget {
     final why = redactSensitive(row.message);
     final text = Text(
       !bad
-          ? 'Empty folder'
+          ? (leftOut > 0 ? countOf(leftOut, 'hidden item') : 'Empty folder')
           : row.stale
           ? 'May be out of date: $why'
           : 'Cannot show $folder: $why',

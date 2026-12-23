@@ -283,8 +283,8 @@ extension _Changing on _MacColumnsState {
     if (ran) await ctrl.reloadFolders([target.path], tab: tab);
   }
 
-  /// Where files from another app go. Taken when the columns are drawn, which
-  /// every drag does, so all files of one drop go to one folder.
+  /// Where files from another app go. Asked once for a drop, so all of them go to
+  /// one folder.
   (Remote, String) get _uploadTo => switch (_lastDrop) {
     final t? => (t.remote, t.path),
     null => (_state.remote!, _state.openFolder),

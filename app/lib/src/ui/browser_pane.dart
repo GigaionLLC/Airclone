@@ -200,22 +200,23 @@ class BrowserPane extends ConsumerWidget {
                           knownNames: state.knownNames,
                         ),
                         // OS files dragged in from Explorer/Finder → upload.
-                        onOsFiles: (paths) => uploadLocal(
-                          context,
-                          ref,
-                          paths,
-                          state.remote!,
-                          state.path,
-                        ),
-                        // A browser drop carries bytes and never a path, so
-                        // onOsFiles above finds nothing and the drop used to
-                        // vanish after showing a copy badge.
-                        onOsFileData: (file) => uploadDroppedBytes(
-                          context,
-                          ref,
-                          file,
-                          state.remote!,
-                          state.path,
+                        onOsDrop: () => (
+                          paths: (paths) => uploadLocal(
+                            context,
+                            ref,
+                            paths,
+                            state.remote!,
+                            state.path,
+                          ),
+                          // A browser drop carries bytes and never a path, and
+                          // used to vanish after showing a copy badge.
+                          data: (file) => uploadDroppedBytes(
+                            context,
+                            ref,
+                            file,
+                            state.remote!,
+                            state.path,
+                          ),
                         ),
                         // Auto-scroll the list while dragging near its edges.
                         scrollController: ref.watch(paneScrollProvider(index)),

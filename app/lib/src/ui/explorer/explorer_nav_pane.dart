@@ -311,7 +311,7 @@ class _NavListState extends ConsumerState<_NavList> {
         key == LogicalKeyboardKey.enter ||
         key == LogicalKeyboardKey.numpadEnter;
     if (primaryOrCtrlPressed()) {
-      if (!enter) return _pasteKey(e, at, item);
+      if (!enter) return _pasteKey(e, item);
       _openInTab(item);
       return KeyEventResult.handled;
     }
@@ -357,12 +357,15 @@ class _NavListState extends ConsumerState<_NavList> {
     return KeyEventResult.handled;
   }
 
-  /// Pastes into the row the keys went to, which need not be the folder that is
-  /// open. On that one it is the paste of the files.
-  KeyEventResult _pasteKey(KeyEvent e, int at, ExplorerNavItem item) {
+  /// Pastes into the row the keys went to and that has the ring, which need not
+  /// be the folder that is open. Without one it is the paste of the files.
+  KeyEventResult _pasteKey(KeyEvent e, ExplorerNavItem item) {
     final keys = CommandScope(context, ref).spec.keys;
     final pastes =
-        at != _current &&
+        _keyboard &&
+        // The ring begins on the open folder, or on what that is in.
+        _cursor != null &&
+        !_isOpen(item) &&
         e is KeyDownEvent &&
         keys
             .of(AppCommands.paste.id)
@@ -383,6 +386,14 @@ class _NavListState extends ConsumerState<_NavList> {
       AppCommands.pasteInto.call(to);
     }
     return KeyEventResult.handled;
+  }
+
+  bool _isOpen(ExplorerNavItem item) {
+    final s = ref.read(paneProvider(ref.read(activePaneProvider)));
+    final place = item.place;
+    return place != null &&
+        place.remote == s.remote &&
+        place.path == s.openFolder;
   }
 
   /// Just under row [i], for a menu opened from the keyboard.
@@ -452,7 +463,7 @@ class _NavListState extends ConsumerState<_NavList> {
       label: 'Navigation pane',
       child: Listener(
         onPointerDown: (_) {
-          _keyboard = false;
+          if (_keyboard) setState(() => _keyboard = false);
           _focus.requestFocus();
         },
         child: Focus(

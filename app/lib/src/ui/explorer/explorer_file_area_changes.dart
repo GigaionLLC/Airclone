@@ -140,7 +140,8 @@ extension _Changing on _ExplorerFileAreaState {
 
   void _dragOver(KitDropTarget? target, Offset? at) {
     final inFiles = at == null ? null : _inFiles(at);
-    inFiles == null ? _edge.stop() : _edgeScroll(inFiles);
+    final files = _body.currentContext?.size;
+    inFiles == null || files == null ? _edge.stop() : _edge.at(inFiles, files);
     if (at != null) {
       _lastDrop = target;
       _lastDropIn = _place;

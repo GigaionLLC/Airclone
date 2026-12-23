@@ -257,11 +257,19 @@ class DroppedBytes {
   final Stream<List<int>> bytes;
 }
 
+/// What becomes of files from another app: `paths` gets their absolute paths, and
+/// `data` each file as bytes where there are none. Both are about one place, fixed
+/// when the files are let go of.
+typedef OsDrop = ({
+  void Function(List<String> paths)? paths,
+  Future<void> Function(DroppedBytes file)? data,
+});
+
 /// Wraps [child] as a drop target. Handles two kinds of drops:
 /// - **In-app** drags carrying [PaneDragData] in `localData` → [onDrop].
-/// - **OS files** dragged in from Explorer/Finder → [onOsFiles] (their absolute
-///   paths). Provide this only where uploads make sense (the pane / locations);
-///   omit it and OS-file drops are ignored.
+/// - **OS files** dragged in from Explorer/Finder → [onOsDrop]. Provide this only
+///   where uploads make sense (the pane / locations); omit it and OS-file drops
+///   are ignored.
 ///
 /// Since `super_native_extensions` owns native drops once any DropRegion exists,
 /// OS-file drops are handled here rather than via a separate `desktop_drop`.
@@ -272,16 +280,22 @@ class NativePaneDropRegion extends StatefulWidget {
     super.key,
     required this.child,
     this.onDrop,
-    this.onOsFiles,
-    this.onOsFileData,
+    this.onOsDrop,
     this.scrollController,
     this.highlightColor,
     this.borderRadius,
   });
 
   final void Function(PaneDragData data)? onDrop;
-  final void Function(List<String> paths)? onOsFiles;
-  final Future<void> Function(DroppedBytes file)? onOsFileData;
+
+  /// Asked once for a drop, at the moment of it.
+  final OsDrop Function()? onOsDrop;
+
+  @visibleForTesting
+  void Function(List<String> paths)? get onOsFiles => onOsDrop?.call().paths;
+  @visibleForTesting
+  Future<void> Function(DroppedBytes file)? get onOsFileData =>
+      onOsDrop?.call().data;
   final ScrollController? scrollController;
   final Widget child;
   final Color? highlightColor;
@@ -358,7 +372,7 @@ class _NativePaneDropRegionState extends State<NativePaneDropRegion> {
     return paths;
   }
 
-  /// Reads each dropped item as BYTES and hands it to [onOsFileData].
+  /// Reads each dropped item as BYTES and hands it to [OsDrop]'s `data`.
   ///
   /// Sequential, and awaited INSIDE the `onFile` callback, because the reader
   /// contract says the stream must be requested there and may be taken only
@@ -424,7 +438,7 @@ class _NativePaneDropRegionState extends State<NativePaneDropRegion> {
       );
     }
     return DropRegion(
-      formats: widget.onOsFiles != null || widget.onOsFileData != null
+      formats: widget.onOsDrop != null
           ? const [Formats.plainText, Formats.fileUri]
           : const [Formats.plainText],
       hitTestBehavior: HitTestBehavior.opaque,
@@ -438,7 +452,7 @@ class _NativePaneDropRegionState extends State<NativePaneDropRegion> {
         // BOTH routes count. Promising copy when only the PATH route exists is
         // what made a browser drop vanish: the badge said it would work, the
         // format was never provided, and nothing happened.
-        return widget.onOsFiles != null || widget.onOsFileData != null
+        return widget.onOsDrop != null
             ? DropOperation.copy
             : DropOperation.none;
       },
@@ -458,10 +472,12 @@ class _NativePaneDropRegionState extends State<NativePaneDropRegion> {
           widget.onDrop?.call(own);
           return;
         }
-        // Taken now: while the files are read this can be about another folder,
-        // or gone.
-        final toPaths = widget.onOsFiles;
-        final toData = widget.onOsFileData;
+        // Asked now, not when this was drawn, which can be a movement ago, and not
+        // later: while the files are read this can be about another folder, or
+        // gone.
+        final to = widget.onOsDrop?.call();
+        final toPaths = to?.paths;
+        final toData = to?.data;
         // PATHS FIRST wherever they exist: the host then has rclone copy the
         // file itself and no bytes travel through the UI at all.
         if (toPaths != null) {

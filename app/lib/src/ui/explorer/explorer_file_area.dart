@@ -483,9 +483,6 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
         }
         final c = AircloneTheme.of(context);
         final searching = s.filter.trim().isNotEmpty;
-        // Of the files of one drop the last can come in minutes after the first,
-        // with another folder open or this view gone. Every drag draws this anew.
-        final (w, remote, path) = _uploadTo(s);
         return Listener(
           behavior: HitTestBehavior.translucent,
           onPointerDown: (_) => _activate(),
@@ -493,10 +490,17 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
             color: style.content,
             child: NativePaneDropRegion(
               onDrop: _dropped,
-              onOsFiles: (paths) =>
-                  uploadLocal(w.context, w.ref, paths, remote, path),
-              onOsFileData: (file) =>
-                  uploadDroppedBytes(w.context, w.ref, file, remote, path),
+              onOsDrop: () {
+                // All files of one drop go to one folder, also when the last
+                // comes minutes later, with another one open or this view gone.
+                final (w, remote, path) = _uploadTo(_state);
+                return (
+                  paths: (paths) =>
+                      uploadLocal(w.context, w.ref, paths, remote, path),
+                  data: (file) =>
+                      uploadDroppedBytes(w.context, w.ref, file, remote, path),
+                );
+              },
               // The flat views show the target themselves, in detail.
               highlightColor: flat || tree ? Colors.transparent : c.primary,
               child: Focus(
