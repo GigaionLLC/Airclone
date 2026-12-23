@@ -1,0 +1,3 @@
+#!/bin/sh
+# No real names in the message. See pre-commit.
+grep -v '^#' "$1" | sh "$(dirname "$0")/names.sh" "the message"

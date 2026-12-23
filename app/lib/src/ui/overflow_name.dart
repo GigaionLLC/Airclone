@@ -66,7 +66,7 @@ class OverflowName extends StatelessWidget {
       final fits = full.width <= width;
       // Where the line runs out, by CHARACTER — not by word. Letting the line
       // breaker choose would break at the last `-`, which for a name like
-      // `S3-PX1_braunsynology1-backup` can leave line one holding just `S3-`.
+      // `S3-HOME_examplenas1-backup` can leave line one holding just `S3-`.
       // Filling line one and letting the remainder fall through is both what
       // was asked for and the more legible of the two.
       var split = fits

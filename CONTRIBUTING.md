@@ -132,7 +132,8 @@ Flutter lags the pinned version.
 - **Commits.** Use `type(scope): summary`, for example `fix(browser): …` or `docs(readme): …`, with
   a body that says *why*. `git log` has plenty of examples.
 - **No secrets or personal data.** This repository is public. Never commit tokens, config files,
-  real remote names, email addresses or street addresses. Use placeholders.
+  real remote names, email addresses or street addresses. Use invented ones, also in tests and
+  comments. `python tool/check_names.py` finds the usual slips, and CI runs it too.
 - **One change per pull request.** A focused pull request gets reviewed sooner.
 
 ## What happens next

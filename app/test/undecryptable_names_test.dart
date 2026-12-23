@@ -38,7 +38,7 @@ void main() {
     test('ignores every other line the engine writes', () {
       expect(
         isUndecryptableNameLine(
-          '2026/09/09 09:34:48 NOTICE: FM2449-RSYNCNET: No host key validation '
+          '2026/09/09 09:34:48 NOTICE: AB1234-EXAMPLE: No host key validation '
           'is being performed.',
         ),
         isFalse,

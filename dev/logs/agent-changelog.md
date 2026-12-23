@@ -13,6 +13,17 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-23] - Invented names in examples, and a check for it
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/overflow_name.dart` (comment), four tests, `tool/check_names.py` (new) and its
+test, `.githooks/` (new), `.github/workflows/ci.yml`, `AGENT.md` rule 21, `CONTRIBUTING.md`, `dev/README.md`,
+`dev/code-change-guide.md`, `dev/ci-triage-playbook.md`, this changelog.
+**Database/API Changes:** None
+**Summary:** Jake asked to replace the real names left in a comment and in tests, and to stop new ones. CI now fails
+on home folders, computer names and remotes in log lines that are not on a short list of invented ones; the git hooks
+compare each commit with a private list that is not in git. No behaviour of the app changes. History stays as it is.
+
 ## [2026-12-14] - v1.1.0 release notes and store notes
 
 **Agent:** Claude Code (Claude Opus 5.5)

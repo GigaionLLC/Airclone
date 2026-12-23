@@ -240,6 +240,19 @@ Store shapes, contexts, and data models.
     behaviour and record the mismatch in the changelog entry. A headline limit that changes also
     changes the short list in the README's **What works on each platform** section.
 
+21. **Examples use invented names, never the ones from a real session.** This repository is public,
+    and a comment, test, doc or commit message that starts as a paste from the maintainer's own
+    setup publishes it: a log line, a home folder, the name of a remote. It has happened several
+    times. So replace the name **before** you paste: `/home/me`, `C:\Users\me`, `S3-HOME`,
+    `AB1234-EXAMPLE`. Keep the shape that matters (the length, the `-`, the digits), not the name.
+    - `python tool/check_names.py` finds the shapes, and CI's `docs` job fails on them. It cannot
+      know a real name that looks like any other word.
+    - The git hooks in [`.githooks/`](.githooks/) can: they compare a commit and its message with a
+      private list outside git. Turn them on once per clone:
+      `git config core.hooksPath .githooks`.
+    - GitHub writes the account's own email address into a squash merge. Give the public one:
+      `gh pr merge <n> --squash --author-email <id>+<login>@users.noreply.github.com`.
+
 ## ✅ Mandatory Wrap-Up Protocol
 Whenever a task or feature is complete — including when the user says "wrap up", "we're done", "ship
 it", "that's it", or closes out a conversation — you **MUST**:
