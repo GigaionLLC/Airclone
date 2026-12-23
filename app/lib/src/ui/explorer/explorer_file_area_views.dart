@@ -630,6 +630,7 @@ extension _Drawing on _ExplorerFileAreaState {
               SortKey.name => ExplorerColumn.name,
               SortKey.modified => ExplorerColumn.modified,
               SortKey.size => ExplorerColumn.size,
+              SortKey.type => ExplorerColumn.type,
             },
       ascending: byType ?? s.ascending,
       onSort: (column) => _views.sortBy(_pane, switch (column) {

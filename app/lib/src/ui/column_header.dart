@@ -3,15 +3,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:airclone_rc/airclone_rc.dart';
+import '../state/file_type_label.dart';
 import 'theme/tokens.dart';
 
 /// Which column the file list is currently sorted by.
-enum SortKey { name, size, modified }
+///
+/// [type] is for the layouts of `sortsByTypeIn` (`state/arranged_layout.dart`).
+enum SortKey { name, size, modified, type }
 
 /// Comparator for [RcloneFile] entries used to drive sortable columns.
 ///
-/// Folders are ALWAYS grouped before files, regardless of [key] or
-/// [ascending]. Within the same type, entries are compared by [key]:
+/// Folders are grouped before files, regardless of [key] or [ascending], unless
+/// [foldersFirst] is false. Within the same type, entries are compared by [key]:
 /// - [SortKey.name]: case-insensitive name.
 /// - [SortKey.size]: byte size.
 /// - [SortKey.modified]: [RcloneFile.modTime], with `null` modTimes sorted
@@ -23,10 +26,11 @@ int compareRcloneFiles(
   RcloneFile a,
   RcloneFile b,
   SortKey key,
-  bool ascending,
-) {
+  bool ascending, {
+  bool foldersFirst = true,
+}) {
   // Folders first — this is independent of sort key/direction.
-  if (a.isDir != b.isDir) {
+  if (foldersFirst && a.isDir != b.isDir) {
     return a.isDir ? -1 : 1;
   }
 
@@ -49,13 +53,17 @@ int compareRcloneFiles(
       } else {
         primary = am.compareTo(bm);
       }
+    case SortKey.type:
+      primary = fileTypeLabel(a).compareTo(fileTypeLabel(b));
   }
 
   if (!ascending) primary = -primary;
   if (primary != 0) return primary;
 
   // Stable tie-break: case-insensitive name ascending.
-  return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+  final byName = a.name.toLowerCase().compareTo(b.name.toLowerCase());
+  // Some remotes allow a file and a folder with one name.
+  return byName != 0 || a.isDir == b.isDir ? byName : (a.isDir ? -1 : 1);
 }
 
 /// User-adjustable widths (in logical pixels) for the two fixed Details

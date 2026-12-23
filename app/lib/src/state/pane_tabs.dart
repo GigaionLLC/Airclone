@@ -27,6 +27,7 @@ extension type PaneTab._(_Session _ses) {
                 ? BrowserController._viewModeFrom(saved.viewMode)
                 : like.viewMode,
             gridSize: saved?.gridSize ?? like.gridSize,
+            listSize: saved?.listSize ?? like.listSize,
             sortKey: saved != null
                 ? BrowserController._sortKeyFrom(saved.sortKey)
                 : like.sortKey,
