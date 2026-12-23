@@ -537,6 +537,7 @@ extension _Following on _LinuxFileAreaState {
     final remote = s.remote!;
     final file = row.file!;
     final ops = ref.read(fileOpsProvider);
+    final usesSignIn = ref.read(remoteUsesSignInProvider(remote.type));
     var open = true;
     Future<String?> rename(String name) async {
       String? why;
@@ -549,7 +550,15 @@ extension _Following on _LinuxFileAreaState {
         );
         _renamed = (place, joinPath(row.folder, name));
       } catch (e) {
-        why = failureReason(e);
+        why =
+            changeFailureReason(
+              '$e',
+              remote: remote.name,
+              isLocal: remote.isLocal,
+              usesSignIn: usesSignIn,
+              names: [file.name, name, ...row.folder.split('/')],
+            ) ??
+            failureReason(e);
         if (!open && mounted) {
           showLinuxMessage(context, 'Not renamed: ${file.name}. $why');
         }
