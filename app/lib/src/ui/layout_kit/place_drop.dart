@@ -203,6 +203,13 @@ class KitPlaceDropAreaState extends ConsumerState<KitPlaceDropArea> {
           label: '',
         );
 
+  /// The place that the label named last, or [now] without a label.
+  KitPlace? _shown(KitPlace? now) {
+    final last = _last;
+    final place = last == null ? now : last.place;
+    return place == null ? null : _labelled(place, last?.target);
+  }
+
   /// Files from another app, which are always copied.
   Future<void> _upload(
     KitPlace? place,
@@ -225,14 +232,14 @@ class KitPlaceDropAreaState extends ConsumerState<KitPlaceDropArea> {
       onOsFiles: !takes
           ? null
           : (paths) => _upload(
-              _last == null ? place : _last!.place,
+              _shown(place),
               (w, to) =>
                   uploadLocal(w.context, w.ref, paths, to.remote, to.path),
             ),
       onOsFileData: !takes
           ? null
           : (file) => _upload(
-              place,
+              _shown(place),
               (w, to) => uploadDroppedBytes(
                 w.context,
                 w.ref,
