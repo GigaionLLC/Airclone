@@ -18,6 +18,9 @@ String? windowsPackageFamilyName() => null;
 /// behaviour it already documents for every other platform.
 int? windowsFileAttributes(String absolutePath) => null;
 
+/// Null: "cannot be asked", so nothing is concluded from it.
+String? windowsFolderIdentity(String absolutePath) => null;
+
 /// The web build downloads no engine, so no real ABI applies. Named rather than
 /// empty so it is recognisable if it ever reaches a log.
 String nativeAbiName() => 'web';

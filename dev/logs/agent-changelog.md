@@ -13,6 +13,14 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22] - Remembered answers that had become wrong, and tasks that start while files are put back
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/`: `disk_identity.dart` (new), `same_place.dart`, `remote_nature.dart`, `places_apart.dart`, `transfer_service.dart`, `leftovers.dart`, `add_remote_controller.dart`, `config_transfer_controller.dart`; `app/lib/src/native/native_probes_io.dart`, `native_probes_web.dart`; `write_safety_test.dart`, `reconnect_remote_test.dart`; `wiki/features/feat-file-browser.md`
+**Database/API Changes:** The hashes in `places_apart` hold more, so earlier answers are asked for once more.
+**Summary:** "These are two places" was kept for 30 days also when the path led to another disk by then, when a remote behind a chunker or union was edited, or after signing in to another account. With an old listing on the server, a move then destroyed the only copy.
+A folder needs one mark online, not two. A task that starts while old files are put back waits for that.
+
 ## [2026-12-22] - Fewer marks online, leftovers offered at the start, faster local moves
 
 **Agent:** Claude Code (Claude Opus 5.6)

@@ -7,10 +7,27 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// so that nothing has to be made online to find it out again.
 ///
 /// What is asked with holds everything that is set for the remotes. When one of
-/// them is edited or renamed, or a drive is mounted, it is another question.
+/// them is edited or renamed, or a drive is mounted, it is another question. So
+/// it is when another disk has the letter or a link leads elsewhere, because it
+/// also holds which folder of which disk is meant.
 abstract final class PlacesApart {
   static const _key = 'places_apart';
   static const _for = Duration(days: 30);
+
+  /// How often it was forgotten, for what is kept elsewhere.
+  static int get forgotten => _forgotten;
+  static int _forgotten = 0;
+
+  /// Somebody has signed in to a remote again or replaced its settings. Not
+  /// everything that this changes can be seen in them.
+  static Future<void> forget() async {
+    _forgotten++;
+    try {
+      await (await SharedPreferences.getInstance()).remove(_key);
+    } catch (_) {
+      // There is nothing kept then.
+    }
+  }
 
   static Map<String, dynamic> _read(SharedPreferences p) {
     final known = jsonDecode(p.getString(_key) ?? '{}');

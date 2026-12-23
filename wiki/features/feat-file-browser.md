@@ -231,8 +231,12 @@ It is never made between two different services (Google Drive and OneDrive), nor
 compared with a disk that can be written to. A drive that this engine has mounted counts as its remote
 ([`remote_nature.dart`](../../app/lib/src/state/remote_nature.dart)). An answer that needed a mark online is kept
 for 30 days per pair of folders ([`places_apart.dart`](../../app/lib/src/state/places_apart.dart), hashes only), for
-every kind of transfer. The settings of both remotes are part of the hash, so editing, renaming or mounting asks
-again. The disk is always asked again, because it can be another one under the same letter. This does not notice a
+every kind of transfer. The hash holds everything that could make it wrong: the settings of both remotes and of those
+they lead to (a chunker, union or combine), the lasting part of the sign-in where a service has one, and for a disk
+which folder of which volume it is ([`disk_identity.dart`](../../app/lib/src/state/disk_identity.dart)). So another
+disk under the same letter, a link that leads elsewhere, an edit, a rename or a mount asks again. What cannot be told
+is not kept: a crypt on a disk, and any disk on iOS. Signing in, editing or importing remotes in the app forgets all
+answers. What a server itself serves at one address can change without any of this showing. This does not notice a
 chunker or union over the other side, nor a server whose top folder is involved while its listing is still an old
 one.
 
@@ -254,7 +258,8 @@ ones, and Retry puts them back first.
 `leftovers/` of the app's own folder ([`leftovers.dart`](../../app/lib/src/state/leftovers.dart)), and struck out when
 it is over. At the next start [a dialog](../../app/lib/src/ui/leftovers_dialog.dart) offers to put the old files back or to
 remove the leftovers. Nothing happens by itself. Every run of the app, headless ones too, holds a lock that the
-system releases when it ends; what belongs to a run that is alive is not offered. Putting back replaces nothing:
+system releases when it ends; what belongs to a run that is alive is not offered. While old files are put back, a
+transfer to the same folder waits (`whileOthersWait`): tasks that are due begin at the same start. Putting back replaces nothing:
 old files that have a new one in their place stay where they are until they are removed. Not written down, and so
 not offered: a remote written out with its options, because these can hold a password. The Type column calls the
 names `airclone-old-…` and `airclone-extract-…` what they are.

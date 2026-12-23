@@ -8,19 +8,30 @@ import 'same_place.dart';
 /// What is behind a remote, as far as it matters for finding out whether two
 /// of them lead to one place (see [SamePlace]).
 class Nature {
-  const Nature({this.onDisk = false, this.type, this.vendor, this.config = ''});
+  const Nature({
+    this.onDisk = false,
+    this.disk,
+    this.type,
+    this.vendor,
+    this.config = '',
+  });
 
   /// A folder of this computer, or what looks like one.
   final bool onDisk;
+
+  /// Which one, as the system writes it. Null when the names in it are not those
+  /// on the disk.
+  final String? disk;
 
   /// The engine's name for the kind of remote, null when it is not known. Of an
   /// alias or a crypt it is that of the remote it leads to.
   final String? type;
   final String? vendor;
 
-  /// Everything that is set for it. It differs once the remote was edited. Can
-  /// hold a password: only for a hash.
-  final String config;
+  /// Everything that is set for it and for the remotes that it leads to. It
+  /// differs once one of them was edited. Null when that cannot be read. Can hold
+  /// a password: only for a hash.
+  final String? config;
 
   /// The online service that has the files. It is never a view of a disk or of
   /// another service. Null for a server, which can be one, and for what is not
@@ -61,25 +72,38 @@ class Natures {
   Future<Nature> of(String fs) => _of(fs, 0);
 
   Future<Nature> _of(String fs, int depth) async {
-    if (isDisk(fs)) return const Nature(onDisk: true);
+    if (isDisk(fs)) return Nature(onDisk: true, disk: fs);
     final (:name, :options) = _parts(placeOf(fs).first);
     Map<String, Object?> config = options;
+    var known = true;
     if (name.startsWith(':')) {
       config = {'type': name.substring(1), ...options};
     } else {
       try {
-        config = {...await RcApi(_client).config.get(name), ...options}
-          // It is another one every hour.
-          ..remove('token');
+        config = {...await RcApi(_client).config.get(name), ...options};
       } catch (_) {
-        // Then its kind is not known.
+        known = false; // Nor is its kind.
       }
     }
     final type = config['type'];
-    final own = jsonEncode([
-      for (final key in config.keys.toList()..sort()) [key, '${config[key]}'],
+    final set = jsonEncode([
+      for (final key in config.keys.toList()..sort())
+        [key, key == 'token' ? _account(type, config[key]) : '${config[key]}'],
     ]);
-    if (type == 'local') return Nature(onDisk: true, config: own);
+    // What comes after the name of the remote.
+    final below = placeOf(fs).skip(1).join('/');
+    if (type == 'local') {
+      final root = placeOf(fs).first.endsWith('/') ? '/' : '';
+      return Nature(
+        onDisk: true,
+        disk: _drive.hasMatch(below.split('/').first)
+            ? '$below/'
+            : '$root$below',
+        config: known ? set : null,
+      );
+    }
+    final behind = known ? await _behind(config, depth) : null;
+    final own = behind == null ? null : '$set$behind';
     final inner = config['remote'];
     if (const {'alias', 'crypt'}.contains(type) &&
         inner is String &&
@@ -87,9 +111,15 @@ class Natures {
       final n = await _of(inner, depth + 1);
       return Nature(
         onDisk: n.onDisk,
+        disk: switch (n.disk) {
+          final d? when type == 'alias' && below.isNotEmpty =>
+            d.endsWith('/') ? '$d$below' : '$d/$below',
+          final d when type == 'alias' => d,
+          _ => null,
+        },
         type: n.type,
         vendor: n.vendor,
-        config: '$own${n.config}',
+        config: own,
       );
     }
     return Nature(
@@ -97,6 +127,48 @@ class Natures {
       vendor: config['vendor'] is String ? config['vendor'] as String : null,
       config: own,
     );
+  }
+
+  /// What is set for the remotes that one with [config] leads to: a chunker, a
+  /// union and others name them in their own settings. Null when that cannot be
+  /// read.
+  Future<String?> _behind(Map<String, Object?> config, int depth) async {
+    final leads = [
+      for (final key in const ['remote', 'upstreams'])
+        if (config[key] case final String to when to.contains(':')) to,
+    ].join(' ');
+    if (leads.isEmpty) return '';
+    if (depth >= 5) return null;
+    try {
+      final all = await RcApi(_client).config.listRemotes();
+      final out = StringBuffer();
+      for (final name in all..sort()) {
+        // One too many does no harm.
+        if (!leads.contains('$name:') && !leads.contains('$name,')) continue;
+        final its = (await _of('$name:', depth + 1)).config;
+        if (its == null) return null;
+        out.write(jsonEncode([name, its]));
+      }
+      return '$out';
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// What stays the same in a [token] until somebody signs in again, perhaps to
+  /// another account. Most of it is new every hour, and with some services all
+  /// of it: signing in here makes the app forget what it has found out.
+  static String _account(Object? type, Object? token) {
+    try {
+      final all = jsonDecode('$token') as Map;
+      final lasting = all['refresh_token'];
+      if (lasting == null || lasting == '') return '${all['access_token']}';
+      return const {'drive', 'dropbox', 'google photos', 'zoho'}.contains(type)
+          ? '$lasting'
+          : '';
+    } catch (_) {
+      return '';
+    }
   }
 
   /// The name and the options in `name,key=value,other='a:b':`.

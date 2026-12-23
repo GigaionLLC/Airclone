@@ -14,6 +14,7 @@ import 'name_conflict.dart';
 import 'same_place.dart';
 import 'set_aside.dart';
 import 'task_run_gate.dart';
+import 'transfer_service.dart';
 
 /// What was at work when something was set aside.
 enum LeftoverKind {
@@ -273,6 +274,17 @@ class Leftovers {
     return inside.any((f) => f.name == name);
   }
 
+  /// Does [work] while no transfer is at the same place: not one that runs
+  /// already, and not one that a task begins meanwhile.
+  Future<Leftover?> _alone(Leftover l, Future<Leftover?> Function() work) =>
+      _ref.read(transferServiceProvider).whileOthersWait(
+        (fs: l.fs, path: l.path),
+        () {
+          _checkFree(l);
+          return work();
+        },
+      );
+
   void _checkFree(Leftover l) {
     if (!_ref.exists(jobsControllerProvider)) return;
     final place = placeOf(l.fs, l.path).join('/').toLowerCase();
@@ -303,8 +315,9 @@ class Leftovers {
 
   /// Puts back the old files that have nothing in their place. Returns what is
   /// left then: old files that a new one has replaced. They are not deleted.
-  Future<Leftover?> putBack(Leftover l) async {
-    _checkFree(l);
+  Future<Leftover?> putBack(Leftover l) => _alone(l, () => _putBack(l));
+
+  Future<Leftover?> _putBack(Leftover l) async {
     final client = _client;
     final remote = Remote(name: '', type: '', fs: l.fs);
     final old = l.old;
@@ -333,8 +346,9 @@ class Leftovers {
   }
 
   /// Deletes what is left over. The files in their place stay as they are.
-  Future<Leftover?> remove(Leftover l) async {
-    _checkFree(l);
+  Future<Leftover?> remove(Leftover l) => _alone(l, () => _remove(l));
+
+  Future<Leftover?> _remove(Leftover l) async {
     final remote = Remote(name: '', type: '', fs: l.fs);
     final ops = _ref.read(fileOpsProvider);
     for (final path in [?l.old, ?l.unpacked]) {

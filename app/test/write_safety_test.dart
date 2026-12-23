@@ -12,11 +12,13 @@ import 'package:airclone/src/state/archive_command.dart';
 import 'package:airclone/src/state/archive_service.dart';
 import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/delete_service.dart';
+import 'package:airclone/src/state/disk_identity.dart';
 import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/file_ops.dart';
 import 'package:airclone/src/state/jobs_controller.dart';
 import 'package:airclone/src/state/leftovers.dart';
 import 'package:airclone/src/state/name_conflict.dart';
+import 'package:airclone/src/state/places_apart.dart';
 import 'package:airclone/src/state/scheduler_controller.dart';
 import 'package:airclone/src/state/settings_controller.dart';
 import 'package:airclone/src/state/set_aside.dart';
@@ -70,6 +72,9 @@ class _Disk implements RcloneClient {
 
   /// What is set for a remote, by its name.
   final configs = <String, Map<String, String>>{};
+
+  /// Which disk has the letter now. Null when that cannot be told.
+  String? volume = 'one';
 
   /// What this engine has mounted, `drive: remote`.
   final mounts = <String, String>{};
@@ -206,6 +211,10 @@ class _Disk implements RcloneClient {
             'CaseInsensitive': ignoresCase || caseless.contains('${p['fs']}'),
           },
         };
+      case 'config/listremotes':
+        return {
+          'remotes': [...configs.keys],
+        };
       case 'config/get':
         return configs[p['name']] ?? {};
       case 'mount/listmounts':
@@ -323,6 +332,11 @@ ProviderContainer _container(
   final c = ProviderContainer(
     overrides: [
       engineControllerProvider.overrideWith(() => _Engine(client)),
+      if (client is _Disk)
+        diskIdentityProvider.overrideWithValue(
+          (path) async =>
+              client.volume == null ? null : '${client.volume} $path',
+        ),
       ...overrides,
     ],
   );
@@ -979,7 +993,13 @@ void main() {
     test('a server is asked after the disk, until it is edited', () async {
       final disk = alike()..configs['box'] = {'type': 'sftp', 'host': 'one'};
       expect(await marks(disk), ['C', 'box']);
-      // The disk can be another one by now, so that is not kept.
+      // It is always asked: that leaves no trace online.
+      expect(await marks(disk), ['C']);
+      for (final another in ['two', null, null]) {
+        disk.volume = another;
+        expect(await marks(disk), ['C', 'box'], reason: 'disk $another');
+      }
+      disk.volume = 'one';
       expect(await marks(disk), ['C']);
       disk.configs['box'] = {'type': 'sftp', 'host': 'two'};
       expect(await marks(disk), ['C', 'box']);
@@ -996,6 +1016,80 @@ void main() {
       expect(await marks(disk, src: _gd), ['box']);
       disk.configs['gd']!['token'] = 'the next hour';
       expect(await marks(disk, src: _gd), isEmpty);
+    });
+
+    test('what a remote leads to is part of what is kept', () async {
+      // A move between them would send the files over themselves.
+      for (final wrap in [
+        {'type': 'chunker', 'remote': 'nas:Documents'},
+        {'type': 'union', 'upstreams': 'other:x "nas:My Documents:ro"'},
+        {'type': 'combine', 'upstreams': 'x=other: y=nas:'},
+        {'type': 'alias', 'remote': 'inner:'},
+      ]) {
+        final disk = alike()
+          ..configs.addAll({
+            'gd': wrap,
+            'inner': {'type': 'union', 'upstreams': 'nas:a other:b'},
+            'nas': {'type': 'sftp', 'host': 'one'},
+            'box': {'type': 'sftp', 'host': 'two'},
+          });
+        expect(await marks(disk, src: _gd), isNotEmpty);
+        expect(await marks(disk, src: _gd), isEmpty, reason: 'kept');
+        disk.configs['nas']!['host'] = 'two';
+        expect(await marks(disk, src: _gd), isNotEmpty, reason: '$wrap');
+      }
+    });
+
+    test('for a folder one mark online is enough', () async {
+      final disk = alike()
+        ..configs['box'] = {'type': 'webdav', 'vendor': 'nextcloud'};
+      final job = await _move(
+        _container(disk),
+        'Documents',
+        'Documents',
+        src: _pc,
+        dst: _box,
+        type: JobType.copy,
+      );
+      expect(job.status, JobStatus.success, reason: job.error);
+      expect(
+        [for (final p in disk.sent('operations/mkdir')) '${p['fs']}'],
+        ['C:/', 'box:'],
+      );
+    });
+
+    test('signing in to another account asks again', () async {
+      String token(String lasting, String hour) =>
+          jsonEncode({'access_token': hour, 'refresh_token': lasting});
+      final disk = alike()
+        ..configs.addAll({
+          'gd': {'type': 'drive', 'token': token('one', '1 pm')},
+          'box': {'type': 'drive', 'token': token('two', '1 pm')},
+        });
+      expect(await marks(disk, src: _gd), ['box']);
+      disk.configs['gd']!['token'] = token('one', '2 pm');
+      expect(await marks(disk, src: _gd), isEmpty);
+      disk.configs['gd']!['token'] = token('two', '3 pm');
+      expect(await marks(disk, src: _gd), ['box']);
+      // With some services the token does not tell.
+      expect(await marks(disk, src: _gd), isEmpty);
+      await PlacesApart.forget();
+      expect(await marks(disk, src: _gd), ['box']);
+    });
+
+    test('an edit counts at once, also within the same minute', () async {
+      final disk = alike()
+        ..configs.addAll({
+          'gd': {'type': 'sftp', 'host': 'one'},
+          'box': {'type': 'sftp', 'host': 'two'},
+        });
+      final c = _container(disk);
+      Future<Job> copy() =>
+          _move(c, 'Documents/f', 'Documents/f', dst: _box, type: JobType.copy);
+      expect((await copy()).status, JobStatus.success);
+      disk.configs['box']!['host'] = 'one';
+      disk.roots['box'] = 'pc/';
+      expect((await copy()).error, contains('under two names'));
     });
 
     test('a drive that is mounted here is what it was mounted from', () async {
@@ -2204,6 +2298,47 @@ void _realEngine() {
       timeout: const Timeout.factor(3),
     );
 
+    test('a task that starts while old files are put back waits', () async {
+      const n = 800;
+      final own = Directory('$root/own')..createSync();
+      final run = _Run(own);
+      const kept = 'airclone-old-abcdefgh1';
+      write({
+        for (var i = 0; i < n; i++) ...{
+          'b/$kept/$i': 'old $i',
+          'a/$i': 'new $i',
+        },
+      });
+      await run.store.begin(
+        't1',
+        kind: LeftoverKind.folder,
+        fs: '${disk.fs}b',
+        path: '',
+        old: kept,
+      );
+      await run.dies();
+      final client = c.read(engineControllerProvider).client!;
+      c.dispose();
+      final later = _Run(own);
+      c = _container(client, [
+        leftoverStoreProvider.overrideWithValue(later.store),
+      ]);
+      final left = c.read(leftoversProvider);
+      final found = (await left.find()).single;
+      final back = left.putBack(found);
+      while (!File('$root/w/b/0').existsSync()) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      final job = await task('${disk.fs}a', '${disk.fs}b');
+      expect(job.status, JobStatus.success, reason: job.error);
+      final rest = await back;
+      expect(rest, isNull);
+      // Put back first, and then replaced as the task says.
+      final now = read()..removeWhere((p, _) => p.contains('own/'));
+      expect(now, {for (var i = 0; i < n; i++) 'b/$i': 'new $i'});
+      await later.dies();
+    }, timeout: const Timeout.factor(3));
+
     test('old files that a server does not show yet are kept', () async {
       const n = 300;
       write({
@@ -2259,6 +2394,77 @@ void _realEngine() {
       expect(free.status, JobStatus.success, reason: free.error);
       expect(Directory('$root/w/free/c').listSync(), hasLength(n));
       expect(Directory('$root/w/free/a').existsSync(), isFalse);
+    }, timeout: const Timeout.factor(3));
+
+    test('what was two places can be one later', () async {
+      Future<void> lead(String to) async {
+        final link = Directory('$root/disk');
+        if (link.existsSync()) link.deleteSync();
+        final made = Platform.isWindows
+            ? await Process.run('cmd', [
+                ...['/c', 'mklink', '/J'],
+                ...[
+                  '$root/disk',
+                  '$root/$to',
+                ].map((p) => p.replaceAll('/', r'\')),
+              ])
+            : await Process.run('ln', ['-s', '$root/$to', '$root/disk']);
+        expect(made.exitCode, 0, reason: '${made.stderr}');
+      }
+
+      for (final d in ['file', 'folder']) {
+        write({'$d/x': 'x'});
+        File('$root/far/$d/x')
+          ..createSync(recursive: true)
+          ..writeAsStringSync('x');
+      }
+      final dav = await webdav();
+      final ops = RcApi(c.read(engineControllerProvider).client!).operations;
+      final link = Remote(
+        name: 'l',
+        type: 'local',
+        fs: '$root/disk/',
+        isLocal: true,
+      );
+      await lead('far');
+      const copies = TransferOptions();
+      for (final d in ['file', 'folder']) {
+        final job = d == 'file'
+            ? await _move(
+                c,
+                'file/x',
+                'file/x',
+                src: link,
+                dst: dav,
+                type: JobType.copy,
+              )
+            : await task('${link.fs}$d', '${dav.fs}$d', copies);
+        expect(job.status, JobStatus.success, reason: job.error);
+      }
+      // Another disk under the same letter, or a link that leads elsewhere.
+      await lead('w');
+      final client = c.read(engineControllerProvider).client!;
+      c.dispose();
+      c = _container(client);
+      const size = 30 << 20;
+      for (final d in ['file', 'folder']) {
+        await ops.list(dav.fs, d);
+        final big = File('$root/w/$d/big')
+          ..writeAsBytesSync(List.filled(size, 65));
+        final job = d == 'file'
+            ? await _move(
+                c,
+                'file/big',
+                'file/big',
+                src: link,
+                dst: dav,
+                replaces: false,
+              )
+            : await task('${link.fs}$d', '${dav.fs}$d', copies);
+        expect(big.existsSync() ? big.lengthSync() : 'gone', size, reason: d);
+        expect(job.error, contains('under two names'));
+      }
+      Directory('$root/disk').deleteSync();
     }, timeout: const Timeout.factor(3));
 
     test('so are two names of one bucket, and an open crypt', () async {

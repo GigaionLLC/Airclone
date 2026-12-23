@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../rclone/models/job.dart';
 import '../rclone/models/remote.dart';
 import 'package:airclone_rc/airclone_rc.dart';
+import 'disk_identity.dart';
 import 'engine_controller.dart';
 import 'file_ops.dart';
 import 'jobs_controller.dart';
@@ -275,7 +276,7 @@ class TransferService {
     final known = _known;
     return known != null && identical(known.client, client)
         ? known
-        : _known = SamePlace(client);
+        : _known = SamePlace(client, identity: _ref.read(diskIdentityProvider));
   }
 
   /// Why [from] cannot go to [to]: they are one thing under two names, or the
@@ -316,7 +317,21 @@ class TransferService {
     return write;
   }
 
+  /// Does [work] in the folder or file [at]. Transfers to the same place that
+  /// begin meanwhile wait until it is done.
+  Future<T> whileOthersWait<T>(Place at, Future<T> Function() work) async {
+    final write = _Write(-1, 0, [(from: at, to: at)])..isHeld = true;
+    _writes.add(write);
+    try {
+      return await work();
+    } finally {
+      write.isHeld = false;
+      _writes.remove(write);
+    }
+  }
+
   bool _isBusy(_Write w) {
+    if (w.jobId < 0) return w.isHeld;
     try {
       final jobs = _ref.read(jobsControllerProvider.notifier);
       return jobs.isUnderWay(w.jobId, w.attempt);
@@ -1234,6 +1249,9 @@ class _Write {
 
   /// True as long as it is not known.
   bool isFolder = true;
+
+  /// For one that is no job (see [TransferService.whileOthersWait]).
+  bool isHeld = false;
 }
 
 /// What a move is about to replace, kept until the new one is there.
