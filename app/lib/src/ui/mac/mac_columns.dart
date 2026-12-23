@@ -572,7 +572,7 @@ class _MacColumnsState extends ConsumerState<MacColumns> {
                       canStart: () => _press?.drags ?? false,
                       start: _startDrag,
                       picture: (files) => KitDragPicture(
-                        count: files.files.length,
+                        count: files.count,
                         icon: MacFileIcon(file: files.files.first, size: 44),
                         badge: style.accent,
                         badgeText: Colors.white,

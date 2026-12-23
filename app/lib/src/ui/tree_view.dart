@@ -4,11 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:airclone_rc/airclone_rc.dart';
 import '../rclone/models/remote.dart';
 import '../state/browser_controller.dart';
 import '../state/diagnostics.dart' show redactSensitive;
 import 'column_header.dart';
+import 'commands/entry_target.dart' show dragOf;
 import 'file_row.dart';
 import 'pane_drag.dart';
 import 'reveal_row.dart';
@@ -239,21 +239,15 @@ class _TreeViewState extends ConsumerState<TreeView> {
 
   // ── rows ───────────────────────────────────────────────────────────────────
 
-  /// What dragging [row] carries: the selected rows that share ITS folder when
-  /// it is selected (one source folder — the shape a drop target can take),
-  /// else the row alone. Rows selected in other folders are not silently
-  /// included under the wrong parent.
-  PaneDragData _dragData(TreeRow row) {
-    final files = <RcloneFile>[row.file];
-    if (widget.state.isTreeSelected(row.path)) {
-      files.clear();
-      for (final r in widget.state.selectedTreeRows) {
-        if (r.parentPath == row.parentPath) files.add(r.file);
-      }
-      if (files.isEmpty) files.add(row.file);
-    }
-    return PaneDragData(widget.paneRemote, row.parentPath, files);
-  }
+  /// What dragging [row] carries: the selected rows when it is one of them, each
+  /// from the folder it is in, else the row alone.
+  PaneDragData _dragData(TreeRow row) => dragOf(
+    widget.paneRemote,
+    row,
+    widget.state.isTreeSelected(row.path)
+        ? widget.state.selectedTreeRows
+        : [row],
+  );
 
   Widget _disclosure(TreeRow row, AircloneColors c) {
     if (!row.isDir) return const SizedBox(width: _disclosureWidth);
