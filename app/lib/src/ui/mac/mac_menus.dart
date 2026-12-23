@@ -4,15 +4,20 @@ library;
 
 import 'package:flutter/widgets.dart';
 
+import '../../state/arranged_layout.dart' show narrowViewsProvider;
 import '../../state/browser_controller.dart' show ViewMode;
 import '../../state/host_platform.dart';
 import '../commands/app_commands.dart';
 import '../commands/thumbnail_commands.dart';
 import '../layout_kit/menu.dart';
 import '../layout_kit/places.dart';
+import '../../state/tree_state.dart' show leafOf;
+import 'mac_compact_menus.dart' show macSettingsPage;
 import 'mac_icons.dart';
 import 'mac_info.dart';
 import 'mac_menu.dart';
+import 'mac_touch_form.dart';
+import 'mac_touch_select.dart' show MacTouchCommands;
 
 enum MacMenu {
   /// Right-click on one or more entries, or the menu key with a selection.
@@ -56,8 +61,22 @@ Future<void> showMacMenu(
     macMenuRows(s, macMenuGroups(menu)),
     at: at,
     below: below,
+    title: _titleOf(menu, s),
   );
 }
+
+String _titleOf(MacMenu menu, CommandScope s) => switch (menu) {
+  MacMenu.item => switch (s.files) {
+    [final one] => one.name,
+    final many => '${many.length} items',
+  },
+  MacMenu.place when s.place!.path.isNotEmpty => leafOf(s.place!.path),
+  MacMenu.place => s.place!.remote.name,
+  MacMenu.tab => s.tabs.tabs[s.tabIndex].label,
+  MacMenu.folder || MacMenu.view when s.remote != null =>
+    s.state.openFolder.isEmpty ? s.remote!.name : leafOf(s.state.openFolder),
+  _ => 'More',
+};
 
 /// What the commands call [place].
 CommandPlace macPlace(KitPlace place) => CommandPlace(
@@ -318,15 +337,50 @@ List<List<AppCommand>> macMenuGroups(MacMenu menu) => switch (menu) {
 };
 
 /// [groups] as rows, leaving out what does not apply. Most rows have no icon.
-List<KitMenuEntry> macMenuRows(CommandScope s, List<List<AppCommand>> groups) =>
-    [
-      for (final (n, group) in menuGroups(s, groups).indexed) ...[
-        if (n > 0) const KitMenuSeparator(),
-        for (final c in group)
-          // Without a bin the row above says the same.
-          if (c != AppCommands.deleteForGood || s.binName != null) _row(s, c),
-      ],
-    ];
+List<KitMenuEntry> macMenuRows(CommandScope s, List<List<AppCommand>> groups) {
+  final touch = macIsTouch(s.ref);
+  final compact = macIsCompact(s.ref);
+  final narrow = s.ref.read(narrowViewsProvider);
+  return [
+    for (final (n, group) in menuGroups(s, [
+      for (final group in groups)
+        [
+          for (final c in group)
+            // Without a bin the row above says the same.
+            if ((c != AppCommands.deleteForGood || s.binName != null) &&
+                !(compact && !_fitsCompact(s, c)) &&
+                !(narrow && _wideViews.contains(c)))
+              compact && c == AppCommands.settings
+                  ? macSettingsPage
+                  : touch
+                  ? MacTouchCommands.of(c)
+                  : c,
+        ],
+    ]).indexed) ...[
+      if (n > 0) const KitMenuSeparator(),
+      for (final c in group) _row(s, c, touch: touch, compact: compact),
+    ],
+  ];
+}
+
+/// What one narrow column has no room for. Two sides are shown one at a time
+/// there, so what goes to the other one stays while there is another.
+bool _fitsCompact(CommandScope s, AppCommand c) =>
+    !_wideOnly.contains(c) && (s.split || !_twoSides.contains(c));
+
+final _wideOnly = {
+  AppCommands.navPane,
+  AppCommands.previewPane,
+  AppCommands.details,
+  AppCommands.properties,
+  AppCommands.pathBar,
+  AppCommands.statusBar,
+  AppCommands.transfersPanel,
+  AppCommands.nextRegion,
+  AppCommands.previousRegion,
+};
+final _wideViews = {AppCommands.viewColumns, AppCommands.viewOneLarge};
+final _twoSides = {AppCommands.splitView, AppCommands.openOtherPane};
 
 final _withIcon = {..._fourViews, AppCommands.share, AppCommands.delete};
 
@@ -341,13 +395,21 @@ final _shownOrHidden = {
   AppCommands.transfersPanel: 'Transfers List',
 };
 
-KitMenuItem _row(CommandScope s, AppCommand c) {
-  final glyph = _withIcon.contains(c) ? macCommandGlyph(c, s) : null;
+KitMenuItem _row(
+  CommandScope s,
+  AppCommand c, {
+  required bool touch,
+  required bool compact,
+}) {
+  final glyph = touch && compact || _withIcon.contains(c)
+      ? macCommandGlyph(c, s)
+      : null;
   final said = _shownOrHidden.containsKey(c);
   return KitMenuItem(
     label: macCommandLabel(c, s),
     art: glyph == null ? null : MacIcon(glyph),
-    shortcut: s.shortcutOf(c),
+    // Most who use fingers have no keys.
+    shortcut: touch ? null : s.shortcutOf(c),
     blocked: c.blocked(s),
     tooltip: c.detail?.call(s),
     // A tick also where it is one of several, as there.
@@ -364,14 +426,16 @@ String macCommandLabel(AppCommand c, CommandScope s) {
   if (_shownOrHidden[c] case final part?) {
     return '${c.isOn!(s) ? 'Hide' : 'Show'} $part';
   }
-  if (c == AppCommands.copy || c == AppCommands.compress) {
-    final verb = c == AppCommands.copy ? 'Copy' : 'Compress';
+  // By their ids: under fingers they are commands of their own.
+  final copies = c.id == AppCommands.copy.id;
+  if (copies || c.id == AppCommands.compress.id) {
+    final verb = copies ? 'Copy' : 'Compress';
     final what = switch (s.files.length) {
       0 => '',
       1 => ' "${_short(s.files.single.name)}"',
       final n => ' $n Items',
     };
-    return '$verb$what${c == AppCommands.copy ? '' : '\u2026'}';
+    return '$verb$what${copies ? '' : '\u2026'}';
   }
   if (c == AppCommands.pin) {
     return macCommandGlyph(c, s) == Glyph.unpin

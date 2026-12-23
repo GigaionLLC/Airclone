@@ -17,16 +17,14 @@ import 'mac_icons.dart';
 import 'mac_info.dart';
 import 'mac_quick_look.dart';
 import 'mac_region.dart';
-import 'mac_shell.dart';
 import 'mac_style.dart';
 import 'mac_toolbar.dart' show macMoreKey;
+import 'mac_touch_form.dart';
 
-/// Whether the window of [s] has a [MacPanels]. A narrow one is arranged as
-/// Airclone and a television has a form of its own, both with their own preview
-/// and details.
+/// Whether the window of [s] has a [MacPanels]. A narrow one has sheets, and
+/// looks at files on the whole of it. A television has a form of its own.
 bool macHasPanels(CommandScope s) =>
-    MediaQuery.sizeOf(s.context).width >= MacShell.narrowest &&
-    s.ref.read(deviceFormProvider) != DeviceForm.tv;
+    !macIsCompact(s.ref) && s.ref.read(deviceFormProvider) != DeviceForm.tv;
 
 class MacPanels extends ConsumerStatefulWidget {
   const MacPanels({super.key, required this.child});

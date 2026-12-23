@@ -120,6 +120,11 @@ extension _Following on _MacFileAreaState {
           if (added.$2.contains(_rows[_at[id]!].path)) id,
       ];
       if (there.isEmpty) return;
+      // Something selected is Select mode there, which nobody asked for.
+      if (_fingers) {
+        _added = null;
+        return _afterFrame(() => _reveal(_at[there.first] ?? -1));
+      }
       final first = !_state.hasSelection;
       _byKey = false;
       _select(

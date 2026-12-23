@@ -159,7 +159,8 @@ class _MacSearchFieldState extends ConsumerState<MacSearchField> {
     final height = s.size.capsule;
     final round = widget.round;
     final hint = subfolders ? 'Search here and below' : 'Search';
-    final small = height * .66;
+    // As high as the field where a finger has to hit it.
+    final small = s.size.input == MacInput.touch ? height : height * .66;
     return Container(
       height: height,
       decoration: BoxDecoration(
@@ -240,7 +241,18 @@ class _MacSearchFieldState extends ConsumerState<MacSearchField> {
                           cursorColor: s.accent,
                           autocorrect: false,
                           textInputAction: TextInputAction.search,
-                          decoration: null,
+                          textAlignVertical: TextAlignVertical.center,
+                          // As high as what a finger aims at.
+                          decoration: s.size.input != MacInput.touch
+                              ? null
+                              : InputDecoration(
+                                  border: InputBorder.none,
+                                  isDense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                  constraints: BoxConstraints(
+                                    minHeight: height - 2,
+                                  ),
+                                ),
                           onChanged: _ctrl.setFilter,
                           // Instead of the default, which drops the keyboard.
                           onEditingComplete: _enter,

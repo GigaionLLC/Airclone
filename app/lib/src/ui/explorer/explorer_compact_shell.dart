@@ -13,6 +13,7 @@ import '../../state/pane_layout.dart';
 import '../../state/shell_layout.dart';
 import '../commands/side_panes.dart';
 import '../engine_gate.dart';
+import '../layout_kit/bottom_bar.dart';
 import '../layout_kit/transfers.dart';
 import '../layout_kit/transfers_open.dart';
 import '../layout_kit/transfers_strip.dart';
@@ -24,7 +25,6 @@ import 'explorer_compact_sheet.dart';
 import 'explorer_compact_transfers.dart';
 import 'explorer_details_pane.dart';
 import 'explorer_form.dart';
-import 'explorer_messages.dart';
 import 'explorer_nav_pane.dart';
 import 'explorer_pane_caption.dart';
 import 'explorer_session.dart';
@@ -44,53 +44,12 @@ class ExplorerCompactShell extends ConsumerStatefulWidget {
       _ExplorerCompactShellState();
 }
 
-class _ExplorerCompactShellState extends ConsumerState<ExplorerCompactShell>
-    with WidgetsBindingObserver {
-  final _bar = GlobalKey(debugLabel: 'Explorer bottom bar');
-  late final _covered = ref.read(explorerBottomBarProvider.notifier);
-
-  /// The on-screen keyboard is up. Asked of the window: what is above this has
-  /// taken it out of [MediaQuery]. And listened for, because the last few
-  /// pixels of a keyboard going away are those of the gesture bar, so they
-  /// change nothing that would build this again.
-  bool _typing = false;
-  bool get _keyboard => View.of(context).viewInsets.bottom > 0;
-
+class _ExplorerCompactShellState extends ConsumerState<ExplorerCompactShell> {
   @override
   void initState() {
     super.initState();
     forgetTransfersList(ref);
-    WidgetsBinding.instance.addObserver(this);
   }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _typing = _keyboard;
-  }
-
-  @override
-  void didChangeMetrics() {
-    if (_keyboard != _typing) setState(() => _typing = _keyboard);
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    // Not while widgets are being taken down.
-    final covered = _covered;
-    scheduleMicrotask(() {
-      if (covered.mounted) covered.state = 0;
-    });
-    super.dispose();
-  }
-
-  /// Messages keep clear of the bar.
-  void _measure() => WidgetsBinding.instance.addPostFrameCallback((_) {
-    if (!mounted) return;
-    final height = _bar.currentContext?.size?.height ?? 0;
-    if (_covered.state != height) _covered.state = height;
-  });
 
   /// The whole list is a sheet. It counts as open for as long as that is.
   Future<void> _transfers() async {
@@ -154,54 +113,38 @@ class _ExplorerCompactShellState extends ConsumerState<ExplorerCompactShell>
         home &&
         HostPlatform.isAndroid &&
         ref.watch(allFilesAccessProvider).valueOrNull == false;
-    _measure();
-    return NotificationListener<SizeChangedLayoutNotification>(
-      onNotification: (_) {
-        _measure();
-        return false;
-      },
-      child: Column(
-        children: [
-          ExplorerCompactTopBar(
-            key: ValueKey(pane),
-            pane: pane,
-            commands: oneRow,
-          ),
-          Expanded(
-            child: _SidePanes(
-              child: Column(
-                children: [
-                  if (needsAccess)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: Space.x3),
-                      child: StorageAccessBanner(),
-                    ),
-                  Expanded(child: main),
-                ],
-              ),
-            ),
-          ),
-          SizeChangedLayoutNotifier(
+    return Column(
+      children: [
+        ExplorerCompactTopBar(
+          key: ValueKey(pane),
+          pane: pane,
+          commands: oneRow,
+        ),
+        Expanded(
+          child: _SidePanes(
             child: Column(
-              key: _bar,
-              mainAxisSize: MainAxisSize.min,
               children: [
-                if (!_typing)
-                  KitTransfersStrip(
-                    closeIcon: const Icon(
-                      FluentIcons.dismiss_20_regular,
-                      size: 16,
-                    ),
-                    color: ExplorerStyle.of(context).flyout,
-                    touch: fit.touch,
+                if (needsAccess)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: Space.x3),
+                    child: StorageAccessBanner(),
                   ),
-                // What the keyboard leaves goes to the files.
-                if (!oneRow && !_typing) ExplorerCompactBottomBar(pane: pane),
+                Expanded(child: main),
               ],
             ),
           ),
-        ],
-      ),
+        ),
+        KitBottomBar(
+          children: [
+            KitTransfersStrip(
+              closeIcon: const Icon(FluentIcons.dismiss_20_regular, size: 16),
+              color: ExplorerStyle.of(context).flyout,
+              touch: fit.touch,
+            ),
+            if (!oneRow) ExplorerCompactBottomBar(pane: pane),
+          ],
+        ),
+      ],
     );
   }
 }

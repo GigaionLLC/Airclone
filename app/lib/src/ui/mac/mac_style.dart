@@ -5,6 +5,7 @@
 /// "Unseen" marks one nobody has measured yet.
 library;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../state/host_platform.dart';
@@ -22,6 +23,7 @@ class MacScope extends InheritedWidget {
     this.windowActive = true,
     this.listActive = true,
     this.input = MacInput.mouse,
+    this.compact = false,
     required super.child,
   });
 
@@ -31,6 +33,9 @@ class MacScope extends InheritedWidget {
   /// This pane is the one commands act on.
   final bool listActive;
   final MacInput input;
+
+  /// One narrow column, as on a phone.
+  final bool compact;
 
   static const _normal = MacScope(child: SizedBox());
 
@@ -45,7 +50,8 @@ class MacScope extends InheritedWidget {
   bool updateShouldNotify(MacScope old) =>
       old.windowActive != windowActive ||
       old.listActive != listActive ||
-      old.input != input;
+      old.input != input ||
+      old.compact != compact;
 }
 
 /// The heights here already follow the text size of the system. Nothing may be
@@ -65,10 +71,16 @@ class MacSizes {
     MacInput.tv => tv,
   });
 
+  /// The least that a finger hits, as the systems have it.
+  static double get finger =>
+      defaultTargetPlatform == TargetPlatform.android ? 48 : 44;
+
   // The toolbar.
-  double get toolbar => _tall(52);
-  double get capsule => _by(36, 44, 56);
-  double get selectedView => _by(28, 36, 48);
+  double get toolbar => _by(52, 60, 52);
+
+  /// Its edge is not a part of the buttons in it.
+  double get capsule => _by(36, finger + 2, 56);
+  double get selectedView => _by(28, finger, 48);
   static const double selectedViewWidth = 34;
   static const double selectedViewInset = 5;
   static const double toolbarGap = 8;
@@ -81,7 +93,7 @@ class MacSizes {
   static const double toolbarIcon = 19;
 
   // The side bar.
-  double get sidebarRow => _by(32, 44, 56);
+  double get sidebarRow => _by(32, finger, 56);
 
   /// Remotes have longer names than folders, so wider than measured (160).
   static const double sidebarWidth = 200;
@@ -107,8 +119,8 @@ class MacSizes {
   static const double sectionBelow = 24;
 
   // The list.
-  double get listRow => _by(20, 44, 56);
-  double get listHeader => _tall(28);
+  double get listRow => _by(20, finger, 56);
+  double get listHeader => _by(28, finger, 28);
   static const double listHeaderGap = 5;
   static const double listInset = 10;
   static const double listRadius = 8;
@@ -151,7 +163,7 @@ class MacSizes {
   );
 
   // Columns.
-  double get columnRow => _by(22, 44, 56);
+  double get columnRow => _by(22, finger, 56);
   static const double columnInset = 10;
   static const double columnRadius = 6;
   double get columnWidth => _wide(200);
@@ -172,17 +184,17 @@ class MacSizes {
 
   /// The facts spread no wider where the preview is the last column.
   static const double previewFacts = 420;
-  double get fact => _tall(23);
+  double get fact => _by(23, finger, 23);
   double get previewActions => _tall(70);
 
   // The rest.
-  double get bar => _by(28, 36, 48);
+  double get bar => _by(28, finger + 1, 48);
 
   /// The slider for the size of the icons, at the end of the status bar.
   static const double iconSlider = 110;
-  double get tabTrack => _by(28, 44, 48);
+  double get tabTrack => _by(28, finger, 48);
   double get tabPill => _by(22, 36, 40);
-  double get menuRow => _by(24, 44, 56);
+  double get menuRow => _by(24, finger, 56);
   static const double menuRowInset = 5;
   static const double menuRowRadius = 8;
   static const double menuRadius = 13;
@@ -223,6 +235,31 @@ class MacSizes {
 
   /// Around the ringed row of a menu.
   static const double ring = 2;
+
+  // One narrow column, which nobody has measured: ours.
+  static const double compactArt = 40;
+  static const double compactIcon = 24;
+  static const double compactInset = 16;
+
+  /// Texts there, before the size of the system: held in a hand, small ones
+  /// cannot be read.
+  static const double compactName = 16;
+  static const double compactFact = 13;
+  static const double compactTitle = 28;
+
+  /// Large titles grow no further than this with the text of the system.
+  static const double compactTitleScale = 1.4;
+  static const double compactCard = 12;
+  static const double sheetRadius = 14;
+  static const double sheetWidth = 640;
+  static const double compactRow = 60;
+  double get compactPlace => _tall(finger + 4);
+  double get compactBar => _tall(finger);
+
+  /// From one icon of size [icon] to the next, closer than [iconCellFor]: three
+  /// beside each other on a phone, and two with text of twice the size.
+  Size compactCellFor(double icon, {double textScale = 1}) =>
+      Size(icon + 40 * textScale, iconCellFor(icon).height);
 }
 
 /// Read it with [MacStyle.of], which follows light and dark, a high-contrast
@@ -353,13 +390,17 @@ class MacStyle {
   /// estimate, until somebody has compared the two.
   static final double fontFactor = HostPlatform.isWindows ? 1.04 : 1;
 
+  /// Read from further away than a mouse is used from.
+  static const double touchText = 1.12;
+
   /// A text of the measured [size]. The font is that of the app.
   TextStyle text(
     double size, {
     Color? color,
     FontWeight weight = FontWeight.w400,
   }) => TextStyle(
-    fontSize: size * fontFactor,
+    fontSize:
+        size * fontFactor * (this.size.input == MacInput.touch ? touchText : 1),
     color: color ?? name,
     fontWeight: weight,
   );

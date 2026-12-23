@@ -240,6 +240,11 @@ class MacListHeader extends ConsumerWidget {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onSecondaryTapUp: (d) => _menu(context, ref, d.globalPosition),
+      // The titles in it speak for themselves.
+      excludeFromSemantics: s.size.input == MacInput.touch,
+      onLongPressStart: s.size.input == MacInput.touch
+          ? (d) => _menu(context, ref, d.globalPosition)
+          : null,
       child: Container(
         height: s.size.listHeader,
         decoration: BoxDecoration(
@@ -264,11 +269,15 @@ class MacListHeader extends ConsumerWidget {
                 width: grip,
                 top: 0,
                 bottom: 0,
-                child: _Grip(
-                  column: c,
-                  width: columns[c]!,
-                  line: s.barLine,
-                  widest: () => widest(c),
+                // Fingers would take one for a title. The columns fit themselves.
+                child: IgnorePointer(
+                  ignoring: s.size.input == MacInput.touch,
+                  child: _Grip(
+                    column: c,
+                    width: columns[c]!,
+                    line: s.barLine,
+                    widest: () => widest(c),
+                  ),
                 ),
               ),
           ],

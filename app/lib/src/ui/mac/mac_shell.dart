@@ -2,9 +2,12 @@ import 'dart:math';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/app_layout.dart';
 import '../../state/browser_controller.dart';
+import '../../state/device_form.dart';
 import '../../state/engine_controller.dart';
 import '../../state/explorer_view.dart' show ExplorerFileAsk, askExplorerFiles;
 import '../../state/pane_layout.dart';
@@ -14,8 +17,10 @@ import '../commands/app_commands.dart';
 import '../commands/side_panes.dart';
 import '../inspector_panel.dart';
 import '../layout_kit/back.dart';
-import '../layouts/plain_shell.dart';
+import '../layout_kit/fit.dart';
+import '../layouts/layout_session.dart';
 import '../touch.dart' show isTouchPrimary;
+import 'mac_compact_shell.dart';
 import 'mac_content.dart';
 import 'mac_drawer.dart';
 import 'mac_enter_hint.dart';
@@ -29,6 +34,9 @@ import 'mac_status_bar.dart';
 import 'mac_style.dart';
 import 'mac_tabs.dart';
 import 'mac_toolbar.dart';
+import 'mac_touch_form.dart';
+import 'mac_touch_select.dart';
+import 'mac_touch_shell.dart';
 
 /// The macOS Style layout. Its place in the app is in `mac_spec.dart`.
 ///
@@ -37,38 +45,57 @@ import 'mac_toolbar.dart';
 class MacShell extends ConsumerStatefulWidget {
   const MacShell({super.key});
 
-  /// A narrower window has no form yet and is arranged as Airclone.
-  static const double narrowest = 600;
-
-  /// From here on the side bar stands beside the files, and below it comes over
-  /// them. A window that got narrower has to grow [_margin] past it again, so
-  /// that an edge dragged around it does not flicker.
-  static const double docksFrom = 960;
-  static const double _margin = 24;
+  /// The least that fingers have columns in.
+  static const double columnsFrom = 700;
 
   @override
   ConsumerState<MacShell> createState() => _MacShellState();
 }
 
-class _MacShellState extends ConsumerState<MacShell> {
+class _MacShellState extends ConsumerState<MacShell> with KitFitWatch {
   late final FocusScopeNode _window = ref.read(macWindowFocusProvider);
   late final AppLifecycleListener _life;
   bool _active = true;
-  bool? _docks;
+  (bool, bool)? _turned;
 
-  /// Whether a window [width] wide has the side bar beside the files.
-  bool _fit(double width) {
-    final docks =
-        width >= MacShell.docksFrom + (_docks ?? true ? 0 : MacShell._margin);
-    if (docks == _docks) return docks;
-    // Providers cannot change during a build.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _docks != docks) return;
-      ref
-          .read(sidePanesProvider.notifier)
-          .arrange(floating: {if (!docks) SidePane.navigation});
-    });
-    return _docks = docks;
+  /// Whether the side bar has room beside the files. A tablet held upright has
+  /// it over them, however large it is.
+  static bool _docks(KitFit fit, Size window) =>
+      fit.docksNav && (!fit.touch || window.width > window.height);
+
+  @override
+  void fitChanged(KitFit fit) {
+    ref.read(macFitProvider.notifier).state = fit;
+    final docks = _docks(fit, MediaQuery.sizeOf(context));
+    final small = fit.form == KitForm.compact;
+    ref
+        .read(sidePanesProvider.notifier)
+        .arrange(
+          floating: {
+            if (!docks) SidePane.navigation,
+            if (small || fit.touch && !docks) SidePane.details,
+          },
+          splits: !small,
+          previews: !small && (!fit.touch || docks),
+        );
+    if (!fit.touch) {
+      for (final pane in const [0, 1]) {
+        ref.read(macSelectingProvider(pane).notifier).end();
+      }
+    }
+    _fitViews();
+  }
+
+  /// Columns need room: a narrow window shows one folder at a time.
+  void _fitViews() {
+    final fit = this.fit;
+    if (fit == null || !ref.read(layoutSessionProvider(AppLayout.mac))) return;
+    arrangeViews(
+      ref,
+      narrow:
+          fit.form == KitForm.compact ||
+          fit.touch && MediaQuery.sizeOf(context).width < MacShell.columnsFrom,
+    );
   }
 
   @override
@@ -120,6 +147,14 @@ class _MacShellState extends ConsumerState<MacShell> {
 
   /// Keys nothing inside has used.
   KeyEventResult _key(KeyEvent e) {
+    // Another page is in front of the files. Esc is a Back there.
+    if (macIsCompact(ref) && macFilesCovered(ref)) {
+      if (e is! KeyDownEvent || e.logicalKey != LogicalKeyboardKey.escape) {
+        return KeyEventResult.ignored;
+      }
+      KitFloats.instance.closeLast();
+      return KeyEventResult.handled;
+    }
     // With the keyboard on a place, a tab or a part of the path, these would
     // take the files that are selected elsewhere.
     final at = FocusManager.instance.primaryFocus?.context;
@@ -154,10 +189,23 @@ class _MacShellState extends ConsumerState<MacShell> {
   @override
   Widget build(BuildContext context) {
     watchMacKeys(ref);
-    final width = MediaQuery.sizeOf(context).width;
-    // Airclone's arrangement has a side bar of its own.
-    final docks = _fit(width < MacShell.narrowest ? double.infinity : width);
-    if (width < MacShell.narrowest) return const PlainShell();
+    final window = MediaQuery.sizeOf(context);
+    final before = fit;
+    final now = fitTo(ref.watch(deviceFormProvider), window);
+    final docks = _docks(now, window);
+    final compact = now.form == KitForm.compact;
+    // Turned, or a little wider, with the same form.
+    final turned = (docks, now.touch && window.width < MacShell.columnsFrom);
+    if (now == before && turned != _turned) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) fitChanged(fit!);
+      });
+    }
+    _turned = turned;
+    // The views of a layout are those of the one before it until then.
+    ref.listen(layoutSessionProvider(AppLayout.mac), (_, ready) {
+      if (ready) _fitViews();
+    });
     final pane = ref.watch(activePaneProvider);
     final ctrl = ref.read(paneProvider(pane).notifier);
     ref.listen(
@@ -171,6 +219,8 @@ class _MacShellState extends ConsumerState<MacShell> {
     return MacScope(
       windowActive:
           _active && ref.watch(titleBarProvider.select((b) => b.active)),
+      input: now.touch ? MacInput.touch : MacInput.mouse,
+      compact: compact,
       child: KitBack(
         child: FocusScope(
           node: _window,
@@ -178,7 +228,13 @@ class _MacShellState extends ConsumerState<MacShell> {
           onKeyEvent: (_, e) => _key(e),
           child: Listener(
             onPointerDown: _pointerDown,
-            child: MacPanels(child: MacWideShell(docks: docks)),
+            child: compact
+                ? MacCompactShell(low: now.short)
+                : MacPanels(
+                    child: now.touch
+                        ? MacTouchShell(docks: docks, low: now.short)
+                        : MacWideShell(docks: docks),
+                  ),
           ),
         ),
       ),
@@ -222,7 +278,7 @@ class MacWideShell extends ConsumerWidget {
               MacToolbar(besidesSidebar: sidebar),
               const MacTabs(),
               const MacEnterHint(),
-              const Expanded(child: _Middle()),
+              const Expanded(child: MacMiddle()),
               if (path) const MacRegion(child: MacPathBar()),
               if (ref.watch(statusBarVisibleProvider)) const MacStatusBar(),
             ],
@@ -244,8 +300,8 @@ class MacWideShell extends ConsumerWidget {
 }
 
 /// The files, with the details or the preview beside them.
-class _Middle extends ConsumerWidget {
-  const _Middle();
+class MacMiddle extends ConsumerWidget {
+  const MacMiddle({super.key});
 
   /// A narrow window takes from the pane beside the files first.
   static const double _leastFiles = 340;

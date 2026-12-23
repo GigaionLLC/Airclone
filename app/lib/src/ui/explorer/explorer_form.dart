@@ -3,138 +3,19 @@ library;
 
 import 'package:flutter/widgets.dart';
 
-import '../../state/device_form.dart';
+import '../layout_kit/fit.dart';
 
-/// The arrangements of the Explorer layout.
-enum ExplorerForm {
-  /// Everything side by side, for a mouse.
-  wide,
+export '../layout_kit/fit.dart' show KitFit, KitForm;
 
-  /// One main area; the side panes come over it. Smaller windows and tablets.
-  medium,
+typedef ExplorerForm = KitForm;
+typedef ExplorerFit = KitFit;
 
-  /// One column with a bar at the bottom. Phones, and any very narrow window.
-  compact,
-
-  /// A television with a remote control.
-  tv,
-}
-
-/// The room and the input there are, and what follows from them.
-///
-/// Everything a shell or a region asks about size comes from here or from
-/// [ExplorerSizing]; none of them compares the window's width itself.
-@immutable
-class ExplorerFit {
-  const ExplorerFit({
-    required this.form,
-    required this.touch,
-    required this.short,
-    required this.docksNav,
-    required this.splits,
-    this.roomy = true,
-    this.broad = true,
-  });
-
-  final ExplorerForm form;
-
-  /// Fingers are what it is used with now. A tablet stops being touch while a
-  /// mouse is attached.
-  final bool touch;
-
-  /// So low that everything above the files has to share one row, and there is
-  /// no status bar.
-  final bool short;
-
-  /// The navigation pane stands beside the files instead of coming over them.
-  final bool docksNav;
-
-  /// There is room for two panes. A tab that is split stays so without it, and
-  /// shows one side at a time.
-  final bool splits;
-
-  /// What [fit] remembers of the width, for the next time.
-  final bool roomy;
-  final bool broad;
-
-  static const double roomyWidth = 600;
-  static const double splitWidth = 840;
-  static const double broadWidth = 960;
-  static const double tallHeight = 480;
-
-  /// A window that went under a limit has to grow this much past it, so that an
-  /// edge dragged around the limit does not flicker between two arrangements.
-  static const double margin = 24;
-
-  /// Pure. [window] is in logical pixels, after the interface zoom. [last] is
-  /// the answer before this one, and counts only for resizing: another device or
-  /// another input starts afresh.
-  static ExplorerFit of({
-    required DeviceForm device,
-    required Size window,
-    required bool touch,
-    ExplorerFit? last,
-  }) {
-    // Minimised, or not laid out yet: not a measurement.
-    if (window.isEmpty && last != null) return last;
-    final same =
-        last != null &&
-        last.touch == touch &&
-        (last.form == ExplorerForm.tv) == (device == DeviceForm.tv);
-    bool reaches(double size, double limit, bool Function(ExplorerFit) was) =>
-        size >= limit + (same && !was(last) ? margin : 0);
-
-    final roomy = reaches(window.width, roomyWidth, (l) => l.roomy);
-    final broad = reaches(window.width, broadWidth, (l) => l.broad);
-    final wideOrMedium = touch || !broad
-        ? ExplorerForm.medium
-        : ExplorerForm.wide;
-    final form = switch (device) {
-      DeviceForm.tv => ExplorerForm.tv,
-      // Turned on its side a phone is wide, but not high enough for more.
-      DeviceForm.phone => ExplorerForm.compact,
-      _ => roomy ? wideOrMedium : ExplorerForm.compact,
-    };
-    final large = form == ExplorerForm.wide || form == ExplorerForm.medium;
-    return ExplorerFit(
-      form: form,
-      touch: touch && form != ExplorerForm.tv,
-      short:
-          form != ExplorerForm.tv &&
-          !reaches(window.height, tallHeight, (l) => !l.short),
-      docksNav: large && broad,
-      splits: large && reaches(window.width, splitWidth, (l) => l.splits),
-      roomy: roomy,
-      broad: broad,
-    );
-  }
-
+extension ExplorerFitSizing on KitFit {
   ExplorerSizing get sizing => form == ExplorerForm.tv
       ? ExplorerSizing.tv
       : touch
       ? ExplorerSizing.finger
       : ExplorerSizing.mouse;
-
-  @override
-  bool operator ==(Object other) =>
-      other is ExplorerFit &&
-      other.form == form &&
-      other.touch == touch &&
-      other.short == short &&
-      other.docksNav == docksNav &&
-      other.splits == splits &&
-      other.roomy == roomy &&
-      other.broad == broad;
-
-  @override
-  int get hashCode =>
-      Object.hash(form, touch, short, docksNav, splits, roomy, broad);
-
-  @override
-  String toString() =>
-      'ExplorerFit(${form.name}${touch ? ', touch' : ''}'
-      '${short ? ', short' : ''}${docksNav ? ', docks' : ''}'
-      '${splits ? ', splits' : ''})';
 }
 
 /// How big the regions make their rows, buttons and bars. The heights are for

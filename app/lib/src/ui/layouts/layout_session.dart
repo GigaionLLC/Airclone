@@ -35,6 +35,22 @@ void arrangeWindow(WidgetRef ref, AppLayout to) {
   if (layoutSpec(to).windowTabs) ref.read(tabKeeperProvider.notifier).start();
 }
 
+/// Gives every tab the views of a [narrow] form of the layout in use, or takes
+/// them away again. For the shell of a layout that has one, once the window is
+/// arranged for it, and for its [LayoutSpec.leave]. Not during a build.
+void arrangeViews(WidgetRef ref, {required bool narrow}) {
+  if (ref.read(narrowViewsProvider) == narrow) return;
+  final layout = ref.read(arrangedLayoutProvider);
+  final wide = viewScopeOf(layout);
+  final small = narrowScopeOf(layout);
+  ref.read(narrowViewsProvider.notifier).state = narrow;
+  for (final pane in const [0, 1]) {
+    ref
+        .read(paneProvider(pane).notifier)
+        .changeViewScope(narrow ? wide : small, narrow ? small : wide);
+  }
+}
+
 /// What a layout remembers about the window: which side panes and bars are
 /// shown and how wide the panes are. The switches are the same providers in
 /// every layout. While one is in use they hold its values, and the ones from

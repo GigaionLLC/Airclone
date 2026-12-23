@@ -31,7 +31,9 @@ import '../commands/file_actions.dart';
 import '../commands/window_scope.dart';
 import '../inspector_panel.dart' show inspectorVisibleProvider;
 import '../layout_kit/box_select.dart';
+import '../layout_kit/back.dart';
 import '../layout_kit/drag.dart';
+import '../layout_kit/finger_drag.dart';
 import '../layout_kit/menu.dart';
 import '../layout_kit/rename_field.dart';
 import '../layout_kit/touch.dart';
@@ -39,7 +41,7 @@ import '../native_drag.dart';
 import '../op_failure.dart';
 import '../pane_drag.dart';
 import '../paste_action.dart';
-import '../touch.dart' show textEditingHasFocus;
+import '../touch.dart' show dragsInApp, textEditingHasFocus;
 import 'mac_column.dart';
 import 'mac_column_grip.dart';
 import 'mac_column_strip.dart';
@@ -50,9 +52,11 @@ import 'mac_menus.dart';
 import 'mac_message.dart';
 import 'mac_preview.dart';
 import 'mac_style.dart';
+import 'mac_touch_select.dart';
 
 part 'mac_columns_changes.dart';
 part 'mac_columns_pointer.dart';
+part 'mac_columns_touch.dart';
 
 /// The columns on screen, by pane, for [macColumnsRenameInPlace].
 final _shownProvider = Provider<Set<int>>((_) => {});
@@ -88,6 +92,7 @@ class _Press {
     required this.at,
     required this.column,
     this.path,
+    this.view,
     this.from,
     this.drags = false,
     this.boxFrom,
@@ -98,6 +103,9 @@ class _Press {
   final Offset at;
   final MacColumnState column;
   final String? path;
+
+  /// The columns it is about, for a finger.
+  final ColumnView? view;
 
   /// Where it went down, in scrolled coordinates of [column].
   final Offset? from;
@@ -137,6 +145,12 @@ class _MacColumnsState extends ConsumerState<MacColumns> {
   bool _fits = false;
 
   _Press? _press;
+
+  /// Columns that were moving by themselves came to rest just now.
+  bool _halted = false;
+
+  /// A menu is open because a finger rests on something.
+  bool _heldMenu = false;
   ({String path, Duration time, Offset at})? _click;
   Timer? _slow;
   (String, Rect)? _box;
@@ -578,7 +592,22 @@ class _MacColumnsState extends ConsumerState<MacColumns> {
                         badgeText: Colors.white,
                         badgeRadius: 9,
                       ),
-                      child: strip,
+                      child: KitFingerDraggable(
+                        enabled: dragsInApp && _fingers,
+                        onHold: _fingerHeld,
+                        onDrag: _draggedOn,
+                        picture: (files) => KitDragPicture(
+                          count: files.files.length,
+                          icon: MacFileIcon(file: files.files.first, size: 44),
+                          badge: style.accent,
+                          badgeText: Colors.white,
+                          badgeRadius: 9,
+                        ),
+                        child: NotificationListener<ScrollNotification>(
+                          onNotification: _scrollEnded,
+                          child: strip,
+                        ),
+                      ),
                     ),
                   ),
                   if ((_drop, _dropAt) case (final drop?, final at?))
@@ -627,7 +656,10 @@ class _MacColumnsState extends ConsumerState<MacColumns> {
     final open = now.openIn(folder);
     final name = folder.isEmpty ? s.remote!.name : folder.split('/').last;
     final active = folder == now.activeFolder;
-    final grip = style.size.grip;
+    // Fingers have a handle at the end of the line instead of all of it, which
+    // is beside the arrows of the rows.
+    final touch = style.size.input == MacInput.touch;
+    final grip = touch ? MacSizes.finger : style.size.grip;
     final clip = ref.watch(clipboardControllerProvider);
     return Stack(
       fit: StackFit.expand,
@@ -664,10 +696,11 @@ class _MacColumnsState extends ConsumerState<MacColumns> {
             nameOf: _shownAs,
             isCut: (file) => clip.cuts(s.remote, folder, file.name),
             onPress: _down,
-            onHold: (row, at) =>
-                _held(folder, row == null ? null : listing!.paths[row], at),
+            // Where it can also be the start of a drag, that hears of it.
+            onHold: dragsInApp && touch ? null : (_, at) => _held(at),
             onOpenRow: () => _view?.showColumn(open!),
             onSelect: (path) {
+              if (_fingers) return _tapped(folder, path);
               // What is selected is what the keys are for, on this side too.
               _node.requestFocus();
               _activate();
@@ -685,9 +718,10 @@ class _MacColumnsState extends ConsumerState<MacColumns> {
         ),
         PositionedDirectional(
           end: 0,
-          top: 0,
+          top: touch ? null : 0,
           bottom: 0,
           width: grip,
+          height: touch ? MacSizes.finger : null,
           child: MacColumnGrip(
             name: name,
             width: width,

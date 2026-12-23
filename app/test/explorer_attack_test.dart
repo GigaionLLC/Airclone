@@ -21,87 +21,15 @@ import 'package:airclone/src/ui/layout_kit/place_drop.dart';
 import 'package:airclone/src/ui/layout_kit/rename_field.dart';
 import 'package:airclone/src/ui/native_drag.dart';
 import 'package:airclone/src/ui/pane_drag.dart';
-import 'package:airclone_rc/airclone_rc.dart' show ObjectRef, RcloneFile;
+import 'package:airclone_rc/airclone_rc.dart' show RcloneFile;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 
+import 'support/attack_client.dart';
 import 'support/explorer_files.dart';
-import 'support/mac_columns_rig.dart' show ColumnClient;
 import 'support/shell_harness.dart';
-
-const _tree = {
-  '': ['A/', 'B/', 'C/', '.h.bin', 'a.bin', 'b.bin', 'p.jpg'],
-  'A': ['A/', 'B/', 'a.bin', 'b.bin', 'p.jpg', 'q.jpg'],
-  'A/A': ['A/', 'a.bin', 'b.bin', 'c.bin'],
-  'A/A/A': ['a.bin'],
-  'A/B': ['a.bin', 'b.bin'],
-  'B': ['A/', '.h.bin', 'a.bin', 'p.jpg'],
-  'B/A': ['a.bin', 'b.bin'],
-  'C': <String>[],
-};
-
-/// A remote that does what it is told, and has every change checked first.
-class _Client extends ColumnClient {
-  /// Why the call must not come now, or null.
-  String? Function(String method, Map<String, dynamic> p) check = (m, _) =>
-      'nobody asked for $m';
-  final wrong = <String>[];
-
-  static bool changes(String m) =>
-      m.startsWith('sync/') ||
-      const {
-        'operations/deletefile',
-        'operations/purge',
-        'operations/copyfile',
-        'operations/movefile',
-        'operations/mkdir',
-      }.contains(m);
-
-  @override
-  Future<Map<String, dynamic>> rpc(
-    String method, [
-    Map<String, dynamic>? params,
-  ]) {
-    final p = params ?? const <String, dynamic>{};
-    // Finds out whether two places are one, and is taken away again.
-    final probe = '${p['remote']}'.contains('airclone-check-');
-    if (changes(method) && !probe) {
-      if (check(method, p) case final why?) wrong.add('$why: $method $p');
-      final at = '${p['remote'] ?? p['srcRemote'] ?? ''}';
-      final list = engine.folders[parentOf(at)];
-      switch (method) {
-        case 'operations/deletefile':
-          list?.remove(leafOf(at));
-        case 'operations/purge':
-          list?.remove('${leafOf(at)}/');
-          engine.folders.removeWhere((f, _) => f == at || f.startsWith('$at/'));
-        case 'operations/movefile' when p['srcFs'] == p['dstFs']:
-          final i = list?.indexOf(leafOf(at)) ?? -1;
-          if (i >= 0) list![i] = leafOf('${p['dstRemote']}');
-      }
-    }
-    return super.rpc(method, params);
-  }
-
-  @override
-  ObjectRef objectRef(String fs, String remote) =>
-      ObjectRef('http://127.0.0.1:1/$remote', const {});
-}
-
-/// With `--dart-define=SAY=true` every step is printed as it is made.
-class _Log {
-  final _lines = <String>[];
-  int get length => _lines.length;
-  String get last => _lines.last;
-  Iterable<String> skip(int n) => _lines.skip(n);
-  void add(String line) {
-    // ignore: avoid_print
-    if (const bool.fromEnvironment('SAY')) print(line);
-    _lines.add(line);
-  }
-}
 
 typedef _Row = ({String path, bool dir, bool? on, Rect at, bool wide});
 
@@ -132,10 +60,10 @@ class _Walk {
   final WidgetTester t;
   final Shell shell;
   final Random random;
-  final log = _Log();
+  final log = AttackLog();
   Duration _clock = Duration.zero;
 
-  _Client get client => shell.client as _Client;
+  CheckedClient get client => shell.client as CheckedClient;
   T any<T>(List<T> of) => of[random.nextInt(of.length)];
   int get pane => shell.container.read(activePaneProvider);
   bool get split => !shell.container.read(singlePaneProvider);
@@ -291,14 +219,14 @@ class _Walk {
       engine.errors[path] = 'directory not found';
       return;
     }
-    for (final name in _tree[folder] ?? const <String>[]) {
+    for (final name in kAttackTree[folder] ?? const <String>[]) {
       if (list.contains(name)) continue;
       log.add('remote: $folder gets $name');
       list.add(name);
       if (name.endsWith('/')) {
         final path = joinPath(folder, name.substring(0, name.length - 1));
         engine.folders[path] ??= [
-          for (final n in _tree[path] ?? const <String>[])
+          for (final n in kAttackTree[path] ?? const <String>[])
             if (!n.endsWith('/')) n,
         ];
         engine.errors.remove(path);
@@ -849,9 +777,10 @@ void main() {
   const first = int.fromEnvironment('FIRST', defaultValue: 1);
   for (var seed = first; seed < first + seeds; seed++) {
     testWidgets('walk $seed', (t) async {
-      final client = _Client();
+      final client = CheckedClient();
       client.engine.folders.addAll({
-        for (final MapEntry(:key, :value) in _tree.entries) key: [...value],
+        for (final MapEntry(:key, :value) in kAttackTree.entries)
+          key: [...value],
       });
       final form = _Form.values[seed % _Form.values.length];
       final fingers = form == _Form.fingers;

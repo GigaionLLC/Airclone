@@ -37,6 +37,7 @@ import 'mac_panels.dart';
 import 'mac_region.dart';
 import 'mac_sidebar.dart';
 import 'mac_style.dart';
+import 'mac_touch_form.dart';
 
 /// An open Quick Look. [entry] is one that was clicked but is not selected: it is
 /// shown until something [else] is selected.
@@ -110,7 +111,10 @@ Object _selectionOf(int pane, BrowserState s) => Object.hash(
 /// Looks at what [s] is about: Space, and Quick Look in the menus. For
 /// `macSpec`, which every command for it goes through.
 void showMacQuickLook(CommandScope s) {
-  if (macHasPanels(s)) return s.ref.read(macQuickLookProvider.notifier).open(s);
+  // It is stepped through with keys. Fingers get the one that fills the window.
+  if (macHasPanels(s) && !macIsTouch(s.ref)) {
+    return s.ref.read(macQuickLookProvider.notifier).open(s);
+  }
   final file = s.oneFile;
   if (file == null) return showMacInfo(s);
   previewEntry(s.context, s.state, file, ref: s.ref, index: s.pane);
