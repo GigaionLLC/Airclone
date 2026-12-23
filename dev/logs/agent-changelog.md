@@ -13,6 +13,13 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-23 03:55] - Version 1.2.0 and the notes of its first test build
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/pubspec.yaml` (1.2.0+171), `dev/releases/v1.2.0-rc1.md`
+**Database/API Changes:** None
+**Summary:** The notes name one more fault of versions up to 1.1.0, shown with rclone 1.76.1 itself: moving a file over one with the same name, size and date deletes the source and keeps the old file, because rclone takes the two for the same. Also new in them: the betas of rclone, and who still has the design from before. Nothing is tagged. The complete suite on 8772f155: 5,556 passed, 42 skipped, none failed.
+
 ## [2026-12-23 07:25] - A fourth look at the keys of a drag, the preview and the ring
 
 **Agent:** Claude Code (Claude Opus 5.6)
