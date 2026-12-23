@@ -23,7 +23,13 @@ final macSpec = LayoutSpec(
   shell: () => const LayoutPage(child: MacShell()),
   forms: const {DeviceForm.desktop, DeviceForm.web},
   windowTabs: true,
-  parts: LayoutPart.values.toSet(),
+  // It does not obey these four yet.
+  parts: LayoutPart.values.toSet().difference(const {
+    LayoutPart.hiddenItems,
+    LayoutPart.extensions,
+    LayoutPart.checkBoxes,
+    LayoutPart.compact,
+  }),
   settings: const [TitleBarSettingsRow(), MacEnterSettingsRow()],
   enter: (ref, {required keepTabs}) =>
       ref.read(layoutSessionProvider(AppLayout.mac).notifier).enter(),
