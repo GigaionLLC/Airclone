@@ -40,6 +40,13 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
 **Files Modified:** `app/lib/src/ui/commands/` (`app_commands`, `command`, `command_menus`, `layout_keys`, `primary_key`, new `palette_commands`); `app/lib/src/ui/explorer/` (new `explorer_columns`; menus, keys, shell, This PC, navigation pane, tabs, address, captions, file area); new `app/lib/src/state/system_dates*.dart`, `app/lib/src/ui/change_failure.dart`, `ui/layout_kit/drag_keys_held.dart`; `layout_spec`, `place_drop`, `op_failure`, `home_screen`, `shortcuts_dialog`; tests; guide
 **Database/API Changes:** New preference `explorer_columns_v1` (widths and hidden columns)
 **Summary:** Explorer's menus have Open, Group by, Content and the four switches of Show, its column titles have a menu and are remembered, dates follow the system, and tooltips and F1 name the keys of a Mac and leave out those a browser keeps. The palette has the menus' commands in every layout with its own shell; Airclone's stays as it was.
+## [2026-12-22] - Windows Style: nothing is changed that was not picked
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/explorer/`: `explorer_file_area{,_changes,_follow,_keyboard,_pointer,_tree,_views}.dart`, `explorer_tv_files.dart`; `app/lib/src/ui/layout_kit/press_gate.dart` (new); `app/lib/src/ui/media_gallery.dart`; tests `explorer_wrong_target_test.dart`, `explorer_attack_test.dart`, `support/explorer_files.dart` (new)
+**Database/API Changes:** None
+**Summary:** The search for wrong targets of macOS Style, done for Windows Style. A click on another tab while a name was being typed gave that name to the file of the same name on the other remote. F2 and then Delete at once asked about the file instead of waiting for the name box. A click, an arrow or a finger just before a change was drawn could take a neighbor, or a file of the same path in another tab. Files dropped from another app one after the other all go to the folder they were dropped on, also when another one is opened meanwhile. `explorer_attack_test.dart` uses the layout at random on a slow, failing and changing remote and checks every call that writes; more walks with `--dart-define=WALKS=100`.
+
 ## [2026-12-22] - macOS Style: nothing is changed that was not picked
 
 **Agent:** Claude Code (Claude Opus 5.6)
