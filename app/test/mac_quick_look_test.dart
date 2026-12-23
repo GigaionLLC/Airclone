@@ -222,6 +222,33 @@ void main() {
     expect(shell.state(0).selectedTreeRows.single.file.name, 'c.txt');
   }, variant: shellPlatform);
 
+  testWidgets('a new file is not the one that disappeared', (t) async {
+    for (final view in [ViewMode.list, ViewMode.grid, ViewMode.columns]) {
+      final client = LookClient();
+      final shell = await _start(t, client: client, select: 'b.txt');
+      shell.pane(0).setViewMode(view);
+      await t.pumpAndSettle();
+      shell.pane(0).selectOnly('b.txt');
+      await t.pumpAndSettle();
+      await shell.press(_space);
+      expect(_names('b.txt'), isTrue, reason: view.name);
+      // Alike in all but its name, as after a rename elsewhere.
+      client.folders![''] = [
+        for (final f in client.folders!['']!)
+          if (f['Name'] != 'b.txt') f,
+        LookClient.entry('bb.txt'),
+      ];
+      await shell.pane(0).refresh();
+      await t.pumpAndSettle();
+      expect(shell.state(0).entries.map((f) => f.name), contains('bb.txt'));
+      expect(_names('bb.txt'), isFalse, reason: view.name);
+      await shell.press(LogicalKeyboardKey.delete);
+      expect(find.widgetWithText(FilledButton, 'Delete'), findsNothing);
+      expect(_deleted(shell), isEmpty, reason: view.name);
+      await t.pumpWidget(const SizedBox());
+    }
+  }, variant: shellPlatform);
+
   testWidgets('one that was clicked and is not selected, until something is '
       'selected', (t) async {
     final shell = await _start(t);
