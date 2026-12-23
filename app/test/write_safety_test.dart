@@ -554,7 +554,9 @@ void main() {
         final disk = _Disk({'a/f': 'new text'});
         final (c, jobs) = await started(disk);
         disk
-          ..onStop = (() => disk.files['b/f'] = 'new')
+          ..onStop = (() => disk
+            ..holdJobs = false
+            ..files['b/f'] = 'new')
           ..worked = [part(4)];
         await jobs.stop(c.read(jobsControllerProvider).last.id);
         expect((await _over(c)).status, JobStatus.canceled);
@@ -567,10 +569,12 @@ void main() {
         final disk = _Disk({'a/f': 'new text'})..locked.add('b/f');
         final (c, jobs) = await started(disk);
         disk
-          ..onStop = (() => disk.files['b/f'] = 'new')
+          ..onStop = (() => disk
+            ..holdJobs = false
+            ..files['b/f'] = 'new')
           ..worked = [part(4)];
         await jobs.stop(c.read(jobsControllerProvider).last.id);
-        await Future<void>.delayed(const Duration(milliseconds: 100));
+        await Future<void>.delayed(const Duration(seconds: 17));
         final job = c.read(jobsControllerProvider).last;
         expect(job.status, JobStatus.failed);
         expect(job.error, contains('Only a part of f'));
@@ -580,7 +584,9 @@ void main() {
         final disk = _Disk({'a/f': 'new text'});
         final (c, jobs) = await started(disk);
         disk
-          ..onStop = (() => disk.files['b/f'] = 'new')
+          ..onStop = (() => disk
+            ..holdJobs = false
+            ..files['b/f'] = 'new')
           ..worked = [part(4)]
           ..before['operations/deletefile'] = () {
             throw RcloneException('operations/deletefile', '423 Locked');
@@ -620,7 +626,9 @@ void main() {
         final disk = _Disk({'a/f': 'new text'});
         final (c, jobs) = await started(disk);
         disk
-          ..onStop = (() => disk.files['b/f'] = 'new')
+          ..onStop = (() => disk
+            ..holdJobs = false
+            ..files['b/f'] = 'new')
           ..worked = [part(4)];
         final id = c.read(jobsControllerProvider).last.id;
         await jobs.stop(id);

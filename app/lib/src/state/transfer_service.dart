@@ -631,57 +631,94 @@ class TransferService {
       }
     }
     final left = <String>[];
-    var patience = const Duration(minutes: 5);
+    // Others wait for this, so it has to end.
+    final since = Stopwatch()..start();
     for (final MapEntry(key: name, value: bytes) in sent.entries) {
       final mine = isDir ? _in(from, name) : from;
       final there = isDir ? _in(to, name) : to;
-      // Nothing else may be deleted: it is shorter than the file, and no longer
-      // than what was sent of it.
+      var seen = 0;
+      // Nothing else may be deleted: it is shorter than the file, no longer than
+      // what was sent of it, and does not shrink.
       Future<bool> isPart() async {
         final ops = RcApi(client).operations;
         final whole = await ops.stat(mine.fs, mine.path);
         final now = await ops.stat(there.fs, there.path);
-        return whole != null &&
+        final part =
+            whole != null &&
             now != null &&
             !now.isDir &&
-            now.size >= 0 &&
+            now.size >= seen &&
             now.size < whole.size &&
             now.size <= bytes &&
             (before == null || !_isAlike(now, before));
+        if (part) seen = now.size;
+        return part;
       }
 
       var wait = const Duration(seconds: 1);
       while (true) {
+        var gone = false;
         try {
-          if (!await isPart()) break;
-          await RcApi(client).operations.deleteFile(there.fs, there.path);
-          if (!await isPart()) break;
-        } catch (e) {
-          // A slow server is still writing what it got before the stop, and
-          // locks the file meanwhile. That can take minutes.
-          if (!_stillBusy.hasMatch('$e')) patience = Duration.zero;
+          gone = !await isPart();
+          if (!gone) {
+            await _deleteNow(client, there);
+            gone = !await isPart();
+          }
+        } catch (_) {
+          // A slow server still writes what it got before the stop, and locks
+          // the file meanwhile.
         }
-        if (patience <= Duration.zero) {
+        if (gone) break;
+        if (since.elapsed + wait > _tidiesFor) {
           left.add(name.split('/').last);
           break;
         }
         await jobs.rest(wait);
-        patience -= wait;
-        if (wait < const Duration(seconds: 15)) wait *= 2;
+        wait *= 2;
       }
     }
     if (left.isEmpty) return null;
     return left.length == 1
-        ? 'Only a part of ${left.single} is in the destination. It could not be '
-              'deleted.'
-        : 'Only a part of each of these is in the destination, and could not be '
-              'deleted: ${_some(left)}.';
+        ? 'Only a part of ${left.single} arrived, and it could not be deleted. '
+              'It may show up in the destination later.'
+        : 'Only a part of each of these arrived, and could not be deleted: '
+              '${_some(left)}. They may show up in the destination later.';
   }
 
-  static final _stillBusy = RegExp(
-    r'locked|internal server error|service unavailable|\b(423|50[023])\b',
-    caseSensitive: false,
-  );
+  static const _tidiesFor = Duration(seconds: 20);
+
+  /// Deletes the file at [at] with one attempt, which is over when this returns.
+  /// One that goes on in the engine could take a later file of that name.
+  Future<void> _deleteNow(RcloneClient client, Place at) async {
+    const method = 'operations/deletefile';
+    final started = await client.rpc(method, {
+      'fs': at.fs,
+      'remote': at.path,
+      '_config': {'LowLevelRetries': 1},
+      '_async': true,
+    });
+    final jobid = started['jobid'];
+    if (jobid is! num) return;
+    final api = RcApi(client).job;
+    final jobs = _ref.read(jobsControllerProvider.notifier);
+    final since = Stopwatch()..start();
+    var stopped = false;
+    while (true) {
+      final now = await api.status(jobid.toInt());
+      if (now['finished'] == true) {
+        if (now['success'] == true) return;
+        throw RcloneException(method, '${now['error']}');
+      }
+      if (!stopped && since.elapsed > const Duration(seconds: 8)) {
+        stopped = true;
+        await api.stop(jobid.toInt());
+      }
+      if (since.elapsed > const Duration(seconds: 16)) {
+        throw RcloneException(method, 'It takes too long.');
+      }
+      await jobs.rest(const Duration(milliseconds: 100));
+    }
+  }
 
   static bool _isAlike(RcloneFile a, RcloneFile b) =>
       a.size == b.size && a.modTime == b.modTime;

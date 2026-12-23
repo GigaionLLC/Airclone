@@ -536,6 +536,11 @@ class _Session {
   }
 }
 
+/// The last engine the panes have listed with.
+final _engineProvider = StateProvider<RcloneClient?>(
+  (ref) => ref.read(engineControllerProvider).client,
+);
+
 /// How often something in either pane was listed again because it was, or may
 /// have been, changed. Tabs that were listed before that may be out of date.
 final _changesProvider = StateProvider<int>((_) => 0);
@@ -563,13 +568,17 @@ class BrowserController extends Notifier<BrowserState> {
         if (client == null) return;
         // The one before may have ended in the middle of a transfer, and the
         // folders on screen are from before that.
-        if (_engine != null) ref.read(_changesProvider.notifier).state++;
-        _engine = client;
+        // Once for all panes: each would find the others' listings out of date.
+        final last = ref.read(_engineProvider.notifier);
+        if (last.state != null && last.state != client) {
+          ref.read(_changesProvider.notifier).state++;
+        }
+        last.state = client;
         _retryUnfinished();
         unawaited(catchUp());
       },
     );
-    _engine = ref.read(engineControllerProvider).client;
+
     ref.listen(hiddenModeProvider, (_, _) {
       for (final ses in _sessions) {
         _fitHidden(ses);
@@ -586,9 +595,6 @@ class BrowserController extends Notifier<BrowserState> {
     });
     return _emit();
   }
-
-  /// The last engine there was.
-  RcloneClient? _engine;
 
   /// List again, once each, the tabs that are showing an error or still
   /// waiting.
