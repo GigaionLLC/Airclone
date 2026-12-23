@@ -83,6 +83,20 @@ class LinuxSizes {
   static const double viewWidth = 33;
   static const double viewArrowWidth = 24;
 
+  /// What is on the strip, in a window that is not in front.
+  static const double stripOff = .6;
+
+  /// How far a path that does not fit fades out at an edge. Ours.
+  static const double pathFade = 24;
+
+  /// A folder offered while a path is typed.
+  double get suggestion => _by(28, 48, 56);
+
+  /// Wider than this the search field has words for how far it looks, and
+  /// narrower than the second only what cannot be done without. Ours.
+  static const double searchWords = 400;
+  static const double searchLeast = 220;
+
   // The side bar. Its width is in `LinuxFit`.
   double get sidebarRow => _by(36, 48, 56);
   static const double sidebarRowGap = 2;
@@ -102,6 +116,9 @@ class LinuxSizes {
   double get tab => _by(34, 48, 56);
   static const double tabGap = 4;
   static const double tabInset = 6;
+
+  /// Narrower than this they scroll. Ours.
+  static const double tabLeast = 96;
 
   // The grid. A tile is wider and higher than its icon by these two; the height
   // has one line of the name in it.
