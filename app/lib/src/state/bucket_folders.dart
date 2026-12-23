@@ -61,13 +61,17 @@ class BucketFolders {
   Future<bool> holdsEmpty(String fs) async =>
       (await _featuresOf(fs))['CanHaveEmptyDirectories'] == true;
 
+  /// Whether there is object storage somewhere on [fs]. One that puts several
+  /// remotes together can hold no empty folder as soon as one of them cannot.
+  Future<bool> _hasBuckets(String fs) async {
+    if (Natures.isDisk(fs)) return false;
+    final f = await _featuresOf(fs);
+    return f['BucketBased'] == true || f['CanHaveEmptyDirectories'] == false;
+  }
+
   /// Whether a folder at [place] needs a file in it to exist.
   Future<bool> needsKeeper(Place place) async {
-    if (Natures.isDisk(place.fs)) return false;
-    // One that puts several together says so as soon as one of them is.
-    if ((await _featuresOf(place.fs))['CanHaveEmptyDirectories'] != false) {
-      return false;
-    }
+    if (!await _hasBuckets(place.fs)) return false;
     final f = await _featuresOf((await _down(place)).fs);
     return f['BucketBased'] == true && f['CanHaveEmptyDirectories'] == false;
   }
@@ -178,7 +182,7 @@ class BucketFolders {
   /// What the service calls the thing that a new folder in [folder] would be,
   /// `bucket` or `container`, or null when it is a plain folder.
   Future<String?> bucketIn(Place folder) async {
-    if (Natures.isDisk(folder.fs)) return null;
+    if (!await _hasBuckets(folder.fs)) return null;
     var at = await _down(folder);
     if ((await _featuresOf(at.fs))['BucketBased'] != true) return null;
     Object? type;
@@ -230,7 +234,7 @@ class BucketFolders {
   /// engine's word is not enough: it also calls it a success when a server that
   /// may only be read has done nothing.
   Future<void> make(Place place) async {
-    final at = await _down(place);
+    final at = await _hasBuckets(place.fs) ? await _down(place) : place;
     final bucket = at.path.isEmpty ? null : await bucketIn(splitOff(at).folder);
     try {
       if (bucket == null && await needsKeeper(at)) {

@@ -487,6 +487,15 @@ folder instead.
 Right-clicking or long-pressing **empty space** in a pane gives a shorter menu: `Paste`,
 `New folder`, `Refresh`, `Select all`, plus the sync-source items in Advanced mode.
 
+A **new folder** is looked for after it was made. If it is not there, because you may not write there
+or the name is not allowed, a message says so and why.
+
+S3 and other bucket storage keeps files only, so an empty folder does not last there. Airclone adds a
+small file called `.airclone` to a folder you make there, and to an empty one you copy or move there.
+It goes along when the folder is renamed, moved or copied, and does not count in the size of a folder.
+You can delete it. If nothing else is in the folder, the folder then goes too. At the top of such a
+remote a new folder is a new **bucket**: it gets no file, and its name has rules, which the dialog says.
+
 Deleting always confirms first. The question names the folder the item is in, `Cancel` has the
 keyboard, so Enter deletes nothing, and the wording is blunt on purpose:
 "This permanently deletes the folder and everything inside it. This cannot be undone." There is no
