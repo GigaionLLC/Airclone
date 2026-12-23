@@ -3,6 +3,7 @@
 /// the selection after a search, or the order that Quick Look steps through.
 library;
 
+import 'package:airclone/src/state/app_layout.dart';
 import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/clipboard_controller.dart';
 import 'package:airclone/src/state/jobs_controller.dart';
@@ -481,6 +482,32 @@ void main() {
       expect(t.takeException(), isNull);
     }, variant: shellPlatform);
 
+    testWidgets('to other layouts and back, narrow and wide', (t) async {
+      final shell = await pumpMac(t, client: FilesClient());
+      await shell.resize(const Size(800, 600));
+      shell.pane(0).setSort(SortKey.type, ascending: true);
+      AppCommands.navPane.call(shell.scope());
+      await t.pumpAndSettle();
+      expect(find.byType(MacSidebar), findsOneWidget);
+      for (final other in [
+        AppLayout.airclone,
+        AppLayout.explorer,
+        AppLayout.linux,
+      ]) {
+        await shell.use(other);
+        expect(t.takeException(), isNull, reason: other.name);
+        // That order is not one of theirs.
+        expect(shell.state(0).sortKey, isNot(SortKey.type));
+        await shell.resize(const Size(1280, 800));
+        await shell.use(AppLayout.mac);
+        expect(find.byType(MacSidebar), findsOneWidget, reason: other.name);
+        expect(shell.state(0).sortKey, SortKey.type);
+        await shell.resize(const Size(800, 600));
+        expect(find.byType(MacSidebar), findsNothing, reason: other.name);
+        expect(t.takeException(), isNull, reason: other.name);
+      }
+    }, variant: shellPlatform);
+
     testWidgets('an edge dragged around the limit does not flicker', (t) async {
       final shell = await pumpMac(t);
       var changes = 0;
@@ -529,6 +556,18 @@ void main() {
       expect(t.takeException(), isNull);
     }, variant: shellPlatform);
   });
+
+  testWidgets('the status bar counts the column a filter is for', (t) async {
+    final shell = await pumpMac(t, client: FilesClient());
+    shell.pane(0).setViewMode(ViewMode.columns);
+    await t.pumpAndSettle();
+    await shell.click('Photos', of: 'work');
+    await shell.clickAt(shell.emptyOf('Photos'));
+    expect(find.textContaining('3 items'), findsOneWidget);
+    shell.pane(0).setFilter('one');
+    await t.pumpAndSettle();
+    expect(find.textContaining('1 of 3 items'), findsOneWidget);
+  }, variant: shellPlatform);
 
   testWidgets('the slider in the status bar and Ctrl with the wheel size the '
       'icons', (t) async {

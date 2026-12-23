@@ -27,7 +27,11 @@ String macStatus(BrowserState s) {
   }
   final filtered = s.filter.trim().isNotEmpty;
   final all = s.openEntries.length;
-  final n = filtered && s.openFolder == s.path ? s.visibleEntries.length : all;
+  // In columns only the one it was typed in is filtered.
+  final n = switch (s.columns) {
+    final now? => now.rowsIn(s.openFolder)?.length ?? all,
+    null => filtered ? s.visibleEntries.length : all,
+  };
   return switch (macFolderState(s, s.openFolder)) {
     MacFolderState.notAsked || MacFolderState.loading => 'Loading\u2026',
     MacFolderState.failed => 'Not loaded',
@@ -68,9 +72,10 @@ String? macStatusHint(BrowserState s) {
         ? '${countOf(search.hiddenNames, 'name')} could not be read'
         : null;
   }
-  if (s.openFolder == s.path && s.hiddenUndecryptable > 0) {
-    return '${countOf(s.hiddenUndecryptable, 'name')} could not be read';
-  }
+  final hidden = s.columns == null
+      ? s.hiddenUndecryptable
+      : s.columns!.listings[s.openFolder]?.hiddenNames ?? 0;
+  if (hidden > 0) return '${countOf(hidden, 'name')} could not be read';
   return s.openError != null && s.openEntries.isNotEmpty
       ? 'The last refresh failed, so this may be out of date'
       : null;

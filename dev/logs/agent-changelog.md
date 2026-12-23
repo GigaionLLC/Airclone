@@ -13,6 +13,13 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22] - macOS Style: one working layout
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/mac/*` (new: `mac_drawer.dart`, and the parts of the toolbar, tabs, side bar, start page, path and status bar, list, icons, gallery, search results, menus, Quick Look, Get Info, preview and transfers); `app/lib/src/state/`: `file_order.dart` (new), `browser_controller.dart`, `pane_columns.dart`, `column_view.dart`, `bookmarks_controller.dart`; `app/lib/src/ui/`: `column_header.dart`, `commands/app_commands.dart`, `layouts/layout_spec.dart`, `layout_kit/place_drop.dart`, `preview_dialog.dart`, `settings_screen.dart`, `network_stream_dialog.dart`, `encrypt_remote_dialog.dart`, `explorer/explorer_file_area_views.dart`; tests `mac_*`; guide and wiki
+**Database/API Changes:** New preferences `mac_list_columns_v1`, `mac_folded_sections`, `mac_enter_opens` and `mac_enter_hint_seen`. `SortKey` has a fourth value, `type`, which can be stored in the view memory of macOS Style.
+**Summary:** The parts of macOS Style are joined and work as one window from 600 px on. Below 960 the side bar is a drawer. All views show files in one order, New Folder starts with its name being edited in every view, and after a search the columns select again what they show, so that Delete never takes an item that does not look selected. Two dialogs, for a network stream and for encrypting a remote, threw errors in debug builds of every layout. Still experimental; other layouts look and work as before.
+
 ## [2026-12-22] - macOS Style: the column view
 
 **Agent:** Claude Code (Claude Opus 5.6)

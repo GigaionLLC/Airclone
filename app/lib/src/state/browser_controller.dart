@@ -1409,32 +1409,28 @@ class BrowserController extends Notifier<BrowserState> {
     for (final ses in _sessions) {
       final s = ses.state;
       ses.views[from] = _viewOf(s);
+      final own = memory[viewKey(to, s.remote?.name ?? '')] ?? ses.views[to];
       final view =
-          memory[viewKey(to, s.remote?.name ?? '')] ??
-          ses.views[to] ??
+          own ??
           // These belong to the layout that is going away.
           (s.viewMode == ViewMode.columns ||
                   s.viewMode == ViewMode.gallery ||
                   s.viewMode == ViewMode.tree && listFoldsIn(from)
               ? _viewOf(s.copyWith(viewMode: ViewMode.list))
-              : null);
-      final mode = _allowedHere(
-        view == null ? s.viewMode : _viewModeFrom(view.viewMode),
-        to,
-      );
+              : _viewOf(s));
+      final mode = _allowedHere(_viewModeFrom(view.viewMode), to);
       if (mode != s.viewMode) _putMode(ses, mode);
-      if (view == null) {
+      var key = _sortKeyFrom(view.sortKey);
+      var up = view.ascending;
+      var size = view.gridSize;
+      if (own == null) {
         // Not every layout has this order, or tiles that large.
-        if (s.sortKey == SortKey.type) {
-          ses.state = _sorted(ses.state, SortKey.name, true);
-        }
-        ses.state = ses.state.copyWith(gridSize: s.gridSize.clamp(80, 180));
-        continue;
+        if (key == SortKey.type) (key, up) = (SortKey.name, true);
+        size = size.clamp(80, 180);
       }
-      final key = _sortKeyFrom(view.sortKey);
-      ses.state = ses.state.copyWith(gridSize: view.gridSize);
-      if (key != s.sortKey || view.ascending != s.ascending) {
-        ses.state = _sorted(ses.state, key, view.ascending);
+      ses.state = ses.state.copyWith(gridSize: size);
+      if (key != s.sortKey || up != s.ascending) {
+        ses.state = _sorted(ses.state, key, up);
         ses.columns?.setOrder(PaneColumns._orderOf(ses));
       }
     }
