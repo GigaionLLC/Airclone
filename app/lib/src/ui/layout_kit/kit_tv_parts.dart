@@ -223,7 +223,7 @@ void kitTvReveal(BuildContext context) {
 /// Up and Down among the things in [scope]: to the nearest line, and on it to
 /// what is nearest. By itself Flutter prefers what is straight below, however
 /// far, and so passes over a line that is shorter. False for other keys.
-bool kitTvLine(FocusScopeNode scope, LogicalKeyboardKey key) {
+bool kitTvLine(FocusNode scope, LogicalKeyboardKey key) {
   final down = key == LogicalKeyboardKey.arrowDown;
   final at = FocusManager.instance.primaryFocus;
   if (!down && key != LogicalKeyboardKey.arrowUp || at == null) return false;

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../rclone/models/remote.dart';
@@ -13,6 +14,7 @@ import '../state/transfers_list.dart';
 import 'browser_pane.dart';
 import 'engine_gate.dart';
 import 'jobs_dock.dart';
+import 'layout_kit/kit_tv_parts.dart' show kitTvLine;
 import 'layout_kit/transfers_open.dart';
 import 'layout_kit/transfers_strip.dart';
 import 'mobile_action_sheets.dart';
@@ -979,9 +981,22 @@ class _MobileSettings extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const SingleChildScrollView(
+    const page = SingleChildScrollView(
       padding: EdgeInsets.all(Space.x4),
       child: SettingsContent(embedded: true),
+    );
+    if (!androidIsTelevision) return page;
+    // The switches are at the far end, where Down would pass over them.
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: (node, e) =>
+          e is! KeyUpEvent &&
+              !textEditingHasFocus() &&
+              kitTvLine(node, e.logicalKey)
+          ? KeyEventResult.handled
+          : KeyEventResult.ignored,
+      child: page,
     );
   }
 }

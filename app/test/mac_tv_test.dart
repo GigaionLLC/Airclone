@@ -53,6 +53,31 @@ Future<void> _work(TvRemote r) async {
 }
 
 void main() {
+  for (final layout in [AppLayout.airclone, AppLayout.explorer]) {
+    testWidgets('${layout.name}: Down passes over no switch in Settings, and '
+        'the words are those of a television', (t) async {
+      final r = await TvRemote.start(t, layout: layout);
+      await r.left();
+      await r.goTo('Settings');
+      await r.ok();
+      if (layout == AppLayout.airclone) await r.right();
+      for (var i = 0; i < 5 && !r.at.startsWith('Choose with'); i++) {
+        await r.down();
+      }
+      expect(r.at, startsWith('Choose with'));
+      await r.down();
+      expect(
+        FocusManager.instance.primaryFocus!.context!
+            .findAncestorWidgetOfExactType<Switch>(),
+        isNotNull,
+        reason: 'on ${r.at}',
+      );
+      expect(find.text('On this TV', skipOffstage: false), findsOneWidget);
+      expect(find.text('On this computer', skipOffstage: false), findsNothing);
+      await endTv(t);
+    }, variant: tvPlatform);
+  }
+
   _tv('starts on the first tile, and Back leaves the app', (r) async {
     expect(find.byType(KitTvApp), findsOneWidget);
     expect(find.byType(MacShell), findsNothing);

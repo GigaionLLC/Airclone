@@ -114,13 +114,14 @@ class _SwitchRow extends StatelessWidget {
   );
 }
 
-class _FolderPicturesRow extends StatelessWidget {
+class _FolderPicturesRow extends ConsumerWidget {
   const _FolderPicturesRow({required this.value, required this.onChanged});
   final FolderPictures value;
   final ValueChanged<FolderPictures>? onChanged;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final here = 'On ${ref.watch(deviceFormProvider).thisOne}';
     final change = onChanged;
     return Row(
       children: [
@@ -139,7 +140,10 @@ class _FolderPicturesRow extends StatelessWidget {
           style: TextStyle(color: AircloneTheme.of(context).text, fontSize: 13),
           items: [
             for (final v in FolderPictures.values)
-              DropdownMenuItem(value: v, child: Text(v.label)),
+              DropdownMenuItem(
+                value: v,
+                child: Text(v == FolderPictures.here ? here : v.label),
+              ),
           ],
           onChanged: change == null ? null : (v) => change(v!),
         ),
