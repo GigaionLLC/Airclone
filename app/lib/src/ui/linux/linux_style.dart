@@ -83,6 +83,9 @@ class LinuxSizes {
   static const double viewWidth = 33;
   static const double viewArrowWidth = 24;
 
+  /// The empty part before the buttons of the window.
+  static const double stripGrip = 24;
+
   /// What is on the strip, in a window that is not in front.
   static const double stripOff = .6;
 

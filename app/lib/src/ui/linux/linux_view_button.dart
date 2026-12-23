@@ -10,11 +10,31 @@ import 'linux_style.dart';
 
 /// Two buttons in one: the first shows the other view and goes to it, the second
 /// opens the view menu. Grey where there are no files.
-class LinuxViewButton extends ConsumerWidget {
+class LinuxViewButton extends ConsumerStatefulWidget {
   const LinuxViewButton({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<LinuxViewButton> createState() => _LinuxViewButtonState();
+}
+
+class _LinuxViewButtonState extends ConsumerState<LinuxViewButton> {
+  final _arrow = GlobalKey(debugLabel: 'view menu');
+  bool _open = false;
+
+  Future<void> _menu() async {
+    setState(() => _open = true);
+    await showLinuxMenu(
+      context,
+      LinuxMenu.view,
+      CommandScope(context, ref),
+      below: linuxPlaceOf(_arrow.currentContext!),
+    );
+    if (mounted) setState(() => _open = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    watchCommands(ref);
     final (files, grid) = ref.watch(
       paneProvider(ref.watch(activePaneProvider)).select(
         (s) => (
@@ -24,34 +44,46 @@ class LinuxViewButton extends ConsumerWidget {
       ),
     );
     final other = grid ? AppCommands.viewFolders : AppCommands.viewIcons;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        LinuxButton(
-          glyph: grid ? Glyph.viewList : Glyph.viewIcons,
-          label: grid ? 'Show as a list' : 'Show as icons',
-          width: LinuxSizes.viewWidth,
-          onPressed: files
-              ? () => other.call(CommandScope(context, ref))
-              : null,
-        ),
-        Builder(
-          builder: (context) => LinuxButton(
+    final keys = CommandScope(context, ref).shortcutOf(other);
+    final name = grid ? 'Show as a list' : 'Show as icons';
+    final s = LinuxStyle.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: _open ? s.color.buttonOpen : null,
+        borderRadius: BorderRadius.circular(LinuxSizes.radius),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          LinuxButton(
+            glyph: grid ? Glyph.viewList : Glyph.viewIcons,
+            label: name,
+            tooltip: !files
+                ? 'Open a folder to change its view'
+                : keys == null
+                ? name
+                : '$name ($keys)',
+            width: LinuxSizes.viewWidth,
+            onPressed: files
+                ? () => other.call(CommandScope(context, ref))
+                : null,
+          ),
+          SizedBox(
+            width: 1,
+            height: s.size.button - 2 * LinuxSizes.stripInset,
+            child: ColoredBox(color: s.color.groupLine),
+          ),
+          LinuxButton(
+            key: _arrow,
             glyph: Glyph.chevronDown,
             label: 'View menu',
             width: LinuxSizes.viewArrowWidth,
             iconSize: 12,
-            onPressed: files
-                ? () => showLinuxMenu(
-                    context,
-                    LinuxMenu.view,
-                    CommandScope(context, ref),
-                    below: linuxPlaceOf(context),
-                  )
-                : null,
+            on: _open,
+            onPressed: files ? _menu : null,
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

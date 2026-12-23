@@ -2,12 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/browser_controller.dart';
+import '../../state/explorer_view.dart' show ExplorerFileAsk, askExplorerFiles;
 import '../../state/shell_layout.dart';
+import '../../state/window_tabs.dart';
 import '../commands/app_commands.dart';
+import '../layout_kit/address.dart';
+import '../layout_kit/menu.dart';
 import '../title_bar_row.dart';
 import 'linux_button.dart';
+import 'linux_file_area.dart';
 import 'linux_icons.dart';
 import 'linux_jobs_row.dart';
+import 'linux_menu.dart';
 import 'linux_path_field.dart';
 import 'linux_search_field.dart';
 import 'linux_style.dart';
@@ -26,18 +32,42 @@ String linuxTitle(BrowserState s) => s.activeIsConsole
 /// What the page with the remotes and disks is called.
 const linuxPlaces = 'All locations';
 
+/// Whether the system has given this window the keyboard.
+bool linuxWindowIsActive() {
+  final now = WidgetsBinding.instance.lifecycleState;
+  return now == null || now == AppLifecycleState.resumed;
+}
+
+/// Gives the keyboard to the files of [pane]: where it was, or with [first] to
+/// the first of them unless something is selected.
+void linuxFocusFiles(WidgetRef ref, int pane, {bool first = false}) {
+  final now = FocusManager.instance.primaryFocus;
+  final there =
+      now?.context?.findAncestorWidgetOfExactType<LinuxFileArea>() != null;
+  // Whether the files take it or not, it does not stay in a field. The window as
+  // a whole keeps it, or no key would work.
+  if (!there && now is! FocusScopeNode) now?.unfocus();
+  askExplorerFiles(
+    ref,
+    pane,
+    first ? ExplorerFileAsk.focusFirst : ExplorerFileAsk.focus,
+  );
+}
+
 /// The parts of the title bar that move the window, for `TitleBarRoom.drag`. The
 /// strip of the side bar and that of the files are one bar together, and no two
 /// parts may have one number.
 abstract final class LinuxDrag {
   static const sidebar = 0;
+
+  /// Before the buttons of the window, and over and under everything else.
   static const header = 1;
+  static const above = 2;
+  static const below = 3;
 }
 
 /// The strip above the files, which on Windows is the title bar together with
 /// that of the side bar.
-///
-/// Stand-in: the path and the search are the ones of the other layouts.
 class LinuxHeader extends ConsumerWidget {
   const LinuxHeader({super.key});
 
@@ -46,43 +76,214 @@ class LinuxHeader extends ConsumerWidget {
     final s = LinuxStyle.of(context);
     final pane = ref.watch(activePaneProvider);
     final sidebar = ref.watch(sidebarVisibleProvider);
+    final (searching, files) = ref.watch(
+      paneProvider(pane).select((p) => (linuxIsSearching(p), p.remote != null)),
+    );
     const gap = SizedBox(width: LinuxSizes.stripInset);
+    final edge = (s.size.strip - s.size.button) / 2;
     return TitleBarRow(
       builder: (context, bar) => Container(
         height: s.size.strip,
         color: s.strip,
-        child: LayoutBuilder(
-          builder: (context, box) => Row(
-            children: [
-              gap,
-              if (!sidebar) ...[LinuxCommandButton(AppCommands.navPane), gap],
-              LinuxCommandButton(AppCommands.back),
-              gap,
-              LinuxCommandButton(AppCommands.forward),
-              gap,
-              Expanded(
-                flex: 3,
-                child: LinuxPathField(key: ValueKey(pane), pane: pane),
-              ),
-              gap,
-              Expanded(
-                child: LinuxSearchField(
-                  key: ValueKey(('find', pane)),
-                  pane: pane,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (bar.shown)
+              for (final (part, top) in [
+                (LinuxDrag.above, true),
+                (LinuxDrag.below, false),
+              ])
+                PositionedDirectional(
+                  start: 0,
+                  // Parts may not overlap: one that is covered is left out.
+                  end: bar.buttons + LinuxSizes.stripGrip,
+                  top: top ? 0 : null,
+                  bottom: top ? null : 0,
+                  height: edge,
+                  child: bar.drag(part: part),
                 ),
-              ),
-              gap,
-              // The place of the jobs while the side bar is not there.
-              if (!sidebar) ...[const LinuxJobsButton(), gap],
-              const LinuxViewButton(),
-              if (bar.shown)
-                SizedBox(width: 24, child: bar.drag(part: LinuxDrag.header))
-              else
-                gap,
-              SizedBox(width: bar.buttons),
-            ],
-          ),
+            Row(
+              children: [
+                Expanded(
+                  child: Opacity(
+                    opacity: s.windowActive || s.lines
+                        ? 1
+                        : LinuxSizes.stripOff,
+                    child: Row(
+                      children: [
+                        gap,
+                        if (!sidebar) ...[
+                          LinuxCommandButton(
+                            AppCommands.navPane,
+                            width: LinuxSizes.searchWidth,
+                          ),
+                          gap,
+                        ],
+                        const _Step(back: true),
+                        gap,
+                        const _Step(back: false),
+                        gap,
+                        // Another side of a split has its own path and search.
+                        Expanded(
+                          child: _PathOrSearch(
+                            key: ValueKey(pane),
+                            pane: pane,
+                            searching: searching,
+                          ),
+                        ),
+                        gap,
+                        _SearchButton(
+                          pane: pane,
+                          on: searching,
+                          enabled: files,
+                        ),
+                        gap,
+                        // The place of the jobs while the side bar is not there.
+                        if (!sidebar) ...[const LinuxJobsButton(), gap],
+                        const LinuxViewButton(),
+                        gap,
+                      ],
+                    ),
+                  ),
+                ),
+                if (bar.shown)
+                  SizedBox(
+                    width: LinuxSizes.stripGrip,
+                    child: bar.drag(part: LinuxDrag.header),
+                  ),
+                SizedBox(width: bar.buttons),
+              ],
+            ),
+          ],
         ),
+      ),
+    );
+  }
+}
+
+/// Both are always there: the search has to be able to take the keyboard.
+class _PathOrSearch extends StatelessWidget {
+  const _PathOrSearch({super.key, required this.pane, required this.searching});
+  final int pane;
+  final bool searching;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    children: [
+      Offstage(
+        offstage: searching,
+        child: LinuxPathField(pane: pane),
+      ),
+      Offstage(
+        offstage: !searching,
+        child: LinuxSearchField(pane: pane),
+      ),
+    ],
+  );
+}
+
+class _SearchButton extends ConsumerWidget {
+  const _SearchButton({
+    required this.pane,
+    required this.on,
+    required this.enabled,
+  });
+  final int pane;
+  final bool on;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    watchCommands(ref);
+    final scope = CommandScope(context, ref);
+    final keys = scope.shortcutOf(AppCommands.search);
+    final name = AppCommands.search.label(scope);
+    // Part of the field: a press on it must not end the search by itself.
+    return TextFieldTapRegion(
+      child: LinuxButton(
+        glyph: Glyph.searchFolder,
+        label: name,
+        tooltip: !enabled
+            ? 'Open a folder to search it'
+            : on
+            ? 'End the search (Esc)'
+            : keys == null
+            ? name
+            : '$name ($keys)',
+        width: LinuxSizes.searchWidth,
+        on: on,
+        onPressed: !enabled
+            ? null
+            : on
+            ? () => endLinuxSearch(ref, pane)
+            : () => AppCommands.search.call(CommandScope(context, ref)),
+      ),
+    );
+  }
+}
+
+/// Back or Forward. Its menu has the places on the way, and the middle button
+/// opens the next of them in a tab.
+class _Step extends ConsumerWidget {
+  const _Step({required this.back});
+  final bool back;
+
+  /// As many places as a menu shows.
+  static const _most = 15;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    watchCommands(ref);
+    final command = back ? AppCommands.back : AppCommands.forward;
+    final scope = CommandScope(context, ref);
+    final why = command.blocked(scope);
+    final keys = scope.shortcutOf(command);
+    final name = command.label(scope);
+    final pane = scope.controller;
+    List<PanePlace> ahead() => [
+      if (back)
+        ...pane.places.take(pane.placeIndex).toList().reversed
+      else
+        ...pane.places.skip(pane.placeIndex + 1),
+    ];
+    void menu(Offset at) {
+      final tab = pane.currentTab;
+      showLinuxMenuRows(context, [
+        for (final p in ahead().take(_most))
+          KitMenuItem(
+            label: p.isHome
+                ? linuxPlaces
+                : p.path.isEmpty
+                ? p.remote!.name
+                : p.path.split('/').last,
+            tooltip: p.isHome ? null : addressOf(p.remote!, p.path),
+            onSelected: () {
+              // Keys work while a menu is open: the step may have moved.
+              if (!identical(pane.currentTab, tab)) return;
+              pane.goToPlace(pane.places.indexWhere((q) => q.visit == p.visit));
+            },
+          ),
+      ], at: at);
+    }
+
+    return GestureDetector(
+      excludeFromSemantics: true,
+      onTertiaryTapUp: (_) {
+        final next = ahead().firstOrNull;
+        if (next == null) return;
+        ref
+            .read(windowTabsProvider.notifier)
+            .openNew(remote: next.remote, path: next.path, background: true);
+      },
+      child: LinuxButton(
+        glyph: back ? Glyph.chevronLeft : Glyph.chevronRight,
+        label: name,
+        tooltip: why ?? (keys == null ? name : '$name ($keys)'),
+        width: LinuxSizes.searchWidth,
+        onPressed: why == null
+            ? () => command.call(CommandScope(context, ref))
+            : null,
+        onMenu: why == null ? menu : null,
       ),
     );
   }

@@ -1,20 +1,23 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/browser_controller.dart';
 import '../../state/device_form.dart';
 import '../../state/explorer_view.dart' show ExplorerFileAsk, askExplorerFiles;
 import '../../state/shell_layout.dart';
+import '../../state/window_tabs.dart';
 import '../commands/app_commands.dart';
 import '../commands/side_panes.dart';
 import '../layout_kit/back.dart';
 import '../layouts/plain_shell.dart';
-import '../touch.dart' show isTouchPrimary;
+import '../touch.dart' show isTouchPrimary, textEditingHasFocus;
 import 'linux_content.dart';
 import 'linux_fit.dart';
 import 'linux_header.dart';
 import 'linux_region.dart';
+import 'linux_search_field.dart';
 import 'linux_sidebar.dart';
 import 'linux_style.dart';
 import 'linux_tabs.dart';
@@ -82,7 +85,7 @@ class _LinuxShellState extends ConsumerState<LinuxShell> {
         FocusManager.instance.primaryFocus?.context
             ?.findAncestorWidgetOfExactType<LinuxSidebar>() !=
         null;
-    return runCommandKey(
+    final done = runCommandKey(
       e,
       () => CommandScope(context, ref),
       except: {
@@ -95,6 +98,47 @@ class _LinuxShellState extends ConsumerState<LinuxShell> {
         ],
       },
     );
+    return done == KeyEventResult.handled ? done : _search(e);
+  }
+
+  static final _letter = RegExp(r'^[\p{L}\p{N}]', unicode: true);
+
+  /// A letter or a digit on anything but a field begins a search with it, and
+  /// Escape ends one.
+  KeyEventResult _search(KeyEvent e) {
+    if (e is! KeyDownEvent || textEditingHasFocus()) {
+      return KeyEventResult.ignored;
+    }
+    final pane = ref.read(activePaneProvider);
+    final state = ref.read(paneProvider(pane));
+    if (state.remote == null) return KeyEventResult.ignored;
+    if (e.logicalKey == LogicalKeyboardKey.escape) {
+      if (!linuxIsSearching(state)) return KeyEventResult.ignored;
+      endLinuxSearch(ref, pane);
+      return KeyEventResult.handled;
+    }
+    final keys = HardwareKeyboard.instance;
+    // Both together are how some keyboards write a letter.
+    final command =
+        keys.isMetaPressed || keys.isControlPressed != keys.isAltPressed;
+    final letters = e.character;
+    if (command || letters == null || !_letter.hasMatch(letters)) {
+      return KeyEventResult.ignored;
+    }
+    typeLinuxSearch(ref, pane, letters);
+    return KeyEventResult.handled;
+  }
+
+  /// Wherever one goes, the keyboard is on the files there.
+  void _went() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      // With a dialog open it stays in that.
+      if (!mounted || !_window.hasFocus) return;
+      final pane = ref.read(activePaneProvider);
+      if (ref.read(paneProvider(pane)).activeIsConsole) return;
+      linuxFocusFiles(ref, pane);
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   void _pointerDown(PointerDownEvent e) {
@@ -125,6 +169,17 @@ class _LinuxShellState extends ConsumerState<LinuxShell> {
     // The narrow and the television form are not there yet. Between 700 and 706,
     // where a window that was narrow still is, this is Airclone's wide one.
     if (fit.form != LinuxForm.wide) return const PlainShell();
+    ref
+      ..listen(
+        paneProvider(
+          ref.watch(activePaneProvider),
+        ).select((s) => (s.remote, s.openFolder)),
+        (_, _) => _went(),
+      )
+      ..listen(
+        windowTabsProvider.select((w) => w.tabs.elementAtOrNull(w.current)?.id),
+        (_, _) => _went(),
+      );
     _arrange(fit);
     return LinuxScope(
       windowActive: _active,

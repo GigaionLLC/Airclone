@@ -255,13 +255,14 @@ void main() {
         for (final r in panel().level.rows.whereType<KitMenuItem>()) r.label,
       ];
       final first = rows();
-      final at = t.getTopLeft(find.byKey(panel().level.panelKey));
+      final at = t.getTopRight(find.byKey(panel().level.panelKey));
       await t.tap(find.text('New'));
       await t.pumpAndSettle();
       // One menu, not two beside each other, where the first one was.
       expect(find.byType(KitMenuPanel), findsOneWidget);
       expect(rows().take(2), ['New', 'Folder']);
-      expect(t.getTopLeft(find.byKey(panel().level.panelKey)), at);
+      // Its button is near the edge of the window, which holds it on the right.
+      expect(t.getTopRight(find.byKey(panel().level.panelKey)), at);
       await t.tap(find.text('New'));
       await t.pumpAndSettle();
       expect(rows(), first);
