@@ -766,15 +766,13 @@ void main() {
       await _tap(t, bar == 'More' ? _button('more') : _in(_bar, bar));
       for (final row in rows) {
         final found = _in(_sheet, row);
-        await t.scrollUntilVisible(
-          found,
-          120,
-          scrollable: find
-              .descendant(of: _sheet, matching: find.byType(Scrollable))
-              .first,
-        );
-        // The rows around it are only made in the next frame.
+        final list = find
+            .descendant(of: _sheet, matching: find.byType(Scrollable))
+            .first;
+        // From the top each time: only the rows near what is seen are there.
+        t.state<ScrollableState>(list).position.jumpTo(0);
         await t.pumpAndSettle();
+        await t.scrollUntilVisible(found, 120, scrollable: list);
         expect(found, findsOneWidget, reason: '$bar > $row');
       }
       await _back(t);
