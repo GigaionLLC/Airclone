@@ -5,8 +5,10 @@ import 'package:airclone/src/rclone/models/job.dart';
 import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/bookmarks_controller.dart';
 import 'package:airclone/src/state/browser_controller.dart';
+import 'package:airclone/src/state/mount_controller.dart';
 import 'package:airclone/src/state/shell_layout.dart';
 import 'package:airclone/src/state/window_tabs.dart';
+import 'package:airclone/src/ui/commands/app_commands.dart';
 import 'package:airclone/src/ui/layout_kit/home_pick.dart';
 import 'package:airclone/src/ui/layout_kit/place_drop.dart';
 import 'package:airclone/src/ui/mac/mac_place_drop.dart';
@@ -29,6 +31,33 @@ import 'support/shell_harness.dart';
 
 Bookmark _pin(String path) =>
     Bookmark(name: 'work', type: 'drive', fs: 'work:', path: path);
+
+/// A remote that is mounted, with [waiting] files not uploaded yet.
+class _Mounts extends MountController {
+  final gone = <String>[];
+
+  @override
+  List<MountInfo> build() => const [MountInfo(mountPoint: 'Z:', fs: 'work:')];
+  @override
+  Future<void> unmount(String mountPoint) async {
+    gone.add(mountPoint);
+    state = const [];
+  }
+}
+
+class _Uploading extends ShellClient {
+  int waiting = 2;
+
+  @override
+  Future<Map<String, dynamic>> rpc(
+    String method, [
+    Map<String, dynamic>? params,
+  ]) async => method == 'vfs/stats'
+      ? {
+          'diskCache': {'uploadsInProgress': 0, 'uploadsQueued': waiting},
+        }
+      : super.rpc(method, params);
+}
 
 void main() {
   Finder inSide(String text) =>
@@ -225,6 +254,36 @@ void main() {
     await t.tap(find.text('Move up'));
     await t.pumpAndSettle();
     expect(pinned(shell), ['b', 'a', 'c']);
+  }, variant: shellPlatform);
+
+  testWidgets('a mount is not ejected while files are on their way up', (
+    t,
+  ) async {
+    final client = _Uploading();
+    final shell = await pumpMac(
+      t,
+      client: client,
+      overrides: [mountControllerProvider.overrideWith(_Mounts.new)],
+    );
+    final eject = find.byTooltip('Eject Z:');
+    expect(eject, findsNothing, reason: 'nobody has asked for mounts yet');
+    final mounts =
+        shell.container.read(mountControllerProvider.notifier) as _Mounts;
+    // As after closing the dialog that mounts.
+    AppCommands.addRemote.call(shell.scope());
+    await t.pumpAndSettle();
+    await shell.press(LogicalKeyboardKey.escape);
+    expect(eject, findsOneWidget);
+    await t.tap(eject);
+    await t.pumpAndSettle();
+    expect(find.textContaining('2 files are still being'), findsOneWidget);
+    expect(mounts.gone, isEmpty);
+    expect(shell.state(0).remote, kDrive, reason: 'nor was it opened');
+    client.waiting = 0;
+    await t.tap(eject);
+    await t.pumpAndSettle();
+    expect(mounts.gone, ['Z:']);
+    expect(eject, findsNothing);
   }, variant: shellPlatform);
 
   testWidgets('the edge: dragged, by keys, and back', (t) async {
