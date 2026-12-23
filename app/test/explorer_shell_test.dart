@@ -4,7 +4,6 @@ library;
 
 import 'package:airclone/src/rclone/models/job.dart';
 import 'package:airclone/src/rclone/models/remote.dart';
-import 'package:airclone/src/state/advanced_mode.dart';
 import 'package:airclone/src/state/app_layout.dart';
 import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/device_form.dart';
@@ -513,7 +512,6 @@ void main() {
 
   _test('a console is a tab of the window', (t) async {
     final shell = await _pump(t);
-    await shell.container.read(advancedModeProvider.notifier).set(true);
     await shell.settle();
     await shell.click(_button('more'));
     await shell.choose('New console tab');
@@ -655,7 +653,6 @@ void main() {
       size: const Size(1920, 1600),
       client: ShellClient()..features = {'PublicLink': true, 'CleanUp': true},
     );
-    await shell.container.read(advancedModeProvider.notifier).set(true);
     for (final r in [kDrive, kBox]) {
       await shell.container.read(remoteFeaturesProvider(r.fs).future);
     }

@@ -411,8 +411,7 @@ the older names, in brackets:
 | `Make thumbnails again` (`Rebuild (clear cache)`) | makes the thumbnails on screen again from the files; in Windows Style only those of the place whose menu it is. Use it when a cached picture is stale or plainly wrong. |
 
 In the Airclone layout these sit at the foot of the `View` menu. On its phone version they are inside the collapsed
-`ADVANCED` group at the bottom of the `⋯` sheet. (That group is just a collapsed heading. It is not
-related to the Advanced mode setting and everybody has it.)
+`ADVANCED` group at the bottom of the `⋯` sheet.
 
 Two things Airclone will refuse to do:
 
@@ -474,7 +473,7 @@ and on the platform, which is why the list is not identical everywhere:
 | `Copy path`, `Checksums…` | always (Checksums for files) |
 | `Copy`, `Cut`, `Paste` | always (Paste when something is on the clipboard) |
 | `Copy to…`, `Move to…`, `Open in other pane` | always |
-| `Set as sync source`, `Sync … into this folder…` | folders, Advanced mode only |
+| `Set as sync source`, `Sync … into this folder…` | folders; the second once a source is set |
 | `Compress…` | builds allowed to start another program |
 | `Extract here`, `Extract to…`, `List contents…` | the same builds, and only on a recognised archive. Extracting also needs rclone 1.75.1 or newer, since older versions can write outside the destination folder; Settings says so when yours is older |
 | `Rename`, `Delete` | always |
@@ -485,7 +484,7 @@ rclone's local backend cannot write to, so on a phone you copy the file and past
 folder instead.
 
 Right-clicking or long-pressing **empty space** in a pane gives a shorter menu: `Paste`,
-`New folder`, `Refresh`, `Select all`, plus the sync-source items in Advanced mode.
+`New folder`, `Refresh`, `Select all`, plus the sync-source items.
 
 Deleting always confirms first. The question names the folder the item is in, `Cancel` has the
 keyboard, so Enter deletes nothing, and the wording is blunt on purpose:

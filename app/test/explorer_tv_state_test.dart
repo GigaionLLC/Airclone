@@ -17,7 +17,7 @@ import 'support/tv_remote.dart';
 
 void _test(String name, Future<void> Function(TvRemote r) body) =>
     testWidgets(name, (t) async {
-      await body(await TvRemote.start(t, prefs: {'advanced_mode': true}));
+      await body(await TvRemote.start(t));
       await endTv(t);
     }, variant: tvPlatform);
 

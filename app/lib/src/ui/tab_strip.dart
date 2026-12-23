@@ -132,7 +132,7 @@ class PaneTabStrip extends ConsumerWidget {
 
   // The console runs on every engine — streaming `core/command` on the spawned
   // binary (desktop + Android), the RC-method path on the in-process/FFI engine
-  // (iOS/MAS). So it's available anywhere Advanced mode is on, not desktop-only.
+  // (iOS/MAS, the browser). So it is available anywhere, not desktop-only.
   static bool _consoleAvailable(WidgetRef ref) =>
       ref.watch(advancedModeProvider);
 }

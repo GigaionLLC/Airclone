@@ -9,19 +9,14 @@ file to another person.
   another app or another device on your network can reach the remote.
 - **Get public link** asks the cloud provider itself for a shareable URL to one file or folder.
 
-The first two live behind **Advanced mode** and appear only in the desktop layout. The third is
+The first two need a computer and appear only in the desktop layout. The third is
 available to everyone, on every platform, wherever the backend supports it.
 
 If you have not set up a remote yet, start with [getting started](getting-started.md).
 
-## Turning on Advanced mode
+## Where the buttons are
 
-Open **Settings**. The first card is **Advanced mode**. Its own description reads:
-
-> Power-user features: Sync, include/exclude/filter, dry-run, and saved + scheduled tasks.
-
-That description does not mention mounting or serving, but Advanced mode is what reveals both. With
-it on, two more buttons appear in the desktop top bar, to the right of the transfers button:
+Both are in the desktop top bar, to the right of the transfers button:
 
 | Button tooltip | Opens |
 |---|---|
@@ -29,8 +24,6 @@ it on, two more buttons appear in the desktop top bar, to the right of the trans
 | `Mount as a drive` | the mount manager |
 
 Both are also in the command palette (`Ctrl + K`) under the same names.
-
-Advanced mode is off by default and is remembered per device, not per remote.
 
 ## Where mounting works
 
@@ -43,7 +36,7 @@ Mounting needs a filesystem driver that only a desktop operating system provides
 | Linux — AppImage or tar.gz | Yes, into a folder | Needs FUSE installed separately. Fixed in v0.13.6 — see below. |
 | Linux — **Flatpak** | With one permission | You grant it yourself; see below. Until then the app explains it in Settings → Mounts, the Mount button, and the console. |
 | macOS from the Mac App Store | No | Hidden entirely. The App Sandbox cannot run FUSE, so the button and the Settings → Mounts group do not appear rather than failing when pressed. |
-| Android, iOS | No | Not supported. |
+| Android, iOS | No | Not supported, so there is no button, on a large tablet either. |
 
 While a remote is mounted, **Open in another app** on one of its files opens it from the mounted
 drive instead of downloading a copy first. That is the quick way to watch something the built-in
@@ -94,15 +87,9 @@ granted, the bundled rclone already mounts.
 If you only want to work with your files inside Airclone, you do not need a mount at all: browsing a
 remote directly is usually faster than one (see [below](#why-the-in-app-explorer-is-usually-faster)).
 
-Two things about the button that are worth knowing before you hunt for it:
-
-- **The phone layout has no mount manager at all.** The shell is chosen by window width: below 700
-  logical pixels you get the phone layout, which has no top bar and no command palette. Narrowing a
-  desktop window past that point takes the button away with it.
-- **The desktop layout also appears on large tablets.** An iPad or an Android tablet 700 pixels wide
-  or more gets the desktop layout, so with Advanced mode on the `Mount as a drive` button can be
-  visible there. Those systems still cannot provide a mounted drive. Treat mounting as a desktop
-  feature.
+If you cannot find the button on a computer, make the window wider. **The phone layout has no mount
+manager at all**, and the shell is chosen by window width: below 700 logical pixels you get the phone
+layout, which has no top bar and no command palette.
 
 An organisation can also switch mounting off for a whole fleet. When that has been done, the manager
 opens and says `Mounting is disabled by policy.` and nothing can be started from it.
@@ -256,7 +243,7 @@ Use Airclone's explorer to browse, copy and move. See [browsing your files](brow
 useful for pointing another program at a remote (a WebDAV-aware app, an FTP client) or for streaming
 media to a TV.
 
-Like mounting, it sits behind Advanced mode, is reachable only from the desktop layout, and is hidden
+Like mounting, it is there on computers only and reachable only from the desktop layout. It is hidden
 in the Mac App Store build. When it has been switched off by policy the dialog says
 `Serving is disabled by policy.`
 
@@ -374,9 +361,8 @@ What this will not do:
 
 ## If something does not work
 
-Common causes: the engine is not running (check the status bar), Advanced mode is off (the buttons
-are simply absent), the window is under 700 pixels wide (the phone layout has neither manager), or
-WinFsp is not installed. For anything else, see [troubleshooting](troubleshooting.md).
+Common causes: the engine is not running (check the status bar), the window is under 700 pixels wide
+(the phone layout has neither manager), or WinFsp is not installed. For anything else, see [troubleshooting](troubleshooting.md).
 
 The [command console](console.md) can also run rclone commands directly if you want to see what the
 engine says about a mount or a server.

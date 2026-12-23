@@ -1,4 +1,3 @@
-import 'package:airclone/src/state/advanced_mode.dart';
 import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/clipboard_controller.dart';
 import 'package:airclone/src/state/pane_layout.dart';
@@ -108,7 +107,6 @@ void main() {
     t,
   ) async {
     final r = await pumpCommands(t, split: true);
-    await r.container.read(advancedModeProvider.notifier).set(true);
     r.pane(0).toggleSelect('alpha.txt');
     await r.settle();
     await r.press('more');
@@ -221,8 +219,6 @@ void main() {
 
   testWidgets("Transfer has the app's own dialog", (t) async {
     final r = await pumpCommands(t, split: true);
-    // Two-way is only offered in Advanced mode.
-    await r.container.read(advancedModeProvider.notifier).set(true);
     r.pane(0).toggleSelect('alpha.txt');
     await t.pump();
     await r.press('transfer');

@@ -71,7 +71,7 @@ folder row**, exactly like dragging into a folder in a native explorer.
 - **Browser (center stage):** one pane, or two independent ones side by side over a draggable,
   persisted divider. Each has **tabs**, and a tab has a *kind* — a **browser** tab (a remote + path)
   or a **console** tab running the rclone command console, opened from the `+`-adjacent terminal
-  button on the tab strip in Advanced mode (`PaneKind` in
+  button on the tab strip (`PaneKind` in
   [browser_controller.dart](../../app/lib/src/state/browser_controller.dart),
   [tab_strip.dart](../../app/lib/src/ui/tab_strip.dart)). A browser tab carries its own provider
   switcher + editable path bar + breadcrumb, sortable columns (Name / Size / Modified / Status), and
@@ -217,7 +217,7 @@ nothing.
 **Mark-then-sync ("Set as sync source" → "Sync … to here").** A sync's two endpoints no longer have
 to be on screen together: right-click a folder to mark it, navigate anywhere — another folder,
 another remote — and the destination's context menu offers to sync the marked folder into it, named
-so the row itself says what is about to overwrite this folder. Advanced mode only, folders only.
+so the row itself says what is about to overwrite this folder. Folders only.
 The gesture's hazard is the gap between its halves, so it preflights before offering any options:
 an **overlapping** source/destination pair is refused outright (either direction, compared
 case-insensitively), and an **unreadable or empty source** is refused too — a one-way sync from an
@@ -226,7 +226,7 @@ empty folder deletes everything at the destination, and "0 files" is indistingui
 [sync_source.dart](../../app/lib/src/state/sync_source.dart) ·
 [sync_here_action.dart](../../app/lib/src/ui/sync_here_action.dart).
 
-**Saved tasks** (the Tasks dialog, top bar, Advanced mode) lists saved transfers as rows: name,
+**Saved tasks** (the Tasks dialog, top bar) lists saved transfers as rows: name,
 source→dest, the schedule in prose, last/next run, and run/pause/edit. **There is no cron.** A
 schedule is one of three kinds — **Interval**, **Daily**, **Weekly** (`ScheduleKind` in
 [task_schedule.dart](../../app/lib/src/state/task_schedule.dart)) — and the editor is a picker over
@@ -358,6 +358,10 @@ One page with one choice, a **look**: a layout and a skin together. [`look_intro
   always in that order, here and in Settings → Appearance → Layout. A row has its layout, skin, names, sentence, drawing, the
   systems it is suggested on, and its `LookNews`. macOS and Linux are the Airclone layout in their skin until they have
   layouts of their own; that changes the row and adds a `LookNews`. Light and dark are not part of a look.
+- **The Airclone design is retired** (`LookRow.isRetired`, 2026-12-22), and Windows Style takes its place as the default
+  (`defaultLook()`) on each kind of device where the Explorer layout is confirmed; until then nothing changes there. After
+  that `offeredLooksProvider` has it only for whoever wears it, and a new user who closes the page gets the suggested look
+  (`newUserLookProvider`) rather than a design that is not on offer. Its code stays: other looks still stand on its layout.
 - **A look is offered where its layout is confirmed**, else only with experimental layouts shown, and then it is never the
   suggestion. When one becomes confirmed where people have already answered, add a `LookNews` with the next revision for
   those devices, or they never hear of it.
@@ -366,7 +370,7 @@ One page with one choice, a **look**: a layout and a skin together. [`look_intro
   stored as their own choice. Opened from Settings the page works as ever, selects Airclone without calling it the suggestion,
   and does not count as having been asked.
 - **What is selected**: the look someone picked before (`pickedLook()`: a stored layout, or the stored skin alone, which means the
-  row with that skin), else the one for the system (`suggestLook()`); a television gets Airclone.
+  row with that skin), else the one for the system (`suggestLook()`); a television has none of its own and gets the default.
 - **Existing users never lose their look.** `startLookIntro()` decides new or existing in `main()`, before anything is stored:
   existing if there is any preference or a remote in rclone's config, and whenever in doubt. Someone who has
   chosen a layout, skin or theme is never new. When the selected look is not theirs there is "Keep what I have now". A

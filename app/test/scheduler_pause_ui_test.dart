@@ -33,7 +33,7 @@ class _FixedTasks extends TasksController {
   TransferTask? saved;
 }
 
-/// Easy mode — the default, and the state in which scheduling used to be
+/// Easy mode — deprecated, and the state in which scheduling used to be
 /// invisible. Everything in the Automation group must render under this.
 class _EasyMode extends AdvancedMode {
   @override

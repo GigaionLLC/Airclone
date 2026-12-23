@@ -49,6 +49,16 @@ void main() {
     test('either one alone is enough to rule it out', () {
       expect(mountPossibleFor(macAppStore: true, flatpak: true), isFalse);
     });
+
+    test('nor can Android or iOS, which cannot serve either', () {
+      expect(
+        mountPossibleFor(macAppStore: false, flatpak: false, mobile: true),
+        isFalse,
+      );
+      expect(servePossibleFor(macAppStore: false, mobile: true), isFalse);
+      expect(servePossibleFor(macAppStore: true, mobile: false), isFalse);
+      expect(servePossibleFor(macAppStore: false, mobile: false), isTrue);
+    });
   });
 
   /// Two questions that used to be answered by one check, FLATPAK_ID, and must

@@ -136,6 +136,7 @@ class _Look {
   };
 }
 
+const _console = 'New console tab (run rclone commands)';
 const _window = Rect.fromLTWH(0, 0, 1280, 800);
 const _switcher = ['List', 'Icons', 'Gallery', 'Tree'];
 const _selectionVerbs = [
@@ -152,6 +153,7 @@ List<String> _addressRow(String remote) => [
   'Up (Alt+↑)',
   'Refresh',
   'New tab (Ctrl+T)',
+  _console,
   remote,
   'Edit path',
   'Search this folder',
@@ -287,6 +289,9 @@ void main() {
             'Dual-pane view (commander)',
             'Show details (Ctrl+I)',
             'Hide transfers',
+            'Saved tasks',
+            'Serve / Share on LAN',
+            'Mount as a drive',
             'Keyboard shortcuts (F1)',
             'Settings',
           ]);
@@ -500,6 +505,7 @@ void main() {
           'work',
           'New tab',
           'New tab (Ctrl+T)',
+          'New console tab',
         ]);
         // Under a hoisted toolbar, but over the pane's own.
         final address = tester.getRect(find.byType(PathBar));
@@ -634,24 +640,14 @@ void main() {
         expect(tester.takeException(), isNull);
       }, variant: shellPlatform);
 
-      testWidgets('Advanced mode adds its buttons', (tester) async {
-        await pumpShell(tester, skin: skin, prefs: {'advanced_mode': true});
-        final r = _Regions(tester);
-        expect(
-          controlRow(tester, r.topBar),
-          containsAllInOrder([
-            'Hide transfers',
-            'Saved tasks',
-            'Serve / Share on LAN',
-            'Mount as a drive',
-            'Keyboard shortcuts (F1)',
-          ]),
-        );
-        // The single row has no console button (nor Up, nor New tab).
-        expect(
-          find.byTooltip('New console tab (run rclone commands)'),
-          look.oneRowToolbar ? findsNothing : findsOneWidget,
-        );
+      testWidgets('the path keeps its room where a pane is narrow', (
+        tester,
+      ) async {
+        await pumpShell(tester, skin: skin, dual: true);
+        expect(find.byTooltip(_console), findsNWidgets(2));
+        tester.view.physicalSize = const Size(1240, 800);
+        await tester.pumpAndSettle();
+        expect(find.byTooltip(_console), findsNothing);
         expect(tester.takeException(), isNull);
       }, variant: shellPlatform);
     });

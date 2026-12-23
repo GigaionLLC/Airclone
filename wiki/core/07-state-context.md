@@ -107,13 +107,13 @@ Paths are relative to `app/lib/src/`. Line numbers are the declaration site at t
 | `titleBarProvider` | [state/title_bar.dart](../../app/lib/src/state/title_bar.dart) | `NotifierProvider<TitleBar, TitleBarState>` | Whether Airclone draws the title bar NOW, as the Windows runner last said, and whether the window is maximized, active or full screen. Whoever shows tabs that belong in the bar calls `hold()` / `release()`; `useWindowsTitleBarProvider` (persisted, `windows_title_bar`) and `titleBarSupportedProvider` (Windows only, override seam) can say no. |
 | `shownSkinProvider` | [state/app_layout.dart](../../app/lib/src/state/app_layout.dart) | `Provider<Skin>` | What `app.dart` paints with: the skin of the chosen layout. Equals `skinProvider` for the Airclone layout. |
 | `currentLookProvider` | [state/app_layout.dart](../../app/lib/src/state/app_layout.dart) | `Provider<Look>` | The layout and skin in use, whatever is being tried on. |
-| `offeredLooksProvider` | [state/look_intro.dart](../../app/lib/src/state/look_intro.dart) | `Provider<List<LookRow>>` | The rows of `kLookRows` this device may choose from, for the page and for Settings. |
+| `offeredLooksProvider` | [state/look_intro.dart](../../app/lib/src/state/look_intro.dart) | `Provider<List<LookRow>>` | The rows of `kLookRows` this device may choose from, for the page and for Settings. A retired one only while it is the default here, or for whoever wears it. |
 | `lookIntroProvider` | [state/look_intro.dart](../../app/lib/src/state/look_intro.dart) | `NotifierProvider<LookIntro, bool>` | True until "Choose how Airclone looks" has been answered or closed, when this run has to show it, and never before the look meant for the device is confirmed there. The answer is a revision number (`look_intro_seen`). `lookStartProvider` holds what `main()` found at the start; not overridden, nobody is asked. |
 | `lookPreviewProvider` | [state/look_preview.dart](../../app/lib/src/state/look_preview.dart) | `NotifierProvider<LookPreview, Look?>` | The look being tried on; never stored. `HomeScreen` and `app.dart` put it before the stored layout and skin. Its `use()` is what stores a look, also from Settings. |
 | `layoutPreferencesProvider` | [state/app_layout.dart](../../app/lib/src/state/app_layout.dart) | `Provider<SharedPreferences?>` | Overridden by `main()` with preferences read **before the first frame**, so the layout never changes on screen at start. |
 | `settingsStartProvider` | [state/settings_file.dart](../../app/lib/src/state/settings_file.dart) | `Provider<SettingsStart>` | How `main()` could open the stored settings. `stored` is false while others are stored than these defaults: then nothing outside the app (OS scheduler entries, the password vault) may be changed to match. |
 | `windowBackdropProvider` | [state/window_backdrop.dart:99](../../app/lib/src/state/window_backdrop.dart) | `NotifierProvider<…, WindowBackdrop>` | Desktop Mica/Acrylic. `loadSavedBackdrop()` reads the same key **before the provider graph exists**, to apply the effect pre-first-frame. |
-| `advancedModeProvider` | [state/advanced_mode.dart:35](../../app/lib/src/state/advanced_mode.dart) | `NotifierProvider<AdvancedMode, bool>` | Gates advanced affordances (Serve/Mount entry points, etc.). |
+| `advancedModeProvider` | [state/advanced_mode.dart](../../app/lib/src/state/advanced_mode.dart) | `NotifierProvider<AdvancedMode, bool>` | Always true since 2026-12-22: everybody has what it used to hide (Serve/Mount entry points, the console, Two-way, etc.). The switch in Settings and the simple mode are deprecated and hidden behind `advancedModeSwitchProvider`, which only tests override (`test/advanced_mode_test.dart`). What a device cannot do is gated by its own policy instead: `mountEnabledProvider`, `serveEnabledProvider`, `subprocessAllowedHere`. |
 
 ### Jobs, transfers & stats
 
@@ -330,7 +330,7 @@ Three backing stores, plus rclone's own config which this layer does **not** own
 
 | Key | Provider | Encoding |
 | :--- | :--- | :--- |
-| `advanced_mode` | `advancedModeProvider` | bool |
+| `advanced_mode` | `advancedModeProvider` | bool — deprecated: Advanced mode is always on, and this is neither read nor written unless `advancedModeSwitchProvider` is overridden |
 | `android_work_unmetered`, `android_work_charging` | `androidWorkSettingsProvider` | bool — unmetered defaults **on** |
 | `backup_retention_days` | `backupRetentionProvider` | int — days, clamped on load |
 | `biometric_unlock` | `biometricUnlockOptInProvider` | bool |

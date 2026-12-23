@@ -94,7 +94,6 @@ Future<void> _walk(
   final prefs = <String, Object>{
     'layout_${device.name}': 'explorer',
     'show_experimental_layouts': true,
-    'advanced_mode': true,
   };
   SharedPreferences.setMockInitialValues(prefs);
   final loaded = await loadLayoutPreferences();

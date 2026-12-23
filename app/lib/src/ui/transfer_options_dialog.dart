@@ -327,8 +327,8 @@ class _SettingsTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = AircloneTheme.of(context);
-    // Two-way sync is destructive on its first run, so only expose it in
-    // advanced mode (this dialog is itself reachable without advanced mode).
+    // The simple mode leaves out Two-way. It overwrites on its first run, which
+    // whoever dispatches it confirms first (showBisyncBaselineConfirm).
     final advanced = ref.watch(advancedModeProvider);
     final bisync = options.mode == TransferMode.bisync;
     return ListView(
@@ -572,9 +572,10 @@ class _SettingsTab extends ConsumerWidget {
           const SizedBox(width: Space.x2),
           Expanded(
             child: Text(
-              'Two-way: changes flow both ways. The first run establishes a '
-              'baseline (one side wins on conflicts) and overwrites differing '
-              'files — save this as a task to run it with a confirmation.',
+              'Two-way: changes and deletions go both ways. The first run makes '
+              'both sides the same: where a file differs, one side overwrites '
+              'the other. Airclone asks before it does that. To keep the two in '
+              'step, save it as a task.',
               style: TextStyle(color: c.textMuted, fontSize: 11),
             ),
           ),
