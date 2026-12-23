@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -160,7 +161,10 @@ class _MacSearchFieldState extends ConsumerState<MacSearchField> {
     final round = widget.round;
     final hint = subfolders ? 'Search here and below' : 'Search';
     // As high as the field where a finger has to hit it.
-    final small = s.size.input == MacInput.touch ? height : height * .66;
+    final finger = s.size.input == MacInput.touch;
+    final small = finger ? height : height * .66;
+    final text = s.text(13);
+    final line = MediaQuery.textScalerOf(context).scale(text.fontSize!) * 1.4;
     return Container(
       height: height,
       decoration: BoxDecoration(
@@ -237,20 +241,26 @@ class _MacSearchFieldState extends ConsumerState<MacSearchField> {
                           controller: _text,
                           focusNode: _focus,
                           enabled: open,
-                          style: s.text(13),
+                          style: finger ? text.copyWith(height: 1.4) : text,
                           cursorColor: s.accent,
                           autocorrect: false,
                           textInputAction: TextInputAction.search,
                           textAlignVertical: TextAlignVertical.center,
                           // As high as what a finger aims at.
-                          decoration: s.size.input != MacInput.touch
+                          decoration: !finger
                               ? null
                               : InputDecoration(
                                   border: InputBorder.none,
-                                  isDense: true,
-                                  contentPadding: EdgeInsets.zero,
-                                  constraints: BoxConstraints(
-                                    minHeight: height - 2,
+                                  isCollapsed: true,
+                                  visualDensity: VisualDensity.standard,
+                                  // Not a least height, which would leave the
+                                  // text at the top of it. Rounded up, as a
+                                  // line of text is not quite [line] high.
+                                  contentPadding: EdgeInsets.symmetric(
+                                    vertical: max(
+                                      0,
+                                      ((height - 2 - line) / 2).ceilToDouble(),
+                                    ),
                                   ),
                                 ),
                           onChanged: _ctrl.setFilter,

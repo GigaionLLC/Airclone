@@ -209,8 +209,11 @@ class _MacCompactFolderState extends ConsumerState<MacCompactFolder> {
                           Offstage(
                             key: const ValueKey('search'),
                             offstage: field == 0,
+                            // Always a color: with none a Container is built
+                            // another way, and the field would be a new one that
+                            // has no keyboard.
                             child: Container(
-                              color: searching ? s.content : null,
+                              color: searching ? s.content : Colors.transparent,
                               padding: const EdgeInsetsDirectional.only(
                                 start: MacSizes.compactInset,
                                 end: MacSizes.compactInset - 8,

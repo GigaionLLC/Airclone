@@ -489,6 +489,24 @@ void main() {
     expect(find.text('Go to'), findsOneWidget);
   }, variant: shellPlatform);
 
+  testWidgets('one tap on the search is enough to type, in the middle of it', (
+    t,
+  ) async {
+    await pumpMacTouch(t, textScale: 1);
+    final field = find.byType(MacSearchField);
+    await t.tap(field);
+    await t.pumpAndSettle();
+    expect(find.text('Cancel'), findsOneWidget);
+    expect(t.testTextInput.isVisible, isTrue);
+    t.testTextInput.enterText('beta');
+    await t.pumpAndSettle();
+    expect(namesOf(t), ['beta.txt']);
+    final text = t.getRect(
+      find.descendant(of: field, matching: find.byType(EditableText)),
+    );
+    expect(text.center.dy, moreOrLessEquals(t.getCenter(field).dy, epsilon: 1));
+  }, variant: shellPlatform);
+
   testWidgets('the keyboard on the screen takes the bar away, not the search', (
     t,
   ) async {
