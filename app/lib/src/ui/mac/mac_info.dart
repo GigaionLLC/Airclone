@@ -55,6 +55,7 @@ class MacInfos extends AutoDisposeNotifier<List<MacInfoTarget>> {
 
   /// In front of the others, also when it is open already.
   void open(MacInfoTarget t) {
+    if (state.lastOrNull?.id == t.id) return;
     if (!_closers.containsKey(t.id)) {
       KitFloats.instance.add(_closers[t.id] = () => close(t.id));
     }
@@ -224,6 +225,7 @@ class _MacInfoPanelState extends ConsumerState<MacInfoPanel> {
         ),
         child: MacOwnKeys(
           onClose: _close,
+          onPress: () => ref.read(macInfoProvider.notifier).open(t),
           child: MacPanelFrame(
             label: 'Info about ${facts.title}',
             fills: false,

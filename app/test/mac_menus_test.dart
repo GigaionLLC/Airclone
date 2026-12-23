@@ -152,6 +152,17 @@ void main() {
     await t.pumpAndSettle();
     final now = _rows(shell.scope(), MacMenu.view);
     expect(now, containsAll(['Icon Size >', 'Show Sidebar']));
+    // One tick, and none beside "Hide".
+    expect(
+      [
+        for (final r in macMenuRows(
+          shell.scope(),
+          macMenuGroups(MacMenu.view),
+        ).whereType<KitMenuItem>())
+          if (r.on) r.label,
+      ],
+      ['as Icons'],
+    );
     expect(_under(s, MacMenu.more, 'Edit').first, 'Cut');
   }, variant: shellPlatform);
 

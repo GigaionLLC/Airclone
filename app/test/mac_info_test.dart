@@ -4,6 +4,7 @@ library;
 
 import 'package:airclone/src/ui/commands/app_commands.dart';
 import 'package:airclone/src/ui/mac/mac_info.dart';
+import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
@@ -74,6 +75,16 @@ void main() {
     AppCommands.getInfo.call(shell.scope());
     await t.pumpAndSettle();
     expect(_panel, findsNWidgets(2));
+    // A press brings one to the front, with the keyboard in it.
+    String front() =>
+        shell.container.read(macInfoProvider).last.picked.single.file.name;
+    expect(front(), 'b.txt');
+    await t.tapAt(t.getTopLeft(_panel.first) + const Offset(150, 12));
+    await t.pump(kDoubleTapTimeout);
+    await t.pumpAndSettle();
+    expect(front(), 'a.txt');
+    await shell.press(LogicalKeyboardKey.delete);
+    expect(find.byType(Dialog), findsNothing);
 
     shell.client.folders!['']!.removeWhere((e) => e['Path'] == 'a.txt');
     await shell.pane(0).refresh();

@@ -235,10 +235,18 @@ class MacPanelFrame extends StatelessWidget {
 /// Something with a keyboard of its own. No key pressed in here reaches the
 /// window, or Delete would act on the files behind it.
 class MacOwnKeys extends StatefulWidget {
-  const MacOwnKeys({super.key, required this.onClose, required this.child});
+  const MacOwnKeys({
+    super.key,
+    required this.onClose,
+    this.onPress,
+    required this.child,
+  });
 
   /// Esc.
   final VoidCallback onClose;
+
+  /// A press anywhere in it.
+  final VoidCallback? onPress;
   final Widget child;
 
   /// Whether the keyboard is in one.
@@ -286,7 +294,14 @@ class _MacOwnKeysState extends State<MacOwnKeys> {
         bindings: {
           const SingleActivator(LogicalKeyboardKey.escape): widget.onClose,
         },
-        child: FocusScope(node: _scope, child: widget.child),
+        // A press anywhere in it takes the keyboard back from the files.
+        child: Listener(
+          onPointerDown: (_) {
+            if (!_scope.hasFocus) _scope.requestFocus();
+            widget.onPress?.call();
+          },
+          child: FocusScope(node: _scope, child: widget.child),
+        ),
       ),
     ),
   );

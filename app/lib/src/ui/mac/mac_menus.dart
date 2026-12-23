@@ -337,14 +337,16 @@ final _shownOrHidden = {
 
 KitMenuItem _row(CommandScope s, AppCommand c) {
   final glyph = _withIcon.contains(c) ? macCommandGlyph(c, s) : null;
+  final said = _shownOrHidden.containsKey(c);
   return KitMenuItem(
     label: macCommandLabel(c, s),
     art: glyph == null ? null : MacIcon(glyph),
     shortcut: s.shortcutOf(c),
     blocked: c.blocked(s),
     tooltip: c.detail?.call(s),
-    mark: _shownOrHidden.containsKey(c) ? null : c.mark,
-    on: c.isOn?.call(s) ?? false,
+    // A tick also where it is one of several, as there.
+    mark: said || c.mark == null ? null : CommandMark.check,
+    on: !said && (c.isOn?.call(s) ?? false),
     children: c.children == null ? null : () => macMenuRows(s, c.children!(s)),
     onSelected: () => c.call(s),
   );

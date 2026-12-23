@@ -11,6 +11,7 @@ import 'package:airclone/src/ui/mac/mac_button.dart';
 import 'package:airclone/src/ui/mac/mac_quick_look.dart';
 import 'package:airclone/src/ui/mac/mac_style.dart';
 import 'package:airclone/src/ui/preview_dialog.dart';
+import 'package:flutter/foundation.dart' show SynchronousFuture;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
@@ -292,6 +293,46 @@ void main() {
     },
     variant: shellPlatform,
   );
+
+  testWidgets('it takes the shape of the first picture, and keeps it', (
+    t,
+  ) async {
+    final wide = (await t.runAsync(
+      () => createTestImage(width: 1600, height: 400),
+    ))!;
+    final tall = (await t.runAsync(
+      () => createTestImage(width: 100, height: 800),
+    ))!;
+    for (final (name, image) in [('wide.png', wide), ('tall.png', tall)]) {
+      imageCache.putIfAbsent(
+        NetworkImage('http://127.0.0.1:1/$name', headers: const {}),
+        () => OneFrameImageStreamCompleter(
+          SynchronousFuture(ImageInfo(image: image)),
+        ),
+      );
+    }
+    addTearDown(imageCache.clear);
+    final shell = await _start(
+      t,
+      client: LookClient({
+        '': [
+          for (final name in ['tall.png', 'wide.png']) LookClient.entry(name),
+        ],
+      }),
+      select: 'wide.png',
+    );
+    await shell.press(_space);
+    final first = t.getSize(_panel);
+    expect(first.width, closeTo(1280 * .8, 1));
+    // As high as the picture is then, with the row on top.
+    expect(first.height, closeTo(1280 * .8 / 4 + 36, 5));
+    shell.pane(0).selectOnly('tall.png');
+    await t.pump();
+    await t.pump(MacStyle.keyWait);
+    await t.pumpAndSettle();
+    expect(_open(t), ['tall.png']);
+    expect(t.getSize(_panel), first);
+  }, variant: shellPlatform);
 
   testWidgets('its arrows select the next one, in the columns too', (t) async {
     final shell = await _start(t);
