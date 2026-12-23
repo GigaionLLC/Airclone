@@ -397,7 +397,7 @@ class ExplorerCompactBottomBar extends StatelessWidget {
   }
 }
 
-/// New, Sort, View, Transfers and Settings; with a selection Copy, Move, Delete,
+/// New, Sort, View, Settings and Transfers; with a selection Copy, Move, Delete,
 /// Share and Transfers.
 class ExplorerCompactCommandButtons extends ConsumerWidget {
   const ExplorerCompactCommandButtons({
@@ -480,9 +480,10 @@ class ExplorerCompactCommandButtons extends ConsumerWidget {
                 (s) => ExplorerCompactCommands.view(s, touch: touch),
               ),
             ),
-            _TransfersButton(words: words),
             // In one row it is in "More", right beside.
             if (words) button(ExplorerCompactCommands.settings, 'Settings'),
+            // Last, as with a selection, so that it stays where it is.
+            _TransfersButton(words: words),
           ];
     return Row(
       mainAxisSize: words ? MainAxisSize.max : MainAxisSize.min,

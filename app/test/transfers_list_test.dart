@@ -293,6 +293,20 @@ void main() {
     expect(strip, findsNothing);
   }, variant: shellPlatform);
 
+  testWidgets('narrow: Transfers does not move when a file is selected', (
+    t,
+  ) async {
+    for (final size in const [Size(360, 700), Size(560, 380)]) {
+      final s = await explorer(t, size);
+      final at = find.byKey(const ValueKey('compact transfers'));
+      final before = t.getRect(at);
+      s.pane(0).selectOnly('alpha.txt');
+      await t.pumpAndSettle();
+      expect(t.getRect(at), before, reason: '$size');
+      await t.pumpWidget(const SizedBox());
+    }
+  }, variant: shellPlatform);
+
   testWidgets('narrow: More is at the top right, Settings one step', (t) async {
     final s = await explorer(t, const Size(360, 700));
     for (final picked in [false, true]) {
