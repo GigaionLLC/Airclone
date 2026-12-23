@@ -22,18 +22,18 @@ import 'mac_item.dart';
 import 'mac_menus.dart';
 import 'mac_place_drop.dart';
 import 'mac_region.dart';
-import 'mac_shell.dart' show MacShell;
 import 'mac_style.dart';
 import 'mac_toolbar.dart' show macHome;
+import 'mac_touch_form.dart';
 
 /// The pane whose path bar is a text field now, or null.
 final macPathEditingProvider = StateProvider<int?>((_) => null);
 
 /// Go to Folder, for `macSpec`: the path bar becomes a text field, and is shown
-/// for that long if it was hidden. A window too narrow for this layout has none,
-/// and asks in a dialog.
+/// for that long if it was hidden. A narrow window has none, and under fingers the
+/// keyboard on the screen would cover it: these ask in a dialog.
 void macGoToFolder(CommandScope s) {
-  if (MediaQuery.sizeOf(s.context).width < MacShell.narrowest) {
+  if (macIsCompact(s.ref) || macIsTouch(s.ref)) {
     unawaited(showGoToFolderDialog(s.context, s.ref, s.pane));
     return;
   }
@@ -182,6 +182,7 @@ class _Trail extends ConsumerWidget {
       paneProvider(pane).select(macTrail),
     );
     final icon = 14 * textScaleOf(context);
+    final finger = s.size.input == MacInput.touch ? MacSizes.finger : 0.0;
     final names = [
       for (final n in folder.split('/'))
         if (n.isNotEmpty) n,
@@ -192,12 +193,14 @@ class _Trail extends ConsumerWidget {
           glyph: glyph,
           item: item,
           folder: folder,
-          full:
-              icon +
-              3 * _pad +
-              macTextWidth(context, label, s.smallText).ceilToDouble() +
-              1,
-          small: icon + 2 * _pad,
+          full: max(
+            finger,
+            icon +
+                3 * _pad +
+                macTextWidth(context, label, s.smallText).ceilToDouble() +
+                1,
+          ),
+          small: max(finger, icon + 2 * _pad),
         );
     final parts = [
       if (remote == null)
@@ -267,7 +270,7 @@ class _Trail extends ConsumerWidget {
                         p,
                         icon: icon,
                         whole: widths[i] >= p.full,
-                        named: widths[i] > p.small,
+                        named: widths[i] > p.small || widths[i] >= p.full,
                       ),
                     ),
                   ],
@@ -327,28 +330,32 @@ class _Trail extends ConsumerWidget {
             ? null
             : () => _goTo(ref, pane, remote!, p.folder),
         onMenu: remote == null ? null : menu,
-        child: Row(
-          children: [
-            const SizedBox(width: _pad),
-            p.item == null
-                ? MacIcon(p.glyph, size: icon, color: s.favoriteIcon)
-                : MacFileIcon(file: p.item!, size: icon),
-            if (named) ...[
+        child: SizedBox(
+          // All of the height of the bar, under fingers.
+          height: s.size.input == MacInput.touch ? s.size.bar - 1 : null,
+          child: Row(
+            children: [
               const SizedBox(width: _pad),
-              Expanded(
-                // The end of its name is what tells a remote from others.
-                child: p.folder.isEmpty && p.item == null
-                    ? MacName(p.label, style: s.smallText)
-                    : Text(
-                        p.label,
-                        maxLines: 1,
-                        softWrap: false,
-                        overflow: TextOverflow.ellipsis,
-                        style: s.smallText,
-                      ),
-              ),
+              p.item == null
+                  ? MacIcon(p.glyph, size: icon, color: s.favoriteIcon)
+                  : MacFileIcon(file: p.item!, size: icon),
+              if (named) ...[
+                const SizedBox(width: _pad),
+                Expanded(
+                  // The end of its name is what tells a remote from others.
+                  child: p.folder.isEmpty && p.item == null
+                      ? MacName(p.label, style: s.smallText)
+                      : Text(
+                          p.label,
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.ellipsis,
+                          style: s.smallText,
+                        ),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

@@ -34,7 +34,8 @@ class KitItemLayout {
   /// [gap] stays blank between them. With [fill] the columns share the whole
   /// width of the [pane], where the blank space beside them would be much of it.
   ///
-  /// [sideways]: from top to bottom, and then the next column.
+  /// [sideways]: from top to bottom, and then the next column. [above] stays
+  /// blank besides, for what scrolls away with the items.
   factory KitItemLayout.cells(
     Size pane,
     Size cell, {
@@ -42,6 +43,7 @@ class KitItemLayout {
     double inset = 10,
     bool fill = false,
     bool sideways = false,
+    double above = 0,
   }) {
     final room = math.max(
       1.0,
@@ -65,7 +67,7 @@ class KitItemLayout {
           );
     return KitItemLayout._(
       delegate.geometryFor(room),
-      Offset(inset, inset),
+      Offset(inset, inset + above),
       sideways: sideways,
     );
   }

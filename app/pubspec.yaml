@@ -104,6 +104,8 @@ dependencies:
   # side (super_native_extensions) builds a Rust crate via cargokit, so DESKTOP
   # builds need a Rust toolchain on PATH (CI installs it; see release.yml).
   super_drag_and_drop: ^0.9.1
+  # Its formats: a drag names all of its files in one list (ui/drag_out.dart).
+  super_clipboard: ^0.9.1
 
   # Scan an Offline QR with the phone camera to import a config (the camera
   # counterpart to the desktop's image-decode). The permission is requested

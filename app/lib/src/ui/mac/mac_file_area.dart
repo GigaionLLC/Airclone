@@ -32,9 +32,13 @@ import '../commands/app_commands.dart';
 import '../commands/entry_target.dart';
 import '../commands/file_actions.dart' show dropOnto, uploadLocal;
 import '../commands/window_scope.dart';
+import '../commands/thumbnail_commands.dart' show refreshPane;
+import '../layout_kit/back.dart';
 import '../layout_kit/box_select.dart';
 import '../layout_kit/drag.dart';
+import '../layout_kit/finger_drag.dart';
 import '../layout_kit/item_layout.dart';
+import '../layout_kit/press_gate.dart';
 import '../layout_kit/rename_field.dart';
 import '../layout_kit/text_size.dart';
 import '../layout_kit/touch.dart';
@@ -46,8 +50,11 @@ import '../op_failure.dart';
 import '../pane_drag.dart';
 import '../pane_search_box.dart' show SearchSubfoldersRow;
 import '../paste_action.dart';
+import '../theme/tokens.dart' show Space;
 import '../touch.dart';
 import 'mac_columns.dart';
+import 'mac_compact_head.dart';
+import 'mac_compact_row.dart';
 import 'mac_entries.dart';
 import 'mac_gallery_view.dart';
 import 'mac_icon_view.dart';
@@ -60,11 +67,14 @@ import 'mac_menus.dart';
 import 'mac_message.dart';
 import 'mac_search_results.dart';
 import 'mac_style.dart';
+import 'mac_touch_form.dart';
+import 'mac_touch_select.dart';
 
 part 'mac_file_area_changes.dart';
 part 'mac_file_area_follow.dart';
 part 'mac_file_area_keyboard.dart';
 part 'mac_file_area_pointer.dart';
+part 'mac_file_area_touch.dart';
 part 'mac_file_area_views.dart';
 
 /// Whether the name [s] is about can be edited where it is, for `macSpec`. A
@@ -72,8 +82,9 @@ part 'mac_file_area_views.dart';
 /// no for one that was only clicked. No asks in a dialog.
 bool macRenamesInPlace(CommandScope s) {
   final st = s.state;
-  // What was found is in another folder than the one that is open.
-  if (st.search.inSubfolders) return false;
+  // What was found is in another folder than the one that is open. A keyboard on
+  // the screen would cover half of the files, so fingers are asked in a dialog.
+  if (st.search.inSubfolders || macIsTouch(s.ref)) return false;
   if (st.viewMode == ViewMode.columns) return macColumnsRenameInPlace(s);
   final one = s.one;
   // A window too narrow for this layout has other views.
@@ -99,7 +110,9 @@ Future<void> macNewFolder(CommandScope s) async {
   final remote = st.remote;
   if (remote == null) return;
   // A filter would hide the new one.
-  if (_Following._searches(st) || !_editsNames(s.pane, st)) {
+  if (macIsTouch(s.ref) ||
+      _Following._searches(st) ||
+      !_editsNames(s.pane, st)) {
     return createFolderIn(s.context, s.ref, s.pane);
   }
   // All taken now: another tab may be in front before the remote has answered.
@@ -237,6 +250,7 @@ class _Press {
     required this.global,
     required this.content,
     this.id,
+    this.dir,
     this.touch = false,
     this.menu = false,
     this.drags = false,
@@ -250,8 +264,9 @@ class _Press {
   /// Where it went down, in scrolled coordinates.
   final Offset content;
 
-  /// The item it went down on.
+  /// The item it went down on, and whether that was a folder.
   final String? id;
+  final bool? dir;
   final bool touch;
   final bool menu;
 
@@ -326,6 +341,12 @@ class _MacFileAreaState extends ConsumerState<MacFileArea> {
   double _wheel = 0;
 
   _Press? _press;
+
+  /// Files that were moving by themselves came to rest just now.
+  bool _halted = false;
+
+  /// A menu is open because a finger rests on something.
+  bool _heldMenu = false;
   ({String id, Duration time, Offset at})? _click;
 
   /// Runs after a second, slow click on a name.

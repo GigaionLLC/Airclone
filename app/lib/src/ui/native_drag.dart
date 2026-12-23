@@ -5,14 +5,15 @@ import 'package:flutter/material.dart';
 import 'package:super_drag_and_drop/super_drag_and_drop.dart';
 
 import '../state/host_platform.dart';
+import 'drag_out.dart';
 import 'pane_drag.dart';
 import 'touch.dart';
 
 /// Wraps [child] so the WHOLE widget can be dragged. The drag carries the in-app
 /// [PaneDragData] as `localData` (read back by [NativePaneDropRegion]) AND, for
-/// local files, a real `Formats.fileUri` — so the SAME gesture can be dropped
+/// local files, all of the real files — so the SAME gesture can be dropped
 /// in-app (copy into a folder/pane) OR onto the OS (Explorer/Finder/desktop) to
-/// copy the file out.
+/// copy the files out.
 ///
 /// Replaces Flutter's `Draggable`. Besides enabling OS drag-out, this fixes the
 /// "list jumps to the top when you start dragging" behavior that Flutter's
@@ -47,34 +48,68 @@ class NativePaneDraggable extends StatelessWidget {
               child: child,
             );
     }
-    return DragItemWidget(
-      allowedOperations: () => const [DropOperation.copy],
-      canAddItemToExistingSession: true,
-      dragItemProvider: (request) async {
-        final item = DragItem(
-          localData: data.toJson(),
-          suggestedName: data.files.length == 1 ? data.files.first.name : null,
-        );
-        // Plain text doubles as the in-app marker: it makes our DropRegions
-        // engage, while OS-file drops (which carry no plain text) are routed to
-        // the OS-file branch instead.
-        item.add(Formats.plainText(data.files.map((f) => f.name).join('\n')));
-        // Local files also carry a real file URI, so the drag can drop OUT to
-        // the OS as a copy. (v1 carries the first file; in-app drops still get
-        // ALL files via localData.)
-        if (data.remote.isLocal && data.files.isNotEmpty) {
-          final f = data.files.first;
-          final os = '${data.remote.fs}${joinPath(data.parentPath, f.name)}';
-          final native = HostPlatform.isWindows ? os.replaceAll('/', r'\') : os;
-          item.add(
-            Formats.fileUri(Uri.file(native, windows: HostPlatform.isWindows)),
-          );
-        }
-        return item;
-      },
-      child: DraggableWidget(child: child),
-    );
+    return SystemFilesDraggable(start: () => data, child: child);
   }
+}
+
+/// Lets the system drag files, in the app and out of it.
+class SystemFilesDraggable extends StatefulWidget {
+  const SystemFilesDraggable({
+    super.key,
+    this.canStart,
+    required this.start,
+    this.picture,
+    this.hitTestBehavior = HitTestBehavior.deferToChild,
+    required this.child,
+  });
+
+  /// Whether the press going on now is on something to drag. Null: always.
+  final bool Function()? canStart;
+
+  /// Called once when a drag starts; what it carries.
+  final PaneDragData? Function() start;
+
+  /// What is under the pointer meanwhile; null shows [child].
+  final Widget Function(PaneDragData files)? picture;
+  final HitTestBehavior hitTestBehavior;
+  final Widget child;
+
+  @override
+  State<SystemFilesDraggable> createState() => _SystemFilesDraggableState();
+}
+
+class _SystemFilesDraggableState extends State<SystemFilesDraggable> {
+  /// What the drag going on now carries, and where it is on this computer.
+  PaneDragData? _data;
+  List<String> _paths = const [];
+
+  @override
+  Widget build(BuildContext context) => DragItemWidget(
+    // Copy only, though a drop inside the app may move: another app offered a
+    // move would take the files out of this folder unasked.
+    allowedOperations: () => const [DropOperation.copy],
+    dragItemProvider: (_) async {
+      final files = widget.start();
+      if (files == null || files.files.isEmpty) return null;
+      final paths = await pathsToDrag(files);
+      _data = files;
+      _paths = paths;
+      return dragItemFor(files, paths);
+    },
+    dragBuilder: widget.picture == null
+        ? null
+        : (_, _) => SnapshotSettings(
+            constraintsTransform: (_) => const BoxConstraints(maxWidth: 260),
+            translation: (_, at) => at + const Offset(8, 8),
+            child: _data == null ? const SizedBox() : widget.picture!(_data!),
+          ),
+    child: DraggableWidget(
+      hitTestBehavior: widget.hitTestBehavior,
+      isLocationDraggable: (_) => widget.canStart?.call() ?? true,
+      onDragConfiguration: (first, _) => withOtherFiles(first, _paths),
+      child: widget.child,
+    ),
+  );
 }
 
 /// What a drag made by the app itself carries, where [dragsInApp].
@@ -393,9 +428,7 @@ class _NativePaneDropRegionState extends State<NativePaneDropRegion> {
           : const [Formats.plainText],
       hitTestBehavior: HitTestBehavior.opaque,
       onDropOver: (event) {
-        final items = event.session.items;
-        final isInApp = items.isNotEmpty && items.first.localData is Map;
-        if (isInApp) {
+        if (isOwnDrag(event.session)) {
           if (widget.onDrop == null) return DropOperation.none;
           _updateAutoScroll(event.position.local.dy);
           return DropOperation.copy;
@@ -418,11 +451,10 @@ class _NativePaneDropRegionState extends State<NativePaneDropRegion> {
         _stopAutoScroll();
         final items = event.session.items;
         if (items.isEmpty) return;
-        final ld = items.first.localData;
-        if (ld is Map) {
-          widget.onDrop?.call(
-            PaneDragData.fromJson(Map<String, dynamic>.from(ld)),
-          );
+        // A drag of the app has the real files as well. Not to be read here:
+        // they are what it carries anyway.
+        if (ownDragIn(event.session) case final own?) {
+          widget.onDrop?.call(own);
           return;
         }
         // PATHS FIRST wherever they exist: the host then has rclone copy the

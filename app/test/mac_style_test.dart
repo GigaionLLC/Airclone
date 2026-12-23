@@ -95,7 +95,10 @@ void main() {
       ],
       [52, 36, 32, 20, 28, 22, 28, 24, 28, 105, 8],
     );
-    for (final (input, least) in [(MacInput.touch, 44), (MacInput.tv, 56)]) {
+    for (final (input, least) in [
+      (MacInput.touch, MacSizes.finger),
+      (MacInput.tv, 56.0),
+    ]) {
       z = (await _style(t, input: input)).size;
       expect(
         [z.sidebarRow, z.listRow, z.columnRow, z.menuRow],

@@ -357,14 +357,23 @@ class MacTextButton extends StatelessWidget {
         onTap: onPressed,
         borderRadius: BorderRadius.circular(MacSizes.pillRadius),
         child: Container(
-          constraints: BoxConstraints(minHeight: s.size.infoRow),
+          constraints: BoxConstraints(
+            minHeight: s.size.input == MacInput.touch
+                ? MacSizes.finger
+                : s.size.infoRow,
+          ),
           padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: Text(
-            label,
-            style: s.text(
-              11,
-              color: onPressed == null ? s.glyphOff : s.accent,
-              weight: FontWeight.w500,
+          // Its words stay in the middle of what a finger hits.
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: Text(
+              label,
+              style: s.text(
+                11,
+                color: onPressed == null ? s.glyphOff : s.accent,
+                weight: FontWeight.w500,
+              ),
             ),
           ),
         ),

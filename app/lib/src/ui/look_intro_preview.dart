@@ -403,6 +403,258 @@ void _explorerTv(LookSketch s) {
   }
 }
 
+// -- The macOS Style layout ---------------------------------------------------
+
+/// Places as high as the window, round buttons on top, and the folders side by
+/// side in columns. On a phone groups of rows below a large title.
+void drawMacLayout(LookSketch s) => switch (s.form) {
+  DeviceForm.phone => _macCompact(s),
+  DeviceForm.tv => _railTv(s, tiles: false),
+  _ => _macWide(s),
+};
+
+void _macWide(LookSketch s) {
+  final c = s.c;
+  const side = 38.0;
+  s.box(0, 0, s.w, s.h, c.surfaceRaised);
+  // Places.
+  s.box(0, 0, side, s.h, c.surfaceSunken);
+  for (var group = 0; group < 2; group++) {
+    final top = 13 + group * 41.0;
+    s.text(5, top, 11, size: 1.6);
+    for (var i = 0; i < 4; i++) {
+      final y = top + 7 + i * 7.5;
+      final on = group == 1 && i == 1;
+      if (on) s.box(2, y - 3.2, side - 4, 6.4, c.border, r: 2);
+      s.dot(7, y, c.primary, 1.5);
+      s.text(
+        11,
+        y,
+        13 + ((i + group) * 5) % 9,
+        color: on ? c.text : c.textMuted,
+      );
+    }
+  }
+  // Round buttons: back and forward, the views, the search.
+  void pill(double x, double width) {
+    s.box(x, 3, width, 9, c.surface, r: 4.5);
+    s.box(x, 3, width, 9, c.border, r: 4.5, outline: true);
+  }
+
+  pill(side + 3, 14);
+  s.dot(side + 7.5, 7.5, c.text, 1.2);
+  s.dot(side + 12.5, 7.5, c.textFaint, 1.2);
+  s.text(side + 21, 7.5, 16, color: c.text, size: 2.6);
+  final views = s.w - 62;
+  pill(views, 26);
+  s.box(views + 13, 3.8, 6, 7.4, c.border, r: 3.7);
+  for (var i = 0; i < 4; i++) {
+    s.dot(views + 4 + i * 6, 7.5, c.text, 1.2);
+  }
+  pill(s.w - 33, 30);
+  s.dot(s.w - 28.5, 7.5, c.textMuted, 1.2);
+  s.text(s.w - 25, 7.5, 12);
+  s.lineBelow(15, side);
+  // Columns: what is open in the one before has a gray row, the file the blue.
+  final width = (s.w - side) / 3;
+  for (var column = 0; column < 2; column++) {
+    final x = side + column * width;
+    for (var i = 0; i < (column == 0 ? 6 : 9); i++) {
+      final y = 20 + i * 7.0;
+      final on = i == (column == 0 ? 3 : 2);
+      if (on) {
+        s.box(
+          x + 1.5,
+          y - 3,
+          width - 3,
+          6,
+          column == 0 ? c.border : c.primary,
+          r: 1.6,
+        );
+      }
+      final white = on && column == 1;
+      column == 0
+          ? s.icon(x + 4, y, 4.4)
+          : s.dot(x + 6, y, white ? c.onPrimary : c.textMuted, 1.7);
+      s.text(
+        x + 11,
+        y,
+        width - 26 + (i * 5) % 9,
+        color: white ? c.onPrimary : c.textMuted,
+      );
+    }
+    s.box(x + width - 0.5, 15, 0.5, s.h - 25, c.border);
+  }
+  // The preview of the file.
+  final x = side + 2 * width;
+  s.box(x + 4, 20, width - 8, 26, c.primary.withValues(alpha: 0.35), r: 1.5);
+  s.dot(x + width - 11, 27, c.surfaceRaised, 3);
+  s.text(x + 4, 52, width - 16, color: c.text, size: 2.4);
+  for (var i = 0; i < 3; i++) {
+    s.text(x + 4, 60 + i * 5, 10, size: 1.6);
+    s.text(x + width - 15, 60 + i * 5, 11, color: c.textMuted, size: 1.6);
+  }
+  // The path.
+  s.lineBelow(s.h - 9, side);
+  for (var i = 0; i < 3; i++) {
+    s.dot(side + 6 + i * 20, s.h - 4.6, c.primary, 1.2);
+    s.text(side + 9 + i * 20, s.h - 4.6, 12, size: 1.6);
+  }
+}
+
+void _macCompact(LookSketch s) {
+  final c = s.c;
+  s.box(0, 0, s.w, s.h, c.surface);
+  s.dot(s.w - 9, 8, c.primary, 2);
+  s.text(6, 18, 30, color: c.text, size: 4.4);
+  var top = 27.0;
+  for (final rows in const [4, 2]) {
+    s.box(5, top, s.w - 10, rows * 11.0, c.surfaceRaised, r: 4);
+    for (var i = 0; i < rows; i++) {
+      final y = top + 5.5 + i * 11;
+      s.dot(12, y, c.primary, 2);
+      s.text(18, y, 18 + ((i + rows) * 9) % 16, color: c.text, size: 2.4);
+      s.dot(s.w - 10, y, c.textFaint, 0.9);
+      if (i > 0) s.lineBelow(y - 5.5, 18, s.w - 5);
+    }
+    top += rows * 11 + 6;
+  }
+  s.box(8, s.h - 15, s.w - 16, 11, c.surfaceRaised, r: 5.5);
+  s.box(8, s.h - 15, s.w - 16, 11, c.border, r: 5.5, outline: true);
+  for (var i = 0; i < 3; i++) {
+    s.dot(s.w * (i + 1) / 4, s.h - 9.5, i == 0 ? c.primary : c.textMuted, 2);
+  }
+}
+
+// -- The Linux Style layout ---------------------------------------------------
+
+/// Places as high as the window, the path in the middle of one bar, and large
+/// folders. Below the files is nothing at all.
+void drawLinuxLayout(LookSketch s) => switch (s.form) {
+  DeviceForm.phone => _linuxCompact(s),
+  DeviceForm.tv => _railTv(s, tiles: true),
+  _ => _linuxWide(s),
+};
+
+void _linuxWide(LookSketch s) {
+  final c = s.c;
+  const side = 38.0;
+  s.box(0, 0, s.w, s.h, c.surfaceRaised);
+  s.box(0, 0, side, s.h, c.surfaceSunken);
+  s.dot(6, 7, c.textMuted, 1.3);
+  s.text(12, 7, 14, color: c.text, size: 2.4);
+  s.dot(side - 6, 7, c.textMuted, 1.3);
+  for (var i = 0; i < 8; i++) {
+    final y = 19 + i * 8.0 + (i > 0 ? 3 : 0) + (i > 2 ? 3 : 0);
+    if (i == 4) s.box(2, y - 3.6, side - 4, 7.2, c.border, r: 2);
+    s.dot(7, y, c.textMuted, 1.4);
+    s.text(11, y, 12 + (i * 5) % 11, color: i == 4 ? c.text : c.textMuted);
+    if (i == 0 || i == 2) s.lineBelow(y + 5.5, 4, side - 4);
+  }
+  // Back and forward, the path, and the view.
+  s.dot(side + 6, 7, c.text, 1.3);
+  s.dot(side + 12, 7, c.textFaint, 1.3);
+  s.box(side + 18, 2.5, s.w - side - 42, 9, c.surfaceSunken, r: 2.5);
+  s.dot(side + 23, 7, c.textMuted, 1.2);
+  s.text(side + 26, 7, 14, color: c.textMuted);
+  s.text(side + 44, 7, 16, color: c.text, size: 2.4);
+  for (var i = 0; i < 3; i++) {
+    s.dot(s.w - 18 + i * 6, 7, c.textMuted, 1.3);
+  }
+  // Folders and files among each other, by name.
+  final across = s.w > 140 ? 5 : 4;
+  final step = (s.w - side - 6) / across;
+  for (var i = 0; i < across * 3; i++) {
+    final x = side + 3 + (i % across) * step;
+    final y = 18 + (i ~/ across) * 27.0;
+    if (i == 1) {
+      s.box(x + 1, y - 1, step - 2, 24, c.primary.withValues(alpha: .2), r: 3);
+    }
+    if (i % 4 == 3) {
+      s.box(x + step / 2 - 4.5, y + 1, 9, 13, c.border, r: 1.2);
+      s.text(x + step / 2 - 2.5, y + 6, 5, size: 1.2);
+      s.text(x + step / 2 - 2.5, y + 9, 5, size: 1.2);
+    } else {
+      s.icon(x + step / 2 - 7, y + 8, 14);
+    }
+    final name = 10.0 + (i * 3) % 6;
+    s.text(x + (step - name) / 2, y + 19, name, color: c.text);
+  }
+}
+
+void _linuxCompact(LookSketch s) {
+  final c = s.c;
+  s.box(0, 0, s.w, s.h, c.surfaceRaised);
+  s.dot(7, 9, c.text, 1.6);
+  s.box(14, 3.5, s.w - 28, 11, c.surfaceSunken, r: 3);
+  s.text(18, 7.4, 18, color: c.text, size: 2.4);
+  s.text(18, 11.4, 24, size: 1.6);
+  s.dot(s.w - 7, 9, c.text, 1.6);
+  for (var i = 0; i < 6; i++) {
+    final y = 25 + i * 14.0;
+    if (i % 3 == 2) {
+      s.box(7.5, y - 4, 6, 8, c.border, r: 1);
+    } else {
+      s.icon(6, y, 9);
+    }
+    s.text(19, y - 2, 20 + (i * 9) % 16, color: c.text, size: 2.4);
+    s.text(19, y + 2.6, 16, size: 1.8);
+  }
+  s.lineBelow(s.h - 13);
+  for (var i = 0; i < 4; i++) {
+    s.dot(s.w * (i * 2 + 1) / 8, s.h - 6.5, c.textMuted, 1.9);
+  }
+}
+
+/// On a television both have the places on a rail, with rows or [tiles] beside.
+void _railTv(LookSketch s, {required bool tiles}) {
+  final c = s.c;
+  const side = 50.0;
+  s.box(0, 0, s.w, s.h, c.surfaceRaised);
+  s.box(0, 0, side, s.h, c.surfaceSunken);
+  for (var i = 0; i < 6; i++) {
+    final y = 11 + i * 12.0 + (i > 4 ? 6 : 0);
+    if (i == 2) s.box(6, y - 5, side - 10, 10, c.border, r: 2.5);
+    s.dot(12, y, c.primary, 2);
+    s.text(
+      17,
+      y,
+      14 + (i * 5) % 11,
+      color: i == 2 ? c.text : c.textMuted,
+      size: 2.4,
+    );
+    if (tiles && (i == 0 || i == 2)) s.lineBelow(y + 6, 8, side - 6);
+  }
+  s.text(side + 8, 11, 26, color: c.text, size: 3.4);
+  if (tiles) {
+    for (var i = 0; i < 6; i++) {
+      final x = side + 8 + (i % 3) * 32.0;
+      final y = 20 + (i ~/ 3) * 31.0;
+      s.box(x, y, 29, 27, i == 0 ? c.surfaceSunken : c.surface, r: 3);
+      s.box(x, y, 29, 27, i == 0 ? c.primary : c.border, r: 3, outline: true);
+      s.icon(x + 8.5, y + 10, 12);
+      s.text(x + 6, y + 21, 12 + (i * 5) % 7, color: c.text, size: 2.4);
+    }
+    return;
+  }
+  for (var i = 0; i < 5; i++) {
+    final y = 25 + i * 13.0;
+    final on = i == 1;
+    if (on) s.box(side + 6, y - 5.5, s.w - side - 12, 11, c.primary, r: 2.5);
+    on
+        ? s.box(side + 10, y - 3, 8, 6, c.onPrimary, r: 1.4)
+        : s.icon(side + 10, y, 8);
+    s.text(
+      side + 22,
+      y,
+      24 + (i * 11) % 18,
+      color: on ? c.onPrimary : c.text,
+      size: 2.6,
+    );
+    s.text(s.w - 22, y, 12, color: on ? c.onPrimary : c.textFaint, size: 2);
+  }
+}
+
 // -- On screen ----------------------------------------------------------------
 
 /// The picture of a layout, [height] high, in the colors of [skin].

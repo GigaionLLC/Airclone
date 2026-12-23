@@ -24,6 +24,7 @@ import '../../state/linux_options.dart';
 import '../../state/list_navigation.dart';
 import '../../state/reconnect.dart';
 import '../../state/remote_features.dart';
+import '../../state/same_disk.dart';
 import '../../state/window_tabs.dart';
 import '../browser_pane.dart' show BrowserPane;
 import '../browser_transfer_actions.dart';
@@ -414,6 +415,7 @@ class _LinuxFileAreaState extends ConsumerState<LinuxFileArea> {
     ref.listen(paneProvider(1 - _pane), _otherChanged);
     ref.listen(explorerFileAskProvider(_pane), (_, ask) => _asked(ask));
     ref.listen(folderOutcomeProvider, (_, o) => _outcome(o));
+    ref.listen(sameDiskProvider, (_, _) => _diskKnown());
     ref.watch(linuxSelectModeProvider(_pane));
     ref.listen(activePaneProvider, (_, active) {
       if (active == _pane && !_wasActive) _afterFrame(_takeFocus);

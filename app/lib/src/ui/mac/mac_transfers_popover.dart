@@ -33,8 +33,15 @@ import 'mac_style.dart';
 import '../overflow_name.dart';
 
 class MacTransfersPopover extends ConsumerWidget {
-  const MacTransfersPopover({super.key, required this.onClose});
+  const MacTransfersPopover({
+    super.key,
+    required this.onClose,
+    this.page = false,
+  });
   final VoidCallback onClose;
+
+  /// It is a page, with a title of its own, and all there is.
+  final bool page;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -42,68 +49,97 @@ class MacTransfersPopover extends ConsumerWidget {
     final all = ref.watch(transfersProvider).reversed.toList();
     final paused = ref.watch(queuePausedProvider);
     final line = Divider(height: 1, thickness: 1, color: s.menuLine);
+    final head = Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        Space.x4,
+        Space.x2,
+        Space.x2,
+        Space.x2,
+      ),
+      // The buttons go below the title when large text needs the room.
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: Space.x2,
+        children: [
+          if (page)
+            const SizedBox.shrink()
+          else
+            Semantics(
+              header: true,
+              child: Text(
+                'Transfers',
+                style: s.text(13, weight: FontWeight.w600),
+              ),
+            ),
+          Wrap(
+            children: [
+              // The engine cannot pause what runs, only hold back the rest.
+              if (paused || all.any((t) => t.waiting > 0))
+                Tooltip(
+                  message: paused
+                      ? 'Start the waiting transfers'
+                      : 'Hold back the waiting transfers. Running ones finish.',
+                  child: MacTextButton(
+                    paused ? 'Resume' : 'Pause',
+                    onPressed: ref.read(queuePausedProvider.notifier).toggle,
+                  ),
+                ),
+              MacTextButton(
+                'Clear Finished',
+                onPressed: all.any((t) => t.jobs.any((j) => j.isFinished))
+                    ? ref.read(jobsControllerProvider.notifier).clearFinished
+                    : null,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    final empty = Padding(
+      padding: const EdgeInsets.all(Space.x4),
+      child: Text(
+        'No transfers',
+        textAlign: TextAlign.center,
+        style: s.text(12, color: s.detail),
+      ),
+    );
+    final end = [
+      line,
+      KitOpenTransfersSwitch(
+        style: s.text(12),
+        accent: s.accent,
+        height: s.size.capsule,
+        padding: const EdgeInsets.symmetric(horizontal: Space.x3),
+      ),
+      line,
+      _Bottom(onClose: page ? null : onClose),
+    ];
+    // As a page all of it scrolls: in a low window or with large text the ends
+    // alone would fill it.
+    if (page) {
+      return ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          head,
+          line,
+          if (all.isEmpty) empty,
+          for (final (n, t) in all.indexed) ...[
+            if (n > 0) line,
+            MacTransferRow(key: ValueKey(t.id), transfer: t),
+          ],
+          ...end,
+        ],
+      );
+    }
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(
-            Space.x4,
-            Space.x2,
-            Space.x2,
-            Space.x2,
-          ),
-          // The buttons go below the title when large text needs the room.
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: Space.x2,
-            children: [
-              Semantics(
-                header: true,
-                child: Text(
-                  'Transfers',
-                  style: s.text(13, weight: FontWeight.w600),
-                ),
-              ),
-              Wrap(
-                children: [
-                  // The engine cannot pause what runs, only hold back the rest.
-                  if (paused || all.any((t) => t.waiting > 0))
-                    Tooltip(
-                      message: paused
-                          ? 'Start the waiting transfers'
-                          : 'Hold back the waiting transfers. Running ones finish.',
-                      child: MacTextButton(
-                        paused ? 'Resume' : 'Pause',
-                        onPressed: ref
-                            .read(queuePausedProvider.notifier)
-                            .toggle,
-                      ),
-                    ),
-                  MacTextButton(
-                    'Clear Finished',
-                    onPressed: all.any((t) => t.jobs.any((j) => j.isFinished))
-                        ? ref
-                              .read(jobsControllerProvider.notifier)
-                              .clearFinished
-                        : null,
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
+        head,
         line,
         if (all.isEmpty)
-          Padding(
-            padding: const EdgeInsets.all(Space.x4),
-            child: Text(
-              'No transfers',
-              textAlign: TextAlign.center,
-              style: s.text(12, color: s.detail),
-            ),
-          )
+          empty
         else
           Flexible(
             child: ListView.separated(
@@ -116,15 +152,7 @@ class MacTransfersPopover extends ConsumerWidget {
                   MacTransferRow(key: ValueKey(all[i].id), transfer: all[i]),
             ),
           ),
-        line,
-        KitOpenTransfersSwitch(
-          style: s.text(12),
-          accent: s.accent,
-          height: s.size.capsule,
-          padding: const EdgeInsets.symmetric(horizontal: Space.x3),
-        ),
-        line,
-        _Bottom(onClose: onClose),
+        ...end,
       ],
     );
   }
@@ -280,7 +308,9 @@ class MacTransferRow extends ConsumerWidget {
 /// The speed limit, the engine, and the way to the whole list.
 class _Bottom extends ConsumerWidget {
   const _Bottom({required this.onClose});
-  final VoidCallback onClose;
+
+  /// Null where there is no larger list to show.
+  final VoidCallback? onClose;
 
   void _limits(BuildContext context, WidgetRef ref) {
     final box = context.findRenderObject()! as RenderBox;
@@ -331,13 +361,14 @@ class _Bottom extends ConsumerWidget {
                   onPressed: () => _limits(context, ref),
                 ),
               ),
-              MacTextButton(
-                'Show All',
-                onPressed: () {
-                  onClose();
-                  ref.read(jobsDockExpandedProvider.notifier).state = true;
-                },
-              ),
+              if (onClose case final close?)
+                MacTextButton(
+                  'Show All',
+                  onPressed: () {
+                    close();
+                    ref.read(jobsDockExpandedProvider.notifier).state = true;
+                  },
+                ),
             ],
           ),
           Padding(

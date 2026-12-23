@@ -2,10 +2,14 @@
 /// test of something that changes files looks at the path it hits.
 library;
 
+import 'dart:async';
+
+import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/app_layout.dart';
 import 'package:airclone/src/state/arranged_layout.dart';
 import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/engine_controller.dart';
+import 'package:airclone/src/state/same_disk.dart';
 import 'package:airclone/src/state/window_tabs.dart';
 import 'package:airclone/src/ui/layout_kit/drag.dart';
 import 'package:airclone/src/ui/layout_kit/menu_panel.dart';
@@ -377,6 +381,48 @@ void main() {
       await t.sendKeyUpEvent(_K.shiftLeft);
       await t.pump();
       expect(label(t), 'Copy to work');
+    }, variant: shellPlatform);
+
+    testWidgets('from another place on the same disk they move, once that is '
+        'known, and into the folder that was named', (t) async {
+      final known = Completer<void>();
+      final shell = await pumpLinux(
+        t,
+        client: linuxFiles(),
+        open: const Remote(
+          name: 'Projects',
+          type: 'local',
+          fs: '/p/',
+          isLocal: true,
+        ),
+        overrides: [
+          askDiskProvider.overrideWithValue((paths, {required follow}) async {
+            await known.future;
+            return [for (final _ in paths) const OnDisk('one')];
+          }),
+        ],
+      );
+      await shell.grid();
+      final home = PaneDragData(
+        const Remote(name: 'Home', type: 'local', fs: '/h/', isLocal: true),
+        '',
+        files.files,
+      );
+      over(t, home, shell.at('Trip'));
+      await t.pump();
+      expect(label(t), 'Copy to Trip');
+      // The pointer does not move meanwhile.
+      known.complete();
+      await t.pump();
+      await t.pump();
+      expect(label(t), 'Move to Trip');
+      letGo(t, home);
+      await t.pumpAndSettle();
+      expect(shell.client.sent('operations/copyfile'), isEmpty);
+      expect(
+        shell.client.sent('operations/movefile').single['dstRemote'],
+        'Trip/dune.txt',
+      );
     }, variant: shellPlatform);
 
     testWidgets('nothing happens where they are already', (t) async {

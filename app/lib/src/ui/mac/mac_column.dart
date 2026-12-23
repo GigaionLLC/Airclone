@@ -60,7 +60,7 @@ class MacColumn extends StatefulWidget {
   final bool Function(String path) selected;
   final Widget message;
   final MacColumnPress onPress;
-  final void Function(int? row, Offset global) onHold;
+  final void Function(int? row, Offset global)? onHold;
 
   /// A press on the open row that the folder does not list.
   final VoidCallback onOpenRow;
@@ -234,10 +234,12 @@ class MacColumnState extends State<MacColumn> {
                   PointerDeviceKind.touch,
                   PointerDeviceKind.stylus,
                 },
-                onLongPressStart: (d) => widget.onHold(
-                  rowAt(area!.globalToLocal(d.globalPosition).dy),
-                  d.globalPosition,
-                ),
+                onLongPressStart: widget.onHold == null
+                    ? null
+                    : (d) => widget.onHold!(
+                        rowAt(area!.globalToLocal(d.globalPosition).dy),
+                        d.globalPosition,
+                      ),
                 excludeFromSemantics: true,
                 child: Listener(
                   key: _area,

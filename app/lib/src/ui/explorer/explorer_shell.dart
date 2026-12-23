@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -17,6 +16,7 @@ import '../commands/app_commands.dart';
 import '../commands/primary_key.dart';
 import '../commands/side_panes.dart';
 import '../layout_kit/back.dart';
+import '../layout_kit/fit.dart';
 import 'explorer_compact_shell.dart';
 import 'explorer_content.dart';
 import 'explorer_form.dart';
@@ -42,21 +42,12 @@ class ExplorerShell extends ConsumerStatefulWidget {
   ConsumerState<ExplorerShell> createState() => _ExplorerShellState();
 }
 
-class _ExplorerShellState extends ConsumerState<ExplorerShell> {
+class _ExplorerShellState extends ConsumerState<ExplorerShell>
+    with KitFitWatch {
   final _content = GlobalKey(debugLabel: 'Explorer content');
 
   /// A scope, so that keys still arrive after whatever had the focus is gone.
   final _window = FocusScopeNode(debugLabel: 'Explorer window');
-  final _tracker = RendererBinding.instance.mouseTracker;
-
-  /// The mice there are, by device. The tracker does not tell them from a pen
-  /// that is held over the screen, which must not rearrange the window.
-  final _mice = <int>{};
-
-  /// Something was there before this and has not moved yet.
-  late bool _early = _tracker.mouseIsConnected;
-  DeviceForm? _device;
-  ExplorerFit? _fit;
 
   static const _digits = [
     LogicalKeyboardKey.digit1,
@@ -74,8 +65,6 @@ class _ExplorerShellState extends ConsumerState<ExplorerShell> {
   void initState() {
     super.initState();
     _window.addListener(_focusMoved);
-    _tracker.addListener(_trackerChanged);
-    GestureBinding.instance.pointerRouter.addGlobalRoute(_pointer);
     // Or the browser puts its own menu over the one of this layout.
     if (kIsWeb) unawaited(BrowserContextMenu.disableContextMenu());
   }
@@ -84,8 +73,6 @@ class _ExplorerShellState extends ConsumerState<ExplorerShell> {
   void dispose() {
     if (kIsWeb) unawaited(BrowserContextMenu.enableContextMenu());
     _window.dispose();
-    _tracker.removeListener(_trackerChanged);
-    GestureBinding.instance.pointerRouter.removeGlobalRoute(_pointer);
     super.dispose();
   }
 
@@ -95,7 +82,7 @@ class _ExplorerShellState extends ConsumerState<ExplorerShell> {
     if (!_window.hasPrimaryFocus) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_window.hasPrimaryFocus) return;
-      if (_fit?.form == ExplorerForm.tv) return;
+      if (fit?.form == ExplorerForm.tv) return;
       askExplorerFiles(
         ref,
         ref.read(activePaneProvider),
@@ -105,73 +92,17 @@ class _ExplorerShellState extends ConsumerState<ExplorerShell> {
     WidgetsBinding.instance.ensureVisualUpdate();
   }
 
-  bool get _mouse => _early || _mice.isNotEmpty;
-
-  void _trackerChanged() {
-    if (!_tracker.mouseIsConnected) _miceAre(() => _mice.clear());
-  }
-
-  void _pointer(PointerEvent e) {
-    final lifted = e is PointerUpEvent || e is PointerCancelEvent;
-    if (e.kind == PointerDeviceKind.touch && lifted) {
-      // Android does not always tell that a mouse was taken away. One that is
-      // still there says so as soon as it moves.
-      _miceAre(() => _mice.clear());
-    } else if (e.kind == PointerDeviceKind.stylus) {
-      if (_early) _miceAre(() {});
-    } else if (e.kind != PointerDeviceKind.mouse) {
-      return;
-    } else if (e is PointerRemovedEvent) {
-      _miceAre(() => _mice.remove(e.device));
-    } else if (!_mice.contains(e.device)) {
-      _miceAre(() => _mice.add(e.device));
-    }
-  }
-
-  /// A mouse was attached or taken away.
-  void _miceAre(VoidCallback change) {
-    final was = _mouse;
-    _early = false;
-    change();
-    if (mounted && _mouse != was) setState(() {});
-  }
-
-  /// A desktop is used with a mouse, also when its screen can be touched: sizes
-  /// that changed with every tap would move things away under the finger.
-  bool _touch(DeviceForm device) => switch (device) {
-    DeviceForm.phone || DeviceForm.tablet => !_mouse,
-    DeviceForm.web =>
-      (defaultTargetPlatform == TargetPlatform.android ||
-              defaultTargetPlatform == TargetPlatform.iOS) &&
-          !_mouse,
-    DeviceForm.desktop || DeviceForm.tv => false,
-  };
-
-  ExplorerFit _fitTo(DeviceForm device, Size window) {
-    final fit = ExplorerFit.of(
-      device: device,
-      window: window,
-      touch: _touch(device),
-      last: device == _device ? _fit : null,
-    );
-    _device = device;
-    if (fit == _fit) return _fit!;
-    // Providers cannot change during a build.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _fit != fit) return;
-      ref
-          .read(sidePanesProvider.notifier)
-          .arrange(
-            floating: {
-              if (!fit.docksNav) SidePane.navigation,
-              if (fit.form != ExplorerForm.wide) SidePane.details,
-            },
-            splits: fit.splits,
-            previews: fit.form == ExplorerForm.wide,
-          );
-    });
-    return _fit = fit;
-  }
+  @override
+  void fitChanged(ExplorerFit fit) => ref
+      .read(sidePanesProvider.notifier)
+      .arrange(
+        floating: {
+          if (!fit.docksNav) SidePane.navigation,
+          if (fit.form != ExplorerForm.wide) SidePane.details,
+        },
+        splits: fit.splits,
+        previews: fit.form == ExplorerForm.wide,
+      );
 
   /// Keys nothing inside has used.
   KeyEventResult _key(KeyEvent e) {
@@ -244,7 +175,7 @@ class _ExplorerShellState extends ConsumerState<ExplorerShell> {
 
   @override
   Widget build(BuildContext context) {
-    final fit = _fitTo(
+    final fit = fitTo(
       ref.watch(deviceFormProvider),
       MediaQuery.sizeOf(context),
     );

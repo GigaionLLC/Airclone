@@ -106,10 +106,10 @@ class LookRow {
 
 /// The looks, in the order they are always shown, and the only list of them.
 ///
-/// macOS and Linux get layouts of their own later. That changes [LookRow.layout]
-/// here, with its sentence and drawing, and adds a [LookNews] with the next
-/// number. So does a layout that becomes confirmed where people have already
-/// answered, or they will not hear of it. Where it is the look meant for the
+/// No version that people have showed the page before all of these were on it, so
+/// one question is enough. A layout that comes later, or becomes confirmed where
+/// people have already answered, adds a [LookNews] with the next number, or they
+/// will not hear of it. Where it is the look meant for the
 /// device it needs none: nobody has been asked there ([lookIsReady]).
 const List<LookRow> kLookRows = [
   LookRow(
@@ -123,25 +123,24 @@ const List<LookRow> kLookRows = [
     // Mac who wants what they know picks it there.
     suggestedOn: {...LookSystem.values},
   ),
+  // Not in a build for an Apple store, which does not contain the layout.
   LookRow(
-    layout: AppLayout.airclone,
+    layout: AppLayout.mac,
     skin: Skin.macos,
     name: 'macOS Style',
     modelledOn: 'Finder',
-    sentence:
-        'macOS colors and shapes. Buttons and panels are where Airclone puts '
-        'them.',
-    drawing: drawAircloneLayout,
+    sentence: 'Arranged like it, with folders side by side in columns.',
+    tvSentence: 'The colors and shapes of macOS, made for a remote control.',
+    drawing: drawMacLayout,
   ),
   LookRow(
-    layout: AppLayout.airclone,
+    layout: AppLayout.linux,
     skin: Skin.gnome,
     name: 'Linux Style',
     modelledOn: 'Nautilus',
-    sentence:
-        'Linux colors and shapes. Buttons and panels are where Airclone puts '
-        'them.',
-    drawing: drawAircloneLayout,
+    sentence: 'Arranged like it, with one simple bar and large icons.',
+    tvSentence: 'The colors and shapes of GNOME, made for a remote control.',
+    drawing: drawLinuxLayout,
   ),
   kAircloneLook,
 ];

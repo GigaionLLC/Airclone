@@ -95,13 +95,15 @@ class MacSidebar extends ConsumerWidget {
               ),
             ),
           ),
-          PositionedDirectional(
-            end: 0,
-            top: 0,
-            bottom: 0,
-            width: s.size.grip,
-            child: _Edge(width: width),
-          ),
+          // As wide as its names need: a finger would hit this by mistake.
+          if (s.size.input == MacInput.mouse)
+            PositionedDirectional(
+              end: 0,
+              top: 0,
+              bottom: 0,
+              width: s.size.grip,
+              child: _Edge(width: width),
+            ),
         ],
       ),
     );
@@ -205,6 +207,58 @@ class _EdgeState extends ConsumerState<_Edge> {
   );
 }
 
+/// The menu of a place. Favorites can also be moved in it, for who has no mouse.
+void showMacPlaceMenu(
+  BuildContext context,
+  WidgetRef ref,
+  KitPlace place, {
+  required Offset at,
+}) {
+  final scope = CommandScope(context, ref, place: macPlace(place));
+  final pins = ref.read(bookmarksProvider);
+  final n = place.kind != KitPlaceKind.favorite
+      ? -1
+      : pins.indexWhere((b) => b.key == _pinKey(place));
+  if (n < 0 || pins.length < 2) {
+    unawaited(showMacMenu(context, MacMenu.place, scope, at: at));
+    return;
+  }
+  void move(int to) =>
+      ref.read(bookmarksProvider.notifier).move(_pinKey(place), to);
+  unawaited(
+    showMacMenuRows(
+      context,
+      [
+        ...macMenuRows(scope, macMenuGroups(MacMenu.place)),
+        const KitMenuSeparator(),
+        KitMenuItem(
+          label: 'Move up',
+          blocked: n == 0 ? 'It is the first one' : null,
+          onSelected: () => move(n - 1),
+        ),
+        KitMenuItem(
+          label: 'Move down',
+          blocked: n == pins.length - 1 ? 'It is the last one' : null,
+          onSelected: () => move(n + 1),
+        ),
+      ],
+      at: at,
+      title: place.label,
+    ),
+  );
+}
+
+String _pinKey(KitPlace p) => '${p.remote.fs}|${p.path}';
+
+/// The mount manager is where a mount is made, and only from then on does
+/// anything ask for them. It is a dialog, and closing one builds this again.
+List<MountInfo> macMountsOf(BuildContext context, WidgetRef ref) {
+  ModalRoute.isCurrentOf(context);
+  return ref.exists(mountControllerProvider)
+      ? ref.watch(mountControllerProvider)
+      : const [];
+}
+
 /// One line that the arrow keys go to.
 typedef _Line = ({String id, String section, KitPlace? place, Widget row});
 
@@ -268,37 +322,8 @@ class _PlacesState extends ConsumerState<_Places> {
     macFocusFiles(ref);
   }
 
-  void _menu(KitPlace place, Offset at) {
-    final scope = CommandScope(context, ref, place: macPlace(place));
-    final pins = ref.read(bookmarksProvider);
-    final n = place.kind != KitPlaceKind.favorite
-        ? -1
-        : pins.indexWhere((b) => b.key == _pinKey(place));
-    if (n < 0 || pins.length < 2) {
-      unawaited(showMacMenu(context, MacMenu.place, scope, at: at));
-      return;
-    }
-    void move(int to) =>
-        ref.read(bookmarksProvider.notifier).move(_pinKey(place), to);
-    unawaited(
-      showMacMenuRows(context, [
-        ...macMenuRows(scope, macMenuGroups(MacMenu.place)),
-        const KitMenuSeparator(),
-        KitMenuItem(
-          label: 'Move up',
-          blocked: n == 0 ? 'It is the first one' : null,
-          onSelected: () => move(n - 1),
-        ),
-        KitMenuItem(
-          label: 'Move down',
-          blocked: n == pins.length - 1 ? 'It is the last one' : null,
-          onSelected: () => move(n + 1),
-        ),
-      ], at: at),
-    );
-  }
-
-  static String _pinKey(KitPlace p) => '${p.remote.fs}|${p.path}';
+  void _menu(KitPlace place, Offset at) =>
+      showMacPlaceMenu(context, ref, place, at: at);
 
   void _fold(String section, bool folded) {
     ref.read(macFoldedProvider.notifier).fold(section, folded);
@@ -466,15 +491,6 @@ class _PlacesState extends ConsumerState<_Places> {
 
   // -- What is shown ----------------------------------------------------------
 
-  /// The mount manager is where a mount is made, and only from then on does
-  /// anything ask for them. It is a dialog, and closing one builds this again.
-  List<MountInfo> _mounts() {
-    ModalRoute.isCurrentOf(context);
-    return ref.exists(mountControllerProvider)
-        ? ref.watch(mountControllerProvider)
-        : const [];
-  }
-
   @override
   Widget build(BuildContext context) {
     final s = MacStyle.of(context);
@@ -485,7 +501,7 @@ class _PlacesState extends ConsumerState<_Places> {
     );
     final remotes = ref.watch(remotePlacesProvider);
     final folded = ref.watch(macFoldedProvider);
-    final mounts = _mounts();
+    final mounts = macMountsOf(context, ref);
     final sections = [
       ('Favorites', ref.watch(pinnedPlacesProvider), true),
       ('Cloud', remotes.valueOrNull ?? const <KitPlace>[], true),

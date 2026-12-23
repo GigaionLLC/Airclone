@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -129,7 +131,11 @@ class MacToolbarButton extends StatelessWidget {
       radius: height / 2,
       child: Container(
         constraints: BoxConstraints(
-          minWidth: size ?? MacSizes.selectedViewWidth,
+          minWidth:
+              size ??
+              (s.size.input == MacInput.touch
+                  ? MacSizes.finger
+                  : MacSizes.selectedViewWidth),
         ),
         height: height,
         decoration: BoxDecoration(
@@ -140,7 +146,7 @@ class MacToolbarButton extends StatelessWidget {
           widthFactor: 1,
           child: MacIcon(
             glyph,
-            size: size == null ? MacSizes.toolbarIcon : size! * .6,
+            size: min(size == null ? 100 : size! * .6, MacSizes.toolbarIcon),
             color: onPressed == null ? s.glyphOff : s.glyph,
           ),
         ),

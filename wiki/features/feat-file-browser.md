@@ -97,7 +97,7 @@ long-press multi-select + the action sheet instead.
 
 Implementation note (desktop/Flutter): the Rust-backed `super_drag_and_drop` plugin carries the
 in-app [`PaneDragData`](../../app/lib/src/ui/pane_drag.dart) as `localData` and, for local files, a
-real `Formats.fileUri` — one gesture serving both an in-app drop and an OS drag-out. Plain text rides
+the real files ([`drag_out.dart`](../../app/lib/src/ui/drag_out.dart)) — one gesture serving both an in-app drop and an OS drag-out. Plain text rides
 along as the in-app marker, which is how a drop region tells our own drag from an OS one.
 
 ## 5. The transfer engine (stat-then-dispatch)

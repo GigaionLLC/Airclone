@@ -2,6 +2,7 @@
 /// Look it stays about what it was opened for.
 library;
 
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -18,6 +19,7 @@ import '../layout_kit/places.dart';
 import '../layout_kit/storage.dart';
 import '../theme/tokens.dart';
 import '../overflow_name.dart';
+import 'mac_compact_sheet.dart';
 import 'mac_facts.dart';
 import 'mac_icons.dart';
 import 'mac_item.dart';
@@ -87,10 +89,6 @@ final _openParts = StateProvider<Set<String>>((_) => const {'General'});
 /// Get Info for what [s] is about: the selection, the entry that was clicked, a
 /// place, or the open folder. For `macSpec`.
 void showMacInfo(CommandScope s) {
-  if (!macHasPanels(s)) {
-    AppCommands.properties.call(s);
-    return;
-  }
   final place = _placeOf(s);
   final MacInfoTarget target;
   if (place != null) {
@@ -114,6 +112,7 @@ void showMacInfo(CommandScope s) {
       picked: picked,
     );
   }
+  if (!macHasPanels(s)) return unawaited(showMacInfoSheet(s.context, target));
   s.ref.read(macInfoProvider.notifier).open(target);
 }
 
@@ -150,7 +149,9 @@ class MacInfoPanel extends ConsumerStatefulWidget {
 
   /// How many are behind it, which it leaves in sight.
   final int place;
-  final Size room;
+
+  /// Of the window it floats in. Null in a sheet, which has a frame of its own.
+  final Size? room;
 
   @override
   ConsumerState<MacInfoPanel> createState() => _MacInfoPanelState();
@@ -158,7 +159,7 @@ class MacInfoPanel extends ConsumerStatefulWidget {
 
 class _MacInfoPanelState extends ConsumerState<MacInfoPanel> {
   late Offset _at = Offset(
-    widget.room.width -
+    widget.room!.width -
         _width -
         MacSizes.infoPlace.dx -
         widget.place * MacSizes.infoStep,
@@ -167,7 +168,7 @@ class _MacInfoPanelState extends ConsumerState<MacInfoPanel> {
 
   double get _width => min(
     MacStyle.of(context).size.info * MacStyle.fontFactor,
-    widget.room.width,
+    widget.room!.width,
   );
 
   void _close() => ref.read(macInfoProvider.notifier).close(widget.info.id);
@@ -216,18 +217,76 @@ class _MacInfoPanelState extends ConsumerState<MacInfoPanel> {
       facts = MacFacts.of(context, t.state, one == null ? t.picked : [one]);
     }
     final remote = t.place?.remote ?? t.state.remote!;
+    final all = SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _head(s, facts, one, remote, gone),
+          _Part(
+            'General',
+            children: [
+              for (final f in facts.first) _InfoRow.of(f),
+              if (facts.details.measures case (:final remote, :final path))
+                _InfoRow(
+                  'Size',
+                  MacFolderSize(
+                    remote: remote,
+                    path: path,
+                    align: TextAlign.start,
+                  ),
+                ),
+              for (final f in facts.more)
+                if (f.label == 'Where') _InfoRow.of(f),
+              if (facts.details.kinds.length > 1)
+                for (final k in facts.details.kinds)
+                  _InfoRow(
+                    k.label,
+                    MacFactText(groupDigits(k.count), align: TextAlign.start),
+                  ),
+            ],
+          ),
+          _Part(
+            'More Info',
+            children: [
+              for (final f in facts.more)
+                if (f.label != 'Where') _InfoRow.of(f),
+            ],
+          ),
+          if (one != null) ...[
+            _Part(
+              one.file.isDir ? 'Name' : 'Name & Extension',
+              children: _name(one),
+            ),
+            _Part(
+              'Preview',
+              children: [
+                Center(
+                  child: MacItemArt(
+                    remote: remote,
+                    folder: one.parentPath,
+                    file: one.file,
+                    size: MacSizes.lookIcon * 1.5,
+                    largestIcon: MacSizes.lookIcon,
+                  ),
+                ),
+              ],
+            ),
+          ],
+          const SizedBox(height: Space.x2),
+        ],
+      ),
+    );
+    final room = widget.room;
+    if (room == null) return all;
     final least = Size(_width, MacSizes.infoLeast);
-    final at = macKeepIn(_at, least, widget.room);
+    final at = macKeepIn(_at, least, room);
     return Positioned(
       left: at.dx,
       top: at.dy,
       width: _width,
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          maxHeight: max(
-            MacSizes.infoLeast,
-            widget.room.height - at.dy - Space.x3,
-          ),
+          maxHeight: max(MacSizes.infoLeast, room.height - at.dy - Space.x3),
         ),
         child: MacOwnKeys(
           onClose: _close,
@@ -237,77 +296,13 @@ class _MacInfoPanelState extends ConsumerState<MacInfoPanel> {
             fills: false,
             onClose: _close,
             onMove: (by) =>
-                setState(() => _at = macKeepIn(at + by, least, widget.room)),
+                setState(() => _at = macKeepIn(at + by, least, room)),
             title: Text(
               'Info',
               maxLines: 1,
               style: s.text(13, weight: FontWeight.w600),
             ),
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _head(s, facts, one, remote, gone),
-                  _Part(
-                    'General',
-                    children: [
-                      for (final f in facts.first) _InfoRow.of(f),
-                      if (facts.details.measures case (
-                        :final remote,
-                        :final path,
-                      ))
-                        _InfoRow(
-                          'Size',
-                          MacFolderSize(
-                            remote: remote,
-                            path: path,
-                            align: TextAlign.start,
-                          ),
-                        ),
-                      for (final f in facts.more)
-                        if (f.label == 'Where') _InfoRow.of(f),
-                      if (facts.details.kinds.length > 1)
-                        for (final k in facts.details.kinds)
-                          _InfoRow(
-                            k.label,
-                            MacFactText(
-                              groupDigits(k.count),
-                              align: TextAlign.start,
-                            ),
-                          ),
-                    ],
-                  ),
-                  _Part(
-                    'More Info',
-                    children: [
-                      for (final f in facts.more)
-                        if (f.label != 'Where') _InfoRow.of(f),
-                    ],
-                  ),
-                  if (one != null) ...[
-                    _Part(
-                      one.file.isDir ? 'Name' : 'Name & Extension',
-                      children: _name(one),
-                    ),
-                    _Part(
-                      'Preview',
-                      children: [
-                        Center(
-                          child: MacItemArt(
-                            remote: remote,
-                            folder: one.parentPath,
-                            file: one.file,
-                            size: MacSizes.lookIcon * 1.5,
-                            largestIcon: MacSizes.lookIcon,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                  const SizedBox(height: Space.x2),
-                ],
-              ),
-            ),
+            child: all,
           ),
         ),
       ),

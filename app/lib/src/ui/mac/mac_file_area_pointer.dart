@@ -41,6 +41,7 @@ extension _Pointing on _MacFileAreaState {
       _ctrl.rememberPlace(_ctrl.place.visit, scroll: _offset);
     }
     if (_box != null) _updateBox();
+    _tellHead();
   }
 
   void _scrollBy(Offset by) {
@@ -57,6 +58,7 @@ extension _Pointing on _MacFileAreaState {
   void _setLayout(KitItemLayout next) {
     final old = _layout;
     final stayed = _laidOut == _place;
+    if (_head != null) _afterFrame(_tellHead);
     _layout = next;
     _laidOut = _place;
     _drawn = _rows;
@@ -103,14 +105,18 @@ extension _Pointing on _MacFileAreaState {
     final row = _drawn[drawn];
     final i = _at[_drawnIds[drawn]];
     if (i == null) return null;
+    // All of a row or of a cell is the item, for fingers and without columns.
+    if (_compact || _fingers && !(_folds && row.isDir)) {
+      return (i: i, part: _Part.item);
+    }
     switch (_view!) {
       case MacView.list || MacView.results:
         final arrow = MacListRow.arrowStart(row);
         final name = MacListRow.nameStart(row);
         if (_folds &&
             row.isDir &&
-            content.dx >= arrow &&
-            content.dx < arrow + MacSizes.arrowRoom) {
+            content.dx >= (_fingers ? 0 : arrow) &&
+            content.dx < arrow + (_fingers ? 30 : MacSizes.arrowRoom)) {
           return (i: i, part: _Part.arrow);
         }
         final end = min(
@@ -217,6 +223,7 @@ extension _Pointing on _MacFileAreaState {
       _forgetClick();
       final row = _rows[hit!.i];
       if (!finger) return _fold(row);
+      if (_halted) return;
       _press = _Press(
         pointer: e.pointer,
         global: e.position,
@@ -227,6 +234,7 @@ extension _Pointing on _MacFileAreaState {
       return;
     }
 
+    if (finger && _fingers) return _fingerDown(e, id, content);
     if (finger) {
       // It may be about to scroll, so it selects when lifted.
       _press = _Press(
@@ -433,6 +441,10 @@ extension _Pointing on _MacFileAreaState {
   }
 
   void _touchMenu(LongPressStartDetails d) {
+    if (_fingers) {
+      _held(d.globalPosition);
+      return;
+    }
     if (_view == null || !_finishRename(d.globalPosition)) return;
     _press = null;
     final hit = _hit(d.localPosition + _shifted);

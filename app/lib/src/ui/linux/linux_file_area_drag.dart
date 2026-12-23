@@ -58,19 +58,40 @@ extension _Dragging on _LinuxFileAreaState {
     final row = i == null || !_rows[i].isDir ? null : _rows[i];
     // Results are from many folders: there is no "here" between them.
     if (row == null && _results) return null;
+    return _targetIn(files, s.remote!, row?.path ?? s.path, row?.id);
+  }
+
+  KitDropTarget? _targetIn(
+    PaneDragData? files,
+    Remote remote,
+    String path,
+    String? item,
+  ) {
+    final place = KitPlace(
+      kind: KitPlaceKind.folder,
+      remote: remote,
+      path: path,
+      label: '',
+    );
     return dropTargetFor(
       files,
-      KitPlace(
-        kind: KitPlaceKind.folder,
-        remote: s.remote!,
-        path: row?.path ?? s.path,
-        label: '',
-      ),
-      item: row?.id,
+      place,
+      item: item,
       movesItself: () =>
-          ref.read(remoteFeaturesProvider(s.remote!.fs)).valueOrNull?['Move'] ==
+          ref.read(remoteFeaturesProvider(remote.fs)).valueOrNull?['Move'] ==
           true,
+      sameDisk: (files) => onSameDisk(ref, files, place),
     );
+  }
+
+  /// Which disk something is on can be known only after files came over the pane.
+  /// The label changes with it, and is still about the folder it was about.
+  void _diskKnown() {
+    if ((_drop, _dragged) case (final drop?, final files?)) {
+      final now = _targetIn(files, drop.remote, drop.path, drop.item);
+      _lastDrop = now;
+      if (now != drop) _redraw(() => _drop = now);
+    }
   }
 
   /// A key changes what the drop would do, and the label says so at once.

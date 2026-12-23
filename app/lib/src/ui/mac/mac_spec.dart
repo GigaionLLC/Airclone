@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../state/app_layout.dart';
 import '../../state/device_form.dart';
+import '../layout_kit/bottom_bar.dart';
 import '../layout_kit/text_size.dart';
 import '../layouts/layout_page.dart';
 import '../layouts/layout_session.dart';
@@ -24,8 +25,10 @@ import 'mac_tv.dart';
 
 final macSpec = LayoutSpec(
   keys: macKeys,
-  shell: () => const LayoutPage(child: MacTvOr(child: MacShell())),
-  forms: const {DeviceForm.desktop, DeviceForm.web, DeviceForm.tv},
+  shell: () => const KitMessages(
+    child: LayoutPage(child: MacTvOr(child: MacShell())),
+  ),
+  forms: DeviceForm.values.toSet(),
   windowTabs: true,
   // It does not obey these four yet.
   parts: LayoutPart.values.toSet().difference(const {
@@ -37,9 +40,12 @@ final macSpec = LayoutSpec(
   settings: const [TitleBarSettingsRow(), MacEnterSettingsRow()],
   enter: (ref, {required keepTabs}) =>
       ref.read(layoutSessionProvider(AppLayout.mac).notifier).enter(),
-  leave: (ref, {required keepTabs}) => ref
-      .read(layoutSessionProvider(AppLayout.mac).notifier)
-      .leave(keepTabs: keepTabs),
+  leave: (ref, {required keepTabs}) {
+    arrangeViews(ref, narrow: false);
+    ref
+        .read(layoutSessionProvider(AppLayout.mac).notifier)
+        .leave(keepTabs: keepTabs);
+  },
   theme: _theme,
   titleBar: macTitleBar,
   tvText: MacTvStyle.otherText,
@@ -58,21 +64,31 @@ final macSpec = LayoutSpec(
   favoritesName: 'Favorites',
 );
 
-/// Messages float above the path bar, which says where one is.
-ThemeData _theme(ThemeData base, DeviceForm form) => base.copyWith(
-  snackBarTheme: base.snackBarTheme.copyWith(
-    behavior: SnackBarBehavior.floating,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(MacSizes.menuRadius),
-    ),
-    insetPadding: const EdgeInsets.fromLTRB(
-      Space.x4,
-      Space.x2,
-      Space.x4,
-      2 * 28 + Space.x3,
-    ),
-  ),
-);
+/// Messages float above the path bar, which says where one is. For fingers every
+/// question and page has buttons as large as those are.
+ThemeData _theme(ThemeData base, DeviceForm form) =>
+    _touched(form, base).copyWith(
+      snackBarTheme: base.snackBarTheme.copyWith(
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(MacSizes.menuRadius),
+        ),
+        insetPadding: const EdgeInsets.fromLTRB(
+          Space.x4,
+          Space.x2,
+          Space.x4,
+          2 * 28 + Space.x3,
+        ),
+      ),
+    );
+
+ThemeData _touched(DeviceForm form, ThemeData base) =>
+    form == DeviceForm.phone || form == DeviceForm.tablet
+    ? base.copyWith(
+        visualDensity: VisualDensity.standard,
+        materialTapTargetSize: MaterialTapTargetSize.padded,
+      )
+    : base;
 
 /// As high and as colored as the toolbar.
 final macTitleBar = TitleBarLook(

@@ -537,9 +537,9 @@ On the desktop you can:
 - Drag items from one pane onto the other, or onto a folder tile or row, to copy them there.
 - Drag files in from Explorer, Finder or your Linux file manager to upload them into the folder
   you drop them on.
-- Drag a **local** file out of Airclone onto the desktop or a file manager window to copy it out.
-  This works for files on a local disk only — a file on a cloud remote has no path for the
-  operating system to fetch — and the drag carries the first file of a multiple selection.
+- Drag **local** files and folders out of Airclone onto the desktop or a file manager window to copy
+  them out, all that are selected. This works for files on a local disk only: a file on a cloud remote
+  has no path for the operating system to fetch, and the other program gets no more than its name as text.
 
 Dragging near the top or bottom of a list scrolls it.
 
@@ -694,7 +694,8 @@ What works differently from the Airclone layout:
   remembered per remote, separately from the Airclone layout's.
 - Dragging files to another folder **on the same remote moves them** when the remote can do that itself.
   A label beside the pointer says `Move to` or `Copy to` before you let go; hold `Ctrl` to copy or
-  `Shift` to move. Between two remotes, and onto the navigation pane or This PC, it copies.
+  `Shift` to move. Between two folders of this computer it moves when both are surely on one disk, also
+  onto the navigation pane or This PC. Everywhere else it copies.
 
 `Delete` works as everywhere in Airclone: to the bin on a disk of this computer, otherwise for good, after a
 question.

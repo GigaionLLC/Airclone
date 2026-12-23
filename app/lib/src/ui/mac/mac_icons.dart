@@ -41,6 +41,7 @@ class MacIcon extends StatelessWidget {
 Glyph? macCommandGlyph(AppCommand c, CommandScope s) {
   if (c == AppCommands.pin && c.icon!(s) == Icons.push_pin) return Glyph.unpin;
   if (c == AppCommands.moveToOther && c.pointsLeft!(s)) return Glyph.moveToLeft;
+  if (c.id == 'mac.select') return Glyph.select;
   return kCommandGlyphs[c.id];
 }
 

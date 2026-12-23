@@ -2176,6 +2176,37 @@ void _realEngine() {
       timeout: const Timeout.factor(3),
     );
 
+    test('between two places on one disk a move is a rename', () async {
+      Remote place(String fs) =>
+          Remote(name: fs, type: 'local', fs: fs, isLocal: true);
+      final (from, to) = (place('$root/w/home/'), place('$root/w/home/docs/'));
+      Future<String?> which(String path) async => Platform.isWindows
+          ? diskIdentity('$root/w/$path')
+          : '${(await Process.run('stat', ['-c', '%d:%i', '$root/w/$path'])).stdout}';
+      write({'home/f': 'file', 'home/d/in/1': 'one', 'home/docs/other': 'x'});
+      final before = [
+        for (final p in ['f', 'd', 'd/in/1']) await which('home/$p'),
+      ];
+      expect(before, everyElement(isNotNull));
+      expect(before.toSet(), hasLength(3));
+      for (final path in ['f', 'd']) {
+        final job = await _move(c, path, path, src: from, dst: to);
+        expect(job.status, JobStatus.success, reason: job.error);
+      }
+      expect(read(), {
+        'home/docs/f': 'file',
+        'home/docs/d/in/1': 'one',
+        'home/docs/other': 'x',
+      });
+      // A copy would be another one.
+      expect([
+        for (final p in ['f', 'd', 'd/in/1']) await which('home/docs/$p'),
+      ], before);
+      // Into itself by way of the other place: nothing may be lost.
+      await _move(c, 'docs', 'd/docs', src: from, dst: to);
+      expect(read(), hasLength(3));
+    });
+
     test('files alike in size and time are moved all the same', () async {
       final alias = Remote(
         name: 'al',
