@@ -13,6 +13,13 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22 22:20] - Linux Style: level with the other two styles, and a first form for small windows
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/linux/*`; `ui/commands/more_commands.dart`, `ui/icons/command_glyphs.dart`; `docs/guide/platforms.md`, `wiki/core/05-app-structure.md`; tests `linux_*`, `transfers_list`, `google_sign_in`, `new_folder_note`, `shell_harness`
+**Database/API Changes:** None. The command for hidden files in Linux Style has the id `hiddenFiles`; two commands had the same one.
+**Summary:** Joined with the newest shared work. The side bar opens as wide as the longest name of a remote needs, and names of remotes are whole in it, on All locations, in menus, sheets and transfers; in the path the folders give way first, and what is left of a remote has its end. Transfers is always in sight with its name, opens by itself once per batch without taking the keyboard, and has the check box; the main menu is one press away with the side bar hidden too. Delete says "Move to Trash" where that is so, and Shift+Delete always asks. The notice about Google's shared sign-in stands below the files. A press or an arrow key between a change and its picture hits nothing, and Delete right after F2 waits for the name box. Windows up to 682 wide, phones and tablets have a form of their own; a television does not yet.
+
 ## [2026-12-22 19:08] - Linux Style: what Delete hits after a search, and names for screen readers
 
 **Agent:** Claude Code (Claude Opus 5.6)
