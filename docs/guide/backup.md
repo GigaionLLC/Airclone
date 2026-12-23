@@ -18,8 +18,9 @@ covered in [Config and devices](config-and-devices.md).
 Open **Settings**, scroll to the **Automation** group, and press **Back up a
 folder**.
 
-That is the only way in. There is no toolbar button and no context-menu item for
-it, on any platform.
+Windows Style, macOS Style and Linux Style also have it in a menu, next to **Saved
+tasks**: on a phone in Linux Style, for example, in the main menu at the top right.
+The table is about the Airclone design from before.
 
 | Platform | How Settings opens | Path |
 |---|---|---|

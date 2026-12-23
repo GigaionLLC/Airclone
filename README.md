@@ -99,10 +99,12 @@ Airclone has to be running, but it can do that [without a window](docs/guide/tra
 ## On a phone, tablet or TV
 
 <p align="center">
-  <img src="docs/screenshots/android-files.png" alt="Airclone on an Android phone: folders on the phone, and clouds" width="230"> &nbsp;&nbsp;
-  <img src="docs/screenshots/android-browser.png" alt="Airclone on an Android phone: photos in a cloud" width="230"> &nbsp;&nbsp;
+  <img src="docs/screenshots/android-files.png" alt="Airclone on an Android phone: folders on the phone, and a cloud" width="230"> &nbsp;&nbsp;
+  <img src="docs/screenshots/android-browser.png" alt="Airclone on an Android phone: photos on a home server" width="230"> &nbsp;&nbsp;
   <img src="docs/screenshots/android-backup-wizard.png" alt="Airclone on an Android phone: setting up a daily backup" width="230">
 </p>
+
+The pictures show Windows Style. macOS Style and Linux Style have a form for small screens and for TVs too.
 
 Airclone runs on Android phones and tablets, iPhone, iPad and Android TV. On Android, transfers continue while you
 use other apps. An iPhone or iPad gives them about 30 seconds, then they wait until you come back.

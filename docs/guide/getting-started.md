@@ -327,6 +327,8 @@ You can leave all of them alone. Three deserve some care:
 - **On the desktop**: the gear button at the right of the top bar (tooltip: *Settings*). It opens as
   a dialog over the app.
 - **On the phone**: the `Settings` tab at the bottom. It is a full scrolling page.
+- **On the phone, in the other styles**: the Settings button at the bottom in Windows Style, the gear on
+  the Browse page in macOS Style, and the main menu at the top right in Linux Style.
 
 Both show the same content in the same order, so a path like "Settings → Automation → Back up a
 folder" is valid on either. Groups that make no sense on a platform are simply absent — there is no

@@ -13,6 +13,18 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-23 05:30] - The three styles used for real on an Android phone, a tablet and a television
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/{android_native,device_form}.dart`, `ui/{engine_gate,mobile_home,settings_screen,thumbnail_settings,tv}.dart`, `ui/commands/{thumbnail_commands,touch_commands}.dart`, `ui/shell/sidebar.dart`, `ui/layout_kit/kit_tv_{files,home,parts,shell}.dart`, `ui/explorer/` (compact shell, content, file area), `ui/linux/` (content, facts, menus, message, places page, preview, properties, search field, touch, tv), `ui/mac/` (compact browse and folder, search field, start page, touch shell); tests `file_access_hint`, `settings_large_text` (new), `explorer_compact`, `explorer_tablet`, `explorer_tv_walk`, `linux_narrow`, `linux_touch`, `linux_tv`, `mac_compact`, `mac_tv`, `thumbnail_commands`; `docs/screenshots/android-*.png`, `README.md`, `docs/guide/{backup,getting-started}.md`
+**Database/API Changes:** None. New: `needsFileAccessProvider`, `StorageAccessHint`, `DeviceForm.thisOne`.
+**Summary:** Until now these forms had only run in widget tests. Each style was used on an emulator of each device, by touch or by remote control alone, and after every copy, move, rename and delete the files on the device were compared. No file was lost or changed by mistake.
+Repaired in every style: without Android's "All files access" a folder of the device showed its folders and left out its files, and nothing said so; the banner of the start page is now in the folder too, and the folder is read again once access is given. Settings with the largest text ran over the edge of a phone, or broke words in two. A phone, a tablet or a television is no longer called "this computer", and the message after sending several files says the right number.
+Windows Style on a tablet: holding a file to select it also selected the folder one had come back from; the tick covered the size while renaming; the menu button of a file could not be seen on dark pictures.
+macOS Style on a phone: the search needed a second tap before the keyboard came.
+Linux Style under fingers: Settings was a small window on a phone and is a page now, as in the other two; Back got stuck in an empty search; Cut and Copy left the selection on, so there was nowhere to paste; messages covered the buttons at the bottom; the menus of those buttons pointed at the wrong one.
+Television: the word about a transfer covered the file that has the focus, so OK acted on something out of sight; Enter in the search went to the second result; macOS and Linux Style started on "Add a remote" instead of the first remote; in the design from before, Down passed over every switch in Settings. The first two are in shared code (`kit_tv_shell`, `TvFocusSeed`).
+
 ## [2026-12-23 03:55] - Version 1.2.0 and the notes of its first test build
 
 **Agent:** Claude Code (Claude Opus 5.6)
