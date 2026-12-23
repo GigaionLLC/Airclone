@@ -95,6 +95,47 @@ void main() {
     expect(shell.selected, {'dune.txt'});
   }, variant: shellPlatform);
 
+  testWidgets('a search waits behind All locations, and its end brings back '
+      'what was selected before it', (t) async {
+    final shell = await pump(t);
+    await shell.click('apple.txt');
+    await shell.click('Trip', hold: _K.controlLeft);
+    await shell.type(_K.keyU, 'u');
+    expect(shell.selected, {'dune.txt'});
+    await shell.press(_K.keyT, ctrl: true);
+    shell.pane(0).goHome();
+    await t.pumpAndSettle();
+    expect(shell.names, isEmpty);
+    await shell.press(_K.tab, ctrl: true);
+    expect(shell.state(0).filter, 'u');
+    await shell.press(_K.keyF, ctrl: true);
+    await shell.press(_K.escape);
+    expect(shell.selected, {'apple.txt', 'Trip'});
+  }, variant: shellPlatform);
+
+  testWidgets('of the results below, one from this folder stays selected; one '
+      'from another folder selects nothing here', (t) async {
+    final shell = await pump(t);
+    await shell.click('zebra.pdf');
+    Future<void> pick(String path) async {
+      shell.pane(0)
+        ..setFilter('apple')
+        ..setSearchScope(SearchScope.subfolders);
+      await t.pumpAndSettle();
+      await shell.click(path);
+      await shell.press(_K.escape);
+      expect(shell.state(0).search.inSubfolders, isFalse);
+    }
+
+    await pick('apple.txt');
+    expect(shell.selected, {'apple.txt'});
+    await pick('Beach/apple.txt');
+    expect(shell.selected, {'apple.txt'});
+    await shell.press(_K.delete);
+    await shell.sayYes();
+    expect(shell.deleted, ['deletefile apple.txt']);
+  }, variant: shellPlatform);
+
   testWidgets('no result: it offers the subfolders, and does not start by '
       'itself', (t) async {
     final shell = await pump(t);

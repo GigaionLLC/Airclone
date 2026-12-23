@@ -37,16 +37,9 @@ extension _Typing on _LinuxFileAreaState {
       }
       return true;
     }
-    if (keys.isMetaPressed || keys.isControlPressed != keys.isAltPressed) {
-      return false;
-    }
-    final typed = e.character ?? '';
-    if (!_letter.hasMatch(typed)) return false;
-    _searchFor(typed);
-    return true;
+    // The window begins a search with a letter.
+    return false;
   }
-
-  static final _letter = RegExp(r'^[\p{L}\p{N}]$', unicode: true);
 
   static final _moves = {
     LogicalKeyboardKey.arrowUp: ListMove.up,
@@ -59,8 +52,8 @@ extension _Typing on _LinuxFileAreaState {
     LogicalKeyboardKey.pageDown: ListMove.pageDown,
   };
 
-  /// It ends a box and a search. The selection stays, except for fingers and on
-  /// a television, where nothing else lets go of it.
+  /// It ends a box. A search is ended by the window. The selection stays, except
+  /// for fingers and on a television, where nothing else lets go of it.
   bool _escape() {
     if (_box != null) {
       final from = _boxFrom;
@@ -69,7 +62,7 @@ extension _Typing on _LinuxFileAreaState {
       _select(from);
       return true;
     }
-    if (_ctrl.stepOutOfSearch()) return true;
+    if (linuxIsSearching(_state)) return false;
     if (_input == LinuxInput.mouse || !_state.hasSelection) return false;
     _ctrl.clearSelection();
     return true;
@@ -151,33 +144,6 @@ extension _Typing on _LinuxFileAreaState {
     } else if (row.depth > 0) {
       go(row.folder);
     }
-  }
-
-  /// Any letter begins a search, with that letter in it.
-  void _searchFor(String letter) {
-    final text = '${_state.filter}$letter';
-    _ctrl
-      ..openSearchBox()
-      ..setFilter(text);
-    AppCommands.search.call(CommandScope(context, ref, pane: _pane));
-    FocusManager.instance.applyFocusChangesIfNeeded();
-    // A field that gets the keyboard selects what is in it, and the next letter
-    // would then replace this one.
-    void toEnd() {
-      final field = ref
-          .read(paneFilterFocusProvider(_pane))
-          .context
-          ?.findAncestorStateOfType<EditableTextState>();
-      final now = field?.textEditingValue;
-      if (now == null || now.text != text || now.selection.isCollapsed) return;
-      field!.userUpdateTextEditingValue(
-        now.copyWith(selection: TextSelection.collapsed(offset: text.length)),
-        null,
-      );
-    }
-
-    toEnd();
-    _afterFrame(toEnd);
   }
 
   /// The menu of the selection, at the item with the keyboard, or without one

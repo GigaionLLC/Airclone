@@ -30,6 +30,37 @@ class LinuxDropLabel extends StatelessWidget {
   final Duration? opensIn;
 
   @override
+  Widget build(BuildContext context) => LinuxDragLabel(
+    glyph: target.moves ? Glyph.moveTo : Glyph.copyTo,
+    text: target.label,
+    ring: opensIn == null
+        ? null
+        : TweenAnimationBuilder<double>(
+            key: ValueKey(target.path),
+            tween: Tween(begin: 0, end: 1),
+            duration: opensIn!,
+            builder: (context, done, _) => CircularProgressIndicator(
+              value: done,
+              strokeWidth: 2,
+              color: LinuxStyle.of(context).color.accent,
+            ),
+          ),
+  );
+}
+
+/// The label at the pointer. A [ring] stands in the place of [glyph].
+class LinuxDragLabel extends StatelessWidget {
+  const LinuxDragLabel({
+    super.key,
+    required this.glyph,
+    required this.text,
+    this.ring,
+  });
+  final Glyph glyph;
+  final String text;
+  final Widget? ring;
+
+  @override
   Widget build(BuildContext context) {
     final s = LinuxStyle.of(context);
     return Container(
@@ -47,23 +78,12 @@ class LinuxDropLabel extends StatelessWidget {
         children: [
           SizedBox.square(
             dimension: LinuxSizes.stripIcon,
-            child: opensIn == null
-                ? LinuxIcon(target.moves ? Glyph.moveTo : Glyph.copyTo)
-                : TweenAnimationBuilder<double>(
-                    key: ValueKey(target.path),
-                    tween: Tween(begin: 0, end: 1),
-                    duration: opensIn!,
-                    builder: (_, done, _) => CircularProgressIndicator(
-                      value: done,
-                      strokeWidth: 2,
-                      color: s.color.accent,
-                    ),
-                  ),
+            child: ring ?? LinuxIcon(glyph),
           ),
           const SizedBox(width: LinuxSizes.tabInset),
           Flexible(
             child: Text(
-              target.label,
+              text,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: s.body,

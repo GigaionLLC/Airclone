@@ -15,12 +15,13 @@ import '../../state/local_locations.dart';
 import '../commands/app_commands.dart';
 import '../commands/primary_key.dart';
 import '../layout_kit/address.dart';
-import '../layout_kit/drag.dart';
 import '../layout_kit/known_folders.dart';
 import '../layout_kit/place_drop.dart';
 import '../layout_kit/places.dart';
+import '../op_failure.dart';
 import '../pane_drag.dart' show joinPath;
 import 'linux_button.dart';
+import 'linux_drag.dart';
 import 'linux_header.dart';
 import 'linux_icons.dart';
 import 'linux_menu.dart';
@@ -282,7 +283,7 @@ class _LinuxPathFieldState extends ConsumerState<LinuxPathField> {
           found: null,
           problem: looksLikeMissingFolder('$e')
               ? 'There is no ${addressOf(remote, path)}.'
-              : '${addressOf(remote, path)} could not be opened: $e',
+              : '${addressOf(remote, path)} could not be opened: ${failureReason(e)}',
         );
       }
     }
@@ -853,7 +854,7 @@ class _ParentState extends ConsumerState<_Parent> {
       ),
       borderRadius: BorderRadius.circular(LinuxSizes.radius),
       highlight: s.color.dropFrame,
-      label: LinuxFieldDropLabel.new,
+      label: LinuxDropLabel.new,
       child: Focus(
         canRequestFocus: false,
         skipTraversal: true,
@@ -893,28 +894,6 @@ class _ParentState extends ConsumerState<_Parent> {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// What letting go of files over a part of the path or over a tab would do.
-class LinuxFieldDropLabel extends StatelessWidget {
-  const LinuxFieldDropLabel(this.target, {super.key});
-  final KitDropTarget target;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = LinuxStyle.of(context);
-    return KitDropLabel(
-      target,
-      background: s.color.menu,
-      border: s.color.menuLine,
-      text: s.color.text,
-      accent: s.color.text,
-      moveIcon: Icons.arrow_forward,
-      copyIcon: Icons.add,
-      radius: LinuxSizes.radius,
-      fontSize: LinuxStyle.smallSize,
     );
   }
 }

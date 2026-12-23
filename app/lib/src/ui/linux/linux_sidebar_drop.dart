@@ -11,6 +11,7 @@ import '../layout_kit/place_drop.dart';
 import '../layout_kit/places.dart';
 import '../native_drag.dart';
 import '../pane_drag.dart';
+import 'linux_drag.dart';
 import 'linux_icons.dart';
 import 'linux_style.dart';
 
@@ -49,48 +50,6 @@ class LinuxPlaceDrop extends StatelessWidget {
       child: child,
     ),
   );
-}
-
-/// What floats at the pointer and says what letting go does.
-class LinuxDropLabel extends StatelessWidget {
-  LinuxDropLabel(KitDropTarget target, {super.key})
-    : text = target.label,
-      glyph = target.moves ? Glyph.arrowRight : Glyph.copy;
-
-  const LinuxDropLabel.pin({super.key})
-    : text = 'Add to Bookmarks',
-      glyph = Glyph.pin;
-
-  final String text;
-  final Glyph glyph;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = LinuxStyle.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: s.color.tooltip,
-        borderRadius: BorderRadius.circular(LinuxSizes.radius),
-        border: s.lines ? Border.all(color: Colors.white) : null,
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          LinuxIcon(glyph, size: 14, color: Colors.white),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              text,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: s.text(size: LinuxStyle.smallSize, color: Colors.white),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 /// The folders among [files], as bookmarks and in their order. None for files
@@ -166,7 +125,10 @@ class LinuxPinGapState extends State<LinuxPinGap> {
             child: IgnorePointer(
               child: CustomSingleChildLayout(
                 delegate: KitNearPointer(window.globalToLocal(_at)),
-                child: const LinuxDropLabel.pin(),
+                child: const LinuxDragLabel(
+                  glyph: Glyph.pin,
+                  text: 'Add to Bookmarks',
+                ),
               ),
             ),
           );

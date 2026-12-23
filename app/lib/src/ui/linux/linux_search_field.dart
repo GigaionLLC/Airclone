@@ -4,11 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
 import '../commands/app_commands.dart';
 import '../layout_kit/text_size.dart';
-import '../pane_drag.dart' show joinPath;
 import 'linux_button.dart';
 import 'linux_header.dart';
 import 'linux_icons.dart';
@@ -38,16 +36,6 @@ void typeLinuxSearch(WidgetRef ref, int pane, String letters) =>
 /// Back to the folder as it was before the search. What was found stays selected.
 void endLinuxSearch(WidgetRef ref, int pane) => _ask(ref, pane, null);
 
-/// How a folder was left for a search.
-typedef _Before = ({
-  Remote? remote,
-  String path,
-  Set<String> selected,
-  Set<String> treeSelected,
-  int visit,
-  double scroll,
-});
-
 /// The search of [pane]. `AppCommands.search` puts the keyboard in it through
 /// `paneFilterFocusProvider(pane)`.
 ///
@@ -67,10 +55,6 @@ class LinuxSearchField extends ConsumerStatefulWidget {
 class _LinuxSearchFieldState extends ConsumerState<LinuxSearchField> {
   late final _text = TextEditingController(text: _state.filter);
   late final FocusNode _focus = ref.read(paneFilterFocusProvider(widget.pane));
-
-  /// By tab, for as long as the tab is there.
-  final _before = Expando<_Before>();
-  late Object _tab = _pane.currentTab;
 
   /// The keyboard comes for a letter that was typed already. The text field
   /// would select it, and the second letter would take its place.
@@ -128,11 +112,7 @@ class _LinuxSearchFieldState extends ConsumerState<LinuxSearchField> {
     _toEnd();
   }
 
-  /// Notes how a folder looks when a search begins, wherever it was begun.
-  void _changed(BrowserState? was, BrowserState now) {
-    final tab = _pane.currentTab;
-    final same = identical(tab, _tab);
-    _tab = tab;
+  void _changed(BrowserState? _, BrowserState now) {
     _focus.skipTraversal = !linuxIsSearching(now);
     if (now.filter != _text.text) {
       _text.value = TextEditingValue(
@@ -140,58 +120,13 @@ class _LinuxSearchFieldState extends ConsumerState<LinuxSearchField> {
         selection: TextSelection.collapsed(offset: now.filter.length),
       );
     }
-    if (!same || was == null) return;
-    if (!linuxIsSearching(was) &&
-        linuxIsSearching(now) &&
-        was.remote == now.remote &&
-        was.path == now.path) {
-      final place = _pane.place;
-      _before[tab] = (
-        remote: was.remote,
-        path: was.path,
-        selected: was.selected,
-        treeSelected: was.tree.selected,
-        visit: place.visit,
-        scroll: place.scroll,
-      );
-    }
   }
 
+  /// The files bring back what was selected and where they were.
   void _end() {
-    final s = _state;
     final had = _focus.hasFocus;
-    if (linuxIsSearching(s)) {
-      final before = _before[_pane.currentTab];
-      final hit = s.search.inSubfolders ? s.search.selectedPath : null;
-      _pane.closeSearch();
-      if (before != null &&
-          before.remote == s.remote &&
-          before.path == s.path) {
-        _pane.rememberPlace(before.visit, scroll: before.scroll);
-        _selectAgain(before, hit);
-      }
-    }
+    if (linuxIsSearching(_state)) _pane.closeSearch();
     if (had) linuxFocusFiles(ref, widget.pane);
-  }
-
-  /// What was found, or else what was selected before; only what is on the
-  /// screen, because Delete is for the selection.
-  void _selectAgain(_Before before, String? hit) {
-    final s = _state;
-    if (s.hasSelection) return;
-    if (s.viewMode.byPath) {
-      final shown = {
-        for (final r in s.treeRows)
-          if (r.isEntry) r.path,
-      };
-      if (hit != null && shown.contains(hit)) return _pane.selectTreeOnly(hit);
-      before.treeSelected.where(shown.contains).forEach(_pane.toggleTreeSelect);
-      return;
-    }
-    final found = s.visibleEntries
-        .where((e) => joinPath(s.path, e.name) == hit)
-        .firstOrNull;
-    _pane.setSelection(found == null ? before.selected : {found.name});
   }
 
   /// Opens what is selected of the results, or the first. Nothing found here: it

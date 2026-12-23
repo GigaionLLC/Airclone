@@ -12,10 +12,10 @@ import '../layout_kit/place_drop.dart';
 import '../layout_kit/places.dart';
 import '../theme/motion.dart';
 import 'linux_button.dart';
+import 'linux_drag.dart';
 import 'linux_header.dart' show linuxPlaces;
 import 'linux_icons.dart';
 import 'linux_menus.dart';
-import 'linux_path_field.dart' show LinuxFieldDropLabel;
 import 'linux_style.dart';
 
 /// The tabs of the window, all equally wide. Nothing while there is only one.
@@ -192,7 +192,7 @@ class _LinuxTabsState extends ConsumerState<LinuxTabs> {
                 onHold: front ? null : () => _win.select(tab.id),
                 borderRadius: BorderRadius.circular(LinuxSizes.radius),
                 highlight: s.color.dropFrame,
-                label: LinuxFieldDropLabel.new,
+                label: LinuxDropLabel.new,
                 child: _Tab(
                   tab: tab,
                   front: front,

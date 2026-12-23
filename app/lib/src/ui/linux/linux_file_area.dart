@@ -55,6 +55,7 @@ import 'linux_message.dart';
 import 'linux_pill.dart';
 import 'linux_rename_bubble.dart';
 import 'linux_rows.dart';
+import 'linux_search_field.dart';
 import 'linux_search_results.dart';
 import 'linux_spec.dart' show linuxIconSteps;
 import 'linux_style.dart';
@@ -109,6 +110,21 @@ class LinuxFileArea extends ConsumerStatefulWidget {
 
 /// One tab at one folder.
 typedef _Place = (Object tab, String? fs, String path);
+
+/// A search in one tab, and how its folder was before it began.
+class _Search {
+  _Search(this.place, this.selection, this.scroll);
+  final _Place place;
+  final EntrySelection selection;
+  final double scroll;
+
+  /// The result that was selected without anybody asking for it.
+  String? first;
+}
+
+/// By tab. A tab with All locations takes the files off the screen, and a search
+/// in the tab behind it goes on.
+final _searchesProvider = Provider<Expando<_Search>>((_) => Expando());
 
 /// Starts a folder at its remembered place, with no jump on screen.
 class _Scroll extends ScrollController {
@@ -207,11 +223,8 @@ class _LinuxFileAreaState extends ConsumerState<LinuxFileArea> {
 
   // ---- A search ----
 
-  /// How the folder was before the search in it began.
-  ({EntrySelection selection, double scroll})? _beforeSearch;
-
-  /// The result that was selected without anybody asking for it.
-  String? _firstResult;
+  /// The searches of the tabs, for as long as those are there.
+  late final Expando<_Search> _searches = ref.read(_searchesProvider);
 
   /// The place of the result that was deleted.
   int? _nextResult;

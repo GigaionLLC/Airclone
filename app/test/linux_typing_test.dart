@@ -132,14 +132,16 @@ void main() {
     shell.pane(0).setSelection({'alpha.txt', 'gamma.txt'});
     await t.pumpAndSettle();
     await _letters(t, 'beta');
-    expect(shell.state(0).selected, isEmpty);
+    // The first result is, so that Enter opens it.
+    expect(shell.state(0).selected, {'beta.txt'});
     await shell.press(_K.escape);
     expect(shell.state(0).selected, {'alpha.txt', 'gamma.txt'});
 
     // What was found and picked stays instead.
-    await _letters(t, 'beta');
-    shell.pane(0).selectOnly('beta.txt');
-    await t.pumpAndSettle();
+    await _letters(t, 'a.txt');
+    await shell.press(_K.arrowDown);
+    await shell.press(_K.arrowDown);
+    expect(shell.state(0).selected, {'beta.txt'});
     await shell.press(_K.escape);
     expect(shell.state(0).selected, {'beta.txt'});
     expect(shell.state(0).path, '');
@@ -304,8 +306,10 @@ void main() {
         await t.pumpAndSettle();
         await shell.press(inPath ? _K.keyL : _K.keyF, ctrl: true);
         final field = inPath ? _pathText : _searchText;
-        // Matches both, so that they stay selected.
+        // Matches both. The first result is selected by itself.
         await t.enterText(field, inPath ? 'work:x' : 'txt');
+        await t.pumpAndSettle();
+        shell.pane(0).setSelection({'alpha.txt', 'beta.txt'});
         await t.pumpAndSettle();
         expect(shell.state(0).selected, {'alpha.txt', 'beta.txt'});
         for (final (key, ctrl, shift) in [

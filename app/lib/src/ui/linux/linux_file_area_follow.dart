@@ -52,8 +52,6 @@ extension _Following on _LinuxFileAreaState {
     _anchor = _focus = null;
     _added = const {};
     _deleted = false;
-    _beforeSearch = null;
-    _firstResult = null;
     _nextResult = null;
     _press = null;
     _hover.value = null;
@@ -237,7 +235,7 @@ extension _Following on _LinuxFileAreaState {
   ) {
     final searches = linuxSearching(now);
     if (searches && !linuxSearching(was)) {
-      _beforeSearch = (selection: selected, scroll: _offset);
+      _searches[_place.$1] = _Search(_place, selected, _offset);
     }
     final changed =
         was.filter != now.filter ||
@@ -248,14 +246,19 @@ extension _Following on _LinuxFileAreaState {
     scheduleMicrotask(() {
       if (!mounted || place != _place) return;
       if (linuxSearching(_state)) return _selectFirstResult();
-      final before = _beforeSearch;
-      _beforeSearch = null;
-      if (before == null) return;
-      final found = _selection.selected;
-      final asked = found.isNotEmpty && !setEquals(found, {_firstResult});
-      _firstResult = null;
+      final before = _searches[place.$1];
+      _searches[place.$1] = null;
+      if (before == null || before.place != place) return;
+      // A result from below may be in this folder too.
+      final found = was.search.inSubfolders
+          ? selected.retain(_rows.order).selected
+          : _selection.selected;
+      final asked = found.isNotEmpty && !setEquals(found, {before.first});
       _scroll.start = before.scroll;
       final back = before.selection.retain(_rows.order);
+      if (asked && was.search.inSubfolders) {
+        _select(EntrySelection.only(found.first));
+      }
       if (!asked && back.isNotEmpty) _select(back);
       final kept = asked || back.isEmpty && found.isNotEmpty;
       _afterFrame(() {
@@ -269,13 +272,13 @@ extension _Following on _LinuxFileAreaState {
   }
 
   void _selectFirstResult() {
-    _firstResult = null;
     if (_rows.order.isEmpty) return;
     // Not the first after a delete, but the one that comes next.
     final i = math.min(_nextResult ?? 0, _rows.order.length - 1);
     _nextResult = null;
     _framed = false;
-    _select(EntrySelection.only(_firstResult = _rows.order[i]));
+    _select(EntrySelection.only(_rows.order[i]));
+    _searches[_place.$1]?.first = _rows.order[i];
     _afterFrame(_revealFocused);
   }
 
@@ -337,6 +340,7 @@ extension _Following on _LinuxFileAreaState {
   /// by name.
   void _select(EntrySelection next, {String? toggled}) {
     _added = const {};
+    _searches[_place.$1]?.first = null;
     final ids = next.selected;
     _selecting = true;
     try {
