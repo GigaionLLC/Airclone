@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
 import '../commands/app_commands.dart';
+import '../commands/home_folder.dart';
 import '../layout_kit/menu.dart';
 import '../overflow_name.dart';
 import '../theme/tokens.dart';
@@ -385,6 +386,10 @@ class _Bar extends ConsumerWidget {
         pane,
       ).select((p) => (p.remote, p.openFolder, p.activeIsConsole)),
     );
+    // The folder that this one is in, although it is a place of its own.
+    final around = ref.watch(
+      paneProvider(pane).select((p) => folderAround(ref, p)),
+    );
     final above = path.contains('/')
         ? path.substring(0, path.lastIndexOf('/'))
         : path.isEmpty
@@ -393,7 +398,7 @@ class _Bar extends ConsumerWidget {
     final parent = console || remote == null
         ? 'Back'
         : above == null
-        ? 'Browse'
+        ? (around == null ? 'Browse' : macFolderName(around.$1, around.$2))
         : macFolderName(remote, above);
     final style = s.text(14, color: s.accent);
     return Row(
@@ -409,7 +414,9 @@ class _Bar extends ConsumerWidget {
                 radius: s.size.capsule / 2,
                 onPressed: () => console
                     ? unawaited(Navigator.of(context).maybePop())
-                    : ref.read(paneProvider(pane).notifier).upOrHome(),
+                    : AppCommands.up.call(
+                        CommandScope(context, ref, pane: pane),
+                      ),
                 child: ConstrainedBox(
                   constraints: BoxConstraints(
                     minHeight: s.size.capsule,

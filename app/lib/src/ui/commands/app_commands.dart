@@ -62,6 +62,7 @@ import '../layout_kit/places.dart' show placeKey;
 import 'archive_actions.dart';
 import 'command.dart';
 import 'entry_target.dart';
+import 'home_folder.dart';
 import 'file_actions.dart';
 import 'more_commands.dart';
 import 'primary_key.dart';
@@ -617,7 +618,13 @@ abstract final class AppCommands {
         (s.tabs.enabled ? s.remote == null : s.state.segments.isEmpty)
         ? 'This is already the top folder'
         : null,
-    run: (s) => s.tabs.enabled ? s.controller.upOrHome() : s.controller.up(),
+    run: (s) {
+      if (!s.tabs.enabled) return s.controller.up();
+      return switch (folderAround(s.ref, s.state)) {
+        (final remote, final path) => s.controller.goTo(remote, path),
+        null => s.controller.upOrHome(),
+      };
+    },
   );
 
   static final refresh = AppCommand(

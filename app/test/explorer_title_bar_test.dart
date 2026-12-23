@@ -90,6 +90,7 @@ void _test(
   bool answers = true,
   bool supported = true,
   Map<String, Object> prefs = const {},
+  List<Override> overrides = const [],
 }) => testWidgets(name, (t) async {
   final runner = _Runner(t, answers: answers);
   await pumpApp(
@@ -101,7 +102,10 @@ void _test(
       'look_intro_seen': true,
       ...prefs,
     },
-    overrides: [titleBarSupportedProvider.overrideWithValue(supported)],
+    overrides: [
+      titleBarSupportedProvider.overrideWithValue(supported),
+      ...overrides,
+    ],
   );
   await _settle(t);
   await body(t, runner);
@@ -188,11 +192,25 @@ void main() {
     expect(runner.asked, [true, false, true]);
     // The runner forgot them, so they are sent again.
     expect(runner.calls.last.method, 'setTitleBarRegions');
-    // And falling back because experimental layouts are hidden.
-    await _app(t).read(showExperimentalLayoutsProvider.notifier).set(false);
-    await _settle(t);
-    expect(runner.asked.last, false);
   });
+
+  _test(
+    'falling back to the Airclone layout gives the title bar back',
+    (t, runner) async {
+      expect(runner.asked, [true]);
+      // The layout is being tested here, and those are hidden.
+      await _app(t).read(showExperimentalLayoutsProvider.notifier).set(false);
+      await _settle(t);
+      expect(runner.asked, [true, false]);
+    },
+    overrides: [
+      layoutStatusProvider.overrideWithValue(
+        (layout, _) => layout == AppLayout.airclone
+            ? LayoutStatus.confirmed
+            : LayoutStatus.experimental,
+      ),
+    ],
+  );
 
   _test('forms without the row of tabs have the ordinary title bar', (
     t,

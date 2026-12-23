@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../state/app_layout.dart';
 import '../../state/device_form.dart';
+import '../commands/more_commands.dart';
 import '../layout_kit/bottom_bar.dart';
 import '../layout_kit/text_size.dart';
 import '../layouts/layout_page.dart';
@@ -30,13 +31,15 @@ final macSpec = LayoutSpec(
   ),
   forms: DeviceForm.values.toSet(),
   windowTabs: true,
-  // It does not obey these four yet.
+  // Hidden files have the command with the number (`extras`). It does not obey
+  // the other three yet.
   parts: LayoutPart.values.toSet().difference(const {
     LayoutPart.hiddenItems,
     LayoutPart.extensions,
     LayoutPart.checkBoxes,
     LayoutPart.compact,
   }),
+  extras: {MoreCommands.hiddenItems.id},
   settings: const [TitleBarSettingsRow(), MacEnterSettingsRow()],
   enter: (ref, {required keepTabs}) =>
       ref.read(layoutSessionProvider(AppLayout.mac).notifier).enter(),
@@ -51,6 +54,7 @@ final macSpec = LayoutSpec(
   tvText: MacTvStyle.otherText,
   isSolid: true,
   namesBin: true,
+  upToHomeFolder: true,
   newestFirst: true,
   sortsByType: true,
   renamesInPlace: macRenamesInPlace,

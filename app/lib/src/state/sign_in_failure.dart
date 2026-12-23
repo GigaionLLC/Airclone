@@ -32,6 +32,13 @@ const _refusedKeyPhrases = ['invalidaccesskeyid', 'signaturedoesnotmatch'];
 /// A bare 401 can be part of a file name or a port.
 final _status401 = RegExp(r'\b(http|status|code|error)\W+(code\W+)?401\b');
 
+/// Whether [error] says that the remote refused its user name, password or keys,
+/// which are then to be corrected where the remote is edited. Never for one that
+/// uses a sign-in ([usesSignIn]): that is done again instead.
+bool looksLikeWrongPassword(String error, {required bool usesSignIn}) =>
+    !usesSignIn &&
+    signInFailureReason(error, remote: '', usesSignIn: false) != null;
+
 /// Why [remote] cannot be opened when [error], in the engine's words, says that
 /// it refused the sign-in. Null for any other failure. [usesSignIn] is
 /// `remoteUsesSignInProvider`: those have no password to check.

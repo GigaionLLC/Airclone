@@ -19,6 +19,7 @@ import '../../state/explorer_view.dart'
     show ExplorerFileAsk, explorerFileAskProvider;
 import '../../state/file_ops.dart';
 import '../../state/folder_outcome.dart';
+import '../../state/hidden_files.dart' show takenNameText;
 import '../../state/layout_options.dart';
 import '../../state/list_navigation.dart';
 import '../../state/remote_features.dart';
@@ -677,7 +678,7 @@ class _MacColumnsState extends ConsumerState<MacColumns> {
             dropOn: _drop?.item,
             takesDrop: _drop?.item == _emptyOf(folder),
             notice: _notice(style, folder, listing),
-            message: listing?.files?.isNotEmpty ?? false
+            message: s.shownIn(folder, listing?.files ?? const []).isNotEmpty
                 ? const MacMessage(glyph: Glyph.search, title: 'No names match')
                 : MacFolderMessage(pane: _pane, folder: folder),
             start: _tops[place] ?? 0,
@@ -690,7 +691,9 @@ class _MacColumnsState extends ConsumerState<MacColumns> {
             renaming: _renaming,
             editor: (file) => _editor(style, folder, file),
             nameOf: _shownAs,
-            isCut: (file) => clip.cuts(s.remote, folder, file.name),
+            isFaded: (file) =>
+                clip.cuts(s.remote, folder, file.name) ||
+                s.isHidden(folder, file),
             onPress: _down,
             // Where it can also be the start of a drag, that hears of it.
             onHold: dragsInApp && touch ? null : (_, at) => _held(at),

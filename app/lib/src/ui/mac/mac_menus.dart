@@ -135,7 +135,7 @@ final _view = [
   [..._otherViews, _iconSizes],
   [AppCommands.sort],
   [AppCommands.navPane, AppCommands.previewPane, AppCommands.details],
-  [AppCommands.pathBar, AppCommands.statusBar],
+  [AppCommands.pathBar, AppCommands.statusBar, MoreCommands.hiddenItems],
   [
     AppCommands.splitView,
     AppCommands.showTransfers,
@@ -446,6 +446,9 @@ String macCommandLabel(AppCommand c, CommandScope s) {
     return s.folders.length > 1 ? 'Open in New Tabs' : 'Open in New Tab';
   }
   if (c == AppCommands.sort) return 'Sort By';
+  if (c == MoreCommands.hiddenItems) {
+    return c.label(s).replaceFirst('hidden files', 'Hidden Files');
+  }
   if (c == AppCommands.delete && s.binName != null) return c.label(s);
   return _labels[c.id] ?? c.label(s);
 }

@@ -16,6 +16,7 @@ import '../../state/hidden_files.dart' show emptyFolderText;
 import '../../state/layout_options.dart';
 import '../../state/pane_layout.dart';
 import '../../state/reconnect.dart';
+import '../../state/sign_in_failure.dart';
 import '../../state/window_tabs.dart';
 import '../add_remote_dialog.dart';
 import '../commands/app_commands.dart';
@@ -24,7 +25,7 @@ import '../commands/file_actions.dart';
 import '../commands/side_panes.dart';
 import '../commands/window_scope.dart';
 import '../format.dart';
-import 'folder_failed.dart' show folderFailureReason;
+import 'folder_failed.dart' show folderFailureReason, kEditRemote;
 import 'service_name.dart';
 import '../listing_notices.dart';
 import '../pane_search_box.dart';
@@ -660,11 +661,17 @@ class _KitTvFilesState extends ConsumerState<KitTvFiles> {
                   focusNode: _message,
                   onPressed: _ctrl.refresh,
                 ),
+                if (looksLikeWrongPassword(error, usesSignIn: usesSignIn))
+                  KitTvButton(
+                    icon: KitTvIcon.signIn,
+                    label: kEditRemote,
+                    onPressed: () => _repair(remote, showEditRemoteDialog),
+                  ),
                 if (usesSignIn && looksLikeExpiredSignIn(error))
                   KitTvButton(
                     icon: KitTvIcon.signIn,
                     label: words.signInAgain,
-                    onPressed: () => _signIn(remote),
+                    onPressed: () => _repair(remote, showReconnectRemoteDialog),
                   ),
               ],
             ),
@@ -674,12 +681,15 @@ class _KitTvFilesState extends ConsumerState<KitTvFiles> {
     );
   }
 
-  Future<void> _signIn(Remote remote) async {
+  Future<void> _repair(
+    Remote remote,
+    Future<void> Function(BuildContext context, Remote remote) dialog,
+  ) async {
     final w = _window;
     final ctrl = _ctrl;
     final tab = ctrl.currentTab;
-    await showReconnectRemoteDialog(w.context, remote);
-    // Signed in or not, only a new listing can say so.
+    await dialog(w.context, remote);
+    // Repaired or not, only a new listing can say so.
     await ctrl.refresh(tab: tab);
   }
 

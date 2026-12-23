@@ -76,7 +76,11 @@ List<RcloneFile> macBeside(BrowserState s, EntryLoc loc) {
   if (s.search.inSubfolders || s.viewMode == ViewMode.media) {
     return loc.visibleSiblings;
   }
-  final all = _ordered(s, s.childrenOf(loc.parentPath) ?? loc.visibleSiblings);
+  final listed = s.childrenOf(loc.parentPath);
+  final all = _ordered(
+    s,
+    listed == null ? loc.visibleSiblings : s.shownIn(loc.parentPath, listed),
+  );
   return s.filter.trim().isEmpty
       ? all
       : [

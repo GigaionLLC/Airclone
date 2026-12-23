@@ -3,6 +3,8 @@
 /// they are always right in light and dark and cost next to nothing.
 library;
 
+import 'dart:math' show min;
+
 import 'package:flutter/material.dart';
 
 import '../state/device_form.dart';
@@ -444,8 +446,9 @@ void _macWide(LookSketch s) {
   pill(side + 3, 14);
   s.dot(side + 7.5, 7.5, c.text, 1.2);
   s.dot(side + 12.5, 7.5, c.textFaint, 1.2);
-  s.text(side + 21, 7.5, 16, color: c.text, size: 2.6);
   final views = s.w - 62;
+  final title = min(16.0, views - side - 25);
+  if (title > 5) s.text(side + 21, 7.5, title, color: c.text, size: 2.6);
   pill(views, 26);
   s.box(views + 13, 3.8, 6, 7.4, c.border, r: 3.7);
   for (var i = 0; i < 4; i++) {
@@ -570,7 +573,8 @@ void _linuxWide(LookSketch s) {
     if (i == 1) {
       s.box(x + 1, y - 1, step - 2, 24, c.primary.withValues(alpha: .2), r: 3);
     }
-    if (i % 4 == 3) {
+    // Not all in one column.
+    if (i % (across == 5 ? 4 : 5) == 3) {
       s.box(x + step / 2 - 4.5, y + 1, 9, 13, c.border, r: 1.2);
       s.text(x + step / 2 - 2.5, y + 6, 5, size: 1.2);
       s.text(x + step / 2 - 2.5, y + 9, 5, size: 1.2);

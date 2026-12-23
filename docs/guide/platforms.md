@@ -41,7 +41,8 @@ builds with different limits:
   or Sideloadly signs with your own Apple ID. All three are the same app; only updates differ: the
   App Store and TestFlight update it, and a sideloaded copy tells you when a new version is out.
 
-**The layout follows the screen, not the device.** A window narrower than 700 pixels gets the phone
+**The layout follows the screen, not the device.** Windows, macOS and Linux Style each fit themselves to the size
+of the window. In the Airclone design from before, a window narrower than 700 pixels gets the phone
 layout, with three tabs along the bottom. A wider one gets the desktop layout, with a sidebar, two
 panes and a top bar. So an iPad or an Android tablet gets the desktop layout, and a desktop window
 dragged narrow gets the phone layout. The ⚠️ marks for tablets below are about this.
@@ -54,10 +55,10 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 | Save mobile data: only small thumbnails load | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ❌ | ⏳ |
 | Search, find duplicates, get a public link | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Deleting on this computer's disk goes to the Recycle Bin or Trash | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
-| Desktop layout (sidebar, two panes, top bar) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ | ⚠️ | ⚠️ |
-| Windows Style layout (experimental, turned on in Settings) | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ |
-| macOS Style and Linux Style layouts | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
-| Choose your look: Windows, macOS, Linux or Airclone | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Choose your style, when you first start and in Settings | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Windows Style and Linux Style | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| macOS Style | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ |
+| Desktop layout of the Airclone design (sidebar, two panes, top bar) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ | ⚠️ | ⚠️ |
 | Interface size (80–250%, and `AIRCLONE_SCALE`) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | Tree view | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | Drag and drop (between panes and to or from the OS) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
@@ -77,24 +78,18 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
   computer that runs the Airclone app; a server without a desktop has none. See
   [The item menu](browsing.md#the-item-menu).
 - **Tablets** (⚠️) get these only in the desktop layout, which needs a window at least 700 pixels
-  wide. Android TV always uses the phone layout, with the tabs as a side rail, and you drive it with
-  the remote.
-- **Windows Style** (⚠️) is still being tested, so it is hidden until you turn on **Show
-  experimental layouts** under Settings → Appearance. It is arranged like Windows Explorer, for any size
-  of window; phones and televisions have a first, simple version. The Web UI offers it too. See
-  [Windows Style](browsing.md#windows-style).
-- **macOS Style and Linux Style** (⏳) can be picked once experimental layouts are shown. Both have a form for
-  every size of window on computers and in the Web UI, for phones, for tablets and, with large tiles and rows,
-  for the remote control of a television. macOS Style has a side bar, tabs, lists that fold open, icons, columns,
-  a gallery and Quick Look, or on a phone one page at a time with `Browse`, `Recents` and `Transfers` at the
-  bottom. Columns need a window 700 pixels wide under fingers, and 600 with a mouse. Both are still being tested.
-  macOS Style is not in the builds from Apple's stores, nor in the `.ipa`.
-- **Choose your look** is shown once when you first open Airclone, and any time from Settings →
-  Appearance. On Windows and Android, except on Android TV, it is only in Settings for now, because the
-  look meant for them is not finished. `Windows Style` is there only while experimental layouts are shown,
-  because it is a layout of its own; the other three are Airclone's own arrangement, each with its own
-  colors and shapes. See
+  wide. In the Airclone design, Android TV always uses the phone layout, with the tabs as a side rail, and you drive
+  it with the remote.
+- **Choose your style** is shown once when you first open Airclone, and any time from Settings →
+  Appearance. Windows Style is selected at first, on every system. See
   [Choosing how Airclone looks](getting-started.md#choosing-how-airclone-looks).
+- **The three styles** have a form for every size of window on computers and in the Web UI, for phones, for tablets
+  and, with large tiles and rows, for the remote control of a television. What each one has is under
+  [Windows Style](browsing.md#windows-style), [macOS Style](browsing.md#macos-style) and
+  [Linux Style](browsing.md#linux-style).
+- **macOS Style** (❌) is not in the versions from Apple's stores, nor in the `.ipa`: Apple does not accept apps that
+  could be confused with its own. The macOS download from GitHub has it, and so does the Web UI.
+- **The Airclone design** from before is only there for people who had it.
 - **Open in another app** on a desktop opens a file straight from a drive you have already mounted
   for that remote, with no download first. Without a mount, and on phones, it downloads a copy
   first, as before. This follows wherever mounting works; see
@@ -263,6 +258,10 @@ arrive with Store updates instead. Everything else is the same as the installer.
 mounted inside its own sandbox would be visible only to Airclone, so mounting uses a helper outside
 the sandbox, which needs a permission you grant once. The Flathub build also does not download
 engines, because Flathub reviews and delivers what runs.
+
+**macOS Style is missing in the versions from Apple's stores.** Apple's review rules do not allow an app that
+looks like one of Apple's own. The `.ipa` is made the same way as the App Store version, so it is without it too.
+Everywhere else you can choose it, also on a Mac with the download from GitHub.
 
 **Android TV has no camera, and usually no file picker.** QR scanning and the camera-roll backup
 have nothing to work with on a television. A stock Android TV also has no file picker, so

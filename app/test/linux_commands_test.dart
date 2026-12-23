@@ -223,14 +223,21 @@ void main() {
     await t.pumpAndSettle();
   }, variant: shellPlatform);
 
-  testWidgets('no other layout has any of it', (t) async {
+  testWidgets('no other layout has it, but for the switch macOS Style shares', (
+    t,
+  ) async {
     final shell = await pumpLinux(t);
     for (final layout in AppLayout.values) {
       await shell.use(layout);
       final s = shell.scope();
       for (final c in MoreCommands.all) {
-        expect(c.isIn(s.spec), layout == AppLayout.linux, reason: c.id);
-        if (layout != AppLayout.linux) expect(c.applies(s), isFalse);
+        final has =
+            layout == AppLayout.linux ||
+            layout == AppLayout.mac &&
+                layout.isInBuild &&
+                c == MoreCommands.hiddenItems;
+        expect(c.isIn(s.spec), has, reason: '${layout.name} ${c.id}');
+        if (!has) expect(c.applies(s), isFalse);
       }
     }
   }, variant: shellPlatform);

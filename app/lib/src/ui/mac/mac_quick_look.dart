@@ -232,10 +232,11 @@ class _MacQuickLookPanelState extends ConsumerState<MacQuickLookPanel> {
         macBeside(s, shown).any((f) => !known.contains(f.name))) {
       return null;
     }
+    final shows = {for (final f in s.shownIn(shown.parentPath, left)) f.name};
     final next = [
       ..._row.skip(at + 1),
       ..._row.take(at).toList().reversed,
-    ].where((f) => names.contains(f.name)).firstOrNull;
+    ].where((f) => shows.contains(f.name)).firstOrNull;
     return next == null ? null : _besides(shown, next, left);
   }
 
