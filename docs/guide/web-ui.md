@@ -16,6 +16,10 @@ box in a cupboard with no monitor — and you reaching it from wherever you happ
 
 Your browser draws the picture and sends your intent. It does not touch a single file.
 
+<p align="center">
+  <img src="../screenshots/webui-desktop.png" alt="The wide layout of Airclone in a web browser" width="760">
+</p>
+
 ## Starting it
 
 ### From the app
@@ -80,8 +84,13 @@ finds the port.
 
 ## Signing in
 
+<p align="center">
+  <img src="../screenshots/webui-login.png" alt="The sign-in page of the Web UI" width="560">
+</p>
+
 There is always a password. There is no setting, flag or build that turns authentication off,
-because the thing behind that password is every remote you have configured.
+because the thing behind that password is every remote you have configured. Somebody who is not signed in
+gets the sign-in page and nothing else.
 
 The first time the Web UI starts, it generates a long random password and saves it next to your
 rclone config, in a file called `webui.env`:
@@ -115,6 +124,10 @@ Repeated wrong passwords from the same address start being made to wait, for lon
 is per-address, so somebody guessing at your front door cannot lock you out of your own machine.
 
 ## Phone or desktop, automatically
+
+<p align="center">
+  <img src="../screenshots/webui-phone.png" alt="The Web UI in a narrow browser window, with the phone layout" width="260">
+</p>
 
 There is one address and one app. The layout follows the screen: a narrow window gets the phone
 interface, with the bottom bar and the touch-sized rows, and a wide one gets the desktop interface,

@@ -71,6 +71,10 @@ All of these run through the same conflict check described in
 
 ## The transfer dialog
 
+<p align="center">
+  <img src="../screenshots/sync-dry-run.png" alt="The transfer dialog with the four modes and the Dry run button" width="760">
+</p>
+
 The dialog titled `Transfer options` is where Sync, filters and dry runs live. It
 shows `From` and `To` at the top so you can check the direction before anything
 runs, and it has three tabs: `Settings`, `Filters` and `rclone cmd`.
@@ -223,6 +227,10 @@ worth taking: save a two-way pair as a task, and Airclone tracks the baseline fo
 you, so later runs are ordinary two-way syncs.
 
 ## When a name already exists
+
+<p align="center">
+  <img src="../screenshots/conflict-guard.png" alt="The question about names that already exist, with Skip, Replace and Keep both" width="640">
+</p>
 
 When you paste, drop or `Copy to…` something whose name already exists in the
 destination folder, Airclone stops and asks. The dialog is headed
