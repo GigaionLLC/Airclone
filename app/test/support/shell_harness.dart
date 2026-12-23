@@ -31,6 +31,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'explorer_shot.dart' show leaveDropTargetsUnanswered;
+
 /// The two cloud remotes every shell test can open.
 const kDrive = Remote(name: 'work', type: 'drive', fs: 'work:');
 const kBox = Remote(name: 'box', type: 'dropbox', fs: 'box:');
@@ -203,6 +205,7 @@ Future<void> pumpApp(
   EnginePhase phase = EnginePhase.ready,
   List<Override> overrides = const [],
 }) async {
+  leaveDropTargetsUnanswered();
   SharedPreferences.setMockInitialValues(prefs);
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
@@ -245,6 +248,7 @@ Future<Shell> pumpShell(
   // user's screen overflow here.
   double textScale = 0.5,
 }) async {
+  leaveDropTargetsUnanswered();
   SharedPreferences.setMockInitialValues(prefs);
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;

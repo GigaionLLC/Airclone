@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:airclone/src/state/thumbnail_load.dart';
 import 'package:airclone/src/state/thumbnail_prefs.dart';
 import 'package:airclone/src/state/thumbnail_rule.dart';
+import 'package:airclone/src/state/thumbnail_service.dart';
 import 'package:airclone/src/ui/commands/app_commands.dart';
 import 'package:airclone/src/ui/commands/command_menus.dart';
 import 'package:airclone/src/ui/commands/entry_target.dart';
@@ -20,6 +21,8 @@ import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/real_work.dart' hide pass;
+import 'support/real_work.dart' as real show pass;
 import 'support/shell_harness.dart';
 import 'support/slow_cloud.dart';
 import 'support/thumb_harness.dart' show useTempCacheDir;
@@ -156,21 +159,32 @@ void main() {
     await http.runWithClient(() async {
       useTempCacheDir();
       final shell = await pumpShell(t, client: cloud, prefs: saved);
+      final container = shell.container;
+      watchThumbnails(container, cloud.files);
+      // A test that fails leaves here too, and the next one must not wait for it.
+      addTearDown(() => unwatch(container));
       await body(shell, cloud);
+      await finishRealWork(t, writes: true);
+      unwatch(container);
       await t.pumpWidget(const SizedBox());
       await t.pump(const Duration(minutes: 3));
     }, () => cloud.files.web);
   }
 
-  /// Files and pictures need real time.
-  Future<void> pass(WidgetTester t, [int times = 10]) async {
-    for (var i = 0; i < times; i++) {
-      await t.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 3)),
-      );
-      await t.pump(const Duration(milliseconds: 100));
-    }
-  }
+  /// Lets [times] tenths of a second pass in the app.
+  Future<void> pass(WidgetTester t, [int times = 10]) => real.pass(
+    t,
+    times,
+    const Duration(milliseconds: 100),
+    real: const Duration(milliseconds: 3),
+  );
+
+  /// Waits for one that depends on files the thumbnail queue does not read.
+  Future<void> appears(WidgetTester t, String text) => untilReally(
+    t,
+    'waiting for "$text"',
+    () => find.text(text).evaluate().isNotEmpty,
+  );
 
   testWidgets('"Load all" asks, with the count and the size', (t) async {
     await loadAll(t, (shell, cloud) async {
@@ -205,9 +219,10 @@ void main() {
       await pass(t);
       expect(find.text('Load 30 thumbnails?'), findsOneWidget);
       await t.tap(find.widgetWithText(FilledButton, 'Load'));
-      await pass(t);
+      // Each photo takes a second.
+      await pass(t, 8);
       expect(find.text('Thumbnails 0 of 30'), findsOneWidget);
-      await pass(t, 15);
+      await pass(t, 17);
       expect(find.textContaining(' of 30'), findsOneWidget);
       expect(find.text('Thumbnails 0 of 30'), findsNothing);
       expect(find.byType(SnackBar), findsNothing);
@@ -278,10 +293,8 @@ void main() {
         const ThumbnailSettingsSection(asksMobileData: true),
       );
       ThumbnailPrefs now() => c.read(thumbnailPrefsProvider);
-      expect(
-        find.text('0 B of 1.0 GB. Encrypted, and the oldest go first.'),
-        findsOneWidget,
-      );
+      const nothing = '0 B of 1.0 GB. Encrypted, and the oldest go first.';
+      await appears(t, nothing);
       expect(find.text('Keep in memory only'), findsOneWidget);
 
       Finder switchOf(String title) => find.descendant(
@@ -302,10 +315,43 @@ void main() {
       await pass(t);
       expect(now().never, isTrue);
       await t.tap(find.text('Clear'));
-      await pass(t);
+      await t.pump();
+      expect(find.text('Clearing…'), findsOneWidget);
+      await appears(t, 'Clear');
+      await appears(t, nothing);
+    }, variant: shellPlatform);
+
+    testWidgets('Clear is finished though Settings is closed meanwhile', (
+      t,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      useTempCacheDir();
+      late _Files files;
+      final c = ProviderContainer(
+        overrides: [
+          thumbnailServiceProvider.overrideWith((ref) => files = _Files(ref)),
+        ],
+      );
+      addTearDown(c.dispose);
+      Widget app(Widget child) => UncontrolledProviderScope(
+        container: c,
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: Scaffold(body: child),
+        ),
+      );
+      await t.pumpWidget(app(const ThumbnailSettingsSection()));
+      await t.tap(find.text('Clear'));
+      await t.pumpWidget(app(const SizedBox()));
+      await untilReally(
+        t,
+        'waiting for the pictures in memory to go',
+        () => files.cleared,
+      );
     }, variant: shellPlatform);
 
     testWidgets('is a group of its own, after Appearance', (t) async {
+      useTempCacheDir();
       await pumpShell(t);
       unawaited(
         showDialog<void>(
@@ -321,6 +367,18 @@ void main() {
       expect(find.text('Keep cache in memory only'), findsNothing);
     }, variant: shellPlatform);
   });
+}
+
+/// Notices when the pictures in memory go.
+class _Files extends ThumbnailService {
+  _Files(super.ref);
+  bool cleared = false;
+
+  @override
+  void clearMemoryCache() {
+    cleared = true;
+    super.clearMemoryCache();
+  }
 }
 
 class _Mobile extends MobileData {

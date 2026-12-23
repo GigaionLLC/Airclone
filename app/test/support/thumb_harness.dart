@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/engine_controller.dart';
+import 'package:airclone/src/state/thumbnail_disk.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter/material.dart';
@@ -12,6 +14,8 @@ import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
+import 'real_work.dart';
+
 /// A 2x2 red and blue PNG: real bytes, so the codec and the compositor really run.
 final Uint8List kTinyPng = base64Decode(
   'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGM4oaGh'
@@ -20,7 +24,7 @@ final Uint8List kTinyPng = base64Decode(
 
 /// Stands in for a cloud remote: every listing and every download takes
 /// [latency], and all of them are recorded.
-class FakeCloud implements RcloneClient {
+class FakeCloud implements RcloneClient, PretendRemote {
   Duration latency = const Duration(milliseconds: 100);
 
   /// Folder path -> image names in it. A folder not named here has [images].
@@ -35,12 +39,18 @@ class FakeCloud implements RcloneClient {
       http.Response.bytes(kTinyPng, 200);
   bool failListings = false;
 
+  /// Holds a file back until this completes, besides its [latency].
+  Future<void> Function()? beforeFile;
+
   final listed = <String>[];
   final fetched = <String>[];
   int listingNow = 0;
   int listingPeak = 0;
   int fetchingNow = 0;
   int fetchingPeak = 0;
+
+  @override
+  int get now => listingNow + fetchingNow;
 
   void resetCounts() {
     listed.clear();
@@ -86,6 +96,7 @@ class FakeCloud implements RcloneClient {
     fetched.add(path);
     fetchingNow++;
     if (fetchingNow > fetchingPeak) fetchingPeak = fetchingNow;
+    await beforeFile?.call();
     await Future<void>.delayed(latency);
     fetchingNow--;
     return serve(path);
@@ -122,11 +133,21 @@ Directory useTempCacheDir() {
   return dir;
 }
 
-ProviderContainer cloudContainer(FakeCloud cloud) {
+ProviderContainer cloudContainer(
+  FakeCloud cloud, {
+  List<Override> overrides = const [],
+}) {
   final c = ProviderContainer(
-    overrides: [engineControllerProvider.overrideWith(() => FakeEngine(cloud))],
+    overrides: [
+      engineControllerProvider.overrideWith(() => FakeEngine(cloud)),
+      ...overrides,
+    ],
   );
-  addTearDown(c.dispose);
+  watchThumbnails(c, cloud);
+  addTearDown(() {
+    unwatch(c);
+    c.dispose();
+  });
   return c;
 }
 
@@ -139,15 +160,11 @@ Widget thumbApp(ProviderContainer container, Widget child) =>
       ),
     );
 
-/// Lets [frames] of 50 ms pass in the app while real work (files, the crypto
-/// isolate, the image codec) also gets time to finish.
+/// Lets [frames] of 50 ms pass in the app. Real work (files, the crypto isolate,
+/// the image codec) is finished after each, and all is on disk at the end.
 Future<void> settle(WidgetTester tester, {int frames = 40}) async {
-  for (var i = 0; i < frames; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 4)),
-    );
-    await tester.pump(const Duration(milliseconds: 50));
-  }
+  await pass(tester, frames, const Duration(milliseconds: 50));
+  await finishRealWork(tester, writes: true);
 }
 
 /// Settles until the remote has been idle for a while.
@@ -155,10 +172,36 @@ Future<void> settleIdle(WidgetTester tester, FakeCloud cloud) async {
   var quiet = 0;
   var last = -1;
   for (var i = 0; i < 400 && quiet < 5; i++) {
-    await settle(tester, frames: 5);
+    const step = Duration(milliseconds: 50);
+    await pass(tester, 5, step, real: Duration.zero);
     final now = cloud.listed.length + cloud.fetched.length;
     quiet = (now == last) ? quiet + 1 : 0;
     last = now;
+  }
+}
+
+/// A disk whose answers, once found, are held back until [release].
+class HeldDisk extends ThumbDisk {
+  HeldDisk(super.ref);
+  Completer<void>? _held;
+
+  void hold() => _held = Completer();
+  void release() {
+    _held?.complete();
+    _held = null;
+  }
+
+  @override
+  Future<Uint8List?> read(
+    String folder,
+    String name,
+    String secret, {
+    bool Function()? gone,
+  }) async {
+    final held = _held;
+    final found = await super.read(folder, name, secret, gone: gone);
+    await held?.future;
+    return found;
   }
 }
 

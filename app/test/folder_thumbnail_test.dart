@@ -5,8 +5,8 @@ import 'dart:typed_data';
 import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/cache_crypto.dart';
-import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/folder_preview.dart';
+import 'package:airclone/src/state/thumbnail_disk.dart';
 import 'package:airclone/src/state/thumbnail_prefs.dart';
 import 'package:airclone/src/state/thumbnail_reload.dart';
 import 'package:airclone/src/ui/folder_thumbnail.dart';
@@ -139,6 +139,31 @@ void main() {
     await tester.pumpWidget(thumbApp(cloudContainer(cloud), tile('docs')));
     await settle(tester);
     expect(cloud.listed, hasLength(1), reason: 'from disk');
+  });
+
+  withCloud('a check that ends while another tile looks on disk is enough', (
+    tester,
+    cloud,
+  ) async {
+    late HeldDisk disk;
+    final c = cloudContainer(
+      cloud,
+      overrides: [
+        thumbDiskProvider.overrideWith((ref) => disk = HeldDisk(ref)),
+      ],
+    );
+    c.read(thumbDiskProvider);
+    final covers = c.read(folderPreviewServiceProvider);
+    const photos = FolderCoverRequest(remote: kCloud, path: 'p/photos');
+    await tester.runAsync(() async {
+      disk.hold();
+      final looking = covers.cached(photos);
+      final made = await covers.refresh(photos);
+      expect(made?.png, isNotNull);
+      disk.release();
+      expect(await looking, same(made));
+    });
+    expect(cloud.listed, hasLength(1));
   });
 
   withCloud('a failed listing is not remembered', (tester, cloud) async {
@@ -287,12 +312,8 @@ void main() {
     final dir = Directory(
       '${(await tester.runAsync(tempCachePath))!}/airclone_folderthumbs',
     );
-    // Sealing and writing run in real time, which a busy machine stretches.
-    var files = <File>[];
-    for (var i = 0; i < 50 && files.isEmpty; i++) {
-      await settle(tester);
-      if (dir.existsSync()) files = dir.listSync().whereType<File>().toList();
-    }
+    await settle(tester);
+    final files = dir.listSync().whereType<File>().toList();
     expect(files, hasLength(1));
     expect(files.single.uri.pathSegments.last, isNot(contains('photos')));
     expect(
@@ -405,15 +426,14 @@ void main() {
 
     // After a restart, the tile scrolls past before its file is read.
     late _CountingCrypto crypto;
-    final restarted = ProviderContainer(
+    final restarted = cloudContainer(
+      cloud,
       overrides: [
-        engineControllerProvider.overrideWith(() => FakeEngine(cloud)),
         cacheCryptoProvider.overrideWith(
           (ref) => crypto = _CountingCrypto(ref),
         ),
       ],
     );
-    addTearDown(restarted.dispose);
     restarted.read(cacheCryptoProvider);
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(thumbApp(restarted, tile('photos')));

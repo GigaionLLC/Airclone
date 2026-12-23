@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'host_platform.dart';
@@ -192,6 +193,12 @@ class ThumbQueue {
   }
 
   final _jobs = <String, _Job<Object>>{};
+
+  /// How much work is under way, waiting in line not counted.
+  @visibleForTesting
+  int get running => _running;
+  int _running = 0;
+
   int _batch = 0;
   bool _batchOpen = false;
   int _count = 0;
@@ -256,7 +263,12 @@ class ThumbQueue {
         if (!turn()) return;
       }
       job.turn = turn;
-      result = await work(turn);
+      _running++;
+      try {
+        result = await work(turn);
+      } finally {
+        _running--;
+      }
     } catch (_) {
       // A thumbnail that fails is a tile that keeps its icon.
     } finally {

@@ -35,6 +35,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/explorer_shot.dart';
+import 'support/real_work.dart';
 import 'support/slow_cloud.dart';
 import 'support/thumb_harness.dart' show FakeEngine, useTempCacheDir;
 
@@ -44,6 +45,7 @@ import 'support/thumb_harness.dart' show FakeEngine, useTempCacheDir;
 void main() {
   const mb = SlowCloud.mb;
   late Map<String, Object> saved;
+  setUpAll(startCacheCrypto);
   setUp(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
     await loadExplorerFonts();
@@ -71,7 +73,11 @@ void main() {
         ...overrides,
       ],
     );
-    addTearDown(k.dispose);
+    watchThumbnails(k, cloud);
+    addTearDown(() {
+      unwatch(k);
+      k.dispose();
+    });
     await t.pumpWidget(
       UncontrolledProviderScope(
         container: k,
@@ -122,10 +128,7 @@ void main() {
     var quiet = 0;
     var last = -1;
     for (var i = 0; i < 6000 && quiet < 40; i++) {
-      await t.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 2)),
-      );
-      await t.pump(const Duration(milliseconds: 100));
+      await pass(t, 1, _tenth, real: _moment);
       final n = cloud.fetched.length + cloud.listed.length;
       quiet = n == last && cloud.now == 0 ? quiet + 1 : 0;
       last = n;
@@ -157,14 +160,8 @@ void main() {
     return out;
   }
 
-  Future<void> seconds(WidgetTester t, int n) async {
-    for (var i = 0; i < n * 2; i++) {
-      await t.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 1)),
-      );
-      await t.pump(const Duration(milliseconds: 500));
-    }
-  }
+  Future<void> seconds(WidgetTester t, int n) =>
+      pass(t, n * 2, const Duration(milliseconds: 500), real: _moment);
 
   withCloud('90 seconds for each photo: one request, 4 at once, pictures', (
     t,
@@ -693,6 +690,8 @@ void main() {
   }
 }
 
+const _moment = Duration(milliseconds: 1);
+const _tenth = Duration(milliseconds: 100);
 const _cloud = Remote(name: 'cloud', type: 'drive', fs: 'cloud:');
 
 class _NoKinds extends DecodableKinds {

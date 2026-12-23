@@ -13,6 +13,13 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22] - Thumbnail tests that do not depend on how busy the PC is
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/` (`folder_preview`, `thumbnail_service`, `thumbnail_disk`, `thumbnail_queue`), `app/lib/src/ui/thumbnail_settings.dart`; `app/test/support/` (new `real_work`; `thumb_harness`, `slow_cloud`, `shell_harness`, `explorer_shot`) and the thumbnail tests
+**Database/API Changes:** None
+**Summary:** The thumbnail tests let app time run on while files, the crypto isolate and the codec worked in real time; now app time stands still until that work is done. Three faults in the app fixed with it: a folder was listed again, and a file downloaded again, when the first answer came while a second tile was still looking on disk; and Clear in Settings left the pictures in memory when Settings was closed before it was done.
+
 ## [2026-12-22] - Explorer: the files, the preview pane and restored tabs, joined with the menus
 
 **Agent:** Claude Code (Claude Opus 5.6)
