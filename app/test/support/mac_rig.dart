@@ -40,7 +40,12 @@ Future<Shell> pumpMac(
     textScale: textScale,
     dual: dual,
     client: client,
-    prefs: {'show_experimental_layouts': true, ...prefs},
+    prefs: {
+      'show_experimental_layouts': true,
+      // It would stand above the files in every test.
+      'mac_enter_hint_seen': true,
+      ...prefs,
+    },
     overrides: overrides,
   );
   await shell.use(AppLayout.mac);

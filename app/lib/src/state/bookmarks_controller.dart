@@ -110,6 +110,16 @@ class BookmarksController extends Notifier<List<Bookmark>> {
     state = state.where((b) => b.key != k).toList();
     _persist();
   }
+
+  /// Put the pin with this [Bookmark.key] at place [to] of the list.
+  void move(String key, int to) {
+    final from = state.indexWhere((b) => b.key == key);
+    if (from < 0 || from == to.clamp(0, state.length - 1)) return;
+    final all = [...state];
+    final pin = all.removeAt(from);
+    state = all..insert(to.clamp(0, all.length), pin);
+    _persist();
+  }
 }
 
 final bookmarksProvider = NotifierProvider<BookmarksController, List<Bookmark>>(

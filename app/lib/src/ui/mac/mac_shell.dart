@@ -7,13 +7,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../state/browser_controller.dart';
 import '../../state/engine_controller.dart';
 import '../../state/explorer_view.dart' show ExplorerFileAsk, askExplorerFiles;
+import '../../state/pane_layout.dart';
 import '../../state/shell_layout.dart';
+import '../../state/title_bar.dart';
 import '../commands/app_commands.dart';
 import '../inspector_panel.dart';
 import '../layout_kit/back.dart';
 import '../layouts/plain_shell.dart';
 import '../touch.dart' show isTouchPrimary;
 import 'mac_content.dart';
+import 'mac_enter_hint.dart';
 import 'mac_keys.dart';
 import 'mac_panels.dart';
 import 'mac_path_bar.dart';
@@ -82,14 +85,24 @@ class _MacShellState extends ConsumerState<MacShell> {
     WidgetsBinding.instance.ensureVisualUpdate();
   }
 
+  /// The window went somewhere: to another folder, tab or step. The files get
+  /// the keyboard, which selects nothing.
+  void _arrived() {
+    if (ref.read(macKeepsKeyboardProvider)) return;
+    // Not from a dialog, which gives it back itself.
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    macFocusFiles(ref);
+  }
+
   /// Keys nothing inside has used.
   KeyEventResult _key(KeyEvent e) {
-    // With the keyboard on a place, these would take the files that are selected
-    // elsewhere.
+    // With the keyboard on a place, a tab or a part of the path, these would
+    // take the files that are selected elsewhere.
+    final at = FocusManager.instance.primaryFocus?.context;
     final onPlace =
-        FocusManager.instance.primaryFocus?.context
-            ?.findAncestorWidgetOfExactType<MacSidebar>() !=
-        null;
+        at?.findAncestorWidgetOfExactType<MacSidebar>() != null ||
+        at?.findAncestorWidgetOfExactType<MacTabs>() != null ||
+        at?.findAncestorWidgetOfExactType<MacPathBar>() != null;
     return runCommandKey(
       e,
       () => CommandScope(context, ref),
@@ -120,8 +133,19 @@ class _MacShellState extends ConsumerState<MacShell> {
     if (MediaQuery.sizeOf(context).width < MacShell.narrowest) {
       return const PlainShell();
     }
+    final pane = ref.watch(activePaneProvider);
+    final ctrl = ref.read(paneProvider(pane).notifier);
+    ref.listen(
+      paneProvider(pane).select((_) => (ctrl.currentTab, ctrl.place.visit)),
+      (_, _) => _arrived(),
+    );
+    // Asked for by a command that knows of no path bar.
+    ref.listen(pathEditRequestProvider(pane), (_, _) {
+      macGoToFolder(CommandScope(context, ref));
+    });
     return MacScope(
-      windowActive: _active,
+      windowActive:
+          _active && ref.watch(titleBarProvider.select((b) => b.active)),
       child: KitBack(
         child: FocusScope(
           node: _window,
@@ -149,6 +173,11 @@ class MacWideShell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = MacStyle.of(context);
     final window = MediaQuery.sizeOf(context).width;
+    // In a split each side has its own, below its files.
+    final path =
+        ref.watch(singlePaneProvider) &&
+        (ref.watch(pathBarVisibleProvider) ||
+            ref.watch(macPathEditingProvider) != null);
     return Material(
       color: s.content,
       child: Row(
@@ -164,9 +193,9 @@ class MacWideShell extends ConsumerWidget {
               children: [
                 const MacToolbar(),
                 const MacTabs(),
+                const MacEnterHint(),
                 const Expanded(child: _Middle()),
-                if (ref.watch(pathBarVisibleProvider))
-                  const MacRegion(child: MacPathBar()),
+                if (path) const MacRegion(child: MacPathBar()),
                 if (ref.watch(statusBarVisibleProvider)) const MacStatusBar(),
               ],
             ),

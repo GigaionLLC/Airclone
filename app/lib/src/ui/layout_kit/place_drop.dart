@@ -67,6 +67,7 @@ class KitPlaceDropArea extends ConsumerStatefulWidget {
     required this.place,
     this.onDrop,
     this.onHold,
+    this.holdFor = holdTime,
     this.borderRadius,
     this.highlight,
     this.changesComing,
@@ -80,8 +81,9 @@ class KitPlaceDropArea extends ConsumerStatefulWidget {
   /// Null does what the label says.
   final KitPlaceDrop? onDrop;
 
-  /// Files have been held here for [holdTime].
+  /// Files have been held here for [holdFor].
   final VoidCallback? onHold;
+  final Duration holdFor;
   final BorderRadius? borderRadius;
 
   /// Around this while a drop would do something; null is the accent of the app.
@@ -118,7 +120,7 @@ class KitPlaceDropAreaState extends ConsumerState<KitPlaceDropArea> {
   @visibleForTesting
   void over(PaneDragData? files, Offset at) {
     if (widget.onHold != null) {
-      _hold ??= Timer(KitPlaceDropArea.holdTime, () {
+      _hold ??= Timer(widget.holdFor, () {
         if (mounted) widget.onHold?.call();
       });
     }

@@ -225,6 +225,8 @@ class MacStyle {
     required this.capsuleEdge,
     required this.capsuleFloats,
     required this.selectedView,
+    required this.tabTrack,
+    required this.tabPill,
     required this.glyph,
     required this.glyphOff,
     required this.title,
@@ -282,6 +284,10 @@ class MacStyle {
   /// The capsules have a soft shadow. They lie flat in a window behind another.
   final bool capsuleFloats;
   final Color selectedView;
+
+  /// Behind the tabs, and the one in front.
+  final Color tabTrack;
+  final Color tabPill;
   final Color glyph;
   final Color glyphOff;
   final Color title;
@@ -401,6 +407,9 @@ class MacStyle {
       capsuleEdge: pick(0xFFDCDCDC, 0xFFD7D6D5, 0xFF5C5F68, 0xFF2F2F2F),
       capsuleFloats: on,
       selectedView: pick(0xFFE5E5E6, 0xFFDCDCDD, 0xFF49494A, 0xFF3F3F3F),
+      // The tabs are unseen here, only in another program and by eye.
+      tabTrack: pick(0xFFE9E9EA, 0xFFF0F0F0, 0xFF303031, 0xFF2A2A2A),
+      tabPill: pick(0xFFFFFFFF, 0xFFFFFFFF, 0xFF535355, 0xFF3F3F3F),
       // The glyphs in dark are unseen: the colors of the texts there.
       glyph: readable(
         pick(0xFF000000, 0xFFA3A4A6, 0xFFE4E4E5, 0xFF949598),
