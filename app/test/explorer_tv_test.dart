@@ -284,7 +284,7 @@ void main() {
       Brightness.light,
     );
     await r.shot('settings_light');
-    await r.goTo('Windows (Windows Explorer)');
+    await r.goTo('Windows Style (like Windows Explorer)');
     await r.ok();
     await r.goTo('Airclone');
     await r.ok();

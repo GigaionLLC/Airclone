@@ -158,7 +158,10 @@ void main() {
       final withTimes = RegExp(r'listOrNull\([^;]*Remote\.listOpt');
       expect([
         for (final f in Directory('lib').listSync(recursive: true))
-          if (f is File && f.path.endsWith('.dart'))
+          if (f is File &&
+              f.path.endsWith('.dart') &&
+              // It lists folders to show them, and shows the times.
+              !f.path.endsWith('column_lister.dart'))
             if (withTimes.hasMatch(f.readAsStringSync())) f.path,
       ], isEmpty);
     });
