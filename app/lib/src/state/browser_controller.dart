@@ -579,6 +579,7 @@ class BrowserController extends Notifier<BrowserState> {
       },
     );
 
+    ref.read(_engineProvider); // Remembers the one there is now.
     ref.listen(hiddenModeProvider, (_, _) {
       for (final ses in _sessions) {
         _fitHidden(ses);
