@@ -52,6 +52,8 @@ class LookPreview extends Notifier<Look?> {
     final saved = ref.read(savedLayoutsProvider)[form];
     final writes = [
       if (look.layout != now.layout ||
+          // In use only because it was chosen on the other side of a foldable.
+          (saved == null && look.layout != AppLayout.airclone) ||
           (look != now && saved != null && saved != look.layout.name))
         layouts.set(form, look.layout),
       if (look.skin != ref.read(layoutSkinProvider(look.layout)))

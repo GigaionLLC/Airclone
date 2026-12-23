@@ -1450,7 +1450,7 @@ class LayoutSettingsSection extends ConsumerWidget {
     final c = AircloneTheme.of(context);
     final form = ref.watch(deviceFormProvider);
     final rows = ref.watch(lookRowsProvider);
-    final statusOn = ref.watch(lookStatusProvider);
+    final statusOn = ref.watch(layoutStatusProvider);
     final offered = ref.watch(offeredLooksProvider);
     final now = ref.watch(currentLookProvider);
     final hasExperimental = rows.any(

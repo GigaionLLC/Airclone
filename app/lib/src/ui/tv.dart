@@ -58,6 +58,23 @@ class TvTextScaler extends TextScaler {
   int get hashCode => Object.hash(user, by);
 }
 
+/// Around a page whose letters are made for a television already: they are as
+/// large as the system asks for, whatever the layout wants for the others.
+class TvOwnText extends StatelessWidget {
+  const TvOwnText({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      switch (MediaQuery.textScalerOf(context)) {
+        TvTextScaler(:final user) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: user),
+          child: child,
+        ),
+        _ => child,
+      };
+}
+
 /// The tab bar, moved to the side for a remote.
 ///
 /// A bottom bar is the wrong shape for a D-pad: reaching it means pressing DOWN

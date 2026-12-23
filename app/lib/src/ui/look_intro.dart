@@ -22,7 +22,7 @@ import '../state/skin.dart';
 import 'look_intro_choice.dart';
 import 'theme/motion.dart';
 import 'theme/tokens.dart';
-import 'tv.dart' show tvOverscan;
+import 'tv.dart' show TvOwnText, tvOverscan;
 
 /// Why the page is on screen, which decides its words and what is preselected:
 /// a look picked before, else the suggested one.
@@ -196,7 +196,7 @@ class _LookIntroPageState extends ConsumerState<LookIntroPage> {
           savedSkin: ref.watch(savedSkinProvider),
           now: now,
           rows: offered,
-          statusOn: ref.watch(lookStatusProvider),
+          statusOn: ref.watch(layoutStatusProvider),
         ) ??
         suggested;
   }
@@ -249,15 +249,20 @@ class _LookIntroPageState extends ConsumerState<LookIntroPage> {
 
   // -- Building -----------------------------------------------------------
 
+  /// The layouts have letters of their own size on a television, and the page
+  /// must not move away under somebody who tries one.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      TvOwnText(child: Builder(builder: _page));
+
+  Widget _page(BuildContext context) {
     final c = AircloneTheme.of(context);
     final form = ref.watch(deviceFormProvider);
     final window = MediaQuery.sizeOf(context);
     final now = ref.watch(currentLookProvider);
     final system = ref.watch(lookSystemProvider);
     final rows = ref.watch(lookRowsProvider);
-    final statusOn = ref.watch(lookStatusProvider);
+    final statusOn = ref.watch(layoutStatusProvider);
     final offered = ref.watch(offeredLooksProvider);
     final meant = lookMeantFor(system, form, rows: rows, statusOn: statusOn);
     final suggested = suggestLook(system, form, rows: rows, statusOn: statusOn);

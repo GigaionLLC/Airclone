@@ -4,6 +4,7 @@ library;
 import 'dart:io';
 
 import 'package:airclone/src/state/app_layout.dart';
+import 'package:airclone/src/state/build_flavor.dart';
 import 'package:airclone/src/state/device_form.dart';
 import 'package:airclone/src/state/look_intro.dart';
 import 'package:airclone/src/state/look_preview.dart';
@@ -13,40 +14,55 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Explorer as it will be once it is confirmed on the desktop.
-LayoutStatus confirmedOnDesktop(AppLayout layout, DeviceForm form) =>
-    layout == AppLayout.explorer && form == DeviceForm.desktop
-    ? LayoutStatus.confirmed
-    : layout.statusOn(form);
+/// Every layout finished everywhere, whatever `AppLayout` says today. A layout
+/// that is not in the build is not there all the same.
+LayoutStatus allFinished(AppLayout layout, DeviceForm _) =>
+    layout.isInBuild ? LayoutStatus.confirmed : LayoutStatus.unsupported;
 
-/// The macOS row once it has a layout of its own. Explorer's place in the list
-/// of layouts stands in for that layout.
+/// The three styles finished on the desktop and nowhere else.
+LayoutStatus finishedOnDesktop(AppLayout layout, DeviceForm form) =>
+    layout == AppLayout.airclone || form == DeviceForm.desktop
+    ? allFinished(layout, form)
+    : LayoutStatus.experimental;
+
+/// Linux Style as the one that is finished after people have answered: the
+/// question comes once more, for some of them.
 const futureRow = LookRow(
-  layout: AppLayout.explorer,
-  skin: Skin.macos,
-  name: 'macOS Style',
-  modelledOn: 'Finder',
-  sentence: 'Arranged like the Finder.',
-  drawing: drawExplorerLayout,
+  layout: AppLayout.linux,
+  skin: Skin.gnome,
+  name: 'Linux Style',
+  modelledOn: 'Nautilus',
+  sentence: 'Finished since.',
+  drawing: drawLinuxLayout,
   news: [
-    LookNews(2, systems: {LookSystem.macos}, forms: {DeviceForm.desktop}),
+    LookNews(2, systems: {LookSystem.linux}, forms: {DeviceForm.desktop}),
   ],
 );
 
-/// All looks with [futureRow] in the place of today's macOS row.
+/// All looks with [futureRow] in the place of today's Linux row.
 final futureRows = [
-  for (final row in kLookRows) row.name == 'macOS Style' ? futureRow : row,
+  for (final row in kLookRows) row.name == 'Linux Style' ? futureRow : row,
 ];
 
 const _airclone = AppLayout.airclone;
 LookRow _row(String name) => kLookRows.firstWhere((r) => r.name == name);
 
+class _On extends DeviceFormController {
+  _On(this.form);
+  final DeviceForm form;
+  @override
+  DeviceForm build() => form;
+}
+
+class _Folds extends _On {
+  _Folds(super.form);
+  void turnInto(DeviceForm next) => state = next;
+}
+
 class _Desktop extends DeviceFormController {
   @override
   DeviceForm build() => DeviceForm.desktop;
 }
-
-LayoutStatus _allConfirmed(AppLayout _, DeviceForm _) => LayoutStatus.confirmed;
 
 Future<SharedPreferences> _prefs(Map<String, Object> values) {
   SharedPreferences.setMockInitialValues(values);
@@ -57,12 +73,20 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('what is suggested', () {
-    test('Windows Style on every system, once it is confirmed', () {
+    test('Windows Style on every system and every device', () {
       for (final form in DeviceForm.values) {
         for (final system in LookSystem.values) {
           expect(
-            suggestLook(system, form, statusOn: _allConfirmed).name,
+            suggestLook(system, form, statusOn: allFinished).name,
             'Windows Style',
+            reason: '$system $form',
+          );
+          // As it is in this version.
+          final ready =
+              AppLayout.explorer.statusOn(form) == LayoutStatus.confirmed;
+          expect(
+            suggestLook(system, form).name,
+            ready ? 'Windows Style' : 'Airclone',
             reason: '$system $form',
           );
         }
@@ -97,7 +121,7 @@ void main() {
       String? layout,
       Skin? skin,
       Look now, {
-      LookStatus statusOn = _allConfirmed,
+      LayoutStatusOn statusOn = allFinished,
       List<LookRow> rows = kLookRows,
     }) => pickedLook(
       form,
@@ -114,11 +138,12 @@ void main() {
       }
     });
 
+    // What version 1.1.0 stored: the colors, before there were layouts.
     test('a skin alone means the row that looks like it', () {
       const names = {
         Skin.airclone: 'Airclone',
         Skin.windows: 'Windows Style',
-        Skin.macos: 'macOS Style',
+        Skin.macos: kMacLayoutInBuild ? 'macOS Style' : null,
         Skin.gnome: 'Linux Style',
       };
       for (final skin in Skin.values) {
@@ -128,15 +153,15 @@ void main() {
     });
 
     test('but never an unfinished layout', () {
-      expect(
-        picked(null, Skin.windows, (
-          layout: _airclone,
-          skin: Skin.windows,
-        ), statusOn: (l, f) => l.statusOn(f)),
-        AppLayout.explorer.statusOn(form) == LayoutStatus.confirmed
-            ? 'Windows Style'
-            : isNull,
-      );
+      for (final skin in [Skin.windows, Skin.macos, Skin.gnome]) {
+        expect(
+          picked(null, skin, (
+            layout: _airclone,
+            skin: skin,
+          ), statusOn: (l, _) => finishedOnDesktop(l, DeviceForm.phone)),
+          isNull,
+        );
+      }
     });
 
     test('with a layout stored, the row that is exactly what they have', () {
@@ -148,21 +173,24 @@ void main() {
         'Windows Style',
       );
       expect(
-        picked('airclone', null, (layout: _airclone, skin: Skin.macos)),
-        'macOS Style',
-      );
-      expect(
-        picked('airclone', Skin.windows, (
-          layout: _airclone,
-          skin: Skin.windows,
+        picked('linux', Skin.windows, (
+          layout: AppLayout.linux,
+          skin: Skin.gnome,
         )),
-        isNull,
-      );
-      // Stored by a newer version: what stands in for it.
-      expect(
-        picked('later', Skin.gnome, (layout: _airclone, skin: Skin.gnome)),
         'Linux Style',
       );
+      expect(
+        picked('airclone', null, (layout: _airclone, skin: Skin.airclone)),
+        'Airclone',
+      );
+      // The old arrangement in other colors is no row, and choosing the layout
+      // as well says that the colors were not the whole choice.
+      for (final skin in [Skin.windows, Skin.macos, Skin.gnome]) {
+        final now = (layout: _airclone, skin: skin);
+        expect(picked('airclone', skin, now), isNull);
+        // Nor is what stands in for a layout of a newer version.
+        expect(picked('later', skin, now), isNull);
+      }
     });
   });
 
@@ -170,21 +198,26 @@ void main() {
     test('where Windows Style is finished, and that is the default there', () {
       for (final form in DeviceForm.values) {
         final windows = form == DeviceForm.desktop;
-        final look = defaultLook(form, statusOn: confirmedOnDesktop);
+        final look = defaultLook(form, statusOn: finishedOnDesktop);
         expect(look.name, windows ? 'Windows Style' : 'Airclone');
+        expect(defaultLook(form, statusOn: allFinished).name, 'Windows Style');
       }
-      expect(defaultLook(DeviceForm.desktop).name, 'Airclone');
     });
 
     test('a television gets the default too', () {
       LayoutStatus everywhere(AppLayout l, DeviceForm f) =>
-          l == AppLayout.explorer ? LayoutStatus.confirmed : l.statusOn(f);
+          l == AppLayout.explorer
+          ? LayoutStatus.confirmed
+          : finishedOnDesktop(l, f);
       for (final system in LookSystem.values) {
         expect(
           suggestLook(system, DeviceForm.tv, statusOn: everywhere).name,
           'Windows Style',
         );
-        expect(suggestLook(system, DeviceForm.tv).name, 'Airclone');
+        expect(
+          suggestLook(system, DeviceForm.tv, statusOn: finishedOnDesktop).name,
+          'Airclone',
+        );
       }
     });
 
@@ -193,23 +226,11 @@ void main() {
     });
 
     test('no other finished layout takes its place', () {
-      LayoutStatus macFirst(AppLayout l, DeviceForm f) =>
-          l == AppLayout.mac ? LayoutStatus.confirmed : l.statusOn(f);
-      const rows = [
-        LookRow(
-          layout: AppLayout.mac,
-          skin: Skin.macos,
-          name: 'macOS Style',
-          sentence: '',
-          drawing: drawAircloneLayout,
-        ),
-        ...kLookRows,
-      ];
-      final look = defaultLook(
-        DeviceForm.desktop,
-        rows: rows,
-        statusOn: macFirst,
-      );
+      LayoutStatus withoutWindows(AppLayout l, DeviceForm f) =>
+          l == AppLayout.explorer
+          ? LayoutStatus.experimental
+          : LayoutStatus.confirmed;
+      final look = defaultLook(DeviceForm.desktop, statusOn: withoutWindows);
       expect(look, same(kAircloneLook));
     });
 
@@ -230,15 +251,12 @@ void main() {
       ),
     ]) {
       test('offered to $who', () async {
-        final prefs = await _prefs({
-          ...stored,
-          'show_experimental_layouts': true,
-        });
+        final prefs = await _prefs(stored);
         final c = ProviderContainer(
           overrides: [
             layoutPreferencesProvider.overrideWithValue(prefs),
             deviceFormProvider.overrideWith(_Desktop.new),
-            lookStatusProvider.overrideWithValue(confirmedOnDesktop),
+            layoutStatusProvider.overrideWithValue(finishedOnDesktop),
             lookStartProvider.overrideWithValue(
               LookStart(isNew: isNew, seen: 0),
             ),
@@ -263,12 +281,7 @@ void main() {
     });
 
     test('has every layout and every skin, and no look twice', () {
-      // These two stand in with a skin until their own layout is ready.
-      const later = {AppLayout.mac, AppLayout.linux};
-      expect(
-        kLookRows.map((r) => r.layout).toSet(),
-        AppLayout.values.toSet().difference(later),
-      );
+      expect(kLookRows.map((r) => r.layout), unorderedEquals(AppLayout.values));
       expect(kLookRows.map((r) => r.skin), unorderedEquals(Skin.values));
       for (final row in kLookRows) {
         // Or it could not be stored.
@@ -276,11 +289,23 @@ void main() {
       }
     });
 
-    test('macOS and Linux do not promise a layout of their own', () {
-      for (final name in ['macOS Style', 'Linux Style']) {
-        expect(_row(name).layout, _airclone);
-        expect(_row(name).sentence, contains('where Airclone puts them'));
+    test('every style is a layout of its own, in its own colors', () {
+      for (final (name, layout, skin) in const [
+        ('Windows Style', AppLayout.explorer, Skin.windows),
+        ('macOS Style', AppLayout.mac, Skin.macos),
+        ('Linux Style', AppLayout.linux, Skin.gnome),
+      ]) {
+        expect(_row(name).look, (layout: layout, skin: skin));
+        expect(layout.label, name);
+        expect(_row(name).isRetired, isFalse);
       }
+    });
+
+    test('one question is enough: nobody was asked before', () {
+      expect(
+        [for (final row in kLookRows) ...row.news].map((n) => n.revision),
+        [1],
+      );
     });
 
     test('every look has a name, a row or not', () {
@@ -289,6 +314,10 @@ void main() {
       expect(
         lookName((layout: _airclone, skin: Skin.windows)),
         'Airclone with Windows colors',
+      );
+      expect(
+        lookName((layout: _airclone, skin: Skin.macos)),
+        'Airclone with macOS colors',
       );
     });
 
@@ -317,55 +346,58 @@ void main() {
     });
   });
 
-  group('a row that gets a layout of its own', () {
+  group('a style that is finished after people have answered', () {
     final rows = futureRows;
 
     test('is not the first choice on its system, but for who picked it', () {
       expect(
         suggestLook(
-          LookSystem.macos,
+          LookSystem.linux,
           DeviceForm.desktop,
           rows: rows,
-          statusOn: confirmedOnDesktop,
+          statusOn: finishedOnDesktop,
         ).name,
         'Windows Style',
       );
-      const had = (layout: _airclone, skin: Skin.macos);
+      const had = (layout: _airclone, skin: Skin.gnome);
       expect(
         pickedLook(
           DeviceForm.desktop,
           savedLayout: null,
-          savedSkin: Skin.macos,
+          savedSkin: Skin.gnome,
           now: had,
           rows: rows,
-          statusOn: confirmedOnDesktop,
+          statusOn: finishedOnDesktop,
         ),
         same(futureRow),
       );
-      expect(lookName(had, rows: rows), 'Airclone with macOS colors');
+      expect(lookName(had, rows: rows), 'Airclone with Linux colors');
     });
 
     test('asks again, but only whom it is for and where it is confirmed', () {
-      bool again(LookSystem system, DeviceForm form, LookStatus status) =>
+      bool again(LookSystem system, DeviceForm form, LayoutStatusOn status) =>
           lookHasNews(1, system, form, rows: rows, statusOn: status);
       const desktop = DeviceForm.desktop;
-      expect(again(LookSystem.macos, desktop, confirmedOnDesktop), isTrue);
-      expect(again(LookSystem.windows, desktop, confirmedOnDesktop), isFalse);
+      expect(again(LookSystem.linux, desktop, allFinished), isTrue);
+      expect(again(LookSystem.windows, desktop, allFinished), isFalse);
+      expect(again(LookSystem.linux, DeviceForm.tablet, allFinished), isFalse);
       expect(
-        again(LookSystem.macos, DeviceForm.tablet, confirmedOnDesktop),
-        isFalse,
-      );
-      expect(
-        again(LookSystem.macos, desktop, (l, f) => l.statusOn(f)),
+        again(
+          LookSystem.linux,
+          desktop,
+          (l, f) => l == AppLayout.linux
+              ? LayoutStatus.experimental
+              : allFinished(l, f),
+        ),
         isFalse,
       );
       expect(
         lookHasNews(
           2,
-          LookSystem.macos,
+          LookSystem.linux,
           desktop,
           rows: rows,
-          statusOn: confirmedOnDesktop,
+          statusOn: allFinished,
         ),
         isFalse,
       );
@@ -382,7 +414,7 @@ void main() {
         drawing: drawExplorerLayout,
         news: [LookNews(2)],
       );
-      ProviderContainer app(LookStatus status) {
+      ProviderContainer app(LayoutStatusOn status) {
         final c = ProviderContainer(
           overrides: [
             layoutPreferencesProvider.overrideWithValue(prefs),
@@ -392,7 +424,7 @@ void main() {
             deviceFormProvider.overrideWith(_Desktop.new),
             lookSystemProvider.overrideWithValue(LookSystem.linux),
             lookRowsProvider.overrideWithValue([news, ...kLookRows.skip(1)]),
-            lookStatusProvider.overrideWithValue(status),
+            layoutStatusProvider.overrideWithValue(status),
           ],
         );
         addTearDown(c.dispose);
@@ -400,20 +432,18 @@ void main() {
       }
 
       final before = app(
-        (layout, _) => layout == _airclone
-            ? LayoutStatus.confirmed
-            : LayoutStatus.experimental,
+        (layout, form) => finishedOnDesktop(layout, DeviceForm.phone),
       );
       expect(before.read(lookIntroProvider), isTrue);
       await before.read(lookIntroProvider.notifier).answered();
       expect(prefs.get(kLookSeenKey), 1);
 
-      final after = app(confirmedOnDesktop);
+      final after = app(finishedOnDesktop);
       expect(after.read(lookIntroProvider), isTrue);
       expect(await after.read(lookIntroProvider.notifier).stillDue(), isTrue);
       await after.read(lookIntroProvider.notifier).answered();
       expect(prefs.get(kLookSeenKey), 2);
-      expect(app(confirmedOnDesktop).read(lookIntroProvider), isFalse);
+      expect(app(finishedOnDesktop).read(lookIntroProvider), isFalse);
     });
 
     test('the answer is stored as the newest revision', () async {
@@ -424,9 +454,9 @@ void main() {
           lookStartProvider.overrideWithValue(
             readLookStart(prefs, remoteExists: () => false),
           ),
-          lookSystemProvider.overrideWithValue(LookSystem.macos),
+          lookSystemProvider.overrideWithValue(LookSystem.linux),
           lookRowsProvider.overrideWithValue(rows),
-          lookStatusProvider.overrideWithValue(confirmedOnDesktop),
+          layoutStatusProvider.overrideWithValue(finishedOnDesktop),
         ],
       );
       addTearDown(c.dispose);
@@ -544,12 +574,10 @@ void main() {
           ),
           deviceFormProvider.overrideWith(_Desktop.new),
           lookSystemProvider.overrideWithValue(LookSystem.windows),
-          lookStatusProvider.overrideWithValue(
+          layoutStatusProvider.overrideWithValue(
             ready
-                ? _allConfirmed
-                : (layout, _) => layout == _airclone
-                      ? LayoutStatus.confirmed
-                      : LayoutStatus.experimental,
+                ? allFinished
+                : (layout, _) => finishedOnDesktop(layout, DeviceForm.phone),
           ),
         ],
       );
@@ -590,12 +618,14 @@ void main() {
     Future<ProviderContainer> app(
       SharedPreferences prefs, {
       bool experimental = false,
+      LayoutStatusOn statusOn = allFinished,
     }) async {
       await prefs.setBool('show_experimental_layouts', experimental);
       final c = ProviderContainer(
         overrides: [
           layoutPreferencesProvider.overrideWithValue(prefs),
           deviceFormProvider.overrideWith(_Desktop.new),
+          layoutStatusProvider.overrideWithValue(statusOn),
         ],
       );
       addTearDown(c.dispose);
@@ -609,25 +639,33 @@ void main() {
       for (final skin in Skin.values) {
         test('$hidden, wearing ${skin.name}: another look replaces it for '
             'good', () async {
-          for (final row in kLookRows.where((r) => r.layout == _airclone)) {
-            if (row.skin == skin) continue;
+          // As if Windows Style were not finished here.
+          LayoutStatus statusOn(AppLayout l, DeviceForm f) =>
+              l == AppLayout.explorer
+              ? LayoutStatus.experimental
+              : allFinished(l, f);
+          for (final row in kLookRows) {
+            if (statusOn(row.layout, DeviceForm.desktop) !=
+                    LayoutStatus.confirmed ||
+                row.look == (layout: _airclone, skin: skin)) {
+              continue;
+            }
             final prefs = await _prefs({
               'layout_desktop': hidden,
               'skin': skin.name,
             });
-            // Once Explorer is confirmed there is nothing hidden about it.
-            if (AppLayout.fromName(hidden)?.statusOn(DeviceForm.desktop) ==
-                LayoutStatus.confirmed) {
-              continue;
-            }
-            final c = await app(prefs);
+            final c = await app(prefs, statusOn: statusOn);
             expect(c.read(currentLookProvider), (
               layout: _airclone,
               skin: skin,
             ));
             await c.read(lookPreviewProvider.notifier).use(row.look);
             for (final experimental in [false, true]) {
-              final next = await app(prefs, experimental: experimental);
+              final next = await app(
+                prefs,
+                experimental: experimental,
+                statusOn: statusOn,
+              );
               expect(next.read(currentLookProvider), row.look);
             }
           }
@@ -638,7 +676,7 @@ void main() {
     test('the last choice counts, also after one in another browser '
         'tab', () async {
       final prefs = await _prefs({});
-      final b = await app(prefs, experimental: true);
+      final b = await app(prefs);
       expect(b.read(chosenLayoutProvider), _airclone);
       await prefs.setString('layout_desktop', 'explorer');
       await prefs.setString('skin', 'macos');
@@ -648,9 +686,124 @@ void main() {
         _row('Linux Style').look,
       ]) {
         await b.read(lookPreviewProvider.notifier).use(look);
-        final next = await app(prefs, experimental: true);
+        final next = await app(prefs);
         expect(next.read(currentLookProvider), look);
         await prefs.setString('layout_desktop', 'explorer');
+      }
+    });
+  });
+
+  group('a new user', () {
+    for (final form in DeviceForm.values) {
+      test('on a ${form.name}: asked once, and Windows Style without an '
+          'answer', () async {
+        final prefs = await _prefs({});
+        ProviderContainer start() {
+          final c = ProviderContainer(
+            overrides: [
+              layoutPreferencesProvider.overrideWithValue(prefs),
+              lookStartProvider.overrideWithValue(
+                readLookStart(prefs, remoteExists: () => false),
+              ),
+              deviceFormProvider.overrideWith(() => _On(form)),
+            ],
+          );
+          addTearDown(c.dispose);
+          return c;
+        }
+
+        final c = start();
+        // Follows the status, for a form that has to be set back.
+        final ready =
+            AppLayout.explorer.statusOn(form) == LayoutStatus.confirmed;
+        expect(c.read(lookIntroProvider), ready);
+        if (!ready) return;
+        final look = c.read(newUserLookProvider)!;
+        expect(look, _row('Windows Style').look);
+        expect(c.read(offeredLooksProvider).map((r) => r.name), [
+          for (final row in kLookRows)
+            if (!row.isRetired &&
+                row.layout.statusOn(form) == LayoutStatus.confirmed)
+              row.name,
+        ]);
+        // As showLookIntro() does when the page is closed.
+        await c.read(lookPreviewProvider.notifier).use(look);
+        await c.read(lookIntroProvider.notifier).answered();
+        expect(prefs.get('layout_${form.name}'), 'explorer');
+        final next = start();
+        expect(next.read(lookIntroProvider), isFalse);
+        expect(next.read(currentLookProvider), look);
+        // The old design is not on offer, not even in Settings.
+        expect(next.read(offeredLooksProvider), isNot(contains(kAircloneLook)));
+      });
+    }
+  });
+
+  group('a foldable', () {
+    Future<ProviderContainer> app(SharedPreferences prefs, _Folds form) async {
+      final c = ProviderContainer(
+        overrides: [
+          layoutPreferencesProvider.overrideWithValue(prefs),
+          deviceFormProvider.overrideWith(() => form),
+          layoutStatusProvider.overrideWithValue(allFinished),
+        ],
+      );
+      addTearDown(c.dispose);
+      c.read(deviceFormProvider);
+      return c;
+    }
+
+    test('the choice made folded holds when it is opened, and the other way '
+        'round', () async {
+      for (final (from, to) in const [
+        (DeviceForm.phone, DeviceForm.tablet),
+        (DeviceForm.tablet, DeviceForm.phone),
+      ]) {
+        final prefs = await _prefs({});
+        final form = _Folds(from);
+        final c = await app(prefs, form);
+        await c
+            .read(lookPreviewProvider.notifier)
+            .use(_row('Windows Style').look);
+        form.turnInto(to);
+        expect(c.read(chosenLayoutProvider), AppLayout.explorer);
+        expect(prefs.getKeys(), {'layout_${from.name}'});
+        // Another one there is for there alone.
+        await c
+            .read(lookPreviewProvider.notifier)
+            .use(_row('Linux Style').look);
+        expect(c.read(chosenLayoutProvider), AppLayout.linux);
+        form.turnInto(from);
+        expect(c.read(chosenLayoutProvider), AppLayout.explorer);
+      }
+    });
+
+    test('agreeing with it there makes it a choice of its own', () async {
+      final prefs = await _prefs({'layout_phone': 'explorer'});
+      final form = _Folds(DeviceForm.tablet);
+      final c = await app(prefs, form);
+      await c
+          .read(lookPreviewProvider.notifier)
+          .use(_row('Windows Style').look);
+      form.turnInto(DeviceForm.phone);
+      await c.read(lookPreviewProvider.notifier).use(_row('Linux Style').look);
+      form.turnInto(DeviceForm.tablet);
+      expect(c.read(chosenLayoutProvider), AppLayout.explorer);
+    });
+
+    test('nothing passes between the other forms', () async {
+      for (final saved in DeviceForm.values) {
+        final prefs = await _prefs({'layout_${saved.name}': 'explorer'});
+        for (final form in DeviceForm.values) {
+          final c = await app(prefs, _Folds(form));
+          const folds = {DeviceForm.phone, DeviceForm.tablet};
+          final holds = form == saved || folds.containsAll({form, saved});
+          expect(
+            c.read(chosenLayoutProvider),
+            holds ? AppLayout.explorer : _airclone,
+            reason: '$saved $form',
+          );
+        }
       }
     });
   });
@@ -683,7 +836,7 @@ void main() {
           lookStartProvider.overrideWithValue(
             readLookStart(prefs, remoteExists: () => false),
           ),
-          lookStatusProvider.overrideWithValue(_allConfirmed),
+          layoutStatusProvider.overrideWithValue(allFinished),
         ],
       );
       addTearDown(c.dispose);

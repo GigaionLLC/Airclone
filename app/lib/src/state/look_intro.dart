@@ -159,23 +159,15 @@ const kAircloneLook = LookRow(
   isRetired: true,
 );
 
-/// How far a layout is proven on a form: [AppLayout.statusOn].
-typedef LookStatus = LayoutStatus Function(AppLayout layout, DeviceForm form);
-
-LayoutStatus _statusOn(AppLayout layout, DeviceForm form) =>
-    layout.statusOn(form);
-
-/// Replaced only by tests, to stand in for layouts that do not exist yet and
-/// for ones that are not confirmed yet.
+/// Replaced only by tests, to stand in for looks that do not exist yet.
 final lookRowsProvider = Provider<List<LookRow>>((_) => kLookRows);
-final lookStatusProvider = Provider<LookStatus>((_) => _statusOn);
 
 /// The look for everybody no other one is meant for: Windows Style, or Airclone's
 /// where that is not finished. Pure - unit-tested.
 LookRow defaultLook(
   DeviceForm form, {
   List<LookRow> rows = kLookRows,
-  LookStatus statusOn = _statusOn,
+  LayoutStatusOn statusOn = layoutStatusOn,
 }) => rows.firstWhere(
   (row) =>
       row.layout == AppLayout.explorer &&
@@ -189,7 +181,7 @@ LookRow defaultLook(
 /// the page would open on another look, and show it, before they touched it.
 final offeredLooksProvider = Provider<List<LookRow>>((ref) {
   final form = ref.watch(deviceFormProvider);
-  final statusOn = ref.watch(lookStatusProvider);
+  final statusOn = ref.watch(layoutStatusProvider);
   final experimental = ref.watch(showExperimentalLayoutsProvider);
   final rows = ref.watch(lookRowsProvider);
   final retires = !defaultLook(form, rows: rows, statusOn: statusOn).isRetired;
@@ -214,7 +206,7 @@ final offeredLooksProvider = Provider<List<LookRow>>((ref) {
 final newUserLookProvider = Provider<Look?>((ref) {
   final form = ref.watch(deviceFormProvider);
   final rows = ref.watch(lookRowsProvider);
-  final statusOn = ref.watch(lookStatusProvider);
+  final statusOn = ref.watch(layoutStatusProvider);
   if (defaultLook(form, rows: rows, statusOn: statusOn).isRetired) return null;
   return suggestLook(
     ref.watch(lookSystemProvider),
@@ -229,7 +221,7 @@ LookRow lookMeantFor(
   LookSystem system,
   DeviceForm form, {
   List<LookRow> rows = kLookRows,
-  LookStatus statusOn = _statusOn,
+  LayoutStatusOn statusOn = layoutStatusOn,
 }) => rows.firstWhere(
   (row) => row.suggestedOn.contains(system),
   orElse: () => defaultLook(form, rows: rows, statusOn: statusOn),
@@ -244,7 +236,7 @@ bool lookIsReady(
   LookSystem system,
   DeviceForm form, {
   List<LookRow> rows = kLookRows,
-  LookStatus statusOn = _statusOn,
+  LayoutStatusOn statusOn = layoutStatusOn,
 }) =>
     statusOn(
       lookMeantFor(system, form, rows: rows, statusOn: statusOn).layout,
@@ -257,7 +249,7 @@ LookRow suggestLook(
   LookSystem system,
   DeviceForm form, {
   List<LookRow> rows = kLookRows,
-  LookStatus statusOn = _statusOn,
+  LayoutStatusOn statusOn = layoutStatusOn,
 }) => lookIsReady(system, form, rows: rows, statusOn: statusOn)
     ? lookMeantFor(system, form, rows: rows, statusOn: statusOn)
     : defaultLook(form, rows: rows, statusOn: statusOn);
@@ -274,7 +266,7 @@ LookRow? pickedLook(
   required Skin? savedSkin,
   required Look now,
   List<LookRow> rows = kLookRows,
-  LookStatus statusOn = _statusOn,
+  LayoutStatusOn statusOn = layoutStatusOn,
 }) => rows
     .where(
       (row) => savedLayout != null
@@ -303,7 +295,7 @@ bool lookHasNews(
   LookSystem system,
   DeviceForm form, {
   List<LookRow> rows = kLookRows,
-  LookStatus statusOn = _statusOn,
+  LayoutStatusOn statusOn = layoutStatusOn,
 }) => lookNewest(system, form, rows: rows, statusOn: statusOn) > seen;
 
 /// The newest revision someone here has been asked about by an answer now, 0
@@ -314,7 +306,7 @@ int lookNewest(
   LookSystem system,
   DeviceForm form, {
   List<LookRow> rows = kLookRows,
-  LookStatus statusOn = _statusOn,
+  LayoutStatusOn statusOn = layoutStatusOn,
 }) => !lookIsReady(system, form, rows: rows, statusOn: statusOn)
     ? 0
     : rows
@@ -457,7 +449,7 @@ class LookIntro extends Notifier<bool> {
           ref.read(lookSystemProvider),
           ref.read(deviceFormProvider),
           rows: ref.read(lookRowsProvider),
-          statusOn: ref.read(lookStatusProvider),
+          statusOn: ref.read(layoutStatusProvider),
         );
     if (!due && !_answered.isCompleted) _answered.complete();
     if (!due && (start?.isNew ?? false)) {
@@ -491,7 +483,7 @@ class LookIntro extends Notifier<bool> {
     ref.read(lookSystemProvider),
     ref.read(deviceFormProvider),
     rows: ref.read(lookRowsProvider),
-    statusOn: ref.read(lookStatusProvider),
+    statusOn: ref.read(layoutStatusProvider),
   );
 
   void _close() {
