@@ -27,6 +27,52 @@ const double _editRoom = 40;
 const double _more = 28;
 const double _pad = 7;
 
+/// The icon before the trail, with the space around it.
+const double _iconRoom = Space.x3 + 16 + Space.x1;
+
+/// The least of the open folder that shows before the remote loses anything.
+const double _leastFolder = 56;
+
+TextStyle _styleOf(BuildContext context, ExplorerStyle s) =>
+    DefaultTextStyle.of(context).style.copyWith(
+      fontSize: explorerAddressText,
+      fontWeight: FontWeight.w400,
+      color: s.c.text,
+    );
+
+double _crumbWidth(BuildContext context, TextStyle style, String text) {
+  final sizing = ExplorerSizing.of(context);
+  final painter = TextPainter(
+    text: TextSpan(text: text, style: style),
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+    maxLines: 1,
+  )..layout();
+  final width = painter.width.ceilToDouble();
+  painter.dispose();
+  return max(width + 2 * _pad, sizing.touch ? sizing.button : 0);
+}
+
+/// How wide the address has to be for the whole name of [remote], when all that
+/// can give way before it has: This PC and the folders in the middle.
+double explorerAddressWish(BuildContext context, Remote remote, String path) {
+  final style = _styleOf(context, ExplorerStyle.of(context));
+  final sizing = ExplorerSizing.of(context);
+  final folder = path
+      .split('/')
+      .lastWhere((n) => n.isNotEmpty, orElse: () => '');
+  return 2 + // the border
+      _iconRoom +
+      _editRoom +
+      max(_more, sizing.touch ? sizing.button : 0.0) +
+      _crumbWidth(context, style, remote.name) +
+      sizing.chevron +
+      (folder.isEmpty
+          ? 0
+          : sizing.chevron +
+                min(_leastFolder, _crumbWidth(context, style, folder)));
+}
+
 /// This PC > remote > folder > folder, with a menu of subfolders on each chevron.
 class ExplorerCrumbs extends ConsumerWidget {
   const ExplorerCrumbs({
@@ -64,22 +110,8 @@ class ExplorerCrumbs extends ConsumerWidget {
         unawaited(ctrl.goToSegment(i - 2));
       }
 
-      final style = DefaultTextStyle.of(context).style.copyWith(
-        fontSize: explorerAddressText,
-        fontWeight: FontWeight.w400,
-        color: s.c.text,
-      );
-      double measure(String text) {
-        final painter = TextPainter(
-          text: TextSpan(text: text, style: style),
-          textDirection: Directionality.of(context),
-          textScaler: MediaQuery.textScalerOf(context),
-          maxLines: 1,
-        )..layout();
-        final width = painter.width.ceilToDouble();
-        painter.dispose();
-        return max(width + 2 * _pad, sizing.touch ? sizing.button : 0);
-      }
+      final style = _styleOf(context, s);
+      double measure(String text) => _crumbWidth(context, style, text);
 
       final room = max(0.0, box.maxWidth - _editRoom);
       // No room for buttons: only where it is. A press starts typing.
@@ -95,7 +127,7 @@ class ExplorerCrumbs extends ConsumerWidget {
         widths,
         room,
         more: more,
-        least: chevron + 56,
+        least: chevron + _leastFolder,
       );
 
       final rest = Builder(
