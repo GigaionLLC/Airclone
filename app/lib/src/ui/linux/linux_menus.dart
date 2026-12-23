@@ -106,15 +106,12 @@ final linuxOpen = AppCommand(
   ],
 );
 
-/// On top of the menu of a file, with the key that does the same: it shows it,
-/// and shows what is in an archive.
+/// On top of the menu of a file, with the key that does the same.
 final linuxOpenFile = AppCommand(
   id: AppCommands.openItem.id,
   label: AppCommands.openItem.label,
   applies: (s) => s.oneFile != null,
-  run: (s) => AppCommands.listArchive.applies(s)
-      ? AppCommands.listArchive.call(s)
-      : AppCommands.openItem.call(s),
+  run: AppCommands.openItem.call,
 );
 
 /// The open folder in a tab of its own. The key of [AppCommands.openNewTab] is
@@ -296,7 +293,8 @@ KitMenuItem _row(CommandScope s, AppCommand c, {bool icon = false}) =>
     KitMenuItem(
       label: _label(c, s),
       art: icon ? LinuxIcon.fit(linuxCommandGlyph(c, s)!) : null,
-      shortcut: s.shortcutOf(c),
+      // No key is about a place that was only clicked.
+      shortcut: s.place == null ? s.shortcutOf(c) : null,
       blocked: c.blocked(s),
       tooltip: c.detail?.call(s),
       mark: c.mark,

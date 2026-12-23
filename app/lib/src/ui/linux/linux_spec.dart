@@ -49,6 +49,7 @@ final linuxSpec = LayoutSpec(
   // There is one field for both.
   goToFolder: (s) => AppCommands.editAddress.call(s),
   quickLook: showLinuxPreview,
+  opensArchives: true,
   goToRegion: linuxGoToRegion,
   folderMenu: showLinuxFolderMenu,
   selectPattern: showLinuxPattern,

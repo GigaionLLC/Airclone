@@ -56,6 +56,9 @@ KitMenuStyle linuxMenuStyle(BuildContext context, LinuxInput input) {
     submenusInPlace: true,
     radioRing: true,
     belowGap: LinuxSizes.floatGap,
+    arrow: (context, {required up}) => CustomPaint(
+      painter: _Arrow(c.menu, s.lines ? c.text : c.menuLine, up: up),
+    ),
     iconSpace: false,
     checkSize: LinuxSizes.menuRadio,
     submenuIconSize: 14,
@@ -72,4 +75,33 @@ KitMenuStyle linuxMenuStyle(BuildContext context, LinuxInput input) {
     stripHeight: scaledHeight(context, 52),
     stripMinWidth: 180,
   );
+}
+
+/// Points up at the button a menu belongs to, or down from a menu that is [up].
+class _Arrow extends CustomPainter {
+  const _Arrow(this.color, this.line, {required this.up});
+  final Color color;
+  final Color line;
+  final bool up;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final base = up ? 0.0 : size.height;
+    final shape = Path()
+      ..moveTo(0, base)
+      ..lineTo(size.width / 2, size.height - base)
+      ..lineTo(size.width, base);
+    canvas
+      ..drawPath(shape, Paint()..color = color)
+      ..drawPath(
+        shape,
+        Paint()
+          ..color = line
+          ..style = PaintingStyle.stroke,
+      );
+  }
+
+  @override
+  bool shouldRepaint(_Arrow old) =>
+      old.color != color || old.line != line || old.up != up;
 }
