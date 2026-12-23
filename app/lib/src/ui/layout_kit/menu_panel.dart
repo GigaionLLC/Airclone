@@ -19,6 +19,7 @@ class KitMenuItem extends KitMenuEntry {
   const KitMenuItem({
     required this.label,
     this.icon,
+    this.art,
     this.shortcut,
     this.blocked,
     this.tooltip,
@@ -30,6 +31,10 @@ class KitMenuItem extends KitMenuEntry {
 
   final String label;
   final IconData? icon;
+
+  /// Instead of [icon], for a layout with drawings of its own. Size and color
+  /// come from the [IconTheme] around it.
+  final Widget? art;
   final String? shortcut;
 
   /// Why the row cannot be used now; null when it can.
@@ -70,6 +75,9 @@ class KitMenuStyle {
     this.shadow = const [],
     required this.checkIcon,
     required this.submenuIcon,
+    this.checkArt,
+    this.submenuArt,
+    this.iconSpace = true,
     this.checkSize = 16,
     this.submenuIconSize = 12,
     this.radius = Radii.md,
@@ -113,6 +121,13 @@ class KitMenuStyle {
   final List<BoxShadow> shadow;
   final IconData checkIcon;
   final IconData submenuIcon;
+
+  /// Instead of these two, as [KitMenuItem.art].
+  final Widget? checkArt;
+  final Widget? submenuArt;
+
+  /// A row without an icon leaves its room free, so that all texts line up.
+  final bool iconSpace;
   final double checkSize;
   final double submenuIconSize;
 
@@ -246,7 +261,7 @@ class KitMenuPanel extends StatelessWidget {
     );
     final items = list.whereType<KitMenuItem>();
     final marks = items.any((e) => e.mark != null);
-    final icons = items.any((e) => e.icon != null);
+    final icons = items.any((e) => e.icon != null || e.art != null);
     return CustomSingleChildLayout(
       delegate: _MenuPlace(level.anchor, level.side, room, s.padding),
       child: _FadeIn(
@@ -381,9 +396,18 @@ class KitMenuPanel extends StatelessWidget {
       ? style.highlightedText ?? normal
       : normal;
 
-  Widget _icon(IconData? icon, Color color) => icon == null
+  Widget _icon(KitMenuItem item, Color color) =>
+      item.icon == null && item.art == null
       ? SizedBox(width: style.iconSize)
-      : Icon(icon, size: style.iconSize, color: color);
+      : _drawn(item.icon, item.art, style.iconSize, color);
+
+  static Widget _drawn(IconData? icon, Widget? art, double size, Color color) =>
+      art == null
+      ? Icon(icon, size: size, color: color)
+      : IconTheme.merge(
+          data: IconThemeData(size: size, color: color),
+          child: art,
+        );
 
   Widget _stripButton(BuildContext context, int i) {
     final item = level.item(i)!;
@@ -397,7 +421,7 @@ class KitMenuPanel extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          _icon(item.icon, color),
+          _icon(item, color),
           const SizedBox(height: 3),
           Text(
             item.label,
@@ -438,7 +462,12 @@ class KitMenuPanel extends StatelessWidget {
                   : item.mark == CommandMark.check
                   ? Align(
                       alignment: Alignment.centerLeft,
-                      child: Icon(s.checkIcon, size: s.checkSize, color: color),
+                      child: _drawn(
+                        s.checkIcon,
+                        s.checkArt,
+                        s.checkSize,
+                        color,
+                      ),
                     )
                   : Align(
                       alignment: const Alignment(-.6, 0),
@@ -452,7 +481,11 @@ class KitMenuPanel extends StatelessWidget {
                       ),
                     ),
             ),
-          if (icons) ...[_icon(item.icon, color), SizedBox(width: s.iconGap)],
+          if (icons &&
+              (s.iconSpace || item.icon != null || item.art != null)) ...[
+            _icon(item, color),
+            SizedBox(width: s.iconGap),
+          ],
           Expanded(
             child: Text(
               item.label,
@@ -470,7 +503,7 @@ class KitMenuPanel extends StatelessWidget {
           ],
           if (item.children != null) ...[
             const SizedBox(width: Space.x4),
-            Icon(s.submenuIcon, size: s.submenuIconSize, color: quiet),
+            _drawn(s.submenuIcon, s.submenuArt, s.submenuIconSize, quiet),
           ],
         ],
       ),

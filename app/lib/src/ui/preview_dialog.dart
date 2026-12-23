@@ -155,6 +155,9 @@ bool playsInPreview(RcloneFile file) =>
 /// Whether there is anything to show of this file besides its name.
 bool canPreview(RcloneFile file) => _kindFor(file) != _PreviewKind.unsupported;
 
+/// The same, as macOS Style asks it.
+bool hasPreview(RcloneFile file) => canPreview(file);
+
 IconData _iconFor(_PreviewKind kind) {
   switch (kind) {
     case _PreviewKind.image:

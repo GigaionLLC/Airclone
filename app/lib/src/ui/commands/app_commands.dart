@@ -78,7 +78,9 @@ abstract final class AppCommands {
     label: (_) => 'Folder',
     icon: (_) => Icons.create_new_folder_outlined,
     blocked: _noFolder,
-    run: (s) => createFolderIn(s.context, s.ref, s.pane),
+    run: (s) => s.spec.newFolder != null
+        ? s.spec.newFolder!(s)
+        : createFolderIn(s.context, s.ref, s.pane),
   );
 
   static final uploadFile = AppCommand(
@@ -385,9 +387,17 @@ abstract final class AppCommands {
     id: 'preview',
     label: (_) => 'Preview',
     icon: (_) => Icons.visibility_outlined,
-    applies: (s) => s.oneFile != null,
-    run: (s) =>
-        previewEntry(s.context, s.state, s.oneFile!, ref: s.ref, index: s.pane),
+    applies: (s) =>
+        s.oneFile != null || s.spec.quickLook != null && s.files.isNotEmpty,
+    run: (s) => s.spec.quickLook != null
+        ? s.spec.quickLook!(s)
+        : previewEntry(
+            s.context,
+            s.state,
+            s.oneFile!,
+            ref: s.ref,
+            index: s.pane,
+          ),
   );
 
   static final openWith = AppCommand(
@@ -625,6 +635,27 @@ abstract final class AppCommands {
     },
   );
 
+  static AppCommand _region(String id, String label, {required bool back}) =>
+      AppCommand(
+        id: id,
+        label: (_) => label,
+        whileTyping: true,
+        part: LayoutPart.regions,
+        applies: (s) => s.spec.goToRegion != null,
+        run: (s) => s.spec.goToRegion!(s, back: back),
+      );
+
+  static final nextRegion = _region(
+    'nextRegion',
+    'Next part of the window',
+    back: false,
+  );
+  static final previousRegion = _region(
+    'previousRegion',
+    'Previous part of the window',
+    back: true,
+  );
+
   // -- Remotes and locations --------------------------------------------------
 
   static final testRemote = AppCommand(
@@ -681,32 +712,33 @@ abstract final class AppCommands {
 
   // -- Sort and view ----------------------------------------------------------
 
-  /// Without a [key], by type, which only the Explorer layout can do.
-  static AppCommand _sortBy(
-    SortKey? key,
-    String id,
-    String label,
-  ) => AppCommand(
-    id: id,
-    label: (_) => label,
-    mark: CommandMark.radio,
-    applies: (s) => key != null || s.spec.explorerViews,
-    isOn: (s) => _sortedBy(s) == key,
-    run: (s) {
-      if (_sortedBy(s) == key) return;
-      if (s.spec.explorerViews) {
-        final up = _sortsUp(s);
-        final views = s.ref.read(explorerViewProvider.notifier);
-        views.sortBy(s.pane, key);
-        // Sorting by the same column again turns it round.
-        if (!up) views.sortBy(s.pane, key);
-        return;
-      }
-      // A new column starts ascending, and asking for it again turns it round.
-      s.controller.setSort(key!);
-      if (!s.state.ascending) s.controller.setSort(key);
-    },
-  );
+  /// Without a [key], by type, which not every layout can do.
+  static AppCommand _sortBy(SortKey? key, String id, String label) =>
+      AppCommand(
+        id: id,
+        label: (_) => label,
+        mark: CommandMark.radio,
+        applies: (s) =>
+            key != null || s.spec.explorerViews || s.spec.sortsByType,
+        isOn: (s) => _sortedBy(s) == key,
+        run: (s) {
+          if (_sortedBy(s) == key) return;
+          if (s.spec.explorerViews) {
+            final up = _sortsUp(s);
+            final views = s.ref.read(explorerViewProvider.notifier);
+            views.sortBy(s.pane, key);
+            // Sorting by the same column again turns it round.
+            if (!up) views.sortBy(s.pane, key);
+            return;
+          }
+          s.controller.setSort(
+            key ?? SortKey.type,
+            ascending: s.spec.newestFirst
+                ? key == SortKey.name || key == null
+                : s.state.ascending,
+          );
+        },
+      );
 
   static AppCommand _direction(bool up) => AppCommand(
     id: up ? 'sortAscending' : 'sortDescending',
@@ -784,6 +816,10 @@ abstract final class AppCommands {
         label: (_) => own.label,
         icon: (_) => icon,
         mark: CommandMark.radio,
+        // Where the list folds it is [viewFolders] that is both.
+        applies: (s) =>
+            mode == ViewMode.media ||
+            !s.spec.parts.contains(LayoutPart.foldingList),
         isOn: (s) => _shows(s, own) ?? s.state.viewMode == mode,
         blocked: _noFolderToView,
         run: (s) => _show(s, own, () => s.controller.setViewMode(mode)),
@@ -874,7 +910,9 @@ abstract final class AppCommands {
     mark: CommandMark.radio,
     part: part,
     applies: (s) => s.spec.parts.contains(part),
-    isOn: (s) => s.state.viewMode == mode,
+    isOn: (s) =>
+        s.state.viewMode == mode ||
+        mode == ViewMode.list && s.state.viewMode == ViewMode.tree,
     blocked: _noFolderToView,
     run: (s) => s.controller.setViewMode(mode),
   );
@@ -886,12 +924,28 @@ abstract final class AppCommands {
     Icons.grid_view,
     LayoutPart.iconView,
   );
+
+  /// With a mouse the pane makes a tree of it: see `listFoldsIn`.
+  static final viewFolders = _partView(
+    ViewMode.list,
+    'folders',
+    'List',
+    Icons.view_list_outlined,
+    LayoutPart.foldingList,
+  );
   static final viewColumns = _partView(
     ViewMode.columns,
     'columnView',
     'Columns',
     Icons.view_column_outlined,
     LayoutPart.columnView,
+  );
+  static final viewOneLarge = _partView(
+    ViewMode.gallery,
+    'gallery',
+    'Gallery',
+    Icons.view_carousel_outlined,
+    LayoutPart.galleryView,
   );
 
   static List<AppCommand> get views => [
@@ -903,7 +957,9 @@ abstract final class AppCommands {
     viewGallery,
     viewTree,
     viewIcons,
+    viewFolders,
     viewColumns,
+    viewOneLarge,
   ];
 
   static final view = AppCommand(
@@ -1481,7 +1537,7 @@ abstract final class AppCommands {
     ...[showInFolder, reveal, copyPath, publicLink, checksums],
     ...[properties, getInfo, pin],
     ...[back, forward, up, refresh, editAddress, goToFolder],
-    ...[search, searchSubfolders],
+    ...[search, searchSubfolders, nextRegion, previousRegion],
     ...[testRemote, editRemote, signInAgain, duplicateRemote, deleteRemote],
     removeLocation,
     ...[sort, sortName, sortModified, sortType, sortSize],

@@ -600,7 +600,7 @@ class WindowTabs extends Notifier<WindowTabsState> {
     final remote = t.view.remote;
     return remote == null || t.kind == PaneKind.console
         ? null
-        : _Place(remote, t.view.path);
+        : _Place(remote, t.view.openFolder);
   }
 
   /// [remote] as it is set up now, or null when it no longer is. When the list

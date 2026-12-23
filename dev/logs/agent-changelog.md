@@ -26,6 +26,26 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
 **Files Modified:** `app/lib/src/ui/commands/` (`app_commands`, `command`, `command_menus`, `layout_keys`, `primary_key`, new `palette_commands`); `app/lib/src/ui/explorer/` (new `explorer_columns`; menus, keys, shell, This PC, navigation pane, tabs, address, captions, file area); new `app/lib/src/state/system_dates*.dart`, `app/lib/src/ui/change_failure.dart`, `ui/layout_kit/drag_keys_held.dart`; `layout_spec`, `place_drop`, `op_failure`, `home_screen`, `shortcuts_dialog`; tests; guide
 **Database/API Changes:** New preference `explorer_columns_v1` (widths and hidden columns)
 **Summary:** Explorer's menus have Open, Group by, Content and the four switches of Show, its column titles have a menu and are remembered, dates follow the system, and tooltips and F1 name the keys of a Mac and leave out those a browser keeps. The palette has the menus' commands in every layout with its own shell; Airclone's stays as it was.
+## [2026-12-22] - macOS Style: one working layout
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/mac/*` (new: `mac_drawer.dart`, and the parts of the toolbar, tabs, side bar, start page, path and status bar, list, icons, gallery, search results, menus, Quick Look, Get Info, preview and transfers); `app/lib/src/state/`: `file_order.dart` (new), `browser_controller.dart`, `pane_columns.dart`, `column_view.dart`, `bookmarks_controller.dart`; `app/lib/src/ui/`: `column_header.dart`, `commands/app_commands.dart`, `layouts/layout_spec.dart`, `layout_kit/place_drop.dart`, `preview_dialog.dart`, `settings_screen.dart`, `network_stream_dialog.dart`, `encrypt_remote_dialog.dart`, `explorer/explorer_file_area_views.dart`; tests `mac_*`; guide and wiki
+**Database/API Changes:** New preferences `mac_list_columns_v1`, `mac_folded_sections`, `mac_enter_opens` and `mac_enter_hint_seen`. `SortKey` has a fourth value, `type`, which can be stored in the view memory of macOS Style.
+**Summary:** The parts of macOS Style are joined and work as one window from 600 px on. Below 960 the side bar is a drawer. All views show files in one order, New Folder starts with its name being edited in every view, and after a search the columns select again what they show, so that Delete never takes an item that does not look selected. Two dialogs, for a network stream and for encrypting a remote, threw errors in debug builds of every layout. Still experimental; other layouts look and work as before.
+
+## [2026-12-22] - macOS Style: the column view
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/mac/mac_column{,s,s_pointer,s_changes,_strip,_grip}.dart`, `mac_style.dart`, `mac_message.dart`; `app/lib/src/state/`: `pane_columns.dart` (new), `browser_controller.dart`, `pane_history.dart`, `pane_tabs.dart`, `column_view.dart`, `column_widths.dart`, `window_tabs.dart`; `app/lib/src/ui/layout_kit/places.dart`, `app/lib/src/ui/explorer/explorer_regions.dart`; tests; wiki
+**Database/API Changes:** None. A column is now at least 150 wide, also one that was saved narrower.
+**Summary:** Folders side by side, drawn in macOS Style's own look, with widths that can be dragged, fitted and are remembered per remote. What is selected and which folder is open now come from one engine and change together. A slow, empty or failed folder says so in its own column while the others stay usable. A favorite opens as the first column. Still experimental; no other layout changes.
+
+## [2026-12-22] - macOS Style: the frame, with stand-ins for every part
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/mac/*`; `app/lib/src/state/`: `arranged_layout.dart`, `browser_controller.dart`, `explorer_view.dart`; `app/lib/src/ui/`: `commands/app_commands.dart`, `layouts/layout_spec.dart`, `layouts/layout_session.dart`, `layout_kit/menu_panel.dart`, `icons/command_glyphs.dart`, `shortcuts_dialog.dart`, `browser_pane.dart`, `mobile_home.dart`; `app/test/mac_{style,item,shell}_test.dart`, `app/test/support/mac_rig.dart`, `app/test/{layout_switch,app_commands}_test.dart`; wiki
+**Database/API Changes:** None. `ViewMode` has a sixth value, `gallery`, which can be stored in the view memory of macOS Style.
+**Summary:** macOS Style has a window of its own instead of Airclone's: side bar, toolbar, tabs, path bar, status bar and preview, with sizes and colors in one file and our own icons. The files in it are still drawn by Airclone's views. Its list folds folders open in place, a new sort by date or size starts with the newest or largest, and F6 goes round the window. It is still experimental; no other layout changes.
 
 ## [2026-12-22] - The layout foundation joined, and columns act on the open folder
 
@@ -268,6 +288,18 @@ close the page first; those two changes have not been run. Reviewed the same day
 counted on that device, a stored look always means an existing user, the app's own config is checked for remotes on phones and
 the App Store build, a second press closes nothing behind the page, and Airclone is not called the suggestion for a system
 whose own layout is still experimental.
+## [2026-12-22] - Our own icon set, drawn in code
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/icons/` (new), `app/test/{app_glyph,icon_sheets}_test.dart`,
+`wiki/components/{app-glyphs,components-index}.md`, `wiki/core/04-directory-structure.md`, this changelog.
+**Database/API Changes:** None
+**Summary:** Line icons (`AppGlyph`) and colored pictures (`AppArt`) of our own, for every platform and layout, in a sharp and a
+soft style from the same drawings. Lines are fitted to device pixels, and the icon itself is moved onto whole ones, so they stay
+clear at 16 and at 125% and 150%. A second pass redrew 33 glyphs and 2 pictures that were unclear when small or too close to
+another set's drawing. No screen uses them yet:
+`wiki/components/app-glyphs.md` lists which glyph replaces which icon. Contact sheets go to `app/build/icon_sheets`.
+
 ## [2026-12-22] - No transfer replaces a file without asking
 
 **Agent:** Claude Code (Claude Opus 5.6)

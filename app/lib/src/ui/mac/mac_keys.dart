@@ -2,17 +2,39 @@
 library;
 
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../commands/layout_keys.dart';
 import '../commands/primary_key.dart';
+import 'mac_options.dart';
 
 typedef _K = LogicalKeyboardKey;
 
 const _other = KeyboardKind.other;
 const _apple = KeyboardKind.apple;
 
+/// The table, with the two lines that "Enter opens" swaps.
+class MacKeys extends LayoutKeys {
+  MacKeys(super.table) : super(hidesBrowserKeys: true);
+
+  /// Kept as the switch is by [watchMacKeys]. Everything that reads the table,
+  /// such as the menus, does so without a `ref`.
+  bool enterOpens = false;
+
+  @override
+  List<CommandKey> of(String id) => switch (id) {
+    'openItem' when enterOpens => [const CommandKey(_K.enter), ...super.of(id)],
+    'rename' when enterOpens => const [CommandKey(_K.f2)],
+    _ => super.of(id),
+  };
+}
+
+/// For the build of the window, before anything in it asks for a key.
+void watchMacKeys(WidgetRef ref) =>
+    macKeys.enterOpens = ref.watch(macEnterOpensProvider);
+
 /// Enter renames. What Ctrl does by itself on a Mac is left to the system.
-final macKeys = LayoutKeys({
+final macKeys = MacKeys({
   'rename': [const CommandKey(_K.enter), const CommandKey(_K.f2, on: _other)],
   'openItem': [
     const CommandKey(_K.arrowDown, primary: true),
@@ -23,9 +45,9 @@ final macKeys = LayoutKeys({
     const CommandKey(_K.keyY, primary: true, on: _apple),
   ],
   'view.grid': [const CommandKey(_K.digit1, primary: true)],
-  'view.list': [const CommandKey(_K.digit2, primary: true)],
+  'view.folders': [const CommandKey(_K.digit2, primary: true)],
   'view.columnView': [const CommandKey(_K.digit3, primary: true)],
-  'view.media': [const CommandKey(_K.digit4, primary: true)],
+  'view.gallery': [const CommandKey(_K.digit4, primary: true)],
   'up': [
     const CommandKey(_K.arrowUp, primary: true),
     const CommandKey(_K.arrowUp, alt: true, on: _other),
@@ -85,6 +107,8 @@ final macKeys = LayoutKeys({
     const CommandKey(_K.f5),
   ],
   'palette': [const CommandKey(_K.keyK, primary: true)],
+  'nextRegion': [const CommandKey(_K.f6)],
+  'previousRegion': [const CommandKey(_K.f6, shift: true)],
   'keyboardHelp': [const CommandKey(_K.f1)],
   'settings': [const CommandKey(_K.comma, primary: true)],
-}, hidesBrowserKeys: true);
+});

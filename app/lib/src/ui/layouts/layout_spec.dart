@@ -23,6 +23,14 @@ enum LayoutPart {
   statusBar,
   columnView,
   iconView,
+  galleryView,
+
+  /// A list whose folders fold open in place, instead of a list and a tree. Say
+  /// it to `listFoldsIn` (`state/arranged_layout.dart`) too.
+  foldingList,
+
+  /// Keys that go from one part of the window to the next.
+  regions,
 
   // The switches of `state/layout_options.dart` that its files obey.
   hiddenItems,
@@ -34,9 +42,16 @@ enum LayoutPart {
 /// How a layout draws the title bar of a Windows window while that is ours to
 /// draw (`state/title_bar.dart`). It must match the row that stands in it.
 class TitleBarLook {
-  const TitleBarLook({required this.height, required this.color});
+  const TitleBarLook({
+    required this.height,
+    required this.color,
+    this.holdsTabs = true,
+  });
   final double Function(BuildContext context) height;
   final Color Function(BuildContext context) color;
+
+  /// It is the row of the tabs that stands in it, and not the toolbar.
+  final bool holdsTabs;
 }
 
 /// Something done when the window is arranged for a layout, or for another one
@@ -58,10 +73,16 @@ class LayoutSpec {
     this.titleBar,
     this.isSolid = false,
     this.explorerViews = false,
+    this.newestFirst = false,
+    this.sortsByType = false,
     this.renamesInPlace,
+    this.newFolder,
     this.showInfo,
     this.goToFolder,
+    this.quickLook,
+    this.goToRegion,
     this.sidebarName = 'Navigation pane',
+    this.sidebarWidth = 240,
     this.favoritesName = 'Quick access',
   });
 
@@ -97,9 +118,18 @@ class LayoutSpec {
   /// sort by type.
   final bool explorerViews;
 
+  /// Sorting by date or size starts with the newest or largest.
+  final bool newestFirst;
+
+  /// Its views can show files in the order `SortKey.type`.
+  final bool sortsByType;
+
   /// Whether its file area edits the name of the selected entry where it is,
   /// when asked with `askExplorerFiles`. Null: never.
   final bool Function(CommandScope s)? renamesInPlace;
+
+  /// Makes a folder in the open one. Null asks for its name first.
+  final void Function(CommandScope s)? newFolder;
 
   /// Get info. Null opens the details pane.
   final void Function(CommandScope s)? showInfo;
@@ -107,8 +137,18 @@ class LayoutSpec {
   /// Go to folder. Null asks in a dialog.
   final void Function(CommandScope s)? goToFolder;
 
+  /// Looks at what is selected, folders and several items included. Null opens
+  /// the preview, which is for one file.
+  final void Function(CommandScope s)? quickLook;
+
+  /// Puts the keyboard in the next part of the window; for [LayoutPart.regions].
+  final void Function(CommandScope s, {required bool back})? goToRegion;
+
   /// What menus call these two.
   final String sidebarName;
+
+  /// Until the user makes it another one.
+  final double sidebarWidth;
   final String favoritesName;
 }
 

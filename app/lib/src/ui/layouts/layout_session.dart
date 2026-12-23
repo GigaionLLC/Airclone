@@ -67,7 +67,10 @@ class LayoutSession extends FamilyNotifier<bool, AppLayout> {
     'status_bar': true,
     _dock: false,
   };
-  final _wide = <String, double>{'nav_width': 240, 'details_width': 300};
+  late final _wide = <String, double>{
+    'nav_width': layoutSpec(arg).sidebarWidth,
+    'details_width': 300,
+  };
 
   /// Changed in this run, so what was stored no longer counts.
   final _changed = <String>{};

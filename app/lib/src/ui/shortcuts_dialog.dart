@@ -109,6 +109,8 @@ final _commandGroups = <(String, List<_Line>)>[
       _notInBrowser(_withPrimary('1 to 8', 'Go to a tab')),
       _notInBrowser(_withPrimary('9', 'Go to the last tab')),
       _key('F6', 'Next part of the window'),
+      _of(AppCommands.nextRegion),
+      _of(AppCommands.previousRegion),
       _of(AppCommands.details),
       _of(AppCommands.navPane),
       _of(AppCommands.previewPane),

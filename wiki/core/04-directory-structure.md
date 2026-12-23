@@ -50,7 +50,8 @@ Airclone/
 │  │        ├─ explorer/                  # the Explorer layout (experimental), one region per file
 │  │        ├─ layout_kit/                # what every layout with its own file views shares, without a look
 │  │        ├─ layouts/                   # what each layout registers, and going from one to another
-│  │        ├─ mac/, linux/               # macOS Style and Linux Style (experimental): shell, spec and keys
+│  │        ├─ mac/, linux/               # macOS Style and Linux Style (experimental): shell, spec and keys; `mac/` also has its window, one region per file
+│  │        ├─ icons/                     # our own icon set, drawn in code: AppGlyph and AppArt
 │  │        └─ theme/                     # design tokens + AppTheme / the OS skins
 │  ├─ test/                 # unit tests (run in the Linux container / CI)
 │  ├─ integration_test/ + test_driver/    # the `flutter drive` store-screenshot

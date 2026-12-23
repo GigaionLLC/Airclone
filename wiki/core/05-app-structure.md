@@ -281,7 +281,15 @@ as `CommandScope.spec`.
   keyboards and Ctrl elsewhere.
 - `AppLayout.mac` is left out of a build with `AIRCLONE_MAS` or `AIRCLONE_IOS_STORE`
   (`kMacLayoutInBuild`). A test checks that every iOS release lane sets the second one.
-- `mac` and `linux` have placeholder shells for now: Airclone's arrangement with their own keys and tabs.
+- `mac` has a window of its own from 600 px on (`MacShell`), on computers and in a browser; every other form,
+  and `linux` everywhere, still is Airclone's arrangement with its own keys and tabs.
+- In `mac` the side bar stands beside the files from 960 px and is a drawer below
+  ([mac_drawer.dart](../../app/lib/src/ui/mac/mac_drawer.dart)), through the same `sidePanesProvider` as
+  Explorer's. What leaves a narrow toolbar is on top of its (...) menu, the list of transfers included.
+- Lists, columns and Quick Look have one order, [`fileOrder`](../../app/lib/src/state/file_order.dart).
+  `SortKey.type` is only for a layout with `sortsByType`; going to another one falls back to the name.
+- `test/mac_whole_test.dart` runs every row of every menu and every key in every view;
+  `test/mac_pictures_test.dart` draws the window at three widths into `build/explorer_shots/`.
 
 ## 🪟 The Explorer layout (experimental)
 

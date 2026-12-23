@@ -1517,8 +1517,8 @@ class TitleBarSettingsRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (!ref.watch(titleBarSupportedProvider) ||
-        layoutSpec(ref.watch(chosenLayoutProvider)).titleBar == null) {
+    final look = layoutSpec(ref.watch(chosenLayoutProvider)).titleBar;
+    if (!ref.watch(titleBarSupportedProvider) || look == null) {
       return const SizedBox.shrink();
     }
     final c = AircloneTheme.of(context);
@@ -1536,7 +1536,9 @@ class TitleBarSettingsRow extends ConsumerWidget {
                     style: TextStyle(color: c.text, fontSize: 13),
                   ),
                   Text(
-                    'The tabs then go below the title bar instead of in it.',
+                    look.holdsTabs
+                        ? 'The tabs then go below the title bar instead of in it.'
+                        : 'The toolbar then goes below the title bar instead of in it.',
                     style: TextStyle(color: c.textFaint, fontSize: 11),
                   ),
                 ],
