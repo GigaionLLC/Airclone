@@ -16,10 +16,18 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
 ## [2026-12-23] - Notes of the final 1.2.0
 
 **Agent:** Claude Code (Claude Opus 5.6)
-**Files Modified:** `dev/releases/v1.2.0.md` (new), `docs/store/store-release-notes.txt`, this changelog
+**Files Modified:** `dev/releases/v1.2.0.md` (new), `docs/store/store-release-notes.txt`, both Apple listings,
+`docs/guide/browsing.md`, `docs/guide/platforms.md`, `.github/workflows/mas-release.yml`,
+`app/lib/src/state/engine_controller.dart`, `app/lib/src/state/dedupe.dart`, `app/lib/src/ui/dedupe_dialog.dart`,
+`app/lib/src/webui/webui_param_guards.dart`, their tests, this changelog
 **Database/API Changes:** None
-**Summary:** Jake asked for the full 1.2.0. The app is the one of v1.2.0-rc1 (build 171, never sent to a store). The
-store text names no style, because Apple's stores get it too and have no macOS Style.
+**Summary:** Jake asked for the full 1.2.0 (build 171, never sent to a store). A last review found, and this repairs:
+an old or broken program in Settings > rclone engine path stopped the engine at every start (1.1.0 did not use it
+then); `Find duplicates` took Google Drive shortcuts and SFTP links for copies; the Web UI inside the Mac App Store
+version offered macOS Style; Apple's review notes described the old design. The guide now says what deleting a link on
+an SFTP server does. Still open: make that delete safe in the app, and leave out SFTP links in `Find duplicates`
+behind an alias, union or combine too. The store text names no style, because Apple's
+stores get it too.
 
 ## [2026-12-23] - Invented names in examples, and a check for it
 

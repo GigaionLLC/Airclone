@@ -357,7 +357,9 @@ void main() {
       for (final line in lane.readAsLinesSync()) {
         final text = line.trim();
         if (text.startsWith('#')) continue;
-        if (text.contains('flutter build ios --release')) {
+        if (text.contains('flutter build ios --release') ||
+            lane.path.endsWith('mas-release.yml') &&
+                text.contains('flutter build web')) {
           found++;
           expect(
             text,
@@ -367,6 +369,6 @@ void main() {
         }
       }
     }
-    expect(found, greaterThan(0));
+    expect(found, greaterThan(1));
   });
 }

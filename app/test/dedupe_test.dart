@@ -48,6 +48,54 @@ void main() {
     });
   });
 
+  group('one file under two paths is not two copies', () {
+    Map<String, dynamic> file(String path, String id) => {
+      'Path': path,
+      'IsDir': false,
+      'ID': id,
+    };
+
+    test('a shortcut, whichever comes first', () {
+      final real = file('Work/Report.pdf', 'real');
+      final shortcut = file('A/Report.pdf', 'real\tshortcut');
+      expect(linkedPaths([shortcut, real]), {'A/Report.pdf'});
+      expect(linkedPaths([real, shortcut]), {'A/Report.pdf'});
+    });
+
+    test('the files behind a shortcut to a folder', () {
+      expect(
+        linkedPaths([
+          file('Album/1.jpg', 'one'),
+          file('Pictures/1.jpg', 'one'),
+          file('Pictures/2.jpg', 'two'),
+        ]),
+        {'Pictures/1.jpg'},
+      );
+    });
+
+    test('files without an ID, and real copies, stay', () {
+      expect(
+        linkedPaths([
+          file('a', ''),
+          file('b', ''),
+          file('c', 'x'),
+          file('d', 'y'),
+          {'Path': 'e', 'IsDir': false},
+        ]),
+        isEmpty,
+      );
+    });
+
+    test('links on an SFTP server are not listed', () {
+      String fs(String fs, String type) => dedupeScanFs(fs: fs, type: type);
+      expect(fs('server:', 'sftp'), 'server,skip_links=true:');
+      expect(fs('server:a:b', 'sftp'), 'server,skip_links=true:a:b');
+      expect(fs('server,skip_links=true:', 'sftp'), 'server,skip_links=true:');
+      expect(fs('gdrive:', 'drive'), 'gdrive:');
+      expect(fs('C:/', 'local'), 'C:/');
+    });
+  });
+
   group('findDuplicateGroups', () {
     DupFile f(String path, int size, Map<String, String> h) =>
         DupFile.fromJson(_item(path, path.split('/').last, size, hashes: h))!;

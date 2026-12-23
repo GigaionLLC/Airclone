@@ -56,6 +56,12 @@ class _Controller extends EngineController {
   final _World world;
 
   @override
+  Future<String?> versionOf(String path) async {
+    final text = File(path).readAsStringSync();
+    return text.contains('broken') ? null : text;
+  }
+
+  @override
   RcloneClient programClient(
     String path, {
     String? configPath,
@@ -72,6 +78,13 @@ class _World {
   bool Function(String version, String? password) starts = (_, _) => true;
   final log = <String>[];
 }
+
+/// Then that one is found, and used, instead.
+bool _rcloneOnPath() =>
+    Process.runSync(Platform.isWindows ? 'where' : 'which', [
+      'rclone',
+    ]).exitCode ==
+    0;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -135,6 +148,26 @@ void main() {
     await open().read(engineControllerProvider.notifier).bootstrap();
     expect(world.log, ['start v1.76.9']);
   });
+
+  for (final says in ['rclone v1.60.1', 'broken']) {
+    test('but not one that cannot be used: "$says"', () async {
+      final own = File('${support.path}/mine')..writeAsStringSync(says);
+      SharedPreferences.setMockInitialValues({'rclonePath': own.path});
+      c = open();
+      attachGlobalDiagnostics(c.read(diagnosticsProvider.notifier));
+      await engine().bootstrap();
+      expect(world.log, ['start $kStable']);
+      expect(now().isReady, isTrue);
+      final note = c.read(diagnosticsProvider).last;
+      expect(note.message, contains('rclone engine path'));
+
+      // With nothing else to run, its own message is better than none.
+      File('${support.path}/engine/$programName').deleteSync();
+      c = open();
+      await engine().bootstrap();
+      expect(world.log.last, isNot('start $kStable'), skip: _rcloneOnPath());
+    });
+  }
 
   test('it stays the choice when Airclone starts again', () async {
     serveVersions([kBeta]);

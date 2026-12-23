@@ -524,8 +524,14 @@ class RcloneEngine {
         return null;
       }
       await proc.exitCode.timeout(timeout, onTimeout: () => -1);
-      final line = text.split('\n').first.trim();
-      return RcloneVersion.parse(line) == null ? null : line;
+      // Not always the first line: a script around rclone may say something
+      // before it.
+      for (final line in text.split('\n').map((l) => l.trim())) {
+        if (line.startsWith('rclone v') && RcloneVersion.parse(line) != null) {
+          return line;
+        }
+      }
+      return null;
     } catch (_) {
       return null;
     }
