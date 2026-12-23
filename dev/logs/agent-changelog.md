@@ -13,24 +13,40 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-22] - Licenses page
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/licenses.dart` (new), `settings_screen.dart`, `main.dart`; test `licenses_test.dart`
+**Database/API Changes:** None
+**Summary:** Settings > About > Licenses lists everything Airclone is made of: the Dart packages, which Flutter knows, and rclone, mpv and FFmpeg, which it does not. It also says that Airclone is not connected with the makers of the file managers its styles are modelled on.
+
 ## [2026-12-22] - Advanced mode always on, Windows Style as the default look
 
 **Agent:** Claude Code (Claude Opus 5.6)
 **Files Modified:** `app/lib/src/state/` (`advanced_mode`, `look_intro`, `build_flavor`, `mount_policy`, `serve_policy`); `app/lib/src/ui/` (`settings_screen`, `look_intro`, `browser_pane`, `context_menu`, `transfer_options_dialog`); tests, new `advanced_mode_test`; guide, wiki, README
 **Database/API Changes:** `advanced_mode` is no longer read or written
 **Summary:** Everybody has what Advanced mode hid; its switch and the simple mode stay in the code, deprecated, behind `advancedModeSwitchProvider`. Windows Style is the default look and the Airclone design is retired on each kind of device where Windows Style is confirmed (none yet); whoever uses it keeps it and still finds it in the list. Faults that this showed to everybody, fixed with it: Mount and Serve buttons on phones and tablets, engine flags on iOS, the Mac App Store build and the Web UI, where they do nothing, a console button that pushed the path out of a narrow pane, a file menu whose end could not be reached in a low window, and a Serve dialog that broke when the engine named no protocol. The platform checklist has no Advanced column any more, and engine flags are ❌ for the App Store builds.
+
 ## [2026-12-22] - Transfers that show themselves, and menus people find
 
 **Agent:** Claude Code (Claude Opus 5.6)
 **Files Modified:** `app/lib/src/state/` (new `transfers_list`; `jobs_controller`, `transfer_service`, `scheduler_controller`), `rclone/models/job`; `ui/layout_kit/` (new `transfers_open`, `transfers_strip`); `ui/explorer/` (command bar, transfers, narrow and television forms, status bar); `ui/mac/` (toolbar, transfers); `ui/commands/`, `jobs_dock`, `mobile_home`, `settings_screen`; tests, new `transfers_list_test`, `transfers_sizes_test`; guide
 **Database/API Changes:** New preference `open_transfers_on_start`, on by default; `Job.inBackground`
 **Summary:** The list of transfers opens by itself when the user starts one, once per batch and without taking the keyboard, with a check box to turn that off. In Windows Style Transfers is one named button beside Details instead of an icon in the status bar, and in the narrow form "..." is at the top right with every row the wide one has, and Settings in the bar at the bottom.
+
 ## [2026-12-22] - New folders on S3 and other bucket storage
 
 **Agent:** Claude Code (Claude Opus 5.6)
 **Files Modified:** new `app/lib/src/state/bucket_folders.dart`; `app/lib/src/state/` (`file_ops`, `transfer_service`, `name_conflict`, `remote_nature`), `app/lib/src/ui/` (`file_op_dialogs`, `new_folder_action`, `mac/mac_file_area`), `app/lib/src/webui/webui_param_guards.dart`; tests, new `bucket_folders_test`, `bucket_folders_engine_test` (opt-in, real engine), `new_folder_note_test`; guide
 **Database/API Changes:** A file `.airclone` (small JSON) in new and in copied empty folders on storage that has no folders. The Web UI admits `directory_markers` as an inline option, for removing folders of other tools.
 **Summary:** A new folder on bucket storage was reported as made and was not there. It is now kept by a small `.airclone` file, said in one line, and every new folder is looked for afterwards, with the reason in plain words when it is missing. Empty folders are copied to a bucket too, and a folder that another tool keeps with a marker can be deleted. A source with nothing but that file counts as empty before a Sync.
+
+## [2026-12-22] - The web version carries its own fonts
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/tool/` (new `web_fonts.dart`, `web_fonts.sha256`); `app/web/` (new `flutter_bootstrap.js`, `fallback-fonts/OFL.txt`); `app/lib/src/webui/` (new `web_font_licenses`; `webui_assets`, `webui_server`), `main.dart`; `ci.yml`, `release.yml`, `mas-release.yml`; tests `web_fonts_test` (new), `webui_server_test`; guide, CI triage playbook
+**Database/API Changes:** None
+**Summary:** File names in Chinese, Arabic, Hindi, emoji and so on were boxes in a browser, because Flutter's web engine asks Google's server for those fonts and our Content-Security-Policy blocks that. The engine now gets them from Airclone itself: 724 files, 21.7 MB, fetched at build time, checked against committed sums, and required in every packaged copy. Desktop downloads grow by about 22 MB; phones do not.
 
 ## [2026-12-22] - Thumbnail tests that do not depend on how busy the PC is
 
@@ -52,6 +68,7 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
 **Files Modified:** `app/lib/src/ui/commands/` (`app_commands`, `command`, `command_menus`, `layout_keys`, `primary_key`, new `palette_commands`); `app/lib/src/ui/explorer/` (new `explorer_columns`; menus, keys, shell, This PC, navigation pane, tabs, address, captions, file area); new `app/lib/src/state/system_dates*.dart`, `app/lib/src/ui/change_failure.dart`, `ui/layout_kit/drag_keys_held.dart`; `layout_spec`, `place_drop`, `op_failure`, `home_screen`, `shortcuts_dialog`; tests; guide
 **Database/API Changes:** New preference `explorer_columns_v1` (widths and hidden columns)
 **Summary:** Explorer's menus have Open, Group by, Content and the four switches of Show, its column titles have a menu and are remembered, dates follow the system, and tooltips and F1 name the keys of a Mac and leave out those a browser keeps. The palette has the menus' commands in every layout with its own shell; Airclone's stays as it was.
+
 ## [2026-12-22] - Windows Style: nothing is changed that was not picked
 
 **Agent:** Claude Code (Claude Opus 5.6)
@@ -86,6 +103,7 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
 **Files Modified:** `app/lib/src/ui/mac/*`; `app/lib/src/state/`: `arranged_layout.dart`, `browser_controller.dart`, `explorer_view.dart`; `app/lib/src/ui/`: `commands/app_commands.dart`, `layouts/layout_spec.dart`, `layouts/layout_session.dart`, `layout_kit/menu_panel.dart`, `icons/command_glyphs.dart`, `shortcuts_dialog.dart`, `browser_pane.dart`, `mobile_home.dart`; `app/test/mac_{style,item,shell}_test.dart`, `app/test/support/mac_rig.dart`, `app/test/{layout_switch,app_commands}_test.dart`; wiki
 **Database/API Changes:** None. `ViewMode` has a sixth value, `gallery`, which can be stored in the view memory of macOS Style.
 **Summary:** macOS Style has a window of its own instead of Airclone's: side bar, toolbar, tabs, path bar, status bar and preview, with sizes and colors in one file and our own icons. The files in it are still drawn by Airclone's views. Its list folds folders open in place, a new sort by date or size starts with the newest or largest, and F6 goes round the window. It is still experimental; no other layout changes.
+
 ## [2026-12-22] - Remembered answers that had become wrong, and tasks that start while files are put back
 
 **Agent:** Claude Code (Claude Opus 5.6)
@@ -124,6 +142,7 @@ The Explorer layout gets Command on Apple keyboards and more keys. Builds for Ap
 **Files Modified:** `app/lib/src/ui/layout_kit/` (moved out of `ui/explorer/`); `app/lib/src/ui/explorer/`; `app/lib/src/state/`: `layout_options.dart` (new), `explorer_view.dart`, `shell_layout.dart`; `ui/commands/side_panes.dart`; `pubspec.yaml` (`intl`, already locked); tests `layout_kit_test.dart`, `layout_options_test.dart`, `explorer_options_test.dart`, `support/explorer_names.dart`
 **Database/API Changes:** New preference `layout_options_v1`; `explorer_view_v1` may hold `groupBy`
 **Summary:** The parts every layout needs have neutral names and take their look from the layout. Options, grouping, a Content view, a preview pane and check boxes have their place in the code; no menu offers them yet, so nothing looks different.
+
 ## [2026-12-22] - A copy or sync onto itself under two names
 
 **Agent:** Claude Code (Claude Opus 5.6)
@@ -181,6 +200,7 @@ takes down leaves its engine to the next one. A bandwidth limit reaches every en
 **Summary:** One press of Play/Pause, Pause or Stop is one press. Texts begin below the title bar on every touch device and scroll with a remote;
 Left and Right go through photos. Back is one step in the folder picker and in Add a remote (Android only), no text field takes the focus by
 itself on a television, and the picture moves up when its keyboard would cover the field.
+
 ## [2026-12-22] - Thumbnails: review fixes
 
 **Agent:** Claude Code (Claude Opus 5.6)
@@ -200,6 +220,7 @@ silent remote again, as F5 does. "Load missing" and "Make thumbnails again" act 
 **Summary:** A download for a thumbnail ends after 20 s without a byte, not after 20 s, and then really stops; it is asked again only by hand. One tested rule decides what is downloaded: not over 10 MB or of unknown size from a remote, not a
 kind this device cannot decode, and on mobile data only small pictures. Each remote has its own places in the line. Both sizes come from one download. The Explorer layout shows whole pictures, never enlarged; a folder shows one picture
 inside a folder shape, on this computer only unless asked. Choices per place, a Settings group, "Load all" with a question, progress and Stop, and a disk limit.
+
 ## [2026-12-22] - Explorer layout: the tabs stand in the Windows title bar
 
 **Agent:** Claude Code (Claude Opus 5.6)
@@ -212,6 +233,7 @@ inside a folder shape, on this computer only unless asked. Choices per place, a 
 **Summary:** Only while the Explorer layout shows its row of tabs, and switched while running. Our minimize, maximize and close are above
 every dialog. Setting: Use the Windows title bar. Checked by script on a real window (styles, rectangles, hit tests, maximize, tray, full
 screen); how it looks, Snap Layouts, Narrator and a second monitor at another scale still need a person.
+
 ## [2026-12-22] - Big paste, after review: empty folders, forgotten jobs
 
 **Agent:** Claude Code (Claude Opus 5.6)
@@ -232,6 +254,7 @@ slots. Without any numbers from the engine, the files say whether one was left a
 about 16 jobs at a time and never twice at once, and it gets 100 plain copies or moves at a time. A file the engine left alone is reported even when
 its numbers are forgotten. A copied folder keeps its empty subfolders where the remote can hold them. Quitting warns about a file that may stay behind
 unfinished; the conflict question reads right for one item and focuses "Keep both".
+
 ## [2026-12-22] - Airclone starts with a damaged settings file, and small fixes at the start
 
 **Agent:** Claude Code (Claude Opus 5.6)
@@ -248,6 +271,7 @@ Tab goes through every choice before the button, nothing moves when another layo
 has its remembered view; a wrong password and the engine's state are said in plain words.
 **Review:** A file counts as damaged only when two reads in a row find the same bytes, so one that another program is still writing is never
 renamed or replaced; the copy is named also when nothing can be stored after it; a click beside the message no longer closes it unread.
+
 ## [2026-12-22] - The choice of look: after two reviews
 
 **Agent:** Claude Code (Claude Opus 5.6)
@@ -327,6 +351,7 @@ and transfers. Simulated sizes only.
 **Summary:** Explorer no longer needs 700 x 470. Medium windows and tablets have side panes over the files, finger sizes and long-press
 menus; low windows put all bars in one row. Phone and television are experimental with a simple bar. The Airclone layout is unchanged.
 Checked at simulated sizes only, not on a real tablet, phone or television.
+
 ## [2026-12-22] - Choose how Airclone looks
 
 **Agent:** Claude Code (Claude Opus 5.6)
@@ -343,6 +368,7 @@ close the page first; those two changes have not been run. Reviewed the same day
 counted on that device, a stored look always means an existing user, the app's own config is checked for remotes on phones and
 the App Store build, a second press closes nothing behind the page, and Airclone is not called the suggestion for a system
 whose own layout is still experimental.
+
 ## [2026-12-22] - Our own icon set, drawn in code
 
 **Agent:** Claude Code (Claude Opus 5.6)
@@ -354,6 +380,7 @@ soft style from the same drawings. Lines are fitted to device pixels, and the ic
 clear at 16 and at 125% and 150%. A second pass redrew 33 glyphs and 2 pictures that were unclear when small or too close to
 another set's drawing. No screen uses them yet:
 `wiki/components/app-glyphs.md` lists which glyph replaces which icon. Contact sheets go to `app/build/icon_sheets`.
+
 ## [2026-12-22] - A headless lab for the desktop app
 
 **Agent:** Claude Code (Claude Opus 5.6)
@@ -415,6 +442,7 @@ order. No shell shows it yet, and the current toolbar and menus are as before.
 **Summary:** The desktop shell's regions moved out of `home_screen.dart` unchanged, one file each; `HomeScreen` now picks the shell
 from the saved layout, which is read before the first frame. The Explorer shell is a stand-in that shows the current one.
 Nobody who has not chosen a layout sees a difference.
+
 ## [2026-12-22] - Renaming a folder works
 
 **Agent:** Claude Code (Claude Opus 5.6)
@@ -426,6 +454,7 @@ case goes through a temporary name where the remote treats both as one, and is u
 failure deletes nothing and names the folders that hold the files. Checked against rclone 1.75.1 on a Windows disk and crypt.
 
 ---
+
 ## [2026-12-22] - Review of the merged layout branches
 
 **Agent:** Claude Code (Claude Opus 5.6)
