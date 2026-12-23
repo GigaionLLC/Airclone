@@ -221,7 +221,7 @@ void main() {
       file,
       containsAllInOrder([
         'Open',
-          'Open in another app…',
+        'Open in another app…',
         'Copy to box',
         'Move to box',
         'Transfer',

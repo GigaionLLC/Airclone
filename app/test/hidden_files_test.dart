@@ -385,10 +385,7 @@ void main() {
     final path = dir.path.replaceAll(r'\', '/');
     final found = windowsHiddenNames([path, '$path/none', '$path/']);
     expect(found.keys, [path, '$path/']);
-    expect(
-      found[path]!.where((n) => n != '.' && n != '..'),
-      ['secrèt.txt'],
-    );
+    expect(found[path]!.where((n) => n != '.' && n != '..'), ['secrèt.txt']);
     // As the app asks, off the main thread.
     expect(await compute(windowsHiddenNames, [path]), {path: found[path]});
   }, skip: !Platform.isWindows);
