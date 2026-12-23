@@ -2,7 +2,6 @@
 /// gaps where a folder becomes a bookmark.
 library;
 
-import 'package:airclone_rc/airclone_rc.dart' show RcloneFile;
 import 'package:flutter/material.dart';
 
 import '../../state/bookmarks_controller.dart';
@@ -55,15 +54,16 @@ class LinuxPlaceDrop extends StatelessWidget {
 /// The folders among [files], as bookmarks and in their order. None for files
 /// from another app.
 List<Bookmark> linuxPinsOf(PaneDragData? files) => [
-  for (final f in files?.files ?? const <RcloneFile>[])
-    if (f.isDir)
-      Bookmark(
-        name: files!.remote.name,
-        type: files.remote.type,
-        fs: files.remote.fs,
-        path: joinPath(files.parentPath, f.name),
-        isLocal: files.remote.isLocal,
-      ),
+  for (final g in files?.folders ?? const <DragFolder>[])
+    for (final f in g.files)
+      if (f.isDir)
+        Bookmark(
+          name: files!.remote.name,
+          type: files.remote.type,
+          fs: files.remote.fs,
+          path: joinPath(g.parentPath, f.name),
+          isLocal: files.remote.isLocal,
+        ),
 ];
 
 /// A gap between two places. Folders dropped in it become bookmarks; nothing is

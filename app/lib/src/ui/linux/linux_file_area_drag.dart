@@ -2,25 +2,24 @@ part of 'linux_file_area.dart';
 
 /// Dragging files out and in.
 extension _Dragging on _LinuxFileAreaState {
-  /// What a drag from the pressed item carries: what is selected in its own
-  /// folder. Items selected elsewhere are left out rather than sent from a
-  /// folder they are not in.
+  /// What a drag from the pressed item carries: all that is selected, each from
+  /// the folder it is in, or an item that is not selected alone.
   PaneDragData? _startDrag() {
     final row = _rows.row(_press?.id);
     _press = _click = null;
     final remote = _state.remote;
     if (row == null || remote == null) return null;
     final picked = _selection.selected;
-    final files = [
-      for (final r in _rows.all)
-        if (r.file != null && r.folder == row.folder && picked.contains(r.id))
-          r.file!,
+    final taken = [
+      if (picked.contains(row.id))
+        for (final r in _rows.all)
+          if (r.file != null && picked.contains(r.id)) r,
     ];
-    return PaneDragData(
-      remote,
-      row.folder,
-      picked.contains(row.id) ? files : [row.file!],
-    );
+    if (taken.isEmpty) taken.add(row);
+    if (row.tree case final pressed?) {
+      return dragOf(remote, pressed, [for (final r in taken) r.tree!]);
+    }
+    return PaneDragData(remote, row.folder, [for (final r in taken) r.file!]);
   }
 
   /// A drag of [files], or of files from another app when null, is at [at].
@@ -146,12 +145,10 @@ extension _Dragging on _LinuxFileAreaState {
     _node.requestFocus();
     final ctrl = _ctrl;
     final tab = _place.$1;
-    final ran = await transferNamesIntoFolder(
+    final ran = await transferSourcesInto(
       w.context,
       w.ref,
-      srcRemote: files.remote,
-      srcParentPath: files.parentPath,
-      names: [for (final f in files.files) f.name],
+      sources: dragSources(files),
       destRemote: target.remote,
       destPath: target.path,
       type: target.moves ? JobType.move : JobType.copy,

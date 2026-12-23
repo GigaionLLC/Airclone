@@ -260,7 +260,8 @@ extension _Drawing on _LinuxFileAreaState {
     final clip = ref.watch(clipboardControllerProvider);
     final cut = {
       if (clip.isCut && clip.remote == s.remote)
-        for (final f in clip.files) joinPath(clip.parentPath, f.name),
+        for (final g in clip.folders)
+          for (final f in g.files) joinPath(g.parentPath, f.name),
     };
     final only = s.search.inSubfolders || s.selectionCount == 1;
     final names = ref.watch(layoutOptionsProvider);
