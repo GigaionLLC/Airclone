@@ -87,7 +87,9 @@ Future<void> previewEntry(
   if (now.search.inSubfolders) {
     if (now.search.hits.any((h) => h.absPath == to)) ctrl.selectSearchHit(to);
   } else if (now.viewMode.byPath) {
-    ctrl.selectTreeOnly(to);
+    // The tree takes any path. One that is gone must not stay selected.
+    final there = now.childrenOf(loc.parentPath) ?? const [];
+    if (there.any((f) => f.name == last!.name)) ctrl.selectTreeOnly(to);
   } else {
     ctrl.setSelection({last!.name});
   }

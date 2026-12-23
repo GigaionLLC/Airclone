@@ -39,6 +39,12 @@ class _Client extends ShellClient {
     String method, [
     Map<String, dynamic>? params,
   ]) async {
+    if (method == 'operations/deletefile') {
+      for (final list in folders!.values) {
+        list.removeWhere((e) => e['Path'] == params!['remote']);
+      }
+      return const {};
+    }
     if (method == 'operations/list') await hold[params?['remote']]?.future;
     final answer = await super.rpc(method, params);
     return answer['list'] == null
@@ -131,6 +137,41 @@ void main() {
       await shell.key(LogicalKeyboardKey.escape);
       expect(shell.state(0).tree.selected, {'Photos/two.bin'});
     });
+
+    for (final tree in [false, true]) {
+      _test('leaves nothing selected that was deleted in it'
+          '${tree ? ', in the tree' : ''}', (t) async {
+        final (shell, client) = await _pump(t);
+        await shell.pane(0).navigateTo(tree ? '' : 'Photos');
+        if (tree) {
+          shell.container
+              .read(explorerViewProvider.notifier)
+              .choose(0, ExplorerView.tree);
+          await t.pumpAndSettle();
+          await shell.pane(0).toggleExpand('Photos');
+          shell.pane(0).selectTreeOnly('Photos/one.bin');
+        } else {
+          shell.pane(0).setSelection({'one.bin'});
+        }
+        await t.pumpAndSettle();
+        await shell.key(LogicalKeyboardKey.enter);
+        for (final last in [false, true]) {
+          await t.tap(find.byTooltip('Delete').last);
+          await t.pumpAndSettle();
+          // The folder does not answer after the last one.
+          if (last) client.hold['Photos'] = Completer();
+          await t.tap(find.text('Delete').last);
+          for (var i = 0; i < 10; i++) {
+            await t.pump(const Duration(milliseconds: 100));
+          }
+        }
+        expect(_look, findsNothing);
+        expect(shell.picked, isEmpty);
+        expect(shell.state(0).tree.selected, isEmpty);
+        client.hold.remove('Photos')!.complete();
+        await t.pumpAndSettle();
+      });
+    }
 
     _test('changes nothing in the Airclone layout', (t) async {
       final (shell, _) = await _pump(t, prefs: const {});

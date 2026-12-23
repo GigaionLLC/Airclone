@@ -22,6 +22,10 @@ import 'theme/tokens.dart';
 import 'touch.dart' show textEditingHasFocus;
 import 'tv.dart' show tvOverscan;
 
+/// Changes each time Quick Look opens, so that what plays beside the files can
+/// stop: the same film would sound twice.
+final quickLooksOpenedProvider = StateProvider<int>((_) => 0);
+
 /// Opens an immersive Quick Look overlay over [entries] (a listing within
 /// [parentPath] of [remote]), starting near [startIndex]. Only files are shown;
 /// folders are skipped. Reuses [PreviewContent] for the body.
@@ -51,8 +55,9 @@ Future<void> showQuickLook(
   /// lost when the barrier is tapped, so this fires the moment it happens.
   VoidCallback? onChanged,
 
-  /// Told each time another file comes on screen, not about the first.
-  ValueChanged<RcloneFile>? onShows,
+  /// Told each time another file comes on screen, not about the first. Null once
+  /// the last one was deleted.
+  ValueChanged<RcloneFile?>? onShows,
 
   /// The folder's FULL listing, when [entries] is a filtered view of it. A
   /// video finds its subtitle files here, and a filter for `mkv` must not hide
@@ -81,6 +86,10 @@ Future<void> showQuickLook(
     _ => false,
   };
 
+  ProviderScope.containerOf(
+    context,
+    listen: false,
+  ).read(quickLooksOpenedProvider.notifier).state++;
   return showGeneralDialog<void>(
     context: context,
     barrierDismissible: !fullscreen,
@@ -187,7 +196,7 @@ class _QuickLook extends ConsumerStatefulWidget {
   final VoidCallback? onChanged;
 
   /// See showQuickLook.
-  final ValueChanged<RcloneFile>? onShows;
+  final ValueChanged<RcloneFile?>? onShows;
 
   /// See showQuickLook. Only read for sidecar subtitles.
   final List<RcloneFile> allSiblings;
@@ -359,6 +368,7 @@ class _QuickLookState extends ConsumerState<_QuickLook> {
     final at = _files.indexWhere((f) => identical(f, file));
     if (at < 0) return;
     if (_files.length == 1) {
+      widget.onShows?.call(null);
       // Nothing left to show, so close - this overlay and nothing else: it may
       // be closing already, or have a dialog on top of it.
       final route = ModalRoute.of(context);

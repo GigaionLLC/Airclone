@@ -17,6 +17,7 @@ import '../format.dart';
 import '../layout_kit/home_pick.dart';
 import '../layout_kit/text_size.dart';
 import '../preview_dialog.dart';
+import '../quick_look.dart' show quickLooksOpenedProvider;
 import '../theme/tokens.dart';
 import 'explorer_details_pane.dart';
 import 'explorer_menu_commands.dart';
@@ -171,6 +172,15 @@ class _FilePreviewState extends ConsumerState<_FilePreview> {
 
   @override
   Widget build(BuildContext context) {
+    // Quick Look plays the same file. Afterwards this one waits for Play again.
+    ref.listen(quickLooksOpenedProvider, (_, _) {
+      if (_plan case final plan? when _plays) {
+        setState(() {
+          _plan = (cost: plan.cost, ask: true);
+          _agreed = false;
+        });
+      }
+    });
     final plan = _plan;
     if (plan == null) return const SizedBox.expand();
     if (plan.ask && !_agreed) {

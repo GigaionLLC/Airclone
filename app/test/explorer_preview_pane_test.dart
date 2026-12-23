@@ -2,6 +2,8 @@
 /// behind it sends its files bit by bit and records what was asked of it.
 library;
 
+import 'dart:async';
+
 import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/device_form.dart';
 import 'package:airclone/src/state/thumbnail_rule.dart';
@@ -12,9 +14,11 @@ import 'package:airclone/src/ui/explorer/explorer_preview_pane.dart';
 import 'package:airclone/src/ui/explorer/explorer_shell.dart';
 import 'package:airclone/src/ui/media_preview.dart';
 import 'package:airclone/src/ui/preview_dialog.dart';
+import 'package:airclone/src/ui/quick_look.dart';
 import 'package:airclone/src/ui/theme/tokens.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -236,6 +240,21 @@ void main() {
     await t.pump(const Duration(seconds: 2));
     expect(_shows(MediaPreviewBody), findsNothing);
     expect(_says('Preview downloads 300 MB.'), findsOneWidget);
+    await t.tap(_says('Play'));
+    await t.pump();
+    expect(_shows(MediaPreviewBody), findsOneWidget);
+    // Quick Look plays it itself, so this one stops and waits again.
+    unawaited(
+      showQuickLook(t.element(find.byType(ExplorerShell)), kDrive, '', [
+        const RcloneFile(name: 'x.bin', path: 'x.bin', isDir: false),
+      ], 0),
+    );
+    await t.pump();
+    expect(_shows(MediaPreviewBody), findsNothing);
+    await t.pump(const Duration(seconds: 1));
+    Navigator.of(t.element(find.byType(ExplorerShell))).pop();
+    await t.pump(const Duration(seconds: 1));
+    expect(_shows(MediaPreviewBody), findsNothing);
     await t.tap(_says('Play'));
     await t.pump();
     expect(_shows(MediaPreviewBody), findsOneWidget);
