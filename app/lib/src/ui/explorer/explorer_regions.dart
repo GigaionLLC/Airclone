@@ -13,7 +13,11 @@ class _RegionNode extends FocusNode {
   FocusNode? last;
 
   static bool _usable(FocusNode? n) =>
-      n != null && n.context != null && n.canRequestFocus && !n.skipTraversal;
+      n != null &&
+      // A node that is gone still knows where it was.
+      (n.context?.mounted ?? false) &&
+      n.canRequestFocus &&
+      !n.skipTraversal;
 
   FocusNode? get entry => _usable(last) && last!.ancestors.contains(this)
       ? last
