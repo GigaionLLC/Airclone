@@ -71,6 +71,7 @@ class LayoutSpec {
     this.leave,
     this.theme,
     this.titleBar,
+    this.tvText,
     this.isSolid = false,
     this.namesBin = false,
     this.explorerViews = false,
@@ -111,6 +112,10 @@ class LayoutSpec {
 
   /// Null while no row of it stands in the title bar.
   final TitleBarLook? titleBar;
+
+  /// How large the letters of questions and pages that all layouts share are on a
+  /// television, at least; 1 is as at a desk. Null leaves them.
+  final double? tvText;
 
   /// Nothing behind the window shows through it.
   final bool isSolid;
