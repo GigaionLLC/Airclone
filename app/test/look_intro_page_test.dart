@@ -989,7 +989,8 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.select, platform: 'android');
       await tester.pumpAndSettle();
       expect(_page, findsNothing);
-      expect(await _stored(), {'skin': 'macos', kLookSeenKey: 1});
+      // That was not the question everybody gets once.
+      expect(await _stored(), {'skin': 'macos'});
     }, variant: shellPlatform);
 
     testWidgets('a screen reader hears one named choice at a time', (
