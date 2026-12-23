@@ -318,7 +318,7 @@ remote's **⋯** menu. It replaces only the sign-in and keeps every other settin
 delete and re-add the remote. See [Signing in again](getting-started.md#signing-in-again).
 
 A remote with a user name and password (SFTP, WebDAV, FTP…) says *did not accept the user name or
-password* instead. Correct them in the remote's settings, then press **Try again**.
+password* instead. Correct them with **Edit remote…** beside the message, or in the remote's settings, then press **Try again**.
 
 ---
 
@@ -386,9 +386,11 @@ inside one, and they still do.
 
 Two things this is **not**, if a folder is still missing after updating:
 
-- **A hidden file setting**, unless you use Windows Style: there, look at **View → Show → Hidden
-  items**. The status bar says how many are not shown. The Airclone layout has no such setting; it
-  shows what the engine reports.
+- **A hidden file setting**, if you use the Airclone design from before: it has none and shows what the
+  engine reports. The three styles do have one, and say how many files are not shown. In Windows Style it is
+  **View → Show → Hidden items**, in macOS Style **View → Show Hidden Files** or `Cmd+Shift+.`
+  (`Ctrl+Shift+.` on Windows and Linux), and in Linux Style **Show hidden files** in the menu of the view
+  button, or `Ctrl+H`.
 - **A permission problem.** The legacy compatibility junctions in your home
   folder (`Application Data`, `Cookies`, `My Documents` and friends) are now
   visible too, and Windows genuinely refuses to open them. They are a quirk of

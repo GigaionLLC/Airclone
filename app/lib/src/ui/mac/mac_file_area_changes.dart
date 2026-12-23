@@ -48,9 +48,10 @@ extension _Changing on _MacFileAreaState {
     if (name == '.' || name == '..' || name.contains('/')) {
       return '"$name" cannot be used as a name.';
     }
-    return there.any((e) => e.name == name)
-        ? 'A file or folder named "$name" already exists here.'
-        : null;
+    final taken = there.where((e) => e.name == name).firstOrNull;
+    return taken == null
+        ? null
+        : takenNameText(name, hiddenOf(_state, row.parentPath, taken));
   }
 
   /// [remote] and [place] are those the name was edited in: the box also ends

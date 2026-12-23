@@ -13,6 +13,27 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-23 04:30] - macOS Style: hidden files, the way up, and a refused password
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/mac/*`; `app/lib/src/state/{hidden_files,column_lister,column_view,pane_columns,browser_controller,sign_in_failure}.dart`; `app/lib/src/ui/`: `commands/{app_commands,home_folder,primary_key}.dart`, `layouts/layout_spec.dart`, `layout_kit/{folder_failed,kit_tv_files,kit_tv_menus}.dart`; tests `mac_hidden` and `enclosing_folder` (new), `hidden_files`, `explorer_together`, `sign_in_failure`, `mac_keys`; guide and wiki
+**Database/API Changes:** None. The choice for hidden files is the one the other two styles share (`layout_options_v1`).
+**Summary:** Hidden files can be left out in macOS Style: Cmd+Shift+. or Ctrl+Shift+., and "Show Hidden Files" in the View menu. The status bar, the end of the files on a phone and the header on a television say how many are not shown. What is left out is in no selection, delete, count, column, search, Quick Look or typing, also when it was selected before; the columns do this in the pane itself, and ask Windows for its hidden flags before the rows show. A file renamed to a hidden name in the columns is no longer selected. Up from Documents and other places in the user's own folder goes to that folder. When a remote refuses the password, Windows and macOS Style and the television form offer "Edit remote…" and list the folder again afterwards; Linux Style has a message of its own and does not have it yet.
+
+## [2026-12-23 03:00] - The three styles are the choice, on every device
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/{app_layout,look_intro,look_preview,restore_tabs}.dart`; `app/lib/src/ui/{look_intro,look_intro_preview,settings_screen,tv}.dart`, `layout_kit/kit_tv_look.dart`; tests `look_intro*`, `app_layout`, `layout_*`, `explorer_shell`, `explorer_title_bar`; guide, wiki, release notes
+**Database/API Changes:** None. `layoutStatusProvider` is new, for tests. `layout_phone` also counts on a tablet that has no choice of its own, and the other way round.
+**Summary:** Windows, macOS and Linux Style are confirmed on computers, web, phones, tablets and televisions, one line per form in `AppLayout.status`. A new user gets Windows Style selected and keeps it by closing the page; someone who had the colors of a system finds that style selected; the Airclone design is only offered to who has it. "Show experimental layouts" is gone from Settings while nothing is experimental. Three faults of the page fixed: trying a style on a phone or tablet wrote down the open tabs, on a television it moved the focused card off the screen, and a foldable had the old design on its other screen.
+
+## [2026-12-22 23:50] - macOS Style on phones and tablets
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/mac/*`; tests `mac_compact`, `mac_tablet`, `mac_touch_*`
+**Database/API Changes:** None
+**Summary:** A phone and a very narrow window show one page at a time: Browse with every place, Recents and Transfers at the bottom, a folder with a large title that goes into the bar, and menus as sheets. Select picks several files, and the bar then has what can be done with them. A tablet has the window with larger parts, and fingers in the columns. Holding a file opens its menu. Tested with random use on a slow and changing remote.
+
 ## [2026-12-22 23:40] - Linux Style: small windows, phones and tablets
 
 **Agent:** Claude Code (Claude Opus 5.6)

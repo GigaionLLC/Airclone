@@ -81,9 +81,12 @@ class CommandKey {
   /// [ctrlToo], Ctrl also counts as the main modifier on an Apple keyboard.
   bool accepts(KeyEvent event, HardwareKeyboard held, {bool ctrlToo = false}) {
     if (!isHere) return false;
-    // With Shift, some systems name a digit by the sign above it.
+    // With Shift, some systems name a digit or the dot by the sign above it.
     if (event.logicalKey != trigger &&
-        !(shift && _digits[event.physicalKey] == trigger)) {
+        !(shift &&
+            (_digits[event.physicalKey] == trigger ||
+                event.physicalKey == PhysicalKeyboardKey.period &&
+                    trigger == LogicalKeyboardKey.period))) {
       return false;
     }
     if (held.isShiftPressed != shift || held.isAltPressed != alt) return false;

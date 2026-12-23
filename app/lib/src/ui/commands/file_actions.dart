@@ -233,6 +233,10 @@ Future<void> deleteGroups(
   await ctrl.reloadFolders(groups.map((g) => g.parentPath), tab: tab);
 }
 
+/// [file] in [folder] when it is not on screen because it is hidden, else null.
+RcloneFile? hiddenOf(BrowserState state, String folder, RcloneFile file) =>
+    hiddenAmong(state, folder, [file]).firstOrNull;
+
 /// Those of [files] in [folder] that are not on screen because they are hidden.
 List<RcloneFile> hiddenAmong(
   BrowserState state,

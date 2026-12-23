@@ -26,7 +26,7 @@ String macStatus(BrowserState s) {
     return '${groupDigits(picked)} selected in ${macFolderName(s.remote, from)}';
   }
   final filtered = s.filter.trim().isNotEmpty;
-  final all = s.openEntries.length + _foldedOut(s);
+  final all = s.shownIn(s.openFolder, s.openEntries).length + _foldedOut(s);
   // In columns only the one it was typed in is filtered.
   final n = switch (s.columns) {
     final now? => now.rowsIn(s.openFolder)?.length ?? all,
@@ -46,8 +46,14 @@ String macStatus(BrowserState s) {
 
 /// How many more a list shows below folders that are folded out. They count, as
 /// they can be selected with the others.
-int _foldedOut(BrowserState s) {
-  if (s.viewMode != ViewMode.tree) return 0;
+int _foldedOut(BrowserState s) => [
+  for (final folder in _openBelow(s))
+    s.shownIn(folder, s.childrenOf(folder) ?? const []).length,
+].fold(0, (n, more) => n + more);
+
+/// The folders folded out in a list, as far as they are on screen.
+List<String> _openBelow(BrowserState s) {
+  if (s.viewMode != ViewMode.tree) return const [];
   final open = s.tree.expanded;
   bool seen(String folder) {
     for (var at = folder; at != s.path; at = parentOf(at)) {
@@ -58,9 +64,34 @@ int _foldedOut(BrowserState s) {
 
   return [
     for (final folder in open)
-      if (folder != s.path && seen(folder))
-        s.shownIn(folder, s.childrenOf(folder) ?? const []).length,
-  ].fold(0, (n, more) => n + more);
+      if (folder != s.path && seen(folder)) folder,
+  ];
+}
+
+/// How many hidden items are not shown: of the open folder, of those folded out
+/// in it, or of what a search found.
+int macHiddenCount(BrowserState s) => s.search.inSubfolders
+    ? s.search.status == SearchScanStatus.done
+          ? s.search.leftOut
+          : 0
+    : [
+        s.openFolder,
+        ..._openBelow(s),
+      ].fold(0, (n, folder) => n + s.leftOutIn(folder));
+
+/// [macHiddenCount] in words, or null when nothing is left out.
+String? macHidden(BrowserState s) {
+  if (s.remote == null || s.activeIsConsole) return null;
+  final n = macHiddenCount(s);
+  if (n == 0) return null;
+  // Of another folder than the one the words before it are about.
+  final beside =
+      !s.search.inSubfolders &&
+      s.selectionCount > 0 &&
+      s.selectionFolder != s.openFolder;
+  return beside
+      ? '${groupDigits(n)} hidden in ${macFolderName(s.remote, s.openFolder)}'
+      : '${groupDigits(n)} hidden';
 }
 
 String _found(BrowserState s) {
@@ -111,9 +142,15 @@ class MacStatusBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = MacStyle.of(context);
     final pane = ref.watch(activePaneProvider);
-    final (remote, console, text, hint) = ref.watch(
+    final (remote, console, text, hidden, hint) = ref.watch(
       paneProvider(pane).select(
-        (p) => (p.remote, p.activeIsConsole, macStatus(p), macStatusHint(p)),
+        (p) => (
+          p.remote,
+          p.activeIsConsole,
+          macStatus(p),
+          macHidden(p),
+          macStatusHint(p),
+        ),
       ),
     );
     final icons = ref.watch(
@@ -134,6 +171,7 @@ class MacStatusBar extends ConsumerWidget {
       final free = macFree(ref.watch(placeStorageProvider(remote)).valueOrNull);
       said = [
         if (text.isNotEmpty) text,
+        ?hidden,
         ?hint,
         if (free != null) '${humanSize(free)} available',
       ].join(', ');

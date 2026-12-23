@@ -719,6 +719,11 @@ Apple's stores or the `.ipa`. Keys are written for a Mac here; elsewhere `Ctrl` 
 - **The side bar** has your favorites, disks and clouds. In a window under 960 pixels wide it opens over the files.
 - **The path bar** at the bottom shows the folders above the one you are in. Click one to go there.
 - **`Cmd+I`** opens Get Info, and **`Cmd+Shift+G`** asks for a folder to go to.
+- **Hidden files**, whose names start with a dot, are shown paler. `Cmd+Shift+.` or **View → Show Hidden Files** hides
+  them and brings them back. While they are hidden the status bar says how many there are, and nothing you do to
+  all files touches them. Only a folder you copy, move or delete still takes everything that is in it.
+- **`Cmd+↑`** goes to the folder around this one. From Documents, Downloads and other places in your own folder that is your
+  own folder, and from there the page with all places.
 - **The `...` button** has every command, sorted like the menu bar of a Mac: File, Edit, View, Go and Window.
 - **On a Mac `Cmd+Backspace` deletes**; elsewhere `Delete` does. As in the Finder there is no cut on a Mac: copy, then
   `Cmd+Option+V` moves the files here.
@@ -735,7 +740,7 @@ Arranged like Nautilus, the Files app of GNOME. You can have it on every system.
 - **All locations** lists your disks and clouds, and the side bar has your bookmarks. `Ctrl+D` adds the open
   folder to them. It does not delete anything.
 - **Transfers** is at the bottom of the side bar while it is shown, otherwise in the top bar.
-- **Hidden files** are shown or not with `Ctrl+H`; on a Mac use the menu.
+- **Hidden files** are shown or not with `Ctrl+H`; on a Mac use the menu. The three styles share this choice.
 - **In a small window and on a phone** the path is at the top and the buttons are at the bottom. Hold a file to
   begin a selection, or choose **Select items** in the menu.
 

@@ -8,9 +8,10 @@ import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
 import '../../state/diagnostics.dart' show redactSensitive;
 import '../../state/google_sign_in.dart';
-import '../../state/reconnect.dart';
-import '../add_remote_dialog.dart';
+import '../../state/layout_options.dart';
+import '../../state/reconnect.dart' show remoteUsesSignInProvider;
 import '../commands/window_scope.dart';
+import '../layout_kit/facts.dart' show countOf;
 import '../layout_kit/folder_failed.dart';
 import '../theme/tokens.dart';
 import 'mac_icons.dart';
@@ -23,7 +24,9 @@ enum MacFolderState { notAsked, loading, failed, empty, shown }
 MacFolderState macFolderState(BrowserState s, String folder) {
   final rows = s.childrenOf(folder);
   final first = folder == s.path;
-  if (rows != null && rows.isNotEmpty) return MacFolderState.shown;
+  if (rows != null && s.shownIn(folder, rows).isNotEmpty) {
+    return MacFolderState.shown;
+  }
   if (first ? s.loading : s.tree.loading.contains(folder)) {
     return MacFolderState.loading;
   }
@@ -59,6 +62,22 @@ class MacFolderMessage extends ConsumerWidget {
         final hidden =
             s.columns?.listings[at]?.hiddenNames ??
             (at == s.path ? s.hiddenUndecryptable : 0);
+        final leftOut = s.leftOutIn(at);
+        if (hidden == 0 && leftOut > 0) {
+          return MacMessage(
+            glyph: Glyph.hidden,
+            title: countOf(leftOut, 'hidden item'),
+            text: 'Nothing else is in this folder.',
+            actions: [
+              (
+                'Show hidden files',
+                () => ref
+                    .read(layoutOptionsProvider.notifier)
+                    .change((o) => o.copyWith(hiddenItems: true)),
+              ),
+            ],
+          );
+        }
         return MacMessage(
           glyph: hidden > 0 ? Glyph.encrypt : Glyph.folder,
           title: hidden > 0 ? 'Names cannot be read' : 'Empty folder',
@@ -110,15 +129,12 @@ class MacFolderMessage extends ConsumerWidget {
       ),
       details: stopped ? null : redactSensitive(error),
       actions: [
-        if (usesSignIn &&
-            (looksLikeExpiredSignIn(error) ||
-                sharesGoogle && looksRateLimited(error)))
+        if (folderRepair(ref, remote, error) case (final label, final dialog))
           (
-            'Sign in again',
+            label,
             () async {
-              final w = windowOf(context, ref);
-              await showReconnectRemoteDialog(w.context, remote);
-              // Signed in or not, only a new listing can say so.
+              await dialog(windowOf(context, ref).context);
+              // Repaired or not, only a new listing can say so.
               await again();
             },
           ),

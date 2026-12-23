@@ -91,7 +91,7 @@ extension _Changing on _MacColumnsState {
       lineHeight: 16,
       radius: 3,
       frame: style.accent,
-      problemWith: (name) => _problemWith(there, file, '$name$end'),
+      problemWith: (name) => _problemWith(folder, there, file, '$name$end'),
       onRefused: (problem) {
         final w = _window;
         ScaffoldMessenger.maybeOf(
@@ -110,14 +110,20 @@ extension _Changing on _MacColumnsState {
     );
   }
 
-  String? _problemWith(List<RcloneFile> there, RcloneFile file, String name) {
+  String? _problemWith(
+    String folder,
+    List<RcloneFile> there,
+    RcloneFile file,
+    String name,
+  ) {
     if (name == file.name) return null;
     if (name == '.' || name == '..' || name.contains('/')) {
       return '"$name" cannot be used as a name.';
     }
-    return there.any((f) => f.name == name)
-        ? 'A file or folder named "$name" already exists here.'
-        : null;
+    final taken = there.where((f) => f.name == name).firstOrNull;
+    return taken == null
+        ? null
+        : takenNameText(name, hiddenOf(_state, folder, taken));
   }
 
   /// [remote] and [tab] are those the name was edited in: the box also ends

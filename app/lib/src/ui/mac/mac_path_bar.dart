@@ -114,7 +114,7 @@ Future<void> macGoToFile(
     return;
   }
   final name = leafOf(path);
-  if (!s.openEntries.any((f) => f.name == name)) return;
+  if (!s.shownIn(folder, s.openEntries).any((f) => f.name == name)) return;
   s.viewMode.byPath
       ? ctrl.selectTreeOnly(joinPath(folder, name))
       : ctrl.selectOnly(name);

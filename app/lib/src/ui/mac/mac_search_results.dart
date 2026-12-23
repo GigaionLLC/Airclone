@@ -58,7 +58,10 @@ Widget? macSearchMessage(BrowserState s, BrowserController pane) {
               glyph: Glyph.search,
               title: 'Nothing found',
               // With names missing or a search cut short this is not certain.
-              text: macSearchGaps(search),
+              text: [
+                ?macSearchGaps(search),
+                if (search.leftOut > 0) '${hiddenNotShown(search.leftOut)}.',
+              ].join(' '),
             )
           : null;
   }
@@ -73,6 +76,28 @@ String? macSearchGaps(PaneSearch search) {
       'Only the first ${countOf(kSearchScanCap, 'item')} were searched.',
   ];
   return gaps.isEmpty ? null : gaps.join(' ');
+}
+
+String hiddenNotShown(int n) =>
+    '${countOf(n, 'hidden item')} ${n == 1 ? 'is' : 'are'} not shown';
+
+/// How many are not shown, below the files of a phone.
+class MacHiddenLine extends StatelessWidget {
+  const MacHiddenLine(this.count, {super.key});
+  final int count;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(
+      horizontal: MacSizes.compactInset,
+      vertical: 6,
+    ),
+    child: Text(
+      hiddenNotShown(count),
+      textAlign: TextAlign.center,
+      style: MacStyle.of(context).smallText,
+    ),
+  );
 }
 
 /// [macSearchGaps] above the results.

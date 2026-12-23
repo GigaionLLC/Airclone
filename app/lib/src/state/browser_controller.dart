@@ -679,6 +679,7 @@ class BrowserController extends Notifier<BrowserState> {
     if (s.hidden.mode == mode) return;
     final next = _selectVisible(s.copyWith(hidden: s.hidden.withMode(mode)));
     ses.state = next.copyWith(search: _matches(ses, next));
+    _hiddenChanged(ses);
   }
 
   /// Puts the files of [ses] in the order of the layout in use. That can depend
@@ -751,6 +752,7 @@ class BrowserController extends Notifier<BrowserState> {
           _sortedAgain(s.copyWith(hidden: s.hidden.withFlags(found))),
         ),
       );
+      _hiddenChanged(ses);
     }
     // A scan asks only while hidden items are left out.
     if (ses.state.search.inSubfolders &&
