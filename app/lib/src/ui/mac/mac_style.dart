@@ -116,7 +116,7 @@ class MacSizes {
   // Its columns, which nobody has measured: ours.
   static const double nameColumnLeast = 180;
   static const double whereColumn = 200;
-  static const double dateColumn = 170;
+  static const double dateColumn = 182;
   static const double sizeColumn = 80;
   static const double kindColumn = 130;
   static const double listColumnLeast = 48;
@@ -163,6 +163,9 @@ class MacSizes {
   // The preview pane.
   static const double preview = 240;
   static const double previewMinWidth = 240;
+
+  /// The facts spread no wider where the preview is the last column.
+  static const double previewFacts = 420;
   double get fact => _tall(23);
   double get previewActions => _tall(70);
 

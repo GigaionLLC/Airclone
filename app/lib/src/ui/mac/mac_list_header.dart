@@ -17,17 +17,20 @@ import 'mac_style.dart';
 
 /// The columns of the list and of the search results, in their order.
 enum MacListColumn {
-  name('Name', MacSizes.nameColumnLeast),
-  where('Where', MacSizes.whereColumn),
-  modified('Date Modified', MacSizes.dateColumn),
-  size('Size', MacSizes.sizeColumn),
-  kind('Kind', MacSizes.kindColumn);
+  name('Name', MacSizes.nameColumnLeast, MacSizes.nameColumnLeast),
+  where('Where', MacSizes.whereColumn, 110),
+  modified('Date Modified', MacSizes.dateColumn, 104),
+  size('Size', MacSizes.sizeColumn, 70),
+  kind('Kind', MacSizes.kindColumn, 90);
 
-  const MacListColumn(this.title, this.width);
+  const MacListColumn(this.title, this.width, this.least);
   final String title;
 
   /// Until the user makes it another one, at the normal text size.
   final double width;
+
+  /// How far it gives way in a narrow pane while the user has not sized it.
+  final double least;
 
   static const list = [name, modified, size, kind];
 
@@ -58,6 +61,14 @@ class MacListColumns {
         if (c == MacListColumn.name || !hidden.contains(c))
           c: (widths[c] ?? c.width) * textScale,
     };
+    final over = of.values.fold(-room, (a, b) => a + b);
+    double give(MacListColumn c) =>
+        widths[c] == null ? (c.width - c.least) * textScale : 0;
+    final most = of.keys.fold(0.0, (sum, c) => sum + give(c));
+    if (over > 0 && most > 0) {
+      final part = min(1.0, over / most);
+      of.updateAll((c, width) => width - give(c) * part);
+    }
     if (widths[MacListColumn.name] == null) {
       final others = of.values.skip(1).fold(0.0, (a, b) => a + b);
       of[MacListColumn.name] = max(of[MacListColumn.name]!, room - others);

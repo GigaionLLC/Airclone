@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -5,6 +7,7 @@ import '../../state/browser_controller.dart';
 import '../commands/app_commands.dart';
 import '../commands/entry_target.dart';
 import '../layout_kit/facts.dart' show groupDigits;
+import '../layout_kit/text_size.dart';
 import '../theme/tokens.dart';
 import 'mac_facts.dart';
 import 'mac_icons.dart';
@@ -91,7 +94,15 @@ class _Card extends ConsumerWidget {
               // Another item starts at the top again.
               key: ValueKey((remote.fs, picked.first.path, picked.length)),
               primary: false,
-              padding: const EdgeInsets.all(Space.x3),
+              padding: EdgeInsets.symmetric(
+                vertical: Space.x3,
+                horizontal: max(
+                  Space.x3,
+                  (box.maxWidth -
+                          MacSizes.previewFacts * textScaleOf(context)) /
+                      2,
+                ),
+              ),
               children: [
                 Row(
                   children: [

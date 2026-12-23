@@ -14,6 +14,8 @@ class MacListRow extends StatelessWidget {
   final MacItem item;
   final Map<MacListColumn, double> columns;
 
+  static final _wideDate = DateTime(2020, 5, 28, 22, 48);
+
   /// From the start of the rows to the name of [row], and before that to its
   /// arrow.
   static double nameStart(TreeRow row) =>
@@ -38,15 +40,12 @@ class MacListRow extends StatelessWidget {
       MacListColumn.where => _text(item.where ?? '', s, quiet),
       MacListColumn.modified => LayoutBuilder(
         builder: (context, box) {
-          final long = macDate(context, f.modTime, long: true);
-          final style = s.text(13, color: quiet);
-          return _text(
-            macTextWidth(context, long, style) <= box.maxWidth
-                ? long
-                : macDate(context, f.modTime),
-            s,
-            quiet,
-          );
+          // One wide date decides, so that a column has all or none in full.
+          final widest = macDate(context, _wideDate, long: true);
+          final fits =
+              macTextWidth(context, widest, s.text(13)) <=
+              box.maxWidth - 2 * MacSizes.listCellPadding;
+          return _text(macDate(context, f.modTime, long: fits), s, quiet);
         },
       ),
       MacListColumn.size => _text(macSize(f), s, quiet, align: TextAlign.end),
