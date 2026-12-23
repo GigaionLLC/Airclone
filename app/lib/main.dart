@@ -10,6 +10,7 @@ import 'src/state/host_platform.dart';
 import 'src/state/interface_scale.dart';
 import 'src/state/local_locations.dart';
 import 'src/state/look_intro.dart';
+import 'src/state/mac_start.dart';
 import 'src/state/settings_file.dart';
 import 'src/state/window_backdrop.dart';
 import 'src/ui/app.dart';
@@ -74,6 +75,8 @@ Future<void> main(List<String> args) async {
   } else {
     WidgetsFlutterBinding.ensureInitialized();
   }
+  // Before any window of ours is built, a pop-out included.
+  await macPluginsReady();
   installVisibleErrorWidget();
   registerAppLicenses();
   if (HostPlatform.isWeb) registerWebFontLicenses();

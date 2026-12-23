@@ -35,6 +35,8 @@ enum SecurityScopedBookmarks {
       name: "airclone/native", binaryMessenger: registrar)
     channel.setMethodCallHandler { call, result in
       switch call.method {
+      // After what the plugins put on this queue. Dart side: state/mac_start.dart.
+      case "pluginsReady": DispatchQueue.main.async { result(nil) }
       case "grantFolder": grantFolder(call, result)
       case "resolveBookmark": resolveBookmark(call, result)
       case "startAccess": startAccess(call, result)
