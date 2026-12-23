@@ -61,39 +61,55 @@ Once the engine is up, the desktop status bar along the bottom reads `engine ok 
 
 ## Choosing how Airclone looks
 
-The first time you open Airclone it asks how it should look. If you already had Airclone, it asks once
-after the update. It does not ask yet, because Windows Style, the one it suggests, is still being tested;
-you can choose in Settings meanwhile. There is one choice to make, with a picture
-of each, and the window behind the page changes as you try them:
+The first time you open Airclone it asks how it should look and work. If you already had Airclone, it asks
+once after the update. There is one choice to make, with a picture of each, and the window behind the page
+changes as you try them:
 
-| Look | What it is |
+| Style | What it is like |
 |---|---|
-| **Windows Style** (like Windows Explorer) | The [Windows Style layout](#windows-style-experimental). It is experimental, so it is only on the page once you have turned those on. |
-| **macOS Style** (like Finder) | Airclone's own arrangement in the colors and shapes of macOS |
-| **Linux Style** (like Nautilus) | Airclone's own arrangement in the colors and shapes of GNOME |
-| **Airclone** | Airclone's own arrangement, colors and shapes |
+| **Windows Style** (like Windows Explorer) | Tabs at the top, a row of buttons below them, and your folders and clouds on the left |
+| **macOS Style** (like Finder) | A side bar, round buttons, and folders side by side in columns. `Enter` renames, as in Finder |
+| **Linux Style** (like Nautilus, the Files app of GNOME) | One slim bar with the path in the middle, and large icons |
 
-**Windows Style** is already selected, on every system, or the look you picked yourself before; where
-Windows Style is not finished yet, it is Airclone. Pick another one if you like it better. Nothing changes until
-you press **Use this look**. If you had Airclone before, **Keep what I have now** leaves everything as
-it is, and so does closing the page with **✕**, `Esc` or Back, including your tabs.
+Every style works on every system: on a computer, in the browser, on phones and tablets, and on a television
+with its remote control. Only the versions from Apple's stores, and the `.ipa` for iPhone and iPad, are without
+macOS Style, because Apple does not accept apps that look like its own.
 
-You can choose again at any time under **Settings → Appearance → Layout**, or with pictures through
-**Choose with pictures…** below it. If you still have a combination from before that is not in the list, such as
-`Airclone with Windows colors`, the setting shows it until you choose another. Light, dark or the same
-as your system is a separate setting, **Theme**, and works with every look.
+**Windows Style** is already selected. Pick another one if you like it better, and press **Use this look**.
+On a new installation, closing the page without choosing gives you Windows Style.
 
-The **Airclone** look is being retired. Once Windows Style is finished on your kind of device, Airclone
-is no longer in the list there. If you use it, you keep it, and it stays in your list until you choose
-another.
+### If you had Airclone before
 
-Airclone only asks by itself again when there is a new layout for your device. If you start Airclone in the tray,
+Nothing changes until you press **Use this look**. **Keep what I have now** leaves everything as it is, and so
+does closing the page with **✕**, `Esc` or Back, including your tabs.
+
+- If you had chosen the Windows, macOS or Linux colors in an older version, that style is the one selected.
+- The **Airclone** design from before is no longer offered. If you chose it, it is still in your list, and you keep it
+  until you choose another. After that it is gone from the list.
+- The old arrangement in the colors of a system is not in the list either. If you keep it, Settings shows it under a name
+  such as `Airclone with Windows colors`.
+
+### Changing it later
+
+Choose again at any time under **Settings → Appearance → Layout**, or with pictures through
+**Choose with pictures…** below it. Your tabs, folders and selections stay open. Light, dark or the same as your
+system is a separate setting, **Theme**, and works with every style.
+
+Airclone remembers one choice for each kind of device. On a foldable phone, what you choose folded also holds when it
+is open, until you choose something else there.
+
+Airclone only asks by itself again when there is a new style for your device. If you start Airclone in the tray,
 it waits until you open the window. In the Web UI, each browser is asked once.
 
-## Which layout you get
+## Large and small windows
 
-Airclone has two shells, and which one you see depends on **window width**, not on the operating
-system:
+**The three styles** arrange themselves for the size of the window. In a small one, and on a phone, the list of
+places on the left becomes a page or a drawer, and the main buttons move to the bottom. On a tablet everything you
+press is larger, and on a television there is a list on the left for the remote control.
+[Browsing your files](browsing.md#windows-style) describes what is special in each style.
+
+**The Airclone design** from before has two arrangements, and which one you see depends on **window width**, not on
+the operating system:
 
 - **Below 700 logical pixels wide** — the phone shell: three tabs along the bottom, `Files`,
   `Transfers` and `Settings`.
@@ -104,19 +120,8 @@ So an Android tablet and an iPad get the desktop layout, and a desktop window yo
 switches to the phone layout while it stays narrow. An Android TV always uses the phone shell, with
 the three tabs shown as a side rail on the left instead of along the bottom.
 
-This guide says "on the desktop" to mean the wide layout and "on the phone" to mean the narrow one.
-
-### Windows Style (experimental)
-
-There is a second arrangement, built like Windows Explorer. It is still being tested, so it
-is off until you ask for it: turn on **Settings → Appearance → Show experimental layouts**, then pick
-`Windows Style (like Windows Explorer) - experimental` under **Layout**. Pick any other there to go back. Your tabs, folders and
-selections stay open either way, and nothing is listed again.
-
-It can be tried on every kind of device and arranges itself for the size of the window. Phones and
-televisions have only a first, simple version so far.
-On a foldable phone it is chosen separately for the folded and the open screen, unlike the other looks.
-[Browsing your files](browsing.md#windows-style) describes what is different in it.
+This guide says "on the desktop" to mean a wide window and "on the phone" to mean a narrow one. Where it names
+a button of only one design, it is the Airclone design unless a style is named.
 
 ### Making everything bigger or smaller
 
