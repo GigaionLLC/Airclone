@@ -52,6 +52,22 @@ abstract final class ExplorerCompactCommands {
     ).push<void>(MaterialPageRoute(builder: (_) => const _SettingsPage())),
   );
 
+  /// Also says how many are left out here: a phone has no status bar for that.
+  static final hiddenItems = AppCommand(
+    id: AppCommands.hiddenItems.id,
+    label: (s) {
+      final n = s.state.leftOutIn(s.state.path);
+      final name = AppCommands.hiddenItems.label(s);
+      return n == 0 ? name : '$name ($n not shown)';
+    },
+    icon: AppCommands.hiddenItems.icon,
+    mark: AppCommands.hiddenItems.mark,
+    part: AppCommands.hiddenItems.part,
+    applies: AppCommands.hiddenItems.applies,
+    isOn: AppCommands.hiddenItems.isOn,
+    run: AppCommands.hiddenItems.run,
+  );
+
   static final cut = _staging(AppCommands.cut, 'Cut');
   static final copy = _staging(AppCommands.copy, 'Copied');
 
@@ -165,7 +181,7 @@ abstract final class ExplorerCompactCommands {
     [for (final group in AppCommands.thumbnails.children!(s)) ...group],
     [
       AppCommands.extensions,
-      AppCommands.hiddenItems,
+      hiddenItems,
       if (!touch) ...[AppCommands.compactView, AppCommands.checkBoxes],
     ],
     // Only to undo one that was made in a larger window.

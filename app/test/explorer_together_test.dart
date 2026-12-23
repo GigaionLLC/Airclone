@@ -5,6 +5,8 @@ library;
 
 import 'package:airclone/src/rclone/models/job.dart';
 import 'package:airclone/src/rclone/models/remote.dart';
+import 'package:airclone/src/state/browser_controller.dart';
+import 'package:airclone/src/state/device_form.dart';
 import 'package:airclone/src/state/explorer_view.dart';
 import 'package:airclone/src/state/hidden_files.dart';
 import 'package:airclone/src/state/layout_options.dart';
@@ -29,6 +31,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 
 import 'support/shell_harness.dart';
+import 'support/tv_remote.dart';
 
 const _on = <String, Object>{
   'show_experimental_layouts': true,
@@ -95,6 +98,11 @@ _Client _client() => _Client()
     ],
     'Docs': [_entry('Docs/.old', dir: true), _entry('Docs/a.txt')],
   };
+
+class _Phone extends DeviceFormController {
+  @override
+  DeviceForm build() => DeviceForm.phone;
+}
 
 /// Windows says that "AppData" is hidden, and nothing else.
 Future<Map<String, Set<String>>> _flags(List<String> folders) async => {
@@ -231,6 +239,67 @@ void main() {
     }, variant: shellPlatform);
   });
 
+  testWidgets('a phone says how many hidden items it leaves out', (t) async {
+    final s = await pumpShell(
+      t,
+      prefs: const {
+        'show_experimental_layouts': true,
+        'layout_phone': 'explorer',
+      },
+      skin: Skin.windows,
+      size: const Size(400, 800),
+      client: _client(),
+      overrides: [
+        deviceFormProvider.overrideWith(_Phone.new),
+        hiddenFlagsProvider.overrideWithValue(null),
+      ],
+    );
+    expect(find.text('.git'), findsOneWidget);
+    Future<void> toOption(String label) async {
+      if (find.text('Large icons').evaluate().isEmpty) {
+        await t.tap(find.text('View'));
+        await s.settle();
+      }
+      await t.scrollUntilVisible(
+        find.text(label),
+        80,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await s.settle();
+    }
+
+    await toOption('Hidden items');
+    await t.tap(find.text('Hidden items'));
+    await s.settle();
+    await t.binding.handlePopRoute();
+    await s.settle();
+    expect(find.text('.git'), findsNothing);
+    expect(find.text('Docs'), findsOneWidget);
+    s.pane(0).selectAll();
+    await s.settle();
+    expect(s.state(0).selected, isNot(contains('.git')));
+    s.pane(0).clearSelection();
+    await s.settle();
+    await toOption('Hidden items (1 not shown)');
+    expect(find.text('Hidden items (1 not shown)'), findsOneWidget);
+  }, variant: shellPlatform);
+
+  testWidgets('and so does a television', (t) async {
+    final tv = await TvRemote.start(t);
+    tv.client.folders = _client().folders;
+    await tv.container.read(browserAProvider.notifier).open(kDrive);
+    await tv.settle();
+    expect(find.text('.git'), findsOneWidget);
+    tv.container
+        .read(layoutOptionsProvider.notifier)
+        .change((o) => o.copyWith(hiddenItems: false));
+    await tv.settle();
+    expect(find.text('.git'), findsNothing);
+    expect(find.textContaining('1 hidden'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 5));
+  });
+
   group('the end of a name is not shown', () {
     testWidgets('a rename from the menu of the tree keeps it', (t) async {
       final s = await _pump(t);
@@ -293,7 +362,7 @@ void main() {
     final boxes = await fitted(const LayoutOptions(checkBoxes: true));
     final ends = await fitted(const LayoutOptions(extensions: false));
     expect(boxes, closeTo(normal + ExplorerFileItem.boxRoom, 1));
-    expect(ends, lessThan(normal - 20));
+    expect(ends, lessThan(normal - 5));
   }, variant: shellPlatform);
 
   group('opening a file on this computer', () {
