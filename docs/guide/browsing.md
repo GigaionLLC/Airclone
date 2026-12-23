@@ -633,16 +633,29 @@ What works differently from the Airclone layout:
   an empty spot draws a box.
 - `Backspace` goes **back**; `Alt+↑` goes up. The mouse's back and forward buttons work.
 - `Ctrl+Tab` and `Ctrl+1` to `Ctrl+9` switch tabs. `F4` edits the address and `F3` searches.
-- `Ctrl+Shift+1` to `Ctrl+Shift+7` choose the view, `Ctrl+D` and `Shift+Delete` delete (it always asks),
+- `Ctrl+Shift+1` to `Ctrl+Shift+8` choose the view, `Ctrl+D` and `Shift+Delete` delete (it always asks),
   `Ctrl+E` searches and `Ctrl+R` refreshes.
 - On a Mac, an iPad and in a browser on a Mac, `Cmd` takes the place of `Ctrl`, and `Ctrl` keeps working.
-  `Cmd+Backspace` deletes and `Cmd+D` does nothing. Tabs stay on `Ctrl+Tab`.
+  `Cmd+Backspace` deletes and `Cmd+D` does nothing. Tabs stay on `Ctrl+Tab`. While dragging, `Option`
+  copies and `Cmd` moves. In a browser, menus and `F1` leave out the keys the browser keeps for itself,
+  such as `Ctrl+T`.
+- **Open** comes first in the menu of a file. A file on this computer opens in its own app, and `Preview`
+  is the row below. A file on a remote opens in the preview.
+- **Right-click on a column title** fits that column or all of them to what is in them, and shows or hides
+  `Date modified`, `Type` and `Size`. This and the widths are remembered, the same for every folder.
+- **View → Show** has `Compact view` and `Item check boxes` for a mouse, and `File name extensions` and
+  `Hidden items`. **Sort → Group by** puts the rows of `Details` and `Content` in groups.
+- Dates are written the way your system does: as the region settings of Windows say, elsewhere as is
+  usual in your language.
+- Typing a name on This PC goes to that place. Files can be dropped on a folder in the address, too.
+- `Ctrl+K` finds every command of the menus, by the same name.
+- In split view, two folders of the same name also say which remote they are on.
 - `F6` goes to the next part of the window (tabs, address, commands, navigation pane, files, status bar)
   and `Shift+F6` to the one before.
 - What you paste, drop or make is selected when it arrives. After a delete the next item is selected, and
   after going back or up the folder you came from.
 - `F2` edits the name in place.
-- There are three more ways to look at files: `List`, `Tiles` and sorting by `Type`. The view is
+- There are four more ways to look at files: `List`, `Tiles`, `Content` and sorting by `Type`. The view is
   remembered per remote, separately from the Airclone layout's.
 - Dragging files to another folder **on the same remote moves them** when the remote can do that itself.
   A label beside the pointer says `Move to` or `Copy to` before you let go; hold `Ctrl` to copy or
