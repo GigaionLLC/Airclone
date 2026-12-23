@@ -365,12 +365,12 @@ One page with one choice, a **look**: a layout and a skin together. [`look_intro
 - **A look is offered where its layout is confirmed**, else only with experimental layouts shown, and then it is never the
   suggestion. When one becomes confirmed where people have already answered, add a `LookNews` with the next revision for
   those devices, or they never hear of it.
-- **Nobody is asked before the look meant for their device is confirmed there** (`lookIsReady()`): today that is Windows and
-  Android except TV, which wait for the Explorer layout. The question comes once, and agreeing with what stands in would be
+- **Nobody is asked before the look meant for their device is confirmed there** (`lookIsReady()`): that is Windows Style
+  on every system, so today everybody waits for the Explorer layout. The question comes once, and agreeing with what stands in would be
   stored as their own choice. Opened from Settings the page works as ever, selects Airclone without calling it the suggestion,
   and does not count as having been asked.
 - **What is selected**: the look someone picked before (`pickedLook()`: a stored layout, or the stored skin alone, which means the
-  row with that skin), else the one for the system (`suggestLook()`); a television has none of its own and gets the default.
+  row with that skin), else Windows Style, on every system (`suggestLook()`; owner's decision, 2026-12-22).
 - **Existing users never lose their look.** `startLookIntro()` decides new or existing in `main()`, before anything is stored:
   existing if there is any preference or a remote in rclone's config, and whenever in doubt. Someone who has
   chosen a layout, skin or theme is never new. When the selected look is not theirs there is "Keep what I have now". A

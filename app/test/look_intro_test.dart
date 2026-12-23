@@ -28,7 +28,6 @@ const futureRow = LookRow(
   modelledOn: 'Finder',
   sentence: 'Arranged like the Finder.',
   drawing: drawExplorerLayout,
-  suggestedOn: {LookSystem.macos},
   news: [
     LookNews(2, systems: {LookSystem.macos}, forms: {DeviceForm.desktop}),
   ],
@@ -58,20 +57,12 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('what is suggested', () {
-    test('the look of the system, once its layout is confirmed', () {
-      const names = {
-        LookSystem.windows: 'Windows Style',
-        LookSystem.macos: 'macOS Style',
-        LookSystem.ios: 'macOS Style',
-        LookSystem.linux: 'Linux Style',
-        LookSystem.android: 'Windows Style',
-      };
+    test('Windows Style on every system, once it is confirmed', () {
       for (final form in DeviceForm.values) {
         for (final system in LookSystem.values) {
           expect(
             suggestLook(system, form, statusOn: _allConfirmed).name,
-            // It has no system one knows a file manager from.
-            form == DeviceForm.tv ? 'Windows Style' : names[system],
+            'Windows Style',
             reason: '$system $form',
           );
         }
@@ -84,7 +75,7 @@ void main() {
         LayoutStatus.unsupported,
       ]) {
         for (final form in DeviceForm.values) {
-          for (final system in [LookSystem.windows, LookSystem.android]) {
+          for (final system in LookSystem.values) {
             expect(
               suggestLook(
                 system,
@@ -292,16 +283,6 @@ void main() {
       }
     });
 
-    test('an iPhone and an iPad are called what they are', () {
-      const ios = LookSystem.ios;
-      expect(ios.labelOn(DeviceForm.phone), 'iPhone');
-      expect(ios.labelOn(DeviceForm.tablet), 'iPad');
-      // A browser does not say which.
-      expect(ios.labelOn(DeviceForm.web), 'iPhone and iPad');
-      expect(LookSystem.android.labelOn(DeviceForm.phone), 'Android');
-      expect(LookSystem.android.labelOn(DeviceForm.tv), 'TV');
-    });
-
     test('every look has a name, a row or not', () {
       expect(lookName(_row('macOS Style').look), 'macOS Style (like Finder)');
       expect(lookName(kAircloneLook.look), 'Airclone');
@@ -318,10 +299,7 @@ void main() {
           for (final status in LayoutStatus.values) {
             LayoutStatus on(AppLayout l, DeviceForm f) =>
                 l == AppLayout.explorer ? status : l.statusOn(f);
-            final ready =
-                status == LayoutStatus.confirmed ||
-                form == DeviceForm.tv ||
-                !{LookSystem.windows, LookSystem.android}.contains(system);
+            final ready = status == LayoutStatus.confirmed;
             final reason = '$system $form $status';
             expect(
               lookHasNews(0, system, form, statusOn: on),
@@ -342,15 +320,15 @@ void main() {
   group('a row that gets a layout of its own', () {
     final rows = futureRows;
 
-    test('is still the one for its system and for who picked it', () {
+    test('is not the first choice on its system, but for who picked it', () {
       expect(
         suggestLook(
           LookSystem.macos,
           DeviceForm.desktop,
           rows: rows,
           statusOn: confirmedOnDesktop,
-        ),
-        same(futureRow),
+        ).name,
+        'Windows Style',
       );
       const had = (layout: _airclone, skin: Skin.macos);
       expect(

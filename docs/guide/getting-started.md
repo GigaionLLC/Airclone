@@ -58,19 +58,19 @@ Once the engine is up, the desktop status bar along the bottom reads `engine ok 
 ## Choosing how Airclone looks
 
 The first time you open Airclone it asks how it should look. If you already had Airclone, it asks once
-after the update. On Windows and Android (not Android TV) it does not ask yet, because the look meant for
-them is still being tested; you can choose in Settings there. There is one choice to make, with a picture
+after the update. It does not ask yet, because Windows Style, the one it suggests, is still being tested;
+you can choose in Settings meanwhile. There is one choice to make, with a picture
 of each, and the window behind the page changes as you try them:
 
-| Look | What it is | Suggested on |
-|---|---|---|
-| **Windows Style** (like Windows Explorer) | The [Windows Style layout](#windows-style-experimental). It is experimental, so it is only on the page once you have turned those on. | Windows, Android |
-| **macOS Style** (like Finder) | Airclone's own arrangement in the colors and shapes of macOS | macOS, iPhone, iPad |
-| **Linux Style** (like Nautilus) | Airclone's own arrangement in the colors and shapes of GNOME | Linux |
-| **Airclone** | Airclone's own arrangement, colors and shapes | Android TV |
+| Look | What it is |
+|---|---|
+| **Windows Style** (like Windows Explorer) | The [Windows Style layout](#windows-style-experimental). It is experimental, so it is only on the page once you have turned those on. |
+| **macOS Style** (like Finder) | Airclone's own arrangement in the colors and shapes of macOS |
+| **Linux Style** (like Nautilus) | Airclone's own arrangement in the colors and shapes of GNOME |
+| **Airclone** | Airclone's own arrangement, colors and shapes |
 
-The suggested look is already selected, or the one you picked yourself before; where the suggested one is
-not finished yet, it is Airclone. Nothing changes until
+**Windows Style** is already selected, on every system, or the look you picked yourself before; where
+Windows Style is not finished yet, it is Airclone. Pick another one if you like it better. Nothing changes until
 you press **Use this look**. If you had Airclone before, **Keep what I have now** leaves everything as
 it is, and so does closing the page with **✕**, `Esc` or Back, including your tabs.
 
