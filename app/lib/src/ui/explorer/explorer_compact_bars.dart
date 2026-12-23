@@ -13,6 +13,7 @@ import '../layout_kit/menu.dart';
 import '../layout_kit/menu_panel.dart';
 import '../layout_kit/text_size.dart';
 import '../layout_kit/transfers.dart';
+import '../overflow_name.dart';
 import '../theme/tokens.dart';
 import 'explorer_command_icons.dart';
 import 'explorer_compact_commands.dart';
@@ -192,9 +193,11 @@ class _ExplorerCompactTopBarState extends ConsumerState<ExplorerCompactTopBar> {
         ? 'Console'
         : st.segments.lastOrNull ?? remote?.name ?? kExplorerHome;
     return Container(
-      height: height,
+      // Higher where the name of a remote takes more lines.
+      constraints: BoxConstraints(minHeight: height),
       decoration: BoxDecoration(color: s.chrome, border: edge),
       child: Stack(
+        fit: StackFit.passthrough,
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: Space.x1),
@@ -219,6 +222,7 @@ class _ExplorerCompactTopBarState extends ConsumerState<ExplorerCompactTopBar> {
                     Expanded(
                       child: _Title(
                         title,
+                        whole: open && st.path.isEmpty,
                         above: open && st.path.isNotEmpty ? remote.name : null,
                         onPressed: st.activeIsConsole ? null : _showWay,
                       ),
@@ -260,8 +264,10 @@ class _ExplorerCompactTopBarState extends ConsumerState<ExplorerCompactTopBar> {
             ),
           ),
           if (st.loading)
-            const Align(
-              alignment: Alignment.bottomCenter,
+            const Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
               child: ExplorerCreepingLine(),
             ),
         ],
@@ -310,8 +316,16 @@ class _ExplorerCompactTopBarState extends ConsumerState<ExplorerCompactTopBar> {
 
 /// The open folder, under the name of its remote. Opens the way to it.
 class _Title extends StatelessWidget {
-  const _Title(this.text, {required this.above, required this.onPressed});
+  const _Title(
+    this.text, {
+    required this.whole,
+    required this.above,
+    required this.onPressed,
+  });
   final String text;
+
+  /// It is the name of a remote, as [above] always is, and never cut.
+  final bool whole;
   final String? above;
   final VoidCallback? onPressed;
 
@@ -323,6 +337,12 @@ class _Title extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = ExplorerStyle.of(context).c;
+    final title = TextStyle(
+      fontSize: 15,
+      height: 1.2,
+      fontWeight: FontWeight.w600,
+      color: c.text,
+    );
     return MergeSemantics(
       child: Semantics(
         button: onPressed != null,
@@ -332,7 +352,10 @@ class _Title extends StatelessWidget {
           key: const ValueKey('title'),
           borderRadius: BorderRadius.circular(Radii.sm),
           onTap: onPressed,
-          child: Padding(
+          child: Container(
+            constraints: BoxConstraints(
+              minHeight: ExplorerSizing.of(context).button,
+            ),
             padding: const EdgeInsets.symmetric(horizontal: Space.x2),
             child: Row(
               children: [
@@ -341,17 +364,11 @@ class _Title extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      ExplorerPlaceLabel(
-                        text,
-                        style: TextStyle(
-                          fontSize: 15,
-                          height: 1.2,
-                          fontWeight: FontWeight.w600,
-                          color: c.text,
-                        ),
-                      ),
+                      whole
+                          ? OverflowName(text, style: title)
+                          : ExplorerPlaceLabel(text, style: title),
                       if (above case final above?)
-                        ExplorerPlaceLabel(
+                        OverflowName(
                           above,
                           style: TextStyle(
                             fontSize: 11,

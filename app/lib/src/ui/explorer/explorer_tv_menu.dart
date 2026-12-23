@@ -10,6 +10,7 @@ import '../commands/command.dart' show CommandMark;
 import '../layout_kit/menu_panel.dart'
     show KitMenuEntry, KitMenuItem, KitMenuSeparator;
 import '../theme/motion.dart';
+import '../overflow_name.dart';
 import '../theme/tokens.dart';
 import '../tv.dart' show tvOverscan;
 import 'explorer_style.dart';
@@ -204,12 +205,7 @@ class ExplorerTvMenuPanel extends StatelessWidget {
             ),
             const SizedBox(width: Space.x3),
             Expanded(
-              child: Text(
-                item.label,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: ExplorerTvText.of(s, 16),
-              ),
+              child: OverflowName(item.label, style: ExplorerTvText.of(s, 16)),
             ),
             if (item.children != null)
               Icon(

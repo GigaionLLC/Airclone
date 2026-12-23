@@ -22,6 +22,7 @@ import '../layout_kit/places.dart';
 import '../layout_kit/storage.dart';
 import '../layout_kit/text_size.dart';
 import '../size_total.dart';
+import '../overflow_name.dart';
 import '../theme/tokens.dart';
 import '../thumbnail_image.dart';
 import 'explorer_command_icons.dart';
@@ -29,7 +30,6 @@ import 'explorer_file_area_details.dart' show explorerDate;
 import 'explorer_form.dart';
 import 'explorer_icons.dart';
 import 'explorer_menu_commands.dart';
-import 'explorer_nav_pane_label.dart';
 import 'explorer_nav_pane_row.dart' show explorerHoverTime, explorerIconOf;
 import 'explorer_nav_row_button.dart';
 import 'explorer_nav_row_path.dart';
@@ -461,7 +461,7 @@ class _ExplorerDetailsPaneState extends ConsumerState<ExplorerDetailsPane> {
         crossAxisAlignment: _side(below),
         children: [
           f.isPath
-              ? ExplorerPlaceLabel(f.value, style: text)
+              ? OverflowName(f.value, align: _align(below), style: text)
               : Text(f.value, textAlign: _align(below), style: text),
           if (f.note case final note?)
             Text(

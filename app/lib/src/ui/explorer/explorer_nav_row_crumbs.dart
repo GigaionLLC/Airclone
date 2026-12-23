@@ -15,6 +15,7 @@ import '../layout_kit/text_size.dart';
 import '../pane_drag.dart' show joinPath;
 import '../theme/tokens.dart';
 import 'explorer_form.dart';
+import 'explorer_nav_pane_label.dart';
 import 'explorer_nav_row_button.dart';
 import 'explorer_nav_row_menu.dart';
 import 'explorer_nav_row_path.dart';
@@ -85,61 +86,55 @@ class ExplorerCrumbs extends ConsumerWidget {
       if (room < more + chevron + (sizing.touch ? sizing.button : 0)) {
         return Align(
           alignment: Alignment.centerLeft,
-          child: Text(
-            titles.last,
-            style: style,
-            maxLines: 1,
-            softWrap: false,
-            overflow: TextOverflow.ellipsis,
-          ),
+          child: _name(titles.last, style, remote: titles.length == 2),
         );
       }
 
       final widths = [for (final t in titles) measure(t) + chevron];
-      final hidden = hiddenCrumbs(widths, room, more: more);
-      var left = room - (hidden > 0 ? more : 0);
+      final hidden = explorerFitCrumbs(
+        widths,
+        room,
+        more: more,
+        least: chevron + 56,
+      );
 
-      final children = <Widget>[
-        if (hidden > 0)
-          Builder(
-            builder: (context) => ExplorerChromeButton(
-              icon: FluentIcons.more_horizontal_20_regular,
-              tooltip: 'Show hidden folders of this path',
-              width: more,
-              height: height,
-              onPressed: () async {
-                final to = await showExplorerJumpMenu(
-                  context,
-                  jumps: [
-                    for (var i = 0; i < hidden; i++)
-                      ExplorerJump(
-                        i,
-                        titles[i],
-                        explorerPlaceIcon(s, i == 0 ? null : remote, pathOf(i)),
-                      ),
-                  ],
-                );
-                if (to != null && context.mounted) go(to);
-              },
-            ),
-          ),
-      ];
-      for (var i = hidden; i < titles.length; i++) {
-        final width = max(0.0, min(widths[i], left) - chevron);
-        left -= width + chevron;
+      final rest = Builder(
+        builder: (context) => ExplorerChromeButton(
+          icon: FluentIcons.more_horizontal_20_regular,
+          tooltip: 'Show hidden folders of this path',
+          width: more,
+          height: height,
+          onPressed: () async {
+            final to = await showExplorerJumpMenu(
+              context,
+              jumps: [
+                for (final i in hidden)
+                  ExplorerJump(
+                    i,
+                    titles[i],
+                    explorerPlaceIcon(s, i == 0 ? null : remote, pathOf(i)),
+                  ),
+              ],
+            );
+            if (to != null && context.mounted) go(to);
+          },
+        ),
+      );
+      final children = <Widget>[];
+      for (var i = 0; i < titles.length; i++) {
+        // Where they are missing: before the remote, or behind it.
+        if (hidden.isNotEmpty && i == (hidden.length > 1 ? 2 : 1)) {
+          children.add(rest);
+        }
+        if (hidden.contains(i)) continue;
+        final width = max(0.0, widths[i] - chevron);
         final crumb = ExplorerChromeButton(
           key: ValueKey('crumb-$i'),
           tooltip: explorerAddress(i == 0 ? null : remote, pathOf(i)),
           width: width,
           height: height,
           onPressed: () => go(i),
-          child: Text(
-            titles[i],
-            style: style,
-            maxLines: 1,
-            softWrap: false,
-            overflow: TextOverflow.ellipsis,
-          ),
+          child: _name(titles[i], style, remote: i == 1),
         );
         children
           ..add(
@@ -172,6 +167,51 @@ class ExplorerCrumbs extends ConsumerWidget {
       return Row(children: children);
     },
   );
+}
+
+/// On its one line a folder loses its end, and a remote its middle, so that what
+/// tells it from others stays.
+Widget _name(String text, TextStyle style, {required bool remote}) => remote
+    ? ExplorerPlaceLabel(text, style: style)
+    : Text(
+        text,
+        style: style,
+        maxLines: 1,
+        softWrap: false,
+        overflow: TextOverflow.ellipsis,
+      );
+
+/// Which crumbs go so that the rest fits in [room], and makes [widths] smaller
+/// where that is not enough. This PC is the first (0) to go, then the folders in
+/// the middle. After those the open folder gets narrower, down to [least], and
+/// the remote (1) only when nothing else is left.
+List<int> explorerFitCrumbs(
+  List<double> widths,
+  double room, {
+  required double more,
+  required double least,
+}) {
+  final last = widths.length - 1;
+  var total = widths.fold(0.0, (a, b) => a + b);
+  if (total <= room) return const [];
+  if (last == 0) {
+    widths[0] = room;
+    return const [];
+  }
+  final hidden = <int>[];
+  for (final i in [0, for (var i = 2; i < last; i++) i]) {
+    if (total + more <= room) break;
+    total -= widths[i];
+    hidden.add(i);
+  }
+  for (final (i, down) in [if (last > 1) (last, least), (1, 0.0)]) {
+    final over = total + more - room;
+    if (over <= 0) break;
+    final width = max(min(down, widths[i]), widths[i] - over);
+    total -= widths[i] - width;
+    widths[i] = width;
+  }
+  return hidden;
 }
 
 class _Chevron extends ConsumerStatefulWidget {
