@@ -306,8 +306,6 @@ void main() {
       );
       shell.pane(0).selectOnly('Photos');
       await t.pumpAndSettle();
-      // Of the parts of the window that are still stand-ins.
-      t.takeException();
       unawaited(Future.sync(() => AppCommands.preview.call(shell.scope())));
       await t.pumpAndSettle();
       expect(_panel, findsOneWidget);

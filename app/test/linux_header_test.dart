@@ -90,12 +90,6 @@ void main() {
       // The first frame is in the layout the app starts with, which is not what
       // is measured here.
       t.takeException();
-      // The strip over the results is of the files, not of the header.
-      final report = FlutterError.onError!;
-      FlutterError.onError = (d) {
-        if (!d.toString().contains('pane_search_box.dart')) report(d);
-      };
-      addTearDown(() => FlutterError.onError = report);
       for (final path in ['', long, name.trim()]) {
         await shell.pane(0).navigateTo(path);
         for (final width in [683.0, 760.0, 960.0, 1280.0, 1600.0]) {
@@ -113,7 +107,6 @@ void main() {
           }
         }
       }
-      FlutterError.onError = report;
     }, variant: shellPlatform);
   }
 

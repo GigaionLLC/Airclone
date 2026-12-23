@@ -55,6 +55,55 @@ ShellClient linuxFiles() => LinuxFilesClient()
     'Trip': [],
   };
 
+/// A folder `Projects` with one of each kind of file, as in the measured pictures.
+ShellClient linuxSample() {
+  String ago(int days) =>
+      DateTime.now().toUtc().subtract(Duration(days: days)).toIso8601String();
+  return LinuxFilesClient()
+    ..folders = {
+      'Projects': [
+        for (final (name, dir, size, days) in [
+          ('Archive', true, -1, 0),
+          (
+            'A very long file name that has to be shortened or wrapped somewhere '
+                'in the middle of it, as it is too long.txt',
+            false,
+            1,
+            3,
+          ),
+          ('Backup.zip', false, 204, 0),
+          ('Budget', true, -1, 0),
+          ('Empty folder', true, -1, 14),
+          ('Film.mp4', false, 24000000, 28),
+          ('Letter.odt', false, 18400, 35),
+          ('Notes.txt', false, 480, 0),
+          ('Photo 1.jpg', false, 29100, 0),
+          ('Photo 2.jpg', false, 27200, 1),
+          ('Photo 3.jpg', false, 26400, 2),
+          ('Plan.md', false, 7, 1),
+          ('Report.pdf', false, 48100, 400),
+          ('script.sh', false, 90, 0),
+          ('Slides.pptx', false, 90000, 5),
+          ('Song.mp3', false, 4000000, 6),
+          ('Table.xlsx', false, 8000, 9),
+          ('Website', true, -1, 0),
+          ('.hidden', false, 3, 0),
+        ])
+          linuxEntry(
+            'Projects/$name',
+            dir: dir,
+            size: size,
+            modified: ago(days),
+          ),
+      ],
+      'Projects/Budget': [
+        linuxEntry('Projects/Budget/2025.csv', size: 1600),
+        linuxEntry('Projects/Budget/2026.csv', size: 800),
+      ],
+      'Projects/Empty folder': [],
+    };
+}
+
 /// [n] files `file 0.txt`, `file 1.txt`...
 ShellClient linuxManyFiles(int n) => LinuxFilesClient()
   ..folders = {

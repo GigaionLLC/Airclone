@@ -197,10 +197,13 @@ void main() {
         textScale: 1,
         client: LookClient()..features = {'PublicLink': true},
       );
+      // Of the layout the app starts in.
+      t.takeException();
+      await shell.resize(const Size(1280, 800));
+      await shell.resize(size);
+      expect(t.takeException(), isNull);
       shell.pane(0).selectAll();
       await t.pumpAndSettle();
-      // Of the parts of the window that are still stand-ins.
-      t.takeException();
       showLinuxProperties(shell.scope());
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
