@@ -607,9 +607,12 @@ the same files through the same engine, arranged like Windows Explorer:
   On Windows they stand in the title bar, and the empty part beside them moves the window. **Settings →
   Appearance → Use the Windows title bar** puts them below an ordinary one. In a narrow or very low
   window, and with a Windows contrast theme, the title bar is always the ordinary one.
+  **Settings → Appearance → Restore tabs when Airclone starts** opens the folders and split tabs of last
+  time again. It is on for phones and tablets and off on a computer until you turn it on; switched off,
+  Airclone keeps no list of them.
 - **The address row** has back, forward, up, refresh, the path and the search box. Above the top folder
   of a remote is **This PC**, a page with your folders, disks and remotes, and it is a step like any
-  other: Back returns from it. While a folder loads, refresh becomes a stop button.
+  other: Back returns from it. While a folder loads, refresh becomes a stop button, and `Esc` stops it too.
 - **The command bar** has `New`, the clipboard, `Rename`, `Share`, `Delete`, `Sort`, `View` and
   `Transfer`. In split view it also has `Copy to` and `Move to` with the name of the other folder.
   Everything without a button is under `...`, and a button that cannot be used says why when you point
@@ -645,6 +648,7 @@ What works differently from the Airclone layout:
   and `Shift+F6` to the one before.
 - What you paste, drop or make is selected when it arrives. After a delete the next item is selected, and
   after going back or up the folder you came from.
+- When Quick Look closes, the file you went on to in it is the selected one.
 - `F2` edits the name in place.
 - There are three more ways to look at files: `List`, `Tiles` and sorting by `Type`. The view is
   remembered per remote, separately from the Airclone layout's.
