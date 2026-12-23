@@ -363,6 +363,7 @@ class _KitTvFilesState extends ConsumerState<KitTvFiles> {
     ref,
     pane: _pane,
     clicked: r == null ? null : _locOf(r),
+    onOpen: r == null ? null : () => _play(r),
     onDetails: () => _details(r),
     onSelect: r == null || r.hit != null
         ? null

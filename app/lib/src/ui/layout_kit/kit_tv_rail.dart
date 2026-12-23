@@ -205,15 +205,18 @@ class KitTvRailState extends ConsumerState<KitTvRail> {
       );
     }
 
-    Widget heading(String text) => Padding(
-      padding: const EdgeInsets.fromLTRB(Space.x3, Space.x3, 0, Space.x1),
-      child: Text(
-        text,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: s.font(s.small, muted: true),
-      ),
-    );
+    // Some side bars have a line between the groups instead of a title.
+    Widget heading(String text) => text.isEmpty
+        ? Divider(height: Space.x4, color: s.line)
+        : Padding(
+            padding: const EdgeInsets.fromLTRB(Space.x3, Space.x3, 0, Space.x1),
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: s.font(s.small, muted: true),
+            ),
+          );
     Widget Function(KitTvLook s) glyph(KitTvIcon icon) =>
         (s) => tv.icon(icon, size: 24, color: s.accent);
 

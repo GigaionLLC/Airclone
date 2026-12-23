@@ -73,6 +73,7 @@ class TvRemote {
     double text = 1,
     AppLayout layout = AppLayout.explorer,
     Size screen = kTvScreen,
+    List<Override> overrides = const [],
   }) async {
     androidIsTelevision = true;
     addTearDown(() => androidIsTelevision = false);
@@ -94,6 +95,7 @@ class TvRemote {
         'show_experimental_layouts': true,
         ...prefs,
       },
+      overrides: overrides,
     );
     t.view.physicalSize = screen;
     t.platformDispatcher.textScaleFactorTestValue = text;

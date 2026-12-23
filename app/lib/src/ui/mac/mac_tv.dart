@@ -100,7 +100,7 @@ class MacTvStyle extends KitTvStyle {
           offset: const Offset(0, 10),
         ),
       ],
-      railWidth: 224,
+      railWidth: 224 * min(textScaleOf(context), 1.25),
       otherText: otherText,
       // A word of large letters still fits beside the icon.
       tileWidth: 200 * min(textScaleOf(context), 1.5),

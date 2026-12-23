@@ -32,6 +32,9 @@ const _line = KitMenuSeparator();
 
 /// What the page of the files does itself for the menu of an entry.
 typedef KitTvItemActs = ({
+  /// Does what OK does on the entry when nothing is selected. Null for several.
+  VoidCallback? open,
+
   /// Shows what the entry is.
   VoidCallback details,
 
@@ -325,13 +328,14 @@ Future<void> showKitTvFolderMenu(
 );
 
 /// Opens the menu of an entry of [pane], or without [clicked] of the selection.
-/// [onDetails] shows what the entry is; [onSelect] starts or changes a
-/// selection.
+/// [onOpen] opens it, [onDetails] shows what it is, and [onSelect] starts or
+/// changes a selection.
 Future<void> showKitTvItemMenu(
   BuildContext context,
   WidgetRef ref, {
   required int pane,
   required EntryLoc? clicked,
+  required VoidCallback? onOpen,
   required VoidCallback onDetails,
   required VoidCallback? onSelect,
   required VoidCallback onSearch,
@@ -343,6 +347,7 @@ Future<void> showKitTvItemMenu(
         ? s.files.single.name
         : '${s.files.length} items',
     rows: KitTvTheme.read(context).menus.item(s, (
+      open: s.files.length == 1 ? onOpen : null,
       details: onDetails,
       select: clicked == null ? null : onSelect,
       selected:

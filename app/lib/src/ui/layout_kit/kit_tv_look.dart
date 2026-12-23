@@ -273,7 +273,8 @@ abstract class KitTvStyle {
   /// with the remotes always has a tile to add one.
   List<(KitTvGroup, String)> get homeGroups;
 
-  /// The same for the rail. A group left out is on the start page only.
+  /// The same for the rail. A group left out is on the start page only, and one
+  /// without a name has a line above it.
   List<(KitTvGroup, String)> get railGroups;
 
   /// Without [size] or [color] they come from the [IconTheme].
