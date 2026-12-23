@@ -6,6 +6,7 @@ import '../state/jobs_controller.dart';
 import '../state/transfer_service.dart';
 import 'format.dart';
 import 'theme/tokens.dart';
+import 'overflow_name.dart';
 
 /// Recognizes the class of rclone bisync failure that means its two saved
 /// listings (the "baseline") are missing or unusable, so the only recovery is a
@@ -296,12 +297,10 @@ class _JobRowState extends ConsumerState<_JobRow> {
                 Row(
                   children: [
                     Expanded(
-                      child: Text(
+                      child: OverflowName(
                         job.dest.isEmpty
                             ? job.source
                             : '${job.source}  →  ${job.dest}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: colors.text,
                           fontSize: 12,

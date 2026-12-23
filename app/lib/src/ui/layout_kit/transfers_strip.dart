@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../overflow_name.dart';
 import '../theme/tokens.dart';
 import 'transfers.dart';
 import 'transfers_open.dart';
@@ -131,12 +132,21 @@ class _Line extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: Text(
-                    t.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: failed ? style.copyWith(color: c.error) : style,
-                  ),
+                  child: t.ofRemote
+                      ? OverflowName(
+                          t.title,
+                          style: failed
+                              ? style.copyWith(color: c.error)
+                              : style,
+                        )
+                      : Text(
+                          t.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: failed
+                              ? style.copyWith(color: c.error)
+                              : style,
+                        ),
                 ),
                 if (t.isActive && progress != null)
                   Text('${percentOf(progress)}%', style: style),

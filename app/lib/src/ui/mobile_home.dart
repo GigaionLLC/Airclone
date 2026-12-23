@@ -17,6 +17,7 @@ import 'jobs_dock.dart';
 import 'layout_kit/transfers_open.dart';
 import 'layout_kit/transfers_strip.dart';
 import 'mobile_action_sheets.dart';
+import 'overflow_name.dart';
 import 'pane_search_box.dart';
 import 'pane_split.dart';
 import 'recent_activity_panel.dart';
@@ -408,7 +409,7 @@ class _MobileLocations extends ConsumerWidget {
         kind != null ? _kindIcon(kind) : Icons.cloud_outlined,
         color: c.primary,
       ),
-      title: Text(
+      title: OverflowName(
         r.name,
         style: TextStyle(color: c.text, fontWeight: FontWeight.w500),
       ),

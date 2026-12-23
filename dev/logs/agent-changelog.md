@@ -19,6 +19,12 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
 **Files Modified:** `app/lib/src/state/google_sign_in.dart` (new), `remotes_provider`, `rclone/models/remote`; `ui/add_remote/own_client_id_step`, `ui/listing_notices`, `ui/layout_kit/folder_failed`, `ui/mac/mac_message`, the file areas; `docs/guide/google-drive.md` (new), `dev/google-shared-client-id.md`; test `google_sign_in_test`
 **Database/API Changes:** New preference `google_shared_notice_closed`
 **Summary:** The setup said the shared sign-in stops working during 2026. It stays, limited by Google from April 1, 2027. The screens now say that, that it is Google's decision, and link to rclone's announcement. Remotes already on it get one line below their files and an offer to change over.
+## [2026-12-22] - The names of remotes are never cut
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/overflow_name.dart`; `ui/explorer/` (side bar, start page, address, search box, tabs, narrow and television forms, transfers); `ui/mac/` (side bar, start page, Info, path bar, tabs, toolbar, transfers); `ui/layout_kit/` (menus, drags, transfers); `command_palette` and the shared pickers, dialogs and lists; tests, new `whole_names_test`, `whole_names_rows_test`; DESIGN.md, wiki
+**Database/API Changes:** None
+**Summary:** In Windows Style and macOS Style the name of a remote, a drive or a pinned place goes on below in smaller type instead of ending in "...", at every width and text size. In the address, the path bar and tabs it is the last thing to give way: folders in the middle go first, and in Windows Style the search box folds to its icon. Where it still does not fit, its end stays and the tooltip has all of it. `whole_names_test` asks every layout. Linux Style follows.
 
 ## [2026-12-22] - Licenses page
 

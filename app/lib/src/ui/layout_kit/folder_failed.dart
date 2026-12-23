@@ -209,8 +209,6 @@ class _KitFolderFailedState extends ConsumerState<KitFolderFailed> {
                 Text(
                   stopped ? '$name was not loaded' : 'Cannot show $name',
                   textAlign: TextAlign.center,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: look.titleSize,
                     fontWeight: FontWeight.w600,

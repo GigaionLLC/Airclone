@@ -344,6 +344,7 @@ counts, transfers, bandwidth, engine        ExplorerStatusBar
   them, addresses, item geometry, the selection box, drags, the rename field, transfers, facts and the "could not
   open this folder" card. The kit imports no layout (`layout_kit_test.dart` checks it): colors, icons and words like "This PC" are
   passed in, as `explorer_menu.dart` does. `ExplorerFileArea` is not shared; it is one class in six files.
+- **The name of a remote is never cut**, in any layout: "Names of remotes" in [DESIGN.md](../../DESIGN.md).
 
 ---
 

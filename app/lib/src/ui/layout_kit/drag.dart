@@ -6,6 +6,7 @@ import 'package:super_drag_and_drop/super_drag_and_drop.dart';
 import '../../rclone/models/remote.dart';
 import '../../state/host_platform.dart';
 import '../native_drag.dart';
+import '../overflow_name.dart';
 import '../pane_drag.dart';
 import '../theme/tokens.dart';
 import '../touch.dart';
@@ -411,10 +412,8 @@ class KitDropLabel extends StatelessWidget {
         Icon(target.moves ? moveIcon : copyIcon, size: 12, color: accent),
         const SizedBox(width: 5),
         Flexible(
-          child: Text(
+          child: OverflowName(
             target.label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
             style: TextStyle(fontSize: fontSize, color: text),
           ),
         ),

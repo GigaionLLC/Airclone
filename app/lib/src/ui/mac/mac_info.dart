@@ -17,6 +17,7 @@ import '../layout_kit/home_pick.dart';
 import '../layout_kit/places.dart';
 import '../layout_kit/storage.dart';
 import '../theme/tokens.dart';
+import '../overflow_name.dart';
 import 'mac_facts.dart';
 import 'mac_icons.dart';
 import 'mac_item.dart';
@@ -371,11 +372,17 @@ class _MacInfoPanelState extends ConsumerState<MacInfoPanel> {
               children: [
                 Semantics(
                   header: true,
-                  child: MacName(
-                    facts.title,
-                    lines: 2,
-                    style: s.text(13, weight: FontWeight.w600),
-                  ),
+                  // The name of a remote is never cut.
+                  child: one == null
+                      ? OverflowName(
+                          facts.title,
+                          style: s.text(13, weight: FontWeight.w600),
+                        )
+                      : MacName(
+                          facts.title,
+                          lines: 2,
+                          style: s.text(13, weight: FontWeight.w600),
+                        ),
                 ),
                 if (under != null)
                   Text(

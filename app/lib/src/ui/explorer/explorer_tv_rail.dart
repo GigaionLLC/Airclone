@@ -7,8 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../state/browser_controller.dart';
 import '../layout_kit/places.dart';
 import '../layout_kit/transfers.dart';
+import '../overflow_name.dart';
 import '../theme/tokens.dart';
-import 'explorer_nav_pane_label.dart';
 import 'explorer_nav_pane_row.dart' show explorerIconOf;
 import 'explorer_nav_row_path.dart';
 import 'explorer_style.dart';
@@ -138,35 +138,45 @@ class ExplorerTvRailState extends ConsumerState<ExplorerTvRail> {
 
     Widget item(Object? of, String label, Widget icon, {String? note}) {
       final place = of is KitPlace ? of : null;
+      final height = explorerTvHeight(context, 44);
+      // Level with the first line of a name that takes several.
+      Widget beside(Widget child) => SizedBox(
+        height: height,
+        child: Center(widthFactor: 1, child: child),
+      );
       return Padding(
         key: ValueKey(of ?? 'This PC'),
         padding: const EdgeInsets.symmetric(vertical: 2),
-        child: SizedBox(
-          height: explorerTvHeight(context, 44),
-          child: ExplorerTvItem(
-            label: note == null || note.isEmpty ? label : '$label, $note',
-            focusNode: _node(of),
-            selected: _current == of,
-            onOpen: () => of is ExplorerTvPage
-                ? widget.onPage(of)
-                : widget.onPlace(place),
-            onMenu: place == null
-                ? null
-                : () => showExplorerTvPlaceMenu(context, ref, place),
-            child: Row(
-              children: [
-                SizedBox(width: 24, child: icon),
-                const SizedBox(width: Space.x3),
-                Expanded(
-                  child: ExplorerPlaceLabel(
-                    label,
-                    style: ExplorerTvText.of(s, 16, strong: _current == of),
-                  ),
+        child: ExplorerTvItem(
+          label: note == null || note.isEmpty ? label : '$label, $note',
+          focusNode: _node(of),
+          selected: _current == of,
+          onOpen: () =>
+              of is ExplorerTvPage ? widget.onPage(of) : widget.onPlace(place),
+          onMenu: place == null
+              ? null
+              : () => showExplorerTvPlaceMenu(context, ref, place),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 24,
+                height: height,
+                child: Center(child: icon),
+              ),
+              const SizedBox(width: Space.x3),
+              Expanded(
+                child: OverflowName(
+                  label,
+                  rowHeight: height,
+                  style: ExplorerTvText.of(s, 16, strong: _current == of),
                 ),
-                // Very large letters leave room for only one of them.
-                if (note != null &&
-                    note.isNotEmpty &&
-                    MediaQuery.textScalerOf(context).scale(10) <= 13)
+              ),
+              // Very large letters leave room for only one of them.
+              if (note != null &&
+                  note.isNotEmpty &&
+                  MediaQuery.textScalerOf(context).scale(10) <= 13)
+                beside(
                   Text(
                     note,
                     maxLines: 1,
@@ -177,8 +187,8 @@ class ExplorerTvRailState extends ConsumerState<ExplorerTvRail> {
                           : s.c.textMuted,
                     ),
                   ),
-              ],
-            ),
+                ),
+            ],
           ),
         ),
       );

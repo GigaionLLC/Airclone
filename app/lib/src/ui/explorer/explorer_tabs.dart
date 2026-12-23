@@ -294,7 +294,10 @@ class _ExplorerTabStripState extends ConsumerState<ExplorerTabStrip> {
                   sizing.narrowestTab,
                   max(1.0, room - flares),
                 );
-                final widest = max(_widest, narrowest);
+                final widest = state.tabs.fold(
+                  max(_widest, narrowest),
+                  (w, tab) => max(w, explorerTabWish(context, tab)),
+                );
                 final fits = count * narrowest + flares <= room;
                 final width = ((room - flares) / count)
                     .clamp(narrowest, widest)

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../rclone/models/remote.dart';
 import '../../state/local_locations.dart';
+import '../overflow_name.dart';
 import '../theme/motion.dart';
 import '../theme/tokens.dart';
 import 'explorer_form.dart';
@@ -174,10 +175,8 @@ class _JumpListState<T> extends State<_JumpList<T>> {
                 j.icon,
                 const SizedBox(width: Space.x3),
                 Flexible(
-                  child: Text(
+                  child: OverflowName(
                     j.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 12,
                       color: s.c.text,

@@ -153,8 +153,6 @@ Widget staleListingBar(
                             .watch(sharedGoogleRemotesProvider)
                             .contains(state.remote!.name),
                       ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: c.textMuted, fontSize: 11),
               ),
             ),

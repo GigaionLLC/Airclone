@@ -14,6 +14,7 @@ import '../op_failure.dart';
 import '../theme/tokens.dart';
 import 'explorer_form.dart';
 import 'explorer_style.dart';
+import '../overflow_name.dart';
 
 /// The flat buttons of the status bar and its transfer panel: no ripple, a
 /// quick hover fade and a clear outline for keyboard focus.
@@ -310,24 +311,22 @@ class TransferRow extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  t.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, color: c.text),
-                ),
+                t.ofRemote
+                    ? OverflowName(
+                        t.title,
+                        style: TextStyle(fontSize: 12, color: c.text),
+                      )
+                    : Text(
+                        t.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12, color: c.text),
+                      ),
                 if (route != null || t.isActive) ...[
                   const SizedBox(height: 2),
                   Row(
                     children: [
-                      Expanded(
-                        child: Text(
-                          route ?? '',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: small,
-                        ),
-                      ),
+                      Expanded(child: OverflowName(route ?? '', style: small)),
                       if (t.isActive && progress != null)
                         Text('${percentOf(progress)}%', style: small),
                     ],

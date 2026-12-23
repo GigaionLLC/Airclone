@@ -14,6 +14,7 @@ import '../theme/tokens.dart';
 import 'explorer_form.dart';
 import 'explorer_nav_row_address.dart';
 import 'explorer_nav_row_button.dart';
+import 'explorer_nav_row_crumbs.dart';
 import 'explorer_nav_row_menu.dart';
 import 'explorer_nav_row_path.dart';
 import 'explorer_nav_row_search.dart';
@@ -34,7 +35,7 @@ class ExplorerNavRow extends ConsumerWidget {
   /// the first of them, which is how a search is left with Enter.
   final void Function({required bool first})? onFocusFiles;
 
-  /// Below this the search is folded down to its icon.
+  /// Below this the search is always folded down to its icon.
   static const double _narrow = 560;
 
   /// Refresh and then Forward go before the address gets narrower than this.
@@ -126,8 +127,6 @@ class ExplorerNavRow extends ConsumerWidget {
       builder: (context, box) => ListenableBuilder(
         listenable: focus,
         builder: (context, _) {
-          final narrow = box.maxWidth < _narrow;
-          final searching = narrow && focus.hasFocus;
           final sizing = ExplorerSizing.of(context);
           const gap = SizedBox(width: _gap);
           final pitch = sizing.button + _gap;
@@ -141,12 +140,23 @@ class ExplorerNavRow extends ConsumerWidget {
               before +
               (2 + (refresh ? 1 : 0) + (forward ? 1 : 0)) * pitch -
               _gap;
+          // Grows with the window: about 260 at 1125, 490 at 1920.
+          final searchField = (259 + (box.maxWidth - 1125) * .29).clamp(
+            160.0,
+            520.0,
+          );
+          // Folded, too, before the name of the remote in the address is cut.
+          final narrow =
+              box.maxWidth < _narrow ||
+              open &&
+                  box.maxWidth - 4 * Space.x2 - buttons - searchField <
+                      explorerAddressWish(context, remote, at.path);
+          final searching = narrow && focus.hasFocus;
           final searchWidth = searching
               ? box.maxWidth - 2 * Space.x2 - buttons - Space.x2
               : narrow
               ? sizing.button
-              // Grows with the window: about 260 at 1125, 490 at 1920.
-              : (259 + (box.maxWidth - 1125) * .29).clamp(160.0, 520.0);
+              : searchField;
           return Container(
             height: scaledHeight(context, sizing.navRow),
             color: ExplorerStyle.of(context).chrome,

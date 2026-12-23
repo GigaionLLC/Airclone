@@ -9,6 +9,7 @@ import '../state/config_io.dart';
 import '../state/config_transfer_controller.dart';
 import '../state/offline_qr.dart';
 import 'theme/tokens.dart';
+import 'overflow_name.dart';
 
 /// Desktop/mobile "Export QR Config" (config-portability plan §5, reworked
 /// 2026-07): seal the (scoped) config into a self-contained QR that carries the
@@ -601,10 +602,8 @@ class _OfflineQrDialogState extends ConsumerState<_OfflineQrDialog> {
             ),
             const SizedBox(width: Space.x2),
             Flexible(
-              child: Text(
+              child: OverflowName(
                 name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: c.text, fontSize: 13),
               ),
             ),

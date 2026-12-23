@@ -13,7 +13,7 @@ import '../layout_kit/transfers.dart';
 import '../title_bar_row.dart';
 import 'mac_button.dart';
 import 'mac_icons.dart';
-import 'mac_item.dart' show macTextWidth;
+import 'mac_item.dart' show MacName, macTextWidth;
 import 'mac_menu.dart';
 import 'mac_menus.dart';
 import 'mac_region.dart';
@@ -105,9 +105,13 @@ class MacToolbar extends ConsumerWidget {
     const gap = SizedBox(width: MacSizes.toolbarGap);
     final round = s.size.capsule;
     // Some of it always stays empty, to move the window by.
+    // The name of a remote gets more room than that of a folder.
+    final remote = ref.watch(
+      paneProvider(pane).select((p) => p.openFolder.isEmpty),
+    );
     final titleWidth = (macTextWidth(context, title, s.titleText) + 32).clamp(
       72.0,
-      220 * textScaleOf(context),
+      (remote ? 400 : 220) * textScaleOf(context),
     );
     void history(BuildContext context, Rect button) =>
         _showHistory(context, ref, pane, button);
@@ -135,12 +139,7 @@ class MacToolbar extends ConsumerWidget {
                 alignment: AlignmentDirectional.centerStart,
                 child: Semantics(
                   header: true,
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: s.titleText,
-                  ),
+                  child: MacName(title, style: s.titleText),
                 ),
               );
               return Row(
