@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:airclone_rc/airclone_rc.dart' show RcloneFile;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -34,7 +36,13 @@ class KitTvViews {
     BrowserState? was,
     BrowserState now, {
     required bool sameTab,
-  }) {}
+  }) {
+    if (was?.viewMode == now.viewMode) return;
+    // Not from inside the pane's own notification.
+    scheduleMicrotask(() {
+      if (ref.context.mounted) fit(ref, pane);
+    });
+  }
 
   /// The files that are shown, in order.
   List<RcloneFile> order(WidgetRef ref, BrowserState s) =>

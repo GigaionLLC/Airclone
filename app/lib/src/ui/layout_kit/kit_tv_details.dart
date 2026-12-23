@@ -113,7 +113,7 @@ class _KitTvDetailsState extends ConsumerState<KitTvDetails> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(tv.factLabel(label), style: muted),
+          Text(label, style: muted),
           value,
         ],
       ),
@@ -160,7 +160,7 @@ class _KitTvDetailsState extends ConsumerState<KitTvDetails> {
                               style: look.font(look.menuTitle, strong: true),
                             ),
                           ),
-                          for (final f in d.facts)
+                          for (final f in d.facts.map(tv.fact))
                             fact(
                               f.label,
                               Column(

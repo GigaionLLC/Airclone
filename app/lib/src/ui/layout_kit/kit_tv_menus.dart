@@ -183,7 +183,7 @@ abstract class KitTvMenus {
     children: () => [
       for (final (i, tab) in s.tabs.tabs.indexed)
         KitMenuItem(
-          label: tab.label,
+          label: tab.sides[tab.side].isHome ? style.words.home : tab.label,
           mark: CommandMark.radio,
           on: i == s.tabs.current,
           onSelected: () =>

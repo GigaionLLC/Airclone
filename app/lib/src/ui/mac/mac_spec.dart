@@ -17,11 +17,12 @@ import 'mac_quick_look.dart';
 import 'mac_region.dart';
 import 'mac_shell.dart';
 import 'mac_style.dart';
+import 'mac_tv.dart';
 
 final macSpec = LayoutSpec(
   keys: macKeys,
-  shell: () => const LayoutPage(child: MacShell()),
-  forms: const {DeviceForm.desktop, DeviceForm.web},
+  shell: () => const LayoutPage(child: MacTvOr(child: MacShell())),
+  forms: const {DeviceForm.desktop, DeviceForm.web, DeviceForm.tv},
   windowTabs: true,
   // It does not obey these four yet.
   parts: LayoutPart.values.toSet().difference(const {
@@ -37,6 +38,7 @@ final macSpec = LayoutSpec(
       .read(layoutSessionProvider(AppLayout.mac).notifier)
       .leave(keepTabs: keepTabs),
   titleBar: macTitleBar,
+  tvText: MacTvStyle.otherText,
   isSolid: true,
   namesBin: true,
   newestFirst: true,

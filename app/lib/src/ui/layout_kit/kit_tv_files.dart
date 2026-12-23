@@ -677,6 +677,10 @@ class _KitTvFilesState extends ConsumerState<KitTvFiles> {
                 s.search.inSubfolders ? 66 : 58,
                 lines: s.search.inSubfolders ? 2 : 1,
               );
+        final room = box.maxHeight - Space.x1;
+        if (KitTvLook.of(context).fitsTiles && room > 0) {
+          _extent = min(_extent, room);
+        }
         return GridView.builder(
           controller: _scroll,
           padding: const EdgeInsets.only(bottom: Space.x1),

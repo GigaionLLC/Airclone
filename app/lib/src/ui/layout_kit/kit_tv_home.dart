@@ -141,7 +141,7 @@ class _KitTvHomeState extends ConsumerState<KitTvHome> {
             Expanded(
               child: LayoutBuilder(
                 builder: (context, box) {
-                  final columns = max(1, box.maxWidth ~/ 200);
+                  final columns = max(1, box.maxWidth ~/ s.tileWidth);
                   final width =
                       (box.maxWidth - 2 * _gap - (columns - 1) * _gap) /
                       columns;

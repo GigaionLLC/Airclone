@@ -15,6 +15,7 @@ import '../../state/browser_controller.dart' show BrowserState;
 import '../overflow_name.dart';
 import '../theme/tokens.dart';
 import '../tv.dart' show TvTextScaler;
+import 'facts.dart' show KitFact;
 import 'kit_tv_details.dart';
 import 'kit_tv_menus.dart';
 import 'kit_tv_views.dart';
@@ -167,6 +168,8 @@ class KitTvLook {
     this.menuIcons = true,
     this.railWidth = 208,
     this.otherText = 1.25,
+    this.tileWidth = 200,
+    this.fitsTiles = false,
   });
 
   final Color text;
@@ -231,6 +234,13 @@ class KitTvLook {
   final bool menuIcons;
   final double railWidth;
 
+  /// The least a tile of the start page is wide.
+  final double tileWidth;
+
+  /// Whether a picture among the files gets lower where a whole one does not fit,
+  /// which is with very large letters while a transfer runs.
+  final bool fitsTiles;
+
   /// What the letters grow to in the parts that are made for a desk, such as the
   /// settings.
   final double otherText;
@@ -280,8 +290,8 @@ abstract class KitTvStyle {
   /// Empty when there is none.
   String date(BuildContext context, DateTime? time);
 
-  /// What is known of a fact, in the words of the layout.
-  String factLabel(String label) => label;
+  /// [f] in the words of the layout.
+  KitFact fact(KitFact f) => f;
 
   /// What `SidePane.details` shows, over the files.
   Widget details(BuildContext context) => const KitTvDetails();

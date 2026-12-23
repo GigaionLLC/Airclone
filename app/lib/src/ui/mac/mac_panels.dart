@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/device_form.dart';
 import '../commands/app_commands.dart';
 import '../commands/primary_key.dart' show isAppleKeys;
 import '../theme/tokens.dart';
@@ -21,9 +22,11 @@ import 'mac_style.dart';
 import 'mac_toolbar.dart' show macMoreKey;
 
 /// Whether the window of [s] has a [MacPanels]. A narrow one is arranged as
-/// Airclone, which has its own preview and details.
+/// Airclone and a television has a form of its own, both with their own preview
+/// and details.
 bool macHasPanels(CommandScope s) =>
-    MediaQuery.sizeOf(s.context).width >= MacShell.narrowest;
+    MediaQuery.sizeOf(s.context).width >= MacShell.narrowest &&
+    s.ref.read(deviceFormProvider) != DeviceForm.tv;
 
 class MacPanels extends ConsumerStatefulWidget {
   const MacPanels({super.key, required this.child});
