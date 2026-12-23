@@ -71,6 +71,7 @@ class _Client implements RcloneClient, ObjectUploader {
   /// How many files a job says it has sent.
   int? sentFiles;
   String? jobError;
+  final _stopped = <Object?>{};
 
   List<Map<String, dynamic>> sent(String method) => [
     for (final (m, p) in calls)
@@ -146,11 +147,14 @@ class _Client implements RcloneClient, ObjectUploader {
         await hold[method]?.future;
       case 'core/stats':
         return {'transfers': ?sentFiles};
+      case 'job/stop':
+        _stopped.add(p['jobid']);
       case 'job/status':
+        final stopped = _stopped.contains(p['jobid']);
         return {
-          'finished': finished,
-          'success': jobError == null,
-          'error': jobError ?? '',
+          'finished': finished || stopped,
+          'success': jobError == null && !stopped,
+          'error': jobError ?? (stopped ? 'context canceled' : ''),
         };
     }
     return p['_async'] == true ? {'jobid': calls.length} : {};
@@ -1089,6 +1093,7 @@ void main() {
       await app.settle();
       expect(app.client.transfers, hasLength(1));
       await app.jobs.stop(app.job.id);
+      await app.settle();
       app.client.calls.clear();
 
       app.client.hold['operations/copyfile'] = Completer();

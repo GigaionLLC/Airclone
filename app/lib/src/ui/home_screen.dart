@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../rclone/models/job.dart';
 import '../rclone/models/remote.dart';
 import '../state/advanced_mode.dart';
 import '../state/android_native.dart';
@@ -582,9 +581,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // When a transfer job finishes, re-list both panes so a just-copied/uploaded
+    // When a transfer job ends, re-list both panes so a just-copied/uploaded
     // file shows up without a manual refresh. (Transfers are async rclone jobs
-    // that complete a moment after the drop.)
+    // that complete a moment after the drop.) One that failed or was stopped has
+    // done a part of it, which has to show as well.
     // Record folder visits (per pane) for the command palette's "Recent" list.
     ref.listen(
       paletteRequestProvider,
@@ -594,9 +594,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ref.listen(browserBProvider, _recordNav);
     ref.listen(jobsControllerProvider, (prev, next) {
       final was = {for (final j in (prev ?? const [])) j.id: j.status};
-      final justDone = next.any(
-        (j) => j.status == JobStatus.success && was[j.id] != JobStatus.success,
-      );
+      final justDone = next.any((j) => j.isFinished && was[j.id] != j.status);
       if (justDone) {
         ref.read(browserAProvider.notifier).refresh();
         ref.read(browserBProvider.notifier).refresh();

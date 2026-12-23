@@ -1105,17 +1105,18 @@ class BrowserController extends Notifier<BrowserState> {
     await _load(ses);
   }
 
-  /// The successful jobs the last [_jobsFinished] saw. A job succeeds once.
-  Set<int> _doneJobs = const {};
+  /// The ends of jobs that the last [_jobsFinished] saw.
+  Set<(int, int, JobStatus)> _doneJobs = const {};
 
-  /// Whether a job has succeeded since this was last asked.
+  /// Whether a job has ended since this was last asked, however it did: one that
+  /// failed or was stopped has done a part of it.
   bool _jobsFinished() {
     // Reading it would start its polling.
     if (!ref.exists(jobsControllerProvider)) return false;
     final before = _doneJobs;
     _doneJobs = {
       for (final j in ref.read(jobsControllerProvider))
-        if (j.status == JobStatus.success) j.id,
+        if (j.isFinished) (j.id, j.attempts, j.status),
     };
     return !before.containsAll(_doneJobs);
   }
