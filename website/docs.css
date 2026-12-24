@@ -115,7 +115,7 @@ article blockquote > :last-child { margin-bottom: 0; }
 .d-code { position: relative; margin: 0 0 24px; }
 .d-code pre { margin: 0; padding: 18px 20px; overflow: auto; border-radius: 14px; background: var(--foot); color: #e6eefb; tab-size: 2; --focus: #8cc2ff; }
 .d-code pre code { font-size: 15px; font-weight: 400; line-height: 1.6; overflow-wrap: normal; }
-.d-code pre code { display: inline-block; } .d-code:has(button) pre code { padding-right: 76px; }
+.d-code pre code { display: inline-block; } .d-copies pre code { padding-right: 76px; }
 .d-copy { min-height: 36px; padding: 0 14px; border: 0; border-radius: 99px; background: #fff; color: #0b3f8f; font: 500 15px/1 Rubik, system-ui, sans-serif; cursor: pointer; }
 .d-copy:hover { background: #dcebfc; }
 .d-code .d-copy { position: absolute; right: 10px; top: 10px; }
@@ -251,8 +251,8 @@ article blockquote > :last-child { margin-bottom: 0; }
   article h2 { font-size: 27px; } article h3 { font-size: 21px; } .d-hd { margin-top: 44px; }
   article ul, article ol { padding-left: 22px; }
   article blockquote { padding: 14px 18px; }
-  .d-code { margin-inline: -20px; background: var(--foot); } .d-code pre { border-radius: 0; } .d-code:has(button) pre code { padding-right: 0; }
-  .d-code .d-copy { position: static; display: block; margin: 0 20px 0 auto; } .d-code:has(button) { padding-bottom: 14px; } .d-code:has(button) pre { padding-bottom: 12px; }
+  .d-code { margin-inline: -20px; background: var(--foot); } .d-code pre { border-radius: 0; } .d-copies pre code { padding-right: 0; }
+  .d-code .d-copy { position: static; display: block; margin: 0 20px 0 auto; } .d-copies { padding-bottom: 14px; } .d-copies pre { padding-bottom: 12px; }
   .d-yours, .d-yours .btn { width: 100%; }
   .d-inner .d-pick ul { gap: 0 24px; padding: 18px 0 0; }
   .d-help { padding: 36px 0; } .d-device { --in: 22px; padding-top: 28px; }

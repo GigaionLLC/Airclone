@@ -130,7 +130,7 @@
       b.textContent = done ? 'Copied' : 'Not copied'; say.textContent = done ? 'Copied' : 'It could not be copied. Select the text and copy it yourself.';
       b.focus(); setTimeout(() => { b.textContent = 'Copy'; say.textContent = ''; }, 2000);
     });
-    box.append(b);
+    box.append(b); box.classList.add('d-copies');
   }
   // What scrolls sideways must be reachable with the keyboard.
   const reach = () => $$('.d-code pre, .d-table').forEach(e => { const wide = e.scrollWidth > e.clientWidth; wide ? e.tabIndex = 0 : e.removeAttribute('tabindex'); if (e.className) wide ? (e.setAttribute('role', 'region'), e.setAttribute('aria-label', 'Table, scrolls sideways')) : (e.removeAttribute('role'), e.removeAttribute('aria-label')); });
@@ -152,8 +152,9 @@
     w.before(make('p', { className: 'd-choose' }, make('label', { htmlFor: `v${n}` }, 'Show'), select));
   });
   if (wides.length && matchMedia('(max-width: 620px)').matches) only({ iphone: 'iPhone / iPad', android: 'Android', windows: 'Windows', mac: 'macOS', linux: 'Linux' }[device] ?? 'Windows');
-  reach(); addEventListener('resize', reach); addEventListener('load', reach);
-  document.fonts?.ready.then(() => requestAnimationFrame(reach)); document.fonts?.addEventListener('loadingdone', reach);
+  reach(); addEventListener('resize', reach);
+  // The letters of code can arrive late, without an event.
+  const watch = new ResizeObserver(reach); $$('.d-code code, .d-table table').forEach(e => watch.observe(e, { box: 'border-box' }));
 
   /* ---------- Downloads ---------- */
   const yours = $('#yours'), mine = device && $(`.d-main[data-device="${device}"]`);

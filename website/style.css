@@ -382,6 +382,8 @@ footer { --focus: #fff; background: var(--foot); color: var(--foot-ink); padding
 
 /* ---------- Smaller windows ---------- */
 @media (max-width: 77.5em) {
+  .phones { height: 610px; gap: 20px; } .phones img { width: 236px; }
+  .same .old figcaption { max-width: 32%; }
   .find.find, .wide, .cmds .off:not(.act), .cmds i:first-of-type { display: none; }
   .download .intro { min-height: 0; } .download .intro p { max-width: 36em; }
   .bars { aspect-ratio: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; width: auto; margin: 40px var(--edge) 0; }
