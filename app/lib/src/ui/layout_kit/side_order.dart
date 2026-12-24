@@ -13,11 +13,15 @@ import '../../rclone/models/remote.dart';
 import '../../state/app_layout.dart';
 import '../../state/arranged_layout.dart';
 import '../../state/bookmarks_controller.dart';
+import '../../state/cloud_folders.dart';
 import '../../state/local_locations.dart';
 import '../../state/side_bar_order.dart';
 import '../pane_drag.dart';
+import 'cloud_folder_actions.dart';
+import 'cloud_tree.dart';
 import 'menu_panel.dart';
 import 'places.dart';
+import 'side_list.dart' show KitGap;
 
 /// What a style has in its side bar, and what it calls that.
 @immutable
@@ -57,7 +61,16 @@ class KitSide {
   final bool addsFolders;
 
   /// In menus that have icons.
-  final ({IconData up, IconData down, IconData group, IconData reset})? icons;
+  final ({
+    IconData up,
+    IconData down,
+    IconData group,
+    IconData reset,
+    IconData folder,
+    IconData rename,
+    IconData remove,
+  })?
+  icons;
 
   Provider<List<KitPlace>> get _pins =>
       locationsFirst ? locationsThenPinsProvider : pinnedPlacesProvider;
@@ -90,9 +103,16 @@ List<String> _addresses(List<KitPlace> places) => [
 
 /// A pin, a cloud or a group, and where it stands among the others.
 class KitSideSpot {
-  KitSideSpot._(this._order, this.list, this.key, this._shown, this._all);
+  KitSideSpot._(
+    this._ref,
+    this.list,
+    this.key,
+    this._shown,
+    this._all, [
+    this.folder = '',
+  ]);
 
-  final SideBarOrderController _order;
+  final WidgetRef _ref;
   final SideBarList list;
   final String key;
 
@@ -100,32 +120,52 @@ class KitSideSpot {
   final List<String> _shown;
   final List<String> _all;
 
+  /// The folder that a cloud, or a folder of clouds, is in.
+  final String folder;
+
   /// Null for a place that has no order of its own: a disk, or a folder below
   /// another one.
   static KitSideSpot? ofPlace(WidgetRef ref, KitSide side, KitPlace place) {
+    if (place.kind == KitPlaceKind.remote) return _cloud(ref, place.address);
     final (list, all, shown) = switch (place.kind) {
       KitPlaceKind.favorite || KitPlaceKind.location => (
         SideBarList.pins,
         ref.read(side._pins),
         side._shown(ref.read(side._pins)),
       ),
-      KitPlaceKind.remote => switch (ref
-              .read(remotePlacesProvider)
-              .valueOrNull ??
-          const <KitPlace>[]) {
-        final all => (SideBarList.clouds, all, all),
-      },
       _ => (null, null, null),
     };
     if (list == null || !shown!.any((p) => p.address == place.address)) {
       return null;
     }
     return KitSideSpot._(
-      ref.read(sideBarOrderProvider.notifier),
+      ref,
       list,
       place.address,
       _addresses(shown),
       _addresses(all!),
+    );
+  }
+
+  /// A folder of clouds, which has its place among them.
+  static KitSideSpot ofFolder(WidgetRef ref, String folder) =>
+      _cloud(ref, cloudFolderKey(folder)) ??
+      KitSideSpot._(ref, SideBarList.clouds, cloudFolderKey(folder), [], []);
+
+  static KitSideSpot? _cloud(WidgetRef ref, String key) {
+    final all = cloudRowsRead(ref);
+    final own = all.where((r) => r.key == key).firstOrNull;
+    if (own == null) return null;
+    return KitSideSpot._(
+      ref,
+      SideBarList.clouds,
+      key,
+      [
+        for (final r in all)
+          if (r.parent == own.parent) r.key,
+      ],
+      [for (final r in all) r.key],
+      own.parent,
     );
   }
 
@@ -142,7 +182,7 @@ class KitSideSpot {
       SideBarGroup.clouds => true,
     };
     return KitSideSpot._(
-      ref.read(sideBarOrderProvider.notifier),
+      ref,
       SideBarList.groups,
       group.name,
       [
@@ -167,8 +207,48 @@ class KitSideSpot {
     moveBefore(to < _shown.length ? _shown[to] : null);
   }
 
-  void moveBefore(String? before) =>
-      _order.move(list, [key], before: before, shown: _all);
+  void moveBefore(String? before) => _ref
+      .read(sideBarOrderProvider.notifier)
+      .move(list, [key], before: before, shown: _all);
+
+  /// Whether a cloud or a folder can be dropped there. Not a folder into itself,
+  /// and not beside another one with its name. [beside]: at a spot among the
+  /// others, so also in the folder it is in.
+  bool canGo(KitGap to, {bool beside = false}) {
+    if (to.into == folder) return beside;
+    if (!key.startsWith('folder:')) return true;
+    final own = key.substring('folder:'.length);
+    return !cloudFolderWithin(to.into, own) || to.into.isEmpty
+        ? !cloudFolders(
+            _ref,
+          ).contains(cloudFolderIn(to.into, cloudFolderName(own)))
+        : false;
+  }
+
+  void moveTo(KitGap to) {
+    if (list != SideBarList.clouds || to.into == folder) {
+      return moveBefore(to.before);
+    }
+    final ref = _ref;
+    var next = key;
+    if (key.startsWith('folder:')) {
+      final own = key.substring('folder:'.length);
+      final path = cloudFolderIn(to.into, cloudFolderName(own));
+      next = cloudFolderKey(path);
+      moveCloudFolder(ref, own, path);
+    } else {
+      // The address is "@name:".
+      putCloud(ref, key.substring(1, key.length - 1), to.into);
+    }
+    ref
+        .read(sideBarOrderProvider.notifier)
+        .move(
+          list,
+          [next],
+          before: to.before,
+          shown: [for (final r in cloudRowsRead(ref)) r.key],
+        );
+  }
 }
 
 // -- Menus and keys -----------------------------------------------------------
@@ -200,6 +280,15 @@ List<KitMenuEntry> kitGroupRows(
       order.of(SideBarList.groups).isNotEmpty ||
       order.of(SideBarList.clouds).isNotEmpty;
   return [
+    if (group == SideBarGroup.clouds) ...[
+      KitMenuItem(
+        label: 'New folder…',
+        icon: side.icons?.folder,
+        tooltip: 'To sort your clouds. Nothing changes in the clouds.',
+        onSelected: () => newCloudFolder(ref),
+      ),
+      const KitMenuSeparator(),
+    ],
     ..._steps(side, KitSideSpot.ofGroup(ref, side, group)),
     KitMenuItem(
       label: 'Reset the order',
@@ -212,12 +301,14 @@ List<KitMenuEntry> kitGroupRows(
 }
 
 /// What the menu of [place] ends with. Without [withGroup] only the place
-/// itself: for a page that has groups of its own.
+/// itself: for a page that has groups of its own. Without [folders] nothing about
+/// those of the clouds: for a television, which does not show them.
 List<KitMenuEntry> kitPlaceMoveRows(
   WidgetRef ref,
   KitSide side,
   KitPlace place, {
   bool withGroup = true,
+  bool folders = true,
 }) {
   final spot = KitSideSpot.ofPlace(ref, side, place);
   final group = switch (place.kind) {
@@ -228,6 +319,8 @@ List<KitMenuEntry> kitPlaceMoveRows(
   };
   final name = withGroup ? side.groups[group] : null;
   final rows = <KitMenuEntry>[
+    if (folders && place.kind == KitPlaceKind.remote && !place.remote.isLocal)
+      cloudToFolder(ref, side, place.remote.name, spot?.folder ?? ''),
     if (spot != null) ..._steps(side, spot),
     if (name != null)
       KitMenuItem(
@@ -238,6 +331,34 @@ List<KitMenuEntry> kitPlaceMoveRows(
   ];
   return rows.isEmpty ? rows : [const KitMenuSeparator(), ...rows];
 }
+
+/// The menu of a folder of clouds.
+List<KitMenuEntry> kitCloudFolderRows(
+  WidgetRef ref,
+  KitSide side,
+  String folder,
+) => [
+  KitMenuItem(
+    label: 'Rename…',
+    icon: side.icons?.rename,
+    onSelected: () => renameCloudFolder(ref, folder),
+  ),
+  KitMenuItem(
+    label: 'New folder inside…',
+    icon: side.icons?.folder,
+    onSelected: () => newCloudFolder(ref, inside: folder),
+  ),
+  cloudFolderToFolder(ref, side, folder),
+  const KitMenuSeparator(),
+  ..._steps(side, KitSideSpot.ofFolder(ref, folder)),
+  const KitMenuSeparator(),
+  KitMenuItem(
+    label: 'Remove the folder',
+    icon: side.icons?.remove,
+    tooltip: 'What is in it stays, and moves one level up.',
+    onSelected: () => removeCloudFolder(ref, folder),
+  ),
+];
 
 /// Whether [e] is the key that moves something in the side bar: -1 for up, 1 for
 /// down. Alt and Shift with an arrow, as moving a line in many editors.

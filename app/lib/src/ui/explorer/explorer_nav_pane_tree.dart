@@ -16,6 +16,7 @@ import '../../state/name_order.dart';
 import '../../state/remotes_provider.dart';
 import '../../state/side_bar_order.dart';
 import '../../state/windows_disks.dart';
+import '../layout_kit/cloud_tree.dart';
 import '../layout_kit/places.dart';
 import '../layout_kit/side_list.dart';
 import 'explorer_side.dart' show kExplorerPlaces;
@@ -430,6 +431,9 @@ enum ExplorerNavKind {
   thisPc,
   cloud,
   place,
+
+  /// A folder of clouds.
+  folder,
   problem,
   addRemote,
   hint,
@@ -454,6 +458,7 @@ class ExplorerNavItem {
     this.above,
     this.below,
     this.between,
+    this.folder,
   });
 
   final ExplorerNavKind kind;
@@ -484,6 +489,9 @@ class ExplorerNavItem {
   final KitGap? below;
   final KitGap? between;
 
+  /// Of a row for a folder of clouds.
+  final CloudRow? folder;
+
   bool get isDivider => kind == ExplorerNavKind.divider;
 
   bool get isHeading =>
@@ -495,7 +503,7 @@ class ExplorerNavItem {
   /// The keyboard goes past the others.
   bool get isStop => !isDivider && kind != ExplorerNavKind.hint;
 
-  ExplorerNavItem _over(KitGap below) => ExplorerNavItem(
+  ExplorerNavItem _over(KitGap? below) => ExplorerNavItem(
     kind: kind,
     id: id,
     label: label,
@@ -509,16 +517,18 @@ class ExplorerNavItem {
     group: group,
     above: above,
     below: below,
+    folder: folder,
   );
 }
 
-/// The rows on screen, top to bottom. [home] is what the start page is called.
+/// The rows on screen, top to bottom. [clouds] are the [remotes] in their folders. [home] is what the start page is called.
 List<ExplorerNavItem> explorerNavItems({
   required ExplorerNavTree tree,
   required List<KitPlace> pins,
   required List<KitPlace> drives,
   required AsyncValue<List<KitPlace>> remotes,
   required String home,
+  List<CloudRow>? clouds,
   List<KitPlace> explorer = const [],
   List<SideBarGroup> groups = SideBarGroup.values,
   String hint = '',
@@ -579,20 +589,33 @@ List<ExplorerNavItem> explorerNavItems({
   }
 
   /// The rows of a list with an order, and the gaps between them.
-  void addAll(
-    SideBarList list,
-    List<KitPlace> places,
-    String Function(KitPlace) under,
-  ) {
-    for (final (i, p) in places.indexed) {
-      add(under(p), p, 1, above: kitGapAt(list, places, i));
+  void addAll(List<CloudRow> all, String Function(KitPlace) under) {
+    for (final row in all) {
+      if (row.place case final place?) {
+        add(under(place), place, 1 + row.depth, above: row.above);
+      } else {
+        rows.add(
+          ExplorerNavItem(
+            kind: ExplorerNavKind.folder,
+            id: 'cloud:${row.key}',
+            label: row.name,
+            depth: 1 + row.depth,
+            canExpand: !row.empty,
+            expanded: row.open && !row.empty,
+            whole: true,
+            group: group,
+            above: row.above,
+            folder: row,
+          ),
+        );
+      }
       // What is unfolded below it ends where the next one begins.
-      rows.add(rows.removeLast()._over(kitGapAt(list, places, i + 1)));
+      rows.add(rows.removeLast()._over(row.below));
     }
   }
 
   final firstPin = kitGapAt(SideBarList.pins, pins, 0);
-  const lastPin = (list: SideBarList.pins, before: null);
+  const lastPin = (list: SideBarList.pins, before: null, into: '');
   final shown = pins.isNotEmpty && tree.open.contains(ExplorerNavTree.pinsHead);
 
   void addPins() {
@@ -608,7 +631,9 @@ List<ExplorerNavItem> explorerNavItems({
         below: shown || pins.isEmpty ? null : lastPin,
       ),
     );
-    if (shown) addAll(SideBarList.pins, pins, (p) => 'pin:${p.address}');
+    if (shown) {
+      addAll(placeRowsOf(SideBarList.pins, pins), (p) => 'pin:${p.address}');
+    }
     if (pins.isEmpty) {
       rows.add(
         ExplorerNavItem(
@@ -689,7 +714,10 @@ List<ExplorerNavItem> explorerNavItems({
         ),
       );
     }
-    addAll(SideBarList.clouds, known ?? const [], (_) => 'cloud');
+    addAll(
+      clouds ?? placeRowsOf(SideBarList.clouds, known ?? const []),
+      (_) => 'cloud',
+    );
     rows.add(
       ExplorerNavItem(
         kind: ExplorerNavKind.addRemote,
@@ -766,6 +794,9 @@ int explorerNavCurrent(
     best = i;
     length = address.length;
   }
+  if (best >= 0) return best;
+  // In a folder that is folded.
+  best = items.indexWhere((e) => e.folder?.hides(at) ?? false);
   if (best >= 0) return best;
   return row(
     remote.isLocal ? ExplorerNavTree.pcHead : ExplorerNavTree.cloudHead,

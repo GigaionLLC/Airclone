@@ -170,6 +170,12 @@ class _SidePanes extends ConsumerWidget {
                                   ref,
                                   group,
                                 ),
+                            onFolderMenu: (folder) =>
+                                showExplorerCompactFolderMenu(
+                                  context,
+                                  ref,
+                                  folder,
+                                ),
                             onOpened: panes.close,
                           ),
                         ),

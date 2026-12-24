@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../rclone/models/remote.dart';
 import 'service_id.dart';
 import 'package:airclone_rc/airclone_rc.dart';
+import 'cloud_folders.dart';
 import 'cloud_placeholder.dart';
 import 'engine_controller.dart';
 import 'google_sign_in.dart' show sharesGoogleSignIn;
@@ -48,6 +49,7 @@ final remotesProvider = FutureProvider<List<Remote>>((ref) async {
         fs: '$name:',
         sharesGoogleSignIn: cfg is Map && sharesGoogleSignIn(cfg),
         service: serviceIdOf(type, cfg is Map ? cfg : const {}),
+        folder: cloudFolderFrom(cfg is Map ? cfg[kCloudFolderKey] : null),
       ),
     );
   });

@@ -16,6 +16,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/cloud_folders.dart';
 import '../../state/mac_bookmarks.dart';
 import '../../state/side_bar_order.dart';
 import '../commands/window_scope.dart';
@@ -29,20 +30,27 @@ import 'places.dart';
 import 'side_order.dart';
 
 /// In front of what: a pin or a cloud by its address, a group by its name. Null
-/// is after the last one.
-typedef KitGap = ({SideBarList list, String? before});
+/// is after the last one. [into] is the folder of a cloud, and empty at the top
+/// and for all others.
+typedef KitGap = ({SideBarList list, String? before, String into});
 
 /// The gap in front of [places] number [at], for the rows of one list.
-KitGap kitGapAt(SideBarList list, List<KitPlace> places, int at) =>
-    (list: list, before: at < places.length ? places[at].address : null);
+KitGap kitGapAt(SideBarList list, List<KitPlace> places, int at) => (
+  list: list,
+  before: at < places.length ? places[at].address : null,
+  into: '',
+);
 
 /// Something of the side bar, or a place of a start page, on its way. Never
 /// files: it can be pinned and put somewhere else, and nothing can be copied or
 /// moved by it.
 class KitSideDrag {
-  /// Both null as long as a finger only rests on it.
+  /// All null as long as a finger only rests on it.
   KitPlace? place;
   SideBarGroup? group;
+
+  /// A folder of clouds.
+  String? folder;
 }
 
 /// How a style shows what is going on.
@@ -280,6 +288,10 @@ class KitSideListState extends ConsumerState<KitSideList> {
     _scrollNear(at, () => _over(drag, at));
     final (gap, says) = switch (drag) {
       KitSideDrag(group: final group?) => _groupGap(group, at.dy),
+      KitSideDrag(folder: final folder?) => _cloudGap(
+        KitSideSpot.ofFolder(ref, folder),
+        at.dy,
+      ),
       KitSideDrag(place: final place?) => _placeGap(place, at.dy),
       _ => (null, null),
     };
@@ -288,7 +300,8 @@ class KitSideListState extends ConsumerState<KitSideList> {
 
   (KitGap?, String?) _placeGap(KitPlace place, double y) {
     // A cloud can be a pin as well. Among the clouds it is dragged as a cloud.
-    final own = KitSideSpot.ofPlace(ref, widget.side, place)?.list;
+    final spot = KitSideSpot.ofPlace(ref, widget.side, place);
+    final own = spot?.list;
     if (own == SideBarList.pins) return (_nearest(SideBarList.pins, y), null);
     final pins = _around(
       (r) =>
@@ -302,7 +315,40 @@ class KitSideListState extends ConsumerState<KitSideList> {
           .any((p) => p.address == place.address);
       return (_nearest(SideBarList.pins, y), known ? null : widget.side.pinTo);
     }
-    return own == null ? (null, null) : (_nearest(own, y), null);
+    return spot == null ? (null, null) : _cloudGap(spot, y);
+  }
+
+  /// Between two clouds, or into the folder that [y] is in the middle of.
+  (KitGap?, String?) _cloudGap(KitSideSpot spot, double y) {
+    for (final row in _rows) {
+      final into = row.widget.folder;
+      final r = row.rect;
+      if (into == null || r == null || y < r.top || y >= r.bottom) continue;
+      final edge = into.isEmpty ? 0.0 : r.height / 4;
+      if (y < r.top + edge || y >= r.bottom - edge) break;
+      final KitGap gap = (list: SideBarList.clouds, before: null, into: into);
+      if (!spot.canGo(gap)) {
+        if (into.isEmpty) break;
+        return (null, null);
+      }
+      return (
+        gap,
+        into.isEmpty
+            ? 'Move out of the folder'
+            : 'Move to “${cloudFolderName(into)}”',
+      );
+    }
+    final gap = _nearest(SideBarList.clouds, y);
+    if (gap == null || !spot.canGo(gap, beside: true)) return (null, null);
+    // Where a folder ends is seen by nobody, so it is said.
+    return (
+      gap,
+      gap.into == spot.folder
+          ? null
+          : gap.into.isEmpty
+          ? 'Move out of the folder'
+          : 'Move to “${cloudFolderName(gap.into)}”',
+    );
   }
 
   /// The gap of [list] that is nearest to [y].
@@ -316,8 +362,12 @@ class KitSideListState extends ConsumerState<KitSideList> {
         (row.widget.above, r.top),
         (row.widget.below, r.bottom),
       ]) {
-        if (gap?.list != list || (y - edge).abs() >= least) continue;
-        least = (y - edge).abs();
+        final far = (y - edge).abs();
+        if (gap?.list != list || far > least) continue;
+        // Where two rows meet, the one that is pointed at: what is above can be in
+        // a folder, and what is below not.
+        if (far == least && (y < r.top || y >= r.bottom)) continue;
+        least = far;
         nearest = gap;
       }
     }
@@ -357,7 +407,7 @@ class KitSideListState extends ConsumerState<KitSideList> {
     ];
     if (all.isEmpty) return (null, null);
     KitGap gap(SideBarGroup? before) =>
-        (list: SideBarList.groups, before: before?.name);
+        (list: SideBarList.groups, before: before?.name, into: '');
     String? where(String way, SideBarGroup beside, double edge) =>
         beside == moving || _isSeen(edge)
         ? null
@@ -394,10 +444,12 @@ class KitSideListState extends ConsumerState<KitSideList> {
     final side = widget.side;
     if (drag.group case final group?) {
       KitSideSpot.ofGroup(ref, side, group).moveBefore(gap.before);
+    } else if (drag.folder case final folder?) {
+      KitSideSpot.ofFolder(ref, folder).moveTo(gap);
     } else if (drag.place case final place?) {
       final spot = KitSideSpot.ofPlace(ref, side, place);
       spot != null && spot.list == gap.list
-          ? spot.moveBefore(gap.before)
+          ? spot.moveTo(gap)
           : pinFolders(ref, [pinOf(place)], side: side, before: gap.before);
     }
   }
@@ -489,8 +541,10 @@ class KitSideListState extends ConsumerState<KitSideList> {
             visible: _gap == null && _says == null,
             child: widget.child,
           ),
+          // Keyed, or one of them would be made anew when the other comes.
           if (_gap != null)
             Positioned.fill(
+              key: const ValueKey('line'),
               child: IgnorePointer(
                 child: CustomPaint(painter: _Line(this, widget.look)),
               ),
@@ -500,6 +554,7 @@ class KitSideListState extends ConsumerState<KitSideList> {
           // a dialog closes.
           if (_says != null)
             Positioned(
+              key: const ValueKey('label'),
               left: 0,
               top: 0,
               child: OverlayPortal(
@@ -587,6 +642,7 @@ class KitSideRow extends StatefulWidget {
     super.key,
     this.place,
     this.heading = false,
+    this.folder,
     this.group,
     this.above,
     this.below,
@@ -600,6 +656,11 @@ class KitSideRow extends StatefulWidget {
 
   /// Stands for its [group] in the same way.
   final bool heading;
+
+  /// The folder of clouds it stands for: it is dragged by it, and a cloud dropped on
+  /// it goes into that folder. Empty for a heading that clouds without a folder can
+  /// be dropped on.
+  final String? folder;
 
   /// The group it belongs to; null for what is not part of one.
   final SideBarGroup? group;
@@ -662,6 +723,8 @@ class _KitSideRowState extends State<KitSideRow> {
     final side = list.widget.side;
     final spot = widget.heading
         ? KitSideSpot.ofGroup(list.ref, side, widget.group!)
+        : (widget.folder ?? '').isNotEmpty
+        ? KitSideSpot.ofFolder(list.ref, widget.folder!)
         : widget.place == null
         ? null
         : KitSideSpot.ofPlace(list.ref, side, widget.place!);
@@ -699,7 +762,8 @@ class _KitSideRowState extends State<KitSideRow> {
       child: child,
     );
     final group = widget.heading ? widget.group : null;
-    if (widget.place == null && group == null) return child;
+    final folder = group == null ? widget.folder : null;
+    if (widget.place == null && group == null && folder == null) return child;
     return Focus(
       canRequestFocus: false,
       skipTraversal: true,
@@ -708,7 +772,11 @@ class _KitSideRowState extends State<KitSideRow> {
       child: KitSideDraggable(
         place: widget.place,
         group: group,
-        name: widget.place?.label ?? list.widget.side.groups[group] ?? '',
+        folder: folder,
+        name:
+            widget.place?.label ??
+            list.widget.side.groups[group] ??
+            cloudFolderName(folder ?? ''),
         picture: scope.look.picture,
         onHold: scope.fingers ? widget.onMenu : null,
         child: child,
@@ -725,6 +793,7 @@ class KitSideDraggable extends StatefulWidget {
     super.key,
     this.place,
     this.group,
+    this.folder,
     required this.name,
     required this.picture,
     this.onHold,
@@ -733,6 +802,7 @@ class KitSideDraggable extends StatefulWidget {
 
   final KitPlace? place;
   final SideBarGroup? group;
+  final String? folder;
   final String name;
   final Widget Function(KitPlace? place, String name) picture;
   final void Function(Offset at)? onHold;
@@ -767,7 +837,8 @@ class _SideDraggableState extends State<KitSideDraggable> {
         drag: KitSideDrag.new,
         fill: (drag, held) => drag
           ..place = held?.place
-          ..group = held?.group,
+          ..group = held?.group
+          ..folder = held?.folder,
         onHold: (at) {
           widget.onHold?.call(at);
           return widget;
@@ -780,7 +851,8 @@ class _SideDraggableState extends State<KitSideDraggable> {
           start: () {
             _drag
               ..place = widget.place
-              ..group = widget.group;
+              ..group = widget.group
+              ..folder = widget.folder;
             return true;
           },
           feedback: Transform.translate(

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../rclone/models/remote.dart';
 import '../../state/bookmarks_controller.dart';
 import '../../state/browser_controller.dart';
+import '../../state/cloud_folders.dart';
 import '../../state/explorer_places.dart';
 import '../../state/explorer_view.dart';
 import '../../state/layout_options.dart';
@@ -13,6 +14,7 @@ import '../../state/side_bar_order.dart';
 import '../../state/window_tabs.dart';
 import '../pane_drag.dart';
 import 'address.dart';
+import 'cloud_tree.dart';
 import 'known_folders.dart';
 
 /// Where a place comes from, which decides what its menu can do.
@@ -167,20 +169,44 @@ KitPlace _local(LocalLocation l, KitPlaceKind kind) => KitPlace(
   localKind: l.kind,
 );
 
-/// The remotes from the config, as the user put them. The app's list also has the
+/// The remotes from the config, as the user put them, those in a folder too. The app's list also has the
 /// home folder of this machine in it, which is among the drives and locations
 /// here.
 final remotePlacesProvider = Provider<AsyncValue<List<KitPlace>>>(
   (ref) => ref
       .watch(remotesProvider)
       .whenData(
-        (all) => ref.watch(sideBarOrderProvider).sort(SideBarList.clouds, [
-          for (final r in all)
-            if (!r.isLocal)
-              KitPlace(kind: KitPlaceKind.remote, remote: r, label: r.name),
-        ], (p) => p.address),
+        (all) => [
+          for (final row in cloudRowsOf(
+            _clouds(all),
+            ref.watch(cloudFoldersProvider),
+            ref.watch(sideBarOrderProvider),
+            unfolded: true,
+          ))
+            ?row.place,
+        ],
       ),
 );
+
+/// The same with the folders they are in, for a side bar: what is in a folded one
+/// is left out.
+final cloudRowsProvider = Provider<AsyncValue<List<CloudRow>>>(
+  (ref) => ref
+      .watch(remotesProvider)
+      .whenData(
+        (all) => cloudRowsOf(
+          _clouds(all),
+          ref.watch(cloudFoldersProvider),
+          ref.watch(sideBarOrderProvider),
+        ),
+      ),
+);
+
+List<KitPlace> _clouds(List<Remote> all) => [
+  for (final r in all)
+    if (!r.isLocal)
+      KitPlace(kind: KitPlaceKind.remote, remote: r, label: r.name),
+];
 
 /// Called with a place and where on the screen its menu goes.
 typedef KitPlaceMenu = void Function(KitPlace place, Offset at);

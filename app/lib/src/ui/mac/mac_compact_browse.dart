@@ -3,6 +3,7 @@
 library;
 
 import 'dart:async';
+import 'dart:math' show min;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -18,7 +19,9 @@ import '../../state/side_bar_order.dart';
 import '../../state/window_tabs.dart';
 import '../commands/app_commands.dart';
 import '../engine_gate.dart' show StorageAccessBanner;
+import '../layout_kit/cloud_tree.dart';
 import '../layout_kit/places.dart';
+import '../layout_kit/side_order.dart';
 import '../layout_kit/service_logo.dart';
 import '../layout_kit/service_name.dart';
 import '../overflow_name.dart';
@@ -27,6 +30,7 @@ import 'mac_button.dart';
 import 'mac_compact_menus.dart';
 import 'mac_compact_sheet.dart';
 import 'mac_icons.dart';
+import 'mac_menu.dart';
 import 'mac_side.dart';
 import 'mac_sidebar.dart' show macMountsOf;
 import 'mac_sidebar_sections.dart';
@@ -53,6 +57,7 @@ class MacCompactBrowse extends ConsumerWidget {
     final folded = ref.watch(macFoldedProvider);
     final mounts = macMountsOf(context, ref);
     final needsAccess = ref.watch(needsFileAccessProvider);
+    final clouds = ref.watch(cloudRowsProvider).valueOrNull ?? const [];
     void open(KitPlace p) => unawaited(
       ref.read(paneProvider(pane).notifier).goTo(p.remote, p.path, place: true),
     );
@@ -94,6 +99,34 @@ class MacCompactBrowse extends ConsumerWidget {
               ),
       );
     }
+
+    // Shows what is in it below it, and has no page of its own.
+    Widget folder(CloudRow r) => Semantics(
+      expanded: r.empty ? null : r.open,
+      child: MacPlaceLine(
+        glyph: r.open && !r.empty ? Glyph.folderOpen : Glyph.folder,
+        label: r.name,
+        about: r.says,
+        accent: false,
+        leads: false,
+        onTap: () => foldCloudRow(ref, r),
+        onMenu: (at) => unawaited(
+          showMacMenuRows(
+            context,
+            kitCloudFolderRows(ref, macCompactSide, r.folder),
+            at: at,
+            title: r.name,
+          ),
+        ),
+        trailing: r.empty
+            ? null
+            : MacIcon(
+                r.open ? Glyph.chevronUp : Glyph.chevronDown,
+                size: 16,
+                color: MacStyle.of(context).glyphOff,
+              ),
+      ),
+    );
 
     final needsGrant = ref.watch(foldersNeedGrantProvider);
     final groups = [
@@ -142,7 +175,20 @@ class MacCompactBrowse extends ConsumerWidget {
               _Card(
                 key: ValueKey('group $title'),
                 children: [
-                  for (final p in places) row(p, accent: accent),
+                  if (title == 'Cloud')
+                    for (final r in clouds)
+                      Padding(
+                        key: ValueKey(r.key),
+                        padding: EdgeInsetsDirectional.only(
+                          start: 22.0 * min(r.depth, 6),
+                        ),
+                        child: switch (r.place) {
+                          final p? => row(p, accent: accent),
+                          null => folder(r),
+                        },
+                      )
+                  else
+                    for (final p in places) row(p, accent: accent),
                   if (title == 'Favorites' && needsGrant)
                     MacPlaceLine(
                       key: const ValueKey('addFolder'),

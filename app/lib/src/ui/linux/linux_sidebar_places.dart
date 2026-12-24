@@ -16,9 +16,11 @@ import '../commands/primary_key.dart';
 import '../commands/unmount_action.dart' show mountsAmong;
 import '../layout_kit/address.dart';
 import '../layout_kit/menu.dart';
+import '../layout_kit/cloud_tree.dart';
 import '../layout_kit/places.dart';
 import '../layout_kit/service_logo.dart';
 import '../layout_kit/side_list.dart';
+import '../layout_kit/side_order.dart';
 import '../pane_drag.dart';
 import 'linux_header.dart' show linuxPlaces;
 import 'linux_icons.dart';
@@ -40,7 +42,13 @@ bool linuxIsMenuKey(KeyEvent e) =>
 bool _isHome(KitPlace p) => p.localKind == LocalKind.home;
 
 /// One line that the arrow keys go to.
-typedef _Line = ({String id, VoidCallback open, _Menu? menu, KitPlace? place});
+typedef _Line = ({
+  String id,
+  VoidCallback open,
+  _Menu? menu,
+  KitPlace? place,
+  CloudRow? row,
+});
 typedef _Menu = void Function(Offset at);
 
 /// The groups of places. A group with nothing in it is not there, nor is the
@@ -202,6 +210,17 @@ class _LinuxSidebarPlacesState extends ConsumerState<LinuxSidebarPlaces> {
     if (keys.isControlPressed || keys.isMetaPressed) {
       return KeyEventResult.ignored;
     }
+    // As in a tree: into a folder of remotes, and out of it.
+    final row = line.row;
+    final into = key == LogicalKeyboardKey.arrowRight;
+    if (row != null && (into || key == LogicalKeyboardKey.arrowLeft)) {
+      if (row.isFolder && !row.empty && row.open != into) {
+        foldCloudRow(ref, row, open: into);
+      } else if (!into && row.parent.isNotEmpty) {
+        _go('folder ${row.parent}');
+      }
+      return KeyEventResult.handled;
+    }
     final to = switch (key) {
       LogicalKeyboardKey.arrowDown => at + 1,
       LogicalKeyboardKey.arrowUp => at - 1,
@@ -263,11 +282,13 @@ class _LinuxSidebarPlacesState extends ConsumerState<LinuxSidebarPlaces> {
     bool takesDrops = true,
     List<Widget> trailing = const [],
     String? state,
+    CloudRow? row,
   }) {
-    _lines.add((id: id, open: open, menu: menu, place: place));
+    _lines.add((id: id, open: open, menu: menu, place: place, row: row));
+    final folder = row?.isFolder ?? false ? row : null;
     final s = LinuxStyle.of(context);
     final waits = _held == id && !(place?.remote.isLocal ?? true) && !isOpen;
-    final row = LinuxSidebarRow(
+    final shown = LinuxSidebarRow(
       glyph: glyph,
       label: label,
       open: isOpen,
@@ -293,12 +314,14 @@ class _LinuxSidebarPlacesState extends ConsumerState<LinuxSidebarPlaces> {
                   LinuxRing(value: v, color: s.color.sidebarText),
             ),
       trailing: trailing,
+      depth: row?.depth ?? 0,
+      expanded: folder == null || folder.empty ? null : folder.open,
       focusNode: _node(id),
       onTap: open,
       onNewTab: newTab,
       onMenu: menu,
     );
-    if (!takesDrops) return KeyedSubtree(key: ValueKey(id), child: row);
+    if (!takesDrops) return KeyedSubtree(key: ValueKey(id), child: shown);
     return LinuxPlaceDrop(
       key: ValueKey(id),
       place: place,
@@ -311,7 +334,7 @@ class _LinuxSidebarPlacesState extends ConsumerState<LinuxSidebarPlaces> {
             },
       onOver: (files, {required beside}) => _over(files, id, beside: beside),
       onLeft: _left,
-      child: row,
+      child: shown,
     );
   }
 
@@ -337,7 +360,8 @@ class _LinuxSidebarPlacesState extends ConsumerState<LinuxSidebarPlaces> {
     ].where(_isHome).firstOrNull;
     // The own folders of this computer, and what was pinned.
     final pins = linuxSide.watchPins(ref);
-    final cloud = remotes.valueOrNull ?? const <KitPlace>[];
+    final clouds = ref.watch(cloudRowsProvider).valueOrNull ?? const [];
+    final cloud = [for (final r in clouds) ?r.place];
     final disks = [
       for (final p in drives)
         if (!_isHome(p)) p,
@@ -354,8 +378,7 @@ class _LinuxSidebarPlacesState extends ConsumerState<LinuxSidebarPlaces> {
       KitPlace p, {
       String? label,
       SideBarGroup? group,
-      KitGap? above,
-      KitGap? below,
+      CloudRow? row,
     }) {
       final mounted = p.kind == KitPlaceKind.remote
           ? mountsAmong(mounts, p.remote)
@@ -367,6 +390,7 @@ class _LinuxSidebarPlacesState extends ConsumerState<LinuxSidebarPlaces> {
         glyph: linuxPlaceGlyph(p),
         label: label ?? p.label,
         place: p,
+        row: row,
         isOpen: identical(p, open),
         open: () => _open(p),
         newTab: () => _openTab(p),
@@ -386,23 +410,51 @@ class _LinuxSidebarPlacesState extends ConsumerState<LinuxSidebarPlaces> {
         key: ValueKey('side ${_idOf(p)}'),
         place: p,
         group: group,
-        above: above,
-        below: below,
+        above: row?.above,
+        below: row?.below,
         onMenu: (at) => _menu(p, at),
         child: line,
       );
     }
 
-    List<Widget> all(SideBarGroup group, SideBarList list, List<KitPlace> of) =>
-        [
-          for (final (i, p) in of.indexed)
-            row(
-              p,
-              group: group,
-              above: kitGapAt(list, of, i),
-              below: kitGapAt(list, of, i + 1),
-            ),
-        ];
+    // A folder of remotes has no page: opening it folds or unfolds it.
+    Widget folder(CloudRow of) {
+      final id = 'folder ${of.folder}';
+      void menu(Offset at) => unawaited(
+        showLinuxMenuRows(
+          context,
+          kitCloudFolderRows(ref, linuxSide, of.folder),
+          title: of.name,
+          at: at,
+        ),
+      );
+      return KitSideRow(
+        key: ValueKey('side $id'),
+        folder: of.folder,
+        group: SideBarGroup.clouds,
+        above: of.above,
+        below: of.below,
+        onMenu: menu,
+        child: _line(
+          id: id,
+          glyph: of.open && !of.empty ? Glyph.folderOpen : Glyph.folder,
+          label: of.name,
+          isOpen: open == null && here != null && of.hides(here),
+          takesDrops: false,
+          open: () => foldCloudRow(ref, of),
+          menu: menu,
+          row: of,
+        ),
+      );
+    }
+
+    List<Widget> all(SideBarGroup group, List<CloudRow> of) => [
+      for (final r in of)
+        switch (r.place) {
+          final p? => row(p, group: group, row: r),
+          null => folder(r),
+        },
+    ];
 
     final first = [
       if (home != null) row(home, label: 'Home'),
@@ -423,7 +475,7 @@ class _LinuxSidebarPlacesState extends ConsumerState<LinuxSidebarPlaces> {
         newTab: () => _openTab(null),
       ),
     ];
-    const lastPin = (list: SideBarList.pins, before: null);
+    const lastPin = (list: SideBarList.pins, before: null, into: '');
     final order = linuxSide.watchGroups(ref);
     final groups = [
       (null, first),
@@ -446,11 +498,11 @@ class _LinuxSidebarPlacesState extends ConsumerState<LinuxSidebarPlaces> {
                 ),
               ),
             ],
-            SideBarGroup.pins => all(g, SideBarList.pins, pins),
+            SideBarGroup.pins => all(g, placeRowsOf(SideBarList.pins, pins)),
             SideBarGroup.explorer => const <Widget>[],
             SideBarGroup.clouds => [
-              ...all(g, SideBarList.clouds, cloud),
-              if (remotes.hasError && cloud.isEmpty)
+              ...all(g, clouds),
+              if (remotes.hasError && clouds.isEmpty)
                 _line(
                   id: 'retry',
                   glyph: Glyph.warning,

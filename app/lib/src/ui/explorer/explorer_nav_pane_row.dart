@@ -119,6 +119,10 @@ class _ExplorerNavPaneRowState extends State<ExplorerNavPaneRow> {
         widget.onOpen == null ? s.c.textFaint : s.c.textMuted,
       ),
       ExplorerNavKind.place => explorerIconOf(item.place!, 16),
+      ExplorerNavKind.folder => glyph(
+        FluentIcons.folder_16_regular,
+        s.c.textMuted,
+      ),
       _ => glyph(FluentIcons.warning_16_regular, s.c.textMuted),
     };
   }
@@ -173,7 +177,9 @@ class _ExplorerNavPaneRowState extends State<ExplorerNavPaneRow> {
           onTertiaryTapUp: (_) => widget.onNewTab(),
           onSecondaryTapUp: (d) => widget.onMenu(d.globalPosition),
           onLongPressStart:
-              item.kind != ExplorerNavKind.place && !item.isHeading
+              item.kind != ExplorerNavKind.place &&
+                  item.kind != ExplorerNavKind.folder &&
+                  !item.isHeading
               ? null
               : (d) => widget.onMenu(d.globalPosition),
           child: AnimatedContainer(

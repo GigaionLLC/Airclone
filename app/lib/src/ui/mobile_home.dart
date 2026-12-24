@@ -1,3 +1,5 @@
+import 'dart:math' show min;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,6 +20,7 @@ import 'commands/split_commands.dart';
 import 'engine_gate.dart';
 import 'jobs_dock.dart';
 import 'layout_kit/kit_tv_parts.dart' show kitTvLine;
+import 'layout_kit/cloud_tree.dart';
 import 'layout_kit/places.dart';
 import 'layout_kit/service_name.dart';
 import 'layout_kit/text_size.dart' show textScaleOf, textWidth;
@@ -31,7 +34,6 @@ import 'recent_activity_panel.dart';
 import 'selection_actions.dart';
 import 'settings_screen.dart';
 import 'shell/pane_sides.dart';
-import 'shell/sidebar.dart' show sideRemotes;
 import 'shell/sidebar_side.dart';
 import 'tab_strip.dart';
 import 'theme/tokens.dart';
@@ -405,7 +407,16 @@ class _MobileLocations extends ConsumerWidget {
               style: TextStyle(color: c.textFaint, fontSize: 13),
             ),
           ),
-        for (final p in sideRemotes(ref, list)) _tile(context, ref, p),
+        for (final row
+            in ref.watch(cloudRowsProvider).valueOrNull ?? const <CloudRow>[])
+          Padding(
+            key: ValueKey(row.key),
+            padding: EdgeInsets.only(left: Space.x4 * min(row.depth, 6)),
+            child: switch (row.place) {
+              final place? => _tile(context, ref, place),
+              null => _folder(context, ref, row),
+            },
+          ),
       ],
       loading: () => const [
         Padding(
@@ -446,6 +457,48 @@ class _MobileLocations extends ConsumerWidget {
       ],
     ),
   );
+
+  Widget _folder(BuildContext context, WidgetRef ref, CloudRow row) {
+    final c = AircloneTheme.of(context);
+    return Semantics(
+      expanded: row.empty ? null : row.open,
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: Space.x2),
+        visualDensity: VisualDensity.compact,
+        leading: Icon(
+          row.open && !row.empty
+              ? Icons.folder_open_outlined
+              : Icons.folder_outlined,
+          color: c.textMuted,
+        ),
+        title: OverflowName(
+          row.name,
+          style: TextStyle(color: c.text, fontWeight: FontWeight.w500),
+        ),
+        subtitle: Text(
+          row.says,
+          style: TextStyle(color: c.textFaint, fontSize: 12),
+        ),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!row.empty)
+              Icon(
+                row.open ? Icons.expand_less : Icons.expand_more,
+                size: 20,
+                color: c.textFaint,
+              ),
+            IconButton(
+              icon: Icon(Icons.more_vert, size: 20, color: c.textFaint),
+              tooltip: 'Folder actions',
+              onPressed: () => showMobileFolderSheet(context, ref, row.folder),
+            ),
+          ],
+        ),
+        onTap: () => foldCloudRow(ref, row),
+      ),
+    );
+  }
 
   Widget _tile(BuildContext context, WidgetRef ref, KitPlace p) {
     final c = AircloneTheme.of(context);

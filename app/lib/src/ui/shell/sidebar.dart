@@ -1,3 +1,5 @@
+import 'dart:math' show min;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -20,6 +22,8 @@ import '../commands/side_panes.dart';
 import '../commands/split_commands.dart' show openOnOtherSide;
 import '../layout_kit/menu_panel.dart';
 import '../layout_kit/place_drop.dart';
+import '../layout_kit/cloud_folder_actions.dart';
+import '../layout_kit/cloud_tree.dart';
 import '../layout_kit/places.dart';
 import '../layout_kit/side_list.dart';
 import '../layout_kit/side_order.dart';
@@ -62,6 +66,7 @@ class _ShellSidebarState extends ConsumerState<ShellSidebar> {
     SideBarGroup group, {
     KitGap? above,
     KitGap? below,
+    CloudRow? row,
     required bool selected,
     required VoidCallback onTap,
     IconData? icon,
@@ -103,31 +108,58 @@ class _ShellSidebarState extends ConsumerState<ShellSidebar> {
       below: below,
       // The menu has a button here, so resting on a row is only for dragging it.
       onMenu: (_) {},
-      child: KitPlaceDropArea(
-        place: p,
-        onDrop: _copy,
-        alwaysCopies: true,
-        // A folder of another program can be pinned here, and nothing else.
-        fromOutside: false,
-        borderRadius: BorderRadius.circular(Radii.sm),
-        label: aircloneDropLabel,
-        child: SidebarRemoteTile(
-          remote: p.remote,
-          label: p.label,
-          path: p.path,
-          selected: selected,
-          leadingIcon: icon ?? airclonePlaceIcon(p),
-          leadingIconColor:
-              kind != null &&
-                  AircloneTheme.chromeOf(context).colouredFolderIcons
-              ? localKindAccent(kind)
-              : null,
-          onTap: onTap,
-          rows: all,
+      child: _inset(
+        row ?? CloudRow(place: p, parent: '', depth: 0),
+        KitPlaceDropArea(
+          place: p,
+          onDrop: _copy,
+          alwaysCopies: true,
+          // A folder of another program can be pinned here, and nothing else.
+          fromOutside: false,
+          borderRadius: BorderRadius.circular(Radii.sm),
+          label: aircloneDropLabel,
+          child: SidebarRemoteTile(
+            remote: p.remote,
+            label: p.label,
+            path: p.path,
+            selected: selected,
+            leadingIcon: icon ?? airclonePlaceIcon(p),
+            leadingIconColor:
+                kind != null &&
+                    AircloneTheme.chromeOf(context).colouredFolderIcons
+                ? localKindAccent(kind)
+                : null,
+            onTap: onTap,
+            rows: all,
+          ),
         ),
       ),
     );
   }
+
+  /// A folder of clouds. A click folds it.
+  Widget _folder(CloudRow row, {required bool selected}) => KitSideRow(
+    key: ValueKey(row.key),
+    folder: row.folder,
+    group: SideBarGroup.clouds,
+    above: row.above,
+    below: row.below,
+    onMenu: (_) {},
+    child: _inset(
+      row,
+      SidebarFolderTile(
+        row: row,
+        selected: selected,
+        onTap: () => foldCloudRow(ref, row),
+        rows: () => kitCloudFolderRows(ref, aircloneSide, row.folder),
+      ),
+    ),
+  );
+
+  static Widget _inset(CloudRow row, Widget child) => Padding(
+    padding: EdgeInsetsDirectional.only(start: Space.x4 * min(row.depth, 6)),
+    child: child,
+  );
 
   Widget _heading(
     SideBarGroup group,
@@ -139,6 +171,7 @@ class _ShellSidebarState extends ConsumerState<ShellSidebar> {
   }) => KitSideRow(
     key: ValueKey('heading ${group.name}'),
     heading: true,
+    folder: group == SideBarGroup.clouds ? '' : null,
     group: group,
     whole: whole,
     below: below,
@@ -165,7 +198,7 @@ class _ShellSidebarState extends ConsumerState<ShellSidebar> {
           here.$1 == p.remote &&
           here.$2 == p.path,
     );
-    const last = (list: SideBarList.pins, before: null);
+    const last = (list: SideBarList.pins, before: null, into: '');
     final shown = !collapsed && pins.isNotEmpty;
     return [
       _heading(
@@ -270,6 +303,8 @@ class _ShellSidebarState extends ConsumerState<ShellSidebar> {
                     showAddRemoteDialog(context);
                   } else if (v == 'encrypt') {
                     showEncryptRemoteDialog(context);
+                  } else if (v == 'folder') {
+                    newCloudFolder(ref);
                   }
                 },
                 itemBuilder: (_) => const [
@@ -278,6 +313,7 @@ class _ShellSidebarState extends ConsumerState<ShellSidebar> {
                     value: 'encrypt',
                     child: Text('Encrypt a remote…'),
                   ),
+                  PopupMenuItem(value: 'folder', child: Text('New folder…')),
                 ],
               )
             : IconButton(
@@ -298,19 +334,27 @@ class _ShellSidebarState extends ConsumerState<ShellSidebar> {
                     _hint(c, 'No cloud remotes yet — click + to add one.'),
                   ];
                 }
-                final places = sideRemotes(ref, list);
+                final rows =
+                    ref.watch(cloudRowsProvider).valueOrNull ?? const [];
                 return [
-                  for (final (i, p) in places.indexed)
-                    _tile(
-                      p,
-                      SideBarGroup.clouds,
-                      above: kitGapAt(SideBarList.clouds, places, i),
-                      below: kitGapAt(SideBarList.clouds, places, i + 1),
-                      icon: Icons.cloud_outlined,
-                      selected: open == p.remote,
-                      onTap: () => openOrToggleRemote(ref, active, p.remote),
-                      rows: () => _remoteRows(p.remote),
-                    ),
+                  for (final row in rows)
+                    if (row.place case final p?)
+                      _tile(
+                        p,
+                        SideBarGroup.clouds,
+                        row: row,
+                        above: row.above,
+                        below: row.below,
+                        icon: Icons.cloud_outlined,
+                        selected: open == p.remote,
+                        onTap: () => openOrToggleRemote(ref, active, p.remote),
+                        rows: () => _remoteRows(p.remote),
+                      )
+                    else
+                      _folder(
+                        row,
+                        selected: open != null && row.hides(placeKey(open, '')),
+                      ),
                 ];
               },
               loading: () => [
@@ -411,7 +455,7 @@ class _ShellSidebarState extends ConsumerState<ShellSidebar> {
             const SliverFillRemaining(
               hasScrollBody: false,
               child: KitSideRow(
-                whole: (list: SideBarList.pins, before: null),
+                whole: (list: SideBarList.pins, before: null, into: ''),
                 child: SizedBox(width: double.infinity, height: Space.x5),
               ),
             ),
@@ -421,13 +465,6 @@ class _ShellSidebarState extends ConsumerState<ShellSidebar> {
     );
   }
 }
-
-/// [all] as places, as the user put them.
-List<KitPlace> sideRemotes(WidgetRef ref, List<Remote> all) =>
-    ref.watch(sideBarOrderProvider).sort(SideBarList.clouds, [
-      for (final r in all)
-        KitPlace(kind: KitPlaceKind.remote, remote: r, label: r.name),
-    ], (p) => p.address);
 
 Widget _hint(AircloneColors c, String text) => Padding(
   padding: const EdgeInsets.all(Space.x3),

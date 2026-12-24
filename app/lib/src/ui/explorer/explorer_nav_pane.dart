@@ -13,6 +13,7 @@ import '../../state/side_bar_order.dart';
 import '../add_remote_dialog.dart';
 import '../commands/app_commands.dart';
 import '../commands/primary_key.dart';
+import '../layout_kit/cloud_tree.dart';
 import '../layout_kit/places.dart';
 import '../layout_kit/side_list.dart';
 import '../layout_kit/side_order.dart';
@@ -24,6 +25,7 @@ import 'explorer_home.dart';
 import 'explorer_menu_commands.dart';
 import 'explorer_nav_pane_row.dart';
 import 'explorer_nav_pane_tree.dart';
+import 'explorer_menu.dart';
 import 'explorer_side.dart';
 import 'explorer_style.dart';
 
@@ -38,6 +40,7 @@ class ExplorerNavPane extends ConsumerWidget {
     super.key,
     this.onMenu,
     this.onGroupMenu,
+    this.onFolderMenu,
     this.onAddRemote,
     this.onDrop,
     this.onOpened,
@@ -50,6 +53,9 @@ class ExplorerNavPane extends ConsumerWidget {
 
   /// The same for a heading. Null opens it at the pointer.
   final void Function(SideBarGroup group, Offset at)? onGroupMenu;
+
+  /// The menu of a folder of clouds.
+  final void Function(String folder)? onFolderMenu;
 
   /// Null shows the app's own dialog.
   final VoidCallback? onAddRemote;
@@ -117,6 +123,7 @@ class ExplorerNavPane extends ConsumerWidget {
               child: _NavList(
                 onMenu: onMenu,
                 onGroupMenu: onGroupMenu,
+                onFolderMenu: onFolderMenu,
                 onAddRemote: onAddRemote,
                 onDrop: onDrop,
                 onOpened: onOpened,
@@ -136,6 +143,7 @@ class _NavList extends ConsumerStatefulWidget {
   const _NavList({
     this.onMenu,
     this.onGroupMenu,
+    this.onFolderMenu,
     this.onAddRemote,
     this.onDrop,
     this.onOpened,
@@ -143,6 +151,9 @@ class _NavList extends ConsumerStatefulWidget {
   final VoidCallback? onOpened;
   final KitPlaceMenu? onMenu;
   final void Function(SideBarGroup group, Offset at)? onGroupMenu;
+
+  /// The menu of a folder of clouds.
+  final void Function(String folder)? onFolderMenu;
   final VoidCallback? onAddRemote;
   final KitPlaceDrop? onDrop;
 
@@ -250,6 +261,7 @@ class _NavListState extends ConsumerState<_NavList> {
     // They have no page of their own, so their rows only fold.
     ExplorerNavKind.pins ||
     ExplorerNavKind.explorer ||
+    ExplorerNavKind.folder ||
     ExplorerNavKind.cloud => () => _toggle(item),
     ExplorerNavKind.problem when item.place == null => () => ref.invalidate(
       remotesProvider,
@@ -273,6 +285,9 @@ class _NavListState extends ConsumerState<_NavList> {
 
   void _setOpen(ExplorerNavItem item, bool open) {
     if (!item.canExpand) return;
+    if (item.folder case final folder?) {
+      return foldCloudRow(ref, folder, open: open);
+    }
     open
         ? _tree.expand(item.id, item.place)
         : _tree.collapse(item.id, item.place);
@@ -293,6 +308,16 @@ class _NavListState extends ConsumerState<_NavList> {
             ).ignore()
           : open(item.group!, at);
     }
+    if (item.folder case final folder?) {
+      final open = widget.onFolderMenu;
+      return open == null
+          ? showExplorerMenu(
+              context,
+              at,
+              kitCloudFolderRows(ref, explorerSide, folder.folder),
+            ).ignore()
+          : open(folder.folder);
+    }
     final place = item.kind == ExplorerNavKind.place ? item.place : null;
     if (place != null) widget.onMenu?.call(place, at);
   }
@@ -301,6 +326,8 @@ class _NavListState extends ConsumerState<_NavList> {
   void _move(ExplorerNavItem item, int by) {
     final spot = item.isHeading
         ? KitSideSpot.ofGroup(ref, explorerSide, item.group!)
+        : item.folder != null
+        ? KitSideSpot.ofFolder(ref, item.folder!.folder)
         // Not the same folder further down in the tree.
         : item.above == null || item.place == null
         ? null
@@ -472,6 +499,7 @@ class _NavListState extends ConsumerState<_NavList> {
       key: ValueKey('side:${item.id}'),
       place: item.kind == ExplorerNavKind.place ? item.place : null,
       heading: item.isHeading,
+      folder: item.kind == ExplorerNavKind.cloud ? '' : item.folder?.folder,
       group: item.group,
       above: item.above,
       below: item.below,
@@ -538,6 +566,7 @@ class _NavListState extends ConsumerState<_NavList> {
       explorer: ref.watch(explorerSidePlacesProvider),
       drives: ref.watch(drivePlacesProvider),
       remotes: ref.watch(remotePlacesProvider),
+      clouds: ref.watch(cloudRowsProvider).valueOrNull,
       home: explorerHomeName(ref),
     );
     _actions = {for (final i in _items) i.id: _action(i)};
@@ -587,7 +616,7 @@ class _NavListState extends ConsumerState<_NavList> {
                     const SliverFillRemaining(
                       hasScrollBody: false,
                       child: KitSideRow(
-                        whole: (list: SideBarList.pins, before: null),
+                        whole: (list: SideBarList.pins, before: null, into: ''),
                         child: SizedBox.expand(),
                       ),
                     ),

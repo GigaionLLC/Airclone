@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../rclone/models/remote.dart';
+import '../layout_kit/cloud_tree.dart';
 import '../layout_kit/menu_panel.dart';
 import '../layout_kit/service_logo.dart';
 import '../layout_kit/service_name.dart';
@@ -145,6 +146,80 @@ class SidebarRemoteTile extends StatelessWidget {
             else
               const SizedBox(width: Space.x2),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A folder of clouds. It has no page of its own: a click folds it.
+class SidebarFolderTile extends StatelessWidget {
+  const SidebarFolderTile({
+    super.key,
+    required this.row,
+    required this.selected,
+    required this.onTap,
+    required this.rows,
+  });
+  final CloudRow row;
+
+  /// What is open is in it, and it is folded.
+  final bool selected;
+  final VoidCallback onTap;
+  final List<KitMenuEntry> Function() rows;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AircloneTheme.of(context);
+    final style = TextStyle(
+      color: selected ? c.primary : c.text,
+      fontSize: 13,
+      fontWeight: FontWeight.w600,
+    );
+    return Semantics(
+      button: true,
+      expanded: row.empty ? null : row.open,
+      child: InkWell(
+        onTap: onTap,
+        onSecondaryTapUp: (d) =>
+            showSideMenu(context, rows(), d.globalPosition),
+        borderRadius: BorderRadius.circular(Radii.md),
+        child: Padding(
+          padding: const EdgeInsets.only(left: Space.x3, top: 2, bottom: 2),
+          child: Row(
+            children: [
+              Icon(
+                row.open && !row.empty
+                    ? Icons.folder_open_outlined
+                    : Icons.folder_outlined,
+                size: 18,
+                color: selected ? c.primary : c.textMuted,
+              ),
+              const SizedBox(width: Space.x2),
+              Expanded(child: OverflowName(row.name, style: style)),
+              if (!row.empty)
+                Icon(
+                  row.open ? Icons.expand_more : Icons.chevron_right,
+                  size: 16,
+                  color: c.textFaint,
+                ),
+              Builder(
+                builder: (context) => PopupMenuButton<KitMenuItem>(
+                  icon: Icon(Icons.more_vert, size: 16, color: c.textFaint),
+                  tooltip: 'Actions',
+                  padding: EdgeInsets.zero,
+                  itemBuilder: (_) => sideMenuItems(rows()),
+                  onSelected: (item) => runSideMenuItem(
+                    context,
+                    item,
+                    (context.findRenderObject()! as RenderBox).localToGlobal(
+                      Offset.zero,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

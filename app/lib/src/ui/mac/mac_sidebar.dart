@@ -18,11 +18,14 @@ import '../../state/title_bar.dart';
 import '../commands/app_commands.dart';
 import '../commands/primary_key.dart';
 import '../commands/side_panes.dart';
+import '../layout_kit/cloud_tree.dart';
 import '../layout_kit/places.dart';
 import '../layout_kit/side_list.dart';
+import '../layout_kit/side_order.dart';
 import '../overflow_name.dart';
 import 'mac_button.dart';
 import 'mac_icons.dart';
+import 'mac_menu.dart';
 import 'mac_place_drop.dart';
 import 'mac_region.dart';
 import 'mac_side.dart';
@@ -232,6 +235,10 @@ typedef _Line = ({
   String section,
   SideBarGroup group,
   KitPlace? place,
+  CloudRow? folder,
+
+  /// The folder of clouds it is in; empty for none.
+  String inside,
 });
 
 class _Places extends ConsumerStatefulWidget {
@@ -292,6 +299,15 @@ class _PlacesState extends ConsumerState<_Places> {
   void _menu(KitPlace place, Offset at) =>
       showMacPlaceMenu(context, ref, place, at: at);
 
+  void _folderMenu(CloudRow row, Offset at) => unawaited(
+    showMacMenuRows(
+      context,
+      kitCloudFolderRows(ref, macSide, row.folder),
+      at: at,
+      title: row.name,
+    ),
+  );
+
   void _fold(String section, bool folded) {
     ref.read(macFoldedProvider.notifier).fold(section, folded);
     if (folded && _lineAt(_focused)?.section == section) {
@@ -347,6 +363,8 @@ class _PlacesState extends ConsumerState<_Places> {
         showMacGroupMenu(context, ref, line.group, at: under);
       } else if (line.place case final place?) {
         _menu(place, under);
+      } else if (line.folder case final folder?) {
+        _folderMenu(folder, under);
       }
       return KeyEventResult.handled;
     }
@@ -369,9 +387,21 @@ class _PlacesState extends ConsumerState<_Places> {
     } else if (key == LogicalKeyboardKey.end) {
       _go(_lines.last.id);
     } else if (key == left) {
-      title ? _fold(line.section, true) : _go('title ${line.section}');
+      final folder = line.folder;
+      if (title) {
+        _fold(line.section, true);
+      } else if (folder != null && folder.open && !folder.empty) {
+        foldCloudRow(ref, folder, open: false);
+      } else {
+        // To the folder it is in, or the title.
+        final up = folder?.parent ?? line.inside;
+        _go(up.isEmpty ? 'title ${line.section}' : 'folder $up');
+      }
     } else if (key == right) {
       if (title) _fold(line.section, false);
+      if (line.folder case final folder? when !folder.empty) {
+        foldCloudRow(ref, folder, open: true);
+      }
     } else {
       return KeyEventResult.ignored;
     }
@@ -389,6 +419,7 @@ class _PlacesState extends ConsumerState<_Places> {
       ),
     );
     final remotes = ref.watch(remotePlacesProvider);
+    final clouds = ref.watch(cloudRowsProvider).valueOrNull ?? const [];
     final folded = ref.watch(macFoldedProvider);
     final mounts = macMountsOf(context, ref);
     final needsGrant = ref.watch(foldersNeedGrantProvider);
@@ -399,7 +430,7 @@ class _PlacesState extends ConsumerState<_Places> {
           macSide.groups[g]!,
           switch (g) {
             SideBarGroup.pins => macSide.watchPins(ref),
-            SideBarGroup.clouds => remotes.valueOrNull ?? const <KitPlace>[],
+            SideBarGroup.clouds => [for (final r in clouds) ?r.place],
             SideBarGroup.explorer => const <KitPlace>[],
             SideBarGroup.computer => ref.watch(drivePlacesProvider),
           },
@@ -433,18 +464,28 @@ class _PlacesState extends ConsumerState<_Places> {
         String id,
         Widget row, {
         KitPlace? place,
+        CloudRow? cloudRow,
         bool heading = false,
         KitGap? above,
         KitGap? below,
         KitGap? whole,
         void Function(Offset at)? onMenu,
       }) {
-        lines.add((id: id, section: title, group: group, place: place));
+        final folder = cloudRow?.isFolder ?? false ? cloudRow : null;
+        lines.add((
+          id: id,
+          section: title,
+          group: group,
+          place: place,
+          folder: folder,
+          inside: cloudRow?.parent ?? '',
+        ));
         rows.add(
           KitSideRow(
             key: ValueKey(id),
             place: place,
             heading: heading,
+            folder: heading && cloud ? '' : folder?.folder,
             group: group,
             above: above,
             below: below,
@@ -489,7 +530,33 @@ class _PlacesState extends ConsumerState<_Places> {
           ),
         );
       }
-      for (final (n, p) in places.indexed) {
+      final inRows = cloud
+          ? clouds
+          : placeRowsOf(pins ? SideBarList.pins : null, places);
+      for (final line in inRows) {
+        final p = line.place;
+        if (p == null) {
+          final id = 'folder ${line.folder}';
+          add(
+            id,
+            MacSidebarRow(
+              glyph: line.open && !line.empty ? Glyph.folderOpen : Glyph.folder,
+              label: line.name,
+              depth: line.depth,
+              expanded: line.empty ? null : line.open,
+              selected: current == null && here != null && line.hides(here),
+              accent: false,
+              focusNode: _node(id),
+              onTap: () => foldCloudRow(ref, line),
+              onMenu: (at) => _folderMenu(line, at),
+            ),
+            cloudRow: line,
+            above: line.above,
+            below: line.below,
+            onMenu: (at) => _folderMenu(line, at),
+          );
+          continue;
+        }
         final mount = !p.remote.isLocal && p.path.isEmpty
             ? mounts.where((m) => m.fs == p.remote.fs).firstOrNull
             : null;
@@ -501,6 +568,7 @@ class _PlacesState extends ConsumerState<_Places> {
             glyph: macPlaceGlyph(p),
             remote: p.path.isEmpty ? p.remote : null,
             label: p.label,
+            depth: line.depth,
             // Only one of them, where a favorite and a remote are the same.
             selected: identical(p, current),
             accent: group != SideBarGroup.computer,
@@ -534,8 +602,9 @@ class _PlacesState extends ConsumerState<_Places> {
           id,
           row,
           place: p,
-          above: gap(n),
-          below: gap(n + 1),
+          cloudRow: line,
+          above: line.above,
+          below: line.below,
           onMenu: (at) => _menu(p, at),
         );
       }
@@ -555,7 +624,7 @@ class _PlacesState extends ConsumerState<_Places> {
         );
       }
       if (!cloud) continue;
-      if (remotes.hasError && places.isEmpty) {
+      if (remotes.hasError && clouds.isEmpty) {
         add(
           'retry',
           MacSidebarRow(
@@ -614,7 +683,7 @@ class _PlacesState extends ConsumerState<_Places> {
               SliverFillRemaining(
                 hasScrollBody: false,
                 child: KitSideRow(
-                  whole: (list: SideBarList.pins, before: null),
+                  whole: (list: SideBarList.pins, before: null, into: ''),
                   child: SizedBox(
                     width: double.infinity,
                     height: 2 * s.size.sidebarRow,

@@ -15,6 +15,7 @@ class Remote {
     this.isLocal = false,
     this.sharesGoogleSignIn = false,
     this.service,
+    this.folder = '',
   });
 
   /// Config name (no trailing colon), or a label for local disks.
@@ -37,6 +38,11 @@ class Remote {
   /// from `remotesProvider` and of a folder that a program such as OneDrive keeps
   /// on this computer, and no part of what makes two of them equal.
   final String? service;
+
+  /// The folder of the side bar it is in, such as `Work/Clients`, as written in the
+  /// config (`cloud_folders.dart`). Empty for none, and no part of what makes two
+  /// of them equal.
+  final String folder;
 
   /// The `fs` to LIST this remote with, which is not always [fs] — see
   /// [listFsFor] for why a local listing needs a different one.

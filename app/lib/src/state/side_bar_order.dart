@@ -36,6 +36,8 @@ enum SideBarList {
 
   /// Of addresses (`placeKey`), as the next one.
   pins,
+
+  /// Also of the folders they are in (`cloudFolderKey`), all levels in one list.
   clouds,
 }
 
@@ -198,6 +200,12 @@ class SideBarOrderController extends Notifier<SideBarOrder> {
   void forget(SideBarList list, String gone) {
     if (!state.of(list).contains(gone)) return;
     _change((now) => now.put(list, [...now.of(list)]..remove(gone)));
+  }
+
+  /// Some of [list] are called something else from now on.
+  void rename(SideBarList list, String Function(String key) how) {
+    if (listEquals([...state.of(list).map(how)], state.of(list))) return;
+    _change((now) => now.put(list, {...now.of(list).map(how)}.toList()));
   }
 
   /// Groups and clouds as they were. Of the pins there is no other order than

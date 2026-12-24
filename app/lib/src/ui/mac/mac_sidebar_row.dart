@@ -1,3 +1,5 @@
+import 'dart:math' show min;
+
 import 'package:flutter/material.dart';
 
 import '../../rclone/models/remote.dart';
@@ -17,6 +19,8 @@ class MacSidebarRow extends StatefulWidget {
     required this.label,
     this.selected = false,
     required this.accent,
+    this.depth = 0,
+    this.expanded,
     required this.onTap,
     this.onMenu,
     this.onNewTab,
@@ -32,6 +36,12 @@ class MacSidebarRow extends StatefulWidget {
   final Remote? remote;
   final String label;
   final bool selected;
+
+  /// In how many folders of clouds it is.
+  final int depth;
+
+  /// Whether a folder of clouds is unfolded; null for all else, and an empty one.
+  final bool? expanded;
 
   /// Its icon has the accent color; that of a disk is grey.
   final bool accent;
@@ -90,6 +100,7 @@ class _MacSidebarRowState extends State<MacSidebarRow> {
         button: true,
         selected: widget.selected,
         value: widget.state,
+        expanded: widget.expanded,
         child: FocusableActionDetector(
           focusNode: widget.focusNode,
           mouseCursor: SystemMouseCursors.basic,
@@ -112,8 +123,8 @@ class _MacSidebarRowState extends State<MacSidebarRow> {
                 ? null
                 : (d) => widget.onMenu!(d.globalPosition),
             child: Container(
-              padding: const EdgeInsetsDirectional.only(
-                start: iconStart,
+              padding: EdgeInsetsDirectional.only(
+                start: iconStart + 14 * min(widget.depth, 6),
                 end: MacSizes.sidebarInset - 2,
               ),
               foregroundDecoration: BoxDecoration(
@@ -151,6 +162,14 @@ class _MacSidebarRowState extends State<MacSidebarRow> {
                           ),
                   ),
                   if (widget.trailing case final trailing?) beside(trailing),
+                  if (widget.expanded case final open?)
+                    beside(
+                      MacIcon(
+                        open ? Glyph.chevronDown : Glyph.chevronRight,
+                        size: 12,
+                        color: s.sectionTitle,
+                      ),
+                    ),
                 ],
               ),
             ),

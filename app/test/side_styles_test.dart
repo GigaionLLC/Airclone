@@ -489,7 +489,11 @@ void main() {
         final hand = await rig.grab(rig.row('[pins]'));
         await hand.moveTo(rig.at(rig.row(style.rows.last), At.bottom));
         await t.pump();
-        expect(rig.state.aim, (list: SideBarList.groups, before: null));
+        expect(rig.state.aim, (
+          list: SideBarList.groups,
+          before: null,
+          into: '',
+        ));
         await hand.up();
         await t.pumpAndSettle();
         expect(rig.rows.lastWhere((r) => r.startsWith('[')), '[pins]');
@@ -519,15 +523,22 @@ void main() {
       );
       await t.pumpAndSettle();
       final pins = rig.state.widget.side.groups[SideBarGroup.pins]!;
-      List<String> groups() =>
-          rig.state.ref.read(sideBarOrderProvider).of(SideBarList.groups);
+      List<String> groups() => [
+        for (final g
+            in rig.state.ref.read(sideBarOrderProvider).of(SideBarList.groups))
+          if (g != 'explorer') g,
+      ];
 
       // Behind the one that ends below the window, and not behind the next one.
       final list = t.getRect(rig.list);
       var hand = await rig.grab(rig.row('[computer]'));
       await hand.moveTo(Offset(list.center.dx, list.bottom - 40));
       await t.pump();
-      expect(rig.state.aim, (list: SideBarList.groups, before: 'clouds'));
+      expect(rig.state.aim, (
+        list: SideBarList.groups,
+        before: 'clouds',
+        into: '',
+      ));
       expect(rig.said, ['Below “$pins”']);
       await hand.up();
       await t.pumpAndSettle();
@@ -541,7 +552,11 @@ void main() {
       hand = await rig.grab(rig.row('[clouds]'));
       await hand.moveTo(Offset(list.center.dx, list.top + 40));
       await t.pump();
-      expect(rig.state.aim, (list: SideBarList.groups, before: 'pins'));
+      expect(rig.state.aim, (
+        list: SideBarList.groups,
+        before: 'pins',
+        into: '',
+      ));
       expect(rig.said, ['Above “$pins”']);
       await hand.up();
       await t.pumpAndSettle();

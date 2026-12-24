@@ -383,7 +383,13 @@ Future<void> showKitTvPlaceMenu(
       ...style.menus.place(
         CommandScope(context, ref, place: kitTvPlace(place)),
       ),
-      ...kitPlaceMoveRows(ref, style.side, place, withGroup: rail),
+      ...kitPlaceMoveRows(
+        ref,
+        style.side,
+        place,
+        withGroup: rail,
+        folders: false,
+      ),
     ],
   );
 }

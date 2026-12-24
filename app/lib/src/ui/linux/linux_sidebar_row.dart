@@ -1,3 +1,5 @@
+import 'dart:math' show min;
+
 import 'package:flutter/material.dart';
 
 import '../overflow_name.dart';
@@ -20,6 +22,8 @@ class LinuxSidebarRow extends StatefulWidget {
     this.icon,
     this.trailing = const [],
     this.focusNode,
+    this.depth = 0,
+    this.expanded,
     required this.onTap,
     this.onNewTab,
     this.onMenu,
@@ -30,6 +34,12 @@ class LinuxSidebarRow extends StatefulWidget {
 
   /// It is the open folder, or the nearest place above it.
   final bool open;
+
+  /// In how many folders of remotes it is.
+  final int depth;
+
+  /// Whether a folder of remotes is unfolded; null for all else, and an empty one.
+  final bool? expanded;
 
   /// It cannot take the files that are being dragged.
   final bool pale;
@@ -86,6 +96,7 @@ class _LinuxSidebarRowState extends State<LinuxSidebarRow> {
       button: true,
       selected: widget.open,
       value: widget.state,
+      expanded: widget.expanded,
       child: GestureDetector(
         // It would be a second button around the row, with no name.
         excludeFromSemantics: true,
@@ -126,9 +137,11 @@ class _LinuxSidebarRowState extends State<LinuxSidebarRow> {
                   ),
               child: Row(
                 children: [
-                  const SizedBox(
+                  SizedBox(
                     width:
-                        LinuxSizes.sidebarIconStart - LinuxSizes.sidebarInset,
+                        LinuxSizes.sidebarIconStart -
+                        LinuxSizes.sidebarInset +
+                        14 * min(widget.depth, 6),
                   ),
                   SizedBox.square(
                     dimension: LinuxSizes.sidebarIcon,
@@ -175,6 +188,12 @@ class _LinuxSidebarRowState extends State<LinuxSidebarRow> {
                     },
                   ),
                   ...widget.trailing,
+                  if (widget.expanded case final open?)
+                    LinuxIcon(
+                      open ? Glyph.chevronDown : Glyph.chevronRight,
+                      size: 12,
+                      color: s.color.sidebarText,
+                    ),
                   SizedBox(
                     width: widget.trailing.isEmpty
                         ? LinuxSizes.sidebarInset

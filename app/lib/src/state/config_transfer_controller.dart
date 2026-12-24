@@ -133,6 +133,16 @@ Map<String, dynamic> importCreateBody(
   };
 }
 
+/// Whether rclone still needs something to make the remote of [result] work.
+///
+/// Not the notice that Google Drive's shared client ID will be retired: rclone
+/// 1.76 has that as a question too, and the remote is complete without an answer.
+bool _asksForMore(Map<String, dynamic> result) {
+  if ((result['State'] as String? ?? '').isEmpty) return false;
+  final option = result['Option'];
+  return option is! Map || option['Name'] != 'config_shared_client_id';
+}
+
 /// Applies a planned merge: snapshots the active config via [backup] FIRST, then
 /// re-creates each incoming remote through the RC seam ([client]'s
 /// `config/create`). One [ImportDecision] → one create under its final name
@@ -167,10 +177,9 @@ Future<MergeReport> mergeRemotes({
         importCreateBody(target, section),
       );
       final err = (res['Error'] as String?) ?? '';
-      final nextState = res['State'] as String?;
       if (err.isNotEmpty) {
         failed.add((name: target, error: err));
-      } else if (nextState != null && nextState.isNotEmpty) {
+      } else if (_asksForMore(res)) {
         // A pending question means the remote wasn't fully configured from the
         // supplied parameters — surface it rather than claim it landed.
         failed.add((
@@ -267,10 +276,9 @@ Future<MergeReport> replaceViaRcd({
         importCreateBody(d.name, section),
       );
       final err = (res['Error'] as String?) ?? '';
-      final nextState = res['State'] as String?;
       if (err.isNotEmpty) {
         failed.add((name: d.name, error: err));
-      } else if (nextState != null && nextState.isNotEmpty) {
+      } else if (_asksForMore(res)) {
         failed.add((
           name: d.name,
           error: 'needs interactive setup (not supported for import)',

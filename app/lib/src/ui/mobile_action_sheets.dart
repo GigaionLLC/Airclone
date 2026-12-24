@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../rclone/models/remote.dart';
+import '../state/cloud_folders.dart';
 import '../state/browser_controller.dart';
 import '../state/clipboard_controller.dart';
 import '../state/engine_controller.dart';
@@ -630,11 +631,50 @@ Future<void> showMobilePlaceSheet(
   );
 });
 
-/// The rows that move [place], and below their name those of its group.
+/// The rows that move [place], into a folder too, and those of its group.
 List<Widget> _moves(
   AircloneColors c,
   WidgetRef ref,
   KitPlace place,
+  VoidCallback close,
+) => _rows(c, kitPlaceMoveRows(ref, aircloneCompactSide(ref), place), close);
+
+/// The same for a folder of clouds.
+Future<void> showMobileFolderSheet(
+  BuildContext context,
+  WidgetRef ref,
+  String folder,
+) => _sheet<void>(context, (sheetCtx) {
+  final c = AircloneTheme.of(sheetCtx);
+  return Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(Space.x4, 0, Space.x4, Space.x2),
+        child: OverflowName(
+          cloudFolderName(folder),
+          style: TextStyle(
+            color: c.text,
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+      const Divider(height: 1),
+      ..._rows(
+        c,
+        kitCloudFolderRows(ref, aircloneCompactSide(ref), folder),
+        () => Navigator.pop(sheetCtx),
+      ),
+    ],
+  );
+});
+
+/// [rows] of a menu, with those of a submenu below its name.
+List<Widget> _rows(
+  AircloneColors c,
+  List<KitMenuEntry> rows,
   VoidCallback close,
 ) {
   Widget row(KitMenuItem item, IconData icon) => _tile(
@@ -651,14 +691,25 @@ List<Widget> _moves(
   const icons = {
     'Move up': Icons.arrow_upward,
     'Move down': Icons.arrow_downward,
+    'New folder…': Icons.create_new_folder_outlined,
+    'New folder inside…': Icons.create_new_folder_outlined,
+    'Rename…': Icons.edit_outlined,
+    'Remove the folder': Icons.folder_off_outlined,
+    'No folder': Icons.vertical_align_top,
   };
   return [
-    for (final e in kitPlaceMoveRows(ref, aircloneCompactSide(ref), place))
+    for (final e in rows)
       if (e is KitMenuItem)
         if (e.children case final children?) ...[
           _sectionLabel(c, e.label),
           for (final g in children().whereType<KitMenuItem>())
-            row(g, icons[g.label] ?? Icons.undo),
+            row(
+              g,
+              icons[g.label] ??
+                  (e.label == 'Move to folder'
+                      ? Icons.folder_outlined
+                      : Icons.undo),
+            ),
         ] else
           row(e, icons[e.label] ?? Icons.undo),
   ];

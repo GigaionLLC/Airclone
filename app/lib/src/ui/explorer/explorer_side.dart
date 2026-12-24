@@ -6,6 +6,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/cloud_folders.dart';
 import '../../state/explorer_places.dart';
 import '../../state/layout_options.dart';
 import '../../state/side_bar_order.dart';
@@ -37,6 +38,9 @@ const explorerSide = KitSide(
     down: FluentIcons.arrow_down_16_regular,
     group: FluentIcons.re_order_16_regular,
     reset: FluentIcons.arrow_undo_16_regular,
+    folder: FluentIcons.folder_add_16_regular,
+    rename: FluentIcons.rename_16_regular,
+    remove: FluentIcons.folder_prohibited_16_regular,
   ),
 );
 
@@ -122,4 +126,16 @@ Future<void> showExplorerCompactGroupMenu(
   ref,
   title: explorerSide.groups[group]!,
   rows: (w) => _groupRows(w.ref, group),
+);
+
+/// The menu of a folder of clouds, from the bottom of a phone.
+Future<void> showExplorerCompactFolderMenu(
+  BuildContext context,
+  WidgetRef ref,
+  String folder,
+) => showExplorerCompactRows(
+  context,
+  ref,
+  title: cloudFolderName(folder),
+  rows: (w) => kitCloudFolderRows(w.ref, explorerSide, folder),
 );
