@@ -212,7 +212,7 @@ to open testing is now its own deliberate run of `publish-play.yml`.
 | Per-release runbook | [`dev/google-play-store.md`](../../dev/google-play-store.md) |
 | Listing copy + screenshot checklist | [`play/listing-en-US.md`](play/listing-en-US.md) — sent by [`play-listing.yml`](../../.github/workflows/play-listing.yml) together with the website and the screenshots |
 | Upload the listing images | Actions → **Play Store listing images** ([`play-images.yml`](../../.github/workflows/play-images.yml)) — images only, `replace: true`, report before apply |
-| "What's new" copy (≤500 **bytes**/locale) | [`store-release-notes.md`](store-release-notes.md) — one generic line every release, copied from `store-release-notes.txt` into `distribution/whatsnew/whatsnew-en-US` by `publish-play.yml`; the detail lives on the GitHub release |
+| "What's new" copy (≤500 **bytes**/locale) | [`store-release-notes.md`](store-release-notes.md) — one short text for every store, copied from `store-release-notes.txt` into `distribution/whatsnew/whatsnew-en-US` by `publish-play.yml`; the detail lives on the GitHub release, which the text must not name |
 | Android TV assets | [`play/tv/MANIFEST.md`](play/tv/MANIFEST.md) — screenshots and banner, and the two traps that produced a wrong set first |
 | Upload-ready assets + slot map | [`play/store-ready/MANIFEST.md`](play/store-ready/MANIFEST.md) |
 | Demo-media licences | [`play/DEMO-MEDIA-PROVENANCE.md`](play/DEMO-MEDIA-PROVENANCE.md) |
@@ -320,7 +320,7 @@ than a read of the copy.
 - [ ] Confirm the copy does **not** claim "free" / "no paywall" (pricing policy above).
 - [ ] Confirm the rclone **non-affiliation** line is present (avoids trademark/impersonation rejection).
 - [ ] Confirm the **privacy-policy URL** resolves:
-      `https://github.com/GigaionLLC/Airclone/blob/main/PRIVACY.md`.
+      `https://airclone.app/privacy.html`.
 - [ ] Confirm screenshots match the shipped UI and contain no placeholder-looking media — check the
       platform's asset manifest.
 - [ ] Confirm the **version / versionCode** was bumped. Every store rejects a non-increasing version,
@@ -330,7 +330,8 @@ than a read of the copy.
       carry it over. Apple **refuses the submission** without `whatsNew` (both 0.7.5 submissions were
       refused on 2026-09-06 with *"English (U.S.) — What's New in This Version — This field is
       required"*, minutes after a dry run printed "No gaps"); `asc-submit-review.yml` now sends it from
-      `store-release-notes.txt` before auditing. Play reads `distribution/whatsnew/whatsnew-en-US`,
+      `store-release-notes.txt` before auditing, or for iPhone and iPad from `store-release-notes-ios.txt`
+      when that file is there. Play reads `distribution/whatsnew/whatsnew-en-US`,
       which the release job writes from the same file. Microsoft: `tool/store_submit.py` clones the
       previous submission and then sets the English "What's new" from the same file (it refuses to
       submit if the file is missing).
@@ -340,8 +341,10 @@ than a read of the copy.
       the build still bundles it; and the **10.2.7 removal check is run against the artifact that
       ships**. For the Store that is the **`.msix`**: install it on a clean VM with no VC++
       Redistributable, run it, **create a schedule**, then uninstall from Settings → Apps and confirm
-      nothing Airclone made still fires — `Get-ScheduledTask -TaskPath '\Airclone\'` returns nothing,
-      and no `%LOCALAPPDATA%\Packages\<identity>` residue re-registers work on next run. Windows
+      nothing Airclone made still fires. From 1.2.1 the entries of the Store version are in the folder
+      `Airclone Store` and have an end date; they no longer start anything, and Windows deletes them
+      after that date. Look with `Get-ScheduledTask -TaskPath '\Airclone Store\'`,
+      and check that nothing is left in `%LOCALAPPDATA%\Packages\<identity>`. Windows
       removes the package itself, so the Inno uninstaller's cleanup (`RemoveScheduledTasks` in
       `app/windows/installer/airclone.iss`) never runs for a Store install and cannot be the thing
       relied on here. The EXE's own version of this check — install → run → uninstall leaves nothing

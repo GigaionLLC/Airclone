@@ -30,7 +30,7 @@ Companion to `dev/windows-signing-and-store.md` (Microsoft Store) — same house
 | Website (contact website of the app) | `https://airclone.app/`, sent by `play-listing.yml` |
 | Privacy policy (required) | `https://airclone.app/privacy.html`. **Only a person can set it**, see "The privacy policy address" below |
 | CI upload action | `r0adkll/upload-google-play@v1` → `tracks: beta` (the Console's **Open testing**), status `completed`. `tracks` is **plural**; the singular `track:` is deprecated and would kill the lane silently on a future action bump |
-| What's-new source | `docs/store/store-release-notes.txt` — one generic line, copied verbatim, every release. CI fails the job above **500 bytes** (not chars). Why, and when to break it: `docs/store/store-release-notes.md` |
+| What's-new source | `docs/store/store-release-notes.txt` — one short text for every store, copied verbatim. CI fails the job above **500 bytes** (not chars). Why, and when to break it: `docs/store/store-release-notes.md` |
 | versionCode | the pubspec build number (`version: X.Y.Z+N`) — must strictly increase every upload |
 
 ## Per-release runbook — do this for every Play update
@@ -44,8 +44,8 @@ Companion to `dev/windows-signing-and-store.md` (Microsoft Store) — same house
 3. **Verify the artifact — do not trust the green check.** Download the AAB (or a universal APK),
    install on a real device / emulator, confirm it launches and browses a remote.
 
-**B. Prepare the what's-new text — nothing to do**
-4. The same generic line ships every release: CI copies `docs/store/store-release-notes.txt` verbatim
+**B. Look at the what's-new text**
+4. The same short text goes to every store: CI copies `docs/store/store-release-notes.txt` verbatim
    to `distribution/whatsnew/whatsnew-en-US` and fails the job above **500 bytes**. The detailed notes
    live on the GitHub release, which is where anyone who wants them looks. Only edit that file when a
    release changes something a user must act on — then put it back afterwards

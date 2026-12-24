@@ -18,7 +18,8 @@ Options:
 Without --apply it prints what it WOULD change, old and new, and changes nothing.
 The iOS copy is a SEPARATE document, not a find-and-replace of the Mac one: the
 iOS build has no arbitrary filesystem, so its description and review notes
-describe a different app.
+describe a different app. "What's new" is docs/store/store-release-notes.txt for
+both, or for iOS store-release-notes-ios.txt beside it when that file is there.
 
 What is sent, and from which heading (tool/listing_fields.py has the rules):
 
@@ -53,6 +54,9 @@ import listing_fields as lf  # noqa: E402
 DOCS = {"MAC_OS": "docs/store/apple/listing-en-US.md",
         "IOS": "docs/store/apple/listing-ios-en-US.md"}
 NOTES = "docs/store/store-release-notes.txt"
+# A text of its own for a platform, used instead of NOTES when the file is there:
+# "on your computer" is wrong on an iPhone.
+OWN_NOTES = {"IOS": "docs/store/store-release-notes-ios.txt"}
 # The Mac doc keeps a REJECTED keyword set for the record, and it could come
 # first, so there the right one stands behind this marker.
 KEYWORD_MARKER = "**Use this one**"
@@ -60,7 +64,13 @@ KEYWORD_MARKER = "**Use this one**"
 MAX_KEYWORDS = 100
 
 
-def read_fields(doc: str, notes: str) -> tuple[dict[str, str], str | None, list[str]]:
+def notes_file(platform: str) -> str:
+    own = OWN_NOTES.get(platform)
+    return own if own and os.path.exists(own) else NOTES
+
+
+def read_fields(doc: str, notes: str,
+                notes_from: str = NOTES) -> tuple[dict[str, str], str | None, list[str]]:
     """(fields of the version, privacy address, headings that are not there)."""
     keywords = lf.section(doc, "Keywords") or ""
     marked = KEYWORD_MARKER in keywords
@@ -73,8 +83,8 @@ def read_fields(doc: str, notes: str) -> tuple[dict[str, str], str | None, list[
                                   after=KEYWORD_MARKER if marked else None),
         "promotionalText": lf.line_field(doc, "Promotional text", 170),
         # REQUIRED by Apple on every update, and the one field that is per-version
-        # rather than per-listing. Deliberately the SAME generic line the other two
-        # stores get - docs/store/store-release-notes.md explains why.
+        # rather than per-listing. The same short text the other stores get, unless
+        # the platform has its own - docs/store/store-release-notes.md explains why.
         #
         # Apple refuses the submission without it: "English (U.S.) - What's New in
         # This Version - This field is required". Renaming a version does not carry
@@ -86,9 +96,9 @@ def read_fields(doc: str, notes: str) -> tuple[dict[str, str], str | None, list[
         raise lf.ListingError('"Keywords" has %d bytes, the limit is %d. A letter with an accent '
                               'is two bytes or more' % (size, MAX_KEYWORDS))
     if not fields["whatsNew"]:
-        raise lf.ListingError("%s is empty" % NOTES)
+        raise lf.ListingError("%s is empty" % notes_from)
     if lf.length(fields["whatsNew"]) > 4000:
-        raise lf.ListingError("%s is over 4000 characters" % NOTES)
+        raise lf.ListingError("%s is over 4000 characters" % notes_from)
     found = lf.addresses(doc, (lf.SUPPORT, lf.WEBSITE, lf.PRIVACY))
     for key, heading in (("supportUrl", lf.SUPPORT), ("marketingUrl", lf.WEBSITE)):
         if found[heading]:
@@ -157,10 +167,12 @@ def main(argv: list[str]) -> int:
         apply = "--apply" in opts
         with open(DOCS[platform], encoding="utf-8") as f:
             doc = f.read()
-        with open(NOTES, encoding="utf-8") as f:
+        notes_from = notes_file(platform)
+        with open(notes_from, encoding="utf-8") as f:
             notes = f.read()
-        fields, privacy, missing = read_fields(doc, notes)
+        fields, privacy, missing = read_fields(doc, notes, notes_from)
         print("Checked: %s" % DOCS[platform])
+        print("  What's new comes from %s" % notes_from)
         for k, v in fields.items():
             print("  %-16s %s" % (k, v if k.endswith("Url") else "%d chars" % lf.length(v)))
         print("  %-16s %s" % ("privacyPolicyUrl", privacy or "-"))

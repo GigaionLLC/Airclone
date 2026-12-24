@@ -29,7 +29,9 @@ because the iOS build is a different shape of app, not this one in a smaller win
 edit to reverse):
 - The `ABOUT THIS VERSION` paragraph **stays**. Someone paying $1.49 and then
   discovering the sandboxed build has no mount or archive is a bad review we would
-  have earned, and a listing that matches the binary reads well to a reviewer.
+  have earned, and a listing that matches the binary reads well to a reviewer. Since
+  1.2.1 it does not name the direct download any more: a store page does not send
+  people out of the store.
 - Keywords use the **conservative set**, without third-party marks. A rejection
   costs a review cycle on a first submission; the marginal discovery does not.
   Terms can be added in a later version once approved - that direction is cheap,
@@ -45,16 +47,26 @@ a review cycle on another store:
 3. **Never point a reviewer at the command console.** Our own tester notes cited a
    command the console blocks and it cost Microsoft review cycles.
 
-And one that is specific to Apple:
+And some that are specific to Apple:
 
 4. **The Mac App Store build is a strictly smaller app than the DMG** — the App
    Sandbox makes OS mount, archive create/extract and "Show in Finder" impossible.
    The copy must not promise them. A screenshot showing them would be a
    straightforward rejection.
-5. **macOS Style is not in this build** (`kMacLayoutInBuild` in
-   `app/lib/src/state/build_flavor.dart`): Apple does not take apps that could be
-   confused with its own. Do not name it, show it, or compare Airclone with Finder.
-   Schedules run only while Airclone is open or in the menu bar.
+5. **macOS Style is in this build from 1.2.1 on, and so are these texts.** Do not send
+   them with an older version. Name it only "macOS Style" and never compare it, or
+   Airclone, with Finder or anything else Apple makes: guideline 5.2.5 is about apps
+   that could be confused with Apple's own. The review notes say openly what it is. If
+   Apple refuses it, the way back is in
+   [App structure](../../../wiki/core/05-app-structure.md); then take it out here too.
+6. **Schedules run only while Airclone is open or in the menu bar**, never when it is closed.
+7. **No link in the description**, no word about other places to get the app, and the
+   review notes and pictures say nothing about the console. The user guide is behind the
+   support address.
+
+**Try once in the store build on a Mac before this text goes out:** add a folder, quit,
+open Airclone again, open the folder, delete a file in it and look for it in the Trash.
+The text promises both, and nobody has recorded that try in the sandboxed app.
 
 ---
 
@@ -69,7 +81,7 @@ Every cloud, one file manager
 Editable without a new version, unlike the description — use it for what is new.
 
 ```
-New in 1.2: choose how Airclone looks. All your clouds in one file manager on your Mac: copy from one to another, look at photos and videos, and back up your folders.
+New: macOS Style, and a Split button that shows two folders side by side. All your clouds in one file manager on your Mac: copy, sync and back up your folders.
 ```
 
 ## Description (4,000 max)
@@ -79,15 +91,17 @@ Airclone puts all your clouds in one file manager, next to the folders of your M
 
 CHOOSE HOW IT LOOKS
 You pick a style the first time you open Airclone. You can change it any time in Settings.
+• macOS Style: a side bar, round buttons, and folders side by side in columns.
 • Windows Style: tabs at the top, a row of buttons below them, and your folders and clouds on the left.
 • Linux Style: one slim bar with the path in the middle, and little else in the way.
-Both have a light and a dark version.
+Each one has a light and a dark version.
 
 WHAT YOU CAN DO
-• Copy from one cloud to another. Drag files across, or copy and paste them. Two folders fit side by side in one window.
-• See what is happening. The list of transfers shows progress, speed and time left, and you can stop a copy there.
+• See two folders at once. Press Split, and they stand side by side in one window.
+• Copy from one cloud to another. Drag files across, or copy and paste them. You see progress, speed and time left, and you can stop a copy.
+• Keep your favorite folders at hand. Pin them to the side bar and put them in the order you like. A folder from a cloud can be dropped there too.
 • Look before you download. Pictures, PDFs, videos and music open inside Airclone, and photos and videos show as small pictures in the list.
-• Back up a folder. Choose what, where and how often. A backup only copies, and when a file has changed, the older version is kept too.
+• Back up a folder. Choose what, where and how often. A backup only copies, and when a file has changed, the version before it is kept too.
 • Keep two folders the same. This is called sync. It also deletes what the other folder doesn't have, so Airclone warns you first and offers a trial run that changes nothing.
 • Encrypt files and their names before they are uploaded, so that they can't be read without your password.
 • Open your Airclone in the browser of another device. This is off until you turn it on, and it always asks for a password.
@@ -95,32 +109,33 @@ WHAT YOU CAN DO
 Backups and syncs can run on a schedule while Airclone is open. It can also stay in the menu bar without a window. A run that was missed starts once, the next time you open Airclone.
 
 CAREFUL WITH YOUR FILES
-When you paste or drop a file and one with that name is already there, you choose: skip it, replace it, or keep both. Files you delete on your Mac go to the Trash. In a cloud they are deleted for good, so there Airclone asks first.
+When you paste or drop a file and one with that name is already there, you choose: skip it, replace it, or keep both. Files you delete on your Mac go to the Trash. Where that is not possible, Airclone asks first. It also asks before it deletes in a cloud, because it cannot bring a file back from there. Some clouds keep it in their own trash for a while.
 
 YOUR FILES STAY YOURS
 There is no Airclone account, no advertising and no tracking. Your files go directly between your Mac and the clouds you use, never through us, and your sign-ins stay on your Mac.
 
 Airclone can only open the folders you choose. You add a folder once, in the standard macOS panel, and Airclone remembers it.
 
+GOOD TO KNOW ABOUT GOOGLE DRIVE
+From April 2027, Google Drive and Google Photos will work well only with a sign-in of your own. Making one takes about ten minutes on a computer, and our guide shows every step.
+
 BUILT ON RCLONE
 The copying is done by rclone, a well-known open-source program that is normally used by typing commands. It is built into the app, so there is nothing else to install, and you don't need to know any commands. Airclone is an independent companion to rclone and is not affiliated with, sponsored by, or endorsed by the rclone project.
 
 ABOUT THIS VERSION
-This is the Mac App Store edition, which runs inside Apple's App Sandbox. Using a cloud as a disk, and packing or unpacking archives such as .zip, are not available here, because the sandbox does not allow what they need. A direct-download edition with those features is available from the Airclone website.
+This is the Mac App Store edition, which runs inside Apple's App Sandbox. Using a cloud as a disk, and packing or unpacking archives such as .zip, are not available here, because the sandbox does not allow what they need.
 
-HELP
-The user guide is on our website: https://airclone.app/guide/
-
-Airclone is made by Gigaion, LLC. It is not made by, or connected with, Microsoft.
+Airclone is made by Gigaion, LLC. It is not made by, or connected with, Apple, Microsoft, the GNOME project or the companies whose clouds it opens.
 ```
 
 ## Keywords (100 max, comma-separated)
 
-**Use this one** (96 characters). It leaves out "cloud", "file" and "manager", which the
-subtitle already has, to make room for other words:
+**Use this one** (98 characters). It leaves out "cloud", "file" and "manager", which the
+subtitle already has, to make room for other words. Apple wants more than two characters
+in each word and no names of other companies or their products, so "s3" is not in it:
 
 ```
-storage,sync,backup,transfer,copy,photos,server,nas,s3,webdav,sftp,ftp,smb,remote,folder,encrypt
+storage,sync,backup,transfer,copy,photos,server,nas,webdav,sftp,ftp,smb,remote,folder,encrypt,tabs
 ```
 
 Rejected alternative, kept for the record (90 characters). `dropbox`, `onedrive`
@@ -146,8 +161,10 @@ modest-looking number. The record is created by `tool/asc_build.py --create-vers
 X.Y.Z` (releaseType MANUAL) and pinned at submit time by `asc-submit-review.yml`'s
 `confirm_version`.
 
-The website, support and privacy addresses are the blocks below. Support has to lead to a page with a real way to
-contact us, which the guide's start page has.
+**The three addresses below are sent too**, by the same tool. The privacy address belongs to the
+app and not to a version: it can only be changed while a new version is being prepared, and the
+tool says so when that is not the case. Support has to lead to a page with a real way to contact
+us; the start page of the guide has one under "Help and contact".
 
 ## Website address
 
@@ -183,6 +200,8 @@ Notes (4,000 max):
 Airclone is a file manager for cloud storage that the user already owns. There is no Airclone account, no sign-in and no server of ours involved — the app talks directly to whichever storage the user configures, using their own credentials, which stay on the Mac.
 
 The first time it opens, the app asks which look to use. Press "Use this look"; it can be changed later in Settings under Appearance.
+
+On guideline 5.2.5: one of the looks to choose from is called "macOS Style". It arranges the window in the way Mac users are used to, with a side bar and folders side by side in columns. It is not the default; the user has to choose it. None of its icons or artwork are Apple's: they are our own, apart from a few open source ones. The app's own name and icon stay in the menu bar and the Dock, and the app does not claim to be made by, or connected with, Apple.
 
 To try it without configuring a real cloud account: no folder of the Mac is listed at first, which is deliberate — a sandboxed build seeds no folders of its own, because under the sandbox the home directory is redirected into the app's container and a seeded entry would point somewhere that is not the user's folder. Open the "New" menu and choose "Add a folder to the navigation pane…" to grant access to any folder through the standard macOS panel, then browse, copy and move files within it — this exercises the same transfer engine used for cloud remotes.
 

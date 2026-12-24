@@ -517,6 +517,9 @@ Center → *Properties*, because the API ignores them: website `https://airclone
 > the refusal itself also names the in-app alternative, so the same mistake degrades to a
 > hint instead of a dead end. Treat **every** sentence in this field as a promise about the build
 > being submitted — the file list at the end included, which is what step A3 checks it against.
+>
+> ⚠️ **Walk these steps again before 1.2.1.** They were written for the look before 1.2.0. Since then
+> the app first asks which style to use, and in 1.2.1 the button for two folders is called `Split`.
 
 ```
 Airclone is a desktop GUI for rclone. No account, sign-in, subscription or cloud
@@ -551,6 +554,9 @@ in-process use when present) and the Microsoft Visual C++ runtime files (msvcp14
 vcruntime140.dll, vcruntime140_1.dll). Nothing is downloaded on first run, and the app
 makes no network connection of its own - it only talks to whatever cloud storage the
 tester configures.
+One extra feature, using a cloud as a drive in Windows, needs WinFsp, a driver from
+another maker that the user installs. Without it the app says so, and everything else
+works. The second line of the Store description names it too.
 ```
 
 **D3. Restricted capability justification (MSIX only)** — Submission Options → *Restricted

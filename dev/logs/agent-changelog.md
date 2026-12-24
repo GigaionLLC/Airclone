@@ -13,6 +13,22 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-24] - Store texts for 1.2.1: Microsoft, Mac, iPhone and iPad
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `docs/store/windows/listing-en-US.md`, `docs/store/windows/screenshot-captions.txt`,
+`docs/store/apple/listing-en-US.md`, `docs/store/apple/listing-ios-en-US.md`, `docs/store/store-release-notes.txt`,
+`docs/store/store-release-notes-ios.txt` (new), `docs/store/store-release-notes.md`, `tool/asc_listing.py`,
+`tool/test_store_pages.py`, the store runbooks, this changelog
+**Database/API Changes:** None
+**Summary:** The three texts name what 1.2.1 brings (Split, moving pins; Console and Open in Terminal only for Microsoft;
+macOS Style now for the Mac too) and say what was missing: the Google Drive change of April 2027, no photo library on
+iPhone and iPad, WinFsp for drives, only one older version in a backup, and that some clouds have a trash of their own.
+Out: links in the Apple texts, the direct download, "s3" and "rclone" as search words. "What's new" has no link any more,
+and iPhone and iPad can have a file of their own. **Before sending:** REMOVING AIRCLONE depends on the trial on a real
+Windows, which passed with a test program and is still to do with Airclone's own package; the Trash and remembered
+folders have to be tried once in the store build on a Mac; the pictures are still of 1.2.0. Do not send these texts with a version before 1.2.1.
+
 ## [2026-12-24] - Store page tools: repairs after a second reading
 
 **Agent:** Claude Code (Claude Opus 5.6)

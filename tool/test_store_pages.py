@@ -213,11 +213,31 @@ class RepoDocumentsTest(unittest.TestCase):
             play_listing.read_sets((ROOT / play_listing.DOC).parent)
 
     def test_apple(self) -> None:
-        notes = (ROOT / asc_listing.NOTES).read_text(encoding="utf-8")
-        for path in asc_listing.DOCS.values():
-            fields, _, _ = asc_listing.read_fields(
-                (ROOT / path).read_text(encoding="utf-8"), notes)
-            self.assertNotIn("dropbox", fields["keywords"])
+        for platform, path in asc_listing.DOCS.items():
+            with self.subTest(platform):
+                fields = self.apple(platform)
+                for word in ("dropbox", "rclone", "s3"):
+                    self.assertNotIn(word, fields["keywords"])
+                sent = " ".join(fields[k] for k in ("description", "promotionalText"))
+                # The app costs money there, the console failed a review once, and a
+                # link in the text leads to a page with downloads.
+                self.assertNotRegex(sent, r"(?i)\bfree\b|\bconsole\b|https?://|\bFinder\b")
+        self.assertNotIn("macOS", self.apple("IOS")["description"])
+
+    def apple(self, platform: str) -> dict[str, str]:
+        with mock.patch.object(os.path, "exists", lambda p: (ROOT / p).is_file()):
+            notes = asc_listing.notes_file(platform)
+        return asc_listing.read_fields((ROOT / asc_listing.DOCS[platform]).read_text(encoding="utf-8"),
+                                       (ROOT / notes).read_text(encoding="utf-8"), notes)[0]
+
+    def test_whats_new(self) -> None:
+        common = (ROOT / asc_listing.NOTES).read_bytes()
+        self.assertLessEqual(len(common.replace(b"\r\n", b"\n")), 500, "Google Play cuts it off")
+        for platform in asc_listing.DOCS:
+            # No way to a download outside the store (Microsoft policy 10.2.5).
+            self.assertNotRegex(self.apple(platform)["whatsNew"], r"https?://|github|\.app/")
+        self.assertNotRegex(self.apple("IOS")["whatsNew"],
+                            r"(?i)computer|\bPC\b|\bMac\b|macOS|android|recycle|console")
 
     def test_apple_pictures(self) -> None:
         for device, (_, _, folder) in asc_screenshots.DEVICES.items():
@@ -600,6 +620,25 @@ class AppleTextTest(unittest.TestCase):
     def test_two_keyword_blocks_without_the_marker_are_refused(self) -> None:
         with self.assertRaisesRegex(lf.ListingError, "more than one block"):
             asc_listing.read_fields(APPLE_DOC.replace("**Use this one**", "This"), "Notes")
+
+    def test_notes_of_its_own_only_for_ios_and_only_when_the_file_is_there(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            own = os.path.join(tmp, "ios.txt")
+            with mock.patch.dict(asc_listing.OWN_NOTES, {"IOS": own}):
+                self.assertEqual(asc_listing.notes_file("IOS"), asc_listing.NOTES)
+                pathlib.Path(own).write_text("For the phone\n", encoding="utf-8")
+                self.assertEqual(asc_listing.notes_file("IOS"), own)
+                self.assertEqual(asc_listing.notes_file("MAC_OS"), asc_listing.NOTES)
+                self.addCleanup(os.chdir, os.getcwd())
+                os.chdir(ROOT)
+                for platform, name in (("IOS", own), ("MAC_OS", asc_listing.NOTES)):
+                    with quiet() as (out, _):
+                        self.assertEqual(asc_listing.main(["--offline", "--platform", platform]), 0)
+                    self.assertIn("What's new comes from %s\n" % name, out.getvalue())
+                # An empty file is a mistake, not a reason to send the common text.
+                pathlib.Path(own).write_text("\n", encoding="utf-8")
+                with quiet(), self.assertRaisesRegex(SystemExit, "ios.txt is empty"):
+                    asc_listing.main(["--offline", "--platform", "IOS"])
 
     def test_older_document_without_addresses(self) -> None:
         fields, privacy, missing = asc_listing.read_fields(

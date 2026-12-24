@@ -215,8 +215,8 @@ draft.
 - **`whatsNew` is required on every update, and it is per-VERSION.** Description
   and keywords persist across versions; the release notes start empty every time
   and never carry forward — a rename does not carry them either. They come from
-  `docs/store/store-release-notes.txt`, the same line Play gets, so there is
-  nothing to write per release. The Microsoft Store gets the same file:
+  `docs/store/store-release-notes.txt`, the same text Play gets. When
+  `store-release-notes-ios.txt` is beside it, iPhone and iPad get that one. The Microsoft Store gets the same file:
   `tool/store_submit.py` sets it as the English "What's new". Push them with
   `asc_listing.py --version <the version being submitted>`: unpinned, the tool
   takes the version that can be edited. `asc-submit-review.yml` pins it
