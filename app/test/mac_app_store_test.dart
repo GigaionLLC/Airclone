@@ -41,6 +41,7 @@ import 'package:airclone/src/ui/mac/mac_sidebar_sections.dart'
 import 'package:airclone/src/ui/mac/mac_start_page.dart';
 import 'package:airclone/src/ui/mac/mac_style.dart';
 import 'package:airclone/src/ui/settings_screen.dart';
+import 'package:flutter/gestures.dart' show kSecondaryButton;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -382,6 +383,16 @@ void main() {
     await shell.resize(const Size(420, 800));
     expect(add(MacCompactBrowse), findsOneWidget);
     expect(t.takeException(), isNull);
+    // Cloud can go above that group, which has nothing but this row.
+    double y(String title) => t.getTopLeft(find.text(title)).dy;
+    expect(y('Favorites'), lessThan(y('Cloud')));
+    await t.tap(find.text('box'), buttons: kSecondaryButton);
+    await t.pumpAndSettle();
+    await t.tap(find.textContaining('Move the group'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Move up').last);
+    await t.pumpAndSettle();
+    expect(y('Cloud'), lessThan(y('Favorites')));
   }, variant: shellPlatform);
 
   testWidgets('that row belongs to Favorites, wherever that group is', (

@@ -38,6 +38,7 @@ const macCompactSide = KitSide(
   groups: _groups,
   pinTo: 'Add to Favorites',
   emptyPins: false,
+  addsFolders: true,
 );
 
 KitSideLook macSideLook(BuildContext context) => KitSideLook(

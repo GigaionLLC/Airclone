@@ -29,6 +29,7 @@ class KitSide {
     this.locationsFirst = false,
     this.homeApart = false,
     this.emptyPins = true,
+    this.addsFolders = false,
     this.icons,
   });
 
@@ -50,6 +51,10 @@ class KitSide {
 
   /// The group of the pins is there also while there are none.
   final bool emptyPins;
+
+  /// The same only where a folder of this computer has to be added first
+  /// ([foldersNeedGrantProvider]): that group then has the row for it.
+  final bool addsFolders;
 
   /// In menus that have icons.
   final ({IconData up, IconData down, IconData group, IconData reset})? icons;
@@ -129,7 +134,9 @@ class KitSideSpot {
     final drives = ref.read(drivePlacesProvider);
     bool isShown(SideBarGroup g) => switch (g) {
       SideBarGroup.pins =>
-        side.emptyPins || side._shown(ref.read(side._pins)).isNotEmpty,
+        side.emptyPins ||
+            side.addsFolders && ref.read(foldersNeedGrantProvider) ||
+            side._shown(ref.read(side._pins)).isNotEmpty,
       SideBarGroup.computer => side._shown(drives).isNotEmpty,
       SideBarGroup.clouds => true,
     };
