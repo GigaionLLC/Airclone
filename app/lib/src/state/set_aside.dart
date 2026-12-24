@@ -88,9 +88,10 @@ class SetAside {
     options: const RcOptions(config: {'IgnoreExisting': true}),
   );
 
-  /// Sets the file aside now. Throws when it is still in its place.
-  Future<void> take() async {
-    if (await _ops.stat(fs, path) == null) return;
+  /// Sets the file aside now, and says whether there was one. Throws when it is
+  /// still in its place.
+  Future<bool> take() async {
+    if (await _ops.stat(fs, path) == null) return false;
     await _rename(path, aside);
     if (await _ops.stat(fs, path) != null) {
       throw RcloneException(
@@ -98,6 +99,7 @@ class SetAside {
         'The old file could not be set aside, so it was not replaced.',
       );
     }
+    return true;
   }
 
   /// The new file is there: removes the old one. Returns what is wrong, or null.

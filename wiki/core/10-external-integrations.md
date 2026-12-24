@@ -158,7 +158,14 @@ looked it up again, so they and the engine could differ: the engine had put a pr
 aside, while the tools went on with it, and a new path reached the tools at once but the engine only after a
 restart of the app. `program()` is the one the engine runs; with the library as the engine it is what would be
 found, and null where nothing may be spawned. `useProgram()` is the only way to change the path: it asks the
-program for its version, asks before a restart, and puts the old path back when the new one does not start.
+program for its version, asks before a restart, and puts the old path back when the new one does not start. Where
+nothing may be spawned it refuses before that, and Settings does not offer the path.
+
+**An archive program outlives the engine.** It goes on when the engine is restarted, and needs an engine again at its
+end, to delete or put back the old file that was set aside. `ArchiveService.runJob` lets a new engine do that only when
+its own answer to `config/paths` is the same and it sees that file: without a config path in Settings, rclone reads the
+`rclone.conf` beside its program first, so another program can mean another place by the same remote name. Otherwise
+the job fails with the name of the old file, and the note for the next start stays.
 `engine_program_test.dart` fails when another file looks for a program by itself.
 
 When both 3-candidates exist, each is asked `rclone version` and `pickNewerEngine` keeps the managed

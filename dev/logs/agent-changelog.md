@@ -13,6 +13,22 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-24] - Another rclone program: what a review found
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/` (`archive_service.dart`, `set_aside.dart`, `engine_use.dart`,
+`engine_controller.dart`), `app/lib/src/ui/settings_screen.dart`, `app/test/engine_program_test.dart`,
+`app/test/beta_engine_section_test.dart`, `.github/workflows/` (`ci.yml`, `macos-runner.yml`),
+`tool/test_release_engine.py`, `docs/guide/` (`getting-started.md`, `platforms.md`), `wiki/core/10-external-integrations.md`,
+`dev/README.md`, `dev/ci-triage-playbook.md`, this changelog
+**Database/API Changes:** None
+**Summary:** When the new program read another config, an archive job that ran meanwhile lost track of the old archive
+it had set aside, and said nothing. A new engine now deals with it only when it reads the same config and sees the
+file; otherwise the job names it. The same for what was being extracted. A Stop while the old archive was being deleted
+took the new one away as well; it comes too late now. The Mac App Store build no longer offers the path, and starts no
+program for it. The question before a restart leaves out archives, which go on. Dependabot's pull requests keep GitHub's
+Mac. CI runs the tests with a running archive job, which always skipped themselves.
+
 ## [2026-12-23] - Another rclone program is used at once, by everything
 
 **Agent:** Claude Code (Claude Opus 5.6)

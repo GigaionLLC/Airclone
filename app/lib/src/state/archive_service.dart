@@ -89,6 +89,23 @@ class ArchiveService {
   ArchiveService(this._ref);
   final Ref _ref;
 
+  /// Jobs whose own program is at work. It goes on when the engine is restarted;
+  /// only before and after it, these jobs need the engine.
+  final onTheirOwn = <int>{};
+
+  RcloneClient? get _client => _ref.read(engineControllerProvider).client;
+
+  /// Which config [client] reads, by its own account.
+  Future<String?> _configOf(RcloneClient? client) async {
+    if (client == null) return null;
+    try {
+      final path = (await RcApi(client).config.paths())['config'];
+      return path is String && path.isNotEmpty ? path : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<String?> _rclone() =>
       _ref.read(engineControllerProvider.notifier).program();
 
@@ -143,6 +160,7 @@ class ArchiveService {
       rcParams: {'srcFs': cmd.sourceLabel, 'dstFs': cmd.destLabel},
     );
     final extracts = isArchiveExtract(cmd);
+    final first = _client;
     var stopped = false;
     jobs.registerCancel(job.id, () async {
       stopped = true;
@@ -172,6 +190,16 @@ class ArchiveService {
       );
       return job.id;
     }
+    final config = replaces ? await _configOf(first) : null;
+    // The archive program goes on when the engine is changed meanwhile. This is
+    // the engine of now, or null when that is not known to read the same config:
+    // the same name can be another place in another one.
+    Future<RcloneClient?> engine() async {
+      final now = _client;
+      if (identical(now, first)) return now;
+      return config != null && await _configOf(now) == config ? now : null;
+    }
+
     SetAside? old;
     _Unpacking? unpacking;
     final tag = SetAside.tagFor(job.id);
@@ -188,12 +216,61 @@ class ArchiveService {
         );
       }
     }
+    // The same for what was extracted. Another engine has to see it as well: the
+    // config can have been replaced in its place.
+    var unseen = false;
+    Future<RcloneClient?> engineFor(_Unpacking u) async {
+      final now = await engine();
+      if (now != null && identical(now, first)) return now;
+      try {
+        if (now != null &&
+            await RcApi(now).operations.stat(u.into.fs, u.name) != null) {
+          return now;
+        }
+      } catch (_) {
+        // Not to be reached.
+      }
+      unseen = true;
+      return null;
+    }
+
     // What was written down is struck out when nothing of it is there any more.
-    Future<void> tidied() => _tidied(tag, [
-      if (old case final o?) (fs: o.fs, path: o.aside),
-      if (unpacking case final u?)
-        for (final name in [u.name, ?u.aside]) (fs: u.into.fs, path: name),
-    ]);
+    Future<void> tidied() async {
+      if (unseen) return;
+      await _tidied(await engine(), tag, [
+        if (old case final o?) (fs: o.fs, path: o.aside),
+        if (unpacking case final u?)
+          for (final name in [u.name, ?u.aside]) (fs: u.into.fs, path: name),
+      ]);
+    }
+
+    // Another engine takes over only when it sees the old file. The one that set
+    // it aside is gone then, so with that one it is only said what it is called.
+    Future<SetAside?> kept() async {
+      final o = old;
+      if (o == null) return null;
+      final now = await engine();
+      if (now == null || identical(now, first)) return o;
+      try {
+        if (await RcApi(now).operations.stat(o.fs, o.aside) != null) {
+          return SetAside.at(now, o.fs, o.path, o.aside);
+        }
+      } catch (_) {
+        // Not to be reached.
+      }
+      return o;
+    }
+
+    // Returns what is wrong, or null. What is left stays written down.
+    Future<String?> settle(Future<String?> Function(SetAside) how) async {
+      final o = await kept();
+      final left = o == null ? null : await how(o);
+      if (left == null) await tidied();
+      return left;
+    }
+
+    Future<String> discard(_Unpacking u) async =>
+        await engineFor(u) == null ? _notDeleted(u) : _discard(u);
     if (!replaces) {
       final why = await _inTheWay(cmd.destLabel, isFolder: extracts);
       if (why != null) {
@@ -212,9 +289,17 @@ class ArchiveService {
         return job.id;
       }
     }
-    if (stopped) {
-      await old?.putBack();
-      await tidied();
+    // With another engine this would write to a place that was not looked at.
+    if (stopped || !identical(_client, first)) {
+      final left = await settle((o) => o.putBack());
+      jobs.markDone(
+        job.id,
+        JobStatus.failed,
+        error: [
+          'The engine was changed, so nothing was written. Try again.',
+          ?left,
+        ].join(' '),
+      );
       return job.id;
     }
     // --stats-one-line gives a periodic single line we scrape a percentage from.
@@ -239,36 +324,27 @@ class ArchiveService {
         environment: _env(),
       );
     } catch (e) {
-      final left = await old?.putBack();
-      await tidied();
+      final left = await settle((o) => o.putBack());
       jobs.markDone(job.id, JobStatus.failed, error: ['$e', ?left].join(' '));
       return job.id;
     }
     // Windows: no rclone child may outlive us and keep rclone.exe open in the
     // install dir (clean-uninstall requirement) — see WindowsChildJob.
     WindowsChildJob.adopt(proc.pid);
+    onTheirOwn.add(job.id);
     var terminal = stopped;
-    final config = _ref.read(settingsControllerProvider).configPathOverride;
-    // The archive program goes on when the engine is changed meanwhile, and the
-    // engine that set the old file aside is gone then. With another config the
-    // same name can be another remote, so what was kept is only named.
-    SetAside? kept() {
-      final client = _ref.read(engineControllerProvider).client;
-      final now = _ref.read(settingsControllerProvider).configPathOverride;
-      if (old case final o? when client != null && now == config) {
-        return SetAside.at(client, o.fs, o.path, o.aside);
-      }
-      return old;
-    }
-
+    var ended = false;
     final names = extracts ? ExtractedNames() : null;
     // Stop routes here (kill the child); markDone guards against a later exit flip.
     Future<void> stop() async {
+      // It would take the new file away while the old one is being deleted.
+      if (ended) return;
       terminal = true;
+      onTheirOwn.remove(job.id);
       proc.kill();
       if (unpacking case final u?) {
         await proc.exitCode;
-        final why = 'Stopped. ${await _discard(u)}';
+        final why = 'Stopped. ${await discard(u)}';
         await tidied();
         jobs.markDone(job.id, JobStatus.canceled, error: why);
         return;
@@ -276,8 +352,7 @@ class ArchiveService {
       String? left;
       if (old != null) {
         await proc.exitCode;
-        left = await kept()?.putBack(discard: true);
-        await tidied();
+        left = await settle((o) => o.putBack(discard: true));
       }
       jobs.markDone(
         job.id,
@@ -328,30 +403,32 @@ class ArchiveService {
     unawaited(proc.stdout.drain<void>());
     unawaited(() async {
       final code = await proc.exitCode;
+      onTheirOwn.remove(job.id);
       // Wait for stderr to fully drain so a failure reports rclone's ACTUAL final
       // line, not a stale earlier one (exitCode can complete before the tail does).
       try {
         await stderrDone;
       } catch (_) {}
       if (terminal) return; // Stop already marked it canceled.
+      ended = true;
       String? error;
       if (code == 0) {
         final u = unpacking;
-        if (u != null && !await _putInPlace(u, job.id)) return await tidied();
-        error = await kept()?.drop() ?? await _lost(names, cmd.destLabel);
+        if (u != null && !await _putInPlace(u, job.id, () => engineFor(u))) {
+          return await tidied();
+        }
+        error =
+            await settle((o) => o.drop()) ?? await _lost(names, cmd.destLabel);
       } else {
-        // Stop is of no use any more, and would say something else.
-        terminal = true;
         error = [
           errTail.isNotEmpty ? errTail.last : 'rclone exited with code $code',
           if (unpacking case final u?)
-            await _discard(u)
+            await discard(u)
           else if (extracts)
             _cutOff(names, replaces: replaces),
-          ?await kept()?.putBack(discard: true),
+          ?await settle((o) => o.putBack(discard: true)),
         ].join(' ');
       }
-      await tidied();
       jobs.markDone(
         job.id,
         error == null ? JobStatus.success : JobStatus.failed,
@@ -363,8 +440,11 @@ class ArchiveService {
 
   LeftoverStore get _notes => _ref.read(leftoverStoreProvider);
 
-  Future<void> _tidied(String tag, List<Place> places) async {
-    final client = _ref.read(engineControllerProvider).client;
+  Future<void> _tidied(
+    RcloneClient? client,
+    String tag,
+    List<Place> places,
+  ) async {
     if (client == null || places.isEmpty) return;
     try {
       for (final p in places) {
@@ -412,33 +492,49 @@ class ArchiveService {
       await _ref.read(fileOpsProvider).removeFolder(u.into, u.name);
       return 'No file in the folder was changed.';
     } catch (_) {
-      return 'No file in the folder was changed, but what was extracted could '
-          'not be deleted. It is in "${u.name}" there.';
+      return _notDeleted(u);
     }
   }
 
+  String _notDeleted(_Unpacking u) =>
+      'No file in the folder was changed, but what was extracted could '
+      'not be deleted. It is in "${u.name}" there.';
+
   /// Moves what was extracted over what is there. False when that did not work;
-  /// the job is over then, and says so.
-  Future<bool> _putInPlace(_Unpacking u, int jobId) async {
+  /// the job is over then, and says so. [engine] gives null when the one of now
+  /// may know the folder by another name.
+  Future<bool> _putInPlace(
+    _Unpacking u,
+    int jobId,
+    Future<RcloneClient?> Function() engine,
+  ) async {
     final jobs = _ref.read(jobsControllerProvider.notifier);
     final ops = _ref.read(fileOpsProvider);
     final moving = CompareJob();
     jobs.registerCancel(jobId, moving.cancel);
     try {
       if (moving.cancelled) throw const ArchiveError('Stopped.');
+      if (await engine() == null) {
+        throw const ArchiveError('The engine was changed meanwhile.');
+      }
       await ops.moveUp(u.into, u.name, aside: u.aside, stop: moving);
       return true;
     } catch (e) {
       final why = moving.cancelled
           ? 'Stopped.'
-          : e is RcloneException
-          ? e.message
-          : '$e';
-      String? left;
+          : switch (e) {
+              RcloneException(:final message) ||
+              ArchiveError(:final message) => message,
+              _ => '$e',
+            };
+      String? left = 'The rest is in "${u.name}" there.';
       try {
-        await ops.removeFolder(u.into, u.name);
+        if (await engine() != null) {
+          await ops.removeFolder(u.into, u.name);
+          left = null;
+        }
       } catch (_) {
-        left = 'The rest is in "${u.name}" there.';
+        // It is said where it is.
       }
       jobs.markDone(
         jobId,
@@ -501,8 +597,9 @@ class ArchiveService {
       path: name,
       old: old.aside,
     );
-    await old.take();
-    return old;
+    if (await old.take()) return old;
+    await _notes.end(tag);
+    return null;
   }
 
   Future<String?> _lost(ExtractedNames? names, String dest) async {

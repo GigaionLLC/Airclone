@@ -110,10 +110,20 @@ class Workflows(unittest.TestCase):
         for name in r.ENGINES:
             self.assertRegex(text, rf"(?m)^\s*(expected=\")?{re.escape(name)}\"?$")
 
-    def test_a_pull_request_gets_our_mac_only_from_our_own_repository(self):
-        """Every workflow that a pull request can start, and that wants a Mac."""
+    def test_the_real_engine_tests_of_the_app_run(self):
+        text = workflow("ci.yml")
+        self.assertIn('echo "AIRCLONE_RCLONE=$bin" >> "$GITHUB_ENV"', text)
+        self.assertRegex(text, r"(?m)^ +flutter test test/engine_program_test\.dart$")
+        self.assertIn("--dart-define=AIRCLONE_MAS=true", text)
+
+    def test_a_pull_request_gets_our_mac_only_when_it_is_ours(self):
+        """Every workflow that a pull request can start, and that wants a Mac.
+
+        A branch of Dependabot is in this repository too, but what it brings is
+        from others."""
         own = ("(github.event_name != 'pull_request' || github.event.pull_request"
-               ".head.repo.full_name == github.repository) && vars.MAC_RUNNER")
+               ".head.repo.full_name == github.repository && github.event"
+               ".pull_request.user.login != 'dependabot[bot]') && vars.MAC_RUNNER")
         folder = os.path.join(HERE, "..", ".github", "workflows")
         found = []
         for name in sorted(os.listdir(folder)):

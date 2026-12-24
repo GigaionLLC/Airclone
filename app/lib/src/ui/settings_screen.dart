@@ -201,8 +201,10 @@ class SettingsContent extends ConsumerWidget {
           if (desktop) ...[
             _EngineModeSection(),
             const SizedBox(height: Space.x4),
-            _RclonePathSection(),
-            const SizedBox(height: Space.x4),
+            if (subprocessAllowedHere) ...[
+              _RclonePathSection(),
+              const SizedBox(height: Space.x4),
+            ],
             _EngineVersionSection(),
           ],
           if (engineFlags) ...[

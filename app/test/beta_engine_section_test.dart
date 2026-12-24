@@ -3,6 +3,8 @@ library;
 
 import 'package:airclone/src/rclone/beta_engine.dart';
 import 'package:airclone/src/rclone/models/job.dart';
+import 'package:airclone/src/state/archive_service.dart';
+import 'package:airclone/src/state/build_flavor.dart';
 import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/jobs_controller.dart';
 import 'package:airclone/src/state/settings_controller.dart';
@@ -320,6 +322,46 @@ void main() {
     await t.tap(find.text(segment));
     await settle(t);
     await t.tap(find.text('Restart anyway'));
+    await settle(t);
+    expect(engine.asked, ['stable']);
+  }, variant: desktop);
+
+  // Also run with --dart-define=AIRCLONE_MAS=true (see engine_program_test.dart).
+  testWidgets('a build that may start no program offers no path', (t) async {
+    await open(t);
+    expect(
+      find.text('Apply path'),
+      subprocessAllowedHere ? findsOneWidget : findsNothing,
+    );
+  }, variant: desktop);
+
+  testWidgets('an archive that goes on is not asked about', (t) async {
+    final engine = await open(
+      t,
+      choice: const BetaChoice(version: kBeta, agreed: true),
+    );
+    final c = ProviderScope.containerOf(
+      t.element(find.byType(SettingsContent)),
+    );
+    final id = c
+        .read(jobsControllerProvider.notifier)
+        .add(
+          type: JobType.archive,
+          source: 'a',
+          dest: 'b',
+          status: JobStatus.running,
+        )
+        .id;
+    // Its files are being put in place, by the engine.
+    await t.tap(find.text(segment));
+    await settle(t);
+    expect(find.textContaining('The restart stops it'), findsOneWidget);
+    await t.tap(find.text('Not now'));
+    await settle(t);
+    expect(engine.asked, isEmpty);
+    // Its own program is at work.
+    c.read(archiveServiceProvider).onTheirOwn.add(id);
+    await t.tap(find.text(segment));
     await settle(t);
     expect(engine.asked, ['stable']);
   }, variant: desktop);

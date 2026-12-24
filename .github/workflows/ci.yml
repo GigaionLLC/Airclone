@@ -83,9 +83,10 @@ jobs:
     #
     # The Mac is ours when MAC_RUNNER names it, also for a pull request from this
     # repository: GitHub often has none, and cancels the job after 15 minutes. A
-    # pull request from a fork always gets GitHub's. AGENT.md rule 19: code from
-    # outside does not run on our machines.
-    runs-on: ${{ matrix.os == 'macos-latest' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.MAC_RUNNER || matrix.os }}
+    # pull request from a fork always gets GitHub's, and so does one of
+    # Dependabot, whose branch is here but whose code nobody has read yet.
+    # AGENT.md rule 19: code from outside does not run on our machines.
+    runs-on: ${{ matrix.os == 'macos-latest' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]') && vars.MAC_RUNNER || matrix.os }}
     strategy:
       fail-fast: false
       matrix:
@@ -164,6 +165,19 @@ jobs:
           chmod +x "$bin"
           echo "testing against $("$bin" version | head -1)"
           AIRCLONE_RCLONE="$bin" dart test test/rcd_integration_test.dart
+          echo "AIRCLONE_RCLONE=$bin" >> "$GITHUB_ENV"
+      - name: The app changes its engine, with a real rclone
+        # Here because this job has one. Without it these tests skip themselves,
+        # and nothing else shows what a running archive job does when the engine
+        # is changed. The second run is as the Mac App Store build, which may
+        # start no program at all.
+        if: runner.os == 'Linux'
+        working-directory: app
+        run: |
+          set -euo pipefail
+          flutter pub get
+          flutter test test/engine_program_test.dart
+          flutter test --dart-define=AIRCLONE_MAS=true --name 'may start no program' test/engine_program_test.dart test/beta_engine_section_test.dart
       - name: The package never imports the app
         if: runner.os == 'Linux'
         # The whole point of the split. The trailing slash is load-bearing:
@@ -253,7 +267,7 @@ jobs:
         working-directory: .
         # tool/release_engine.py looks for rclone in the files of a release. The
         # test also reads the workflows: no release job may go on without its
-        # library, and a fork never gets our own Mac.
+        # library, and neither a fork nor Dependabot gets our own Mac.
         run: python tool/test_release_engine.py
       - name: Check the workflow files
         working-directory: .

@@ -557,6 +557,12 @@ class EngineController extends Notifier<EngineUi> {
     String path, {
     required Future<bool> Function() mayRestart,
   }) async {
+    // Before anything is started, also only to ask for its version.
+    if (!subprocessAllowedHere) {
+      throw const EngineProgramError(
+        'This version of Airclone cannot use another rclone.',
+      );
+    }
     final wanted = programPathFrom(path);
     if (_changing) {
       throw const EngineProgramError('The engine is still being changed.');
