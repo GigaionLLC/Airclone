@@ -33,6 +33,9 @@ bool _allowed(
   appleStoreBuild: appleStoreBuild,
 );
 
+/// Never has links to the website, whatever says where it came from.
+const _storeApp = kMacAppStoreBuild || kIosAppStoreBuild || kPlayBuild;
+
 void main() {
   final direct = _from(InstallChannel.directDownload);
 
@@ -121,7 +124,7 @@ void main() {
       await t.pumpAndSettle();
       expect(opened.last, 'https://airclone.app/');
       expect(find.textContaining('No browser opened'), findsNothing);
-    });
+    }, skip: _storeApp);
 
     testWidgets('without a browser the address can be read', (t) async {
       await pump(t, direct, opens: false);
@@ -131,7 +134,7 @@ void main() {
         find.textContaining('https://airclone.app/guide/'),
         findsOneWidget,
       );
-    });
+    }, skip: _storeApp);
 
     for (final channel in InstallChannel.values.where(
       (c) => c != InstallChannel.directDownload,
@@ -162,7 +165,10 @@ void main() {
       await t.pump();
       await t.pump(const Duration(seconds: 1));
       expect(find.byType(AboutSection, skipOffstage: false), findsOneWidget);
-      expect(find.text('User guide', skipOffstage: false), findsOneWidget);
+      expect(
+        find.text('User guide', skipOffstage: false),
+        _storeApp ? findsNothing : findsOneWidget,
+      );
     }, variant: shellPlatform);
   });
 

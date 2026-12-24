@@ -225,6 +225,7 @@ void main() {
       'Old NAS',
       'work',
       'Add a remote',
+      'Quick Connect',
     ]);
     expect(client.asked, isEmpty);
   }, variant: windows);
@@ -239,6 +240,7 @@ void main() {
       'Report 2',
       'Report 10',
       'Add a remote',
+      'Quick Connect',
     ]);
     await _fold(t, 'work');
     await _fold(t, 'work');
