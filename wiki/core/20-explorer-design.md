@@ -149,8 +149,9 @@ with the size of the text.
   button comes or goes when a split starts or the other side is used.
 - **Airclone style**: the header of the side in use has an accent line under it and the name in bold; the header of the other one
   a gray line and quiet names. On a phone the header of a side has only the name of its folder; what has no room is in its menu.
-- **Windows style**: only a tab behind has the sign of a split, from 150 px. While split, Copy and Move lose their words
-  before Sort, View and the console leave the bar. On a tablet the Name column gets 230 px at least, and the others slide.
+- **Windows style**: only a tab behind has the sign of a split, from 150 px. While split, words go before buttons
+  do: first the name of the other folder, then the names of Console and Details, then the words of Copy and Move. Only then do
+  Share and Rename leave the bar, and the console after Sort. On a tablet the Name column gets 230 px at least, and the others slide.
 - The sentence on a new side is in line with the headings below it.
 
 Menus: "Split" with a tick in the View menu and in the menu of a tab (not in the main menu of the Linux Style, which has no
@@ -170,6 +171,9 @@ One pure function decides for every style, from the room the files have, not fro
 
 In the Airclone style the open list of transfers can be all that is in the way. Then the split closes it, and brings it back when
 the split ends.
+
+A console below the files comes before the list of transfers in every style: the list gets smaller, or only its title stays.
+That is for a console that is on the screen. With one side at a time, the console of the other side takes nothing.
 
 | Device | Result | Why |
 | :--- | :--- | :--- |

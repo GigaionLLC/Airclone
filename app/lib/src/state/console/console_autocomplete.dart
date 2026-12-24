@@ -1,5 +1,6 @@
 import '../engine_flags.dart';
 import '../host_platform.dart';
+import 'console_command.dart';
 import 'console_docs.dart';
 import 'console_folder.dart';
 import 'rclone_commands.dart';
@@ -149,7 +150,9 @@ List<Suggestion> suggestFor(
       folder != null &&
       folder.problem(windows: windows ?? HostPlatform.isWindows) == null) {
     if (folder.address.toLowerCase().contains(q) &&
-        folder.address != cur.partial) {
+        folder.address != cur.partial &&
+        // Nobody needs it twice.
+        !parseEngineFlags(draft).take(cur.index).contains(folder.address)) {
       here.add(
         Suggestion(
           value: folder.address,
@@ -200,8 +203,7 @@ String applySuggestion(String draft, String value) {
   final cur = _cursorOf(draft);
   final tokens = parseEngineFlags(draft);
   final kept = _atNew(draft) ? tokens : tokens.take(cur.index).toList();
-  // Re-quote tokens that contain spaces so a previously-quoted path isn't split
-  // into multiple args when the line is re-tokenized.
-  String q(String t) => (t.contains(' ') || t.isEmpty) ? '"$t"' : t;
-  return '${[...kept, value].map(q).join(' ')} ';
+  // Quoted again where needed, so a path with a space in it isn't split into
+  // multiple args when the line is re-tokenized.
+  return '${[...kept, value].map(quoteToken).join(' ')} ';
 }

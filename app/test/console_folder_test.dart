@@ -3,6 +3,7 @@ import 'package:airclone/src/state/console/console_autocomplete.dart';
 import 'package:airclone/src/state/console/console_command.dart';
 import 'package:airclone/src/state/console/console_folder.dart';
 import 'package:airclone/src/state/console/console_rc_translate.dart';
+import 'package:airclone/src/state/console/console_redaction.dart';
 import 'package:airclone/src/state/console/rclone_commands.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -123,6 +124,20 @@ void main() {
       }
     });
 
+    test('does not take the folder for the value of a flag', () {
+      const at = 'photos-cloud:Trips/2026';
+      // The name of a hash for one command, and a flag of its own for another.
+      expect(_runs('lsf --hash MD5'), 'rclone lsf --hash MD5 $at');
+      expect(
+        _runs('lsf --format p --hash MD5'),
+        'rclone lsf --format p --hash MD5 $at',
+      );
+      expect(_on('lsf --hash').usesFolder, isFalse);
+      expect(_runs('lsjson --hash'), 'rclone lsjson --hash $at');
+      expect(_runs('lsjson --hash Paris'), 'rclone lsjson --hash $at/Paris');
+      expect(_on('ls --hash').usesFolder, isFalse);
+    });
+
     test('a name that is also a remote is asked about', () {
       final r = _on('ls work');
       expect(r.refusal, contains('"work:"'));
@@ -231,6 +246,10 @@ void main() {
       expect(_offers('delete --dry-run'), 'delete --dry-run $at');
       expect(_offers('copy work:a'), 'copy work:a $at');
       expect(_offers('copy Paris work:a'), 'copy $at/Paris work:a');
+      // A mode, and not a folder of that name.
+      expect(_offers('dedupe newest'), 'dedupe newest $at');
+      expect(_offers('dedupe skip --dry-run'), 'dedupe skip --dry-run $at');
+      expect(_offers('dedupe Paris'), 'dedupe $at/Paris');
       expect(
         _offers('copyurl https://example.com/a.jpg'),
         'copyurl https://example.com/a.jpg $at',
@@ -254,6 +273,37 @@ void main() {
   test('an offer keeps the words as they were typed', () {
     final offer = _on('copy "work:a\tb"').offer!;
     expect(ConsoleCommand.parse(offer.line).tokens, offer.tokens);
+  });
+
+  // `String.trim` takes each of these away, and nobody sees them: a folder with
+  // one at the end stands beside the folder without it.
+  test('a name that ends in an unusual space keeps it', () {
+    for (final space in [
+      '\u00a0', '\u1680', '\u2003', '\u2009', '\u202f', '\u205f', //
+      '\u3000', '\ufeff', ' ',
+    ]) {
+      final reason = 'U+${space.codeUnitAt(0).toRadixString(16)}';
+      final folder = ConsoleFolder(_cloud, 'Zoo$space');
+      final offer = _on('purge', folder: folder).offer!;
+      expect(offer.tokens, ['purge', 'photos-cloud:Zoo$space']);
+      expect(offer.line, 'purge "photos-cloud:Zoo$space"', reason: reason);
+      expect(ConsoleCommand.parse(offer.line).tokens, offer.tokens);
+      // In quotes, so that somebody sees that there is something.
+      expect(redactedPreview(offer), 'rclone ${offer.line}', reason: reason);
+      expect(
+        applySuggestion('purge ', folder.address),
+        'purge "photos-cloud:Zoo$space" ',
+        reason: reason,
+      );
+      for (final line in [offer.line, ' ${offer.line} ', '"a$space']) {
+        expect(
+          ConsoleCommand.parse(tidyLine(line)).tokens,
+          ConsoleCommand.parse(line).tokens,
+          reason: reason,
+        );
+      }
+    }
+    expect(tidyLine(' ls work: \t'), 'ls work:');
   });
 
   test('blocked commands and dumps keep their own refusal', () {
@@ -409,6 +459,14 @@ void main() {
         words('ls ', entries: [for (var i = 0; i < 9000; i++) '$i']),
         containsAll(['photos-cloud:', 'work:']),
       );
+    });
+
+    test('do not have the open folder a second time', () {
+      expect(words('copy photos-cloud:Trips/2026 '), [
+        'photos-cloud:',
+        'work:',
+      ]);
+      expect(words('copy work: '), contains('photos-cloud:Trips/2026'));
     });
 
     test('keep a name with spaces together', () {

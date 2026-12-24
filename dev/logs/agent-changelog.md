@@ -13,6 +13,18 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-24] - The Split button and the console below the files, joined
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/` (`shell/with_jobs_dock.dart`, `jobs_dock.dart`, `layout_kit/sides.dart`,
+`explorer/explorer_command_bar.dart`), `pane_layout.dart`, `console_split_test.dart` (new), wiki core 20, this changelog
+**Database/API Changes:** None
+**Summary:** In a low window the transfers make room for a console on either side of a split, but only for one that is on the
+screen. Of two sides above each other, the one with a console gets the height that a console needs. The command bar of
+Windows Style has one order for a split window: the name of the other folder goes first, then the names of Console
+and Details, then the words of Copy and Move, and only then a button. The title of the folded transfers says why
+the list is away in narrow windows too.
+
 ## [2026-12-24] - The Split button
 
 **Agent:** Claude Code (Claude Opus 5.6)
@@ -32,6 +44,22 @@ belongs to the list that takes the files. After two reviews: Delete no longer re
 nothing opens behind a console, Back returns from what was opened on the other side, the button has its word wherever it
 really fits and does not move when pressed, a small window closes the list of transfers for the split, and a television names the other
 side and has a button that closes this one.
+
+## [2026-12-24] - The console below the files, after two reviews
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/console/` (`console_command.dart`, `console_folder.dart`,
+`console_autocomplete.dart`, `console_controller.dart`, `console_redaction.dart`), `pane_layout.dart`,
+`app/lib/src/ui/` (`console_pane.dart`, `with_console.dart`, `jobs_dock.dart`, `shell/with_jobs_dock.dart`,
+`home_screen.dart`, `explorer/explorer_command_bar.dart`, `explorer/explorer_transfers.dart`), their tests, `docs/guide/console.md` and
+`transferring.md`, `wiki/core/07-state-context.md`, this changelog
+**Database/API Changes:** None
+**Summary:** A command line is never trimmed with `String.trim`: that also took a U+00A0 off the end of a folder's
+name, and `purge` with the inserted folder went to the folder without it. A word with any kind of space is shown in
+quotes. The preview has the height it needs also while the suggestions are open. The title with the folder is
+always there, and in a low window the transfers dock gives way to the console. `Tab` does what the offer says.
+`lsf --hash MD5` and `dedupe newest` are read right. The Console button takes no button from the command bar of
+Windows Style in a split window at 1280 px. On a Mac, Option with an arrow stays in the text in Airclone Style.
 
 ## [2026-12-23] - The console below the files
 

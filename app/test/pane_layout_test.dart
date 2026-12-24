@@ -128,6 +128,15 @@ void main() {
   });
 
   group('clampJobsDockHeight', () {
+    test('leaves the panes what they need, or folds', () {
+      expect(clampJobsDockHeight(240, 900, keep: 372), 240);
+      expect(clampJobsDockHeight(240, 540, keep: 372), 168);
+      expect(clampJobsDockHeight(5000, 540, keep: 372), 168);
+      expect(clampJobsDockHeight(240, 500, keep: 372), kFoldedJobsDockHeight);
+      expect(clampJobsDockHeight(240, 100, keep: 372), kFoldedJobsDockHeight);
+      expect(clampJobsDockHeight(0, 900, keep: 372), kMinJobsDockHeight);
+    });
+
     test('keeps an in-range height unchanged', () {
       expect(clampJobsDockHeight(240, 900), 240);
       expect(clampJobsDockHeight(kMinJobsDockHeight, 900), kMinJobsDockHeight);

@@ -328,7 +328,8 @@ Row controls:
 On the desktop the dock is resizable: drag its top edge, or double-click the handle
 (or use the chevron at its right) to expand it and put it back. The second tab,
 `Recent activity`, is a read-only list of recently completed files reported by the
-engine, with a `Refresh` button.
+engine, with a `Refresh` button. In a low window the dock gets smaller, or shows only its tabs, while a
+[console below the files](console.md#below-the-files) is open.
 
 ### What pause actually does
 

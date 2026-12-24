@@ -249,13 +249,19 @@ class _KitSidesState extends ConsumerState<KitSides> with _Measures {
   double _first(BuildContext context, double room, double ratio, bool across) {
     final scale = textScaleOf(context);
     final h = widget.look.heights;
-    final least = across
+    // One row is enough for a side that is made small by hand, but a console
+    // keeps what the answer counted on.
+    double least(bool console) => across
         ? leastSideWidth(touch: widget.look.touch, textScale: scale)
+        : console
+        ? leastSideHeight(h, console: true, textScale: scale)
         : h.head + h.titles + h.row;
+    final a = least(_consoles.$1);
+    final b = least(_consoles.$2);
     final wanted = room * clampSplitRatio(ratio);
-    return least * 2 >= room
-        ? room / 2
-        : wanted.clamp(least, room - least).toDouble();
+    return a + b >= room
+        ? room * a / (a + b)
+        : wanted.clamp(a, room - b).toDouble();
   }
 }
 
@@ -265,6 +271,9 @@ mixin _Measures<T extends ConsumerStatefulWidget> on ConsumerState<T> {
 
   SidesFit? _fit;
   (SidesFit, bool, bool)? _told;
+
+  /// Whether each side has a console below its files.
+  (bool, bool) _consoles = (false, false);
 
   /// The keyboard on the screen leaves room for the side that is typed in, and
   /// not for the names of both.
@@ -276,7 +285,7 @@ mixin _Measures<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     final device = ref.watch(deviceFormProvider);
     bool console(int pane) =>
         ref.watch(paneProvider(pane).select((s) => s.consolePanel != null));
-    final consoles = (console(0), console(1));
+    final consoles = _consoles = (console(0), console(1));
     SidesFit fit(Size area, {SidesFit? last, double spare = 0}) => sidesFit(
       area: area,
       textScale: textScaleOf(context),

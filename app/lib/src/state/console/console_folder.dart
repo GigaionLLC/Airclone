@@ -145,7 +145,7 @@ const Set<String> _onlyRead = {'cat', 'check', 'cryptcheck'};
 /// filled in.
 const Set<String> _readSwitches = {
   '--recursive', '-R', '--files-only', '--dirs-only', '--human-readable', //
-  '--fast-list', '--hash', '--absolute', '--csv', '--dir-slash', '--full',
+  '--fast-list', '--absolute', '--csv', '--dir-slash', '--full',
   '--json', '--no-modtime', '--no-mimetype', '--original', '--all', '--size',
   '--modtime', '--noreport', '--progress', '-P', '--verbose', '-v', '--quiet',
   '-q', '--ignore-case', '--base64', '--download',
@@ -156,6 +156,29 @@ const Set<String> _readValues = {
   '--format', '-F', '--separator', '--time-format', '--hash-type', '--level',
   '--tpslimit', '--retries', '--timeout', '--contimeout', '--bwlimit',
 };
+
+/// Flags that mean something else in one command than in another: whether they
+/// take the next word there.
+const Map<(String verb, String flag), bool> _ownFlags = {
+  ('lsf', '--hash'): true, // the name of a hash
+  ('lsjson', '--hash'): false,
+  ('rcat', '--size'): true,
+};
+
+/// Whether [flag] takes the next word in [verb], by what is known in [switches]
+/// and [values]. Null when it is not known.
+bool? _takesWord(
+  String verb,
+  String flag, {
+  required Set<String> switches,
+  required Set<String> values,
+}) =>
+    _ownFlags[(verb, flag)] ??
+    (switches.contains(flag)
+        ? false
+        : values.contains(flag)
+        ? true
+        : null);
 
 /// Flags known to stand alone, so that the word after them is a path.
 const Set<String> _switches = {
@@ -358,9 +381,14 @@ ConsoleCommand? _filled(
     }
     final name = flagName(t[i]);
     final inline = name.length < t[i].length;
-    if (_readSwitches.contains(name)) continue;
-    if (!_readValues.contains(name)) return null;
-    if (inline) continue;
+    final takes = _takesWord(
+      typed.verb,
+      name,
+      switches: _readSwitches,
+      values: _readValues,
+    );
+    if (takes == null) return null;
+    if (!takes || inline) continue;
     // Its value is missing: the folder must not become that value.
     if (++i >= t.length) return null;
   }
@@ -431,14 +459,22 @@ bool isWholePath(String token, {required bool windows}) {
       continue;
     }
     final name = flagName(t[i]);
-    if (name.length < t[i].length || _switches.contains(name)) continue;
+    final takes = _takesWord(
+      cmd.verb,
+      name,
+      switches: _switches,
+      values: _values,
+    );
+    if (name.length < t[i].length || takes == false) continue;
     if (i + 1 >= t.length || t[i + 1].startsWith('-')) continue;
     i++;
-    if (!_values.contains(name)) maybe.add(i);
+    if (takes == null) maybe.add(i);
   }
   if (_wordFirst.contains(cmd.verb) && sure.isNotEmpty) sure.removeAt(0);
+  // rclone takes a mode that stands alone for the path. Nobody who types it
+  // means that, and without a whole path nothing runs.
   if (cmd.verb == 'dedupe' &&
-      sure.length > 1 &&
+      sure.isNotEmpty &&
       _dedupeModes.contains(t[sure.first])) {
     sure.removeAt(0);
   }
@@ -469,7 +505,13 @@ ConsoleCommand? _offer(
       if (t.length > 1 &&
           t.last.startsWith('-') &&
           !t.last.contains('=') &&
-          !_switches.contains(t.last)) {
+          _takesWord(
+                typed.verb,
+                t.last,
+                switches: _switches,
+                values: const {},
+              ) !=
+              false) {
         return null;
       }
       t.add(folder.address);
