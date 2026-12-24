@@ -330,7 +330,7 @@ hears about it.
 
 ## Encrypting a remote
 
-The **+** menu's second item, **Encrypt a remote…**, does something different from adding one. It
+**Encrypt a remote…** in the same **+** menu does something different from adding one. It
 wraps a remote you already have so that *files and names are encrypted before upload*. It asks for a
 **New remote name**, the **Remote to encrypt**, an optional **Subfolder**, an **Encryption
 password** and a **Confirm password**. **Filenames** offers **Encrypt (standard)**, **Obfuscate** or
