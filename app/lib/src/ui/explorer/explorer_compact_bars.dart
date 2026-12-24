@@ -8,7 +8,9 @@ import '../../state/browser_controller.dart';
 import '../../state/explorer_view.dart';
 import '../../state/layout_options.dart';
 import '../commands/app_commands.dart';
+import '../commands/split_commands.dart';
 import '../commands/window_scope.dart';
+import '../icons/app_glyph.dart';
 import '../layout_kit/menu.dart';
 import '../layout_kit/menu_panel.dart';
 import '../layout_kit/text_size.dart';
@@ -26,6 +28,7 @@ import 'explorer_menu_commands.dart';
 import 'explorer_nav_pane_label.dart';
 import 'explorer_nav_row_button.dart';
 import 'explorer_nav_row_path.dart';
+import 'explorer_split_button.dart';
 import 'explorer_style.dart';
 import 'explorer_tabs_button.dart';
 
@@ -48,7 +51,7 @@ class ExplorerCompactTopBar extends ConsumerStatefulWidget {
 
   /// How wide a window has to be for [commands], with some of the name left.
   static double leastWidth(BuildContext context) =>
-      9 * ExplorerSizing.of(context).button + 110;
+      10 * ExplorerSizing.of(context).button + 110;
 
   /// Whether this row is all there is besides the files: in a low window that
   /// is wide enough.
@@ -248,11 +251,13 @@ class _ExplorerCompactTopBarState extends ConsumerState<ExplorerCompactTopBar> {
                       ),
                     ),
                   if (!searching) ...[
-                    if (widget.commands)
+                    if (widget.commands) ...[
                       ExplorerCompactCommandButtons(
                         pane: widget.pane,
                         words: false,
                       ),
+                      const ExplorerSplitButton(),
+                    ],
                     ExplorerTabsButton(
                       onPressed: () => showExplorerCompactTabs(context, ref),
                     ),
@@ -414,7 +419,7 @@ class ExplorerCompactBottomBar extends StatelessWidget {
   }
 }
 
-/// New, Sort, View, Settings and Transfers; with a selection Copy, Move, Delete,
+/// New, Sort, View, Split, Settings and Transfers; with a selection Copy, Move, Delete,
 /// Share and Transfers.
 class ExplorerCompactCommandButtons extends ConsumerWidget {
   const ExplorerCompactCommandButtons({
@@ -452,7 +457,7 @@ class ExplorerCompactCommandButtons extends ConsumerWidget {
       String? blocked,
     }) => _CompactButton(
       key: ValueKey('compact ${c.id}'),
-      icon: Icon(explorerCommandIcon(c, scope), size: 22),
+      icon: explorerCommandArt(c, scope, size: 22)!,
       label: word,
       tooltip: c.label(scope),
       words: words,
@@ -497,6 +502,8 @@ class ExplorerCompactCommandButtons extends ConsumerWidget {
                 (s) => ExplorerCompactCommands.view(s, touch: touch),
               ),
             ),
+            // In one row it is beside the tabs.
+            if (words) const _SplitButton(),
             // In one row it is in "More", right beside.
             if (words) button(ExplorerCompactCommands.settings, 'Settings'),
             // Last, as with a selection, so that it stays where it is.
@@ -505,6 +512,30 @@ class ExplorerCompactCommandButtons extends ConsumerWidget {
     return Row(
       mainAxisSize: words ? MainAxisSize.max : MainAxisSize.min,
       children: [for (final b in buttons) words ? Expanded(child: b) : b],
+    );
+  }
+}
+
+class _SplitButton extends ConsumerWidget {
+  const _SplitButton();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final look = SplitButtonLook.watch(context, ref);
+    return _CompactButton(
+      key: const ValueKey('split-button'),
+      icon: const AppGlyph(
+        Glyph.splitView,
+        size: 22,
+        style: kExplorerGlyphStyle,
+      ),
+      label: SplitButtonLook.label,
+      tooltip: look.on ? 'Close the split' : SplitButtonLook.label,
+      words: true,
+      isOn: look.on,
+      color: look.on ? ExplorerStyle.of(context).c.primary : null,
+      blocked: look.why,
+      onPressed: () => toggleSplit(CommandScope(context, ref)),
     );
   }
 }
@@ -628,6 +659,7 @@ class _CompactButton extends StatelessWidget {
     required this.onPressed,
     this.blocked,
     this.color,
+    this.isOn,
   });
 
   final Widget icon;
@@ -636,6 +668,9 @@ class _CompactButton extends StatelessWidget {
   final bool words;
   final VoidCallback onPressed;
   final Color? color;
+
+  /// For a switch.
+  final bool? isOn;
 
   /// Why it cannot be used now. Pressing it says so.
   final String? blocked;
@@ -676,7 +711,9 @@ class _CompactButton extends StatelessWidget {
       child: Semantics(
         button: true,
         enabled: on,
-        label: tooltip,
+        // A switch is called the same on and off.
+        label: isOn == null ? tooltip : label,
+        toggled: isOn,
         hint: blocked,
         onTap: on ? onPressed : null,
         excludeSemantics: true,

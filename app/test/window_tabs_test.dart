@@ -580,8 +580,7 @@ void main() {
         ..setSide(1);
       r.ctrl(1).newTab();
       r.check();
-      expect(r.labels, ['This PC', 'This PC']);
-      expect(r.ui.tabs.first.sides.first.label, 'one');
+      expect(r.labels, ['one', 'This PC']);
       expect(r.ui.current, 1);
       r.ctrl(0).switchTab(0);
       r.check();
@@ -651,7 +650,7 @@ void main() {
       unawaited(r.ctrl(1).open(_two));
       unawaited(r.ctrl(1).navigateTo('deep'));
       r.check();
-      expect(r.labels, ['This PC', 'Console', 'deep']);
+      expect(r.labels, ['one', 'Console', 'deep']);
       expect(r.ui.current, 2);
     });
 
@@ -932,8 +931,9 @@ void main() {
           final why = 'seed $seed, step $step: $name on pane $p, tab $i';
           final now = r.open;
           // One of a tab that was reopened is new.
-          if (name == 'leave')
+          if (name == 'leave') {
             aside.addAll(now.where((t) => !sessions.contains(t)));
+          }
           expect(now.toSet(), hasLength(now.length), reason: '$why: twice');
           expect(
             now.toSet().containsAll(used.difference(closing)),

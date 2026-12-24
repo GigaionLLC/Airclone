@@ -24,10 +24,11 @@ const _groups = <(String, List<(String, String)>)>[
     ],
   ),
   (
-    'Tabs & panes',
+    'Tabs and sides',
     [
       ('Ctrl + T', 'New tab'),
       ('Ctrl + W', 'Close tab'),
+      ('Ctrl + Shift + S', 'Split, or close the split'),
       ('Ctrl + I', 'Toggle details'),
       ('Ctrl + J', 'Console'),
     ],
@@ -115,7 +116,7 @@ final _commandGroups = <(String, List<_Line>)>[
     ],
   ),
   (
-    'Tabs and panes',
+    'Tabs and sides',
     [
       _of(AppCommands.newTab),
       _of(AppCommands.closeTab),
@@ -126,6 +127,7 @@ final _commandGroups = <(String, List<_Line>)>[
       _of(MoreCommands.moveTabLeft),
       _of(MoreCommands.moveTabRight),
       _of(MoreCommands.tabOverview),
+      _of(AppCommands.splitView, 'Split, or close the split'),
       _notInBrowser(_key('Ctrl+Tab', 'Next tab')),
       _notInBrowser(_key('Ctrl+Shift+Tab', 'Previous tab')),
       _notInBrowser(_withPrimary('1 to 8', 'Go to a tab')),

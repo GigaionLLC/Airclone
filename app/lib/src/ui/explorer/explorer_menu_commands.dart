@@ -21,9 +21,9 @@ import 'explorer_menu.dart';
 import 'explorer_nav_row_path.dart' show explorerNameBeside;
 
 /// What [c] is called here. The two that send across name the folder they send
-/// to, since there is room for it and "other pane" makes one look for it.
+/// to, since there is room for it and "the other side" makes one look for it.
 String explorerCommandLabel(AppCommand c, CommandScope s) {
-  if (c.pointsLeft == null || c.short == null) return c.label(s);
+  if (c.points == null || c.short == null) return c.label(s);
   final remote = s.other.remote;
   if (remote == null) return c.label(s);
   final all = explorerNameBeside(
@@ -93,7 +93,7 @@ List<KitMenuEntry> explorerMenuRows(
 
 KitMenuItem _row(CommandScope s, AppCommand c) => KitMenuItem(
   label: explorerCommandLabel(c, s),
-  icon: explorerCommandIcon(c, s),
+  art: explorerCommandArt(c, s),
   shortcut: s.shortcutOf(c),
   blocked: c.blocked(s),
   tooltip: c.detail?.call(s),

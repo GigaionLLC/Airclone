@@ -397,7 +397,7 @@ class _ExplorerDetailsPaneState extends ConsumerState<ExplorerDetailsPane> {
             borderRadius: BorderRadius.circular(Radii.sm),
           ),
         ),
-        icon: Icon(explorerCommandIcon(c, s), size: 16),
+        icon: explorerCommandArt(c, s, size: 16),
         label: Text(explorerCommandLabel(c, s)),
         // Read again: what is selected may have changed since this was drawn.
         onPressed: () => c.call(explorerScope(context, ref)),

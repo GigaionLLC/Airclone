@@ -8,6 +8,7 @@ import '../../state/android_native.dart' show needsFileAccessProvider;
 import '../../state/browser_controller.dart';
 import '../../state/remotes_provider.dart';
 import '../add_remote_dialog.dart';
+import '../commands/split_commands.dart' show kChooseForSide;
 import '../engine_gate.dart' show StorageAccessBanner;
 import '../format.dart';
 import 'home_pick.dart';
@@ -19,6 +20,7 @@ import '../touch.dart' show textEditingHasFocus;
 import 'kit_tv_look.dart';
 import 'kit_tv_menus.dart';
 import 'kit_tv_parts.dart';
+import 'kit_tv_split.dart';
 
 /// The start page on a television: large tiles for folders, disks and remotes.
 class KitTvHome extends ConsumerStatefulWidget {
@@ -140,7 +142,12 @@ class _KitTvHomeState extends ConsumerState<KitTvHome> {
           children: [
             KitTvHeader(
               title: tv.words.home,
+              detail: switch (kitTvSide(ref, widget.pane)) {
+                final side? => '$side  \u2022  $kChooseForSide',
+                null => null,
+              },
               buttons: [
+                const KitTvSplitButton(),
                 KitTvButton(
                   icon: KitTvIcon.more,
                   label: tv.words.more,

@@ -8,7 +8,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../state/android_native.dart';
 import '../../state/browser_controller.dart';
 import '../../state/engine_controller.dart';
-import '../../state/pane_layout.dart';
 import '../../state/shell_layout.dart';
 import '../commands/side_panes.dart';
 import '../engine_gate.dart';
@@ -19,13 +18,11 @@ import '../layout_kit/transfers_strip.dart';
 import '../theme/motion.dart';
 import '../theme/tokens.dart';
 import 'explorer_compact_bars.dart';
-import 'explorer_compact_home.dart';
 import 'explorer_compact_sheet.dart';
 import 'explorer_compact_transfers.dart';
 import 'explorer_details_pane.dart';
 import 'explorer_form.dart';
 import 'explorer_nav_pane.dart';
-import 'explorer_pane_caption.dart';
 import 'explorer_session.dart';
 import 'explorer_style.dart';
 
@@ -83,30 +80,6 @@ class _ExplorerCompactShellState extends ConsumerState<ExplorerCompactShell> {
     }
     final Widget main = running && dock
         ? const SizedBox.expand()
-        : running && home && fit.touch
-        ? Column(
-            children: [
-              if (!ref.watch(singlePaneProvider))
-                Row(
-                  children: [
-                    for (final side in const [0, 1])
-                      Expanded(
-                        child: ExplorerPaneCaption(
-                          pane: side,
-                          onTap: () =>
-                              ref.read(activePaneProvider.notifier).state =
-                                  side,
-                        ),
-                      ),
-                  ],
-                ),
-              Expanded(
-                child: ExplorerCompactText(
-                  child: ExplorerCompactHome(pane: pane),
-                ),
-              ),
-            ],
-          )
         : widget.content;
     final needsAccess = home && ref.watch(needsFileAccessProvider);
     return Column(

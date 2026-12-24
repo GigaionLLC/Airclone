@@ -39,9 +39,12 @@ class LinuxButton extends StatefulWidget {
     required this.label,
     String? tooltip,
     this.width,
+    this.height,
     this.on = false,
     this.toggled,
     this.iconSize = LinuxSizes.stripIcon,
+    this.word,
+    this.dim = false,
     required this.onPressed,
     this.onMenu,
   }) : tooltip = tooltip ?? label;
@@ -53,13 +56,33 @@ class LinuxButton extends StatefulWidget {
   /// Null is as wide as it is high. A finger gets at least that.
   final double? width;
 
+  /// Null is that of a button of a strip.
+  final double? height;
+
   /// Its menu or what it switches is open.
   final bool on;
 
   /// The same for a screen reader, on a button that switches something.
   final bool? toggled;
   final double iconSize;
+
+  /// Beside the icon, on a button that is wider for it.
+  final String? word;
+
+  /// Looks as if it could not be pressed. Pressing it says why.
+  final bool dim;
   final VoidCallback? onPressed;
+
+  static const _beside = 10.0;
+  static const _between = 6.0;
+
+  /// How much wider than without one it is with a word of [width].
+  static double wordWidth(double width) =>
+      LinuxSizes.stripIcon +
+      _between +
+      width +
+      2 * _beside -
+      LinuxSizes.searchWidth;
 
   /// Right-click or a long press, at a point of the screen.
   final ValueChanged<Offset>? onMenu;
@@ -74,10 +97,15 @@ class _LinuxButtonState extends State<LinuxButton> {
   @override
   Widget build(BuildContext context) {
     final s = LinuxStyle.of(context);
-    final height = s.size.button;
+    final height = widget.height ?? s.size.button;
     final wide = widget.width;
     final menu = widget.onMenu;
     final off = widget.onPressed == null;
+    final icon = LinuxIcon(
+      widget.glyph,
+      size: widget.iconSize,
+      color: off || widget.dim ? s.color.offIcon : s.color.text,
+    );
     return Tooltip(
       message: widget.tooltip,
       excludeFromSemantics: true,
@@ -109,7 +137,12 @@ class _LinuxButtonState extends State<LinuxButton> {
             focusColor: Colors.transparent,
             child: Ink(
               // Large text makes a strip higher, and not its icons.
-              width: wide == null
+              padding: widget.word == null
+                  ? null
+                  : const EdgeInsets.symmetric(horizontal: LinuxButton._beside),
+              width: widget.word != null
+                  ? null
+                  : wide == null
                   ? height
                   : s.size.input == LinuxInput.mouse
                   ? wide
@@ -122,13 +155,23 @@ class _LinuxButtonState extends State<LinuxButton> {
               child: DecoratedBox(
                 position: DecorationPosition.foreground,
                 decoration: linuxFrame(s, _keys) ?? const BoxDecoration(),
-                child: Center(
-                  child: LinuxIcon(
-                    widget.glyph,
-                    size: widget.iconSize,
-                    color: off ? s.color.offIcon : s.color.text,
-                  ),
-                ),
+                child: widget.word == null
+                    ? Center(child: icon)
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          icon,
+                          const SizedBox(width: LinuxButton._between),
+                          Text(
+                            widget.word!,
+                            maxLines: 1,
+                            softWrap: false,
+                            style: off || widget.dim
+                                ? s.body.copyWith(color: s.color.off)
+                                : s.body,
+                          ),
+                        ],
+                      ),
               ),
             ),
           ),

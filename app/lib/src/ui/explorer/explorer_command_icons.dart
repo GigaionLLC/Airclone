@@ -2,6 +2,8 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../commands/app_commands.dart';
+import '../icons/app_glyph.dart';
+import '../icons/command_glyphs.dart';
 
 /// The Fluent icon of each command, by its id. The commands themselves carry
 /// the icons of the other layouts.
@@ -33,7 +35,6 @@ const Map<String, IconData> kExplorerCommandIcons = {
   'openWith': FluentIcons.open_20_regular,
   'openExternal': FluentIcons.open_20_regular,
   'openNewTab': FluentIcons.tab_add_20_regular,
-  'openOtherPane': FluentIcons.layout_column_two_20_regular,
   'showInFolder': FluentIcons.folder_arrow_up_20_regular,
   'reveal': FluentIcons.folder_open_20_regular,
   'copyPath': FluentIcons.link_20_regular,
@@ -88,7 +89,6 @@ const Map<String, IconData> kExplorerCommandIcons = {
   'extensions': FluentIcons.rename_20_regular,
   'hiddenItems': FluentIcons.eye_off_20_regular,
   'previewPane': FluentIcons.panel_right_gallery_20_regular,
-  'splitView': FluentIcons.layout_column_two_20_regular,
   // Transfers.
   'transfer': FluentIcons.arrow_swap_20_regular,
   'copyTo': FluentIcons.copy_20_regular,
@@ -134,7 +134,6 @@ const Map<String, IconData> kExplorerCommandIcons = {
 /// addresses, so those go by the icon they were given.
 final Map<IconData, IconData> _places = {
   Icons.folder_open_outlined: FluentIcons.folder_open_20_regular,
-  Icons.splitscreen_outlined: FluentIcons.layout_column_two_20_regular,
   Icons.push_pin_outlined: FluentIcons.pin_20_regular,
   Icons.folder_outlined: FluentIcons.folder_20_regular,
   Icons.computer: FluentIcons.hard_drive_20_regular,
@@ -152,20 +151,47 @@ IconData? explorerCommandIcon(AppCommand c, CommandScope s) {
   if (c.id == AppCommands.pin.id && own == Icons.push_pin) {
     return FluentIcons.pin_off_20_regular;
   }
-  if (c.id == AppCommands.moveToOther.id && s.otherIsLeft) {
+  if (c.id == AppCommands.moveToOther.id && s.otherIs == AxisDirection.left) {
     return FluentIcons.folder_arrow_left_20_regular;
   }
   return kExplorerCommandIcons[c.id] ?? _places[own] ?? own;
 }
 
-/// An 18 px command icon, or the room for one.
+/// How our own signs are drawn here, where they stand among those of the font.
+const kExplorerGlyphStyle = GlyphStyle.sharp;
+
+/// The sign of [c], or null when it has none: of our own set where the font has
+/// nothing that says it. [size] and [color] are those around it unless given.
+Widget? explorerCommandArt(
+  AppCommand c,
+  CommandScope s, {
+  double? size,
+  Color? color,
+}) {
+  final way = c.id == AppCommands.moveToOther.id ? s.otherIs : null;
+  final glyph =
+      c.glyph ??
+      (way == AxisDirection.up || way == AxisDirection.down
+          ? moveGlyph(way!, mirrored: false)
+          : null);
+  if (glyph != null) {
+    return AppGlyph(
+      glyph,
+      size: size,
+      color: color,
+      style: kExplorerGlyphStyle,
+    );
+  }
+  final icon = explorerCommandIcon(c, s);
+  return icon == null ? null : Icon(icon, size: size, color: color);
+}
+
+/// An 18 px command icon.
 class ExplorerCommandGlyph extends StatelessWidget {
   const ExplorerCommandGlyph(this.icon, {super.key, required this.color});
-  final IconData? icon;
+  final IconData icon;
   final Color color;
 
   @override
-  Widget build(BuildContext context) => icon == null
-      ? const SizedBox(width: 18)
-      : Icon(icon, size: 18, color: color);
+  Widget build(BuildContext context) => Icon(icon, size: 18, color: color);
 }

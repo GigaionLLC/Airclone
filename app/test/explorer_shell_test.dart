@@ -277,9 +277,11 @@ void main() {
     final shell = await _pump(t);
     expect(find.byType(ExplorerPaneCaption), findsNothing);
     await shell.click(_button('view'));
-    await shell.choose('Split view');
+    await shell.choose('Split');
     expect(find.byType(ExplorerPaneCaption), findsNWidgets(2));
     expect(shell.win.tabs.single.split, isTrue);
+    await shell.pane(1).open(kDrive);
+    await shell.settle();
     final (left, right) = (_files.first, _files.last);
     await shell.click(_in(right, 'alpha.txt'));
     expect(shell.active, 1);
@@ -288,7 +290,7 @@ void main() {
     expect(shell.active, 0);
     expect(shell.state(0).selected, {'beta.txt'});
     await shell.click(_button('view'));
-    await shell.choose('Split view');
+    await shell.choose('Split');
     expect(find.byType(ExplorerPaneCaption), findsNothing);
     expect(shell.picked, {'beta.txt'});
   });
@@ -720,7 +722,7 @@ void main() {
       'Serve on network',
       'Set as sync source',
       'Pin to Quick access',
-      'Open in other pane',
+      'Open on the other side',
     ]);
     // Local folders and disks.
     await menu(
@@ -736,7 +738,7 @@ void main() {
       'Copy to',
       'Move to',
       'Copy / Move / Sync selection',
-      'Compare with other pane',
+      'Compare with the other side',
     ]);
     await shell.click(_in(left, 'alpha.txt'));
     await shell.key(LogicalKeyboardKey.escape);
@@ -744,8 +746,8 @@ void main() {
       'Copy / Move / Sync this folder',
       'Set as sync source',
     ]);
-    // Split view, the panes and the thumbnails.
-    await menu(() => shell.click(_button('view')), ['Split view']);
+    // Split, the panes and the thumbnails.
+    await menu(() => shell.click(_button('view')), ['Split']);
     await menu(() => shell.click(_button('view')), [
       'Navigation pane',
       'Details pane',

@@ -1,12 +1,11 @@
-import 'package:flutter/widgets.dart' show Axis;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'arranged_layout.dart';
 
 /// Dual-pane layout state: the persisted split *ratio* (how the two panes share
-/// the work area), the persisted *orientation* choice, and the phone-only
-/// opt-in split toggle. The pure helpers below (clamp/resolve/cycle) are kept
+/// the work area), the persisted *orientation* choice, and
+/// whether there is one pane. The pure helpers below (clamp/cycle) are kept
 /// free of Riverpod/BuildContext so they can be unit-tested in isolation.
 
 /// The split ratio can never let either pane collapse below this fraction of
@@ -60,11 +59,6 @@ double clampConsoleHeight(double height, double available, {double scale = 1}) {
   return height.clamp(least, most).toDouble();
 }
 
-/// Below this main-axis width (dp) an *adaptive* split stacks the panes
-/// (Column) instead of placing them side-by-side (Row) — a phone in portrait
-/// gets a top/bottom split, a wide tablet/desktop gets left/right.
-const double kSideBySideBreakpoint = 600;
-
 /// Clamp a raw split ratio so neither pane collapses. Pure — unit-tested.
 double clampSplitRatio(double ratio) =>
     ratio.clamp(kMinSplitRatio, kMaxSplitRatio).toDouble();
@@ -82,21 +76,6 @@ enum PaneSplitOrientation {
     PaneSplitOrientation.stacked => 'Stacked',
   };
 }
-
-/// Resolve an [orientation] + available [width] to a concrete layout axis:
-/// [Axis.horizontal] = side-by-side (Row, drag the divider left/right),
-/// [Axis.vertical] = stacked (Column, drag the divider up/down). Pure so the
-/// width→axis decision is unit-tested without pumping a widget.
-Axis resolveSplitAxis(
-  PaneSplitOrientation orientation,
-  double width, {
-  double breakpoint = kSideBySideBreakpoint,
-}) => switch (orientation) {
-  PaneSplitOrientation.sideBySide => Axis.horizontal,
-  PaneSplitOrientation.stacked => Axis.vertical,
-  PaneSplitOrientation.adaptive =>
-    width >= breakpoint ? Axis.horizontal : Axis.vertical,
-};
 
 /// The next orientation in the manual cycle (adaptive → side-by-side →
 /// stacked → adaptive), used by the phone's one-button orientation control.
@@ -304,11 +283,6 @@ final paneSplitOrientationProvider =
       PaneSplitOrientationController.new,
     );
 
-/// Phone-only opt-in: whether the mobile browser shows a second pane. Session
-/// state (default single-pane) — the desktop shell has its own dual-pane
-/// toggle ([singlePaneProvider]).
-final mobileSplitProvider = StateProvider<bool>((_) => false);
-
 /// Whether the explorer shows a single wide pane (default) or
-/// the dual-pane commander. Toggled from the top bar.
+/// two sides. Toggled with Split.
 final singlePaneProvider = StateProvider<bool>((ref) => true);

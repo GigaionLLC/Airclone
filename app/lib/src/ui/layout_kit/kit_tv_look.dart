@@ -29,6 +29,7 @@ enum KitTvIcon {
   more,
   search,
   paste,
+  split,
   otherSide,
 
   /// Ends a selection.
@@ -77,6 +78,7 @@ class KitTvWords {
     this.search = 'Search',
     this.paste = 'Paste',
     this.otherSide = 'Other side',
+    this.closeSide = 'Close this side',
     this.actions = 'Actions',
     this.clear = 'Clear',
     this.addRemote = 'Add a remote',
@@ -108,6 +110,7 @@ class KitTvWords {
   final String search;
   final String paste;
   final String otherSide;
+  final String closeSide;
   final String actions;
   final String clear;
   final String addRemote;

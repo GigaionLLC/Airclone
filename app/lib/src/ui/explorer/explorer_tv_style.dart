@@ -10,11 +10,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../state/browser_controller.dart';
 import '../../state/explorer_view.dart';
 import '../commands/app_commands.dart';
+import '../icons/app_glyph.dart';
 import '../layout_kit/kit_tv_look.dart';
 import '../layout_kit/kit_tv_menus.dart';
 import '../layout_kit/kit_tv_views.dart';
 import '../layout_kit/menu_panel.dart' show KitMenuEntry;
 import '../layout_kit/places.dart';
+import 'explorer_command_icons.dart' show kExplorerGlyphStyle;
 import 'explorer_details_pane.dart';
 import 'explorer_file_area_details.dart' show explorerDate;
 import 'explorer_icons.dart';
@@ -67,9 +69,19 @@ class ExplorerTvStyle extends KitTvStyle {
   ];
 
   @override
-  Widget icon(KitTvIcon icon, {double? size, Color? color}) => Icon(
+  Widget icon(KitTvIcon icon, {double? size, Color? color}) => switch (icon) {
+    KitTvIcon.split => AppGlyph(
+      Glyph.splitView,
+      size: size,
+      color: color,
+      style: kExplorerGlyphStyle,
+    ),
+    _ => _icon(icon, size, color),
+  };
+
+  static Widget _icon(KitTvIcon icon, double? size, Color? color) => Icon(
     switch (icon) {
-      KitTvIcon.home => FluentIcons.desktop_24_regular,
+      KitTvIcon.split || KitTvIcon.home => FluentIcons.desktop_24_regular,
       KitTvIcon.transfers ||
       KitTvIcon.otherSide => FluentIcons.arrow_swap_24_regular,
       KitTvIcon.settings => FluentIcons.settings_24_regular,

@@ -87,7 +87,7 @@ void main() {
     expect(_under(on('Photos'), LinuxMenu.item, 'Open'), [
       'Open',
       'Open in new tab',
-      'Open in other pane',
+      'Open on the other side',
     ]);
     expect(
       _under(on('Photos'), LinuxMenu.item, 'More'),
@@ -192,7 +192,7 @@ void main() {
     expect(rows.take(4), [
       'Open',
       'Open in new tab',
-      'Open in other pane',
+      'Open on the other side',
       '-',
     ]);
     expect(rows, contains('Empty trash\u2026'));

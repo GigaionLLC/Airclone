@@ -12,6 +12,7 @@ import '../state/pane_layout.dart';
 import '../state/remotes_provider.dart';
 import '../state/transfers_list.dart';
 import 'browser_pane.dart';
+import 'commands/split_commands.dart';
 import 'engine_gate.dart';
 import 'jobs_dock.dart';
 import 'layout_kit/kit_tv_parts.dart' show kitTvLine;
@@ -20,10 +21,10 @@ import 'layout_kit/transfers_strip.dart';
 import 'mobile_action_sheets.dart';
 import 'overflow_name.dart';
 import 'pane_search_box.dart';
-import 'pane_split.dart';
 import 'recent_activity_panel.dart';
 import 'selection_actions.dart';
 import 'settings_screen.dart';
+import 'shell/pane_sides.dart';
 import 'tab_strip.dart';
 import 'theme/tokens.dart';
 import 'tv.dart';
@@ -31,7 +32,7 @@ import 'touch.dart';
 
 /// The phone shell: bottom navigation over Files · Transfers · Settings.
 /// Everything runs off the same providers as the desktop shell — the Files tab
-/// drives pane 0, so rotating a tablet between the two shells keeps state.
+/// drives the side in use, so rotating a tablet between the two shells keeps state.
 class MobileHomeScreen extends ConsumerStatefulWidget {
   const MobileHomeScreen({super.key});
 
@@ -44,58 +45,53 @@ class _MobileHomeScreenState extends ConsumerState<MobileHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final split = !ref.watch(singlePaneProvider);
+    final active = ref.watch(activePaneProvider);
     final browsing = ref.watch(
-      paneProvider(0).select((s) => s.remote != null || s.activeIsConsole),
+      paneProvider(active).select((s) => s.remote != null || s.activeIsConsole),
     );
-    final split = ref.watch(mobileSplitProvider);
     // When the engine gate is on screen, pane state is irrelevant — back must
     // not get swallowed navigating a browser the user can't see.
     final gated = ref.watch(
       engineControllerProvider.select((e) => e.phase != EnginePhase.ready),
     );
-    // The + FAB — shown on the Files tab when a real folder is open in the target
-    // pane (not a console), as the primary "add something here" affordance, the
-    // way other mobile file apps do. Opens the create bottom sheet.
-    // In single-pane the visible pane is ALWAYS pane 0; only trust activePane
-    // when a split is actually on screen — it can linger at 1 after an "open in
-    // other pane" with no split, and the FAB must never target a hidden pane.
-    final activePane = ref.watch(activePaneProvider);
-    final fabPane = split ? activePane : 0;
+    // The + FAB — shown on the Files tab when a real folder is open in the side
+    // in use (not a console), as the primary "add something here" affordance,
+    // the way other mobile file apps do. Opens the create bottom sheet.
     final fabVisible =
         _tab == 0 &&
         !gated &&
         ref.watch(
           paneProvider(
-            fabPane,
+            active,
           ).select((s) => s.remote != null && !s.activeIsConsole),
         );
     // A live multi-selection (touch): system-back clears it first, before it
-    // would otherwise navigate up or leave the folder. Checked on BOTH panes —
-    // a selection can live on the non-active pane in split view, and its bar is
-    // rendered per-pane regardless of which pane is active.
+    // would otherwise navigate up or leave the folder. Checked on BOTH sides of
+    // a split — a selection can live on the side that is not in use, and its bar
+    // is there all the same.
     final touching = _tab == 0 && isTouchPrimary;
-    final sel0 =
-        touching &&
-        ref.watch(paneProvider(0).select((s) => s.selected.isNotEmpty));
-    final sel1 =
-        touching &&
-        split &&
-        ref.watch(paneProvider(1).select((s) => s.selected.isNotEmpty));
-    final hasSelection = sel0 || sel1;
+    final marked = [
+      for (final pane in const [0, 1])
+        if (touching &&
+            (split || pane == active) &&
+            ref.watch(paneProvider(pane).select((s) => s.selected.isNotEmpty)))
+          pane,
+    ];
+    final hasSelection = marked.isNotEmpty;
     // An engaged search box (results, text, or just the open box) is the
     // first thing Back undoes, on the pane Back acts on.
-    final backPane = split ? activePane : 0;
     final searching =
         _tab == 0 &&
         ref.watch(
-          paneProvider(backPane).select(
+          paneProvider(active).select(
             (s) =>
                 s.search.inSubfolders || s.filter.isNotEmpty || s.search.open,
           ),
         );
     // System back: leave a folder, then leave the remote, then leave a non-Files
     // tab — only exit the app from the Files tab's locations list (never while a
-    // split is up: back collapses that first).
+    // split is up: back closes the empty side first).
     final canPop =
         _tab == 0 &&
         !hasSelection &&
@@ -120,44 +116,31 @@ class _MobileHomeScreenState extends ConsumerState<MobileHomeScreen> {
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         if (hasSelection) {
-          if (sel0) ref.read(paneProvider(0).notifier).clearSelection();
-          if (sel1) ref.read(paneProvider(1).notifier).clearSelection();
+          for (final pane in marked) {
+            ref.read(paneProvider(pane).notifier).clearSelection();
+          }
           return;
         }
         if (searching &&
-            ref.read(paneProvider(backPane).notifier).stepOutOfSearch()) {
+            ref.read(paneProvider(active).notifier).stepOutOfSearch()) {
           return;
         }
         if (_tab != 0) {
           setState(() => _tab = 0);
           return;
         }
-        if (split) {
-          // Back walks the *active* pane up; at its root it collapses the split
-          // back to single-pane rather than exiting the app.
-          final active = ref.read(activePaneProvider);
-          final pane = ref.read(paneProvider(active));
-          final actrl = ref.read(paneProvider(active).notifier);
-          if (pane.activeIsConsole) {
-            actrl.closeTab(pane.activeTab);
-          } else if (pane.path.isNotEmpty) {
-            actrl.up();
-          } else {
-            ref.read(mobileSplitProvider.notifier).state = false;
-            ref.read(activePaneProvider.notifier).state = 0;
-          }
-          return;
-        }
-        final pane = ref.read(paneProvider(0));
-        final ctrl = ref.read(paneProvider(0).notifier);
+        final pane = ref.read(paneProvider(active));
+        final ctrl = ref.read(paneProvider(active).notifier);
         if (pane.activeIsConsole) {
           // Back on a console tab closes it (there's always a browser tab
           // beneath — the console is opened on top of one).
           ctrl.closeTab(pane.activeTab);
         } else if (pane.path.isNotEmpty) {
           ctrl.up();
-        } else {
+        } else if (pane.remote != null) {
           ctrl.clear();
+        } else if (split) {
+          closeSplitSide(context, ref, active);
         }
       },
       child: Scaffold(
@@ -191,7 +174,7 @@ class _MobileHomeScreenState extends ConsumerState<MobileHomeScreen> {
         ),
         floatingActionButton: fabVisible
             ? FloatingActionButton(
-                onPressed: () => showMobileCreateSheet(context, ref, fabPane),
+                onPressed: () => showMobileCreateSheet(context, ref, active),
                 tooltip: 'Add',
                 child: const Icon(Icons.add),
               )
@@ -214,7 +197,6 @@ class _MobileHomeScreenState extends ConsumerState<MobileHomeScreen> {
                       // Tapping Files while already on it goes Home, the list of
                       // locations, from however deep you are (#47).
                       if (i == 0 && _tab == 0) {
-                        final active = ref.read(activePaneProvider);
                         final pane = ref.read(paneProvider(active));
                         if (pane.remote != null && !pane.activeIsConsole) {
                           ref.read(paneProvider(active).notifier).clear();
@@ -258,25 +240,45 @@ class _MobileFiles extends ConsumerWidget {
     if (engine.phase != EnginePhase.ready) {
       return EngineGate(engine: engine);
     }
-    final browsing = ref.watch(
-      paneProvider(0).select((s) => s.remote != null || s.activeIsConsole),
+    return PaneSides(
+      bars: _barHeight,
+      orientation: ref.watch(paneSplitOrientationProvider),
+      side: (index) => _MobileSide(index: index),
     );
-    // Split mode keeps the browser on screen even if pane 0 is cleared, so
-    // clearing one pane doesn't tear down the whole split.
-    final split = ref.watch(mobileSplitProvider);
-    return (browsing || split)
-        ? const _MobileBrowser()
-        : const _MobileLocations();
+  }
+}
+
+/// How high the header of a pane is.
+const double _barHeight = 52;
+
+/// The whole of the Files tab, or one side of it.
+class _MobileSide extends ConsumerWidget {
+  const _MobileSide({required this.index});
+  final int index;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final locations =
+        ref.watch(singlePaneProvider) &&
+        ref.watch(
+          paneProvider(
+            index,
+          ).select((s) => s.remote == null && !s.activeIsConsole),
+        );
+    return locations
+        ? _MobileLocations(index: index)
+        : _MobilePaneColumn(index: index);
   }
 }
 
 // ── Locations ────────────────────────────────────────────────────────────────
 
 class _MobileLocations extends ConsumerWidget {
-  const _MobileLocations();
+  const _MobileLocations({required this.index});
+  final int index;
 
   void _open(WidgetRef ref, Remote r) =>
-      ref.read(paneProvider(0).notifier).open(r);
+      ref.read(paneProvider(index).notifier).open(r);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -307,16 +309,17 @@ class _MobileLocations extends ConsumerWidget {
             const Spacer(),
             // Advanced: open the rclone command console (parity with desktop).
             // Reachable here so it doesn't require opening a location first to
-            // reveal the tab strip's console button. Opening it makes pane 0's
+            // reveal the tab strip's console button. Opening it makes the pane's
             // active tab a console, which flips the Files tab to the browser.
             if (ref.watch(advancedModeProvider))
               IconButton(
                 onPressed: () =>
-                    ref.read(paneProvider(0).notifier).newConsoleTab(),
+                    ref.read(paneProvider(index).notifier).newConsoleTab(),
                 icon: Icon(Icons.terminal, size: 20, color: c.textMuted),
                 tooltip: 'Console',
                 visualDensity: VisualDensity.compact,
               ),
+            const PaneSplitButton(touch: true),
           ],
         ),
         if (needsAccess) const StorageAccessBanner(),
@@ -442,63 +445,25 @@ class _MobileLocations extends ConsumerWidget {
 
 // ── Browser ──────────────────────────────────────────────────────────────────
 
-/// The phone browser. Single-pane by default — pane 0 with its slim header +
-/// tab strip. The primary header's split toggle reveals an opt-in second pane
-/// (paneProvider(1)) shown with a resizable, adaptively-oriented [PaneSplit];
-/// each pane keeps its own slim header so both stay independently navigable.
-class _MobileBrowser extends ConsumerWidget {
-  const _MobileBrowser();
+/// One pane of the phone browser: its slim [_MobilePaneHeader], the
+/// [PaneTabStrip], then the shared [BrowserPane] body with its desktop toolbar
+/// and internal tab strip suppressed — the header + strip above own those. A
+/// side of a split has the strip only when there is something in it.
+class _MobilePaneColumn extends ConsumerWidget {
+  const _MobilePaneColumn({required this.index});
+  final int index;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final split = ref.watch(mobileSplitProvider);
-    if (!split) {
-      return const _MobilePaneColumn(index: 0, primary: true, withTabs: true);
-    }
-    final orientation = ref.watch(paneSplitOrientationProvider);
-    return LayoutBuilder(
-      builder: (context, cons) {
-        // Adaptive: side-by-side on a wide (tablet/landscape) area, stacked on
-        // a narrow (portrait phone) one. A manual choice overrides the width.
-        final axis = resolveSplitAxis(orientation, cons.maxWidth);
-        return PaneSplit(
-          axis: axis,
-          first: const _MobilePaneColumn(
-            index: 0,
-            primary: true,
-            withTabs: true,
-          ),
-          second: const _MobilePaneColumn(
-            index: 1,
-            primary: false,
-            withTabs: false,
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// One pane in the phone browser: its slim [_MobilePaneHeader], the (pane-0)
-/// [PaneTabStrip], then the shared [BrowserPane] body with its desktop toolbar
-/// and internal tab strip suppressed — the header + strip above own those.
-class _MobilePaneColumn extends StatelessWidget {
-  const _MobilePaneColumn({
-    required this.index,
-    required this.primary,
-    required this.withTabs,
-  });
-  final int index;
-  final bool primary;
-  final bool withTabs;
-
-  @override
-  Widget build(BuildContext context) {
+    final tabs =
+        ref.watch(singlePaneProvider) ||
+        ref.watch(paneProvider(index).select((s) => s.tabs.length > 1));
     return Column(
       children: [
-        _MobilePaneHeader(index: index, primary: primary),
-        if (withTabs) PaneTabStrip(index: index, touch: true),
+        _MobilePaneHeader(index: index),
+        if (tabs) PaneTabStrip(index: index, touch: true),
         Expanded(
+          key: const ValueKey('pane'),
           child: BrowserPane(index: index, showToolbar: false, showTabs: false),
         ),
       ],
@@ -506,15 +471,13 @@ class _MobilePaneColumn extends StatelessWidget {
   }
 }
 
-/// The slim per-pane phone header: back/up · the folder title · search · an
-/// overflow menu (refresh · paste · view mode). The [primary] pane also carries
-/// the split toggle (+ orientation cycle when split), the secondary pane a
-/// close-split button. On a narrow (forced side-by-side) pane the trailing
-/// icons fold into the overflow so the row never overflows.
+/// The slim per-pane phone header: back/up · the folder title · search · Split ·
+/// an overflow menu (refresh · paste · view mode). A side of a split also has the
+/// x that closes it. On a narrow pane the icons that are in the overflow as well
+/// go, so the row never overflows.
 class _MobilePaneHeader extends ConsumerWidget {
-  const _MobilePaneHeader({required this.index, required this.primary});
+  const _MobilePaneHeader({required this.index});
   final int index;
-  final bool primary;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -544,7 +507,7 @@ class _MobilePaneHeader extends ConsumerWidget {
         : (state.path.isEmpty ? remote.type : '${remote.name}/${state.path}');
 
     return Container(
-      height: 52,
+      height: _barHeight,
       padding: const EdgeInsets.symmetric(horizontal: Space.x1),
       decoration: BoxDecoration(
         color: c.surface,
@@ -578,7 +541,8 @@ class _MobilePaneHeader extends ConsumerWidget {
               ),
               // Home: straight back to the list of locations, from however deep
               // you are (#47). At a remote's top level Back already does this.
-              if (hasRemote &&
+              if (!compact &&
+                  hasRemote &&
                   !isConsole &&
                   !searchOpen &&
                   state.path.isNotEmpty)
@@ -656,21 +620,22 @@ class _MobilePaneHeader extends ConsumerWidget {
                   color: c.textMuted,
                   tooltip: 'View: ${_viewLabel(state.viewMode)}',
                 ),
-              // Always present: the ⋯ sheet is never empty — a primary pane
-              // always has the Layout (split) section and a secondary always has
-              // "Close second pane", even with no remote/console open. Gating it
-              // on hasRemote previously stranded the split controls.
+              if (!searchOpen && paneHasSplitButton(context, ref, index))
+                const PaneSplitButton(word: false, touch: true),
+              // Always present: the ⋯ sheet is never empty, it has Split even
+              // with nothing open.
               IconButton(
                 onPressed: () => showMobileActionsSheet(
                   context,
                   ref,
                   index,
-                  primary: primary,
                   compact: compact,
                 ),
                 icon: Icon(Icons.more_vert, size: 20, color: c.textMuted),
                 tooltip: 'More actions',
               ),
+              if (paneHasClose(context))
+                PaneCloseButton(index: index, touch: true),
             ],
           );
         },
@@ -701,7 +666,7 @@ class _MobilePaneHeader extends ConsumerWidget {
     }
 
     return Container(
-      height: 52,
+      height: _barHeight,
       padding: const EdgeInsets.symmetric(horizontal: Space.x1),
       decoration: BoxDecoration(
         color: c.surface,

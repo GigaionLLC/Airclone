@@ -52,6 +52,11 @@ class LinuxIcon extends StatelessWidget {
 Glyph? linuxCommandGlyph(AppCommand c, CommandScope s) =>
     c == AppCommands.pin && c.icon!(s) == Icons.push_pin
     ? Glyph.unpin
+    : c == AppCommands.moveToOther
+    ? moveGlyph(
+        s.otherIs,
+        mirrored: Directionality.maybeOf(s.context) == TextDirection.rtl,
+      )
     : kCommandGlyphs[c.id];
 
 Glyph linuxPlaceGlyph(KitPlace place) => switch (place.kind) {

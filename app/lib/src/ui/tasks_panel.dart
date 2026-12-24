@@ -217,8 +217,8 @@ class _TasksDialog extends ConsumerWidget {
           ),
           const SizedBox(height: Space.x1),
           Text(
-            'Open a source in the active pane and a destination in the other '
-            'pane, then click "New task".',
+            'Press Split, open a source on one side and a destination on '
+            'the other, then click "New task".',
             textAlign: TextAlign.center,
             style: TextStyle(color: c.textFaint, fontSize: 12),
           ),
@@ -775,7 +775,7 @@ class _TaskRow extends ConsumerWidget {
                   messenger.showSnackBar(
                     const SnackBar(
                       content: Text(
-                        'Backup opened in the other pane. Copy from it to '
+                        'Backup opened on the other side. Copy from it to '
                         'restore.',
                       ),
                     ),

@@ -200,7 +200,7 @@ void main() {
     expect(await found('rename'), containsAllInOrder(['Rename', 'F2']));
     await close();
     final split = await found('split');
-    expect(split, contains('View: Split view'));
+    expect(split, contains('View: Split'));
     expect(split, isNot(contains('Toggle dual-pane view')));
     await close();
     expect(await found('go to box'), contains('Go to box'));
@@ -223,9 +223,10 @@ void main() {
     await t.sendKeyEvent(LogicalKeyboardKey.keyK);
     await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await t.pumpAndSettle();
-    await t.enterText(find.byType(EditableText).last, 'toggle');
+    await t.enterText(find.byType(EditableText).last, 'dual');
     await t.pump();
-    expect(find.text('Toggle dual-pane view'), findsOneWidget);
+    // Its button, and the row that is found by the old name.
+    expect(find.text('Split'), findsNWidgets(2));
     expect(
       PaletteAction(label: '', icon: Icons.add, run: () {}).isPlace,
       false,

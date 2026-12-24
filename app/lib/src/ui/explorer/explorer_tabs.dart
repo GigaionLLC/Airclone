@@ -17,11 +17,15 @@ import 'explorer_keys.dart';
 import 'explorer_nav_row_button.dart';
 import 'explorer_place_drop.dart';
 import 'explorer_regions.dart';
+import 'explorer_split_button.dart';
 import 'explorer_style.dart';
 import 'explorer_tabs_tab.dart';
 
 const double _widest = 215;
 const double _arrow = 28;
+
+/// A tab with some of its name left.
+const double _named = 120;
 
 /// The window's tabs, above everything else. The tabs take only the width they
 /// need; the rest of the strip is empty.
@@ -283,12 +287,21 @@ class _ExplorerTabStripState extends ConsumerState<ExplorerTabStrip> {
           ? null
           : LayoutBuilder(
               builder: (context, box) {
-                // Left margin, "+" and its margins.
-                final room = max(
+                // Left margin, "+", Split and their margins.
+                double roomWith({required bool word}) => max(
                   0.0,
-                  box.maxWidth - 2 - sizing.button - 2 * Space.x1,
+                  box.maxWidth -
+                      2 -
+                      sizing.button -
+                      ExplorerSplitButton.widthOf(context, word: word) -
+                      3 * Space.x1,
                 );
                 const flares = 2 * explorerTabFlare;
+                // The word goes before the names of the tabs do.
+                final word =
+                    roomWith(word: true) - flares >=
+                    count * _named * textScaleOf(context);
+                final room = roomWith(word: word);
                 // More tabs than this scroll, except that one always shows.
                 final narrowest = min(
                   sizing.narrowestTab,
@@ -365,6 +378,13 @@ class _ExplorerTabStripState extends ConsumerState<ExplorerTabStrip> {
                         tooltip: explorerTip('New tab', 'newTab'),
                         height: sizing.touch ? button + 4 : button,
                         onPressed: _win.openNew,
+                      ),
+                    ),
+                    const SizedBox(width: Space.x1),
+                    _level(
+                      ExplorerSplitButton(
+                        word: word,
+                        height: sizing.touch ? button + 4 : button,
                       ),
                     ),
                   ],

@@ -1,5 +1,4 @@
 import 'package:airclone/src/state/pane_layout.dart';
-import 'package:flutter/widgets.dart' show Axis;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -27,53 +26,6 @@ void main() {
       expect(clampSplitRatio(1.0), kMaxSplitRatio);
       expect(clampSplitRatio(2), kMaxSplitRatio);
       expect(clampSplitRatio(0.95), kMaxSplitRatio);
-    });
-  });
-
-  group('resolveSplitAxis', () {
-    test('adaptive splits by width at the breakpoint', () {
-      expect(
-        resolveSplitAxis(PaneSplitOrientation.adaptive, 800),
-        Axis.horizontal,
-      );
-      // At exactly the breakpoint it goes side-by-side (>=).
-      expect(
-        resolveSplitAxis(PaneSplitOrientation.adaptive, kSideBySideBreakpoint),
-        Axis.horizontal,
-      );
-      expect(
-        resolveSplitAxis(
-          PaneSplitOrientation.adaptive,
-          kSideBySideBreakpoint - 1,
-        ),
-        Axis.vertical,
-      );
-      expect(
-        resolveSplitAxis(PaneSplitOrientation.adaptive, 320),
-        Axis.vertical,
-      );
-    });
-
-    test('manual orientations ignore the width', () {
-      expect(
-        resolveSplitAxis(PaneSplitOrientation.sideBySide, 100),
-        Axis.horizontal,
-      );
-      expect(
-        resolveSplitAxis(PaneSplitOrientation.stacked, 4000),
-        Axis.vertical,
-      );
-    });
-
-    test('honours a custom breakpoint', () {
-      expect(
-        resolveSplitAxis(PaneSplitOrientation.adaptive, 500, breakpoint: 400),
-        Axis.horizontal,
-      );
-      expect(
-        resolveSplitAxis(PaneSplitOrientation.adaptive, 300, breakpoint: 400),
-        Axis.vertical,
-      );
     });
   });
 
@@ -173,12 +125,6 @@ void main() {
         );
       },
     );
-  });
-
-  test('mobileSplitProvider defaults to single-pane (off)', () {
-    final c = ProviderContainer();
-    addTearDown(c.dispose);
-    expect(c.read(mobileSplitProvider), false);
   });
 
   group('clampJobsDockHeight', () {

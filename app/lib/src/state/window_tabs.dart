@@ -827,9 +827,17 @@ class WindowTab {
 
   bool get split => sides.length == 2;
 
-  /// The active side's, which is what the tab is about.
-  String get label => sides[side].label;
-  String get location => sides[side].location;
+  /// What the tab is about: the active side, unless nothing is open there yet
+  /// and the other one has something. A split just made does not rename a tab.
+  WindowTabSide get front {
+    final active = sides[side];
+    if (!split || !active.isHome) return active;
+    final other = sides[1 - side];
+    return other.isHome ? active : other;
+  }
+
+  String get label => front.label;
+  String get location => front.location;
 
   /// Either side is waiting for its folder.
   bool get loading => sides.any((s) => s.loading);

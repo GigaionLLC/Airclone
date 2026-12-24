@@ -7,11 +7,12 @@ import 'linux_button.dart';
 import 'linux_header.dart' show LinuxStep;
 import 'linux_icons.dart';
 import 'linux_jobs_row.dart';
+import 'linux_split_button.dart';
 import 'linux_style.dart';
 import 'linux_view_button.dart';
 
 /// The strip at the bottom of a narrow window: Back and Forward, and at the
-/// other end the jobs, the tabs and the view.
+/// other end the jobs, Split, the tabs and the view.
 ///
 /// The transfers are always here, because the side bar is not in sight.
 class LinuxBottomBar extends StatelessWidget {
@@ -36,13 +37,17 @@ class LinuxBottomBar extends StatelessWidget {
               final one = s.size.input == LinuxInput.touch
                   ? LinuxSizes.finger
                   : LinuxSizes.searchWidth;
+              // Beside the two steps, Split, the tabs, and the two of the view.
+              final room = box.maxWidth - 6 * one - 1;
+              final wide = LinuxSplitButton.wordWidth(context);
+              final word = room - wide >= 120;
               return Row(
                 children: [
                   const LinuxStep(back: true),
                   const LinuxStep(back: false),
                   const Spacer(),
-                  // Beside the two steps, the tabs, and the two of the view.
-                  LinuxJobsButton(room: box.maxWidth - 5 * one - 1),
+                  LinuxJobsButton(room: word ? room - wide : room),
+                  LinuxSplitButton(word: word),
                   const LinuxTabsButton(),
                   const LinuxViewButton(),
                 ],

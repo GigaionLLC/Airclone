@@ -15,6 +15,7 @@ import 'mac_item.dart' show MacName, macTextWidth;
 import 'mac_menus.dart';
 import 'mac_menu.dart';
 import 'mac_search_field.dart';
+import 'mac_split_button.dart';
 import 'mac_style.dart';
 import 'mac_toolbar.dart';
 import 'mac_touch_select.dart';
@@ -110,6 +111,7 @@ class _Normal extends ConsumerWidget {
               (besidesSidebar ? 0 : button + MacSizes.toolbarGap) -
               group(2) - // back and forward
               group(1) - // more
+              group(1) - // Split
               MacSizes.titleGap -
               (searching ? 200 : button + MacSizes.toolbarGap);
           bool fits(double width) {
@@ -124,6 +126,12 @@ class _Normal extends ConsumerWidget {
           final wide = !ref.watch(narrowViewsProvider);
           final views = fits(group(wide ? 4 : 2));
           final console = fits(group(1));
+          final word =
+              transfers &&
+              selects &&
+              views &&
+              console &&
+              fits(MacSplitButton.wordWidth(context));
           final double search = searching
               ? 200 + max(0.0, left)
               : left > 120
@@ -178,6 +186,8 @@ class _Normal extends ConsumerWidget {
                   ],
                 ),
               ],
+              gap,
+              MacSplitButton(word: word),
               if (selects) ...[gap, _Select(pane: pane, width: select)],
               if (console) ...[
                 gap,

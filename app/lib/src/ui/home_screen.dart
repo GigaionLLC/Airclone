@@ -39,9 +39,11 @@ import 'commands/app_commands.dart';
 import 'commands/file_actions.dart' show findDuplicates, toggleFavorite;
 import 'commands/palette_commands.dart';
 import 'commands/side_panes.dart';
+import 'commands/split_commands.dart' show toggleSplit;
 import 'commands/thumbnail_commands.dart' show refreshPane;
 import 'external_backup_dialogs.dart';
 import 'file_op_dialogs.dart';
+import 'icons/glyphs.dart' show Glyph;
 import 'inspector_panel.dart';
 import 'keys_on_top.dart';
 import 'layouts/layout_session.dart';
@@ -563,15 +565,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         run: () =>
             ref.read(sidePanesProvider.notifier).toggle(SidePane.navigation),
       ),
-      if (ref.read(sidePanesProvider).splits || !ref.read(singlePaneProvider))
-        PaletteAction(
-          label: 'Toggle dual-pane view',
-          icon: Icons.splitscreen,
-          keywords: 'commander split two panes',
-          run: () => ref.read(singlePaneProvider.notifier).state = !ref.read(
-            singlePaneProvider,
-          ),
-        ),
+      PaletteAction(
+        label: ref.read(singlePaneProvider) ? 'Split' : 'Close the split',
+        icon: Icons.chevron_right,
+        glyph: Glyph.splitView,
+        hint: CommandScope(context, ref).shortcutOf(AppCommands.splitView),
+        keywords: kSplitAlsoCalled,
+        run: () => toggleSplit(CommandScope(context, ref)),
+      ),
       if (advanced)
         PaletteAction(
           label: 'Saved tasks',
@@ -706,6 +707,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ref.read(inspectorVisibleProvider.notifier).update((v) => !v),
           const SingleActivator(LogicalKeyboardKey.keyJ, control: true): () =>
               AppCommands.console.call(CommandScope(context, ref)),
+          const SingleActivator(
+            LogicalKeyboardKey.keyS,
+            control: true,
+            shift: true,
+          ): () =>
+              AppCommands.splitView.call(CommandScope(context, ref)),
           const SingleActivator(LogicalKeyboardKey.keyT, control: true): () =>
               activePane().newTab(),
           const SingleActivator(LogicalKeyboardKey.keyW, control: true): () {

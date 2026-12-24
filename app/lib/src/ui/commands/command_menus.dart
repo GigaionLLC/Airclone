@@ -136,7 +136,7 @@ abstract final class CommandMenus {
 
   /// Right-click on a tab.
   static final tab = [
-    [AppCommands.newTab, AppCommands.duplicateTab],
+    [AppCommands.newTab, AppCommands.splitView, AppCommands.duplicateTab],
     [
       AppCommands.closeTab,
       AppCommands.closeOtherTabs,

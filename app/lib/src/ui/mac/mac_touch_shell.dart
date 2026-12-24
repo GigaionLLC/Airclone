@@ -7,6 +7,7 @@ import '../../state/shell_layout.dart';
 import '../commands/side_panes.dart';
 import '../engine_gate.dart' show StorageAccessHint;
 import '../inspector_panel.dart';
+import '../layout_kit/sides.dart';
 import '../theme/motion.dart';
 import 'mac_content.dart';
 import 'mac_drawer.dart';
@@ -28,9 +29,6 @@ class MacTouchShell extends ConsumerWidget {
   /// Too low for the two bars below the files.
   final bool low;
 
-  /// What the side bar leaves for everything else.
-  static const double _rest = 480;
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = MacStyle.of(context);
@@ -49,7 +47,9 @@ class MacTouchShell extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (sidebar) ...[
-                MacRegion(child: MacSidebar(most: window - _rest)),
+                MacRegion(
+                  child: MacSidebar(most: window - macRest(context, ref)),
+                ),
                 VerticalDivider(width: 1, color: s.line),
               ],
               Expanded(
@@ -61,7 +61,12 @@ class MacTouchShell extends ConsumerWidget {
                     StorageAccessHint(pane: ref.watch(activePaneProvider)),
                     // Upright, what else is beside the files comes over them.
                     Expanded(
-                      child: docks ? const MacMiddle() : const MacContent(),
+                      child: KitSidesRoom(
+                        width: sidebar
+                            ? window - MacSizes.sidebarMinWidth - 1
+                            : 0,
+                        child: docks ? const MacMiddle() : const MacContent(),
+                      ),
                     ),
                     if (path) const MacRegion(child: MacPathBar()),
                     if (!low && ref.watch(statusBarVisibleProvider))

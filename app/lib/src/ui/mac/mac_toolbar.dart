@@ -18,6 +18,7 @@ import 'mac_menu.dart';
 import 'mac_menus.dart';
 import 'mac_region.dart';
 import 'mac_search_field.dart';
+import 'mac_split_button.dart';
 import 'mac_style.dart';
 import 'mac_transfers.dart';
 
@@ -38,18 +39,20 @@ const macHome = 'Computer';
 
 /// What leaves the toolbar for the (...) menu when there is no room, in this
 /// order. The transfers stay longest: people look for them where they were.
-/// Back, the title and the search never leave.
+/// Back, the title, Split and the search never leave, only the word beside the
+/// sign of Split does, before anything else.
 enum MacToolbarPart { share, console, views, transfers }
 
 /// What fits in [room], the search included: [round] is the width of its button,
 /// which is all of it that shows when it has no room either. [before] is what
-/// stands before Back.
-({Set<MacToolbarPart> parts, double search}) macToolbarFit(
+/// stands before Back, and [word] what the word of Split takes.
+({Set<MacToolbarPart> parts, bool word, double search}) macToolbarFit(
   double room, {
   required double title,
   required double round,
   required bool searching,
   double before = 0,
+  double word = 0,
 }) {
   const gap = MacSizes.toolbarGap;
   final widths = {
@@ -66,12 +69,20 @@ enum MacToolbarPart { share, console, views, transfers }
       MacSizes.titleGap +
       title +
       gap +
+      more + // Split, which is as wide
+      gap +
       more +
       gap +
       gap;
   final least = searching ? 180.0 : round;
   final parts = {...MacToolbarPart.values};
-  double left() => room - fixed - parts.fold(0.0, (w, p) => w + widths[p]!);
+  var worded = true;
+  double left() =>
+      room -
+      fixed -
+      (worded ? word : 0) -
+      parts.fold(0.0, (w, p) => w + widths[p]!);
+  if (left() < least) worded = false;
   for (final p in MacToolbarPart.values) {
     if (left() >= least) break;
     parts.remove(p);
@@ -82,6 +93,7 @@ enum MacToolbarPart { share, console, views, transfers }
   final free = spare <= 200 ? spare : 200 + (spare - 200) / 2;
   return (
     parts: parts,
+    word: worded,
     search: searching || free >= 130
         ? free.clamp(min(round, 110), MacSizes.searchWidth).toDouble()
         : round,
@@ -132,6 +144,7 @@ class MacToolbar extends ConsumerWidget {
                 title: titleWidth,
                 round: round,
                 searching: focus.hasFocus || searches,
+                word: MacSplitButton.wordWidth(context),
                 before: besidesSidebar
                     ? 0
                     : MacSizes.toolbarGap + MacSizes.selectedViewWidth,
@@ -197,6 +210,8 @@ class MacToolbar extends ConsumerWidget {
                       ],
                     ),
                   ],
+                  gap,
+                  MacSplitButton(word: fit.word),
                   gap,
                   MacCapsule(
                     children: [

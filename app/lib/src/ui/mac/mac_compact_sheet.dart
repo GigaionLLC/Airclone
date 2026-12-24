@@ -371,7 +371,7 @@ class _TabRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = MacStyle.of(context);
-    final side = tab.sides[tab.side];
+    final side = tab.front;
     final label = side.isHome ? macHome : tab.label;
     return Row(
       children: [

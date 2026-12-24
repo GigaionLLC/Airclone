@@ -5,7 +5,6 @@ import '../../state/advanced_mode.dart';
 import '../../state/app_info.dart';
 import '../../state/build_flavor.dart';
 import '../../state/mount_policy.dart';
-import '../../state/pane_layout.dart';
 import '../../state/serve_policy.dart';
 import '../../state/shell_layout.dart';
 import '../bandwidth_control.dart';
@@ -32,7 +31,6 @@ class ShellTopBar extends ConsumerWidget {
         ? null
         : ref.watch(appVersionProvider).valueOrNull;
     final inspectorOpen = ref.watch(inspectorVisibleProvider);
-    final singlePane = ref.watch(singlePaneProvider);
     final sidebarVisible = ref.watch(sidebarVisibleProvider);
     final jobsExpanded = ref.watch(jobsDockExpandedProvider);
     final advanced = ref.watch(advancedModeProvider);
@@ -68,18 +66,6 @@ class ShellTopBar extends ConsumerWidget {
                   ),
           ),
           const BandwidthButton(),
-          IconButton(
-            onPressed: () =>
-                ref.read(singlePaneProvider.notifier).state = !singlePane,
-            icon: Icon(
-              singlePane ? Icons.splitscreen_outlined : Icons.splitscreen,
-              size: 18,
-            ),
-            tooltip: singlePane
-                ? 'Dual-pane view (commander)'
-                : 'Single-pane view',
-            color: singlePane ? c.textMuted : c.primary,
-          ),
           IconButton(
             onPressed: () => ref.read(inspectorVisibleProvider.notifier).state =
                 !inspectorOpen,

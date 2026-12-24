@@ -1,23 +1,26 @@
 import 'dart:math';
 
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/browser_controller.dart';
 import '../../state/engine_controller.dart';
-import '../../state/pane_layout.dart';
 import '../../state/shell_layout.dart';
 import '../commands/entry_target.dart';
 import '../commands/window_scope.dart';
 import '../console_pane.dart';
 import '../engine_gate.dart';
 import '../layout_kit/places.dart';
+import '../layout_kit/sides.dart';
 import '../layout_kit/text_size.dart';
 import '../pane_drag.dart';
 import '../shell/with_jobs_dock.dart';
+import '../theme/tokens.dart';
 import '../with_console.dart';
+import 'explorer_compact_home.dart';
+import 'explorer_compact_sheet.dart' show ExplorerCompactText;
 import 'explorer_file_area.dart';
+import 'explorer_file_area_drag.dart' show ExplorerDropLabel;
 import 'explorer_form.dart';
 import 'explorer_menu_commands.dart';
 import 'explorer_pane_caption.dart';
@@ -70,149 +73,44 @@ class ExplorerContent extends ConsumerWidget {
     if (!ref.watch(explorerSessionProvider)) return const SizedBox.expand();
     return WithJobsDock(
       onClose: () => ref.read(jobsDockExpandedProvider.notifier).state = false,
-      child: _Panes(
-        split: !ref.watch(singlePaneProvider),
-        menus: explorerMenus(context, ref),
+      child: KitSides(
+        look: _sidesLook(context),
+        head: (_, pane, {onShow}) =>
+            ExplorerPaneCaption(pane: pane, onShow: onShow),
+        side: (_, pane) =>
+            _Pane(pane: pane, menus: explorerMenus(context, ref)),
       ),
     );
   }
 }
 
-/// One pane, or two with a line between them that can be dragged. Two without
-/// the room for it are shown one at a time, with both names above to change.
-class _Panes extends ConsumerWidget {
-  const _Panes({required this.split, required this.menus});
-  final bool split;
-  final ExplorerMenus menus;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (split && !ExplorerFormScope.of(context).splits) {
-      final pane = ref.watch(activePaneProvider);
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              for (final side in const [0, 1])
-                Expanded(
-                  child: ExplorerPaneCaption(
-                    pane: side,
-                    onTap: () =>
-                        ref.read(activePaneProvider.notifier).state = side,
-                  ),
-                ),
-            ],
-          ),
-          Expanded(
-            child: _Pane(
-              key: ValueKey(pane),
-              pane: pane,
-              caption: false,
-              menus: menus,
-            ),
-          ),
-        ],
-      );
-    }
-    final grip = ExplorerSizing.of(context).grip;
-    final left = split ? clampSplitRatio(ref.watch(paneSplitRatioProvider)) : 1;
-    return LayoutBuilder(
-      builder: (context, box) {
-        final line = max(0.0, box.maxWidth - 1) * left;
-        return Stack(
-          children: [
-            // The left pane is the same widget with and without a split, so it
-            // keeps its place and the keyboard.
-            Positioned(
-              left: 0,
-              top: 0,
-              bottom: 0,
-              width: split ? line : box.maxWidth,
-              child: _Pane(pane: 0, caption: split, menus: menus),
-            ),
-            if (split) ...[
-              Positioned(
-                left: line + 1,
-                top: 0,
-                bottom: 0,
-                right: 0,
-                child: _Pane(pane: 1, caption: true, menus: menus),
-              ),
-              Positioned(
-                left: line - grip ~/ 2,
-                top: 0,
-                bottom: 0,
-                width: grip,
-                child: _Grip(room: box.maxWidth),
-              ),
-            ],
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _Grip extends ConsumerStatefulWidget {
-  const _Grip({required this.room});
-  final double room;
-
-  @override
-  ConsumerState<_Grip> createState() => _GripState();
-}
-
-class _GripState extends ConsumerState<_Grip> {
-  bool _hover = false;
-  double? _from;
-  double _x = 0;
-
-  PaneSplitRatio get _ratio => ref.read(paneSplitRatioProvider.notifier);
-  void _end() => setState(() => _from = null);
-
-  @override
-  Widget build(BuildContext context) {
-    final c = ExplorerStyle.of(context).c;
-    final lit = _hover || _from != null;
-    return MouseRegion(
-      cursor: SystemMouseCursors.resizeLeftRight,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        dragStartBehavior: DragStartBehavior.down,
-        onDoubleTap: () => _ratio.set(.5),
-        onHorizontalDragStart: (d) => setState(() {
-          _from = ref.read(paneSplitRatioProvider);
-          _x = d.globalPosition.dx;
-        }),
-        // From where the drag began, so the line stays under the pointer after
-        // it was pushed past a limit.
-        onHorizontalDragUpdate: (d) =>
-            _ratio.set(_from! + (d.globalPosition.dx - _x) / widget.room),
-        onHorizontalDragEnd: (_) => _end(),
-        onHorizontalDragCancel: _end,
-        child: Center(
-          child: Container(
-            width: lit ? 3 : 1,
-            color: lit ? c.primary : c.border,
-          ),
-        ),
-      ),
-    );
-  }
+/// How two sides look here.
+KitSidesLook _sidesLook(BuildContext context) {
+  final s = ExplorerStyle.of(context);
+  final sizing = ExplorerSizing.of(context);
+  return KitSidesLook(
+    heights: (
+      head: ExplorerPaneCaption.heightOf(context),
+      titles: scaledHeight(context, sizing.columnTitles),
+      row: scaledHeight(context, sizing.row),
+    ),
+    touch: sizing.touch,
+    grip: sizing.grip,
+    line: s.c.border,
+    accent: s.c.primary,
+    // Over the headings of This PC.
+    notePadding: const EdgeInsetsDirectional.only(start: 20, end: Space.x3),
+    note: TextStyle(fontSize: 13, color: s.c.text),
+    noteFill: s.content,
+    link: TextStyle(fontSize: 13, color: s.c.primary),
+    dropLabel: ExplorerDropLabel.new,
+  );
 }
 
 /// One side of the window: This PC, a folder or a console.
 class _Pane extends ConsumerWidget {
-  const _Pane({
-    super.key,
-    required this.pane,
-    required this.caption,
-    required this.menus,
-  });
+  const _Pane({required this.pane, required this.menus});
   final int pane;
-  final bool caption;
   final ExplorerMenus menus;
 
   @override
@@ -225,47 +123,47 @@ class _Pane extends ConsumerWidget {
         ),
       ),
     );
-    // Commands act on the active pane, so it is always the one that was pressed
-    // or has the keyboard.
+    // Commands act on the active pane, so it is always the one that has the
+    // keyboard, or was pressed.
     void activate() {
       final active = ref.read(activePaneProvider.notifier);
       if (active.state != pane) active.state = pane;
     }
 
-    return Listener(
-      behavior: HitTestBehavior.translucent,
-      onPointerDown: (_) => activate(),
-      child: WithConsole(
-        pane: pane,
-        files: ExplorerRegion(
-          onFocusChange: (has) => has ? activate() : null,
-          child: _AtLeast(
-            // The titles and a row, also between a low window and the transfers.
-            height: 3 * scaledHeight(context, 32),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (caption) ExplorerPaneCaption(pane: pane),
-                StorageAccessHint(pane: pane),
-                Expanded(
-                  // Keeps the view, and with it the keyboard, when a split starts.
-                  key: const ValueKey('content'),
-                  child: console != null
-                      ? ConsolePane(key: ValueKey(console), consoleId: console)
-                      : home
-                      ? ExplorerThisPc(
-                          pane: pane,
-                          onMenu: menus.place,
-                          onDrop: menus.drop,
-                        )
-                      : ExplorerFileArea(
-                          pane: pane,
-                          onItemMenu: (item, at) => menus.item(pane, item, at),
-                          onFolderMenu: (at) => menus.folder(pane, at),
-                        ),
-                ),
-              ],
-            ),
+    final fit = ExplorerFormScope.of(context);
+    return WithConsole(
+      pane: pane,
+      files: ExplorerRegion(
+        onFocusChange: (has) => has ? activate() : null,
+        child: _AtLeast(
+          // The titles and a row, also between a low window and the transfers.
+          height: 3 * scaledHeight(context, 32),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              StorageAccessHint(pane: pane),
+              Expanded(
+                // Keeps the view, and with it the keyboard, when a split starts.
+                key: const ValueKey('content'),
+                child: console != null
+                    ? ConsolePane(key: ValueKey(console), consoleId: console)
+                    : home && fit.touch && fit.form == ExplorerForm.compact
+                    ? ExplorerCompactText(
+                        child: ExplorerCompactHome(pane: pane),
+                      )
+                    : home
+                    ? ExplorerThisPc(
+                        pane: pane,
+                        onMenu: menus.place,
+                        onDrop: menus.drop,
+                      )
+                    : ExplorerFileArea(
+                        pane: pane,
+                        onItemMenu: (item, at) => menus.item(pane, item, at),
+                        onFolderMenu: (at) => menus.folder(pane, at),
+                      ),
+              ),
+            ],
           ),
         ),
       ),

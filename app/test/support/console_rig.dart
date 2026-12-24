@@ -95,6 +95,7 @@ Future<Shell> pumpConsole(
   bool dual = false,
   double textScale = 0.5,
   Brightness brightness = Brightness.light,
+  TextDirection direction = TextDirection.ltr,
   String path = 'Trips/2026',
   Map<String, Object> prefs = const {},
   List<Override> overrides = const [],
@@ -106,6 +107,7 @@ Future<Shell> pumpConsole(
     dual: dual,
     textScale: textScale,
     brightness: brightness,
+    direction: direction,
     open: kPhotos,
     prefs: {
       'show_experimental_layouts': true,

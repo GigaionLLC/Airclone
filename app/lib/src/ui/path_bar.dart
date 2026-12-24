@@ -145,9 +145,9 @@ class _PathBarState extends State<PathBar> {
   Widget _buildBreadcrumb(AircloneColors c) {
     final segs = _segments;
     final disabled = widget.remote == null;
-    final rootLabel = widget.remote?.name ?? '—';
+    final rootLabel = widget.remote?.name ?? 'Home';
     final rootIcon = widget.remote == null
-        ? Icons.cloud_off_outlined
+        ? Icons.home_outlined
         : (widget.remote!.isLocal
               ? Icons.computer_outlined
               : Icons.cloud_outlined);

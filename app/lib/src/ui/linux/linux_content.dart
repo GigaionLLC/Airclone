@@ -11,25 +11,21 @@ import '../../state/shell_layout.dart';
 import '../console_pane.dart';
 import '../engine_gate.dart';
 import '../inspector_panel.dart';
+import '../layout_kit/sides.dart';
 import '../layouts/layout_session.dart';
-import '../pane_split.dart';
 import '../with_console.dart';
 import '../shell/with_jobs_dock.dart';
 import 'linux_file_area.dart';
-import 'linux_header.dart' show linuxTitle;
-import 'linux_item.dart' show LinuxName;
 import 'linux_jobs_page.dart';
 import 'linux_places_page.dart';
 import 'linux_region.dart';
+import 'linux_side_head.dart';
 import 'linux_style.dart';
 
 /// The files, in one or two panes, with the details beside them and the jobs
 /// under them while those are open, and until the engine runs what it waits for.
 class LinuxContent extends ConsumerWidget {
-  const LinuxContent({super.key, required this.splits, this.narrow = false});
-
-  /// There is room for two panes. Without it a split tab shows its active side.
-  final bool splits;
+  const LinuxContent({super.key, this.narrow = false});
 
   /// There is no room for anything beside or under the files either: the list of
   /// jobs lies over them, and the details are the properties.
@@ -49,31 +45,36 @@ class LinuxContent extends ConsumerWidget {
     if (!ref.watch(layoutSessionProvider(AppLayout.linux))) {
       return const SizedBox.expand();
     }
-    final split = !ref.watch(singlePaneProvider);
-    final files = split && splits
-        ? const PaneSplit(
-            axis: Axis.horizontal,
-            first: _Pane(pane: 0, titled: true),
-            second: _Pane(pane: 1, titled: true),
-          )
-        : split
-        ? Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const _Sides(),
-              Expanded(child: _Pane(pane: ref.watch(activePaneProvider))),
-            ],
-          )
-        : const _Pane(pane: 0);
+    final files = KitSides(
+      look: linuxSidesLook(context),
+      head: (_, pane, {onShow}) => LinuxSideHead(pane: pane, onShow: onShow),
+      side: (_, pane) => _Pane(pane: pane),
+    );
     if (narrow) return LinuxJobsOver(child: files);
     final details = ref.watch(inspectorVisibleProvider);
+    final least = ref.watch(singlePaneProvider)
+        ? _leastFiles
+        : max(
+            _leastFiles,
+            leastSplitWidth(
+              context,
+              touch: LinuxStyle.of(context).size.input == LinuxInput.touch,
+            ),
+          );
     return WithJobsDock(
       onClose: () => ref.read(jobsDockExpandedProvider.notifier).state = false,
       child: LayoutBuilder(
         builder: (context, box) => Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(child: files),
+            Expanded(
+              child: KitSidesRoom(
+                width: details
+                    ? box.maxWidth - min(_leastDetails, box.maxWidth / 2) - 1
+                    : 0,
+                child: files,
+              ),
+            ),
             if (details) ...[
               VerticalDivider(
                 width: 1,
@@ -83,7 +84,7 @@ class LinuxContent extends ConsumerWidget {
                 width: min(
                   ref.watch(detailsWidthProvider),
                   max(
-                    box.maxWidth - _leastFiles,
+                    box.maxWidth - least - 1,
                     min(_leastDetails, box.maxWidth / 2),
                   ),
                 ),
@@ -105,60 +106,6 @@ class LinuxContent extends ConsumerWidget {
             ],
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// Both sides of a split that has room for one: a press shows the other.
-class _Sides extends ConsumerWidget {
-  const _Sides();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final s = LinuxStyle.of(context);
-    final active = ref.watch(activePaneProvider);
-    return Material(
-      color: s.color.content,
-      child: Row(
-        children: [
-          for (final side in const [0, 1])
-            Expanded(
-              child: Semantics(
-                button: true,
-                selected: side == active,
-                inMutuallyExclusiveGroup: true,
-                child: InkWell(
-                  splashFactory: NoSplash.splashFactory,
-                  hoverColor: s.color.menuHover,
-                  focusColor: s.color.menuHover,
-                  onTap: () =>
-                      ref.read(activePaneProvider.notifier).state = side,
-                  child: Container(
-                    height: s.size.tab,
-                    alignment: Alignment.center,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: LinuxSizes.pathText,
-                    ),
-                    decoration: BoxDecoration(
-                      border: Border(
-                        bottom: BorderSide(
-                          width: LinuxSizes.frame,
-                          color: side == active
-                              ? s.color.accent
-                              : s.color.groupLine,
-                        ),
-                      ),
-                    ),
-                    child: LinuxName(
-                      ref.watch(paneProvider(side).select(linuxTitle)),
-                      style: side == active ? s.title : s.second,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
       ),
     );
   }
@@ -191,66 +138,42 @@ class _DetailsEdge extends ConsumerWidget {
 
 /// One side of the window: all locations, a folder or a console.
 class _Pane extends ConsumerWidget {
-  const _Pane({required this.pane, this.titled = false});
+  const _Pane({required this.pane});
   final int pane;
-
-  /// The name of its folder stands on top, bold on the active side.
-  final bool titled;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final (home, console, title) = ref.watch(
+    final (home, console) = ref.watch(
       paneProvider(pane).select(
         (st) => (
           st.remote == null,
           st.activeIsConsole ? st.tabs[st.activeTab].consoleId : null,
-          linuxTitle(st),
         ),
       ),
     );
-    // Commands act on the active pane, so it is always the one that was pressed
-    // or has the keyboard.
+    // Commands act on the active pane, so it is always the one that has the
+    // keyboard, or was pressed.
     void activate() {
       final active = ref.read(activePaneProvider.notifier);
       if (active.state != pane) active.state = pane;
     }
 
-    final s = LinuxStyle.of(context);
-    return Listener(
-      behavior: HitTestBehavior.translucent,
-      onPointerDown: (_) => activate(),
-      child: WithConsole(
-        pane: pane,
-        files: LinuxRegion(
-          onFocusChange: (has) => has ? activate() : null,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (titled)
-                Container(
-                  height: s.size.listHeader,
-                  color: s.color.content,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: LinuxSizes.pathText,
-                  ),
-                  alignment: AlignmentDirectional.centerStart,
-                  child: LinuxName(
-                    title,
-                    style: ref.watch(activePaneProvider) == pane
-                        ? s.text(size: LinuxStyle.smallSize, bold: true)
-                        : s.caption,
-                  ),
-                ),
-              StorageAccessHint(pane: pane),
-              Expanded(
-                child: console != null
-                    ? ConsolePane(key: ValueKey(console), consoleId: console)
-                    : home
-                    ? LinuxPlacesPage(pane: pane)
-                    : LinuxFileArea(pane: pane),
-              ),
-            ],
-          ),
+    return WithConsole(
+      pane: pane,
+      files: LinuxRegion(
+        onFocusChange: (has) => has ? activate() : null,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            StorageAccessHint(pane: pane),
+            Expanded(
+              child: console != null
+                  ? ConsolePane(key: ValueKey(console), consoleId: console)
+                  : home
+                  ? LinuxPlacesPage(pane: pane)
+                  : LinuxFileArea(pane: pane),
+            ),
+          ],
         ),
       ),
     );

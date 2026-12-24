@@ -291,7 +291,7 @@ class _TabState extends ConsumerState<_Tab> {
     final s = MacStyle.of(context);
     final tab = widget.tab;
     final front = widget.front;
-    final label = tab.sides[tab.side].isHome ? macHome : tab.label;
+    final label = tab.front.isHome ? macHome : tab.label;
     final touch = s.size.input != MacInput.mouse;
     final close = s.size.tabPill - 4;
     final closes = _hover || _ring || touch && front;

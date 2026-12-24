@@ -82,7 +82,7 @@ void main() {
 
     await t.tap(find.text('Sub').first, buttons: kSecondaryButton);
     await t.pumpAndSettle();
-    await t.tap(find.text('Open in other pane'));
+    await t.tap(find.text('Open on the other side'));
     // The other pane shows a spinner, so there is nothing to settle for.
     await t.pump();
     await t.pump(const Duration(seconds: 1));

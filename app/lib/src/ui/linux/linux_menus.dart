@@ -316,7 +316,12 @@ List<List<AppCommand>> linuxMenuGroups(LinuxMenu menu) => switch (menu) {
     [AppCommands.pin, AppCommands.removeLocation, AppCommands.deleteRemote],
   ],
   LinuxMenu.tab => [
-    [AppCommands.newTab, AppCommands.duplicateTab, AppCommands.reopenTab],
+    [
+      AppCommands.newTab,
+      AppCommands.splitView,
+      AppCommands.duplicateTab,
+      AppCommands.reopenTab,
+    ],
     [MoreCommands.moveTabLeft, MoreCommands.moveTabRight],
     [
       AppCommands.closeTab,

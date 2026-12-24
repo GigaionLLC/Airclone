@@ -247,6 +247,7 @@ final _item = [
     AppCommands.showInFolder,
     AppCommands.openItem,
     AppCommands.openNewTab,
+    AppCommands.openOtherPane,
     AppCommands.openWith,
     AppCommands.openExternal,
   ],
@@ -262,11 +263,7 @@ final _item = [
   [
     _submenu('itemMore', 'More', [
       [AppCommands.cut, AppCommands.transfer, AppCommands.download],
-      [
-        AppCommands.copyToOther,
-        AppCommands.moveToOther,
-        AppCommands.openOtherPane,
-      ],
+      [AppCommands.copyToOther, AppCommands.moveToOther],
       [AppCommands.extractHere, AppCommands.extractTo, AppCommands.listArchive],
       [
         AppCommands.pin,
@@ -296,7 +293,7 @@ final _folder = [
 ];
 
 final _place = [
-  [AppCommands.open, AppCommands.openNewTab],
+  [AppCommands.open, AppCommands.openNewTab, AppCommands.openOtherPane],
   [AppCommands.pasteInto],
   [AppCommands.pin, AppCommands.removeLocation],
   [_placeInfo],
@@ -309,7 +306,6 @@ final _place = [
   [AppCommands.mount, AppCommands.serve],
   [
     _submenu('placeMore', 'More', [
-      [AppCommands.openOtherPane],
       [AppCommands.setSyncSource, AppCommands.syncToHere],
       [AppCommands.thumbnails],
       [AppCommands.copyPath],
@@ -324,7 +320,12 @@ final _tab = [
     AppCommands.closeOtherTabs,
     AppCommands.closeTabsRight,
   ],
-  [AppCommands.newTab, AppCommands.duplicateTab, AppCommands.reopenTab],
+  [
+    AppCommands.newTab,
+    AppCommands.splitView,
+    AppCommands.duplicateTab,
+    AppCommands.reopenTab,
+  ],
 ];
 
 /// The order of [menu]. What the original has comes first, and what only the app
@@ -350,7 +351,7 @@ List<KitMenuEntry> macMenuRows(CommandScope s, List<List<AppCommand>> groups) {
           for (final c in group)
             // Without a bin the row above says the same.
             if ((c != AppCommands.deleteForGood || s.binName != null) &&
-                !(compact && !_fitsCompact(s, c)) &&
+                !(compact && !_fitsCompact(c)) &&
                 !(narrow && _wideViews.contains(c)))
               compact && c == AppCommands.settings
                   ? macSettingsPage
@@ -367,10 +368,8 @@ List<KitMenuEntry> macMenuRows(CommandScope s, List<List<AppCommand>> groups) {
   ];
 }
 
-/// What one narrow column has no room for. Two sides are shown one at a time
-/// there, so what goes to the other one stays while there is another.
-bool _fitsCompact(CommandScope s, AppCommand c) =>
-    !_wideOnly.contains(c) && (s.split || !_twoSides.contains(c));
+/// What one narrow column has no room for.
+bool _fitsCompact(AppCommand c) => !_wideOnly.contains(c);
 
 final _wideOnly = {
   AppCommands.navPane,
@@ -385,7 +384,6 @@ final _wideOnly = {
   AppCommands.previousRegion,
 };
 final _wideViews = {AppCommands.viewColumns, AppCommands.viewOneLarge};
-final _twoSides = {AppCommands.splitView, AppCommands.openOtherPane};
 
 final _withIcon = {..._fourViews, AppCommands.share, AppCommands.delete};
 
@@ -396,7 +394,6 @@ final _shownOrHidden = {
   AppCommands.details: 'Details Pane',
   AppCommands.pathBar: 'Path Bar',
   AppCommands.statusBar: 'Status Bar',
-  AppCommands.splitView: 'Second Pane',
   AppCommands.transfersPanel: 'Transfers List',
 };
 
@@ -484,7 +481,7 @@ final _labels = {
   'share': 'Share\u2026',
   'openWith': 'Open with Default App',
   'openExternal': 'Open with Another App\u2026',
-  'openOtherPane': 'Open in Second Pane',
+  'openOtherPane': 'Open on the Other Side',
   'showInFolder': 'Show in Enclosing Folder',
   'reveal': HostPlatform.isWindows
       ? 'Show in File Explorer'
@@ -513,8 +510,8 @@ final _labels = {
   'view.columnView': 'as Columns',
   'view.gallery': 'as Gallery',
   'view.media': 'Photos by Date',
-  'copyToOther': 'Copy to Second Pane',
-  'moveToOther': 'Move to Second Pane',
+  'copyToOther': 'Copy to the Other Side',
+  'moveToOther': 'Move to the Other Side',
   'extractHere': 'Extract Here',
   'extractTo': 'Extract to\u2026',
   'listArchive': 'List Contents\u2026',

@@ -142,6 +142,7 @@ class LinuxTvStyle extends KitTvStyle {
       KitTvIcon.more => Glyph.moreVertical,
       KitTvIcon.search => Glyph.search,
       KitTvIcon.paste => Glyph.paste,
+      KitTvIcon.split => Glyph.splitView,
       KitTvIcon.otherSide => Glyph.openInOtherPane,
       KitTvIcon.clear || KitTvIcon.cancelMenu => Glyph.close,
       KitTvIcon.tryAgain || KitTvIcon.retryMenu => Glyph.refresh,
@@ -272,7 +273,7 @@ class _Menus extends KitTvMenus {
     ]),
     _line,
     tabs(s),
-    ...unsplit(s),
+    ...sides(s),
     _line,
     ...rows(s, KitTvMenus.tools),
     _line,
@@ -299,6 +300,7 @@ class _Menus extends KitTvMenus {
       ...rows(s, [
         [
           AppCommands.openNewTab,
+          AppCommands.openOtherPane,
           AppCommands.openExternal,
           AppCommands.showInFolder,
         ],

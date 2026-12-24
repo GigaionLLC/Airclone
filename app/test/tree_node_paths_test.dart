@@ -219,7 +219,7 @@ void main() {
         'A/B/y.txt',
       });
 
-      await tester.tap(find.byTooltip('Copy to other pane'));
+      await tester.tap(find.byTooltip('Copy to the other side'));
       await tester.pumpAndSettle();
       // One prompt per source folder (plan §4.D): group A first…
       expect(find.text('It already exists in the destination'), findsOneWidget);

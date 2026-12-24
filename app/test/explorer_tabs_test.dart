@@ -9,6 +9,7 @@ import 'package:airclone/src/state/skin.dart';
 import 'package:airclone/src/state/window_tabs.dart';
 import 'package:airclone/src/ui/explorer/explorer_tabs.dart';
 import 'package:airclone/src/ui/explorer/explorer_tabs_tab.dart';
+import 'package:airclone/src/ui/icons/app_glyph.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
 import 'package:airclone/src/ui/theme/tokens.dart';
 import 'package:airclone_rc/airclone_rc.dart';
@@ -154,7 +155,7 @@ void main() {
     final r = await _pump(t, folders: ['a', 'b']);
     r.c.read(singlePaneProvider.notifier).state = false;
     await t.pumpAndSettle();
-    expect(find.bySemanticsLabel('b, two panes'), findsOneWidget);
+    expect(find.bySemanticsLabel('b, two sides'), findsOneWidget);
     final a = t.getSemantics(find.bySemanticsLabel('a'));
     t.binding.performSemanticsAction(
       SemanticsActionEvent(
@@ -266,7 +267,15 @@ void main() {
 
     r.win.setSplit(true);
     await t.pumpAndSettle();
-    expect(find.byIcon(FluentIcons.layout_column_two_20_regular), findsOne);
+    expect(
+      find.descendant(
+        of: find.byType(ExplorerTabChip),
+        matching: find.byWidgetPredicate(
+          (w) => w is AppGlyph && w.glyph == Glyph.splitView,
+        ),
+      ),
+      findsOne,
+    );
 
     r.c.read(browserAProvider.notifier).newConsoleTab();
     await t.pumpAndSettle();

@@ -19,6 +19,7 @@ import 'package:airclone/src/ui/explorer/explorer_pane_caption.dart';
 import 'package:airclone/src/ui/explorer/explorer_tabs.dart';
 import 'package:airclone/src/ui/explorer/explorer_this_pc.dart';
 import 'package:airclone/src/ui/explorer/explorer_wide_shell.dart';
+import 'package:airclone/src/ui/layout_kit/sides_fit.dart';
 import 'package:airclone/src/ui/theme/tokens.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -26,6 +27,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'support/explorer_names.dart';
 import 'support/shell_harness.dart';
+import 'support/split_rig.dart' show splitButton;
 
 final _nav = find.byType(ExplorerNavPane);
 final _files = find.byType(ExplorerFileArea);
@@ -234,11 +236,12 @@ void main() {
     final top = first();
 
     shell.set(singlePaneProvider, false);
+    await shell.pane(1).open(shell.state(0).remote!);
     await t.pumpAndSettle();
     await shell.resize(const Size(800, 1280));
     expect(find.byType(ExplorerPaneCaption), findsNWidgets(2));
-    expect(_files, findsOneWidget);
-    // The other side is one press away.
+    // One above the other.
+    expect(_files, findsNWidgets(2));
     await t.tap(find.byType(ExplorerPaneCaption).last);
     await t.pumpAndSettle();
     expect(shell.container.read(activePaneProvider), 1);
@@ -271,13 +274,11 @@ void main() {
   _test('two panes are not offered where they do not fit', (t) async {
     final shell = await _pump(
       t,
-      size: const Size(820, 700),
+      size: const Size(500, 360),
       device: DeviceForm.desktop,
     );
-    expect(shell.container.read(sidePanesProvider).splits, isFalse);
-    await t.tap(find.byKey(const ValueKey('view')));
-    await t.pumpAndSettle();
-    await t.tap(_in(_menu, 'Split view'));
+    expect(shell.container.read(sidePanesProvider).sides, SidesFit.no);
+    await t.tap(splitButton.first);
     await t.pumpAndSettle();
     expect(shell.container.read(singlePaneProvider), isTrue);
   });
@@ -289,7 +290,7 @@ void main() {
         .read(savedLayoutsProvider.notifier)
         .set(DeviceForm.tablet, AppLayout.airclone);
     await t.pumpAndSettle();
-    expect(shell.container.read(sidePanesProvider), const SidePanesState());
+    expect(shell.container.read(sidePanesProvider).floating, isEmpty);
   });
 }
 

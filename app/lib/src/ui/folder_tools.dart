@@ -21,7 +21,7 @@ Future<void> showCompareDialog(BuildContext context, WidgetRef ref) async {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text(
-          'Open a remote in each pane (dual-pane view) to compare them.',
+          'Press Split and open a folder on each side to compare them.',
         ),
       ),
     );

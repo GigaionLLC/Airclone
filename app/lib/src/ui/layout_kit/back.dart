@@ -5,8 +5,10 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/browser_controller.dart';
+import '../../state/pane_layout.dart';
 import '../../state/window_tabs.dart';
 import '../commands/side_panes.dart';
+import '../commands/split_commands.dart';
 
 /// What floats over the window without being a page of its own, such as a menu,
 /// so that the system's Back can close it.
@@ -33,9 +35,10 @@ class KitFloats extends ChangeNotifier {
 
 /// The Back of the system: a button or gesture on Android, a key of a remote
 /// control. It closes what is open over the files, ends the selection, leaves
-/// the search and goes back a folder. At the top of a tab it goes to the start page,
-/// from there to the tab that was used before this one, and only then does it
-/// leave the app.
+/// the search and goes back a folder. At the top of a tab it goes to the start
+/// page. From there it closes the side it is on, when there are two, then goes
+/// to the tab that was used before this one, and only then does it leave the
+/// app.
 class KitBack extends ConsumerStatefulWidget {
   const KitBack({super.key, required this.child});
   final Widget child;
@@ -139,6 +142,9 @@ class _BackState extends ConsumerState<KitBack> {
     if (ctrl.stepOutOfSearch()) return;
     if (ctrl.canBack) return unawaited(ctrl.back());
     if (s.remote != null) return ctrl.clear();
+    if (!ref.read(singlePaneProvider)) {
+      return closeSplitSide(context, ref, ref.read(activePaneProvider));
+    }
     if (_trail.length > 1) {
       _trail.removeLast();
       tabs.select(_trail.last);
@@ -167,6 +173,7 @@ class _BackState extends ConsumerState<KitBack> {
       canPop:
           !inPane &&
           !over &&
+          ref.watch(singlePaneProvider) &&
           _trail.length < 2 &&
           _closer == null &&
           _spent == null &&

@@ -512,7 +512,7 @@ void main() {
       await r.back();
     }
 
-    await r.up();
+    await r.goTo('More');
     await open(r.ok); // the start page
     await r.goTo('Projects');
     await open(r.menu);
@@ -578,11 +578,9 @@ void main() {
       AppCommands.moveTo: 'Move To',
       AppCommands.compress: 'Compress',
       AppCommands.setSyncSource: 'Set as Sync Source',
-      AppCommands.openOtherPane: 'one pane',
-      AppCommands.splitView: 'one pane',
-      AppCommands.copyToOther: 'one pane',
-      AppCommands.moveToOther: 'one pane',
-      AppCommands.compare: 'one pane',
+      AppCommands.copyToOther: 'only one side is seen at a time',
+      AppCommands.moveToOther: 'only one side is seen at a time',
+      AppCommands.compare: 'only while split',
       AppCommands.nextTab: 'Tabs',
       AppCommands.previousTab: 'Tabs',
       AppCommands.preview: 'Open',

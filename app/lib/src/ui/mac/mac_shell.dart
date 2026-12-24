@@ -18,6 +18,7 @@ import '../commands/side_panes.dart';
 import '../inspector_panel.dart';
 import '../layout_kit/back.dart';
 import '../layout_kit/fit.dart';
+import '../layout_kit/sides.dart';
 import '../layouts/layout_session.dart';
 import '../touch.dart' show isTouchPrimary;
 import 'mac_compact_shell.dart';
@@ -75,7 +76,6 @@ class _MacShellState extends ConsumerState<MacShell> with KitFitWatch {
             if (!docks) SidePane.navigation,
             if (small || fit.touch && !docks) SidePane.details,
           },
-          splits: !small,
           previews: !small && (!fit.touch || docks),
         );
     if (!fit.touch) {
@@ -252,9 +252,6 @@ class MacWideShell extends ConsumerWidget {
   /// a drawer.
   final bool docks;
 
-  /// What the side bar leaves for everything else.
-  static const double _rest = 480;
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = MacStyle.of(context);
@@ -269,7 +266,7 @@ class MacWideShell extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (sidebar) ...[
-          MacRegion(child: MacSidebar(most: window - _rest)),
+          MacRegion(child: MacSidebar(most: window - macRest(context, ref))),
           VerticalDivider(width: 1, color: s.line),
         ],
         Expanded(
@@ -279,7 +276,12 @@ class MacWideShell extends ConsumerWidget {
               MacToolbar(besidesSidebar: sidebar),
               const MacTabs(),
               const MacEnterHint(),
-              const Expanded(child: MacMiddle()),
+              Expanded(
+                child: KitSidesRoom(
+                  width: sidebar ? window - MacSizes.sidebarMinWidth - 1 : 0,
+                  child: const MacMiddle(),
+                ),
+              ),
               if (path) const MacRegion(child: MacPathBar()),
               if (ref.watch(statusBarVisibleProvider)) const MacStatusBar(),
             ],
@@ -300,12 +302,21 @@ class MacWideShell extends ConsumerWidget {
   }
 }
 
+/// What the side bar leaves for everything else.
+double macRest(BuildContext context, WidgetRef ref) {
+  const least = 480.0;
+  return ref.watch(singlePaneProvider)
+      ? least
+      : max(least, 1 + leastSplitWidth(context, touch: macIsTouch(ref)));
+}
+
 /// The files, with the details or the preview beside them.
 class MacMiddle extends ConsumerWidget {
   const MacMiddle({super.key});
 
   /// A narrow window takes from the pane beside the files first.
   static const double _leastFiles = 340;
+  static const double _leastBeside = 150;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -318,17 +329,27 @@ class MacMiddle extends ConsumerWidget {
     // The columns have it as their last one.
     final preview =
         ready && !details && !columns && ref.watch(previewPaneVisibleProvider);
+    final beside = details || preview;
+    final least = ref.watch(singlePaneProvider)
+        ? _leastFiles
+        : max(_leastFiles, leastSplitWidth(context, touch: macIsTouch(ref)));
+    final room = KitSidesRoom.maybeOf(context) ?? 0;
     return LayoutBuilder(
       builder: (context, box) => Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Expanded(child: MacContent()),
-          if (details || preview) ...[
+          Expanded(
+            child: KitSidesRoom(
+              width: max(room, box.maxWidth) - (beside ? _leastBeside + 1 : 0),
+              child: const MacContent(),
+            ),
+          ),
+          if (beside) ...[
             VerticalDivider(width: 1, color: MacStyle.of(context).line),
             SizedBox(
               width: min(
                 details ? ref.watch(detailsWidthProvider) : MacSizes.preview,
-                max(box.maxWidth - _leastFiles, 150),
+                max(box.maxWidth - least - 1, _leastBeside),
               ),
               child: MacRegion(
                 child: details

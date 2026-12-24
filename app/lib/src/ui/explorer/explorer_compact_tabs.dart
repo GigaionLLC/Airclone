@@ -35,21 +35,27 @@ class ExplorerCompactTabs extends ConsumerWidget {
     final s = ExplorerStyle.of(context);
     final scope = CommandScope(window.context, window.ref);
     void done() => Navigator.of(context).pop();
-    Widget command(AppCommand c, {required bool closes}) => TextButton.icon(
+    Widget command(AppCommand c) => TextButton.icon(
       style: TextButton.styleFrom(
         foregroundColor: s.c.text,
         minimumSize: const Size(48, 48),
         visualDensity: VisualDensity.standard,
         textStyle: barButtonText(context).copyWith(fontSize: 14),
       ),
-      onPressed: c.blocked(scope) != null
+      onPressed: c.blocked(scope) != null && c.byKey == null
           ? null
           : () {
-              if (closes) done();
-              c.call(CommandScope(window.context, window.ref));
+              done();
+              final now = CommandScope(window.context, window.ref);
+              // Split says why it cannot.
+              c.byKey == null ? c.call(now) : c.byKey!(now);
             },
-      icon: Icon(explorerCommandIcon(c, scope), size: 20),
-      label: Text(c.label(scope)),
+      icon: explorerCommandArt(c, scope, size: 20),
+      label: Text(
+        c == AppCommands.splitView && c.isOn!(scope)
+            ? 'Close the split'
+            : c.label(scope),
+      ),
     );
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -95,8 +101,9 @@ class ExplorerCompactTabs extends ConsumerWidget {
           child: Wrap(
             alignment: WrapAlignment.spaceBetween,
             children: [
-              command(AppCommands.newTab, closes: true),
-              command(AppCommands.reopenTab, closes: true),
+              command(AppCommands.newTab),
+              command(AppCommands.splitView),
+              command(AppCommands.reopenTab),
             ],
           ),
         ),
@@ -123,7 +130,7 @@ class _TabRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = ExplorerStyle.of(context);
-    final side = tab.sides[tab.side];
+    final side = tab.front;
     return Material(
       color: front ? s.toggled : Colors.transparent,
       child: Row(

@@ -14,10 +14,13 @@ import '../state/thumbnail_reload.dart';
 import 'add_remote_dialog.dart';
 import 'browser_pane.dart';
 import 'column_header.dart';
+import 'commands/app_commands.dart' show CommandScope;
+import 'commands/split_commands.dart';
 import 'commands/thumbnail_commands.dart' show loadAllThumbnails, refreshPane;
 import 'connection_test_dialog.dart';
 import 'encrypt_remote_dialog.dart';
 import 'folder_tools.dart';
+import 'icons/app_glyph.dart';
 import 'new_folder_action.dart';
 import 'paste_action.dart';
 import 'scan_from_desktop_sheet.dart';
@@ -170,7 +173,6 @@ Future<void> showMobileActionsSheet(
   BuildContext context,
   WidgetRef ref,
   int index, {
-  required bool primary,
   required bool compact,
 }) => showModalBottomSheet<void>(
   context: context,
@@ -182,7 +184,8 @@ Future<void> showMobileActionsSheet(
       final ctrl = wref.read(paneProvider(index).notifier);
       final remote = state.remote;
       final hasRemote = remote != null;
-      final split = wref.watch(mobileSplitProvider);
+      final split = !wref.watch(singlePaneProvider);
+      final blocked = splitBlocked(CommandScope(context, ref));
       final orientation = wref.watch(paneSplitOrientationProvider);
       final prefs = wref.watch(thumbnailPrefsProvider);
       final thumbsToggleable = hasRemote && !prefs.never;
@@ -266,29 +269,43 @@ Future<void> showMobileActionsSheet(
                   ),
                 ),
               ],
-              if (primary) ...[
-                _sectionLabel(c, 'Layout'),
-                _tile(
-                  c,
-                  split ? Icons.splitscreen : Icons.splitscreen_outlined,
-                  split ? 'Close split view' : 'Split view',
-                  () {
-                    close();
-                    _toggleSplit(ref);
-                  },
-                  tint: split ? c.primary : null,
-                ),
-                if (split) ...[
-                  orientItem('Adaptive', PaneSplitOrientation.adaptive),
-                  orientItem('Side by side', PaneSplitOrientation.sideBySide),
-                  orientItem('Stacked', PaneSplitOrientation.stacked),
-                ],
-              ],
-              if (!primary)
-                _tile(c, Icons.close_fullscreen, 'Close second pane', () {
+              _sectionLabel(c, 'Layout'),
+              if (split && state.tabs.length < 2)
+                _tile(c, Icons.add, 'New tab', () {
                   close();
-                  _closeSplit(ref);
+                  ctrl.newTab();
                 }),
+              ListTile(
+                leading: AppGlyph(
+                  Glyph.splitView,
+                  size: 22,
+                  color: split ? c.primary : c.textMuted,
+                  style: GlyphStyle.soft,
+                ),
+                title: Text(
+                  split ? 'Close the split' : 'Split',
+                  style: TextStyle(color: c.text, fontSize: 15),
+                ),
+                subtitle: blocked == null
+                    ? null
+                    : Text(
+                        blocked,
+                        style: TextStyle(color: c.textMuted, fontSize: 12),
+                      ),
+                onTap: () {
+                  close();
+                  toggleSplit(CommandScope(context, ref));
+                },
+              ),
+              if (split) ...[
+                _tile(c, Icons.close, 'Close this side', () {
+                  close();
+                  closeSplitSide(context, ref, index);
+                }),
+                orientItem('Adaptive', PaneSplitOrientation.adaptive),
+                orientItem('Side by side', PaneSplitOrientation.sideBySide),
+                orientItem('Stacked', PaneSplitOrientation.stacked),
+              ],
               if (hasRemote) ...[
                 _sectionLabel(c, 'Tools'),
                 _tile(c, Icons.straighten, 'Folder size', () {
@@ -448,7 +465,7 @@ class _AdvancedSectionState extends State<_AdvancedSection> {
           _tile(
             c,
             Icons.compare_arrows,
-            'Compare with other pane',
+            'Compare with the other side',
             () => _run(
               () => showCompareDialog(widget.callerContext, widget.callerRef),
             ),
@@ -587,23 +604,12 @@ Future<void> _deleteRemote(
     /* surfaced via the (unchanged) list if it fails */
   }
   if (!context.mounted) return;
-  if (ref.read(paneProvider(0)).remote == remote) {
-    ref.read(paneProvider(0).notifier).clear();
+  for (final pane in const [0, 1]) {
+    if (ref.read(paneProvider(pane)).remote == remote) {
+      ref.read(paneProvider(pane).notifier).clear();
+    }
   }
   ref.invalidate(remotesProvider);
-}
-
-// ── shared: split helpers (used by header + sheet) ───────────────────────────
-
-void _toggleSplit(WidgetRef ref) {
-  final on = ref.read(mobileSplitProvider);
-  ref.read(mobileSplitProvider.notifier).state = !on;
-  if (on) ref.read(activePaneProvider.notifier).state = 0;
-}
-
-void _closeSplit(WidgetRef ref) {
-  ref.read(mobileSplitProvider.notifier).state = false;
-  ref.read(activePaneProvider.notifier).state = 0;
 }
 
 IconData _orientationIcon(PaneSplitOrientation o) => switch (o) {

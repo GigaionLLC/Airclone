@@ -25,14 +25,19 @@ import 'mac_compact_sheet.dart';
 import 'mac_icons.dart';
 import 'mac_sidebar.dart' show macMountsOf, showMacPlaceMenu;
 import 'mac_sidebar_sections.dart';
+import 'mac_split_button.dart';
 import 'mac_style.dart';
 import 'mac_touch_select.dart' show MacCompactButton;
 
 /// Favorites, Cloud and Locations as grouped lists. An empty group is not there,
 /// except that a remote can always be added.
 class MacCompactBrowse extends ConsumerWidget {
-  const MacCompactBrowse({super.key, required this.pane});
+  const MacCompactBrowse({super.key, required this.pane, this.whole = true});
   final int pane;
+
+  /// The page is about nothing else. A side of a split has no title and no
+  /// buttons of its own.
+  final bool whole;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -87,7 +92,10 @@ class MacCompactBrowse extends ConsumerWidget {
     ];
     return MacCompactPage(
       title: 'Browse',
+      bar: whole,
       buttons: [
+        // The bar has nothing else to show there.
+        const MacSplitButton(plain: true, word: true),
         MacCompactButton(
           glyph: Glyph.settings,
           label: 'Settings',
@@ -191,11 +199,15 @@ class MacCompactPage extends StatefulWidget {
   const MacCompactPage({
     super.key,
     required this.title,
+    this.bar = true,
     this.buttons = const [],
     this.onPull,
     required this.children,
   });
   final String title;
+
+  /// With the title and the bar.
+  final bool bar;
   final List<Widget> buttons;
 
   /// Pulled down at its top.
@@ -259,7 +271,7 @@ class _MacCompactPageState extends State<MacCompactPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (!low) MacLargeTitle(widget.title),
+                if (!low && widget.bar) MacLargeTitle(widget.title),
                 ...widget.children,
               ],
             ),
@@ -272,26 +284,28 @@ class _MacCompactPageState extends State<MacCompactPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ConstrainedBox(
-            constraints: BoxConstraints(minHeight: s.size.compactBar),
-            child: Row(
-              children: [
-                const SizedBox(width: MacSizes.compactInset),
-                Expanded(
-                  child: _passed || low
-                      ? Semantics(
-                          header: true,
-                          child: Text(widget.title, style: s.titleText),
-                        )
-                      : const SizedBox.shrink(),
-                ),
-                const MacTabsButton(),
-                ...widget.buttons,
-                const SizedBox(width: Space.x1),
-              ],
+          if (widget.bar)
+            ConstrainedBox(
+              constraints: BoxConstraints(minHeight: s.size.compactBar),
+              child: Row(
+                children: [
+                  const SizedBox(width: MacSizes.compactInset),
+                  Expanded(
+                    child: _passed || low
+                        ? Semantics(
+                            header: true,
+                            child: Text(widget.title, style: s.titleText),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                  const MacTabsButton(),
+                  ...widget.buttons,
+                  const SizedBox(width: Space.x1),
+                ],
+              ),
             ),
-          ),
           Expanded(
+            key: const ValueKey('list'),
             child: switch (widget.onPull) {
               final pull? => RefreshIndicator(
                 color: s.accent,

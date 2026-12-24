@@ -114,8 +114,10 @@ class ExplorerCrumbs extends ConsumerWidget {
       double measure(String text) => _crumbWidth(context, style, text);
 
       final room = max(0.0, box.maxWidth - _editRoom);
+      // With a folder, the remote keeps its chevron too.
+      final least = more + (titles.length > 2 ? 2 : 1) * chevron;
       // No room for buttons: only where it is. A press starts typing.
-      if (room < more + chevron + (sizing.touch ? sizing.button : 0)) {
+      if (room < least + (sizing.touch ? sizing.button : 0)) {
         return Align(
           alignment: Alignment.centerLeft,
           child: _name(titles.last, style, remote: titles.length == 2),
@@ -127,7 +129,7 @@ class ExplorerCrumbs extends ConsumerWidget {
         widths,
         room,
         more: more,
-        least: chevron + _leastFolder,
+        least: chevron + min(_leastFolder, room - least),
       );
 
       final rest = Builder(

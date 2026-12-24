@@ -122,7 +122,8 @@ class _ExplorerTransfersButtonState
             final width =
                 ExplorerTransfersButton.widthOf(context, text, style) +
                 Space.x2;
-            if (widget.width + width > box.maxWidth) continue;
+            // The announcer takes one pixel.
+            if (widget.width + width + 1 > box.maxWidth) continue;
             (note, noteWidth) = (text, width);
             break;
           }

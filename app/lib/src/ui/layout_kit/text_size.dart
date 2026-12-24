@@ -22,3 +22,16 @@ double textScaleOf(BuildContext context) =>
 /// with only a size in it would lose the font of the skin.
 TextStyle barButtonText(BuildContext context, {double size = 12}) =>
     DefaultTextStyle.of(context).style.merge(TextStyle(fontSize: size));
+
+/// How wide the one line [text] is in [style], at the text size of [context].
+double textWidth(BuildContext context, String text, TextStyle style) {
+  final painter = TextPainter(
+    text: TextSpan(text: text, style: style),
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+    maxLines: 1,
+  )..layout();
+  final width = painter.width;
+  painter.dispose();
+  return width;
+}

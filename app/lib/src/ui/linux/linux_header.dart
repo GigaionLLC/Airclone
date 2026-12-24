@@ -19,6 +19,7 @@ import 'linux_menu.dart';
 import 'linux_path_field.dart';
 import 'linux_search_field.dart';
 import 'linux_sidebar.dart' show LinuxMainMenuButton;
+import 'linux_split_button.dart';
 import 'linux_style.dart';
 import 'linux_view_button.dart';
 
@@ -84,7 +85,7 @@ class LinuxHeader extends ConsumerWidget {
   /// path left.
   static bool fitsOneRow(BuildContext context, double width) {
     final touch = LinuxStyle.of(context).size.input == LinuxInput.touch;
-    return width >= (touch ? 610 : 520) * (textScaleOf(context) + 3) / 4;
+    return width >= (touch ? 655 : 556) * (textScaleOf(context) + 3) / 4;
   }
 
   /// Whether the path has a row of its own: on a phone with large text a name
@@ -103,7 +104,7 @@ class LinuxHeader extends ConsumerWidget {
   /// Whether the path has enough left beside a button for the console, which is
   /// in the main menu too. With large text it needs more.
   static bool _hasConsole(BuildContext context) =>
-      MediaQuery.sizeOf(context).width >= 750 * (textScaleOf(context) + 3) / 4;
+      MediaQuery.sizeOf(context).width >= 790 * (textScaleOf(context) + 3) / 4;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -214,6 +215,10 @@ class LinuxHeader extends ConsumerWidget {
                             enabled: files,
                           ),
                           gap,
+                          if (!narrow) ...[
+                            LinuxSplitButton(word: _wordRoom(context) > 0),
+                            gap,
+                          ],
                           if (!narrow && _hasConsole(context)) ...[
                             LinuxCommandButton(AppCommands.console),
                             gap,
@@ -223,7 +228,10 @@ class LinuxHeader extends ConsumerWidget {
                             LinuxJobsButton(
                               room: narrow ? 0 : _wordRoom(context),
                             ),
-                          if (oneRow) const LinuxTabsButton(),
+                          if (oneRow) ...const [
+                            LinuxSplitButton(),
+                            LinuxTabsButton(),
+                          ],
                           if (steps) ...const [LinuxViewButton(), gap],
                           if (!sidebar) ...const [LinuxMainMenuButton(), gap],
                         ],

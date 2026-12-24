@@ -80,6 +80,7 @@ final aircloneKeys = LayoutKeys({
   'newTab': [const CommandKey(_K.keyT, control: true)],
   'closeTab': [const CommandKey(_K.keyW, control: true)],
   'reopenTab': [const CommandKey(_K.keyT, control: true, shift: true)],
+  'splitView': [const CommandKey(_K.keyS, control: true, shift: true)],
 });
 
 /// What Explorer and the Linux file manager have in common. Neither changes it
@@ -140,4 +141,5 @@ final commonKeys = <String, List<CommandKey>>{
   'newTab': [const CommandKey(_K.keyT, primary: true)],
   'closeTab': [const CommandKey(_K.keyW, primary: true)],
   'reopenTab': [const CommandKey(_K.keyT, primary: true, shift: true)],
+  'splitView': [const CommandKey(_K.keyS, primary: true, shift: true)],
 };

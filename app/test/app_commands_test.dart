@@ -273,7 +273,7 @@ void main() {
     var s = shell.scope(pane: 0);
     expect(AppCommands.copyToOther.applies(s), isTrue);
     expect(AppCommands.copyToOther.blocked(s), isNull);
-    expect(AppCommands.copyToOther.label(s), 'Copy to other pane');
+    expect(AppCommands.copyToOther.label(s), 'Copy to the other side');
     expect(AppCommands.copyToOther.detail!(s), 'box:');
     await shell.pane(1).open(kDrive);
     s = shell.scope(pane: 0);
@@ -399,7 +399,11 @@ void main() {
     tester,
   ) async {
     final shell = await pumpShell(tester);
-    expect(_ids(shell.scope(), CommandMenus.tab), ['newTab', 'closeTab']);
+    expect(_ids(shell.scope(), CommandMenus.tab), [
+      'newTab',
+      'splitView',
+      'closeTab',
+    ]);
     shell.container.read(windowTabsProvider.notifier).enter();
     WindowTabsState tabs() => shell.container.read(windowTabsProvider);
     final first = tabs().tabs.single.id;

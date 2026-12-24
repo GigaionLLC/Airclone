@@ -132,7 +132,8 @@ class MacTvStyle extends KitTvStyle {
   @override
   KitTvWords get words => const KitTvWords(
     home: macHome,
-    otherSide: 'Second Pane',
+    otherSide: 'Other Side',
+    closeSide: 'Close This Side',
     addRemote: 'Add Remote\u2026',
     remotesFailed: 'Could Not Load. Try Again',
     tryAgain: 'Try Again',
@@ -176,6 +177,7 @@ class MacTvStyle extends KitTvStyle {
       KitTvIcon.more => Glyph.more,
       KitTvIcon.search => Glyph.search,
       KitTvIcon.paste => Glyph.paste,
+      KitTvIcon.split => Glyph.splitView,
       KitTvIcon.otherSide => Glyph.openInOtherPane,
       KitTvIcon.clear || KitTvIcon.cancelMenu => Glyph.close,
       KitTvIcon.tryAgain || KitTvIcon.retryMenu => Glyph.refresh,
@@ -248,7 +250,7 @@ class MacTvStyle extends KitTvStyle {
 }
 
 /// The order of the menus of a window (`mac_menus.dart`), without what floats
-/// over the files or needs a second pane.
+/// over the files.
 class _Menus extends KitTvMenus {
   const _Menus();
 
@@ -311,7 +313,7 @@ class _Menus extends KitTvMenus {
       [_new],
     ]),
     tabs(s),
-    ...unsplit(s),
+    ...sides(s),
     _line,
     ...rows(s, KitTvMenus.tools),
   ];
@@ -338,6 +340,7 @@ class _Menus extends KitTvMenus {
         [
           AppCommands.openItem,
           AppCommands.openNewTab,
+          AppCommands.openOtherPane,
           AppCommands.openExternal,
           AppCommands.showInFolder,
         ],

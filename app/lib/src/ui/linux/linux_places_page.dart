@@ -20,6 +20,7 @@ import '../layout_kit/address.dart';
 import '../layout_kit/home_pick.dart';
 import '../layout_kit/places.dart';
 import '../layout_kit/service_name.dart';
+import '../layout_kit/sides.dart' show KitSideScope;
 import '../layout_kit/storage.dart';
 import '../layout_kit/text_size.dart';
 import '../overflow_name.dart';
@@ -379,7 +380,10 @@ class _LinuxPlacesPageState extends ConsumerState<LinuxPlacesPage> {
           return ListView.builder(
             controller: _scroll,
             primary: false,
-            padding: const EdgeInsets.symmetric(vertical: LinuxSizes.gridTop),
+            // Not below the sentence that is over an empty side.
+            padding: KitSideScope.of(context) == null
+                ? const EdgeInsets.symmetric(vertical: LinuxSizes.gridTop)
+                : const EdgeInsets.only(bottom: LinuxSizes.gridTop),
             itemCount: _rows.length,
             itemExtentBuilder: (i, _) =>
                 i < _rows.length ? _rows[i].height : null,

@@ -271,7 +271,7 @@ void main() {
     await r.pane(1).open(kDrive);
     r.pane(1).toggleSelect('alpha.txt');
     await r.settle();
-    expect(r.tip('moveToOther'), contains('Both panes show the same folder'));
+    expect(r.tip('moveToOther'), contains('Both sides show the same folder'));
 
     r.container.read(singlePaneProvider.notifier).state = true;
     await r.settle();

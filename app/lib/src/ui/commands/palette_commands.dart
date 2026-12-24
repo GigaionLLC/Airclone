@@ -16,10 +16,14 @@ final _menus = [
   AppCommands.thumbnails,
 ];
 
+/// What two sides are called elsewhere.
+const kSplitAlsoCalled =
+    'dual two panes sides commander split view second pane';
+
 /// Words people also look for. Not "remove" for Delete: it has "move" in it, and
 /// Enter runs the first row.
 const _alsoCalled = {
-  'splitView': 'dual two panes commander',
+  'splitView': kSplitAlsoCalled,
   'details': 'inspector info',
   'navPane': 'sidebar',
   'findDuplicates': 'dedupe redundant',
@@ -49,6 +53,7 @@ List<PaletteAction> paletteCommands(CommandScope s) {
     return PaletteAction(
       label: label,
       icon: c.icon?.call(s) ?? Icons.chevron_right,
+      glyph: c.glyph,
       hint: s.shortcutOf(c),
       keywords: _alsoCalled[c.id] ?? '',
       run: () => c.call(s),

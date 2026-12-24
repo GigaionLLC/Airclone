@@ -1,0 +1,607 @@
+/// The Split button and two sides, in the whole app: every look, on every kind
+/// of screen. What is behind it is in `split_sides_test.dart`, how two sides
+/// share their room in `kit_sides_test.dart`.
+library;
+
+import 'package:airclone/src/state/app_layout.dart';
+import 'package:airclone/src/state/browser_controller.dart';
+import 'package:airclone/src/state/device_form.dart';
+import 'package:airclone/src/state/pane_layout.dart';
+import 'package:airclone/src/state/remotes_provider.dart';
+import 'package:airclone/src/state/window_tabs.dart';
+import 'package:airclone/src/ui/commands/side_panes.dart';
+import 'package:airclone/src/ui/commands/split_commands.dart';
+import 'package:airclone/src/ui/layout_kit/sides_fit.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/console_rig.dart' show kPhotos;
+import 'support/shell_harness.dart';
+import 'support/split_rig.dart';
+import 'support/tv_remote.dart';
+
+const _looks = ['airclone', 'explorer', 'mac', 'linux'];
+
+/// Those with tabs for the whole window.
+const _windowed = ['explorer', 'mac', 'linux'];
+
+const _screens = [
+  (DeviceForm.desktop, Size(1280, 800)),
+  (DeviceForm.desktop, Size(960, 640)),
+  (DeviceForm.desktop, Size(700, 500)),
+  (DeviceForm.desktop, Size(600, 420)),
+  (DeviceForm.tablet, Size(768, 1024)),
+  (DeviceForm.tablet, Size(1024, 768)),
+  (DeviceForm.phone, Size(360, 640)),
+  (DeviceForm.phone, Size(360, 800)),
+  (DeviceForm.phone, Size(412, 915)),
+  (DeviceForm.phone, Size(800, 360)),
+];
+
+String _name(DeviceForm d, Size s) =>
+    '${d.name} ${s.width.round()}x${s.height.round()}';
+
+extension on Shell {
+  bool get split => !container.read(singlePaneProvider);
+  int get active => container.read(activePaneProvider);
+  SidesFit get fit => container.read(sidePanesProvider).sides;
+  WindowTabs get win => container.read(windowTabsProvider.notifier);
+  WindowTabsState get tabs => container.read(windowTabsProvider);
+
+  Future<void> press(Finder what) async {
+    await tester.tap(what.hitTestable().first);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> pressSplit() => press(splitButton);
+
+  /// Splits, with `work:Trips` on the new side.
+  Future<void> two() async {
+    await pressSplit();
+    await pane(1).open(kDrive);
+    await pane(1).navigateTo('Trips');
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> keySplit() async {
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+  }
+}
+
+/// The button is all there, large enough, and says what it is and does.
+void _expectButton(
+  WidgetTester t, {
+  required bool on,
+  required DeviceForm device,
+  required String why,
+}) {
+  final button = splitButton.hitTestable();
+  expect(button, findsWidgets, reason: why);
+  final rect = t.getRect(button.first);
+  final screen = Offset.zero & t.view.physicalSize;
+  expect(
+    screen.contains(rect.topLeft) &&
+        screen.contains(rect.bottomRight - const Offset(.01, .01)),
+    isTrue,
+    reason: '$rect, $why',
+  );
+  // Whether a finger is what people use comes from the computer it runs on in
+  // the Airclone layout.
+  final least = device == DeviceForm.desktop ? 24.0 : 28.0;
+  expect(rect.shortestSide, greaterThanOrEqualTo(least), reason: why);
+  final tip = t.widget<Tooltip>(button.first).message!;
+  expect(tip, startsWith(on ? 'Close the split' : 'Split'), reason: why);
+  if (device == DeviceForm.desktop) {
+    expect(tip, contains('Ctrl+Shift+S'), reason: why);
+  }
+  expect(
+    t.getSemantics(find.bySemanticsLabel(SplitButtonLook.label).first),
+    isSemantics(isButton: true, hasToggledState: true, isToggled: on),
+    reason: why,
+  );
+}
+
+Future<void> _fits(
+  WidgetTester t,
+  String look,
+  DeviceForm device,
+  Size size, {
+  double textScale = 0.5,
+  Brightness brightness = Brightness.light,
+  TextDirection direction = TextDirection.ltr,
+}) async {
+  final handle = t.ensureSemantics();
+  final shell = await pumpSplit(
+    t,
+    look,
+    device: device,
+    size: size,
+    textScale: textScale,
+    brightness: brightness,
+    direction: direction,
+  );
+  final why = '$look, ${_name(device, size)}';
+  expect(t.takeException(), isNull, reason: why);
+  _expectButton(t, on: false, device: device, why: why);
+  final fit = shell.fit;
+  final reason = splitButton.hitTestable().evaluate().first.widget as Tooltip;
+  await shell.pressSplit();
+  expect(t.takeException(), isNull, reason: '$why, split');
+  if (!fit.splits) {
+    // It says why, in the tooltip and to a finger.
+    expect(shell.split, isFalse, reason: why);
+    final said = reason.message!.split('\n').last;
+    expect(
+      said,
+      anyOf(startsWith('Make'), startsWith('Turn'), endsWith('sides')),
+    );
+    expect(find.text('$said.'), findsOneWidget, reason: why);
+    handle.dispose();
+    return;
+  }
+  expect(shell.split, isTrue, reason: why);
+  expect(shell.active, 1, reason: why);
+  expect(chooseForSide.hitTestable(), findsOneWidget, reason: why);
+  expect(shell.state(0).path, 'Trips/2026', reason: why);
+  expect(shell.state(1).remote, isNull, reason: why);
+  _expectButton(t, on: true, device: device, why: '$why, split');
+  final both = shell.fit.both;
+  expect(
+    closeSide(0).hitTestable(),
+    both ? findsOneWidget : findsNothing,
+    reason: why,
+  );
+  expect(closeSide(1).hitTestable(), findsOneWidget, reason: why);
+
+  // A folder on both, and then the new one away again.
+  await shell.pane(1).open(kDrive);
+  await t.pumpAndSettle();
+  expect(t.takeException(), isNull, reason: '$why, two folders');
+  await shell.press(closeSide(1));
+  expect(shell.split, isFalse, reason: why);
+  expect(shell.state(shell.active).path, 'Trips/2026', reason: why);
+  expect(t.takeException(), isNull, reason: '$why, closed');
+  handle.dispose();
+}
+
+void main() {
+  group('the button', () {
+    for (final look in _looks) {
+      for (final (device, size) in _screens) {
+        testWidgets('$look, ${_name(device, size)}', (t) async {
+          await _fits(t, look, device, size);
+        }, variant: shellPlatform);
+      }
+    }
+  });
+
+  group('with text twice as large, dark and right to left', () {
+    for (final look in _looks) {
+      for (final (device, size) in _screens) {
+        testWidgets('$look, ${_name(device, size)}', (t) async {
+          await _fits(
+            t,
+            look,
+            device,
+            size,
+            textScale: 1,
+            brightness: Brightness.dark,
+            direction: TextDirection.rtl,
+          );
+        }, variant: shellPlatform);
+      }
+    }
+  });
+
+  group('while the window gets smaller', () {
+    for (final look in _looks) {
+      testWidgets('$look: the button never goes away', (t) async {
+        final shell = await pumpSplit(t, look);
+        for (final split in [false, true]) {
+          if (split) {
+            await shell.resize(const Size(1280, 800));
+            await shell.two();
+          }
+          for (var w = 1280.0; w >= 420; w -= 43) {
+            await shell.resize(Size(w, 800));
+            final why = '$look at $w, ${split ? 'two sides' : 'one side'}';
+            expect(t.takeException(), isNull, reason: why);
+            expect(splitButton.hitTestable(), findsWidgets, reason: why);
+          }
+        }
+      }, variant: shellPlatform);
+
+      testWidgets('$look: without room for both there is one at a time', (
+        t,
+      ) async {
+        final shell = await pumpSplit(t, look);
+        await shell.two();
+        expect(shell.fit, SidesFit.beside);
+        // Not enough for two in any way, whatever is beside them.
+        await shell.resize(const Size(440, 320));
+        expect(t.takeException(), isNull);
+        expect(shell.split, isTrue);
+        expect(shell.fit, SidesFit.oneAtATime);
+        expect(splitButton.hitTestable(), findsWidgets);
+        expect(closeSide(0), findsNothing);
+        expect(closeSide(1).hitTestable(), findsOneWidget);
+        await shell.press(find.text('2026'));
+        expect(shell.active, 0);
+        expect(closeSide(0).hitTestable(), findsOneWidget);
+        await shell.resize(const Size(1280, 800));
+        expect(shell.fit, SidesFit.beside);
+        expect(shell.state(0).path, 'Trips/2026');
+        expect(shell.state(1).path, 'Trips');
+      }, variant: shellPlatform);
+    }
+  });
+
+  group('two sides', () {
+    for (final look in _looks) {
+      testWidgets('$look: the button closes the split again', (t) async {
+        final shell = await pumpSplit(t, look);
+        await shell.pressSplit();
+        await shell.pressSplit();
+        expect(shell.split, isFalse);
+        expect(shell.state(shell.active).path, 'Trips/2026');
+        expect(chooseForSide, findsNothing);
+      }, variant: shellPlatform);
+
+      for (final closed in [0, 1]) {
+        for (final active in [0, 1]) {
+          testWidgets('$look: the x of side $closed keeps the other, with side '
+              '$active in use', (t) async {
+            final shell = await pumpSplit(t, look);
+            await shell.two();
+            shell.set(activePaneProvider, active);
+            await t.pumpAndSettle();
+            expect(
+              find.descendant(
+                of: closeSide(closed),
+                matching: find.byTooltip('Close this side'),
+              ),
+              findsWidgets,
+            );
+            await shell.press(closeSide(closed));
+            expect(shell.split, isFalse);
+            expect(
+              shell.state(shell.active).path,
+              ['Trips/2026', 'Trips'][1 - closed],
+            );
+          }, variant: shellPlatform);
+        }
+      }
+
+      testWidgets('$look: pressing a side makes it the one in use', (t) async {
+        final shell = await pumpSplit(t, look);
+        await shell.two();
+        await t.tapAt(t.getCenter(find.text('plan.txt').first));
+        await t.pumpAndSettle();
+        expect(shell.active, 0);
+        await t.tapAt(t.getCenter(find.text('2025').first));
+        await t.pumpAndSettle();
+        expect(shell.active, 1);
+      }, variant: shellPlatform);
+
+      testWidgets('$look: the side that was there keeps its place', (t) async {
+        final shell = await pumpSplit(t, look, size: const Size(1280, 420));
+        double at() {
+          final list = Scrollable.of(
+            t.element(find.text('old town.jpg').first),
+          );
+          return list.position.pixels;
+        }
+
+        Scrollable.of(
+          t.element(find.text('old town.jpg').first),
+        ).position.jumpTo(20);
+        await t.pumpAndSettle();
+        final was = at();
+        await shell.press(find.text('old town.jpg'));
+        expect(shell.state(0).selectionCount, 1);
+        await shell.pressSplit();
+        expect(at(), was);
+        expect(shell.state(0).selectionCount, 1);
+        await shell.press(closeSide(1));
+        expect(at(), was);
+        expect(shell.state(0).selectionCount, 1);
+      }, variant: shellPlatform);
+    }
+
+    for (final look in _windowed) {
+      testWidgets('$look: a closed side can be opened again', (t) async {
+        final shell = await pumpSplit(t, look);
+        await shell.two();
+        await shell.press(closeSide(1));
+        await shell.pressSplit();
+        await shell.press(find.text('Open "Trips" again'));
+        expect(shell.split, isTrue);
+        expect(shell.state(1).path, 'Trips');
+        expect(chooseForSide, findsNothing);
+      }, variant: shellPlatform);
+
+      testWidgets('$look: the arrow keys go on in the side that stays', (
+        t,
+      ) async {
+        final shell = await pumpSplit(t, look);
+        await shell.two();
+        await shell.press(closeSide(1));
+        await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await t.pumpAndSettle();
+        expect(shell.state(0).hasSelection, isTrue);
+      }, variant: shellPlatform);
+
+      testWidgets('$look: only the tab that was split is', (t) async {
+        final shell = await pumpSplit(t, look);
+        await shell.two();
+        final first = shell.tabs.tabs.first.id;
+        shell.win.openNew(remote: kBox);
+        await t.pumpAndSettle();
+        expect(
+          t.widget<Tooltip>(splitButton.first).message,
+          startsWith('Split'),
+        );
+        expect(closeSide(0), findsNothing);
+        shell.win.select(first);
+        await t.pumpAndSettle();
+        expect(
+          t.widget<Tooltip>(splitButton.first).message,
+          startsWith('Close'),
+        );
+        expect(closeSide(0), findsOneWidget);
+        expect(closeSide(1), findsOneWidget);
+        expect(shell.state(1).path, 'Trips');
+      }, variant: shellPlatform);
+
+      testWidgets('$look: a split comes back with the tabs of last time', (
+        t,
+      ) async {
+        const size = Size(1024, 768);
+        var shell = await pumpSplit(
+          t,
+          look,
+          device: DeviceForm.tablet,
+          size: size,
+        );
+        await shell.two();
+        await t.pump(const Duration(seconds: 5));
+        final prefs = await SharedPreferences.getInstance();
+        final kept = {
+          for (final k in prefs.getKeys())
+            if (k.startsWith('window_tabs')) k: prefs.get(k)!,
+        };
+        expect(kept, isNotEmpty);
+        await t.pumpWidget(const SizedBox());
+        SharedPreferences.resetStatic();
+        SharedPreferences.setMockInitialValues({
+          ...kept,
+          'show_experimental_layouts': true,
+          'layout_tablet': look,
+        });
+        shell = await pumpShell(
+          t,
+          size: size,
+          open: null,
+          prefs: {
+            ...kept,
+            'show_experimental_layouts': true,
+            'layout_tablet': look,
+          },
+          overrides: [
+            deviceFormProvider.overrideWith(
+              () => FixedDevice(DeviceForm.tablet),
+            ),
+            remotesProvider.overrideWith((_) => const [kBox, kPhotos, kDrive]),
+          ],
+        );
+        expect(shell.split, isTrue);
+        expect(closeSide(0).hitTestable(), findsOneWidget);
+        expect(closeSide(1).hitTestable(), findsOneWidget);
+        expect(shell.state(1).path, 'Trips');
+      }, variant: shellPlatform);
+    }
+  });
+
+  group('the key', () {
+    for (final look in _looks) {
+      testWidgets('$look: splits and closes the split', (t) async {
+        final shell = await pumpSplit(t, look);
+        await shell.keySplit();
+        expect(shell.split, isTrue);
+        expect(chooseForSide, findsOneWidget);
+        await shell.keySplit();
+        expect(shell.split, isFalse);
+      }, variant: shellPlatform);
+
+      testWidgets('$look: also while something is typed', (t) async {
+        final shell = await pumpSplit(t, look);
+        shell.pane(0).openSearchBox();
+        await t.pumpAndSettle();
+        final field = find.byType(EditableText).hitTestable();
+        if (field.evaluate().isEmpty) {
+          await t.tap(find.bySemanticsLabel(RegExp('^Search')).first);
+          await t.pumpAndSettle();
+        }
+        await t.showKeyboard(find.byType(EditableText).hitTestable().first);
+        await t.enterText(
+          find.byType(EditableText).hitTestable().first,
+          'lake',
+        );
+        await t.pumpAndSettle();
+        await shell.keySplit();
+        expect(shell.split, isTrue);
+        expect(shell.state(0).filter, 'lake');
+      }, variant: shellPlatform);
+
+      testWidgets('$look: without room it says why', (t) async {
+        final shell = await pumpSplit(t, look, size: const Size(440, 330));
+        expect(shell.fit, SidesFit.no);
+        // So narrow, the Airclone layout is its phone page, without keys.
+        await (look == 'airclone' ? shell.pressSplit() : shell.keySplit());
+        expect(shell.split, isFalse);
+        expect(
+          find.text('Make the window wider to show two sides.'),
+          findsOneWidget,
+        );
+      }, variant: shellPlatform);
+    }
+  });
+
+  group('open on the other side', () {
+    final entry = find.textContaining(
+      RegExp('^Open on the other side', caseSensitive: false),
+    );
+    Future<void> rightClick(WidgetTester t, Finder what) async {
+      await t.tapAt(t.getCenter(what), buttons: kSecondaryButton);
+      await t.pumpAndSettle();
+    }
+
+    for (final look in _looks) {
+      testWidgets('$look: a folder, splitting for it', (t) async {
+        final shell = await pumpSplit(t, look);
+        await rightClick(t, find.text('Coast').first);
+        // One entry with the three ways to open a folder.
+        if (look == 'linux') await shell.press(find.text('Open'));
+        await shell.press(entry);
+        expect(shell.split, isTrue);
+        expect(shell.state(0).path, 'Trips/2026');
+        expect(shell.state(1).path, 'Trips/2026/Coast');
+        // In a split it goes to the side that is there.
+        await rightClick(t, find.text('Mountains').first);
+        if (look == 'linux') await shell.press(find.text('Open'));
+        await shell.press(entry);
+        expect(shell.state(1).path, 'Trips/2026/Mountains');
+      }, variant: shellPlatform);
+
+      testWidgets('$look: a place of the side bar', (t) async {
+        final shell = await pumpSplit(t, look);
+        await rightClick(t, find.text('box').first);
+        await shell.press(entry);
+        expect(shell.split, isTrue);
+        expect(shell.state(0).path, 'Trips/2026');
+        expect(shell.state(1).remote, kBox);
+      }, variant: shellPlatform);
+    }
+  });
+
+  group('the console', () {
+    for (final look in _looks) {
+      testWidgets('$look: stays with its side when that is split', (t) async {
+        final shell = await pumpSplit(t, look);
+        shell.pane(0).toggleConsole();
+        await t.pumpAndSettle();
+        final id = shell.state(0).consolePanel;
+        expect(id, isNotNull);
+        await shell.pressSplit();
+        expect(t.takeException(), isNull);
+        expect(shell.state(0).consolePanel, id);
+        expect(shell.state(1).consolePanel, isNull);
+        await shell.pressSplit();
+        expect(shell.state(shell.active).consolePanel, id);
+      }, variant: shellPlatform);
+    }
+  });
+
+  group('Back', () {
+    for (final look in _looks) {
+      testWidgets('$look, phone: closes the side with nothing open', (t) async {
+        final shell = await pumpSplit(
+          t,
+          look,
+          device: DeviceForm.phone,
+          size: const Size(360, 800),
+        );
+        await shell.pressSplit();
+        expect(shell.split, isTrue);
+        await t.binding.handlePopRoute();
+        await t.pumpAndSettle();
+        expect(shell.split, isFalse);
+        expect(shell.state(shell.active).path, 'Trips/2026');
+      }, variant: shellPlatform);
+    }
+  });
+
+  group('on a television', () {
+    for (final look in _windowed) {
+      for (final text in [1.0, 2.0]) {
+        testWidgets('$look, text ${text.round()}00%: one side at a time', (
+          t,
+        ) async {
+          final r = await TvRemote.start(
+            t,
+            layout: AppLayout.values.byName(look),
+            text: text,
+          );
+          bool split() => !r.container.read(singlePaneProvider);
+          await r.left();
+          await r.goTo('work');
+          await r.ok();
+          await r.goTo('Split');
+          await r.ok();
+          expect(split(), isTrue);
+          expect(find.textContaining('Side 2 of 2'), findsOneWidget);
+          expect(chooseForSide, findsOneWidget);
+          await r.goTo('box');
+          await r.ok();
+          expect(r.pane.remote?.name, 'box');
+          final other = RegExp('Other side', caseSensitive: false);
+          await r.goTo(other);
+          await r.ok();
+          expect(r.pane.remote?.name, 'work');
+          expect(find.textContaining('Side 1 of 2'), findsOneWidget);
+          await r.goTo(other);
+          await r.ok();
+          expect(r.pane.remote?.name, 'box');
+          await r.goTo('More');
+          await r.ok();
+          await r.goTo(RegExp('Close this side', caseSensitive: false));
+          await r.ok();
+          expect(split(), isFalse);
+          expect(r.pane.remote?.name, 'work');
+          await endTv(t);
+        }, variant: tvPlatform);
+      }
+
+      testWidgets('$look: a folder opens on the other side', (t) async {
+        final r = await TvRemote.start(
+          t,
+          layout: AppLayout.values.byName(look),
+        );
+        await r.left();
+        await r.goTo('work');
+        await r.ok();
+        await r.goTo('Films');
+        await r.menu();
+        await r.goTo(RegExp('Open on the other side', caseSensitive: false));
+        await r.ok();
+        expect(r.container.read(singlePaneProvider), isFalse);
+        expect(r.container.read(paneProvider(1)).path, 'Films');
+        expect(r.container.read(paneProvider(0)).path, '');
+        // Back goes up first, then closes the side.
+        r.container.read(activePaneProvider.notifier).state = 1;
+        await r.settle();
+        await r.back();
+        expect(r.pane.path, '');
+        await endTv(t);
+      }, variant: tvPlatform);
+    }
+
+    testWidgets('airclone: its button', (t) async {
+      final r = await TvRemote.start(t, layout: AppLayout.airclone);
+      expect(splitButton, findsWidgets);
+      await t.tap(splitButton.first);
+      await r.settle();
+      expect(r.container.read(singlePaneProvider), isFalse);
+      expect(chooseForSide, findsOneWidget);
+      await endTv(t);
+    }, variant: tvPlatform);
+  });
+}

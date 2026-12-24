@@ -45,7 +45,6 @@ class _Look {
     required this.tileSubtitle,
     required this.tileInset,
     required this.tintedIcons,
-    required this.paneDot,
     required this.newLabel,
     required this.viewSwitcher,
     required this.detailsButton,
@@ -63,7 +62,6 @@ class _Look {
   final bool tileSubtitle;
   final double tileInset;
   final bool tintedIcons;
-  final bool paneDot;
   final String newLabel;
   final bool viewSwitcher;
   final bool detailsButton;
@@ -81,7 +79,6 @@ class _Look {
       tileSubtitle: true,
       tileInset: 0,
       tintedIcons: false,
-      paneDot: true,
       newLabel: 'New folder',
       viewSwitcher: false,
       detailsButton: false,
@@ -96,7 +93,6 @@ class _Look {
       tileSubtitle: false,
       tileInset: 4,
       tintedIcons: true,
-      paneDot: false,
       newLabel: 'New',
       viewSwitcher: true,
       detailsButton: true,
@@ -111,7 +107,6 @@ class _Look {
       tileSubtitle: false,
       tileInset: 6,
       tintedIcons: true,
-      paneDot: false,
       newLabel: 'New folder',
       viewSwitcher: true,
       detailsButton: false,
@@ -126,7 +121,6 @@ class _Look {
       tileSubtitle: false,
       tileInset: 4,
       tintedIcons: false,
-      paneDot: false,
       newLabel: 'New folder',
       viewSwitcher: true,
       detailsButton: false,
@@ -144,22 +138,26 @@ const _window = Rect.fromLTWH(0, 0, 1280, 800);
 const _switcher = ['List', 'Icons', 'Gallery', 'Tree'];
 const _selectionVerbs = [
   '1 selected',
-  'Copy to other pane',
-  'Move to other pane',
+  'Copy to the other side',
+  'Move to the other side',
   'Copy / Move / Sync selection… (filters · dry-run)',
   'Clear selection',
 ];
 
-List<String> _addressRow(String remote) => [
+/// Two sides are too narrow for the search, which is in the row below then.
+List<String> _addressRow(String remote, {int? side}) => [
   'Back (Alt+←)',
   'Forward (Alt+→)',
   'Up (Alt+↑)',
   'Refresh',
   'New tab (Ctrl+T)',
+  if (side == null) 'Split: show two folders at once (Ctrl+Shift+S)',
+  if (side == 0) 'Close the split (Ctrl+Shift+S)',
   remote,
   'Edit path',
-  'Search this folder',
-  'Close pane (deselect remote)',
+  if (side == null) 'Search this folder',
+  'Home',
+  if (side != null) 'Close this side',
 ];
 
 /// The command row with room for every verb.
@@ -183,6 +181,7 @@ List<String> _compactRow(_Look look) => [
   look.newLabel,
   if (look.viewSwitcher) ..._switcher,
   'View',
+  'Search this folder',
   'More actions',
   if (look.detailsButton) 'Details',
 ];
@@ -196,6 +195,7 @@ const _oneRow = [
   'View',
   'Sort',
   'More actions',
+  'Split: show two folders at once (Ctrl+Shift+S)',
   'Search this folder',
 ];
 
@@ -288,7 +288,6 @@ void main() {
             'Hide sidebar',
             if (look.branded) ...['Airclone', 'v9.9.9'],
             'Bandwidth limit',
-            'Dual-pane view (commander)',
             'Show details (Ctrl+I)',
             _console,
             'Hide transfers',
@@ -348,11 +347,12 @@ void main() {
           final left = r.pane(0);
           final right = r.pane(1);
           expect(left.left, r.sidebar.right + 6);
-          expect(right.left, left.right + 8);
+          expect(right.left, left.right + 1);
           expect(right.right, _window.right);
           expect(right.width, left.width);
           expect((left.top, left.bottom), (right.top, right.bottom));
-          expect(left.top, r.topBar.bottom);
+          // Under the line that marks the side in use.
+          expect(left.top, r.topBar.bottom + 2);
           // One dock under both.
           expect(r.dock.left, left.left);
           expect(r.dock.right, right.right);
@@ -361,14 +361,10 @@ void main() {
           for (final (i, remote) in ['work', 'box'].indexed) {
             expect(r.ownToolbar(i).height, 78);
             expect(controlRows(tester, r.ownToolbar(i)), [
-              _addressRow(remote),
+              _addressRow(remote, side: i),
               _compactRow(look),
             ]);
           }
-          expect(
-            controlRow(tester, r.topBar),
-            containsAllInOrder(['Bandwidth limit', 'Single-pane view']),
-          );
           expect(tester.takeException(), isNull);
         }, variant: shellPlatform);
       }
@@ -608,11 +604,11 @@ void main() {
             'Paste',
             'Rename',
             'Delete',
-            'Copy to other pane',
-            'Move to other pane',
+            'Copy to the other side',
+            'Move to the other side',
             'Copy / Move / Sync this folder…',
             'Sort by',
-            'Compare with other pane',
+            'Compare with the other side',
             'Upload from URL…',
             'Open network stream…',
             'Folder size',
@@ -662,26 +658,20 @@ void main() {
     });
   }
 
-  testWidgets('only the Airclone skin marks the active pane with a dot', (
+  testWidgets('a line in the accent color is over the side in use', (
     tester,
   ) async {
-    Iterable<Color?> dots() => tester
+    Iterable<Color?> lines() => tester
         .widgetList<Container>(find.byType(Container))
-        .where(
-          (w) =>
-              w.constraints == BoxConstraints.tight(const Size(6, 6)) &&
-              w.decoration is BoxDecoration &&
-              (w.decoration! as BoxDecoration).shape == BoxShape.circle,
-        )
-        .map((w) => (w.decoration! as BoxDecoration).color);
+        .where((w) => w.constraints == const BoxConstraints.tightFor(height: 2))
+        .map((w) => w.color);
     for (final skin in Skin.values) {
       final shell = await pumpShell(tester, skin: skin, dual: true);
       final c = AircloneColors.forSkin(skin, Brightness.light);
-      final marked = _Look.of[skin]!.paneDot;
-      expect(dots(), marked ? [c.primary, c.border] : isEmpty);
+      expect(lines(), [c.primary, c.surface]);
       shell.set(activePaneProvider, 1);
       await tester.pumpAndSettle();
-      expect(dots(), marked ? [c.border, c.primary] : isEmpty);
+      expect(lines(), [c.surface, c.primary]);
       // The next skin starts from a fresh app, not this one re-themed.
       await tester.pumpWidget(const SizedBox());
     }
@@ -750,13 +740,13 @@ void main() {
       final r = _Regions(tester);
       final (w1, w2) = await drag(
         tester,
-        r.pane(0).centerRight + const Offset(4, 0),
+        r.pane(0).centerRight,
         const Offset(30, 0),
         () => r.pane(0).width,
       );
       // The split is kept in thousandths of the width.
       expect(w2 - w1, closeTo(30, 1.5));
-      expect(r.pane(1).left, r.pane(0).right + 8);
+      expect(r.pane(1).left, r.pane(0).right + 1);
       expect(tester.takeException(), isNull);
     }, variant: shellPlatform);
   });

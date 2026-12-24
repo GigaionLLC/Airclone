@@ -107,8 +107,6 @@ abstract final class ExplorerCompactCommands {
       hiddenItems,
       if (!touch) ...[AppCommands.compactView, AppCommands.checkBoxes],
     ],
-    // Only to undo one that was made in a larger window.
-    if (s.split) [AppCommands.splitView],
   ];
 
   /// The buttons over [more].
@@ -156,6 +154,8 @@ abstract final class ExplorerCompactCommands {
       ],
     ],
     [
+      // Among the buttons too, but not while something is selected.
+      AppCommands.splitView,
       AppCommands.showTransfers,
       AppCommands.savedTasks,
       AppCommands.backupWizard,
@@ -198,7 +198,7 @@ abstract final class ExplorerCompactCommands {
   ];
 
   /// The menu of an entry without what the command bar has already.
-  static ExplorerCommandGroups _item(CommandScope s) => _alone(s, [
+  static ExplorerCommandGroups _item(CommandScope s) => [
     for (final group in explorerOpening(s, CommandMenus.item))
       [
         for (final c in group)
@@ -210,22 +210,8 @@ abstract final class ExplorerCompactCommands {
           ] else
             c,
       ],
-  ]);
+  ];
 
   /// The menu of a place on This PC or in the navigation pane.
-  static ExplorerCommandGroups place(CommandScope s) =>
-      _alone(s, CommandMenus.place);
-
-  /// [groups] without the other pane while there is none, as there is no room
-  /// here to open one.
-  static ExplorerCommandGroups _alone(
-    CommandScope s,
-    ExplorerCommandGroups groups,
-  ) => [
-    for (final group in groups)
-      [
-        for (final c in group)
-          if (c != AppCommands.openOtherPane || s.split) c,
-      ],
-  ];
+  static ExplorerCommandGroups place(CommandScope s) => CommandMenus.place;
 }

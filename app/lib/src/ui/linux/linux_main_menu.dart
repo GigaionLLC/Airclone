@@ -32,7 +32,12 @@ final _consoleTab = AppCommand(
 
 /// What is in the main menu, in order.
 final linuxMainMenu = <List<AppCommand>>[
-  [AppCommands.newTab, MoreCommands.tabOverview, AppCommands.reopenTab],
+  [
+    AppCommands.newTab,
+    AppCommands.splitView,
+    MoreCommands.tabOverview,
+    AppCommands.reopenTab,
+  ],
   [AppCommands.addRemote, AppCommands.encryptRemote, AppCommands.addLocation],
   [
     AppCommands.networkStream,
@@ -48,6 +53,6 @@ final linuxMainMenu = <List<AppCommand>>[
     AppCommands.backupWizard,
     AppCommands.bandwidth,
   ],
-  [AppCommands.splitView, AppCommands.navPane, AppCommands.palette],
+  [AppCommands.navPane, AppCommands.palette],
   [AppCommands.settings, AppCommands.keyboardHelp],
 ];

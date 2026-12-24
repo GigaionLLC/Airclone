@@ -99,6 +99,7 @@ final linuxKeys = LayoutKeys({
   'newTab': [const CommandKey(_K.keyT, primary: true)],
   'closeTab': [const CommandKey(_K.keyW, primary: true)],
   'reopenTab': [const CommandKey(_K.keyT, primary: true, shift: true)],
+  'splitView': [const CommandKey(_K.keyS, primary: true, shift: true)],
   'nextTab': [
     const CommandKey(_K.pageDown, primary: true),
     const CommandKey(_K.tab, control: true),

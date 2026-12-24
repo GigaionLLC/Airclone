@@ -23,7 +23,6 @@ import '../../state/layout_options.dart';
 import '../../state/local_locations.dart';
 import '../../state/mount_policy.dart';
 import '../../state/open_external.dart';
-import '../../state/pane_layout.dart';
 import '../../state/reconnect.dart';
 import '../../state/remotes_provider.dart';
 import '../../state/serve_policy.dart';
@@ -40,6 +39,7 @@ import '../column_header.dart' show SortKey;
 import '../encrypt_remote_dialog.dart';
 import '../folder_tools.dart';
 import '../go_to_folder_dialog.dart';
+import '../icons/glyphs.dart' show Glyph;
 import '../layouts/layout_spec.dart';
 import '../mount_panel.dart';
 import '../network_stream_dialog.dart';
@@ -71,6 +71,7 @@ import 'file_actions.dart'
     as actions
     show findDuplicates, pasteInto, showInFolder;
 import 'side_panes.dart';
+import 'split_commands.dart';
 import 'thumbnail_commands.dart';
 
 export 'command.dart';
@@ -479,18 +480,20 @@ abstract final class AppCommands {
 
   static final openOtherPane = AppCommand(
     id: 'openOtherPane',
-    label: (_) => 'Open in other pane',
-    icon: (_) => Icons.splitscreen_outlined,
+    label: (_) => 'Open on the other side',
+    glyph: Glyph.openInOtherPane,
     applies: (s) => s.place != null || _onlyFolders(s),
     blocked: (s) {
       if (s.folders.length > 1) return 'Select one folder';
-      return s.split ? null : splitView.blocked(s);
+      return s.split ? null : splitBlocked(s);
     },
-    run: (s) {
-      // Without a split the other pane is not on screen.
-      if (!s.split) s.ref.read(singlePaneProvider.notifier).state = false;
-      return openInOtherPane(s.ref, s.pane, s.folder!.remote, s.folder!.path);
-    },
+    run: (s) => openOnOtherSide(
+      s.context,
+      s.ref,
+      s.pane,
+      s.folder!.remote,
+      s.folder!.path,
+    ),
   );
 
   static final showInFolder = AppCommand(
@@ -1186,14 +1189,15 @@ abstract final class AppCommands {
 
   static final splitView = AppCommand(
     id: 'splitView',
-    label: (_) => 'Split view',
-    icon: (_) => Icons.splitscreen_outlined,
+    label: (_) => SplitButtonLook.label,
+    glyph: Glyph.splitView,
     mark: CommandMark.check,
-    isOn: (s) => s.split,
-    blocked: (s) => s.state.activeIsConsole
-        ? 'A console cannot be split'
-        : _noRoomToSplit(s),
-    run: (s) => s.ref.read(singlePaneProvider.notifier).state = s.split,
+    whileTyping: true,
+    isOn: isSplit,
+    blocked: splitBlocked,
+    // It says why when it cannot.
+    byKey: toggleSplit,
+    run: toggleSplit,
   );
 
   // -- Transfers --------------------------------------------------------------
@@ -1211,7 +1215,7 @@ abstract final class AppCommands {
 
   static AppCommand _sendToOther({required bool move}) => AppCommand(
     id: move ? 'moveToOther' : 'copyToOther',
-    label: (_) => move ? 'Move to other pane' : 'Copy to other pane',
+    label: (_) => move ? 'Move to the other side' : 'Copy to the other side',
     short: move ? 'Move' : 'Copy',
     detail: (s) {
       final to = s.other.remote;
@@ -1220,15 +1224,15 @@ abstract final class AppCommands {
       return move && s.movesOnServer(to) ? '$path (without downloading)' : path;
     },
     icon: (_) => move ? Icons.drive_file_move_outline : Icons.copy_all,
-    pointsLeft: (s) => s.otherIsLeft,
+    points: (s) => s.otherIs,
     applies: (s) => s.split,
     blocked: (s) {
       final nothing = _nothing(s, move ? 'move' : 'copy');
       if (nothing != null) return nothing;
       final to = s.other;
-      if (to.remote == null) return 'Open a folder in the other pane first';
+      if (to.remote == null) return 'Open a folder on the other side first';
       if (to.remote == s.remote && to.openFolder == s.state.openFolder) {
-        return 'Both panes show the same folder';
+        return 'Both sides show the same folder';
       }
       return _sendBlocked(s.remote!, s.groups, (
         remote: to.remote!,
@@ -1287,11 +1291,11 @@ abstract final class AppCommands {
 
   static final compare = AppCommand(
     id: 'compare',
-    label: (_) => 'Compare with other pane',
+    label: (_) => 'Compare with the other side',
     icon: (_) => Icons.compare_arrows,
     applies: (s) => s.split,
     blocked: (s) => s.remote == null || s.other.remote == null
-        ? 'Open a folder in both panes first'
+        ? 'Open a folder on both sides first'
         : null,
     run: (s) => showCompareDialog(s.context, s.ref),
   );
@@ -1782,13 +1786,6 @@ bool _hasMouse(CommandScope s) => switch (s.ref.read(deviceFormProvider)) {
   DeviceForm.tv => false,
 };
 
-/// Two panes of files need room. A tab that is split already can still be put
-/// back together.
-String? _noRoomToSplit(CommandScope s) =>
-    s.split || s.ref.read(sidePanesProvider).splits
-    ? null
-    : 'There is no room for two panes here';
-
 /// A television has nothing to share to, and a desktop has no share sheet.
 bool get _hasShareSheet =>
     HostPlatform.isIOS || (HostPlatform.isAndroid && !androidIsTelevision);
@@ -1890,12 +1887,19 @@ List<List<AppCommand>> _destinations(CommandScope s, {required bool move}) {
   if (from == null) return const [];
   final verb = move ? 'moveTo' : 'copyTo';
   final seen = <(Remote, String)>{(from, s.state.openFolder)};
-  AppCommand? to(String label, IconData icon, Remote remote, String path) {
+  AppCommand? to(
+    String label,
+    IconData? icon,
+    Remote remote,
+    String path, {
+    Glyph? glyph,
+  }) {
     if (!seen.add((remote, path))) return null;
     return AppCommand(
       id: '$verb:${remote.fs}$path',
       label: (_) => label,
-      icon: (_) => icon,
+      icon: icon == null ? null : (_) => icon,
+      glyph: glyph,
       detail: (_) => pathText(remote, path),
       blocked: (s) => _sendBlocked(s.remote!, s.groups, (
         remote: remote,
@@ -1932,10 +1936,11 @@ List<List<AppCommand>> _destinations(CommandScope s, {required bool move}) {
       ),
       if (s.split && other.remote != null)
         ?to(
-          'Other pane: ${other.openFolder.isEmpty ? other.remote!.name : leafOf(other.openFolder)}',
-          Icons.splitscreen_outlined,
+          'Other side: ${other.openFolder.isEmpty ? other.remote!.name : leafOf(other.openFolder)}',
+          null,
           other.remote!,
           other.openFolder,
+          glyph: Glyph.splitView,
         ),
     ],
     [

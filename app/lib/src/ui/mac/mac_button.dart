@@ -108,6 +108,7 @@ class MacToolbarButton extends StatelessWidget {
     required this.onPressed,
     this.onMenu,
     this.size,
+    this.iconSize,
   }) : tooltip = tooltip ?? label;
 
   final Glyph glyph;
@@ -122,6 +123,7 @@ class MacToolbarButton extends StatelessWidget {
 
   /// Of a smaller, round button inside something else, such as a tab.
   final double? size;
+  final double? iconSize;
 
   @override
   Widget build(BuildContext context) {
@@ -151,7 +153,9 @@ class MacToolbarButton extends StatelessWidget {
           widthFactor: 1,
           child: MacIcon(
             glyph,
-            size: min(size == null ? 100 : size! * .6, MacSizes.toolbarIcon),
+            size:
+                iconSize ??
+                min(size == null ? 100 : size! * .6, MacSizes.toolbarIcon),
             color: onPressed == null ? s.glyphOff : s.glyph,
           ),
         ),
@@ -168,6 +172,7 @@ class MacPressable extends StatefulWidget {
     required this.label,
     this.tooltip,
     this.selected,
+    this.toggled,
     required this.onPressed,
     this.onMenu,
     this.radius = MacSizes.pillRadius,
@@ -178,6 +183,9 @@ class MacPressable extends StatefulWidget {
   final String label;
   final String? tooltip;
   final bool? selected;
+
+  /// For a switch.
+  final bool? toggled;
   final VoidCallback? onPressed;
   final void Function(BuildContext context, Rect button)? onMenu;
   final double radius;
@@ -214,6 +222,7 @@ class _MacPressableState extends State<MacPressable> {
       button: true,
       enabled: can,
       selected: widget.selected,
+      toggled: widget.toggled,
       label: widget.label,
       hint: widget.tooltip == widget.label ? null : widget.tooltip,
       onTap: widget.onPressed,

@@ -14,6 +14,8 @@ import '../encrypt_remote_dialog.dart';
 import '../engine_gate.dart';
 import '../home_view.dart';
 import '../native_drag.dart';
+import '../commands/side_panes.dart';
+import '../commands/split_commands.dart' show openOnOtherSide;
 import '../theme/tokens.dart';
 import 'remote_actions.dart';
 import 'sidebar_actions.dart';
@@ -38,6 +40,9 @@ class ShellSidebar extends ConsumerWidget {
     // casing, coloured folder icons) — see SkinChrome.
     final chrome = AircloneTheme.chromeOf(context);
     final colouredIcons = chrome.colouredFolderIcons;
+    final roomForOther = ref.watch(
+      sidePanesProvider.select((p) => p.sides.splits),
+    );
 
     Widget tile(
       Remote r,
@@ -59,6 +64,9 @@ class ShellSidebar extends ConsumerWidget {
         leadingIcon: icon,
         leadingIconColor: iconColor,
         onTap: () => openOrToggleRemote(ref, active, r),
+        onOpenOther: roomForOther
+            ? () => openOnOtherSide(context, ref, active, r, '')
+            : null,
         onDelete: onDelete,
         onEdit: onEdit,
         onDuplicate: onDuplicate,

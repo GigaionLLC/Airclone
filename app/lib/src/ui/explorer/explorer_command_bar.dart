@@ -140,7 +140,7 @@ class ExplorerCommandBar extends ConsumerWidget {
 
     final measured = <String, double>{};
     double widthOf(AppCommand c, String? label) {
-      final arrow = c.pointsLeft == null ? 0.0 : 22.0;
+      final arrow = c.points == null ? 0.0 : 22.0;
       if (label == null) return sizing.commandWidth + arrow;
       final words = measured.putIfAbsent(label, () {
         final painter = TextPainter(
@@ -202,7 +202,7 @@ class ExplorerCommandBar extends ConsumerWidget {
 
     String? labelOf(AppCommand c, _Words words) {
       if (c.children != null) return c.label(s);
-      if (c.pointsLeft == null) return null;
+      if (c.points == null) return null;
       return switch (words) {
         _Words.all => explorerCommandLabel(c, s),
         _Words.short => c.short,
@@ -229,7 +229,7 @@ class ExplorerCommandBar extends ConsumerWidget {
       return width;
     }
 
-    final across = commands.any((c) => c.pointsLeft != null);
+    final across = commands.any((c) => c.points != null);
     final first = [
       (0, _Words.all),
       if (across)
@@ -288,11 +288,17 @@ class ExplorerCommandBar extends ConsumerWidget {
         width: widthOf(c, label),
         height: sizing.commandButton,
         text: text,
-        icon: ExplorerCommandGlyph(
-          explorerCommandIcon(c, s),
-          color: blocked != null ? style.c.textFaint : accent ?? style.c.text,
-        ),
-        pointsLeft: c.pointsLeft?.call(s),
+        icon:
+            explorerCommandArt(
+              c,
+              s,
+              size: 18,
+              color: blocked != null
+                  ? style.c.textFaint
+                  : accent ?? style.c.text,
+            ) ??
+            const SizedBox(width: 18),
+        points: c.points?.call(s),
         name: explorerCommandLabel(c, s),
         detail: c.detail?.call(s),
         label: label,

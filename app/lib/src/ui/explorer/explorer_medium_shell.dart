@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/shell_layout.dart';
+import '../layout_kit/sides.dart';
 import 'explorer_content.dart';
 import 'explorer_form.dart';
 import 'explorer_frame.dart';
 import 'explorer_nav_pane.dart';
 import 'explorer_regions.dart';
 import 'explorer_side_overlay.dart';
-import 'explorer_wide_shell.dart';
 
 /// Smaller windows and tablets: the bars of the wide form over one main area.
 /// The navigation pane comes over the files from its button, and stands beside
@@ -23,6 +23,11 @@ class ExplorerMediumShell extends ConsumerWidget {
     final docked =
         ExplorerFormScope.of(context).docksNav &&
         ref.watch(sidebarVisibleProvider);
+    final window = MediaQuery.sizeOf(context).width;
+    final least = leastSplitWidth(
+      context,
+      touch: ExplorerSizing.of(context).touch,
+    );
     return ExplorerFrame(
       navButton: true,
       child: ExplorerSideOverlay(
@@ -34,12 +39,15 @@ class ExplorerMediumShell extends ConsumerWidget {
                 child: ExplorerNavPane(
                   onMenu: menus.place,
                   onDrop: menus.drop,
-                  room:
-                      MediaQuery.sizeOf(context).width -
-                      ExplorerWideShell.leastSplit,
+                  room: window - least,
                 ),
               ),
-            Expanded(child: content),
+            Expanded(
+              child: KitSidesRoom(
+                width: window - (docked ? ExplorerNavPane.minWidth : 0),
+                child: content,
+              ),
+            ),
           ],
         ),
       ),
