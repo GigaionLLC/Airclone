@@ -496,7 +496,7 @@ extension _Drawing on _MacFileAreaState {
       parentPath: s.path,
       file: f,
       siblings: s.entries,
-      visibleSiblings: s.visibleEntries,
+      visibleSiblings: s.beside(f),
     );
     CommandScope scope(RcloneFile f) =>
         CommandScope(context, ref, pane: _pane, clicked: loc(f));

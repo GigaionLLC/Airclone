@@ -293,7 +293,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (remote == null) return;
     final sel = st.selectedEntries.where((e) => !e.isDir).toList();
     if (sel.isEmpty) return;
-    final entries = st.visibleEntries;
+    final entries = st.beside(sel.first);
     final start = entries.indexOf(sel.first);
     final ctrl = ref.read(paneProvider(idx).notifier);
     final tab = ctrl.currentTab;

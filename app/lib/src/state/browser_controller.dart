@@ -383,6 +383,14 @@ class BrowserState {
     return shown.where((e) => matchesName(e.name, filter)).toList();
   }
 
+  /// What [file] of the open folder stands among on screen, in that order: Next
+  /// and Previous in a preview go by it. A file that the media gallery does not
+  /// show has its place in the folder's list.
+  List<RcloneFile> beside(RcloneFile file) =>
+      viewMode == ViewMode.media && isGalleryMedia(file)
+      ? galleryOrder(visibleEntries)
+      : visibleEntries;
+
   /// Keeps [error] unless a new one is given or [clearError] is set. Losing it
   /// has to be deliberate: a failed listing without its error looks exactly
   /// like an empty folder.

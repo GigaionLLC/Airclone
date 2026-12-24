@@ -176,7 +176,9 @@ Rules:
 - [`kindOf(file)`](../../app/lib/src/ui/file_icon.dart#L107) classifies by extension first, then by
   MIME-type prefix. `isThumbnailable` / `isGalleryMedia` are derived from it and are the **single
   source of truth** for those filters — `isGalleryMedia` in particular is shared by the gallery grid
-  and by "Select all", so the two can never disagree about what is selected.
+  and by "Select all", so the two can never disagree about what is selected. The order of that grid is
+  `galleryDays` in [listing_order.dart](../../app/lib/src/state/listing_order.dart); a preview steps through
+  `BrowserState.beside(file)`, which follows it.
 
 ---
 

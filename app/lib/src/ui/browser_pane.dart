@@ -432,7 +432,7 @@ class BrowserPane extends ConsumerWidget {
         parentPath: state.path,
         file: f,
         siblings: state.entries,
-        visibleSiblings: visible,
+        visibleSiblings: state.beside(f),
       );
 
       // Open the immersive Quick Look on [f], navigable across the listing.

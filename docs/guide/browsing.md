@@ -142,7 +142,8 @@ open in Gallery while a documents remote opens as a list.
 
 The Gallery shows images and video and nothing else. Items are grouped by the day they were last
 modified, newest day first, under headers that stay pinned as you scroll; anything without a
-modification time is collected into a final `Unknown date` group.
+modification time is collected into a final `Unknown date` group. In the preview of a photo or video from
+here, Next and Previous go through them in that order; from a video they go to the next video.
 
 Because it filters, a folder of documents looks empty in this view. Rather than leave you at a dead
 end, the Gallery says `No photos or videos here`, tells you how many folders and files it is

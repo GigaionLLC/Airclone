@@ -13,6 +13,7 @@ import '../../state/browser_controller.dart';
 import '../../state/cloud_placeholder.dart';
 import '../../state/file_ops.dart';
 import '../../state/file_order.dart';
+import '../../state/listing_order.dart' show galleryOrder;
 import '../../state/remote_about.dart';
 import '../commands/app_commands.dart';
 import '../commands/entry_target.dart';
@@ -51,7 +52,10 @@ List<RcloneFile> _inOrder(
   if (listed == null || files.length < 2) return files;
   final wanted = Set<RcloneFile>.identity()..addAll(files);
   final found = [
-    for (final f in _ordered(s, listed))
+    for (final f
+        in s.viewMode == ViewMode.media
+            ? galleryOrder(listed)
+            : _ordered(s, listed))
       if (wanted.contains(f)) f,
   ];
   return found.length == files.length ? found : files;
