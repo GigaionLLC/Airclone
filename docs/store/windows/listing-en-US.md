@@ -5,10 +5,18 @@ is **paid**, so this copy does NOT claim the app is free / no-paywall. Windows-
 desktop-focused (no mobile/enterprise details). Includes the rclone non-affiliation
 line to avoid trademark/impersonation rejections.
 
-⚠️ **Only "What's new" is sent by a machine.** `tool/store_submit.py` clones the last
-published submission: description, short description, features, search terms and
-screenshots carry over untouched until someone pastes them into Partner Center.
-**Pending paste as of 2026-12-23:** every block below, rewritten for 1.2.0.
+⚠️ **This file is what the Store gets.** Every submission sends the blocks below
+(`tool/store_submit.py`, from `main`): description, short description, features,
+keywords, copyright and license terms, and the pictures in `screenshots/` with their
+captions from [`screenshot-captions.txt`](screenshot-captions.txt). So whatever is on
+`main` when a version is submitted is what customers read. Each field is the **first**
+fenced block after its heading; do not rename the headings. "What's new" comes from
+[`../store-release-notes.txt`](../store-release-notes.txt). Check the files with
+`python tool/msstore_listing.py`.
+
+**Not sent, because Microsoft does not take them from the API:** the website, support
+and privacy policy addresses. Change them by hand in Partner Center → **Properties**.
+Also by hand: "Developed by", the system requirements and the two store logos.
 
 > **DO NOT reorder the first two lines of the Description.** Store policy
 > **10.2.4.1** requires any dependency on non-integrated software to be disclosed
@@ -81,11 +89,9 @@ Airclone is made by Gigaion, LLC. It is not made by, or connected with, Microsof
 
 ## What's new in this version
 
-`tool/store_submit.py` fills this field from
-[`../store-release-notes.txt`](../store-release-notes.txt), the same short text the
-other stores get, and overwrites what was there. The longer block below is only used
-if someone pastes it into a **staged** draft before pressing Submit. Rewrite it for
-each version, or leave the short text in place.
+Every submission fills this field from
+[`../store-release-notes.txt`](../store-release-notes.txt), the same short text the other
+stores get. The block below is only used if someone pastes it into a **staged** draft.
 
 ```
 Choose how Airclone looks: Windows Style, macOS Style or Linux Style. Airclone asks once when it starts, and you can change it any time in Settings → Appearance.
@@ -195,5 +201,5 @@ Windows 10 version 1809 or later (64-bit)
 
 - Store logo — 1:1 Box art (required): `store-boxart-1080.png` (use the 1080, not the soft 2160 upscale).
 - Store logo — 2:3 Poster (recommended): `store-poster-720x1080.png`.
-- Screenshots (drag all 5, in order): `screenshots/01-dual-pane-browse.png` … `05-native-skins.png`.
+- Screenshots (sent with every submission, in order of name): `screenshots/01-dual-pane-browse.png` … `05-native-skins.png`.
   Excluded `thumbnails-grid` — its thumbnails are placeholder gradient swatches.

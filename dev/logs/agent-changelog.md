@@ -40,6 +40,19 @@ longer takes back a review that is under way. The start page of the guide has "H
 support page. Nothing was sent to a store. Open: whether the service account may publish a store page (the last try, on
 2026-08-30, ended in a 403), and the privacy address in Play Console, which only a person can set.
 
+## [2026-12-23] - The Microsoft Store listing is sent with every submission
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `tool/store_submit.py`, `tool/msstore_listing.py` (new), their tests,
+`docs/store/windows/screenshot-captions.txt` (new), `.github/workflows/submit-msstore.yml`, `ship.yml`, `ci.yml`,
+the store docs, this changelog
+**Database/API Changes:** None
+**Summary:** A submission now also sets the English texts, search terms and screenshots from `docs/store/windows/`.
+Price and listing are read back after the update and once more right before the commit, and a run that fails deletes
+its own draft. The read-back covers every language, half-merged files are refused, and an older pending submission is
+only removed after all checks that can refuse. Not possible through the API: the website, support and privacy policy addresses (Partner Center →
+Properties, by hand). Tested against a fake Store only; nothing was sent.
+
 ## [2026-12-23] - Notes of the final 1.2.0
 
 **Agent:** Claude Code (Claude Opus 5.6)

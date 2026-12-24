@@ -147,6 +147,17 @@ on the public catalog. `mode: stage` (a draft, submitted by hand in Partner Cent
 fallback. `dry-run` creates nothing and is the cheapest way to read the product's real state, including what is
 pending and what the live pricing is.
 
+**The listing goes with it.** Since 2026-12-23 every submission also sends the English listing from
+this folder: the texts of [`windows/listing-en-US.md`](windows/listing-en-US.md) and the pictures of
+[`windows/screenshots/`](windows/screenshots/), ordered by name, with their captions from
+[`windows/screenshot-captions.txt`](windows/screenshot-captions.txt). The files are the ones on `main`,
+not the ones in the tag. A text over a limit, a picture without a caption, or a description whose first
+two lines do not name the Visual C++ runtime stops the run before anything is created (CI checks the
+same files). `dry-run` prints live against new. `update_listing: false` leaves the listing in the Store
+alone. **The website, support and privacy policy addresses are not part of this**: Microsoft ignores
+them in the API, so they are set by hand in Partner Center → *Properties*. Details:
+[`dev/msstore-ci-setup.md`](../../dev/msstore-ci-setup.md) §5.
+
 It does **not** use `msstore publish`. The Microsoft Store Developer CLI refuses to update a **paid**
 product ("App updates are supported only for Free products"), which no amount of credential work
 changes, and making the app free would defund the certificates the fee pays for. The old
@@ -322,7 +333,7 @@ than a read of the copy.
       `store-release-notes.txt` before auditing. Play reads `distribution/whatsnew/whatsnew-en-US`,
       which the release job writes from the same file. Microsoft: `tool/store_submit.py` clones the
       previous submission and then sets the English "What's new" from the same file (it refuses to
-      commit if the file is missing).
+      submit if the file is missing).
 - [ ] **Microsoft Store only —** all four MSIX identity fields match Partner Center → Product
       management → Product identity **as a set** (first mismatch masks the rest); the first **two
       lines** of the Description still disclose the bundled Visual C++ runtime (policy 10.2.4.1) and
@@ -364,7 +375,7 @@ GUID — seller, tenant, app, subscription, Partner Center product, or `CN=<GUID
 
 | Button (Actions) | Workflow | What it drives |
 | :--- | :--- | :--- |
-| *Submit to Microsoft Store* | [`submit-msstore.yml`](../../.github/workflows/submit-msstore.yml) | [`tool/store_submit.py`](../../tool/store_submit.py) — submit the release's MSIX at the explicit price tier; [`tool/msstore_price.py`](../../tool/msstore_price.py) checks the live price |
+| *Submit to Microsoft Store* | [`submit-msstore.yml`](../../.github/workflows/submit-msstore.yml) | [`tool/store_submit.py`](../../tool/store_submit.py) — submit the release's MSIX at the explicit price tier, with the listing from `windows/` ([`tool/msstore_listing.py`](../../tool/msstore_listing.py)); [`tool/msstore_price.py`](../../tool/msstore_price.py) checks the live price |
 | *Submit to App Review (Apple)* | [`asc-submit-review.yml`](../../.github/workflows/asc-submit-review.yml) | [`tool/asc_build.py`](../../tool/asc_build.py) — refresh listing, audit, submit; release stays manual |
 | *App Store Connect (listing text + screenshots)* | [`asc-listing.yml`](../../.github/workflows/asc-listing.yml) | [`tool/asc_listing.py`](../../tool/asc_listing.py) and [`tool/asc_screenshots.py`](../../tool/asc_screenshots.py) — one platform and one thing per run: `what=text` sends that platform's `apple/listing-*.md` plus `whatsNew`; `what=screenshots` uploads one `device` set |
 | *Play Store listing images* | [`play-images.yml`](../../.github/workflows/play-images.yml) | [`tool/play_images.py`](../../tool/play_images.py) — one slot at a time: icon, feature graphic, TV banner, or a single set |

@@ -235,6 +235,7 @@ Read the log:
 
 - Identity checks pass (no `PLACEHOLDER`).
 - The last published submission shows `isAdvancedPricingModel = True`. If not, **STOP** and report: the price tier would be wrong.
+- `listing en-us, live against what a submission would send` shows the store texts and screenshots that change. They come from `docs/store/windows/` on `main`. Not what you expect? Fix the files first, or submit with `-f update_listing=false`.
 - Look for `a submission is already pending: … (status <S>)`:
   - None pending, so submit with `delete_pending=false`.
   - `<S>` is `PendingCommit` and it is an older staged draft nobody submitted, so submit with `-f delete_pending=true`.
@@ -245,10 +246,10 @@ Read the log:
 
 `gh workflow run submit-msstore.yml -f tag={TAG} -f mode=submit -f delete_pending=<false|true>`
 
-- **Success:** the log shows `release notes for en-us set …`, `pricing preserved …`, `priceId on the new submission: Tier1017`, `uploaded`, `committed submission …` and `Submitted. Status …`. Do not copy the submission ID into any public place.
+- **Success:** the log shows `release notes for en-us set …`, `listing en-us set …`, then `pricing preserved …`, `priceId on the new submission: Tier1017` and `listing en-us read back as sent` **twice** (the second time under `last check before the commit`), `uploaded`, `committed submission …` and `Submitted. Status …`. Do not copy the submission ID into any public place.
 - **Verify:** `mode=dry-run` reports the pending submission in `PreProcessing` or `Certification`, with `priceId = Tier1017`. It then publishes by itself; the first API submit (v0.31.1, 2026-11-08) went from commit to live in about 25 minutes, but allow up to 3 days.
 - **After it publishes:** `python tool/msstore_price.py --version {VERSION}` (public catalog, no credentials). It must print `{VERSION}: live` and `price OK` (1.49 USD). Until the version is live, re-check every hour or so. **Exit code 1 (`PRICE WRONG`) means tell Jake at once** (he fixes the price in Partner Center).
-- **STOP if:** the tool refuses (`Refusing to commit`, a pricing warning, `priceId read back as …`). It deleted nothing and committed nothing, but a draft may exist: dry-run, then report word for word, minus the IDs. Also stop if it fails after `created submission`; do not re-run.
+- **STOP if:** the tool refuses (`Refusing to commit`, a pricing warning, `priceId read back as …`). It committed nothing and deletes its own draft (`deleted our own draft …`); `COULD NOT BE DELETED` or `NOT deleted` means one is still there. Dry-run, then report word for word, minus the IDs. Also stop if it fails after `created submission`; do not re-run. Exception: only the listing was refused (`did not arrive as it was sent`) and the draft is gone. Then one run with `-f update_listing=false` ships the version with the old texts.
 - **Store-side object:** **yes** (a submission in certification).
 
 Manual route, only if Jake asks: `mode=stage`, then Jake checks the draft in Partner Center (≥1400 px wide, [AGENT.md](../AGENT.md) rule 11) and presses **Submit for certification**.
