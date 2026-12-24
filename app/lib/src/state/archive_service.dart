@@ -89,9 +89,8 @@ class ArchiveService {
   ArchiveService(this._ref);
   final Ref _ref;
 
-  Future<String?> _rclone() => RcloneEngine.findExisting(
-    overridePath: _ref.read(settingsControllerProvider).rclonePathOverride,
-  );
+  Future<String?> _rclone() =>
+      _ref.read(engineControllerProvider.notifier).program();
 
   /// The `--config` override the engine spawns with (empty on the desktop default,
   /// where the fresh rclone finds its own config exactly as the engine does).
@@ -249,7 +248,19 @@ class ArchiveService {
     // install dir (clean-uninstall requirement) — see WindowsChildJob.
     WindowsChildJob.adopt(proc.pid);
     var terminal = stopped;
-    final kept = old;
+    final config = _ref.read(settingsControllerProvider).configPathOverride;
+    // The archive program goes on when the engine is changed meanwhile, and the
+    // engine that set the old file aside is gone then. With another config the
+    // same name can be another remote, so what was kept is only named.
+    SetAside? kept() {
+      final client = _ref.read(engineControllerProvider).client;
+      final now = _ref.read(settingsControllerProvider).configPathOverride;
+      if (old case final o? when client != null && now == config) {
+        return SetAside.at(client, o.fs, o.path, o.aside);
+      }
+      return old;
+    }
+
     final names = extracts ? ExtractedNames() : null;
     // Stop routes here (kill the child); markDone guards against a later exit flip.
     Future<void> stop() async {
@@ -263,9 +274,9 @@ class ArchiveService {
         return;
       }
       String? left;
-      if (kept != null) {
+      if (old != null) {
         await proc.exitCode;
-        left = await kept.putBack(discard: true);
+        left = await kept()?.putBack(discard: true);
         await tidied();
       }
       jobs.markDone(
@@ -327,7 +338,7 @@ class ArchiveService {
       if (code == 0) {
         final u = unpacking;
         if (u != null && !await _putInPlace(u, job.id)) return await tidied();
-        error = await old?.drop() ?? await _lost(names, cmd.destLabel);
+        error = await kept()?.drop() ?? await _lost(names, cmd.destLabel);
       } else {
         // Stop is of no use any more, and would say something else.
         terminal = true;
@@ -337,7 +348,7 @@ class ArchiveService {
             await _discard(u)
           else if (extracts)
             _cutOff(names, replaces: replaces),
-          ?await old?.putBack(discard: true),
+          ?await kept()?.putBack(discard: true),
         ].join(' ');
       }
       await tidied();

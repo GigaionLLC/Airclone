@@ -19,9 +19,11 @@ library;
 
 import 'dart:io';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../rclone/beta_engine.dart';
+import '../state/settings_controller.dart';
 
 /// `--version`: print the version and exit 0.
 const String kVersionFlag = '--version';
@@ -132,7 +134,11 @@ Future<Never> runCliInfo(List<String> args) async {
   }
   String? beta;
   try {
-    beta = await BetaEngines.inUse();
+    final settings = ProviderContainer();
+    await settings.read(settingsControllerProvider.notifier).ensureLoaded();
+    beta = await BetaEngines.inUse(
+      ownPath: settings.read(settingsControllerProvider).rclonePathOverride,
+    );
   } catch (_) {
     // The version of Airclone is what was asked for.
   }

@@ -682,11 +682,9 @@ class _ConfigSectionState extends ConsumerState<_ConfigSection> {
       _error = null;
     });
     try {
-      // Locate the rclone binary exactly as bootstrap does (honouring the
-      // engine-path override), so we validate against the engine we'll spawn.
-      final rclone = await RcloneEngine.findExisting(
-        overridePath: ref.read(settingsControllerProvider).rclonePathOverride,
-      );
+      final rclone = await ref
+          .read(engineControllerProvider.notifier)
+          .program();
       if (rclone == null) {
         _fail('The rclone engine was not found — set its path above first.');
         return;
@@ -1773,6 +1771,9 @@ class _RclonePathSectionState extends ConsumerState<_RclonePathSection> {
   late final TextEditingController _c = TextEditingController(
     text: ref.read(settingsControllerProvider).rclonePathOverride,
   );
+  bool _dirty = false;
+  bool _busy = false;
+  String? _error;
 
   @override
   void dispose() {
@@ -1780,25 +1781,61 @@ class _RclonePathSectionState extends ConsumerState<_RclonePathSection> {
     super.dispose();
   }
 
+  Future<void> _apply() async {
+    if (_busy || !_dirty) return;
+    final container = ProviderScope.containerOf(context, listen: false);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    String? error;
+    var used = false;
+    try {
+      used = await container
+          .read(engineControllerProvider.notifier)
+          .useProgram(
+            _c.text,
+            mayRestart: () async =>
+                mounted && await confirmEngineRestart(context, container),
+          );
+    } on EngineProgramError catch (e) {
+      error = e.message;
+    } catch (_) {
+      error = 'That did not work. Please try again.';
+    }
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _error = error;
+      if (used) {
+        _dirty = false;
+        _c.text = container.read(settingsControllerProvider).rclonePathOverride;
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    // Reflect an async-loaded value if the field hasn't been edited yet.
+    final c = AircloneTheme.of(context);
+    // Reflect the async-loaded value until the user starts editing.
     ref.listen(settingsControllerProvider.select((s) => s.rclonePathOverride), (
       prev,
       next,
     ) {
-      if (next != _c.text) _c.text = next;
+      if (!_dirty && next != _c.text) _c.text = next;
     });
-    final ctrl = ref.read(settingsControllerProvider.notifier);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const _SectionLabel(
           'rclone engine path',
-          help: 'Optional. Leave blank to let Airclone locate rclone for you.',
+          help:
+              'Optional. Leave blank to let Airclone locate rclone for you. '
+              'The engine restarts to use another one.',
         ),
         TextField(
           controller: _c,
+          enabled: !_busy,
           decoration: InputDecoration(
             isDense: true,
             hintText: r'e.g. C:\Tools\rclone.exe',
@@ -1806,7 +1843,32 @@ class _RclonePathSectionState extends ConsumerState<_RclonePathSection> {
               borderRadius: BorderRadius.circular(Radii.md),
             ),
           ),
-          onChanged: ctrl.setRclonePath,
+          onChanged: (_) {
+            if (!_dirty || _error != null) {
+              setState(() {
+                _dirty = true;
+                _error = null;
+              });
+            }
+          },
+          onSubmitted: (_) => _apply(),
+        ),
+        if (_error case final error?) ...[
+          const SizedBox(height: Space.x2),
+          Text(error, style: TextStyle(color: c.error, fontSize: 12)),
+        ],
+        const SizedBox(height: Space.x2),
+        Align(
+          alignment: Alignment.centerRight,
+          child: FilledButton.icon(
+            onPressed: _dirty && !_busy ? _apply : null,
+            icon: const Icon(Icons.restart_alt, size: 16),
+            label: const Text('Apply path'),
+            style: FilledButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              backgroundColor: c.primary,
+            ),
+          ),
         ),
       ],
     );

@@ -13,6 +13,22 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-23] - Another rclone program is used at once, by everything
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/` (`engine_controller.dart`, `archive_service.dart`,
+`config_transfer_controller.dart`), `app/lib/src/ui/` (`settings_screen.dart`, `beta_engine_section.dart`),
+`app/lib/src/rclone/beta_engine.dart`, `app/lib/src/headless/cli_info.dart`, `app/test/engine_program_test.dart` (new),
+`app/test/beta_engine_section_test.dart`, `app/test/write_safety_test.dart`, `docs/guide/getting-started.md`, `wiki/core/07-state-context.md`,
+`wiki/core/10-external-integrations.md`, this changelog
+**Database/API Changes:** None
+**Summary:** After another program was typed in Settings > rclone engine path, the engine kept the old one until
+Airclone was restarted, while archives and the config tools used the new one; a program that the engine refused as too
+old went on being used by those tools. `EngineController.program()` is now the only place that says which program
+runs, and `useProgram()` the only way to change it: the path is checked first, `Apply path` restarts the engine and
+asks when that would stop something, and the old program comes back when the new one does not start. An archive job
+that runs meanwhile goes on, and the old archive it set aside is dealt with by the engine of that moment.
+
 ## [2026-12-23] - A release without the rclone library stops
 
 **Agent:** Claude Code (Claude Opus 5.6)
