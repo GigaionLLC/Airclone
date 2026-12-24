@@ -94,6 +94,13 @@ jobs:
           cp "rclone-extract/rclone-${ver}-osx-${arch}/rclone" "$app/Contents/MacOS/rclone"
           chmod +x "$app/Contents/MacOS/rclone"
           echo "bundled rclone $ver"
+          # This build is not signed with our certificate, and some video frameworks
+          # inside carry the one of their maker. macOS then refuses to load them
+          # ("different Team IDs") and the app ends with 134 before it starts. A
+          # GitHub Mac lets it pass, a normal Mac does not. So: one signature for all,
+          # as a release has.
+          codesign --force --deep --preserve-metadata=entitlements -s - "$app"
+          codesign --verify --deep "$app"
 
       - name: --version answers, and quietly
         working-directory: app
