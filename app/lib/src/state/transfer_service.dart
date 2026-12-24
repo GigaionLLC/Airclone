@@ -124,6 +124,7 @@ class TransferService {
         await _lookAgain(client, srcRemote.fs, to);
         final link = await _linkInTheWay(
           client,
+          jobs,
           (id: job.id, attempt: attempt),
           TransferMode.move,
           from,
@@ -355,6 +356,7 @@ class TransferService {
   /// it.
   Future<String?> _linkInTheWay(
     RcloneClient client,
+    JobsController jobs,
     ({int id, int attempt}) job,
     TransferMode mode,
     Place from,
@@ -363,7 +365,6 @@ class TransferService {
   }) async {
     if (mode == TransferMode.copy) return null;
     final links = ServerLinks(client);
-    final jobs = _ref.read(jobsControllerProvider.notifier);
     bool stopped() => !jobs.isUnderWay(job.id, job.attempt);
     final shown = Stopwatch()..start();
     Future<String?> linkIn(Place at) => links.linkIn(
@@ -378,6 +379,7 @@ class TransferService {
     );
     try {
       if (mode == TransferMode.move) {
+        if (await links.without(from.fs) == from.fs) return null;
         if (await links.isLink(from)) {
           return 'This is a link to another folder on the server, and moving it '
               'would empty that folder. Nothing was moved. Copy it, and then '
@@ -1391,6 +1393,7 @@ class TransferService {
       if (!options.dryRun) {
         final link = await _linkInTheWay(
           client,
+          jobs,
           (id: job.id, attempt: attempt),
           options.mode,
           from,
