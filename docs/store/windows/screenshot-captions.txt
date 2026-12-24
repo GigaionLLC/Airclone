@@ -1,0 +1,22 @@
+# Captions of the Microsoft Store screenshots: file name | caption
+#
+# tool/store_submit.py sends the pictures in screenshots/ ordered by name, each
+# with its caption from here (200 characters at most). A picture without a line
+# here is refused. A line without a picture does nothing, so a new set and its
+# captions can arrive in either order.
+
+01-all-your-clouds.png | All your clouds in one window, next to the disks of your PC
+02-two-clouds.png | Two clouds, side by side
+03-macos-style.png | macOS Style, with folders side by side in columns
+04-linux-style.png | Linux Style, simple and clean
+05-copy-running.png | Copy from one cloud to another and watch how far it is
+06-sync-preview.png | See what a sync will change before it runs
+07-folder-backup.png | Back up a folder every day: choose what, where and how often
+08-dark.png | Light or dark, as you like
+
+# The set before 1.2
+01-dual-pane-browse.png | Two clouds side by side in one window
+02-live-transfer.png | A copy from one cloud to another, while it runs
+03-sync-dry-run.png | Choose copy, move or sync, and try it first with a dry run
+04-conflict-guard.png | Airclone asks before it replaces a file
+05-native-skins.png | Choose how Airclone looks
