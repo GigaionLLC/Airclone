@@ -222,8 +222,16 @@ throws for a wrapper it does not know. What it is used for:
   then deleted; the server refuses that where a real folder is. One it cannot remove stops all of it before a file
   is deleted. `skip_links` alone is not enough: a link named itself, and one half of a union, are still followed.
 - **Move, Sync, Two-way sync** (`TransferService._linkInTheWay`) do not begin. A move that is one rename on the server
-  does. **Rename** refuses a link.
+  does, and so does a **Rename** (`linkInRename`). rclone renames a folder in one step only when every remote behind it
+  can (`DirMove`) and **no filter at all** is active, which includes the engine's own flags: `isFiltered` asks
+  `options/local`, and no clear answer counts as a filter. A rename of a link itself is refused.
 - **Find duplicates** and **Clean up old versions** list without links.
+
+The search costs one listing for each folder, two for one with folders in it. It uses the remote as it is and with
+`skip_links`, which are two pools of connections to rclone, so it stays at nine together (fewer with `Checkers` or
+`connections`), and `idle_timeout` closes them before the real work needs its own. After any failure it starts again
+with one folder at a time: where rclone has no connection left to ask what a link leads to, it lists a file and no
+error. A folder that may not be read stops a delete, but not a sync or a move, which do not get into it either.
 
 The console and mounted drives follow links, as rclone does.
 

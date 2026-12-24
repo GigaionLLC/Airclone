@@ -526,8 +526,10 @@ Airclone looks for links on the server first, which takes a moment in a big fold
 a small file next to it. If a link cannot be removed, nothing is deleted, and the message names the link.
 
 On an SFTP server a link looks like an ordinary folder, and you can open it as before. It cannot be **renamed** from
-here, and a folder with one in it cannot always be **moved**: see
-[links on an SFTP server](transferring.md#links-on-an-sftp-server). Two ways around Airclone still follow links: a
+here. A folder with one in it can be renamed where that is one step for the server, and the links go along. It is
+refused, and the message names the link, when files would be moved one by one: with a filter in the engine flags, or
+behind a union or a combine with a remote in it that cannot rename folders. **Moving** it is not always possible
+either: see [links on an SFTP server](transferring.md#links-on-an-sftp-server). Two ways around Airclone still follow links: a
 [mounted drive](mount-and-share.md#managing-mounted-drives) and [the command console](console.md).
 
 **Renaming** asks the remote first whether the new name is free, so it never replaces another file. If

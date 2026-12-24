@@ -23,7 +23,10 @@ other tests, five guide pages, `wiki/features/feat-file-browser.md`, this change
 **Database/API Changes:** None
 **Summary:** Deleting a link to a folder, or a folder with one in it, emptied the folder it leads to, also behind an
 alias, a crypt or a union. Now the link goes and the folder stays; a move or a sync that would do the same does not
-begin; `Find duplicates` leaves links out behind other remotes too. The Web UI's check of a combine's settings could be
+begin; `Find duplicates` leaves links out behind other remotes too. A folder with a link in it is only renamed or moved
+on the server when rclone does that in one step: not with a filter in the engine flags, and not where one of the remotes
+cannot rename folders. A folder that may not be read no longer stops a sync, the search uses few connections, and the
+row of a transfer shows it (`job.dart`, `jobs_controller.dart` and the four transfer lists). The Web UI's check of a combine's settings could be
 got around with a comma in the name of a folder, which is closed.
 
 ## [2026-12-23] - Notes of the final 1.2.0

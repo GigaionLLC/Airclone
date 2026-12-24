@@ -767,6 +767,7 @@ void main() {
         'mylocal,copy_links=true:docs',
         's3,directory_markers=true:bucket',
         'server,skip_links=true:',
+        'server,skip_links=true,idle_timeout=500ms:',
         // The same behind an alias, a union and a combine.
         'mine,remote="server,skip_links=true:a":b',
         'all,upstreams="server,skip_links=true:a gdrive:b:ro":',

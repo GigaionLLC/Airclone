@@ -60,6 +60,13 @@ class KitTransfer {
 
   double? get progress => transferProgress(jobs);
 
+  /// What it does before it begins, when that takes long.
+  String? get lookingLabel => jobs
+      .where((j) => j.isRunning)
+      .map((j) => j.lookingLabel)
+      .nonNulls
+      .firstOrNull;
+
   /// Bytes per second over all its running jobs; 0 when not known.
   double get speed =>
       jobs.fold(0, (sum, j) => sum + (j.isRunning ? j.speedBps : 0));

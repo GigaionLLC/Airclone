@@ -506,6 +506,7 @@ class _JobRowState extends ConsumerState<_JobRow> {
 
   static String _sizes(Job job) {
     if (job.type == JobType.delete) return '${job.bytes} of ${job.total}';
+    if (job.isRunning && job.lookingLabel != null) return job.lookingLabel!;
     final done = humanSize(job.bytes);
     if (job.total <= 0) return done;
     return '$done / ${humanSize(job.total)}';

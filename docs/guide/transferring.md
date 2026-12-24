@@ -215,6 +215,17 @@ The message names the link. Leave it out with a filter, such as `- /photos/**`, 
 is not affected, and the destination of a `Sync` may be a link itself. This is also true of saved and scheduled
 tasks, and when the server is behind an alias, a crypt, a union or a combine.
 
+**It takes time.** To find links, Airclone lists every folder first, some of them twice. Over a slow line, or with many
+folders, a `Sync` with nothing to do can take two or three times as long as without that. The row of the transfer
+says `Looking for links` meanwhile, and Stop ends it. It uses up to nine connections, or fewer if you have set
+`--checkers` in the engine flags or `connections` on the remote. If the server refuses that many, it goes on with one
+folder at a time.
+
+- **A folder that you may not read**, such as `lost+found`, is passed over. rclone cannot get into it either: it copies
+  what is new, deletes nothing in there, and may end the transfer with an error.
+- **A filter in the engine flags** (Settings), such as `--exclude Thumbs.db`, makes rclone move files one by
+  one, also on the same server. A `Move` of a folder with a link in it then does not begin.
+
 ## Two-way sync and its baseline
 
 The first run of a `Two-way sync` for a given pair of folders is not an ordinary sync. It establishes a

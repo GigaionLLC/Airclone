@@ -427,6 +427,8 @@ const Set<String> kSafeInlineFsParams = {
   // Links on an SFTP server are not looked at for duplicates, and not followed
   // by a delete (`state/server_links.dart`). It only shows less.
   'skip_links',
+  // How soon connections close that a search for links has used (same file).
+  'idle_timeout',
 };
 
 /// Inline parameters that are remotes themselves. A session can save an alias

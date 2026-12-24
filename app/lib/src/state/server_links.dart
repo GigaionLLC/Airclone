@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:collection';
+import 'dart:math';
 
 import 'package:airclone_rc/airclone_rc.dart';
 
@@ -9,8 +11,38 @@ import 'same_place.dart' show Place, splitOff;
 
 /// One SFTP server that a place is on: [fs] and [path] lead there past
 /// everything that puts several remotes together, and [noLinks] is [fs] with its
-/// links left out.
-typedef _Way = ({String fs, String noLinks, String path});
+/// links left out. [asIs] and [without] are the same two for a search.
+typedef _Way = ({
+  String fs,
+  String noLinks,
+  String asIs,
+  String without,
+  String path,
+});
+
+/// Lets only [width] calls run at a time.
+class _Lanes {
+  _Lanes(this.width);
+
+  int width;
+  var _busy = 0;
+  final _waiting = Queue<Completer<void>>();
+
+  Future<T> run<T>(Future<T> Function() call) async {
+    while (_busy >= width) {
+      final turn = Completer<void>();
+      _waiting.add(turn);
+      await turn.future;
+    }
+    _busy++;
+    try {
+      return await call();
+    } finally {
+      _busy--;
+      if (_waiting.isNotEmpty) _waiting.removeFirst().complete();
+    }
+  }
+}
 
 /// Links on an SFTP server.
 ///
@@ -33,8 +65,20 @@ class ServerLinks {
   static const _purge = 'operations/purge';
   static var _count = 0;
 
-  /// Several listings at a time, as the engine does it itself.
-  static const _atOnce = 8;
+  /// A search asks the server as it is and without its links, and the engine
+  /// keeps connections of their own for the two. Some servers take no more than
+  /// ten, so together they are as many as the engine needs for a sync, or less
+  /// where that is set (see [_fit]). More of them are for the first, which is
+  /// asked about every folder.
+  final _asIs = _Lanes(6);
+  final _noLinks = _Lanes(3);
+
+  /// And they are to be gone when what comes after the search needs its own. The
+  /// engine keeps one for a minute otherwise.
+  static const _idle = Duration(milliseconds: 500);
+  static String _brief(String head) =>
+      '${head.substring(0, head.length - 1)},'
+      'idle_timeout=${_idle.inMilliseconds}ms:';
 
   /// For this one operation: by the next, another remote can have the name.
   final _configs = <String, Map<String, Object?>>{};
@@ -169,12 +213,22 @@ class ServerLinks {
           (
             fs: '${_with(head, option, as(w.fs))}$tail',
             noLinks: '${_with(head, option, as(w.noLinks))}$tail',
+            asIs: '${_with(head, option, as(w.asIs))}$tail',
+            without: '${_with(head, option, as(w.without))}$tail',
             path: at.path,
           ),
       ];
       switch (config['type']) {
         case 'sftp':
-          return [(fs: at.fs, noLinks: noLinks, path: at.path)];
+          return [
+            (
+              fs: at.fs,
+              noLinks: noLinks,
+              asIs: '${_brief(head)}$tail',
+              without: '${_brief(_withoutLinks(head))}$tail',
+              path: at.path,
+            ),
+          ];
         case 'crypt':
           return under('remote', config['remote'] as String, (fs) => fs);
         case 'combine':
@@ -212,9 +266,9 @@ class ServerLinks {
 
   // What is a link.
 
-  Future<bool> _isFolderLink(_Way way, String path) async =>
-      await _ops.stat(way.noLinks, path) == null &&
-      ((await _ops.stat(way.fs, path))?.isDir ?? false);
+  Future<bool> _isFolderLink(String asIs, String without, String path) async =>
+      await _noLinks.run(() => _ops.stat(without, path)) == null &&
+      ((await _asIs.run(() => _ops.stat(asIs, path)))?.isDir ?? false);
 
   /// Whether [at] itself is a link to a folder.
   Future<bool> isLink(Place at) async {
@@ -223,17 +277,31 @@ class ServerLinks {
     if (name.isEmpty) return false;
     final place = (fs: folder.fs, path: _in(folder.path, name));
     for (final way in await _ways(place)) {
-      if (await _isFolderLink(way, way.path)) return true;
+      if (await _isFolderLink(way.fs, way.noLinks, way.path)) return true;
     }
     return false;
   }
 
   /// The path below [at] of a link to a folder that is somewhere in it, or null
   /// when there is none. [filter] is that of the transfer: what it leaves out
-  /// does not matter.
-  Future<String?> linkIn(Place at, {Object? filter}) async {
+  /// does not matter. [looked] gets the number of folders so far.
+  ///
+  /// A folder that may not be read is passed over: a transfer does not get into
+  /// it either, and leaves alone what is there.
+  Future<String?> linkIn(
+    Place at, {
+    Object? filter,
+    bool Function()? stopped,
+    void Function(int folders)? looked,
+  }) async {
     for (final way in await _ways(at)) {
-      final found = await _linksIn(way, filter: filter, all: false);
+      final found = await _linksIn(
+        way,
+        filter: filter,
+        first: true,
+        stopped: stopped,
+        looked: looked,
+      );
       if (found.isEmpty) continue;
       final from = at.path.isEmpty ? 0 : at.path.length + 1;
       return found.first.substring(from);
@@ -241,21 +309,96 @@ class ServerLinks {
     return null;
   }
 
-  /// The links to folders below [way]. None of them is entered, so one that
-  /// leads to a folder around it does no harm. A folder without folders costs
-  /// one listing, any other one two.
+  /// As [linkIn], for a folder that `sync/move` is to give another name. When
+  /// that is one step on the server, the links go along as they are, and the
+  /// answer is null too.
+  Future<String?> linkInRename(Place at) async {
+    if (await _without(at.fs, 0) == null) return null;
+    try {
+      // Of several remotes, only when all of them can do it.
+      final features = (await _ops.fsInfo(at.fs))['Features'];
+      if (features is Map &&
+          features['DirMove'] == true &&
+          !await isFiltered()) {
+        return null;
+      }
+    } catch (_) {
+      // Not known, so it is looked for.
+    }
+    return linkIn(at);
+  }
+
+  /// Whether the engine leaves something out of every transfer, by its own flags
+  /// or the environment. It then moves a folder file by file, and goes into
+  /// links. Also true when it does not say.
+  Future<bool> isFiltered() async {
+    try {
+      final filter = (await _flags)['filter'];
+      return filter is! Map || filter.isEmpty || !_leavesAllIn(filter);
+    } catch (_) {
+      return true;
+    }
+  }
+
+  /// What the engine does by its own flags.
+  late final _flags = _client.rpc('options/local');
+
+  /// Does not use more connections than somebody has set, who knows the server.
+  Future<void> _fit() async {
+    Object? flags;
+    try {
+      flags = (await _flags)['config'];
+    } catch (_) {
+      // It does not say.
+    }
+    final set = [
+      if (flags is Map && flags['Checkers'] is int) flags['Checkers'] as int,
+      for (final c in _configs.values) int.tryParse('${c['connections']}') ?? 0,
+    ].where((n) => n > 0);
+    final most = set.fold(8, min) + 1;
+    _asIs.width = min(_asIs.width, max(1, most * 2 ~/ 3));
+    _noLinks.width = min(_noLinks.width, max(1, most ~/ 3));
+  }
+
+  static bool _leavesAllIn(Map<Object?, Object?> filter) =>
+      filter.entries.every(
+        (e) => switch ((e.key, e.value)) {
+          // These say how to filter, not what.
+          ('DeleteExcluded' || 'IgnoreCase', _) => true,
+          ('MinSize' || 'MaxSize', final num size) => size < 0,
+          // Off is the longest time there is.
+          ('MinAge' || 'MaxAge', final num age) => age >= 9.2e18,
+          (_, final Map<Object?, Object?> more) => _leavesAllIn(more),
+          (_, final value) =>
+            value == null || value == '' || value is List && value.isEmpty,
+        },
+      );
+
+  /// The engine's answer for a folder that the account may not list.
+  static final _denied = RegExp(
+    r'(ListJSON|error listing "([^"\\]|\\.)*"): permission denied$',
+  );
+
+  /// The links to folders below [way], or only the [first] that is found. None of
+  /// them is entered, so one that leads to a folder around it does no harm. A
+  /// folder without folders costs one listing, any other one two.
+  ///
+  /// When something does not work, all of it is done again, one folder at a time:
+  /// the server may not take so many connections. From the top, because the engine
+  /// shows a file, and no error, where it could not ask what a link leads to.
   Future<List<String>> _linksIn(
     _Way way, {
     Object? filter,
-    bool all = true,
+    bool first = false,
     bool Function()? stopped,
+    void Function(int folders)? looked,
   }) async {
     final found = <String>[];
-    final todo = [way.path];
+    final todo = <String>[];
     Future<void> look(String path) async {
       final Set<String> shown;
       try {
-        shown = await _foldersIn(way.fs, path, filter);
+        shown = await _asIs.run(() => _foldersIn(way.asIs, path, filter));
       } on RcloneException catch (e) {
         // There is nothing to look at, or not a folder.
         if (path == way.path &&
@@ -263,28 +406,76 @@ class ServerLinks {
                 e.message.contains('is a file not a directory'))) {
           return;
         }
+        if (first && _denied.hasMatch(e.message)) return;
         rethrow;
       }
       if (shown.isEmpty) return;
-      final own = await _foldersIn(way.noLinks, path, filter);
+      final own = await _noLinks.run(
+        () => _foldersIn(way.without, path, filter),
+      );
+      final (inside, links) = (<String>[], <String>[]);
       for (final name in shown) {
         final inner = _in(path, name);
         if (own.contains(name)) {
-          todo.add(inner);
+          inside.add(inner);
           // It can also have been removed between the two.
-        } else if (await _isFolderLink(way, inner)) {
-          found.add(inner);
+        } else if (await _isFolderLink(way.asIs, way.without, inner)) {
+          links.add(inner);
         }
       }
+      todo.addAll(inside);
+      found.addAll(links);
     }
 
-    while (todo.isNotEmpty && (all || found.isEmpty)) {
-      if (stopped?.call() ?? false) throw _stopped();
-      final from = todo.length > _atOnce ? todo.length - _atOnce : 0;
-      final now = todo.sublist(from);
-      todo.length = from;
-      await Future.wait(now.map(look));
+    bool enough() => first && found.isNotEmpty;
+
+    var most = 0;
+
+    /// Looks from the top with [atOnce] folders at a time. What went wrong, if
+    /// anything did.
+    Future<Object?> pass(int atOnce) async {
+      var (busy, done) = (0, 0);
+      Object? wrong;
+      final ended = Completer<void>();
+      void goOn() {
+        while (busy < atOnce && todo.isNotEmpty && wrong == null && !enough()) {
+          if (stopped?.call() ?? false) {
+            wrong = _stopped();
+            break;
+          }
+          busy++;
+          if (busy > most) most = busy;
+          look(todo.removeLast())
+              .then<void>(
+                (_) => looked?.call(++done),
+                onError: (Object e) => wrong ??= e,
+              )
+              .whenComplete(() {
+                busy--;
+                goOn();
+              });
+        }
+        if (busy == 0 && !ended.isCompleted) ended.complete();
+      }
+
+      found.clear();
+      todo
+        ..clear()
+        ..add(way.path);
+      goOn();
+      await ended.future;
+      return enough() ? null : wrong;
     }
+
+    await _fit();
+    var wrong = await pass(_asIs.width + _noLinks.width);
+    if (wrong is RcloneException && !(stopped?.call() ?? false)) {
+      _asIs.width = _noLinks.width = 1;
+      await Future<void>.delayed(_idle * 2);
+      wrong = await pass(1);
+    }
+    if (most > 1) await Future<void>.delayed(_idle * 2);
+    if (wrong != null) throw wrong;
     return found..sort();
   }
 

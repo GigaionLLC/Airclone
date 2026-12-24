@@ -33,6 +33,7 @@ class Job {
     this.rcParams,
     this.transferring = const [],
     this.work = 0,
+    this.looked = 0,
     this.settles = false,
     this.attempts = 1,
     this.previousError,
@@ -88,6 +89,15 @@ class Job {
   /// large tree that is already up to date moves no bytes for a long time and
   /// is still working.
   final int work;
+
+  /// How many folders on a server were looked through for links so far, while it
+  /// has not begun because of that; 0 at any other time.
+  final int looked;
+
+  /// What to say meanwhile, or null when it does not look for links.
+  String? get lookingLabel => looked <= 0
+      ? null
+      : 'Looking for links, $looked ${looked == 1 ? 'folder' : 'folders'} done';
 
   /// Whether there is something left to do or to check when the engine is done
   /// with this attempt. The job then ends some time after the engine's, and may
@@ -170,6 +180,7 @@ class Job {
     Map<String, dynamic>? rcParams,
     List<TransferItem>? transferring,
     int? work,
+    int? looked,
     bool? settles,
     int? attempts,
     String? previousError,
@@ -188,6 +199,7 @@ class Job {
     rcParams: rcParams ?? this.rcParams,
     transferring: transferring ?? this.transferring,
     work: work ?? this.work,
+    looked: looked ?? this.looked,
     settles: settles ?? this.settles,
     attempts: attempts ?? this.attempts,
     previousError: previousError ?? this.previousError,

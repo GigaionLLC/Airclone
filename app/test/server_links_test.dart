@@ -8,6 +8,7 @@ import 'package:airclone/src/state/jobs_controller.dart';
 import 'package:airclone/src/state/server_links.dart';
 import 'package:airclone/src/state/transfer_options.dart';
 import 'package:airclone/src/state/transfer_service.dart';
+import 'package:airclone/src/ui/layout_kit/transfers.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 // flutter_test's binding also defines `EnginePhase`; hide it so ours wins.
@@ -37,6 +38,50 @@ class _Engine implements RcloneClient, ObjectUploader {
 
   /// Whether it deletes a folder with all that is in it to make room for a file.
   bool careless = false;
+
+  /// The filter in the engine's own flags, as it tells it. Null: it does not.
+  Map<String, Object?>? filter = {
+    ...{'ExcludeRule': <String>[], 'IgnoreCase': false, 'HashFilter': ''},
+    ...{'MinSize': -1, 'MaxAge': 9223372036854775807},
+    'MetaRules': {'IncludeRule': <String>[]},
+  };
+
+  int checkers = 8;
+
+  /// How long a listing takes.
+  var wait = const Duration(milliseconds: 1);
+
+  /// Whether all of the remotes can rename a folder.
+  bool renames = true;
+
+  /// The folder that the account may not read.
+  String? shut;
+
+  /// How many connections the server takes. The engine keeps those it has, for
+  /// each way to write the remote.
+  int most = 99;
+  final kept = <String, int>{};
+  final _using = <String, int>{};
+  int get connections => kept.values.fold(0, (a, b) => a + b);
+
+  Future<void> _connect(String fs) async {
+    final using = _using[fs] = (_using[fs] ?? 0) + 1;
+    try {
+      if (using > (kept[fs] ?? 0)) {
+        if (connections >= most) {
+          throw RcloneException(
+            'operations/list',
+            "error in ListJSON: List: couldn't connect SSH: EOF",
+            statusCode: 500,
+          );
+        }
+        kept[fs] = using;
+      }
+      await Future<void>.delayed(wait);
+    } finally {
+      _using[fs] = _using[fs]! - 1;
+    }
+  }
 
   static String _up(String p) =>
       p.contains('/') ? p.substring(0, p.lastIndexOf('/')) : '';
@@ -77,7 +122,7 @@ class _Engine implements RcloneClient, ObjectUploader {
     ];
   }
 
-  static final _fs = RegExp(r'^srv(,skip_links=true)?:');
+  static final _fs = RegExp(r'^srv(,skip_links=true)?(,idle_timeout=500ms)?:');
 
   @override
   Future<Map<String, dynamic>> rpc(
@@ -91,7 +136,13 @@ class _Engine implements RcloneClient, ObjectUploader {
       return {
         'String': fs.startsWith('srv') ? 'sftp://me@server/' : fs,
         'Name': fs.split(':').first,
-        'Features': {'Overlay': fs.startsWith('env')},
+        'Features': {'Overlay': fs.startsWith('env'), 'DirMove': renames},
+      };
+    }
+    if (method == 'options/local') {
+      return {
+        'config': {'Checkers': checkers},
+        'filter': ?filter,
       };
     }
     asked.add('$method $fs ${p['remote'] ?? p['dstRemote'] ?? ''}'.trim());
@@ -105,6 +156,10 @@ class _Engine implements RcloneClient, ObjectUploader {
     final path = on(p['remote'] ?? '');
     switch (method) {
       case 'operations/list':
+        await _connect(fs.split(':').first);
+        if (path == shut) {
+          fail('error in ListJSON: error listing "$path": permission denied');
+        }
         if (!_isDir(path)) fail('directory not found');
         return {
           'list': [
@@ -276,9 +331,9 @@ void main() {
       expect(e.nodes.keys.where((k) => k.startsWith('plain')), isEmpty);
       expect(e.asked, [
         'operations/stat srv,skip_links=true: plain',
-        'operations/list srv: plain',
-        'operations/list srv,skip_links=true: plain',
-        'operations/list srv: plain/x',
+        'operations/list srv,idle_timeout=500ms: plain',
+        'operations/list srv,skip_links=true,idle_timeout=500ms: plain',
+        'operations/list srv,idle_timeout=500ms: plain/x',
         'operations/purge srv,skip_links=true: plain',
       ]);
     });
@@ -333,6 +388,168 @@ void main() {
       throwsA(isA<RcloneException>()),
     );
     expect(e.asked.where((a) => a.startsWith('sync/')), isEmpty);
+  });
+
+  group('a folder with a link in it is renamed', () {
+    Future<Object?> rename(_Engine e) async {
+      try {
+        await boxOf(
+          e,
+        ).read(fileOpsProvider).rename(srv, 'box', 'new', isDir: true);
+      } on RcloneException catch (x) {
+        return x.message;
+      }
+      return null;
+    }
+
+    bool asked(_Engine e) => e.asked.any((a) => a.startsWith('sync/move'));
+
+    test('when that is one step', () async {
+      final e = engine();
+      await rename(e);
+      expect(asked(e), isTrue);
+    });
+    for (final (what, change) in <(String, void Function(_Engine))>[
+      ('there is a filter', (e) => e.filter!['ExcludeRule'] = ['Thumbs.db']),
+      ('there is a size', (e) => e.filter!['MinSize'] = 0),
+      ('there is an age', (e) => e.filter!['MaxAge'] = 86400000000000),
+      (
+        'there is a rule for metadata',
+        (e) => e.filter!['MetaRules'] = {
+          'IncludeRule': ['a=b'],
+        },
+      ),
+      ('there is one of a new kind', (e) => e.filter!['New'] = 'x'),
+      ('the engine does not say', (e) => e.filter = null),
+      ('one of the remotes cannot', (e) => e.renames = false),
+    ]) {
+      test('but not when $what', () async {
+        final e = engine();
+        change(e);
+        expect(await rename(e), contains('"up" in it is a link'));
+        expect(asked(e), isFalse);
+        // Without a link it goes on.
+        e.nodes
+          ..remove('box/up')
+          ..remove('box/in/link');
+        await rename(e);
+        expect(asked(e), isTrue);
+      });
+    }
+  });
+
+  group('the search', () {
+    _Engine wide() => _Engine({
+      'top': '/',
+      for (var i = 0; i < 40; i++) ...{'top/$i': '/', 'top/$i/s': '/'},
+      ...{'real': '/', 'top/39/s/lnk': '>real'},
+    });
+    const top = (fs: 'srv:', path: 'top');
+
+    test('opens no more connections than the engine for one tree', () async {
+      final e = wide();
+      var folders = 0;
+      expect(await ServerLinks(e).linkIn(top), '39/s/lnk');
+      e.nodes.remove('top/39/s/lnk');
+      expect(
+        await ServerLinks(e).linkIn(top, looked: (n) => folders = n),
+        isNull,
+      );
+      expect(folders, 81);
+      expect(e.connections, 9);
+    });
+
+    test('and less when less is set', () async {
+      final flag = wide()..checkers = 2;
+      expect(await ServerLinks(flag).linkIn(top), '39/s/lnk');
+      expect(flag.connections, 3);
+      final option = wide()..config['srv']!['connections'] = '4';
+      expect(await ServerLinks(option).linkIn(top), '39/s/lnk');
+      expect(option.connections, 4);
+    });
+
+    for (final most in [2, 3, 6]) {
+      test('gets to its end on a server that takes only $most', () async {
+        final e = wide()..most = most;
+        expect(await ServerLinks(e).linkIn(top), '39/s/lnk');
+        e.nodes.remove('top/39/s/lnk');
+        expect(await ServerLinks(e).linkIn(top), isNull);
+        final ops = boxOf(e).read(fileOpsProvider);
+        await ops.deleteEntry(srv, _entry('top'), '');
+        expect(e.nodes.keys, ['real']);
+      });
+    }
+
+    test('fails when nothing works at all', () {
+      final e = wide()..most = 0;
+      expect(ServerLinks(e).linkIn(top), throwsA(isA<RcloneException>()));
+    });
+
+    test('ends with Stop', () {
+      var asked = 0;
+      expect(
+        ServerLinks(wide()).linkIn(top, stopped: () => ++asked > 5),
+        throwsA(isA<RcloneException>()),
+      );
+    });
+
+    test('is shown in the row of a sync, and ends with Stop', () async {
+      final e = wide()..wait = const Duration(milliseconds: 60);
+      e.nodes.remove('top/39/s/lnk');
+      final box = boxOf(e);
+      final seen = <int>{};
+      box.listen(jobsControllerProvider, (_, jobs) {
+        seen.addAll(jobs.map((j) => j.looked));
+      });
+      Future<void> sync() => box
+          .read(transferServiceProvider)
+          .transferAdvancedRaw(
+            srcFs: 'C:/from',
+            dstFs: 'srv:top',
+            srcLabel: 'from',
+            dstLabel: 'to',
+            options: const TransferOptions(mode: TransferMode.sync),
+          );
+      Job last() => box.read(jobsControllerProvider).last;
+      bool syncs() => e.asked.any((a) => a.startsWith('sync/sync'));
+
+      await sync();
+      while (last().looked == 0) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(
+        KitTransfer([last()]).lookingLabel,
+        matches(RegExp(r'^Looking for links, \d+ folders done$')),
+      );
+      expect(syncs(), isFalse);
+      await box.read(jobsControllerProvider.notifier).stop(last().id);
+      final lists = e.asked.length;
+      await Future<void>.delayed(const Duration(milliseconds: 1500));
+      expect(last().status, JobStatus.canceled);
+      expect(syncs(), isFalse);
+      expect(e.asked.length, lessThan(lists + 15));
+
+      await sync();
+      while (!syncs()) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(last().lookingLabel, isNull);
+      expect(seen.length, greaterThan(2));
+    });
+
+    // A transfer does not get into it either.
+    test('passes over a folder that may not be read', () async {
+      final e = wide()..shut = 'top/7';
+      expect(await ServerLinks(e).linkIn(top), '39/s/lnk');
+      e.nodes.remove('top/39/s/lnk');
+      expect(await ServerLinks(e).linkIn(top), isNull);
+      // But nothing is deleted then: there could be one in it.
+      await expectLater(
+        boxOf(e).read(fileOpsProvider).deleteEntry(srv, _entry('top'), ''),
+        throwsA(isA<RcloneException>()),
+      );
+      expect(e.asked.where((a) => a.contains('purge')), isEmpty);
+    });
   });
 
   group('a transfer that deletes does not begin:', () {

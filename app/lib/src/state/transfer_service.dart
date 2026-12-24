@@ -122,7 +122,14 @@ class TransferService {
       }
       if (isDir && isMove) {
         await _lookAgain(client, srcRemote.fs, to);
-        final link = await _linkInTheWay(client, TransferMode.move, from, to);
+        final link = await _linkInTheWay(
+          client,
+          (id: job.id, attempt: attempt),
+          TransferMode.move,
+          from,
+          to,
+        );
+        if (!jobs.isUnderWay(job.id, attempt)) return;
         if (link != null) {
           jobs.markDone(job.id, JobStatus.failed, error: link);
           return;
@@ -343,8 +350,12 @@ class TransferService {
   /// what is meant.
   ///
   /// A move that is one rename on the server takes the links along as they are.
+  ///
+  /// This can take long in a big tree. The [job] says so meanwhile, and Stop ends
+  /// it.
   Future<String?> _linkInTheWay(
     RcloneClient client,
+    ({int id, int attempt}) job,
     TransferMode mode,
     Place from,
     Place to, {
@@ -352,7 +363,19 @@ class TransferService {
   }) async {
     if (mode == TransferMode.copy) return null;
     final links = ServerLinks(client);
-    final ops = RcApi(client).operations;
+    final jobs = _ref.read(jobsControllerProvider.notifier);
+    bool stopped() => !jobs.isUnderWay(job.id, job.attempt);
+    final shown = Stopwatch()..start();
+    Future<String?> linkIn(Place at) => links.linkIn(
+      at,
+      filter: filter,
+      stopped: stopped,
+      looked: (folders) {
+        if (shown.elapsedMilliseconds < 500 || stopped()) return;
+        shown.reset();
+        jobs.update(job.id, looked: folders);
+      },
+    );
     try {
       if (mode == TransferMode.move) {
         if (await links.isLink(from)) {
@@ -360,20 +383,17 @@ class TransferService {
               'would empty that folder. Nothing was moved. Copy it, and then '
               'delete the link.';
         }
-        final link = await links.linkIn(from, filter: filter);
-        if (link == null) return null;
-        if (filter == null &&
-            '${(await ops.fsInfo(from.fs))['String']}'.startsWith('sftp://') &&
-            await _isOneRemote(client, _whole(from.fs), _whole(to.fs)) &&
-            await _namesAt(client, to) == null) {
+        if (filter == null && await _isOneRename(client, links, from, to)) {
           return null;
         }
+        final link = await linkIn(from);
+        if (link == null) return null;
         return '"$link" is a link to another folder on the server, and moving '
             'would empty that folder. Nothing was moved. Copy the folder, and '
             'then delete the old one.';
       }
       for (final at in [to, if (mode == TransferMode.bisync) from]) {
-        final link = await links.linkIn(at, filter: filter);
+        final link = await linkIn(at);
         if (link == null) continue;
         final rule = link.replaceAllMapped(
           RegExp(r'[*?\[\]{}\\]'),
@@ -386,6 +406,27 @@ class TransferService {
       return null;
     } on RcloneException catch (e) {
       return e.message;
+    } finally {
+      if (!stopped()) jobs.update(job.id, looked: 0);
+    }
+  }
+
+  /// Whether the engine moves the folder [from] to [to] by one rename on an SFTP
+  /// server. False when that is not certain.
+  Future<bool> _isOneRename(
+    RcloneClient client,
+    ServerLinks links,
+    Place from,
+    Place to,
+  ) async {
+    try {
+      final info = await RcApi(client).operations.fsInfo(from.fs);
+      return '${info['String']}'.startsWith('sftp://') &&
+          await _isOneRemote(client, _whole(from.fs), _whole(to.fs)) &&
+          !await links.isFiltered() &&
+          await _namesAt(client, to) == null;
+    } catch (_) {
+      return false;
     }
   }
 
@@ -1350,11 +1391,13 @@ class TransferService {
       if (!options.dryRun) {
         final link = await _linkInTheWay(
           client,
+          (id: job.id, attempt: attempt),
           options.mode,
           from,
           to,
           filter: params['_filter'],
         );
+        if (!jobs.isUnderWay(job.id, attempt)) return;
         if (link != null) {
           jobs.markDone(job.id, JobStatus.failed, error: link);
           return;

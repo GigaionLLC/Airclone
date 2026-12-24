@@ -300,14 +300,23 @@ class FileOps {
     Set<String> names,
   ) async {
     const method = 'sync/move';
-    // The engine follows it, and would rename the folder that it leads to.
-    if (await ServerLinks(
-      client,
-    ).isLink((fs: r.fs, path: join(parent, oldName)))) {
+    // The engine follows it, and would rename the folder that it leads to. Where
+    // it moves file by file, it would also empty what a link in it leads to.
+    final links = ServerLinks(client);
+    final from = (fs: r.fs, path: join(parent, oldName));
+    if (await links.isLink(from)) {
       throw RcloneException(
         method,
         '"$oldName" is a link to another folder on the server. It cannot be '
         'renamed from here, and nothing was changed.',
+      );
+    }
+    if (await links.linkInRename(from) case final link?) {
+      throw RcloneException(
+        method,
+        '"$link" in it is a link to another folder on the server, and renaming '
+        'would empty that folder: the files are moved one by one here. Nothing '
+        'was changed.',
       );
     }
     // An engine on Windows reads a backslash in an fs as a path separator, so
@@ -340,7 +349,6 @@ class FileOps {
     final candidates = [oldName, newName, ?temp];
     // Object storage does not move folders, only the files in them.
     final folders = BucketFolders(client);
-    final from = (fs: r.fs, path: join(parent, oldName));
     final inside = await folders.needsKeeper(from)
         ? ['', ...await folders.foldersIn(from)]
         : null;

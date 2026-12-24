@@ -68,6 +68,21 @@ void main() {
     };
     final real = {'real', 'real/keep.txt', 'real/sub', 'real/sub/deep.txt'};
 
+    Future<void> start(String conf, [List<String> flags = const []]) async {
+      client = HttpRcloneClient(
+        instanceTag: 'sftplinks',
+        rclonePath: _exe,
+        configPath: conf,
+        extraArgs: flags,
+      );
+      await client.start();
+      box = ProviderContainer(
+        overrides: [
+          engineControllerProvider.overrideWith(() => _Ready(client)),
+        ],
+      );
+    }
+
     setUp(() async {
       HttpOverrides.global = null; // The binding answers every call with 400.
       SharedPreferences.setMockInitialValues({});
@@ -125,6 +140,17 @@ upstreams = srv:$top/box srv:$top/other
 type = combine
 upstreams = "one=srv:$top/box" "two=alias:"
 
+[part]
+type = combine
+upstreams = "one=srv:$top/box" mixed=mixed:
+
+[mixed]
+type = union
+upstreams = srv:$top/box mem:bucket
+
+[mem]
+type = memory
+
 [names]
 type = crypt
 remote = union:
@@ -143,17 +169,7 @@ type = hasher
 remote = srv:$top/box
 hashes = md5
 ''');
-      client = HttpRcloneClient(
-        instanceTag: 'sftplinks',
-        rclonePath: _exe,
-        configPath: conf.path,
-      );
-      await client.start();
-      box = ProviderContainer(
-        overrides: [
-          engineControllerProvider.overrideWith(() => _Ready(client)),
-        ],
-      );
+      await start(conf.path);
     });
     tearDown(() async {
       box.dispose();
@@ -176,20 +192,19 @@ hashes = md5
       ])
         (() => Remote(name: type, type: type, fs: '$type:'), at),
     ];
+    String on(Remote r, String at, String path) => [
+      r.name == 'srv' ? top : '',
+      at,
+      path,
+    ].where((p) => p.isNotEmpty).join('/');
     for (final (remote, at) in ways) {
       final r = remote();
-      String on(String path) => [
-        r.name == 'srv' ? top : '',
-        at,
-        path,
-      ].where((p) => p.isNotEmpty).join('/');
-
       test(
         'a link goes, the folder it leads to stays: ${r.name} $at',
         () async {
           final ops = box.read(fileOpsProvider);
-          await ops.deleteEntry(r, _entry('toplink'), on(''));
-          await ops.deleteEntry(r, _entry('emptylink'), on(''));
+          await ops.deleteEntry(r, _entry('toplink'), on(r, at, ''));
+          await ops.deleteEntry(r, _entry('emptylink'), on(r, at, ''));
           expect(there('real'), real);
           expect(there('empty'), {'empty'});
           expect(there('box -maxdepth 1'), {'box', 'box/dir', 'box/plain'});
@@ -201,7 +216,7 @@ hashes = md5
         final ops = box.read(fileOpsProvider);
         Object? error;
         try {
-          await ops.deleteEntry(r, _entry('dir'), on(''));
+          await ops.deleteEntry(r, _entry('dir'), on(r, at, ''));
         } catch (e) {
           error = e;
         }
@@ -383,6 +398,77 @@ mv "$folder" encrypted; ln -s ../../encrypted "$folder"; touch encrypted/a
       expect(job.status, JobStatus.failed);
     });
 
+    /// A folder with a link in it that a move file by file gets to the end of.
+    void simple() => _run('''
+cd /home/test/$top
+mkdir box/simple; echo s > box/simple/s.txt; ln -s ../../real box/simple/lnk
+chown -hR test:test box/simple
+''');
+    final kept = {'box/simple', 'box/simple/s.txt', 'box/simple/lnk'};
+    final namesLink = throwsA(
+      isA<RcloneException>().having((e) => e.message, 'why', contains('"lnk"')),
+    );
+
+    /// Without a link in it nothing has changed: it moves the files. The engine
+    /// then leaves the old folder there, empty, and that is said.
+    Future<void> moved(Remote r, String path) async {
+      try {
+        await box.read(fileOpsProvider).rename(r, path, 'new', isDir: true);
+      } on RcloneException catch (e) {
+        expect(e.message, contains('Not everything was moved'));
+      }
+      expect(there('box/new'), contains('box/new/x/p.txt'));
+      expect(there('box/plain'), {'box/plain'});
+    }
+
+    // With any filter the engine renames nothing at once, but goes in.
+    test('with a filter in the engine flags', () async {
+      simple();
+      box.dispose();
+      await client.quit();
+      await start('${home.path}/r.conf', ['--exclude', 'Thumbs.db']);
+      final job = await move('box/simple', srv, '$top/box/there');
+      expect(there('real'), real);
+      expect(job.error, contains('"lnk"'));
+      final ops = box.read(fileOpsProvider);
+      await expectLater(
+        ops.rename(srv, '$top/box/simple', 'new', isDir: true),
+        namesLink,
+      );
+      expect(there('real'), real);
+      expect(there('box/simple'), kept);
+      expect(there('box -maxdepth 1'), isNot(contains('box/there')));
+      await moved(srv, '$top/box/plain');
+    });
+
+    for (final (name, at) in [('mixed', ''), ('part', 'mixed/')]) {
+      test('a rename that not all of $name can do at once', () async {
+        simple();
+        final r = Remote(name: name, type: name, fs: '$name:');
+        final ops = box.read(fileOpsProvider);
+        await expectLater(
+          ops.rename(r, '${at}simple', 'new', isDir: true),
+          namesLink,
+        );
+        expect(there('real'), real);
+        expect(there('box/simple'), kept);
+        await moved(r, '${at}plain');
+      });
+    }
+
+    test('a rename takes the links along, behind the others too', () async {
+      for (final (remote, at) in ways) {
+        final r = remote();
+        simple();
+        await box
+            .read(fileOpsProvider)
+            .rename(r, on(r, at, 'simple'), 'new', isDir: true);
+        expect(there('real'), real, reason: r.fs);
+        expect(there('box/new'), contains('box/new/lnk'), reason: r.fs);
+        _run('rm -r /home/test/$top/box/new');
+      }
+    }, timeout: const Timeout(Duration(minutes: 3)));
+
     Future<Job> task(TransferOptions options, String from, String to) async {
       await box
           .read(transferServiceProvider)
@@ -416,6 +502,38 @@ mv "$folder" encrypted; ln -s ../../encrypted "$folder"; touch encrypted/a
       expect(there('real'), real);
       expect(there('box/dir'), contains('box/dir/new.txt'));
       expect(there('box/dir'), isNot(contains('box/dir/a.txt')));
+    });
+
+    // The engine cannot look into it either, and deletes nothing in it.
+    test('a folder that may not be read does not stop a sync', () async {
+      _run('''
+cd /home/test/$top
+mkdir -p dst/lost+found dst/old/in; echo x > dst/lost+found/x; echo o > dst/old/o
+chown -R test dst; chown root dst/lost+found; chmod 700 dst/lost+found
+''');
+      final from = Directory('${home.path}/from')..createSync();
+      File('${from.path}/new.txt').writeAsStringSync('new');
+      const sync = TransferOptions(mode: TransferMode.sync);
+      final job = await task(sync, from.path, 'srv:$top/dst');
+      expect(_run('ls /home/test/$top/dst'), contains('new.txt'));
+      expect(job.error, isNot(contains('ListJSON')));
+      // But a link next to it does.
+      _run(
+        'cd /home/test/$top; mkdir -p dst/old; ln -s ../../real dst/old/lnk',
+      );
+      File('${from.path}/more.txt').writeAsStringSync('more');
+      box.read(jobsControllerProvider.notifier).clearFinished();
+      final stopped = await task(sync, from.path, 'srv:$top/dst');
+      expect(stopped.error, contains('"old/lnk" is a link'));
+      expect(_run('ls /home/test/$top/dst'), isNot(contains('more.txt')));
+      expect(there('real'), real);
+      // And deleting the folder is still all or nothing.
+      await expectLater(
+        box.read(fileOpsProvider).deleteEntry(srv, _entry('dst'), top),
+        throwsA(isA<RcloneException>()),
+      );
+      expect(_run('ls /home/test/$top/dst'), contains('new.txt'));
+      expect(there('real'), real);
     });
 
     test('a move by a task empties nothing either', () async {
