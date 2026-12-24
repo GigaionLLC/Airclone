@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/browser_controller.dart';
 import '../../state/explorer_view.dart' show ExplorerFileAsk, askExplorerFiles;
+import '../../state/pane_layout.dart' show singlePaneProvider;
 import '../../state/shell_layout.dart';
 import '../../state/window_tabs.dart';
 import '../commands/app_commands.dart';
@@ -105,20 +106,40 @@ class LinuxHeader extends ConsumerWidget {
   }
 
   /// Whether Split has its word where the path, the search and Split share
-  /// [width]: the names in the path come first.
-  static bool _hasWord(BuildContext context, double width, String? place) {
+  /// [width]: the names of the remote and of the open folder come first. On
+  /// either side, so that the word does not come and go with the side in use.
+  static bool _hasWord(
+    BuildContext context,
+    WidgetRef ref,
+    int pane,
+    double width,
+  ) {
     final s = LinuxStyle.of(context);
     final touch = s.size.input == LinuxInput.touch;
     final button = touch ? LinuxSizes.finger : LinuxSizes.searchWidth;
-    final name = linuxTextWidth(
-      context,
-      place ?? linuxPlaces,
-      s.text(bold: true),
-    );
-    final names = touch
-        // Under each other.
-        ? max(name, 110 * textScaleOf(context))
-        : LinuxSizes.stripIcon + name + 110 * textScaleOf(context);
+    double room(String text) =>
+        linuxTextWidth(context, text, s.text(bold: true));
+    final scale = textScaleOf(context);
+    var names = room(linuxPlaces);
+    for (final side in ref.watch(singlePaneProvider) ? [pane] : const [0, 1]) {
+      final (remote, folder) = ref.watch(
+        paneProvider(
+          side,
+        ).select((p) => (p.remote?.name, p.openFolder.split('/').last)),
+      );
+      if (remote == null) continue;
+      final open = room(folder);
+      names = max(
+        names,
+        touch
+            // Under each other.
+            ? max(room(remote), open.clamp(110 * scale, 200 * scale))
+            : LinuxSizes.stripIcon +
+                  room(remote) +
+                  // With the slash and what is around them.
+                  (open + 50).clamp(110 * scale, 250 * scale),
+      );
+    }
     return width -
             2 * button -
             3 * LinuxSizes.stripInset -
@@ -251,8 +272,9 @@ class LinuxHeader extends ConsumerWidget {
                                     LinuxSplitButton(
                                       word: _hasWord(
                                         context,
+                                        ref,
+                                        pane,
                                         box.maxWidth,
-                                        place,
                                       ),
                                     ),
                                     gap,
