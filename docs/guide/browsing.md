@@ -564,6 +564,9 @@ folder here counts as a remote.
   permission is the one that [mounting](mount-and-share.md#mounting-from-the-flatpak-needs-one-permission) needs.
 - **Windows** opens no terminal in a folder whose path is longer than 258 characters, or with a dot or a space
   at the end of its name. A message says so.
+- **Windows PowerShell** (the old one, version 5.1) cannot begin in a folder with `[` or `]` in its path: it
+  begins in its own folder instead. If it is the default profile of your Windows Terminal, look at the prompt
+  first. Without Windows Terminal, Airclone opens the Command Prompt for such a folder.
 - To run rclone commands on your remotes instead, use [the command console](console.md) in Airclone.
 
 ## Drag and drop

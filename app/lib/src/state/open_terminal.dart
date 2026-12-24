@@ -236,7 +236,7 @@ String windowsWorkingFolder(String exact) {
 }
 
 /// Windows Terminal, which opens what the user has set as the default profile,
-/// then PowerShell, then the Command Prompt.
+/// then PowerShell where it can begin in the folder, then the Command Prompt.
 Future<List<TerminalLaunch>> windowsTerminals(
   TerminalSystem system,
   String folder,
@@ -245,18 +245,28 @@ Future<List<TerminalLaunch>> windowsTerminals(
   final user = _value(system.environment, 'LOCALAPPDATA') ?? '';
   final wt = '$user\\Microsoft\\WindowsApps\\wt.exe';
   final own = system.systemFolder;
-  return [
+  // Windows PowerShell takes the folder it is started in for a pattern: with a
+  // "[" or "]" in the path it begins in its own folder instead (seen in 5.1).
+  final pattern = folder.contains(RegExp(r'[\[\]]'));
+  final launches = [
     if (_drivePath.hasMatch(user) && await system.isStoreAlias(wt))
       TerminalLaunch(wt, _wtArgs, folder: folder, environment: env),
     if (own != null)
       for (final exe in [
-        '$own\\WindowsPowerShell\\v1.0\\powershell.exe',
+        if (!pattern) '$own\\WindowsPowerShell\\v1.0\\powershell.exe',
         // It cannot work in a folder of the network, and goes elsewhere.
         if (!folder.startsWith(r'\\')) '$own\\cmd.exe',
       ])
         if (await system.isProgram(exe))
           TerminalLaunch(exe, const [], folder: folder, environment: env),
   ];
+  if (pattern && launches.isEmpty) {
+    throw const TerminalFailed(
+      'PowerShell cannot begin in a folder with "[" or "]" in its path. '
+      'Windows Terminal can.',
+    );
+  }
+  return launches;
 }
 
 final _drivePath = RegExp(r'^[A-Za-z]:\\');

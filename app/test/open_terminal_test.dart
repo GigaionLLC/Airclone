@@ -136,7 +136,11 @@ void main() {
           // What the starter makes of it.
           expect(
             windowsCommandLine(got.exe, got.args),
-            aliases.isEmpty ? '"$_powerShell"' : '"$_wt" -d .',
+            aliases.isNotEmpty
+                ? '"$_wt" -d .'
+                : name.contains(RegExp(r'[\[\]]'))
+                ? '"$_cmd"'
+                : '"$_powerShell"',
           );
         }
       }
@@ -168,6 +172,22 @@ void main() {
         (await _open(_windows(), r'\\server\share', 'a')).folder,
         r'\\server\share\a',
       );
+    });
+
+    // Seen on Windows Server 2025: Windows PowerShell 5.1 takes its first folder
+    // for a pattern and begins in its own folder instead.
+    test('no PowerShell in a folder with brackets in its path', () async {
+      for (final name in ['(a)[b]', 'a]b', '[x]/in it']) {
+        expect((await _open(_windows(), 'C:/', name)).exe, _wt);
+        final noStore = _windows(aliases: {});
+        expect((await _open(noStore, 'C:/', name)).exe, _cmd);
+        final share = _windows(aliases: {});
+        await expectLater(
+          openTerminalIn(share, '//server/share', name),
+          _fails('PowerShell cannot begin'),
+        );
+        expect(share.tried, isEmpty);
+      }
     });
 
     test('says no to what would be another folder', () async {
