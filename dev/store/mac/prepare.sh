@@ -8,7 +8,7 @@
 set -uo pipefail
 [ -n "${CI:-}" ] || { echo "only on a CI Mac" >&2; exit 2; }
 here="$(cd "$(dirname "$0")" && pwd)"
-out="$1"; W="$2"; H="$3"
+out="$1"; W="$2"; H="$3"; id=""
 mkdir -p "$out"; out="$(cd "$out" && pwd)"
 tools="$RUNNER_TEMP/tools"; mkdir -p "$tools"
 
@@ -27,6 +27,13 @@ command -v cliclick || echo "::warning::no cliclick"
 codesign -s - -f "$tools/screen" "$tools/vdisplay" 2>/dev/null
 
 echo "== permissions"
+# Only a Mac whose System Integrity Protection is off takes these, as GitHub's own
+# are. Our Mac CI has it on: there nothing may take a picture or click, so the
+# pictures are made on a GitHub Mac (the input "runner" of the workflow).
+if csrutil status | grep -q enabled; then
+  echo "::error::this Mac does not allow pictures and clicks; use runner=macos-26"
+  exit 1
+fi
 # Whoever is asked for: the tool itself, or the program that started it all.
 me="$(ps -axo comm= | grep -E "Runner.Listener|Runner.Worker|runsvc|/node$" | sort -u)"
 rows() { sudo sqlite3 "$1" "SELECT service,client,client_type,auth_value FROM access;" 2>&1; }
@@ -34,7 +41,7 @@ sys="/Library/Application Support/com.apple.TCC/TCC.db"
 usr="$HOME/Library/Application Support/com.apple.TCC/TCC.db"
 echo "-- before (system)"; rows "$sys"; echo "-- before (user)"; rows "$usr"
 grant() { # db service client
-  sudo sqlite3 "$1" "INSERT OR REPLACE INTO access (service,client,client_type,auth_value,auth_reason,auth_version,indirect_object_identifier,flags) VALUES ('$2','$3',1,2,4,1,'UNUSED',0);" 2>&1 | head -1
+  sudo sqlite3 "$1" "INSERT OR REPLACE INTO access (service,client,client_type,auth_value,auth_reason,auth_version,indirect_object_identifier,flags) VALUES ('$2','$3',1,2,4,1,'UNUSED',0);" 2>&1 | grep -v "attempt to write" | head -1
 }
 cc="$(command -v cliclick || echo /opt/homebrew/bin/cliclick)"
 printf '%s\n' "$me" /bin/bash /bin/sh /bin/zsh /usr/bin/osascript /usr/sbin/screencapture /usr/bin/sudo /usr/bin/defaults /bin/cp \
@@ -65,6 +72,11 @@ sleep 2
 "$tools/screen" windows
 log show --last 1m --style compact --predicate 'subsystem == "com.apple.TCC" AND eventMessage CONTAINS "AUTHREQ_"' 2>/dev/null | cut -c1-260 | tail -15
 
+[ -n "$id" ] || { # no Retina display: the own one, as large as it goes
+  d="$("$tools/screen" displays | sed -n 's/^display \([0-9]*\) main=1.*/\1/p')"
+  "$tools/screen" mode "$d" 1920 1080 1; W=1920 H=1080; sleep 3
+  "$tools/screen" displays
+}
 cat >"$out/env.sh" <<END
 TOOLS="$tools"
 SCREEN_W=$W SCREEN_H=$H

@@ -33,13 +33,20 @@ on:
         required: false
         default: ''
 
+      runner:
+        description: 'which Mac takes the pictures; ours does not allow it (System Integrity Protection is on)'
+        required: false
+        default: 'macos-26'
+        type: choice
+        options: [macos-26, airclone-mac]
+
 permissions:
   contents: read
   actions: read
 
 jobs:
   screenshots:
-    runs-on: ${{ github.event_name != 'pull_request' && vars.MAC_RUNNER || 'macos-latest' }}
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 90
     env:
       BUILD: ${{ inputs.mode == 'build' || (inputs.mode == 'capture' && inputs.build_run == '') }}

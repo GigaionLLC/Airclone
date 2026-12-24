@@ -19,15 +19,18 @@ PLIST="$DATA/Library/Preferences/com.gigaionllc.airclone"
 export TZ=America/New_York
 
 # The window, in points. frame.py puts a picture of up to 2304x1304 pixels in 1:1.
-WIN_W="${WIN_W:-1120}" WIN_H="${WIN_H:-648}"
+# Without a Retina display it is as large as the display takes, with a larger
+# Interface size, so that the same things are on it.
+if [ -n "$VDISPLAY" ]; then WIN_W=1152 WIN_H=652 SCALE=1.1 LAB=2000; else WIN_W=1840 WIN_H=1024 SCALE=1.757 LAB=1252; fi
 WIN_X=$(((SCREEN_W - WIN_W) / 2)) WIN_Y=$(((SCREEN_H - WIN_H) / 2 + 10))
 
 say() { echo "[$(date +%H:%M:%S)] $*"; }
 
 # --- the clouds
 SERVER=""
-serve() { # [speed]    starts them again, at that speed
+serve() { # [speed]    starts them again, at that speed (after the first 4 MB, rclone's burst)
   [ -z "$SERVER" ] || { kill "$SERVER" 2>/dev/null; wait "$SERVER" 2>/dev/null; }
+  pkill -f "^$RCLONE serve" 2>/dev/null; sleep 0.3
   BWLIMIT="${1:-off}" bash "$KIT/serve.sh" "$RCLONE" "$KIT" >>"$OUT/serve.log" 2>&1 &
   SERVER=$!
   for _ in $(seq 40); do nc -z 127.0.0.1 8022 2>/dev/null && nc -z 127.0.0.1 8023 2>/dev/null && return; sleep 0.25; done
@@ -84,19 +87,24 @@ seed() { # explorer|linux light|dark TABS
   pref look_intro_seen int 1000000
   pref layout_desktop string "$1"
   pref themeMode string "$2"
-  pref interface_scale float "${SCALE:-1.0}"
+  pref interface_scale float "$SCALE"
   pref restore_tabs bool true
   pref window_tabs_v1 string "$3"
   if [ "$2" = dark ]; then defaults write -g AppleInterfaceStyle Dark; else defaults delete -g AppleInterfaceStyle 2>/dev/null; fi
   views "${VIEW:-large}" "${VIEW2:-}"
 }
 
-# --- mouse and keys. Points are those of the window, from its top left corner.
-at() { echo "$((WIN_X + $1)),$((WIN_Y + $2))"; }
+# --- mouse and keys. A point is one of the headless lab (tool/headless), where the
+# clicks were worked out: run.sh 2304x1248 --ui-scale 2.2 is this window without its
+# title bar, in pixels: two to a point (LAB is that number, times 1000).
+TITLE="${TITLE:-28}"
+at() { echo "$((WIN_X + $1 * 1000 / LAB)),$((WIN_Y + TITLE + $2 * 1000 / LAB))"; }
 click() { cliclick "c:$(at "$1" "$2")"; sleep 0.6; }
 double() { cliclick "dc:$(at "$1" "$2")"; sleep 0.6; }
 right() { cliclick "rc:$(at "$1" "$2")"; sleep 0.8; }
 away() { cliclick "m:$((SCREEN_W - 3)),$((SCREEN_H - 3))"; } # nothing is lit up, no tooltip
+drag() { cliclick -w 60 "dd:$(at "$1" "$2")" "dm:$(at "$(((2 * $1 + $3) / 3))" "$(((2 * $2 + $4) / 3))")" "dm:$(at "$(((2 * $3 + $1) / 3))" "$(((2 * $4 + $2) / 3))")" "du:$(at "$3" "$4")"; sleep 0.6; }
+cmd() { cliclick kd:cmd "t:$1" ku:cmd; sleep 0.5; }          # cmd c
 keys() { cliclick "$@"; sleep 0.5; }                         # as cliclick wants them: kp:return, "kd:cmd" t:a ku:cmd
 
 # --- pictures
