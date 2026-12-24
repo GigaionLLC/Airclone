@@ -100,6 +100,17 @@ class LibrcloneObjectServer {
 
   (String, String)? _upstreamLogin;
 
+  /// Stops what serves the files of [remote], its name with the colon.
+  Future<void> forget(String remote) async {
+    for (final fs in _upstreams.keys.toList()) {
+      if (!fs.startsWith(remote)) continue;
+      try {
+        final up = await _upstreams.remove(fs);
+        if (up != null) await rpc('serve/stop', {'id': up.id});
+      } catch (_) {}
+    }
+  }
+
   /// Stop serving, stop the `serve http` instances and drop the session
   /// secrets. Cached files stay for the next session, within the caps.
   Future<void> stop() async {
@@ -239,6 +250,8 @@ class LibrcloneObjectServer {
       try {
         final out = await _client.getUrl(up.urlFor(remote));
         out.headers.set(HttpHeaders.authorizationHeader, auth);
+        // rclone packs texts otherwise, and nobody after us would know.
+        out.headers.set(HttpHeaders.acceptEncodingHeader, 'identity');
         final range = req.headers.value(HttpHeaders.rangeHeader);
         if (range != null) out.headers.set(HttpHeaders.rangeHeader, range);
         return await out.close();

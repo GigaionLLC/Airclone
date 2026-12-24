@@ -330,6 +330,8 @@ class QuickConnections {
     }
   }
 
+  var _opened = 0;
+
   /// Only for the eye it matters whether a saved cloud looks the same: with the
   /// mark at its end this name can be nobody else's.
   String _freeName(String wanted) {
@@ -338,12 +340,15 @@ class QuickConnections {
         r.name.toLowerCase(),
     };
     bool free(String n) =>
-        !taken.contains(n.toLowerCase()) && !_table.has('$n$kTemporaryMark');
+        !taken.contains(n.toLowerCase()) &&
+        !state.any((c) => c.name.replaceAll(kTemporaryMark, '') == n);
     var name = wanted;
     for (var i = 2; !free(name); i++) {
       name = '$wanted $i';
     }
-    return '$name$kTemporaryMark';
+    // One mark more every time: what belongs to a server that was closed is never
+    // taken for the next one with that name.
+    return '$name${kTemporaryMark * ++_opened}';
   }
 
   /// How many copies and the like are running with [c].
@@ -369,7 +374,11 @@ class QuickConnections {
     _table.remove(c.name);
     final client = ref.read(engineControllerProvider).client;
     if (client is! QuickClient) return;
-    if (state.isEmpty) await client.closeFiles();
+    if (state.isEmpty) {
+      await client.closeFiles();
+    } else {
+      await client.closeFilesOf(c.name);
+    }
     // rclone keeps a server for a while. It can only forget all of them, which
     // would disturb what is being copied.
     if (!ref.read(jobsControllerProvider).any((j) => j.isActive)) {

@@ -5,6 +5,7 @@ library;
 import 'dart:io';
 
 import 'package:airclone/src/rclone/beta_engine.dart';
+import 'package:airclone/src/state/quick/quick_client.dart';
 import 'package:airclone/src/state/cache_crypto.dart';
 import 'package:airclone/src/state/diagnostics.dart';
 import 'package:airclone/src/state/engine_controller.dart';
@@ -287,7 +288,7 @@ void main() {
   test('drives are disconnected before the engine stops', () async {
     serveVersions([kBeta]);
     await engine().bootstrap();
-    final before = now().client! as _Client;
+    final before = engineBehind(now().client!) as _Client;
     await use(kBeta);
     expect(before.calls, contains('mount/unmountall'));
   });

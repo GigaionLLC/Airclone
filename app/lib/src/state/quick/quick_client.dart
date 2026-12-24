@@ -207,6 +207,9 @@ class QuickClient implements RcloneClient, ObjectUploader {
     }
   }
 
+  /// Ends what serves the files of [name], while others stay open.
+  Future<void> closeFilesOf(String name) async => _files?.forget('$name:');
+
   /// Also throws away what was read of such a server.
   Future<void> closeFiles() async {
     final (files, cache) = (_files, _cache);

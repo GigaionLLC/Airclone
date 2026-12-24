@@ -121,7 +121,10 @@ void main() {
     final again = Asked();
     final second = await open(kQuickLogin, again);
     expect(again.questions, isEmpty);
-    expect(second.name, 'anna@files.example.com 2$kTemporaryMark');
+    expect(
+      second.name.replaceAll(kTemporaryMark, '|'),
+      'anna@files.example.com 2||',
+    );
 
     checks.key = hostKey('ssh-rsa', 'two');
     final other = Asked(false);
@@ -207,7 +210,10 @@ void main() {
     final gone = await open(
       const QuickLogin(server: 'b.example', user: 'a', folder: '/gone'),
     );
-    expect((gone.remote.fs, gone.folder), ('a@b.example$kTemporaryMark:', ''));
+    expect(
+      (gone.remote.fs, gone.folder),
+      ('a@b.example$kTemporaryMark$kTemporaryMark:', ''),
+    );
   });
 
   group('what went wrong', () {
