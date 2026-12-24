@@ -135,8 +135,9 @@ The [full comparison](docs/guide/platforms.md) lists every feature on every vers
 
 ## Downloads and price
 
-**The downloads are free.** The store versions have a small fee. It pays only for the certificates and
-memberships that the stores require, and it buys no extra features. A store also installs updates for you.
+**The downloads are free.** The store versions have a small fee. It helps pay for the signing certificates
+and the store fees that come with publishing Airclone, and it buys no extra features. A store also installs updates
+for you.
 
 | Your device | Free download | Store version (small fee) |
 | :--- | :--- | :--- |

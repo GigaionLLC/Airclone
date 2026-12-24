@@ -262,7 +262,7 @@ ${doc.html}
 // ---------- Downloads ----------
 {
   const name = 'downloads.html', about = json(site, 'pages/downloads.json'), at = hooks('README.md', name);
-  const { rows, before } = readTable(read(repo, 'README.md'), '## Downloads and price', at);
+  const { rows, before } = readTable(source('README.md'), '## Downloads and price', at);
   const size = file => `${Math.round(release.files[file].bytes / 1e6)} MB`;
   const day = new Date(`${release.date}T12:00:00Z`).toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' });
   const used = [], devices = rows.map(([device, free, store]) => {
@@ -306,7 +306,7 @@ ${d.note ? `<p class="d-aside">${d.note}</p>` : ''}
 <section class="d-help" aria-labelledby="which"><h2 id="which">Which one do I take?</h2>
 <div>
 <p><strong>The big button is right for most people.</strong> The other files hold the same app for special cases.</p>
-<p><strong>Download or store?</strong> A download is free, and you install new versions yourself. A store version costs a small fee, and the store installs new versions for you, sometimes a few days after they appear here. The fee buys no extra features. On a Mac, take the download if you want to use a cloud as a drive or to work with archives.</p>
+<p><strong>Download or store?</strong> A download is free, and you install new versions yourself. A store version costs a small fee, and the store installs new versions for you, sometimes a few days after they appear here. The fee helps pay for the signing certificates and store fees needed to publish Airclone. It buys no extra features. On a Mac, take the download if you want to use a cloud as a drive or to work with archives.</p>
 <p><strong>Linux, and not sure about your processor?</strong> Type <code>uname -m</code> in a terminal. <code>x86_64</code> is the kind in most PCs. <code>aarch64</code> is ARM.</p>
 <p>The guide has more: <a href="${relative(name, 'guide/installing.html')}">which download to pick</a>, <a href="${relative(name, 'guide/installing.html')}#where-it-is-known-to-work">where Airclone is known to work</a>, and <a href="${relative(name, 'guide/platforms.html')}">what works on each platform</a>.</p>
 </div></section>

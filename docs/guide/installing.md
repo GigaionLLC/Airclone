@@ -8,8 +8,8 @@ the [README](../../README.md#downloads-and-price).
 
 It is the same app. They differ in two ways:
 
-- **Price.** A direct download is free. A store version has a small fee, which pays for the code-signing
-  certificates and developer memberships the stores require. It buys convenience, not features.
+- **Price.** A direct download is free. A store version has a small fee, which helps pay for the signing
+  certificates and the store fees that come with publishing Airclone. It buys convenience, not features.
   You can also build Airclone from source yourself. There are no accounts and no locked features.
 - **Updates.** A store installs new versions for you. With a direct download you do it yourself: see
   [Keeping Airclone up to date](getting-started.md#keeping-airclone-up-to-date).
