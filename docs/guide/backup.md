@@ -230,6 +230,7 @@ What it will never delete:
 - **A version whose current file is no longer there.** That version is not a
   redundant old copy any more; it is the last copy in existence, so it stays. The
   dialog says this too.
+- **Anything behind a link on an SFTP server.** That folder is not a part of the backup.
 - **Anything, if it could not read the folder.** If the listing fails you get
   "Could not read the backup folder, so nothing will be deleted." Deleting on a
   guess is precisely what must not happen.

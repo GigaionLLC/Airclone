@@ -371,7 +371,7 @@ class TransferRow extends ConsumerWidget {
             ? (paused ? 'Waiting, the queue is paused' : 'Waiting')
             : '${t.waiting} waiting',
     ];
-    return parts.isEmpty ? 'Starting...' : parts.join(', ');
+    return parts.isEmpty ? t.lookingLabel ?? 'Starting...' : parts.join(', ');
   }
 }
 

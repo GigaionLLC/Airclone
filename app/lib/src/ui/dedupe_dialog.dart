@@ -5,6 +5,7 @@ import '../rclone/models/remote.dart';
 import '../state/cloud_placeholder.dart';
 import '../state/dedupe.dart';
 import '../state/pane_search.dart' show pathBelow;
+import '../state/server_links.dart';
 import '../state/tree_state.dart' show leafOf, parentOf;
 import 'delete_action.dart' show DeleteDone, DeleteItem;
 import 'dialog_body.dart';
@@ -230,7 +231,9 @@ class _DedupeDialogState extends State<_DedupeDialog> {
         }
       }
       final res = await widget.client.rpc('operations/list', {
-        'fs': dedupeScanFs(fs: widget.fs, type: widget.remote.type),
+        // An SFTP server shows a link as what it leads to. That is no second
+        // copy, and deleting one of the two can delete the only file.
+        'fs': await ServerLinks(widget.client).without(widget.fs),
         'remote': widget.basePath,
         'opt': {'recurse': true, 'showHash': true, 'noModTime': true},
       });

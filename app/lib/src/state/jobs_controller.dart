@@ -344,6 +344,7 @@ class JobsController extends Notifier<List<Job>> {
     Map<String, dynamic>? rcParams,
     List<TransferItem>? transferring,
     int? work,
+    int? looked,
     bool? settles,
   }) {
     final job = jobOf(id);
@@ -360,6 +361,7 @@ class JobsController extends Notifier<List<Job>> {
         rcParams: rcParams,
         transferring: transferring,
         work: work,
+        looked: looked,
         settles: settles,
       ),
     );

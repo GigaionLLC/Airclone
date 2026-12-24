@@ -520,9 +520,17 @@ in, `Cancel` has the keyboard, so Enter deletes nothing, and the wording is blun
 "This permanently deletes the folder and everything inside it. This cannot be undone." What the remote
 itself does with a deleted file is the remote's business.
 
-On this computer, deleting a **link** to a folder removes the link, never what is in the folder it leads to.
-**On an SFTP server it is different:** the server shows a link as an ordinary folder, and deleting it, or a folder
-it is in, deletes the files in the folder it leads to.
+Deleting a **link** to a folder removes the link, never what is in the folder it leads to. That holds on this
+computer and on an SFTP server, also for the links in a folder you delete, and behind an alias, a crypt or a union.
+Airclone looks for links on the server first, which takes a moment in a big folder. To remove one it needs to write
+a small file next to it. If a link cannot be removed, nothing is deleted, and the message names the link.
+
+On an SFTP server a link looks like an ordinary folder, and you can open it as before. It cannot be **renamed** from
+here. A folder with one in it can be renamed where that is one step for the server, and the links go along. It is
+refused, and the message names the link, when files would be moved one by one: with a filter in the engine flags, or
+behind a union or a combine with a remote in it that cannot rename folders. **Moving** it is not always possible
+either: see [links on an SFTP server](transferring.md#links-on-an-sftp-server). Two ways around Airclone still follow links: a
+[mounted drive](mount-and-share.md#managing-mounted-drives) and [the command console](console.md).
 
 **Renaming** asks the remote first whether the new name is free, so it never replaces another file. If
 the name is taken, or the remote cannot be asked, nothing is renamed and a message says why.
@@ -535,6 +543,9 @@ Google Drive allows **two items with the same name** in one folder. Airclone can
 deleting one says that the other may be deleted instead, renaming one is refused, and
 `Find duplicates` leaves them out and says how many. Selecting one selects all of that name, and
 deleting them all together is safe.
+
+`Find duplicates` also leaves out links: shortcuts in Google Drive, and links on an SFTP server, whatever that is
+behind. A link is no second copy.
 
 ## Drag and drop
 

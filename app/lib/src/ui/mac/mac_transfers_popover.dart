@@ -301,7 +301,9 @@ class MacTransferRow extends ConsumerWidget {
             ? 'Waiting, the queue is paused'
             : 'Waiting',
     ];
-    return parts.isEmpty ? 'Starting\u2026' : parts.join(', ');
+    return parts.isEmpty
+        ? t.lookingLabel ?? 'Starting\u2026'
+        : parts.join(', ');
   }
 }
 

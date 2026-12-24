@@ -422,7 +422,7 @@ String linuxJobAmounts(KitTransfer t, {required bool paused}) {
           ? 'Paused'
           : 'Waiting',
   ];
-  return parts.isEmpty ? 'Starting\u2026' : parts.join(', ');
+  return parts.isEmpty ? t.lookingLabel ?? 'Starting\u2026' : parts.join(', ');
 }
 
 /// What is left of [t] when it is canceled. Nothing is put back by itself.

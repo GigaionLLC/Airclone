@@ -211,6 +211,30 @@ on both, and the job says how many. *Skip existing* and *Immutable* replace noth
 keeps the old ones under `.replaced`, also after a failure. The scheduler waits until the job has put things
 right (`Job.settles`) before it records a run.
 
+**Links on an SFTP server.** rclone lists a link to a folder as a folder, with nothing to tell it by. A purge, a
+move file by file, a sync that deletes and even a rename then act on the folder it leads to.
+[`server_links.dart`](../../app/lib/src/state/server_links.dart) finds them: what a listing with `skip_links`
+lacks is a link. It follows alias, crypt, union, combine, chunker, compress and hasher down to the server, and
+throws for a wrapper it does not know. What it is used for:
+
+- **Delete** (`FileOps._deleteServerFolder`) looks for links to folders first, removes them, and purges with
+  `skip_links`. rclone has no call that removes such a link, so a small file is renamed over it (`NoCheckDest`) and
+  then deleted; the server refuses that where a real folder is. One it cannot remove stops all of it before a file
+  is deleted. `skip_links` alone is not enough: a link named itself, and one half of a union, are still followed.
+- **Move, Sync, Two-way sync** (`TransferService._linkInTheWay`) do not begin. A move that is one rename on the server
+  does, and so does a **Rename** (`linkInRename`). rclone renames a folder in one step only when every remote behind it
+  can (`DirMove`) and **no filter at all** is active, which includes the engine's own flags: `isFiltered` asks
+  `options/local`, and no clear answer counts as a filter. A rename of a link itself is refused.
+- **Find duplicates** and **Clean up old versions** list without links.
+
+The search costs one listing for each folder, two for one with folders in it. It uses the remote as it is and with
+`skip_links`, which are two pools of connections to rclone, so it stays at nine together (fewer with `Checkers` or
+`connections`), and `idle_timeout` closes them before the real work needs its own. After any failure it starts again
+with one folder at a time: where rclone has no connection left to ask what a link leads to, it lists a file and no
+error. A folder that may not be read stops a delete, but not a sync or a move, which do not get into it either.
+
+The console and mounted drives follow links, as rclone does.
+
 **One thing under two names.** A disk and a WebDAV server on it, or a remote and the drive it is mounted as,
 are two remotes to rclone: it would send the file over itself and then delete it as the source.
 [`same_place.dart`](../../app/lib/src/state/same_place.dart) finds out before every transfer, tasks

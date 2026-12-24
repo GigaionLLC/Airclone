@@ -767,11 +767,43 @@ void main() {
         'mylocal,copy_links=true:docs',
         's3,directory_markers=true:bucket',
         'server,skip_links=true:',
+        'server,skip_links=true,idle_timeout=500ms:',
+        // The same behind an alias, a union and a combine.
+        'mine,remote="server,skip_links=true:a":b',
+        'all,upstreams="server,skip_links=true:a gdrive:b:ro":',
+        'all,upstreams="""a=server,skip_links=true:x"" b=gdrive:":',
+        'c,remote="mine,remote=""server,skip_links=true:a"":":',
       ]) {
         test('"$good" passes', () {
           expect(fsValueViolation(good), isNull);
         });
       }
+
+      for (final bad in [
+        'mine,remote=":sftp,ssh=id:":',
+        'mine,remote="server,ssh=id:":',
+        'mine,remote="other,remote="":sftp:"":":',
+        'all,upstreams="gdrive: server,ssh=id:":',
+        'all,upstreams="a=:sftp,ssh=id:":',
+        'all,upstreams="a,skip_links=:sftp,ssh=id:":',
+        'all,upstreams="gdrive:\n:sftp:":',
+        'mine,Remote="server:":',
+      ]) {
+        test('"$bad" does not', () {
+          expect(fsValueViolation(bad), isNotNull);
+        });
+      }
+
+      test('nor does it as the settings of a new remote', () {
+        expect(
+          rcParamsViolation('config/create', {
+            'name': 'all',
+            'type': 'combine',
+            'parameters': {'upstreams': 'a,skip_links=:sftp,ssh=id:'},
+          }),
+          isNotNull,
+        );
+      });
 
       test('remote is a path, not a remote, and is not inspected', () {
         expect(

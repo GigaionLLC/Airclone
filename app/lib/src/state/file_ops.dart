@@ -4,6 +4,7 @@ import 'package:airclone_rc/airclone_rc.dart';
 import '../rclone/models/remote.dart';
 import 'bucket_folders.dart';
 import 'engine_controller.dart';
+import 'server_links.dart';
 import 'set_aside.dart';
 import 'transfer_options.dart';
 
@@ -299,6 +300,25 @@ class FileOps {
     Set<String> names,
   ) async {
     const method = 'sync/move';
+    // The engine follows it, and would rename the folder that it leads to. Where
+    // it moves file by file, it would also empty what a link in it leads to.
+    final links = ServerLinks(client);
+    final from = (fs: r.fs, path: join(parent, oldName));
+    if (await links.isLink(from)) {
+      throw RcloneException(
+        method,
+        '"$oldName" is a link to another folder on the server. It cannot be '
+        'renamed from here, and nothing was changed.',
+      );
+    }
+    if (await links.linkInRename(from) case final link?) {
+      throw RcloneException(
+        method,
+        '"$link" in it is a link to another folder on the server, and renaming '
+        'would empty that folder: the files are moved one by one here. Nothing '
+        'was changed.',
+      );
+    }
     // An engine on Windows reads a backslash in an fs as a path separator, so
     // this would move another folder, or move this one into a new folder.
     if ('$parent$oldName$newName'.contains(r'\')) {
@@ -329,7 +349,6 @@ class FileOps {
     final candidates = [oldName, newName, ?temp];
     // Object storage does not move folders, only the files in them.
     final folders = BucketFolders(client);
-    final from = (fs: r.fs, path: join(parent, oldName));
     final inside = await folders.needsKeeper(from)
         ? ['', ...await folders.foldersIn(from)]
         : null;
@@ -539,7 +558,7 @@ class FileOps {
     final client = _clientFor('operations/purge');
     if (await RcApi(client).operations.stat(r.fs, path) == null) return;
     if (r.isDisk) return _deleteDiskFolder(client, r, path, null);
-    await _purge(client, r.fs, path, null);
+    await _deleteServerFolder(client, r, path, null);
   }
 
   /// Which of [candidates] are folders in [parent] now, or null when it can't be
@@ -651,11 +670,20 @@ class FileOps {
       // On a disk the way it is listed: otherwise a link is not found. It is the
       // link that goes.
       final fs = r.isDisk ? r.listFs : r.fs;
-      await RcApi(client).operations.deleteFile(fs, remote);
+      try {
+        await RcApi(client).operations.deleteFile(fs, remote);
+      } on RcloneException catch (e) {
+        // A link to nothing looks like a file that is not there.
+        if (r.isDisk ||
+            !e.message.contains('not found') ||
+            !await ServerLinks(client).clearBroken((fs: fs, path: remote))) {
+          rethrow;
+        }
+      }
       return;
     }
     if (r.isDisk) return _deleteDiskFolder(client, r, remote, job);
-    await _purge(client, r.fs, remote, job);
+    await _deleteServerFolder(client, r, remote, job);
     // The engine leaves the markers of other tools, and the folder with them.
     final folders = BucketFolders(client);
     final at = (fs: r.fs, path: remote);
@@ -690,6 +718,35 @@ class FileOps {
       throw RcloneException('operations/purge', 'Stopped.');
     }
     await _purge(client, fs, remote, job);
+  }
+
+  /// On an SFTP server the same goes for every link in the folder too, and the
+  /// engine does not say what is one. So these go first (see [ServerLinks]). When
+  /// one cannot be removed, or it is not known what is behind the remote, this
+  /// throws and nothing is deleted.
+  Future<void> _deleteServerFolder(
+    RcloneClient client,
+    Remote r,
+    String remote,
+    CompareJob? job,
+  ) async {
+    final links = ServerLinks(client);
+    final noLinks = await links.without(r.fs);
+    if (noLinks == r.fs) return _purge(client, r.fs, remote, job);
+    final at = (fs: r.fs, path: remote);
+    bool stopped() => job?.cancelled ?? false;
+    if (!await links.clear(at, stopped: stopped)) return;
+    try {
+      // Follows none that has come meanwhile.
+      return await _purge(client, noLinks, remote, job);
+    } on _LostJob {
+      rethrow;
+    } on RcloneException {
+      if (stopped()) rethrow;
+    }
+    // Links to files are left, which it did not see. Those are safe to delete.
+    if (!await links.clear(at, stopped: stopped, begun: true)) return;
+    await _purge(client, r.fs, remote, job);
   }
 
   Future<void> _purge(

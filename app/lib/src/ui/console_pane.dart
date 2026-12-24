@@ -12,7 +12,9 @@ import '../state/console/console_redaction.dart';
 import '../state/console/rclone_commands.dart';
 import '../state/engine_controller.dart';
 import '../state/jobs_controller.dart';
+import '../state/name_conflict.dart' show remoteEnd;
 import '../state/remotes_provider.dart';
+import '../state/server_links.dart';
 import 'theme/tokens.dart';
 
 /// The rclone command console — a pane that runs an arbitrary rclone command and
@@ -212,7 +214,25 @@ class _ConsolePaneState extends ConsumerState<ConsolePane> {
     await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
   }
 
-  Future<bool?> _confirmDestructive(ConsoleCommand cmd) {
+  /// Whether [cmd] names a remote with an SFTP server behind it. Then it follows
+  /// the links there, as the rclone command does everywhere.
+  Future<bool> _followsLinks(ConsoleCommand cmd) async {
+    final client = ref.read(engineControllerProvider).client;
+    if (client == null) return false;
+    for (final arg in cmd.args) {
+      if (arg.startsWith('-') || remoteEnd(arg) == 0) continue;
+      try {
+        if (await ServerLinks(client).without(arg) != arg) return true;
+      } catch (_) {
+        // The command will say what is wrong with it.
+      }
+    }
+    return false;
+  }
+
+  Future<bool?> _confirmDestructive(ConsoleCommand cmd) async {
+    final followsLinks = await _followsLinks(cmd);
+    if (!mounted) return false;
     final c = AircloneTheme.of(context);
     return showDialog<bool>(
       context: context,
@@ -228,6 +248,14 @@ class _ConsolePaneState extends ConsumerState<ConsolePane> {
               'adding --dry-run first.',
               style: TextStyle(color: c.textMuted, fontSize: 13),
             ),
+            if (followsLinks) ...[
+              const SizedBox(height: Space.x2),
+              Text(
+                'On this SFTP server, rclone treats a link to a folder as that '
+                'folder: its files can be deleted too.',
+                style: TextStyle(color: c.error, fontSize: 13),
+              ),
+            ],
             const SizedBox(height: Space.x3),
             Container(
               width: double.infinity,
