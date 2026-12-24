@@ -1,0 +1,122 @@
+name: Play Store page (texts and pictures)
+
+# Sends the Google Play store page from the repo: name, short and full
+# description, the contact website, and all four screenshot sets, together in one
+# "edit" of Google. Either all of it arrives or nothing does.
+#
+#   docs/store/play/listing-en-US.md         the texts and the website
+#   docs/store/play/store-ready/phone        phone
+#   docs/store/play/store-ready/tablet-7in   7 inch tablet
+#   docs/store/play/store-ready/tablet-10in  10 inch tablet
+#   docs/store/play/tv                       Android TV
+#
+# report    shows what differs, changes nothing
+# validate  also lets Google check it, then throws it away
+# apply     sends it. Google reviews it, and then it is PUBLIC
+#
+# It can't touch prices, builds, tracks or other languages. Icon, feature graphic
+# and TV banner are in play-images.yml. The privacy policy address can't be sent by
+# any API: dev/google-play-store.md says where a person sets it.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'report = show what differs | validate = Google checks it, nothing is sent | apply = SEND IT to review'
+        required: true
+        default: report
+        type: choice
+        options: [report, validate, apply]
+      pictures:
+        description: 'Also the screenshots (phone, 7 inch, 10 inch, TV). Each set that differs is replaced as a whole'
+        required: true
+        default: true
+        type: boolean
+      in_review:
+        description: 'apply only, when other changes are in review: refuse, or take that review back and send everything again'
+        required: true
+        default: refuse
+        type: choice
+        options: [refuse, cancel-and-resubmit]
+      not_sent_for_review:
+        description: 'apply only, and only when a run asked for it: store it, a person presses "Send for review" in Play Console'
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+  actions: read
+
+# One listing change at a time.
+concurrency:
+  group: play-store-page
+  cancel-in-progress: false
+
+jobs:
+  listing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet google-auth requests
+
+      - name: Check the texts and pictures
+        run: python tool/play_listing.py --offline
+
+      - name: Refuse without credentials
+        env:
+          HAS_PLAY_CREDS: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
+        run: |
+          if [ "$HAS_PLAY_CREDS" != "true" ]; then
+            echo "::error::PLAY_SERVICE_ACCOUNT_JSON is not set - see dev/play-ci-setup.md."
+            exit 1
+          fi
+
+      - name: Write the service-account key
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          # $RUNNER_TEMP is outside the workspace, so it can never be picked up
+          # by a later step that archives or uploads the checkout.
+          printf '%s' "$PLAY_SERVICE_ACCOUNT_JSON" > "$RUNNER_TEMP/play-key.json"
+
+      # Google allows this service account ONE open edit. Opening ours, even for a
+      # report, would make the one of a running upload invalid and that upload
+      # would fail. So this looks first, directly before the edit is opened. The
+      # other way round is harmless: then ours becomes invalid and says so.
+      - name: Refuse while another Play workflow is running
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for w in publish-play.yml promote-play.yml play-images.yml store-feedback.yml; do
+            n="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$w/runs?per_page=20" \
+              --jq '[.workflow_runs[] | select(.status != "completed")] | length')"
+            if [ "$n" != "0" ]; then
+              echo "::error::$w is running or waiting. Start this again when it is done."
+              exit 1
+            fi
+          done
+          echo "No other Play workflow is running."
+
+      - name: The store page
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/play-key.json
+          MODE: ${{ inputs.mode }}
+          PICTURES: ${{ inputs.pictures }}
+          IN_REVIEW: ${{ inputs.in_review }}
+          NOT_SENT: ${{ inputs.not_sent_for_review }}
+        run: |
+          set -euo pipefail
+          args=(--package com.gigaionllc.airclone --mode "$MODE" --in-review "$IN_REVIEW")
+          if [ "$PICTURES" != "true" ]; then args+=(--no-pictures); fi
+          if [ "$NOT_SENT" = "true" ]; then args+=(--not-sent-for-review); fi
+          python tool/play_listing.py "${args[@]}"
+
+      - name: Shred the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/play-key.json"

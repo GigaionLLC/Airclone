@@ -7,30 +7,19 @@ captures: no frame, no caption, no scaling. They were taken by hand over `adb`, 
 
 | File | Shows |
 | :--- | :--- |
-| `01-home.png` | the home page with folders, storage and clouds, focus on "Home server" |
-| `02-photos.png` | a folder on "Home server" as pictures, focus on a photo |
-| `03-photo.png` | a photo from that folder, opened full screen |
-| `04-add-cloud.png` | "Add a cloud", focus on Google Drive |
-| `05-styles.png` | the choice of Windows Style, macOS Style and Linux Style |
+| `01-photos.png` | a folder on "Home server" as pictures, focus on a photo |
+| `02-photo.png` | a photo from that folder, opened full screen |
+| `03-add-cloud.png` | "Add a cloud", focus on Google Drive |
+| `04-styles.png` | the choice of Windows Style, macOS Style and Linux Style |
 
 "Home server" is a real SFTP server with demo files on the machine that ran the
 emulator. The photos are CC0, see
 [`../DEMO-MEDIA-PROVENANCE.md`](../DEMO-MEDIA-PROVENANCE.md).
 
-Upload them from Actions → **Play Store listing images**
-([`play-images.yml`](../../../../.github/workflows/play-images.yml)) with
-`type: tvScreenshots`, `dir: docs/store/play/tv`, `replace: true`, and `mode: report`
-before `apply`. That route needs no local credentials. The same thing locally, if you
-have the service-account key:
-
-```bash
-python tool/play_images.py --package com.gigaionllc.airclone \
-    --type tvScreenshots --dir docs/store/play/tv --replace --apply
-```
-
-`--replace` matters: Play APPENDS an uploaded image to the set rather than
-overwriting it, so a second run without it leaves duplicates in the listing. Either
-route writes images only, and Play holds the change as a draft until someone sends it.
+Actions → **Play Store page (texts and pictures)**
+([`play-listing.yml`](../../../../.github/workflows/play-listing.yml)) sends them together
+with the text and the other pictures. See
+[`../store-ready/MANIFEST.md`](../store-ready/MANIFEST.md).
 
 ## The banner, which is not in this folder
 
@@ -47,7 +36,7 @@ that `android:banner` points at for the TV home screen. They are different image
 different surfaces and neither one complains about being the wrong one — see
 [`dev/android-tv.md`](../../../../dev/android-tv.md).
 
-Upload it as its own run, same flags as above: `type: tvBanner`,
+Upload it as its own run of `play-images.yml`: `type: tvBanner`,
 `dir: docs/store/play/tv-banner`, `replace: true`, `mode: report` before `apply`.
 
 ```bash
@@ -56,6 +45,8 @@ python tool/play_images.py --package com.gigaionllc.airclone \
 ```
 
 ## What is deliberately not here
+
+**The first page.** Its title is "This PC" in 1.2.0, which looks wrong on a TV.
 
 **Transfers and Settings.** Transfers is empty on a fresh device, and a page of
 settings says little about the app. Play needs at least one TV screenshot and allows

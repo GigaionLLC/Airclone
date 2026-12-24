@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Airclone: a file manager for all your clouds</title>
+<meta name="description" content="Airclone is a file manager for your clouds and your own disks. Open Google Drive, OneDrive, Dropbox and many others side by side, and copy from one to another.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#0f4aa6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#05091c" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/icon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="preload" href="assets/fonts/rubik-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body id="top">
+
+<!-- Pictures used more than once. g- line icons on a 24 grid, w- m- l- files in the three styles, s- small places. -->
+<svg class="sprite" width="0" height="0" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="gFolderB" x2="0" y2="1"><stop stop-color="#edb040"/><stop offset="1" stop-color="#cf8a1e"/></linearGradient>
+    <linearGradient id="gFolderF" x2="0" y2="1"><stop stop-color="#ffe08c"/><stop offset="1" stop-color="#f3b63c"/></linearGradient>
+    <linearGradient id="gMacB" x2="0" y2="1"><stop stop-color="#789dc4"/><stop offset="1" stop-color="#517ca9"/></linearGradient>
+    <linearGradient id="gMacF" x2="0" y2="1"><stop stop-color="#8cbbed"/><stop offset="1" stop-color="#679ed8"/></linearGradient>
+    <linearGradient id="gMusW" x2="0" y2="1"><stop stop-color="#e5749b"/><stop offset="1" stop-color="#b53c6e"/></linearGradient>
+    <linearGradient id="gMusM" x2="0" y2="1"><stop stop-color="#e49160"/><stop offset="1" stop-color="#ce6d34"/></linearGradient>
+  </defs>
+  <symbol id="logo" viewBox="60 252 768 441"><path fill="var(--trail,#c5dcf2)" d="M181 354h43a32 32 0 0 1 0 64h-43a32 32 0 0 1 0-64zM107 526h43a32 32 0 0 1 0 64h-43a32 32 0 0 1 0-64z"/><path fill="currentColor" d="M425 268h175a32 32 0 0 1 0 64H425a32 32 0 0 1 0-64zM333 354h359a32 32 0 0 1 0 64H333a32 32 0 0 1 0-64zM247 440h533a32 32 0 0 1 0 64H247a32 32 0 0 1 0-64zM259 526h509a32 32 0 0 1 0 64H259a32 32 0 0 1 0-64zM381 612h263a32 32 0 0 1 0 64H381a32 32 0 0 1 0-64z"/></symbol>
+
+  <symbol id="w-dir" viewBox="0 0 96 96"><path fill="url(#gFolderB)" d="M4 24q0-8 8-8h21q4 0 7 3l5 5h39q8 0 8 8v38H4z"/><rect x="4" y="34" width="88" height="50" rx="7" fill="url(#gFolderF)"/><path d="M11 34.8h74" stroke="#fff" stroke-opacity=".7" stroke-width="1.4"/></symbol>
+  <symbol id="m-dir" viewBox="0 0 48 48"><path fill="url(#gMacB)" d="M4 38V12a4 4 0 0 1 4-4h8.6q1.4 0 2.4 1.2L22 13h18a4 4 0 0 1 4 4v21z"/><rect x="4" y="18" width="40" height="23" rx="4" fill="url(#gMacF)"/><path d="M7 18.4h34" stroke="#fff" stroke-opacity=".5" stroke-width=".7"/><rect x="9" y="33" width="11" height="3" rx="1.5" fill="#fff" fill-opacity=".5"/></symbol>
+  <symbol id="l-dir" viewBox="0 0 48 48"><path fill="#cfa346" d="M4 38V10a2 2 0 0 1 2-2h12l4 5h20a2 2 0 0 1 2 2v23z"/><rect x="4" y="18" width="40" height="23" rx="2" fill="#f6c253"/><rect x="9" y="33" width="11" height="3" rx="1" fill="#cfa346" fill-opacity=".75"/></symbol>
+  <symbol id="w-pdf" viewBox="0 0 96 96"><path fill="#fdfdfe" stroke="#8c96a1" stroke-width="2" d="M22 5h37l20 20v61a5 5 0 0 1-5 5H22a5 5 0 0 1-5-5V10a5 5 0 0 1 5-5z"/><path fill="#dfe4e9" stroke="#8c96a1" stroke-width="2" stroke-linejoin="round" d="M59 5v20h20z"/><path stroke="#b4bcc5" stroke-width="4" stroke-linecap="round" d="M28 22h20M28 35h40M28 46h40"/><rect x="8" y="58" width="58" height="22" rx="4" fill="#d13b36"/><text x="37" y="75" text-anchor="middle" font-family="Open Sans App,sans-serif" font-weight="700" font-size="17" fill="#fff">PDF</text></symbol>
+  <symbol id="m-pdf" viewBox="0 0 48 48"><path fill="#fdfdfe" stroke="#8c96a1" stroke-width=".8" d="M13 3h15l10 10v32H10V6a3 3 0 0 1 3-3z"/><path fill="#dde3e9" stroke="#8c96a1" stroke-width=".8" d="M28 3v8a2 2 0 0 0 2 2h8z"/><path fill="#b4bcc5" d="M15 11h9v2h-9zM15 17.5h18v2H15zM15 23h18v2H15z"/><path fill="#5c6b7a" d="M10 30h28v12a3 3 0 0 1-3 3H13a3 3 0 0 1-3-3z"/><text x="24" y="41.3" text-anchor="middle" font-family="Open Sans App,sans-serif" font-weight="700" font-size="10.5" fill="#fff">PDF</text></symbol>
+  <symbol id="l-pdf" viewBox="0 0 48 48"><use href="#m-pdf"/></symbol>
+  <symbol id="w-mp3" viewBox="0 0 96 96"><rect x="10" y="10" width="76" height="76" rx="14" fill="url(#gMusW)"/><path fill="#fdfdfe" d="M38 30l32-6v10l-32 6zM38 34h5v32h-5zM65 28h5v32h-5z"/><ellipse cx="34" cy="65.5" rx="9" ry="7.5" fill="#fdfdfe"/><ellipse cx="61" cy="59.5" rx="9" ry="7.5" fill="#fdfdfe"/></symbol>
+  <symbol id="m-mp3" viewBox="0 0 48 48"><rect x="5" y="5" width="38" height="38" rx="8" fill="url(#gMusM)"/><ellipse cx="19" cy="32.5" rx="6" ry="4.5" fill="#fdfdfe"/><path fill="#fdfdfe" d="M22 11h3l9 8v7h-3v-4l-6-4v14h-3z"/></symbol>
+  <symbol id="l-mp3" viewBox="0 0 48 48"><rect x="5" y="5" width="38" height="38" rx="3.5" fill="#dd7538"/><ellipse cx="19" cy="32.5" rx="6" ry="4.5" fill="#fdfdfe"/><path fill="#fdfdfe" d="M22 11h3l9 8v7h-3v-4l-6-4v14h-3z"/></symbol>
+
+  <symbol id="s-home" viewBox="0 0 16 16"><path fill="#3b8fe0" d="M8 1l7.5 7H13v7H3V8H.5z"/><rect x="6" y="9" width="4" height="6" rx=".5" fill="#fdfdfe"/></symbol>
+  <symbol id="s-docs" viewBox="0 0 16 16"><path fill="#fdfdfe" stroke="#8c96a1" d="M3.5 1.5h6l3 3v10h-9z"/><path fill="#b4bcc5" d="M5 4h3v1H5zM5 6h6v1H5z"/><path fill="#3d7fb8" d="M4 9h8v4H4z"/></symbol>
+  <symbol id="s-pics" viewBox="0 0 16 16"><rect x="1" y="2" width="14" height="12" rx="2" fill="#2f7cc7"/><rect x="2" y="3" width="12" height="10" rx="1" fill="#d3ecfc"/><circle cx="11" cy="6" r="1.5" fill="#f5b63c"/><path fill="#3f97d9" d="M2 11l4-4.5 6 6.5H2z"/><path fill="#2a6db0" d="M7 13l4-4 3 3v1z"/></symbol>
+  <symbol id="s-drive" viewBox="0 0 16 16"><rect x="1" y="5" width="14" height="7" rx="1.5" fill="#7c858f"/><rect x="2" y="6" width="12" height="2" rx=".5" fill="#dde2e7"/><path fill="#6fe08a" d="M11 9h2v1h-2z"/></symbol>
+  <symbol id="s-cloud" viewBox="0 0 96 96"><path fill="#3b8fe0" d="M24 78C11 78 3 69 3 58s8-19 19-20c3-12 13-20 26-20s23 8 26 20c11 1 19 9 19 20s-8 20-20 20z"/></symbol>
+  <symbol id="s-cloudo" viewBox="0 0 96 96"><path fill="#e08a2e" d="M24 78C11 78 3 69 3 58s8-19 19-20c3-12 13-20 26-20s23 8 26 20c11 1 19 9 19 20s-8 20-20 20z"/></symbol>
+  <symbol id="s-server" viewBox="0 0 16 16"><path fill="#7d8a97" d="M3 2h10a1 1 0 0 1 1 1v1a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM3 6h10a1 1 0 0 1 1 1v1a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM3 10h10a1 1 0 0 1 1 1v1a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-1a1 1 0 0 1 1-1z"/><path fill="#fdfdfe" d="M4 3h1v1H4zM4 7h1v1H4zM4 11h1v1H4zM8 3h4v1H8zM8 7h4v1H8zM8 11h4v1H8z"/></symbol>
+
+  <symbol id="g-add" viewBox="0 0 24 24"><path d="M12 4.5v15M4.5 12h15"/></symbol>
+  <symbol id="g-close" viewBox="0 0 24 24"><path d="M5.5 5.5l13 13M18.5 5.5l-13 13"/></symbol>
+  <symbol id="g-min" viewBox="0 0 24 24"><path d="M5 12.5h14"/></symbol>
+  <symbol id="g-max" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1"/></symbol>
+  <symbol id="g-check" viewBox="0 0 24 24"><path d="M4.5 12.25l5 5 10-10"/></symbol>
+  <symbol id="g-more" viewBox="0 0 24 24"><path stroke-width="3" d="M5.5 12h.01M12 12h.01M18.5 12h.01"/></symbol>
+  <symbol id="g-morev" viewBox="0 0 24 24"><path stroke-width="3" d="M12 5.5v.01M12 12v.01M12 18.5v.01"/></symbol>
+  <symbol id="g-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="g-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="g-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="g-down" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></symbol>
+  <symbol id="g-aleft" viewBox="0 0 24 24"><path d="M20 12H4M10.75 5.25L4 12l6.75 6.75"/></symbol>
+  <symbol id="g-aright" viewBox="0 0 24 24"><path d="M4 12h16M13.25 5.25L20 12l-6.75 6.75"/></symbol>
+  <symbol id="g-aup" viewBox="0 0 24 24"><path d="M12 20V4M5.25 10.75L12 4l6.75 6.75"/></symbol>
+  <symbol id="g-adown" viewBox="0 0 24 24"><path d="M12 4v16M5.25 13.25L12 20l6.75-6.75"/></symbol>
+  <symbol id="g-refresh" viewBox="0 0 24 24"><path d="M19.3 8.5a8.08 8.08 0 1 0 .8 3.5M19.5 3.5V9H14"/></symbol>
+  <symbol id="g-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.75"/><path d="M15.4 15.4l5.1 5.1"/></symbol>
+  <symbol id="g-cut" viewBox="0 0 24 24"><circle cx="7" cy="17.5" r="3"/><circle cx="17" cy="17.5" r="3"/><path d="M8.7 15l8.05-11.5M15.3 15L7.25 3.5"/></symbol>
+  <symbol id="g-copy" viewBox="0 0 24 24"><path d="M15 3.5H6.5a2 2 0 0 0-2 2V16"/><rect x="8.5" y="7.5" width="11" height="13" rx="2"/></symbol>
+  <symbol id="g-paste" viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M8.75 12h6.5M8.75 16H13"/><rect x="9" y="3" width="6" height="4" rx="1.5"/></symbol>
+  <symbol id="g-rename" viewBox="0 0 24 24"><path d="M12 8.5L8 4.5H4a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h8M6 15h3M18 3.5v17M15.5 3.5h5M15.5 20.5h5M12 8.5v11"/></symbol>
+  <symbol id="g-share" viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.75"/><circle cx="17.5" cy="5.75" r="2.75"/><circle cx="17.5" cy="18.25" r="2.75"/><path d="M8.4 10.7l6.7-3.65M8.4 13.3l6.7 3.65"/></symbol>
+  <symbol id="g-bin" viewBox="0 0 24 24"><path d="M4 6.5h16M9 6.5v-3h6v3M6 6.5v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-12M10 10.5v6M14 10.5v6"/></symbol>
+  <symbol id="g-sort" viewBox="0 0 24 24"><path d="M3.5 6H13M3.5 12H10M3.5 18H7M17 4.5v15M13.25 15.75L17 19.5l3.75-3.75"/></symbol>
+  <symbol id="g-image" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="7.75" cy="8.5" r=".8"/><path d="M5 17l4.5-4.5L12 15l2.75-2.75L19.5 17"/></symbol>
+  <symbol id="g-transfer" viewBox="0 0 24 24"><path d="M4 8h16M15.5 3.5L20 8l-4.5 4.5M20 16H4M8.5 11.5L4 16l4.5 4.5"/></symbol>
+  <symbol id="g-transfers" viewBox="0 0 24 24"><path d="M8 20V4M3.5 8.5L8 4l4.5 4.5M16 4v16M11.5 15.5L16 20l4.5-4.5"/></symbol>
+  <symbol id="g-panel" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M14.5 4.5v15"/></symbol>
+  <symbol id="g-split" viewBox="0 0 24 24"><rect x="3" y="4.5" width="7.5" height="15" rx="2"/><rect x="13.5" y="4.5" width="7.5" height="15" rx="2"/></symbol>
+  <symbol id="g-folder" viewBox="0 0 24 24"><path d="M3 17.5v-11a2 2 0 0 1 2-2h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="g-fsearch" viewBox="0 0 24 24"><path d="M10 19.5H5a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2h4l3 3h7a2 2 0 0 1 2 2"/><circle cx="16" cy="15.5" r="3.75"/><path d="M18.75 18.25L21.5 21"/></symbol>
+  <symbol id="g-home" viewBox="0 0 24 24"><path d="M2.75 12.25L12 3l9.25 9.25M5.5 9.5v9a2 2 0 0 0 2 2h2M18.5 9.5v9a2 2 0 0 1-2 2h-2M9.5 20.5V14h5v6.5"/></symbol>
+  <symbol id="g-desktop" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2"/><path stroke-width="2.6" d="M7.25 8.75h.01M7.25 14.5h.01M13 8.75h.01"/></symbol>
+  <symbol id="g-document" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM13.5 3v5.5H19M8.5 13h7M8.5 17H13"/></symbol>
+  <symbol id="g-computer" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4.5M8 20.5h8"/></symbol>
+  <symbol id="g-network" viewBox="0 0 24 24"><rect x="8.5" y="3" width="7" height="5.5" rx="1.5"/><rect x="2.5" y="15.5" width="6.5" height="5.5" rx="1.5"/><rect x="15" y="15.5" width="6.5" height="5.5" rx="1.5"/><path d="M5.75 15.5V12h12.5v3.5M12 8.5V12"/></symbol>
+  <symbol id="g-cloud" viewBox="0 0 24 24"><path d="M7 18.5c-2.5 0-4.5-1.9-4.5-4.25S4.2 10.25 6.4 10.1C6.4 7.2 8.9 5 12 5c2.9 0 5.1 1.8 5.7 4.4 2.2.2 3.8 2.1 3.8 4.5 0 2.6-2 4.6-4.5 4.6z"/></symbol>
+  <symbol id="g-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="2"/><rect x="14" y="4" width="6" height="6" rx="2"/><rect x="4" y="14" width="6" height="6" rx="2"/><rect x="14" y="14" width="6" height="6" rx="2"/></symbol>
+  <symbol id="g-list" viewBox="0 0 24 24"><path stroke-width="2.6" d="M4.5 6h.01M4.5 12h.01M4.5 18h.01"/><path d="M9 6h11M9 12h11M9 18h11"/></symbol>
+  <symbol id="g-columns" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M9 4.5v15M15 4.5v15"/></symbol>
+  <symbol id="g-gallery" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="11.5" rx="2"/><path stroke-width="2.2" d="M4.5 19.5h2.5M10.75 19.5h2.5M17 19.5h2.5"/></symbol>
+  <symbol id="g-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.25"/><path d="M12 2.75v3M12 18.25v3M2.75 12h3M18.25 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/><circle cx="12" cy="12" r="6.6"/></symbol>
+  <symbol id="g-tabs" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M10.5 9.5L12.5 8v8"/></symbol>
+  <symbol id="g-browse" viewBox="0 0 24 24"><path fill="currentColor" d="M3 17.5v-11a2 2 0 0 1 2-2h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="g-sidebar" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path fill="currentColor" d="M5 6h5v12H5z"/></symbol>
+  <symbol id="g-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></symbol>
+  <symbol id="g-speed" viewBox="0 0 24 24"><path d="M4.6 18.4a9 9 0 1 1 14.8 0M12 13.25l4.5-4.5"/></symbol>
+
+  <!-- The places. Their colours are the o- rules in style.css, so that night falls here too. -->
+  <symbol id="p-house" viewBox="0 0 230 262" overflow="visible"><rect class="o-roof2" x="44" y="22" width="24" height="52"/><rect class="o-roof1" x="40" y="16" width="32" height="10" rx="3"/><path class="o-wall1" d="M16 104 115 26 214 104V262H16Z"/><path class="o-wall2" d="M16 104 115 26V262H16Z" opacity=".5"/><path class="o-room" d="M28 110 115 42 202 110V166H28Z"/><path class="o-room2" d="M28 176H202V252H28Z"/><path class="o-glow" d="M115 52 158 160H72Z"/><path class="o-ink" d="M114 42h2v14h-2z"/><path class="o-roof1" d="M103 66a12 12 0 0 1 24 0Z"/><rect class="o-wood1" x="70" y="140" width="94" height="6" rx="2"/><path class="o-wood2" d="M76 146h5v20h-5zM153 146h5v20h-5z"/><rect class="o-dev1" x="92" y="98" width="46" height="42" rx="4"/><rect class="o-dev2" x="97" y="103" width="16" height="32" rx="2"/><rect class="o-dev2" x="116" y="103" width="16" height="32" rx="2"/><path class="o-dev3" d="M100 107h10v2h-10zM119 107h10v2h-10z"/><circle class="o-led" cx="105" cy="130" r="2"/><circle class="o-led" cx="124" cy="130" r="2"/><rect class="o-pic" x="40" y="116" width="24" height="18" rx="1"/><path class="o-pic2" d="M40 128l8-6 6 4 10-7v15H40Z"/><path class="o-plant" d="M178 140c-10-4-9-14-6-18 5 4 8 9 8 14 0-8 4-15 10-17 3 8 0 18-8 21Z"/><path class="o-roof1" d="M172 140h18l-3 26h-12z"/><rect class="o-wood2" x="78" y="184" width="62" height="68"/><rect class="o-wood3" x="82" y="188" width="54" height="60"/><path class="o-wood1" d="M78 184 58 190V256L78 252ZM140 184l20 6v66l-20-4Z"/><circle class="o-gold" cx="63" cy="222" r="2"/><circle class="o-gold" cx="155" cy="222" r="2"/><path class="o-wood1" d="M82 206h54v3H82zM82 229h54v3H82z"/><rect class="o-dev1" x="92" y="214" width="34" height="15" rx="3"/><rect class="o-dev3" x="96" y="224" width="18" height="2"/><circle class="o-led" cx="120" cy="221" r="2.2"/><path class="o-roof1" d="M86 194h14v12H86z"/><path class="o-pic" d="M102 191h5v15h-5z"/><path class="o-plant" d="M108 189h6v17h-6z"/><path class="o-gold" d="M115 193h5v13h-5z"/><path class="o-pic2" d="M88 236h20v12H88z"/><path class="o-roof2" d="M112 239h18v9h-18z"/><path class="o-ink" d="M34 186h20v3H34z"/><path class="o-coat" d="M40 189h8l5 8-2 30H37l-2-30Z"/><rect class="o-door" x="170" y="190" width="26" height="62" rx="2"/><circle class="o-gold" cx="175" cy="222" r="2"/><path class="o-roof1" d="M115 8 230 100 220 112 115 28Z"/><path class="o-roof2" d="M115 8 0 100 10 112 115 28Z"/><path class="o-wall3" d="M10 252H220V262H10Z"/></symbol>
+  <symbol id="p-tower" viewBox="0 -6 160 426"><path class="o-ink" d="M36 0h3v30h-3z"/><circle class="o-red" cx="37.5" cy="0" r="4"/><rect class="o-tw3" x="62" y="12" width="34" height="18" rx="3"/><rect class="o-tw1" x="8" y="28" width="116" height="392"/><path class="o-tw3" d="M124 28 152 40V420H124Z"/><path class="o-tw0" d="M8 28H124L152 40H124V34H8Z"/><rect class="o-tw2" x="18" y="44" width="96" height="27" rx="3"/><rect class="o-tw1" x="22" y="48" width="13" height="19" rx="2"/><circle class="o-led" cx="28.5" cy="62" r="1.8"/><rect class="o-tw1" x="38" y="48" width="13" height="19" rx="2"/><circle class="o-led" cx="44.5" cy="62" r="1.8"/><rect class="o-tw1" x="54" y="48" width="13" height="19" rx="2"/><circle class="o-amber" cx="60.5" cy="62" r="1.8"/><rect class="o-tw1" x="70" y="48" width="13" height="19" rx="2"/><circle class="o-led" cx="76.5" cy="62" r="1.8"/><rect class="o-tw1" x="86" y="48" width="13" height="19" rx="2"/><circle class="o-led" cx="92.5" cy="62" r="1.8"/><circle class="o-led" cx="108" cy="52" r="2.4"/><rect class="o-tw2" x="18" y="77" width="96" height="27" rx="3"/><rect class="o-tw1" x="23" y="82" width="18" height="17" rx="2"/><rect class="o-lit" x="45" y="82" width="18" height="17" rx="2"/><rect class="o-lit" x="67" y="82" width="18" height="17" rx="2"/><rect class="o-tw1" x="89" y="82" width="18" height="17" rx="2"/><path class="o-tw2" d="M21 110h90a3 3 0 0 1 3 3v21a3 3 0 0 1-3 3H21a3 3 0 0 1-3-3V113a3 3 0 0 1 3-3z"/><path class="o-line" d="M26 117h56M26 124h80M26 131h40"/><rect class="o-tw2" x="18" y="143" width="96" height="27" rx="3"/><rect class="o-tw1" x="22" y="147" width="13" height="19" rx="2"/><circle class="o-led" cx="28.5" cy="161" r="1.8"/><rect class="o-tw1" x="38" y="147" width="13" height="19" rx="2"/><circle class="o-amber" cx="44.5" cy="161" r="1.8"/><rect class="o-tw1" x="54" y="147" width="13" height="19" rx="2"/><circle class="o-led" cx="60.5" cy="161" r="1.8"/><rect class="o-tw1" x="70" y="147" width="13" height="19" rx="2"/><circle class="o-led" cx="76.5" cy="161" r="1.8"/><rect class="o-tw1" x="86" y="147" width="13" height="19" rx="2"/><circle class="o-led" cx="92.5" cy="161" r="1.8"/><circle class="o-led" cx="108" cy="151" r="2.4"/><rect class="o-tw2" x="18" y="176" width="96" height="27" rx="3"/><rect class="o-lit" x="23" y="181" width="18" height="17" rx="2"/><rect class="o-lit" x="45" y="181" width="18" height="17" rx="2"/><rect class="o-lit" x="67" y="181" width="18" height="17" rx="2"/><rect class="o-lit" x="89" y="181" width="18" height="17" rx="2"/><rect class="o-tw2" x="18" y="209" width="96" height="27" rx="3"/><rect class="o-tw1" x="22" y="213" width="13" height="19" rx="2"/><circle class="o-led" cx="28.5" cy="227" r="1.8"/><rect class="o-tw1" x="38" y="213" width="13" height="19" rx="2"/><circle class="o-amber" cx="44.5" cy="227" r="1.8"/><rect class="o-tw1" x="54" y="213" width="13" height="19" rx="2"/><circle class="o-amber" cx="60.5" cy="227" r="1.8"/><rect class="o-tw1" x="70" y="213" width="13" height="19" rx="2"/><circle class="o-led" cx="76.5" cy="227" r="1.8"/><rect class="o-tw1" x="86" y="213" width="13" height="19" rx="2"/><circle class="o-amber" cx="92.5" cy="227" r="1.8"/><circle class="o-led" cx="108" cy="217" r="2.4"/><path class="o-tw2" d="M21 242h90a3 3 0 0 1 3 3v21a3 3 0 0 1-3 3H21a3 3 0 0 1-3-3V245a3 3 0 0 1 3-3z"/><path class="o-line" d="M26 249h56M26 256h80M26 263h40"/><rect class="o-tw2" x="18" y="275" width="96" height="27" rx="3"/><rect class="o-tw1" x="22" y="279" width="13" height="19" rx="2"/><circle class="o-led" cx="28.5" cy="293" r="1.8"/><rect class="o-tw1" x="38" y="279" width="13" height="19" rx="2"/><circle class="o-led" cx="44.5" cy="293" r="1.8"/><rect class="o-tw1" x="54" y="279" width="13" height="19" rx="2"/><circle class="o-led" cx="60.5" cy="293" r="1.8"/><rect class="o-tw1" x="70" y="279" width="13" height="19" rx="2"/><circle class="o-led" cx="76.5" cy="293" r="1.8"/><rect class="o-tw1" x="86" y="279" width="13" height="19" rx="2"/><circle class="o-amber" cx="92.5" cy="293" r="1.8"/><circle class="o-led" cx="108" cy="283" r="2.4"/><rect class="o-tw2" x="18" y="308" width="96" height="27" rx="3"/><rect class="o-lit" x="23" y="313" width="18" height="17" rx="2"/><rect class="o-lit" x="45" y="313" width="18" height="17" rx="2"/><rect class="o-tw1" x="67" y="313" width="18" height="17" rx="2"/><rect class="o-tw1" x="89" y="313" width="18" height="17" rx="2"/><rect class="o-tw2" x="18" y="341" width="96" height="27" rx="3"/><rect class="o-tw1" x="22" y="345" width="13" height="19" rx="2"/><circle class="o-led" cx="28.5" cy="359" r="1.8"/><rect class="o-tw1" x="38" y="345" width="13" height="19" rx="2"/><circle class="o-amber" cx="44.5" cy="359" r="1.8"/><rect class="o-tw1" x="54" y="345" width="13" height="19" rx="2"/><circle class="o-led" cx="60.5" cy="359" r="1.8"/><rect class="o-tw1" x="70" y="345" width="13" height="19" rx="2"/><circle class="o-led" cx="76.5" cy="359" r="1.8"/><rect class="o-tw1" x="86" y="345" width="13" height="19" rx="2"/><circle class="o-led" cx="92.5" cy="359" r="1.8"/><circle class="o-led" cx="108" cy="349" r="2.4"/><rect class="o-tw2" x="44" y="380" width="44" height="40" rx="3"/><path class="o-lit" d="M48 384h17v36H48zM67 384h17v36H67z"/><rect class="o-tw0" x="36" y="374" width="60" height="6" rx="3"/></symbol>
+  <symbol id="p-phone" viewBox="0 0 92 186" overflow="visible"><rect class="o-ph2" x="3" y="0" width="89" height="186" rx="13"/><rect class="o-ph1" x="0" y="0" width="88" height="186" rx="13"/><rect class="o-ph3" x="5" y="5" width="78" height="176" rx="9"/><rect class="o-ph1" x="32" y="9" width="24" height="5" rx="2.5"/><rect x="10" y="22" width="33" height="33" rx="3" fill="#5fa0d7"/><path d="M10 42l9-7 8 5 8-8 8 7v13q0 3-3 3h-27q-3 0-3-3z" fill="#f0cd96"/><path d="M10 48q9-6 17-1t16-2v7q0 3-3 3h-27q-3 0-3-3z" fill="#c37d41"/><rect x="45" y="22" width="33" height="33" rx="3" fill="#e8f0f2"/><path d="M45 42l9-7 8 5 8-8 8 7v13q0 3-3 3h-27q-3 0-3-3z" fill="#96b9aa"/><path d="M45 48q9-6 17-1t16-2v7q0 3-3 3h-27q-3 0-3-3z" fill="#19412d"/><rect x="10" y="58" width="33" height="33" rx="3" fill="#f09678"/><path d="M10 78l9-7 8 5 8-8 8 7v13q0 3-3 3h-27q-3 0-3-3z" fill="#96698a"/><path d="M10 84q9-6 17-1t16-2v7q0 3-3 3h-27q-3 0-3-3z" fill="#32284b"/><rect x="45" y="58" width="33" height="33" rx="3" fill="#7fb6e4"/><path d="M45 78l9-7 8 5 8-8 8 7v13q0 3-3 3h-27q-3 0-3-3z" fill="#ebf2fa"/><path d="M45 84q9-6 17-1t16-2v7q0 3-3 3h-27q-3 0-3-3z" fill="#82a0c3"/><rect x="10" y="94" width="33" height="33" rx="3" fill="#e1554b"/><path d="M10 114l9-7 8 5 8-8 8 7v13q0 3-3 3h-27q-3 0-3-3z" fill="#964155"/><path d="M10 120q9-6 17-1t16-2v7q0 3-3 3h-27q-3 0-3-3z" fill="#230f28"/><rect x="45" y="94" width="33" height="33" rx="3" fill="#96c8ea"/><path d="M45 114l9-7 8 5 8-8 8 7v13q0 3-3 3h-27q-3 0-3-3z" fill="#a5c8be"/><path d="M45 120q9-6 17-1t16-2v7q0 3-3 3h-27q-3 0-3-3z" fill="#4b8c32"/><rect class="o-phbtn" x="10" y="136" width="68" height="18" rx="9"/><path d="M36 145h12m-4-4 4 4-4 4" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><rect class="o-ph1" x="30" y="168" width="28" height="3" rx="1.5" opacity=".5"/></symbol>
+  <symbol id="p-bucket" viewBox="0 0 100 110" overflow="visible"><path class="o-paper" d="M24 40V6h22l8 8v26zM52 40 60 10l26 7-7 26z"/><path class="o-paperl" d="M30 16h10v3H30zM30 23h16v3H30zM30 30h16v3H30zM65 19l14 4-1 3-14-4zM63 26l14 4-1 3-14-4z"/><path class="o-gold" d="M8 40V24h12l4 5h16v11z"/><path class="o-bk1" d="M4 38H96L84 110H16Z"/><path class="o-bk2" d="M66 38H96L84 110H62Z"/><rect class="o-bk0" x="0" y="34" width="100" height="10" rx="5"/><path class="o-bk0" d="M13 88h74l-1 6H14z" opacity=".6"/><path d="M8 44C14 78 86 78 92 44" class="o-bkh"/></symbol>
+  <symbol id="p-drive" viewBox="0 0 260 150" overflow="visible"><path class="o-cable" d="M8 96C-40 92 -58 128 -108 124S-190 96 -236 112"/><rect class="o-dev3" x="-6" y="88" width="20" height="16" rx="3"/><path class="o-drt" d="M34 34H214Q224 34 229 43L250 72H4L20 43Q25 34 34 34Z"/><rect class="o-dev1" x="2" y="68" width="250" height="68" rx="14"/><path class="o-dev2" d="M2 82q0-14 14-14h222q14 0 14 14v4H2z"/><rect class="o-dev3" x="24" y="100" width="84" height="9" rx="4.5"/><rect class="o-dev2" x="24" y="115" width="52" height="9" rx="4.5"/><circle class="o-led" cx="222" cy="109" r="6"/></symbol>
+</svg>
+
+<a class="skip" href="#main">Skip to the text</a>
+
+<header class="nav">
+  <a class="brand" href="#top"><svg aria-hidden="true"><use href="#logo"/></svg>Airclone</a>
+  <nav aria-label="Main">
+    <a href="#styles">Styles</a>
+    <a href="#same-name">Safe copying</a>
+    <a href="guide/index.html">User guide</a>
+    <a href="https://github.com/GigaionLLC/Airclone">Source code</a>
+  </nav>
+  <a class="btn btn-ghost" href="#download">Download</a>
+</header>
+
+<main id="main">
+<div class="first">
+  <div class="hello">
+    <h1>All your clouds in one window</h1>
+    <p>Airclone is a file manager for your clouds and your own disks. Open Google Drive, OneDrive, Dropbox and many others side by side, and copy from one to another.</p>
+    <div class="get"><a class="btn btn-white" href="#download" id="get">Download Airclone</a><p><small id="getnote">Free for Windows, Mac, Linux and Android.</small> <a href="#download" id="others" hidden>Other systems</a></p></div>
+  </div>
+
+  <section class="demo" id="demo" aria-label="Try Airclone: a small demo with made-up files">
+    <div class="win" id="win">
+
+      <!-- The bars of the three styles are a picture. What works in the demo is the two folders and the row below the window. -->
+      <div class="chrome w" aria-hidden="true">
+        <div class="tabs"><span class="tab"><svg><use href="#w-dir"/></svg><span>Summer trip</span><svg class="g s" aria-hidden="true"><use href="#g-split"/></svg><svg class="g s" aria-hidden="true"><use href="#g-close"/></svg></span><svg class="g s" aria-hidden="true"><use href="#g-add"/></svg><span class="wc"><svg class="g " aria-hidden="true"><use href="#g-min"/></svg><svg class="g " aria-hidden="true"><use href="#g-max"/></svg><svg class="g " aria-hidden="true"><use href="#g-close"/></svg></span></div>
+        <div class="addr"><svg class="g " aria-hidden="true"><use href="#g-aleft"/></svg><svg class="g off" aria-hidden="true"><use href="#g-aright"/></svg><svg class="g " aria-hidden="true"><use href="#g-aup"/></svg><svg class="g " aria-hidden="true"><use href="#g-refresh"/></svg><span class="path"><svg class="a"><use href="#s-cloud"/></svg>This PC<svg class="g ch" aria-hidden="true"><use href="#g-right"/></svg><span class="remote">Google Drive</span><svg class="g ch" aria-hidden="true"><use href="#g-right"/></svg>Summer trip<svg class="g ch" aria-hidden="true"><use href="#g-right"/></svg></span><span class="find">Search Summer trip<em>This folder<svg class="g ch" aria-hidden="true"><use href="#g-down"/></svg></em><svg class="g " aria-hidden="true"><use href="#g-search"/></svg></span></div>
+        <div class="cmds"><span class="hot"><svg class="g blue" aria-hidden="true"><use href="#g-add"/></svg>New<svg class="g ch" aria-hidden="true"><use href="#g-down"/></svg></span><i></i><span class="off"><svg class="g " aria-hidden="true"><use href="#g-cut"/></svg></span><span class="off"><svg class="g " aria-hidden="true"><use href="#g-copy"/></svg></span><span class="off"><svg class="g " aria-hidden="true"><use href="#g-paste"/></svg></span><span class="off"><svg class="g " aria-hidden="true"><use href="#g-rename"/></svg></span><span class="off"><svg class="g " aria-hidden="true"><use href="#g-bin"/></svg></span><i></i><span class="off act" data-act="copy"><svg class="g " aria-hidden="true"><use href="#g-copy"/></svg>Copy<svg class="g s" aria-hidden="true"><use href="#g-aright"/></svg></span><i></i><span><svg class="g " aria-hidden="true"><use href="#g-sort"/></svg>Sort<svg class="g ch" aria-hidden="true"><use href="#g-down"/></svg></span><span><svg class="g " aria-hidden="true"><use href="#g-image"/></svg>View<svg class="g ch" aria-hidden="true"><use href="#g-down"/></svg></span><span class="wide"><svg class="g " aria-hidden="true"><use href="#g-transfer"/></svg>Transfer<svg class="g ch" aria-hidden="true"><use href="#g-down"/></svg></span><b></b><span class="trf"><u></u><svg class="g " aria-hidden="true"><use href="#g-transfers"/></svg>Transfers <i class="pc"></i></span><span class="wide"><svg class="g " aria-hidden="true"><use href="#g-panel"/></svg>Details</span></div>
+      </div>
+      <div class="chrome m" aria-hidden="true">
+        <span class="cap"><svg class="g " aria-hidden="true"><use href="#g-left"/></svg><svg class="g off" aria-hidden="true"><use href="#g-right"/></svg></span><strong>Summer trip</strong><b></b><span class="cap"><em><svg class="g " aria-hidden="true"><use href="#g-grid"/></svg></em><svg class="g " aria-hidden="true"><use href="#g-list"/></svg><svg class="g " aria-hidden="true"><use href="#g-columns"/></svg><svg class="g " aria-hidden="true"><use href="#g-gallery"/></svg></span><span class="cap wide"><svg class="g off" aria-hidden="true"><use href="#g-share"/></svg><svg class="g " aria-hidden="true"><use href="#g-more"/></svg></span><span class="cap one trf"><u></u><svg class="g " aria-hidden="true"><use href="#g-transfers"/></svg></span><span class="cap find"><svg class="g " aria-hidden="true"><use href="#g-search"/></svg>Search</span><span class="wc"><svg class="g " aria-hidden="true"><use href="#g-min"/></svg><svg class="g " aria-hidden="true"><use href="#g-max"/></svg><svg class="g " aria-hidden="true"><use href="#g-close"/></svg></span>
+      </div>
+      <div class="chrome l" aria-hidden="true">
+        <svg class="g " aria-hidden="true"><use href="#g-left"/></svg><svg class="g off" aria-hidden="true"><use href="#g-right"/></svg><span class="path"><svg class="g " aria-hidden="true"><use href="#g-cloud"/></svg><span class="remote">Google Drive</span><em>/</em><strong>Summer trip</strong><svg class="g " aria-hidden="true"><use href="#g-morev"/></svg></span><svg class="g " aria-hidden="true"><use href="#g-fsearch"/></svg><svg class="g " aria-hidden="true"><use href="#g-grid"/></svg><svg class="g ch" aria-hidden="true"><use href="#g-down"/></svg><span class="wc"><svg class="g " aria-hidden="true"><use href="#g-min"/></svg><svg class="g " aria-hidden="true"><use href="#g-max"/></svg><svg class="g " aria-hidden="true"><use href="#g-close"/></svg></span>
+      </div>
+      <!-- The same three styles on a phone: another bar at the top, another at the bottom, another list. -->
+      <div class="ph w" aria-hidden="true"><svg class="g"><use href="#g-menu"/></svg><svg class="g"><use href="#g-aleft"/></svg><span class="ti"><strong>Summer trip</strong><small class="remote">Google Drive</small></span><svg class="g"><use href="#g-search"/></svg><svg class="g"><use href="#g-tabs"/></svg><svg class="g"><use href="#g-more"/></svg></div>
+      <div class="ph m" aria-hidden="true"><p><svg class="g"><use href="#g-left"/></svg><span>Photos</span><svg class="g"><use href="#g-more"/></svg></p><small class="remote">Google Drive</small><strong>Summer trip</strong></div>
+      <div class="ph l" aria-hidden="true"><svg class="g"><use href="#g-sidebar"/></svg><span class="ti"><strong>Summer trip</strong><small class="remote">Google Drive</small><svg class="g"><use href="#g-morev"/></svg></span><svg class="g"><use href="#g-fsearch"/></svg><svg class="g"><use href="#g-menu"/></svg></div>
+
+      <div class="side w" aria-hidden="true"><ul><li class=""><svg class="g ch" aria-hidden="true"><use href="#g-right"/></svg><svg class="a" aria-hidden="true"><use href="#s-home"/></svg><span>Home</span></li><li class=""><svg class="g ch" aria-hidden="true"><use href="#g-right"/></svg><svg class="a" aria-hidden="true"><use href="#s-docs"/></svg><span>Documents</span></li><li class=""><svg class="g ch" aria-hidden="true"><use href="#g-right"/></svg><svg class="a" aria-hidden="true"><use href="#s-pics"/></svg><span>Pictures</span></li></ul><ul><li class=""><svg class="g ch" aria-hidden="true"><use href="#g-down"/></svg><svg class="g b" aria-hidden="true"><use href="#g-computer"/></svg><span>This PC</span></li><li class="in"><svg class="g ch" aria-hidden="true"><use href="#g-right"/></svg><svg class="a" aria-hidden="true"><use href="#s-drive"/></svg><span>Computer</span></li></ul><ul class="cl"><li class=""><svg class="g ch" aria-hidden="true"><use href="#g-down"/></svg><svg class="g b" aria-hidden="true"><use href="#g-cloud"/></svg><span>Cloud</span></li><li class="in " data-drop="1"><svg class="g ch" aria-hidden="true"><use href="#g-right"/></svg><svg class="a" aria-hidden="true"><use href="#s-cloud"/></svg><span>Dropbox</span></li><li class="in "><svg class="g ch" aria-hidden="true"><use href="#g-right"/></svg><svg class="a" aria-hidden="true"><use href="#s-cloud"/></svg><span>Family OneDrive</span></li><li class="in on" data-drop="0"><svg class="g ch" aria-hidden="true"><use href="#g-right"/></svg><svg class="a" aria-hidden="true"><use href="#s-cloud"/></svg><span>Google Drive</span></li><li class="in "><svg class="g ch" aria-hidden="true"><use href="#g-right"/></svg><svg class="a" aria-hidden="true"><use href="#s-server"/></svg><span>Home server</span></li><li class="in "><svg class="g ch" aria-hidden="true"><use href="#g-right"/></svg><svg class="a" aria-hidden="true"><use href="#s-cloudo"/></svg><span>Photo archive</span></li><li class="in add"><svg class="g " aria-hidden="true"><use href="#g-add"/></svg><span>Add a remote</span></li></ul></div>
+      <div class="side m" aria-hidden="true"><b>Favorites</b><ul><li class=""><svg class="g " aria-hidden="true"><use href="#g-home"/></svg><span>Home</span></li><li class=""><svg class="g " aria-hidden="true"><use href="#g-desktop"/></svg><span>Desktop</span></li><li class=""><svg class="g " aria-hidden="true"><use href="#g-document"/></svg><span>Documents</span></li><li class=""><svg class="g " aria-hidden="true"><use href="#g-image"/></svg><span>Pictures</span></li></ul><b>Cloud</b><ul><li class="" data-drop="1"><svg class="g " aria-hidden="true"><use href="#g-cloud"/></svg><span>Dropbox</span></li><li class=""><svg class="g " aria-hidden="true"><use href="#g-cloud"/></svg><span>Family OneDrive</span></li><li class="on" data-drop="0"><svg class="g " aria-hidden="true"><use href="#g-cloud"/></svg><span>Google Drive</span></li><li class=""><svg class="g " aria-hidden="true"><use href="#g-cloud"/></svg><span>Home server</span></li><li class=""><svg class="g " aria-hidden="true"><use href="#g-cloud"/></svg><span>Photo archive</span></li><li class="add"><svg class="g " aria-hidden="true"><use href="#g-add"/></svg><span>Add a remote…</span></li></ul><b>Locations</b><ul><li class=""><svg class="g " aria-hidden="true"><use href="#g-computer"/></svg><span>Computer</span></li></ul></div>
+      <div class="side l" aria-hidden="true"><div class="lh"><svg class="g " aria-hidden="true"><use href="#g-search"/></svg><b>Airclone</b><svg class="g " aria-hidden="true"><use href="#g-menu"/></svg></div><ul><li class=""><svg class="g " aria-hidden="true"><use href="#g-home"/></svg><span>Home</span></li><li class=""><svg class="g " aria-hidden="true"><use href="#g-network"/></svg><span>All locations</span></li></ul><ul><li class=""><svg class="g " aria-hidden="true"><use href="#g-document"/></svg><span>Documents</span></li><li class=""><svg class="g " aria-hidden="true"><use href="#g-image"/></svg><span>Pictures</span></li></ul><ul><li class="" data-drop="1"><svg class="g " aria-hidden="true"><use href="#g-cloud"/></svg><span>Dropbox</span></li><li class=""><svg class="g " aria-hidden="true"><use href="#g-cloud"/></svg><span>Family OneDrive</span></li><li class="on" data-drop="0"><svg class="g " aria-hidden="true"><use href="#g-cloud"/></svg><span>Google Drive</span></li><li class=""><svg class="g " aria-hidden="true"><use href="#g-cloud"/></svg><span>Home server</span></li><li class=""><svg class="g " aria-hidden="true"><use href="#g-cloud"/></svg><span>Photo archive</span></li><li class=""><svg class="g " aria-hidden="true"><use href="#g-computer"/></svg><span>Computer</span></li></ul><ul class="tr"><li class=""><svg class="g " aria-hidden="true"><use href="#g-transfers"/></svg><span>Transfers <i class="pc"></i></span></li></ul></div>
+
+      <div class="panes">
+        <div class="pane on" data-pane="0">
+          <div class="cap2" id="cap0"><svg aria-hidden="true"><use href="#w-dir"/></svg>Summer trip <span>(Google Drive)</span></div>
+          <ul class="files" aria-labelledby="cap0">
+          <li class="it dir" data-n="Day 2 - Mountains" data-mb="0"><span class="th"><svg class="vw" aria-hidden="true"><use href="#w-dir"/></svg><svg class="vm" aria-hidden="true"><use href="#m-dir"/></svg><svg class="vl" aria-hidden="true"><use href="#l-dir"/></svg></span><span class="nm" data-size="Folder"><span>Day 2 - Mountains</span></span></li>
+          <li class="it dir" data-n="Maps and tickets" data-mb="0"><span class="th"><svg class="vw" aria-hidden="true"><use href="#w-dir"/></svg><svg class="vm" aria-hidden="true"><use href="#m-dir"/></svg><svg class="vl" aria-hidden="true"><use href="#l-dir"/></svg></span><span class="nm" data-size="Folder"><span>Maps and tickets</span></span></li>
+          <li class="it pic" data-n="Above the clouds.jpg" data-mb="1.9"><span class="th"><img src="assets/photo-above-the-clouds.webp" alt="" width="96" height="64" draggable="false"></span><span class="nm" data-size="1.9 MB"><span>Above the clouds.jpg</span></span></li>
+          <li class="it pic" data-n="Autumn hills.jpg" data-mb="3.1"><span class="th"><img src="assets/photo-autumn-hills.webp" alt="" width="96" height="64" draggable="false"></span><span class="nm" data-size="3.1 MB"><span>Autumn hills.jpg</span></span></li>
+          <li class="it pic" data-n="Blue hour.jpg" data-mb="2.2"><span class="th"><img src="assets/photo-blue-hour.webp" alt="" width="96" height="64" draggable="false"></span><span class="nm" data-size="2.2 MB"><span>Blue hour.jpg</span></span></li>
+          <li class="it doc" data-n="Cabin booking.pdf" data-mb="0.4"><span class="th"><svg class="vw" aria-hidden="true"><use href="#w-pdf"/></svg><svg class="vm" aria-hidden="true"><use href="#m-pdf"/></svg><svg class="vl" aria-hidden="true"><use href="#l-pdf"/></svg></span><span class="nm" data-size="0.4 MB"><span>Cabin booking.pdf</span></span></li>
+          <li class="it doc" data-n="Campfire song.mp3" data-mb="2.1"><span class="th"><svg class="vw" aria-hidden="true"><use href="#w-mp3"/></svg><svg class="vm" aria-hidden="true"><use href="#m-mp3"/></svg><svg class="vl" aria-hidden="true"><use href="#l-mp3"/></svg></span><span class="nm" data-size="2.1 MB"><span>Campfire song.mp3</span></span></li>
+          <li class="it pic" data-n="Dunes.jpg" data-mb="2.7"><span class="th"><img src="assets/photo-dunes.webp" alt="" width="96" height="64" draggable="false"></span><span class="nm" data-size="2.7 MB"><span>Dunes.jpg</span></span></li>
+          <li class="it pic" data-n="First light.jpg" data-mb="2.0"><span class="th"><img src="assets/photo-first-light.webp" alt="" width="96" height="64" draggable="false"></span><span class="nm" data-size="2.0 MB"><span>First light.jpg</span></span></li>
+          <li class="it pic" data-n="Forest path.jpg" data-mb="3.6"><span class="th"><img src="assets/photo-forest-path.webp" alt="" width="96" height="64" draggable="false"></span><span class="nm" data-size="3.6 MB"><span>Forest path.jpg</span></span></li>
+          <li class="it pic" data-n="Lake at sunrise.jpg" data-mb="2.4"><span class="th"><img src="assets/photo-lake-at-sunrise.webp" alt="" width="96" height="64" draggable="false"></span><span class="nm" data-size="2.4 MB"><span>Lake at sunrise.jpg</span></span></li>
+          <li class="it pic" data-n="Mountain lake.jpg" data-mb="3.5"><span class="th"><img src="assets/photo-mountain-lake.webp" alt="" width="96" height="64" draggable="false"></span><span class="nm" data-size="3.5 MB"><span>Mountain lake.jpg</span></span></li>
+          <li class="it pic" data-n="Sunset.jpg" data-mb="2.6"><span class="th"><img src="assets/photo-sunset.webp" alt="" width="96" height="64" draggable="false"></span><span class="nm" data-size="2.6 MB"><span>Sunset.jpg</span></span></li>
+          <li class="it pic" data-n="Valley in spring.jpg" data-mb="3.0"><span class="th"><img src="assets/photo-valley-in-spring.webp" alt="" width="96" height="64" draggable="false"></span><span class="nm" data-size="3.0 MB"><span>Valley in spring.jpg</span></span></li>
+          </ul>
+          <div class="pbar" aria-hidden="true"><svg class="g " aria-hidden="true"><use href="#g-cloud"/></svg>Google Drive<svg class="g ch" aria-hidden="true"><use href="#g-right"/></svg><svg class="g " aria-hidden="true"><use href="#g-folder"/></svg>Summer trip</div>
+        </div>
+        <button class="mid" type="button" data-copy hidden>Copy to Dropbox</button>
+        <div class="pane" data-pane="1">
+          <div class="cap2" id="cap1"><svg aria-hidden="true"><use href="#w-dir"/></svg>Summer trip <span>(Dropbox)</span></div>
+          <ul class="files" aria-labelledby="cap1">
+          <li class="it dir" data-n="Day 1 - Harbour" data-mb="0"><span class="th"><svg class="vw" aria-hidden="true"><use href="#w-dir"/></svg><svg class="vm" aria-hidden="true"><use href="#m-dir"/></svg><svg class="vl" aria-hidden="true"><use href="#l-dir"/></svg></span><span class="nm" data-size="Folder"><span>Day 1 - Harbour</span></span></li>
+          <li class="it pic" data-n="Quiet beach.jpg" data-mb="2.3"><span class="th"><img src="assets/photo-quiet-beach.webp" alt="" width="96" height="64" draggable="false"></span><span class="nm" data-size="2.3 MB"><span>Quiet beach.jpg</span></span></li>
+          <li class="it pic" data-n="River bend.jpg" data-mb="3.4"><span class="th"><img src="assets/photo-river-bend.webp" alt="" width="96" height="64" draggable="false"></span><span class="nm" data-size="3.4 MB"><span>River bend.jpg</span></span></li>
+          <li class="it pic" data-n="Snowy peaks.jpg" data-mb="2.9"><span class="th"><img src="assets/photo-snowy-peaks.webp" alt="" width="96" height="64" draggable="false"></span><span class="nm" data-size="2.9 MB"><span>Snowy peaks.jpg</span></span></li>
+          </ul>
+          <div class="pbar" aria-hidden="true"><svg class="g " aria-hidden="true"><use href="#g-cloud"/></svg>Dropbox<svg class="g ch" aria-hidden="true"><use href="#g-right"/></svg><svg class="g " aria-hidden="true"><use href="#g-folder"/></svg>Summer trip</div>
+        </div>
+      </div>
+
+      <div class="pb w" aria-hidden="true"><span><svg class="g"><use href="#g-add"/></svg>New</span><span><svg class="g"><use href="#g-sort"/></svg>Sort</span><span><svg class="g"><use href="#g-image"/></svg>View</span><span><svg class="g"><use href="#g-gear"/></svg>Settings</span><span class="trf"><svg class="g"><use href="#g-transfers"/></svg>Transfers</span></div>
+      <div class="pb m" aria-hidden="true"><span class="on"><svg class="g"><use href="#g-browse"/></svg>Browse</span><span class="trf"><svg class="g"><use href="#g-transfers"/></svg>Transfers</span></div>
+      <div class="pb l" aria-hidden="true"><svg class="g"><use href="#g-left"/></svg><svg class="g off"><use href="#g-right"/></svg><b></b><span class="trf"><svg class="g"><use href="#g-transfers"/></svg>Transfers</span><svg class="g"><use href="#g-tabs"/></svg><svg class="g"><use href="#g-list"/></svg></div>
+
+      <div class="stat" aria-hidden="true"><span id="count">14 items</span><span id="sel"></span><b></b><svg class="g " aria-hidden="true"><use href="#g-speed"/></svg><span class="inf">∞</span><svg class="g " aria-hidden="true"><use href="#g-list"/></svg><em><svg class="g " aria-hidden="true"><use href="#g-image"/></svg></em></div>
+
+      <div class="fly" id="fly" aria-hidden="true">
+        <p><strong>Transfers</strong><span>Clear finished</span></p>
+        <div><span id="flyname">Copying Autumn hills.jpg</span><small><span id="flyway">Google Drive to Dropbox</span><i class="pc"></i></small><u><s></s></u><small id="flysize">0 MB of 3.1 MB</small></div>
+        <label><svg class="g"><use href="#g-check"/></svg>Open this when a transfer starts</label>
+      </div>
+
+      <!-- The picture in the hand. Without JavaScript it is only a picture. -->
+      <div class="lift" id="lift"><img src="assets/photo-autumn-hills.webp" alt="" width="288" height="192" draggable="false"><span class="to"><svg class="g " aria-hidden="true"><use href="#g-copy"/></svg><span>Copy to Dropbox</span></span><svg class="hand" viewBox="0 0 24 28" aria-hidden="true"><path d="M3 2v19l5-4.6 3.3 7.6 3.7-1.6-3.3-7.4H19z" fill="#fff" stroke="#111" stroke-width="1.5" stroke-linejoin="round"/></svg></div>
+
+      <div class="ask" id="ask" hidden>
+        <div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="askT" aria-describedby="askD">
+          <h2 id="askT">It already exists in the destination</h2>
+          <p id="askD"><span id="askTo">Copying to Dropbox: Summer trip</span><small>This has the same name as something in the folder it goes to:</small></p>
+          <p class="box" id="askN">Autumn hills.jpg</p>
+          <div class="acts"><button type="button" data-ask="cancel">Cancel</button><button type="button" data-ask="skip">Skip these</button><button type="button" data-ask="replace">Replace</button><button type="button" data-ask="both">Keep both</button></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="under">
+      <fieldset class="switch"><legend class="vh">Look of the window</legend>
+        <input type="radio" name="st" id="st-w" value="windows" checked><label for="st-w">Windows Style</label>
+        <input type="radio" name="st" id="st-m" value="macos"><label for="st-m">macOS Style</label>
+        <input type="radio" name="st" id="st-l" value="linux"><label for="st-l">Linux Style</label>
+      </fieldset>
+      <p class="say"><span id="say" role="status">Change the style of the window here.</span><small>A demo with made-up files</small></p>
+      <button class="btn btn-white" type="button" id="copy" data-copy hidden>Copy to Dropbox</button>
+    </div>
+  </section>
+</div>
+
+  <section class="places" id="places">
+    <picture class="land"><source media="(prefers-color-scheme: dark) and (max-width: 860px)" srcset="assets/places-night-small.webp"><source media="(prefers-color-scheme: dark)" srcset="assets/places-night.webp"><source media="(max-width: 860px)" srcset="assets/places-day-small.webp"><img src="assets/places-day.webp" alt="" width="2560" height="1500" loading="lazy" decoding="async"></picture>
+    <div class="text">
+      <h2>All your places, side by side</h2>
+      <p>Airclone opens more than 70 kinds of storage: the big clouds, Amazon S3, your own server, and the disks of your computer or phone. Files go directly between your device and those places. They never pass through us.</p>
+    </div>
+    <div class="spots" id="spots">
+      <svg class="ways wide-ways" viewBox="0 0 1440 893" aria-hidden="true" focusable="false"><path pathLength="1" d="M236 316V538A52 52 0 0 0 288 590H514"/><path pathLength="1" d="M720 504V538"/><path pathLength="1" d="M1160 270V538A52 52 0 0 1 1108 590H926"/><path pathLength="1" d="M280 640H514"/><path pathLength="1" d="M1176 640H926"/><path pathLength="1" d="M426 752H514"/><path pathLength="1" d="M1050 716V712A22 22 0 0 0 1028 690H926"/></svg>
+      <svg class="ways tall-ways" viewBox="0 0 390 600" aria-hidden="true" focusable="false"><path pathLength="1" d="M66 82V236A24 24 0 0 0 90 260H94"/><path pathLength="1" d="M195 158V204"/><path pathLength="1" d="M324 78V236A24 24 0 0 1 300 260H296"/><path pathLength="1" d="M64 398V324A24 24 0 0 1 88 300H94"/><path pathLength="1" d="M146 458V396"/><path pathLength="1" d="M248 484V396"/><path pathLength="1" d="M330 348V324A24 24 0 0 0 306 300H296"/></svg>
+      <ul>
+        <li class="cld gd"><svg viewBox="0 0 768 441" aria-hidden="true"><use href="#logo"/></svg><b>Google Drive</b></li>
+        <li class="cld od"><svg viewBox="0 0 768 441" aria-hidden="true"><use href="#logo"/></svg><b>OneDrive</b></li>
+        <li class="cld db"><svg viewBox="0 0 768 441" aria-hidden="true"><use href="#logo"/></svg><b>Dropbox</b></li>
+        <li class="home"><svg viewBox="0 0 230 262" aria-hidden="true"><use href="#p-house"/></svg><b>Home server</b></li>
+        <li class="phone"><svg viewBox="0 0 92 186" aria-hidden="true"><use href="#p-phone"/></svg><b>Your phone</b></li>
+        <li class="lap"><span><picture><source media="(prefers-color-scheme: dark)" srcset="assets/two-folders-dark.webp"><img src="assets/two-folders-light.webp" alt="" width="800" height="500" loading="lazy" decoding="async"></picture></span><b>Your computer</b></li>
+        <li class="bucket"><svg viewBox="0 0 100 110" aria-hidden="true"><use href="#p-bucket"/></svg><b>Amazon S3</b></li>
+        <li class="office"><svg viewBox="0 0 160 426" aria-hidden="true"><use href="#p-tower"/></svg><b>Office server</b></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="styles" id="styles">
+    <div class="intro">
+      <h2>Pick the style you know</h2>
+      <p>Airclone can look and work like the file manager you are used to. You can change it any time. This is the same folder in all three.</p>
+    </div>
+    <div class="three">
+      <article class="morning">
+        <picture class="land"><source media="(prefers-color-scheme: dark)" srcset="assets/light-morning-dark.webp"><img src="assets/light-morning.webp" alt="" width="960" height="1480" loading="lazy" decoding="async"></picture>
+        <h3>Windows Style</h3>
+        <p>Like Windows Explorer: tabs at the top, the usual buttons below them, and your folders and clouds on the left.</p>
+        <a href="#demo" data-style="st-w">Try Windows Style</a>
+        <div class="shot"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/style-windows-dark.webp"><img src="assets/style-windows-light.webp" width="1100" height="560" loading="lazy" decoding="async" alt="A folder of holiday photos in Windows Style"></picture></div>
+      </article>
+      <article class="noon">
+        <picture class="land"><source media="(prefers-color-scheme: dark)" srcset="assets/light-noon-dark.webp"><img src="assets/light-noon.webp" alt="" width="960" height="1480" loading="lazy" decoding="async"></picture>
+        <h3>macOS Style</h3>
+        <p>Like Finder: a side bar, round buttons, and views as icons, list, columns or gallery. Enter renames a file.</p>
+        <a href="#demo" data-style="st-m">Try macOS Style</a>
+        <div class="shot"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/style-macos-dark.webp"><img src="assets/style-macos-light.webp" width="1100" height="560" loading="lazy" decoding="async" alt="The same folder in macOS Style"></picture></div>
+      </article>
+      <article class="evening">
+        <picture class="land"><source media="(prefers-color-scheme: dark)" srcset="assets/light-evening-dark.webp"><img src="assets/light-evening.webp" alt="" width="960" height="1480" loading="lazy" decoding="async"></picture>
+        <h3>Linux Style</h3>
+        <p>Like Nautilus, the Files app of GNOME: one slim bar with the path in the middle, and little else in the way.</p>
+        <a href="#demo" data-style="st-l">Try Linux Style</a>
+        <div class="shot"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/style-linux-dark.webp"><img src="assets/style-linux-light.webp" width="1100" height="560" loading="lazy" decoding="async" alt="The same folder in Linux Style"></picture></div>
+      </article>
+    </div>
+    <p class="note">The styles are part of Airclone 1.2 and newer, in light and dark. The free downloads for Windows, Mac and Linux have all three. The versions for iPhone and iPad, and the one from the Mac App Store, <a href="guide/platforms.html#browsing-and-files">leave out macOS Style</a>. A store can get a new version a little later.</p>
+  </section>
+
+  <section class="same" id="same-name">
+    <div class="words">
+      <h2>It asks before it replaces</h2>
+      <p>Two different photos, one name. When you paste or drop a file and one with that name is already there, Airclone stops and lets you choose. Press the buttons to see what each one does.</p>
+      <fieldset class="dlg">
+        <legend>It already exists in the destination</legend>
+        <p>Copying to Dropbox: Summer trip</p>
+        <p class="box">Mountain lake.jpg</p>
+        <div class="acts">
+          <input type="radio" name="cf" id="cf-skip"><label for="cf-skip">Skip these</label>
+          <input type="radio" name="cf" id="cf-rep"><label for="cf-rep">Replace</label>
+          <input type="radio" name="cf" id="cf-both" checked><label for="cf-both">Keep both</label>
+        </div>
+      </fieldset>
+    </div>
+    <div class="photos">
+      <figure class="old"><img src="assets/lake-1.webp" width="1200" height="800" loading="lazy" alt="A mountain lake at noon, the photo that is already in Dropbox"><figcaption><b>Mountain lake.jpg</b><span class="s1">was already there</span><span class="s2">replaced, no longer there</span></figcaption></figure>
+      <figure class="new"><img src="assets/lake-2.webp" width="1200" height="800" loading="lazy" alt="The same lake at dusk, the photo that is being copied"><figcaption><b class="n1">Mountain lake (2).jpg</b><b class="n2">Mountain lake.jpg</b><span class="s1">copied, with a new name</span><span class="s2">copied in its place</span><span class="s3">not copied</span></figcaption></figure>
+    </div>
+  </section>
+
+  <section class="ways3" id="folders">
+    <div class="intro">
+      <h2>Copy, sync or encrypt</h2>
+      <p>Pick one, and see what it does to the folder in your cloud.</p>
+    </div>
+    <fieldset class="switch on-page"><legend class="vh">What Airclone does with the folder</legend>
+      <input type="radio" name="wy" id="wy-c" checked><label for="wy-c">Copy</label>
+      <input type="radio" name="wy" id="wy-s"><label for="wy-s">Sync</label>
+      <input type="radio" name="wy" id="wy-e"><label for="wy-e">Encrypt</label>
+    </fieldset>
+    <div class="tells">
+      <p class="t-c"><b>Copy deletes nothing.</b> Files that are only in the other folder stay there. If a file has changed, the new version replaces the old one, unless you choose to skip or keep it.</p>
+      <p class="t-s"><b>Sync makes the two folders the same,</b> so it also deletes what the first one doesn’t have. Airclone says so before it starts, and offers a dry run: a trial that changes nothing.</p>
+      <p class="t-e"><b>Files and their names are encrypted before they are uploaded.</b> You set this up once for a cloud. Keep the password: without it nobody can read the files, and nobody can reset it.</p>
+    </div>
+    <div class="pair">
+      <div class="fold">
+        <h3>Recipes <small>on your computer</small></h3>
+        <p class="brief">4 files</p>
+        <ul><li><svg aria-hidden="true"><use href="#w-pdf"/></svg>Apple cake.pdf</li><li><img src="assets/photo-valley-in-spring.webp" alt="" width="42" height="28" loading="lazy">Market in June.jpg</li><li><svg aria-hidden="true"><use href="#w-mp3"/></svg>Kitchen radio.mp3</li><li><svg aria-hidden="true"><use href="#w-pdf"/></svg>Soup for ten people.pdf</li></ul>
+      </div>
+      <svg class="run" viewBox="0 0 200 180" aria-hidden="true" focusable="false"><path d="M52 18H128"/><path d="M28 54H164"/><path d="M14 90H186"/><path d="M20 126H174"/><path d="M58 162H140"/></svg>
+      <div class="fold blue">
+        <h3><span class="plain-n">Recipes</span><span class="secret">q7c2v9hs4m1e</span> <small>in your cloud</small></h3>
+        <ul><li class="new"><svg aria-hidden="true"><use href="#w-pdf"/></svg><span class="plain-n">Apple cake.pdf</span><span class="secret">k3f0q9l1td7s2hv8</span></li><li class="new"><img src="assets/photo-valley-in-spring.webp" alt="" width="42" height="28" loading="lazy"><span class="plain-n">Market in June.jpg</span><span class="secret">v8m2t0c5a6rj1e4bpo9u</span></li><li class="new"><svg aria-hidden="true"><use href="#w-mp3"/></svg><span class="plain-n">Kitchen radio.mp3</span><span class="secret">0n7dh5qk2sg4</span></li><li class="new"><svg aria-hidden="true"><use href="#w-pdf"/></svg><span class="plain-n">Soup for ten people.pdf</span><span class="secret">r1u6b8ej3p0tl5v2cn9mk</span></li><li class="old"><svg aria-hidden="true"><use href="#w-pdf"/></svg><span>Old menu.pdf</span><em class="stay">was there, stays</em><em class="gone">would be deleted</em></li></ul>
+      </div>
+    </div>
+    <div class="asdrive">
+      <svg viewBox="-240 28 500 120" aria-hidden="true"><use href="#p-drive" width="260" height="150"/></svg>
+      <div>
+        <h3>Or use a cloud like a drive</h3>
+        <p>Then the other programs on your computer can open its files too. This needs <a href="guide/mount-and-share.html#where-mounting-works">a small extra driver</a>, and on a Mac it is not fully tested yet. It does not work on phones, tablets and TVs, or in the Mac App Store version.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="devices" id="devices">
+    <picture class="land"><source media="(prefers-color-scheme: dark) and (max-width: 860px)" srcset="assets/mist-night-small.webp"><source media="(prefers-color-scheme: dark)" srcset="assets/mist-night.webp"><source media="(max-width: 860px)" srcset="assets/mist-day-small.webp"><img src="assets/mist-day.webp" alt="" width="2560" height="1400" loading="lazy" decoding="async"></picture>
+    <div class="phones">
+      <img src="assets/android-files.webp" width="540" height="1200" loading="lazy" decoding="async" alt="Airclone on an Android phone: the folders on the phone, its storage, and a cloud below them">
+      <img src="assets/android-browser.webp" width="540" height="1200" loading="lazy" decoding="async" alt="Airclone on an Android phone: holiday photos on a home server">
+    </div>
+    <div class="text">
+      <h2>On your phone, tablet and TV</h2>
+      <p>Airclone runs on Android phones and tablets, on Android TV, and on iPhone and iPad. On Android, a copy goes on while you use other apps. An iPhone or iPad gives it about 30 seconds, then it waits until you come back.</p>
+      <h3>In any browser</h3>
+      <p>A computer or home server that runs Airclone can show it in the browser of your other devices, if you allow that. It always asks for a password. The computer does the work, so a long copy goes on after you close the browser. <a href="guide/web-ui.html">How to open it in a browser</a></p>
+      <svg class="screens" viewBox="0 0 520 250" aria-hidden="true" focusable="false"><path class="sc-foot" d="M128 206h16l8 34h-32zM296 206h16l8 34h-32z"/><rect class="sc-case" x="40" y="0" width="360" height="210" rx="8"/><rect class="sc-page" x="47" y="7" width="346" height="196" rx="3"/><path class="sc-side" d="M50 7h88v196H50a3 3 0 0 1-3-3V10a3 3 0 0 1 3-3z"/><rect class="sc-on" x="56" y="20" width="74" height="18" rx="5"/><path class="sc-word" d="M66 29h38M66 56h46M66 78h34M66 100h42M66 122h30"/><use href="#w-dir" x="160" y="22" width="54" height="54"/><use href="#w-dir" x="236" y="22" width="54" height="54"/><path class="sc-word" d="M166 82h42M242 82h36M318 82h42M166 160h36M242 160h42"/><rect class="sc-ring" x="300" y="18" width="78" height="76" rx="8"/><use href="#w-dir" x="312" y="22" width="54" height="54"/><use href="#w-dir" x="160" y="102" width="54" height="54"/><use href="#w-dir" x="236" y="102" width="54" height="54"/><rect class="sc-case" x="356" y="94" width="158" height="146" rx="13"/><rect class="sc-page" x="364" y="102" width="142" height="130" rx="6"/><path class="sc-word" d="M376 114h44"/><use href="#w-dir" x="376" y="122" width="34" height="34"/><use href="#w-dir" x="418" y="122" width="34" height="34"/><use href="#w-dir" x="460" y="122" width="34" height="34"/><use href="#w-dir" x="376" y="164" width="34" height="34"/><use href="#w-dir" x="418" y="164" width="34" height="34"/><path class="sc-bar2" d="M370 214h130"/><path class="sc-word" d="M392 222h16M428 222h16M464 222h16"/></svg>
+    </div>
+  </section>
+
+  <section class="night" id="backup">
+    <picture class="land"><source media="(max-width: 860px)" srcset="assets/stars-small.webp"><img src="assets/stars.webp" alt="" width="2560" height="1500" loading="lazy" decoding="async"></picture>
+    <h2>Back up a folder every night</h2>
+    <div class="left">
+      <p>Choose what, where and how often. A backup only ever copies. It deletes nothing, and when a file has changed, the older version is kept.</p>
+      <p>If the computer was off at that time, the backup starts later.</p>
+    </div>
+    <div class="dlg plan" id="plan">
+      <h3>Back up a folder</h3>
+      <ol>
+        <li><b>What to back up</b><span>Pictures</span></li>
+        <li><b>Where to keep it</b><span>Home server</span><small>Files will go to Home server:Airclone/Backups/laptop/Pictures</small></li>
+        <li><b>How often</b>
+          <fieldset><legend class="vh">How often</legend><input type="radio" name="hw" id="hw-d" checked><label for="hw-d"><svg class="g"><use href="#g-check"/></svg>Daily</label><input type="radio" name="hw" id="hw-h"><label for="hw-h"><svg class="g"><use href="#g-check"/></svg>Hourly</label></fieldset>
+          <span class="at-d">At <i><svg class="g"><use href="#g-clock"/></svg>02:00</i></span><span class="at-h">Every <i>6 hours</i></span>
+        </li>
+      </ol>
+      <input type="checkbox" class="vh" id="bk"><label class="go" for="bk"><span>Start backing up</span><span>Change it</span></label>
+      <p class="set"><b>Set.</b> <span class="at-d">Pictures is copied to the home server every night at two.</span><span class="at-h">Pictures is copied to the home server every six hours.</span> This is a demo: here, nothing is copied.</p>
+    </div>
+    <div class="right">
+      <h3>The photos on your phone</h3>
+      <p>On Android, Airclone can save your photos and videos to a cloud by itself, on <span class="nb">Wi-Fi</span> only unless you change that. It asks for access to your files first. Nothing on the phone is moved or deleted.</p>
+      <h3>While Airclone is closed</h3>
+      <p>Backups run then too on Windows and Android, where they can start a little late. On a Mac and on Linux, Airclone has to be running, but it needs <a href="guide/tray.html">no window</a>. An iPhone or iPad does it in the background only when iOS allows it.</p>
+    </div>
+    <svg class="nhouse" viewBox="0 0 230 262" aria-hidden="true"><use href="#p-house"/></svg>
+    <svg class="run" viewBox="0 0 260 90" aria-hidden="true" focusable="false"><path d="M2600 15H8"/><path d="M2600 45H8"/><path d="M2600 75H8"/></svg>
+  </section>
+
+  <section class="download" id="download">
+    <div class="intro">
+      <h2>Download Airclone</h2>
+      <p>The downloads are free. The store versions cost a small fee, which helps pay for the signing certificates and store fees needed to publish Airclone. It buys no extra features, but a store also installs new versions for you.</p>
+    </div>
+    <ul class="bars">
+      <li class="b3" data-os="windows"><div><h3>Windows</h3><small>Windows 10 or 11</small></div><p><a href="https://github.com/GigaionLLC/Airclone/releases/latest/download/airclone-windows-x64.zip">Portable .zip</a><a href="https://apps.microsoft.com/detail/9PJ6LRTS2B8X">Microsoft Store</a></p><a class="btn btn-blue" href="https://github.com/GigaionLLC/Airclone/releases/latest/download/airclone-setup-x64.exe">Download installer</a></li>
+      <li class="b4" data-os="mac"><div><h3>Mac</h3><small>macOS 12 or newer. It may first ask to fetch rclone.</small></div><p><a href="https://github.com/GigaionLLC/Airclone/releases/latest/download/airclone-macos.zip">.zip</a><a href="https://apps.apple.com/app/id6790176897">App Store</a></p><a class="btn btn-blue" href="https://github.com/GigaionLLC/Airclone/releases/latest/download/airclone-macos.dmg">Download .dmg</a></li>
+      <li class="b1" data-os="ios"><div><h3>iPhone, iPad</h3><small>iOS 15 or newer</small></div><p><a href="https://apps.apple.com/app/id6790176897">App Store</a><a href="https://testflight.apple.com/join/kHRBzZnc">Free test version</a></p></li>
+      <li class="b2" data-os="android"><div><h3>Android</h3><small>Phone, tablet and TV</small></div><p><a href="https://play.google.com/store/apps/details?id=com.gigaionllc.airclone">Google Play</a></p><a class="btn btn-blue" href="https://github.com/GigaionLLC/Airclone/releases/latest/download/airclone-android-universal.apk">Download .apk</a></li>
+      <li class="b5" data-os="linux"><div><h3>Linux</h3><small>Ubuntu 24.04 or as new</small></div><p><a href="https://github.com/GigaionLLC/Airclone/releases/latest/download/airclone.flatpak">Flatpak</a></p><a class="btn btn-blue" href="https://github.com/GigaionLLC/Airclone/releases/latest/download/Airclone-x86_64.AppImage">Download AppImage</a></li>
+      <li class="t1" data-os="linux-arm"><a href="https://github.com/GigaionLLC/Airclone/releases/latest/download/Airclone-aarch64.AppImage">Linux on ARM</a><small>as new as Ubuntu 24.04</small></li>
+      <li class="t2"><a href="guide/docker.html">Home server</a><small>with Docker</small></li>
+    </ul>
+    <p class="note">Not sure? Take the button in the bar of your system. <a href="downloads.html">All downloads</a> has every file, its size, and how to start it.</p>
+  </section>
+
+  <section class="asks" id="questions">
+    <h2>Before you download</h2>
+    <dl>
+      <div><dt>Does it cost something?</dt><dd>No, the downloads are free. If you prefer to install from a store, that version costs a small fee. It helps pay for the signing certificates and the store fees that come with publishing Airclone. It buys no extra features.</dd></div>
+      <div><dt>Where do my files go?</dt><dd>Directly from your device to the clouds you use, and back. There is no Airclone account and no server of ours in between. Your passwords are stored on your device and are never sent to us. Airclone <a href="privacy.html">collects nothing about you</a>.</dd></div>
+      <div><dt>Do I need to know rclone?</dt><dd>No. <a href="https://rclone.org/">Rclone</a> is a well-known free program that does the work underneath, and is normally used by typing commands. Airclone gives it windows, folders and buttons.</dd></div>
+      <div><dt>What happens with Google Drive in 2027?</dt><dd>From April 1, 2027, Google will strongly limit the sign-in that all apps with rclone share. Google Drive and Google Photos will then be slow and often fail with it. Airclone can’t change that, but <a href="guide/google-drive.html">a sign-in of your own</a> avoids it. Making one takes about ten minutes, once.</dd></div>
+      <div><dt>Who makes it?</dt><dd>Airclone is written by AI, under the direction of Gigaion, LLC. The <a href="https://github.com/GigaionLLC/Airclone">source code is open</a>, so anybody can check it. Judge it as you would any program you trust with your files.</dd></div>
+    </dl>
+    <picture class="shore"><source media="(prefers-color-scheme: dark) and (max-width: 860px)" srcset="assets/shore-night-small.webp"><source media="(prefers-color-scheme: dark)" srcset="assets/shore-night.webp"><source media="(max-width: 860px)" srcset="assets/shore-day-small.webp"><img src="assets/shore-day.webp" alt="" width="2560" height="420" loading="lazy" decoding="async"></picture>
+  </section>
+</main>
+
+<footer>
+  <div class="foot">
+    <p class="brand"><svg aria-hidden="true"><use href="#logo"/></svg>Airclone</p>
+    <ul>
+      <li><a href="guide/index.html">User guide</a></li>
+      <li><a href="guide/platforms.html">What works on each platform</a></li>
+      <li><a href="guide/troubleshooting.html">When something goes wrong</a></li>
+    </ul>
+    <ul>
+      <li><a href="https://github.com/GigaionLLC/Airclone/discussions">Ask a question</a></li>
+      <li><a href="https://github.com/GigaionLLC/Airclone">Source code</a></li>
+      <li><a href="https://github.com/GigaionLLC/Airclone/security">Report a security problem</a></li>
+    </ul>
+    <ul>
+      <li><a href="privacy.html">Privacy</a></li>
+      <li><a href="https://github.com/GigaionLLC/Airclone/blob/main/LICENSE">License (AGPLv3)</a></li>
+    </ul>
+    <p class="law">The Airclone app collects nothing about you. © 2026 Gigaion, LLC. Built on rclone. Airclone is AI-authored under Gigaion, LLC’s direction. It is not made by, or connected with, Microsoft, Apple, the GNOME project, the rclone project, or the companies whose clouds it opens.</p>
+  </div>
+</footer>
+<script src="demo.js" defer></script>
+</body>
+</html>
