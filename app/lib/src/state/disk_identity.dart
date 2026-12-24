@@ -46,6 +46,33 @@ Future<String?> realPath(String path) async {
   }
 }
 
+/// Whether [path] is a link itself, wherever it leads.
+Future<bool> isLinkAt(String path) async {
+  if (HostPlatform.isWeb) return false;
+  try {
+    return await FileSystemEntity.isLink(path);
+  } on FileSystemException {
+    return false;
+  }
+}
+
+/// Whether the link at [path] is one that Windows itself has made for old
+/// programs, as `My Music` in Documents. It is hidden, the system's, and nobody
+/// may open it.
+Future<bool> isWindowsOwnLink(String path) async {
+  if (!HostPlatform.isWindows) return false;
+  // Hidden, system and link. All bits are set when it cannot be asked.
+  const its = 0x2 | 0x4 | 0x400;
+  final bits = windowsFileAttributes(path.replaceAll('/', r'\'));
+  if (bits == null || bits == 0xFFFFFFFF || bits & its != its) return false;
+  try {
+    await Directory(path).list().isEmpty;
+    return false;
+  } on FileSystemException catch (e) {
+    return e.osError?.errorCode == 5; // Access is denied.
+  }
+}
+
 /// Which folder of which disk [path] is, whatever leads there: another one when
 /// another disk has the letter, a link leads elsewhere, something is mounted
 /// there, or the folder was made anew. Null when that cannot be told.

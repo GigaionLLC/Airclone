@@ -257,7 +257,7 @@ void main() {
     client.folders!['Photos'] = [
       {'Name': 'a.txt', 'Path': 'Photos/a.txt', 'IsDir': false, 'Size': 1},
     ];
-    for (final stops in [true, false]) {
+    for (final stops in ['Cancel', 'Back', null]) {
       runMarkedSyncInto(
         s.context,
         s.ref,
@@ -272,15 +272,23 @@ void main() {
       await t.pump();
       await _long(t);
       expect(find.textContaining('Counting what is in'), findsOneWidget);
-      if (stops) {
-        await t.tap(find.widgetWithText(TextButton, 'Cancel'));
+      if (stops != null) {
+        if (stops == 'Back') {
+          await t.binding.handlePopRoute(); // As on Android.
+        } else {
+          await t.tap(find.widgetWithText(TextButton, stops));
+        }
         await t.pump();
         await t.pump(const Duration(seconds: 2));
         await t.pump(const Duration(seconds: 2));
         expect(client.stopped, {_photos});
         expect(find.byType(AlertDialog), findsNothing);
-        expect(client.sent('sync/sync'), isEmpty);
+        // Not even when the count comes to its end after all.
         client.stopped.clear();
+        client.counted(_photos);
+        await _long(t);
+        expect(client.sent('sync/sync'), isEmpty);
+        client.forget();
       } else {
         client.counted(_photos);
         await t.pump(const Duration(seconds: 2));

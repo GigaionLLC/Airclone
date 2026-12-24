@@ -62,6 +62,56 @@ class _Disk implements RcloneClient {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// Moves and copies folders at once, leaves a folder in the old one, and looks
+/// into a whole tree until it is told to stop.
+class _Slow implements RcloneClient {
+  final asked = <String>[];
+  final looking = <int>{};
+  final stopped = <Object?>{};
+  bool moved = true;
+  var _last = 0;
+
+  @override
+  Future<Map<String, dynamic>> rpc(
+    String method, [
+    Map<String, dynamic>? params,
+  ]) async {
+    final p = params ?? const {};
+    switch (method) {
+      case 'operations/stat':
+        return {
+          'item': {'Name': 'x', 'Path': 'x', 'IsDir': true, 'Size': -1},
+        };
+      case 'operations/list' when p['_async'] != true:
+        return {
+          'list': [
+            {'Name': 'sub', 'Path': 'sub', 'IsDir': true, 'Size': -1},
+          ],
+        };
+      case 'operations/list' || 'operations/size':
+        asked.add('$method ${p['fs']}');
+        looking.add(++_last);
+        return {'jobid': _last};
+      case 'operations/rmdir':
+        throw RcloneException(method, 'directory not empty');
+      case 'job/status':
+        final looks = looking.contains(p['jobid']);
+        final off = stopped.contains(p['jobid']);
+        return {
+          'finished': looks ? off : moved || off,
+          'success': !off,
+          'error': off ? 'context canceled' : '',
+        };
+      case 'job/stop':
+        stopped.add(p['jobid']);
+    }
+    return p['_async'] == true ? {'jobid': ++_last} : {};
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -160,6 +210,85 @@ void main() {
     );
   });
 
+  group('looking for links takes long', () {
+    late _Slow client;
+    late ProviderContainer container;
+    Job job() => container.read(jobsControllerProvider).last;
+    Future<void> until(bool Function() what) async {
+      for (var i = 0; i < 150 && !what(); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      expect(what(), isTrue, reason: '${job().status} ${job().error}');
+    }
+
+    Future<void> send(JobType type, {Remote from = c, bool replaces = false}) {
+      SharedPreferences.setMockInitialValues({});
+      client = _Slow();
+      container = ProviderContainer(
+        overrides: [
+          engineControllerProvider.overrideWith(() => _Ready(client)),
+          realPathProvider.overrideWithValue((path) async => path),
+        ],
+      );
+      addTearDown(container.dispose);
+      return container
+          .read(transferServiceProvider)
+          .transfer(
+            srcRemote: from,
+            srcPath: 'old',
+            dstRemote: from.isLocal ? cloud : d,
+            dstPath: 'new',
+            type: type,
+            replaces: replaces,
+          );
+    }
+
+    Future<void> stop() =>
+        container.read(jobsControllerProvider.notifier).stop(job().id);
+
+    for (final replaces in [false, true]) {
+      test('Stop does not make a move complete $replaces', () async {
+        await send(JobType.move, replaces: replaces);
+        await until(() => client.looking.isNotEmpty);
+        expect(job().status, JobStatus.running);
+        await stop();
+        await until(() => job().isFinished);
+        expect(job().status, JobStatus.failed);
+        expect(job().error, contains('Not everything was moved'));
+        expect(job().error, contains('Look into it before you delete it'));
+        await until(() => client.stopped.containsAll(client.looking));
+        expect(client.asked, hasLength(1));
+      });
+
+      test('nor when the engine was done just before it $replaces', () async {
+        await send(JobType.move, replaces: replaces);
+        await until(() => job().jobid != null);
+        expect(client.looking, isEmpty);
+        await stop();
+        await until(() => job().status == JobStatus.failed);
+        expect(job().error, contains('Not everything was moved'));
+        expect(client.looking, isEmpty);
+      });
+    }
+
+    test('a copy is done, and says what is not known', () async {
+      await send(JobType.copy);
+      await until(() => client.looking.isNotEmpty);
+      await stop();
+      await until(() => job().isFinished);
+      expect((job().status, job().error), (JobStatus.success, null));
+      expect(job().notice, contains('before Airclone had looked for links'));
+      await until(() => client.stopped.containsAll(client.looking));
+    });
+
+    test('a cloud has no links and is not looked through', () async {
+      await send(JobType.move, from: cloud);
+      await until(() => job().isFinished);
+      expect(job().error, contains('may have a file with the same name'));
+      expect(client.asked, isEmpty);
+    });
+  });
+
   final exe = Platform.environment['AIRCLONE_RCLONE'] ?? '';
   group('the real engine', skip: exe.isEmpty ? 'AIRCLONE_RCLONE' : false, () {
     late Directory home;
@@ -189,6 +318,7 @@ void main() {
         ..writeAsStringSync(
           '[here]\ntype = local\ncopy_links = true\n'
           '[far]\ntype = combine\nupstreams = up=$root/other\n'
+          '[same]\ntype = combine\nupstreams = up=$root/disk\n'
           '[hidden]\ntype = crypt\nremote = $root/other\n'
           'filename_encryption = off\npassword = '
           '${'${(await Process.run(exe, ['obscure', 'x'])).stdout}'.trim()}\n',
@@ -313,6 +443,57 @@ void main() {
       }
     });
 
+    // Another remote on the same disk has the folder under both names.
+    test('never into itself through another remote either', () async {
+      Directory('$root/disk/target/empty/in').createSync(recursive: true);
+      link('disk/linked', '$root/disk/target');
+      link('disk/second', '$root/disk/target');
+      const same = Remote(name: 'same', type: 'combine', fs: 'same:');
+      const all = {...whole, 'empty', 'empty/in'};
+      for (final from in ['linked', 'target']) {
+        for (final folder in [
+          'target',
+          if (from == 'linked') ...[from, 'second'],
+        ]) {
+          for (final inside in [
+            ...['new', 'sub/new'],
+            if (from == 'linked') ...['empty/in/new', 'no/such'],
+          ]) {
+            final to = 'up/$folder/$inside';
+            final job = await send(from, same, to);
+            expect(job.status, JobStatus.failed, reason: '$from to $to');
+            expect(job.error, contains('inside the folder'), reason: to);
+            expect(tree('disk/target'), all);
+          }
+        }
+      }
+      for (final target in ['up/linked', 'up/target']) {
+        final job = await send('linked', same, target, replaces: true);
+        expect(job.status, JobStatus.failed, reason: target);
+        expect(job.error, contains('same folder'));
+        expect(tree('disk/target'), all);
+      }
+      // With nothing in it, the copy would go on in what it has just made.
+      Directory('$root/disk/hollow').createSync();
+      link('disk/leads', '$root/disk/hollow');
+      for (final target in ['up/leads/new', 'up/hollow/new']) {
+        final job = await send('leads', same, target);
+        expect(job.status, JobStatus.failed, reason: target);
+        expect(job.error, contains('inside the folder'));
+        expect(tree('disk/hollow'), isEmpty);
+      }
+      // Beside it is another place, even one with the same name.
+      for (final (target, at) in [
+        ('up/linked (2)', 'disk/linked (2)'),
+        ('up/box/linked', 'disk/box/linked'),
+      ]) {
+        final job = await send('linked', same, target);
+        expect((job.status, job.error), (JobStatus.success, null));
+        expect(tree(at), containsAll(whole));
+      }
+      expect(tree('disk/target'), all);
+    });
+
     test('where it cannot be told, nothing is copied', () async {
       link('disk/linked', '$root/disk/target');
       const hidden = Remote(name: 'hidden', type: 'crypt', fs: 'hidden:');
@@ -332,8 +513,17 @@ void main() {
       link('disk/again', '$root/disk/target');
       final far = await send('again', other, 'up/again', move: true);
       expect(far.status, JobStatus.failed);
+      expect(far.error, contains('A link can only be moved within one disk'));
+      expect(far.error, contains('Copy it instead'));
+      expect(far.error, isNot(contains('being updated')));
       expect(tree('disk/target'), whole);
       expect(tree('other'), {'kept.txt'});
+      // Neither is a file that cannot be moved for another reason.
+      File('$root/disk/plain.txt').writeAsStringSync('plain');
+      File('$root/other/plain.txt').writeAsStringSync('another');
+      final file = await send('plain.txt', other, 'up/plain.txt', move: true);
+      expect(file.status, JobStatus.failed);
+      expect(file.error, isNot(contains('link')));
     });
 
     /// Two links, a file that only looks like one, and files.
@@ -369,6 +559,29 @@ void main() {
       final still = await send('target', disk, 'without');
       expect((still.status, still.notice), (JobStatus.success, null));
     });
+
+    // Windows makes such links in Documents and other places, for old programs.
+    test('the links that Windows itself makes are nobody\'s loss', () async {
+      link('disk/target/My Music', '$root/other');
+      final its = '$root/disk/target/My Music'.replaceAll('/', r'\');
+      void run(String program, List<String> options) =>
+          expect(Process.runSync(program, options).exitCode, 0);
+      run('attrib', ['+h', '+s', its, '/l']);
+      // One that the user has hidden can be opened.
+      final hidden = await send('target', disk, 'new');
+      expect(hidden.notice, contains('1 link in it: My Music'));
+      run('icacls', [its, '/deny', '*S-1-1-0:(RD)', '/l']);
+      try {
+        final job = await send('target', disk, 'new');
+        expect((job.status, job.error), (JobStatus.success, null));
+        expect(job.notice, isNull);
+        link('disk/target/mine', '$root/other');
+        final both = await send('target', disk, 'new');
+        expect(both.notice, contains('1 link in it: mine.'));
+      } finally {
+        run('icacls', [its, '/remove:d', '*S-1-1-0', '/l']);
+      }
+    }, skip: !Platform.isWindows);
 
     test('an engine that was told to follow links leaves none out', () async {
       link('disk/target/out', '$root/other');
@@ -474,6 +687,11 @@ void main() {
         File('$root/disk/target/precious.txt').readAsStringSync(),
         'airclone',
       );
+      final far = await send('one.txt', other, 'up/far.txt', move: true);
+      expect(far.status, JobStatus.failed);
+      expect(far.error, contains('A link can only be moved within one disk'));
+      expect(File('$root/other/far.txt').existsSync(), isFalse);
+      expect(FileSystemEntity.isLinkSync('$root/disk/one.txt'), isTrue);
       final moved = await send('one.txt', disk, 'moved.txt', move: true);
       // An engine on Windows does not move this kind of link.
       final done = moved.status == JobStatus.success;

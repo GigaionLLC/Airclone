@@ -23,8 +23,11 @@ transfers and the folder sizes of every look in `app/lib/src/ui/`, their tests, 
 **Database/API Changes:** None
 **Summary:** Four repairs for 1.2.1. A linked folder or file can be copied by itself. A copy of a folder says which
 links it left out, and a move which stayed behind. The size of a big folder is a job that is waited for and can be
-stopped. "Keep both" puts its number after the whole name of a folder and before all of `.tar.gz`. Still open: taking
-links along with a folder, and a test with a real OneDrive folder and on macOS and Linux.
+stopped. "Keep both" puts its number after the whole name of a folder and before all of `.tar.gz`. After a review: Stop
+while the end of a job is looked into no longer hides that files were left behind, closing the window that counts before
+a sync cancels that sync however it is closed, and a linked folder is not copied into itself through another remote. Still
+open: taking links along with a folder, an ordinary folder that goes into itself through another remote where the folders
+on the way are empty or a link, and a test with a real OneDrive folder and on macOS and Linux.
 
 ## [2026-12-23] - Notes of the final 1.2.0
 
