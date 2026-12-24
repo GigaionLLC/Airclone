@@ -2,7 +2,7 @@
 Type=Application
 Name=Airclone
 GenericName=Cloud File Manager
-Comment=Browse, transfer and sync files across your cloud storage
+Comment=All your clouds in one file manager
 Exec=airclone %U
 Icon=com.gigaionllc.airclone
 Terminal=false

@@ -39,6 +39,26 @@ website and privacy addresses, and a submit now also brings the screenshot sets 
 longer takes back a review that is under way. The start page of the guide has "Help and contact", which Apple asks of a
 support page. Nothing was sent to a store. Open: whether the service account may publish a store page (the last try, on
 2026-08-30, ended in a 403), and the privacy address in Play Console, which only a person can set.
+## [2026-12-23] - The official website named where it belongs
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/website.dart` (new), `app/lib/src/ui/about_section.dart` (new),
+`app/lib/src/ui/settings_screen.dart`, `app/lib/src/headless/cli_info.dart`, `app/test/website_links_test.dart` (new),
+`app/lib/src/state/build_flavor.dart`, `app/lib/src/state/install_source.dart`, `.github/workflows/release.yml`,
+`app/pubspec.yaml`, `app/web/`, the Linux metainfo and desktop files, `app/windows/installer/airclone.iss`, `docker/`,
+`.github/ISSUE_TEMPLATE/config.yml`, `tool/asc_testflight.py`, `docs/guide/platforms.md`, `docs/store/README.md`,
+`wiki/core/07-state-context.md`, `packages/airclone_rc/README.md`, two scripts in `tool/`
+**Database/API Changes:** None
+**Summary:** airclone.app is now the home page in the installer, the Linux package, the Docker image and the public
+beta on TestFlight; source code, issues and releases stay on GitHub. Settings > About has `User guide` and `Website`
+in a direct download only. Copies from a store, the iPhone and iPad app and the Web UI do not have them, because the
+website offers downloads (Microsoft policy 10.2.5). The app opens the website only when a person presses a button.
+The short description is "All your clouds in one file manager" in the pubspec, the Linux package, the Windows
+installer, the Docker files and the Web UI page. `AGENT.md` and the wiki keep their technical wording, and the
+description of the project on GitHub is a repository setting that this change does not touch. The bundle for Google
+Play is now marked when it is built (`AIRCLONE_PLAY`): before, it passed for a direct download when Android named no
+installer or an unknown one, and could then show these buttons and "Open release". The new TestFlight text goes to
+Apple with the next final release by itself (`ship.yml` runs `testflight-public.yml` with `mode=apply`).
 
 ## [2026-12-23] - Notes of the final 1.2.0
 

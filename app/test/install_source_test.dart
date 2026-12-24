@@ -60,6 +60,68 @@ void main() {
         );
         expect(s.managedByStore, isFalse);
       }
+    }, skip: kPlayBuild);
+
+    test('a bundle built for Google Play is never a direct download', () {
+      for (final installer in <String?>[
+        null,
+        '',
+        'com.google.android.packageinstaller',
+        'com.sec.android.easyMover',
+      ]) {
+        final s = androidInstallSource(installer, pkg, playBuild: true);
+        expect(
+          s.channel,
+          InstallChannel.playStore,
+          reason: 'installer=$installer',
+        );
+        expect(s.storeUrl, 'market://details?id=$pkg');
+      }
+      // Another known store that installed it still brings its updates.
+      expect(
+        androidInstallSource(
+          'com.amazon.venezia',
+          pkg,
+          playBuild: true,
+        ).channel,
+        InstallChannel.amazonAppstore,
+      );
+    });
+
+    // Run it also with --dart-define=AIRCLONE_PLAY=true.
+    test(
+      'when Android gives no answer, the mark of the build decides',
+      () async {
+        final s = await askAndroidInstallSource(
+          () async => throw StateError('no answer'),
+          pkg,
+        );
+        expect(
+          s.channel,
+          kPlayBuild ? InstallChannel.playStore : InstallChannel.directDownload,
+        );
+      },
+    );
+
+    test('CI marks the bundle for Google Play, and only that', () {
+      var bundles = 0;
+      final lanes = Directory(
+        '../.github/workflows',
+      ).listSync().whereType<File>().where((f) => f.path.endsWith('.yml'));
+      for (final lane in lanes) {
+        for (final line in lane.readAsLinesSync()) {
+          final text = line.trim();
+          if (text.startsWith('#')) continue;
+          final bundle = text.contains('flutter build appbundle');
+          if (bundle) bundles++;
+          expect(
+            text.contains('--dart-define=AIRCLONE_PLAY=true'),
+            bundle,
+            reason: '${lane.path}: $text',
+          );
+        }
+      }
+      expect(bundles, greaterThan(0));
     });
   });
 

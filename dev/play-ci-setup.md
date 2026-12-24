@@ -152,7 +152,7 @@ While in the Console, record three things that decide what the API can do here a
 - **Whether the app has ever had a release at all.** The very first AAB for a brand-new app MUST go
   up through the Play Console UI by hand — the API cannot create an app's first track release. Take
   the `airclone-playstore-aab` artifact from any release run (or `flutter build appbundle
-  --release`), upload it once, and every run after that works over the API.
+  --release --dart-define=AIRCLONE_PLAY=true`), upload it once, and every run after that works over the API.
 
 ## 6. GitHub secret ✅
 

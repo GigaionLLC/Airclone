@@ -35,6 +35,13 @@ const bool kMacAppStoreBuild = bool.fromEnvironment('AIRCLONE_MAS');
 /// question, see [subprocessAllowedFor].
 const bool kIosAppStoreBuild = bool.fromEnvironment('AIRCLONE_IOS_STORE');
 
+/// True only in the App Bundle for Google Play (`--dart-define=AIRCLONE_PLAY=true`).
+///
+/// What Android says about the installer is not enough there: after a move to a
+/// new phone, or through a store the app does not know, the bundle would pass
+/// for a download. The APKs on the Releases page must not carry this mark.
+const bool kPlayBuild = bool.fromEnvironment('AIRCLONE_PLAY');
+
 /// Whether the macOS Style layout is in this binary at all. Apple does not take
 /// apps that could be confused with its own, so its stores get a build without
 /// the code, not one that hides it.

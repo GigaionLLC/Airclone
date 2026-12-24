@@ -5,7 +5,7 @@
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "Your rclone remotes, in a browser.",
+    "description": "All your clouds in one file manager.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

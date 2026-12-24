@@ -465,7 +465,8 @@ a known last-writer-wins race on the `SharedPreferences` run stamps.
 ### 5.1 Update channel — a store install must never see a download link
 
 Airclone ships the *same binary* through several channels, so nothing at compile time tells a Store
-MSIX from the Inno installer, or a Play install from a sideloaded APK.
+MSIX from the Inno installer. Only the bundle for Google Play carries a mark from its build
+(`--dart-define=AIRCLONE_PLAY=true`), because Android does not always say who installed an app.
 [`install_source.dart`](../../app/lib/src/state/install_source.dart) resolves it at runtime, and
 [`app_info.dart`](../../app/lib/src/state/app_info.dart) branches on the answer:
 

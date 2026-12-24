@@ -342,7 +342,13 @@ than a read of the copy.
       A GitHub "Open release" button here is what failed Microsoft certification on 2026-08-10
       (policy 10.2.5); Google Play and the App Store enforce the same rule. Anything new that links
       outward — a "download the desktop app" nudge, a changelog link, an engine updater — has to be
-      gated on `installSourceProvider` the same way.
+      gated on `installSourceProvider` the same way. The website `airclone.app` counts too, because it
+      has download buttons: the app links to it only through `websiteLinksProvider`
+      ([`website.dart`](../../app/lib/src/state/website.dart)). In a store build, **Settings → About** shows
+      only **Licenses**. The bundle for Google Play is marked when it is built
+      (`--dart-define=AIRCLONE_PLAY=true`), so it stays a store copy even when Android names no installer
+      or an unknown one. An **APK** from the Releases page has no such mark: put on a phone by a store the
+      app does not know, it counts as a direct download, which it is.
 - [ ] On a **failed** certification, expand **every** collapsed row and download the **Supporting
       files ZIP** before starting work — the collapsed summary has no detail.
 

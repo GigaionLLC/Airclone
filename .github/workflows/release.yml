@@ -1444,7 +1444,9 @@ jobs:
       # server-side. Signed with the same keystore, which acts as the Play
       # UPLOAD key under Play App Signing. Kept as a workflow artifact only —
       # it is for the Play Console, not for end users (they get the APKs).
-      - run: flutter build appbundle --release
+      # AIRCLONE_PLAY marks it as the copy from Google Play, which must not link
+      # to a download elsewhere (state/build_flavor.dart). Never on the APKs.
+      - run: flutter build appbundle --release --dart-define=AIRCLONE_PLAY=true
       - uses: actions/upload-artifact@v7
         with:
           name: airclone-playstore-aab

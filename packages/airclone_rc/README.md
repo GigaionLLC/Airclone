@@ -2,7 +2,7 @@
 
 Drive [rclone](https://rclone.org) from Dart.
 
-This is the engine layer of [Airclone](https://github.com/GigaionLLC/Airclone), extracted so
+This is the engine layer of [Airclone](https://airclone.app/), extracted so
 other apps can reuse it. It gives you one interface, `RcloneClient`, with two implementations
 that differ in *how* they reach rclone and not at all in what you write:
 

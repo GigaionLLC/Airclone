@@ -71,13 +71,14 @@ WANT_BUILD = opt("--build")
 
 GROUP_NAME = "Public beta"
 LOCALE = "en-US"
-PRIVACY_URL = "https://github.com/GigaionLLC/Airclone/blob/main/PRIVACY.md"
-MARKETING_URL = "https://github.com/GigaionLLC/Airclone"
+PRIVACY_URL = "https://airclone.app/privacy.html"
+MARKETING_URL = "https://airclone.app/"
 DESCRIPTION = (
-    "Airclone is a free, open-source file manager for rclone: browse, copy, "
-    "sync and back up your cloud storage like local folders. This is the public "
-    "beta of the iPhone and iPad app. It is the same app as the App Store "
-    "version. Please report anything that breaks at "
+    "All your clouds in one file manager: open Google Drive, OneDrive, Dropbox "
+    "and many others next to your own files, and copy from one to another. "
+    "Airclone is open source. This is the public beta of the iPhone and iPad "
+    "app. It is the same app as the App Store version. Please report anything "
+    "that breaks at "
     "https://github.com/GigaionLLC/Airclone/issues or with TestFlight's "
     "feedback button."
 )

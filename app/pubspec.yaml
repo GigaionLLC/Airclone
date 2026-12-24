@@ -1,5 +1,7 @@
 name: airclone
-description: "A modern, intuitive, cross-platform GUI for rclone."
+description: "All your clouds in one file manager."
+homepage: https://airclone.app/
+repository: https://github.com/GigaionLLC/Airclone
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev

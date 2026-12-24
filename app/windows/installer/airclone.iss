@@ -22,7 +22,10 @@
 #define AppName "Airclone"
 #define AppPublisher "Gigaion, LLC"
 #define AppExeName "airclone.exe"
-#define AppUrl "https://github.com/GigaionLLC/Airclone"
+; The website for people; the releases stay on GitHub. Only direct downloads use
+; this installer: the Microsoft Store gets the MSIX.
+#define AppUrl "https://airclone.app/"
+#define RepoUrl "https://github.com/GigaionLLC/Airclone"
 
 [Setup]
 ; Stable AppId — NEVER change it (upgrade detection + the uninstall entry key off
@@ -33,8 +36,9 @@ AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
 AppPublisher={#AppPublisher}
 AppPublisherURL={#AppUrl}
-AppSupportURL={#AppUrl}/issues
-AppUpdatesURL={#AppUrl}/releases
+AppSupportURL={#AppUrl}guide/
+AppUpdatesURL={#RepoUrl}/releases
+AppComments=All your clouds in one file manager
 ; Per-user by default (no admin); a running Airclone is closed for the upgrade.
 ; The Store passes /ALLUSERS to install per-machine (UAC allowed) so a machine-wide
 ; Add/Remove Programs entry is registered for its package validation.
