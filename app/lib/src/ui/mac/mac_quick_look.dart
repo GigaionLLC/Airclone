@@ -324,7 +324,11 @@ class _MacQuickLookPanelState extends ConsumerState<MacQuickLookPanel> {
     }
     final by = bare ? _arrow(e.logicalKey) : 0;
     if (by == 0) return KeyEventResult.ignored;
-    if (_list.length > 1 || widget.look.entry != null) {
+    final files = ref.read(paneProvider(ref.read(activePaneProvider)));
+    // The photos by date have no selection that moves with the arrow keys.
+    final photos =
+        files.viewMode == ViewMode.media && !files.search.inSubfolders;
+    if (_list.length > 1 || widget.look.entry != null || photos) {
       _step(by);
       return KeyEventResult.handled;
     }

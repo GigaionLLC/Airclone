@@ -142,7 +142,7 @@ void main() {
     }, variant: shellPlatform);
   }
 
-  for (final layout in ['airclone', 'explorer', 'linux']) {
+  for (final layout in ['airclone', 'explorer', 'mac', 'linux']) {
     testWidgets('$layout: a selected one, with Preview', (t) async {
       final shell = await gallery(t, layout);
       shell.pane(0).selectOnly('d.jpg');
