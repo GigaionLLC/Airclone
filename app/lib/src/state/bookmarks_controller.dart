@@ -66,10 +66,8 @@ class BookmarksController extends Notifier<List<Bookmark>> {
     write: (all) => jsonEncode([for (final b in all) b.toJson()]),
   );
 
-  static List<Bookmark> _read(String raw) => [
-    for (final b in jsonDecode(raw) as List)
-      if (b is Map<String, dynamic>) Bookmark.fromJson(b),
-  ];
+  static List<Bookmark> _read(String raw) =>
+      readStoredList(raw, Bookmark.fromJson);
 
   @override
   List<Bookmark> build() {

@@ -362,10 +362,8 @@ class UserLocations extends Notifier<List<LocalLocation>> {
     write: (all) => jsonEncode([for (final l in all) l.toJson()]),
   );
 
-  static List<LocalLocation> _read(String raw) => (jsonDecode(raw) as List)
-      .cast<Map<String, dynamic>>()
-      .map(LocalLocation.fromJson)
-      .toList();
+  static List<LocalLocation> _read(String raw) =>
+      readStoredList(raw, LocalLocation.fromJson);
 
   @override
   List<LocalLocation> build() {

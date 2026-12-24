@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:airclone/src/state/bookmarks_controller.dart';
+import 'package:airclone/src/state/local_locations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -104,6 +105,74 @@ void main() {
         .add(const Bookmark(name: 's3', type: 's3', fs: 's3:', path: 'x'));
     await pumpEventQueue();
     expect(c.read(bookmarksProvider).map((b) => b.name), ['gdrive', 's3']);
+  });
+
+  group('a damaged list', () {
+    const good = {'name': 'work', 'type': 'drive', 'fs': 'work:', 'path': 'a'};
+    final damaged = <Object, List<String>>{
+      '{': [],
+      '7': [],
+      jsonEncode([
+        {'name': 5},
+        'x',
+        good,
+      ]): [
+        'a',
+      ],
+      ['not', 'a', 'text']: [],
+    };
+
+    /// What is there after a start, once [change] was made and stored.
+    Future<T> start<T>(
+      NotifierProvider<Notifier<T>, T> of, [
+      void Function(ProviderContainer c)? change,
+    ]) async {
+      final c = ProviderContainer();
+      c.read(of);
+      await pumpEventQueue();
+      change?.call(c);
+      await pumpEventQueue();
+      final now = c.read(of);
+      c.dispose();
+      return now;
+    }
+
+    for (final MapEntry(key: raw, value: left) in damaged.entries) {
+      test('keeps the good pins and takes new ones: $raw', () async {
+        SharedPreferences.setMockInitialValues({'bookmarks': raw});
+        expect((await start(bookmarksProvider)).map((b) => b.path), left);
+        await start(
+          bookmarksProvider,
+          (c) => c
+              .read(bookmarksProvider.notifier)
+              .add(
+                const Bookmark(
+                  name: 'work',
+                  type: 'drive',
+                  fs: 'work:',
+                  path: 'new',
+                ),
+              ),
+        );
+        expect((await start(bookmarksProvider)).map((b) => b.path), [
+          ...left,
+          'new',
+        ]);
+      });
+
+      test('the same for the folders of this computer: $raw', () async {
+        SharedPreferences.setMockInitialValues({'user_locations': raw});
+        await start(
+          userLocationsProvider,
+          (c) => c
+              .read(userLocationsProvider.notifier)
+              .addFolder('/new', bookmark: 'b'),
+        );
+        final all = await start(userLocationsProvider);
+        expect(all.last.remote.fs, '/new/');
+        if (left.isNotEmpty) expect(all.first.remote.fs, 'work:');
+      });
+    }
   });
 
   test('survives across containers (persisted)', () async {

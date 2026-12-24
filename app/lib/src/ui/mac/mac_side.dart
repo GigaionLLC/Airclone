@@ -24,7 +24,11 @@ const _groups = {
   SideBarGroup.computer: 'Locations',
 };
 
-const macSide = KitSide(groups: _groups, pinTo: 'Add to Favorites');
+const macSide = KitSide(
+  groups: _groups,
+  pinTo: 'Add to Favorites',
+  addFolder: '“Add Folder to Sidebar…” under “Go” in the … menu',
+);
 
 /// On a phone the lists of Browse stand for it. Nothing can be dragged there, so
 /// a group without a place is not shown.
@@ -37,8 +41,11 @@ const macCompactSide = KitSide(
 KitSideLook macSideLook(BuildContext context) => KitSideLook(
   line: MacStyle.of(context).accent,
   inset: const EdgeInsets.symmetric(horizontal: MacSizes.sidebarInset),
-  label: (text, {required no}) =>
-      MacDropLabel.saying(text, glyph: no ? Glyph.warning : Glyph.pin),
+  label: (text, {required no}) => MacDropLabel.saying(
+    text,
+    glyph: no ? Glyph.warning : Glyph.pin,
+    sentence: no,
+  ),
   picture: macSidePicture,
 );
 

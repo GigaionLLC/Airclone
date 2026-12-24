@@ -22,11 +22,20 @@ class MacPlaceDropArea extends KitPlaceDropArea {
 class MacDropLabel extends StatelessWidget {
   MacDropLabel(KitDropTarget target, {super.key})
     : text = target.label,
+      sentence = false,
       glyph = target.moves ? Glyph.arrowRight : Glyph.add;
 
-  const MacDropLabel.saying(this.text, {super.key, this.glyph = Glyph.pin});
+  const MacDropLabel.saying(
+    this.text, {
+    super.key,
+    this.glyph = Glyph.pin,
+    this.sentence = false,
+  });
 
   final String text;
+
+  /// Not a name: its lines end between words.
+  final bool sentence;
   final Glyph glyph;
 
   @override
@@ -44,7 +53,11 @@ class MacDropLabel extends StatelessWidget {
         children: [
           MacIcon(glyph, size: 12, color: s.accent),
           const SizedBox(width: 6),
-          Flexible(child: OverflowName(text, style: s.text(12))),
+          Flexible(
+            child: sentence
+                ? Text(text, style: s.text(12))
+                : OverflowName(text, style: s.text(12)),
+          ),
         ],
       ),
     );

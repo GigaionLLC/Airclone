@@ -463,8 +463,8 @@ pane). It opens the **create sheet**: New folder · Upload from URL · Paste her
 ([mobile_action_sheets.dart](../../app/lib/src/ui/mobile_action_sheets.dart),
 `showMobileCreateSheet`).
 
-**The locations list** is headed *This phone* (auto-detected drives, then the folders the user added)
-and *Cloud* (the rclone remotes, with a `+` for add / encrypt / import). A row is a compact tile —
+**The locations list** is headed *This phone* (auto-detected drives), *Locations* (the folders the user
+added and pinned) and *Cloud* (the rclone remotes, with a `+` for add / encrypt / import). A row is a compact tile —
 icon, name, the remote type as a subtitle, and a `⋮` opening the remote sheet — not a card with a
 connection dot and a storage bar.
 

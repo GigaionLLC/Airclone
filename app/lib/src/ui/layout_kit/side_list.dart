@@ -19,7 +19,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../state/mac_bookmarks.dart';
 import '../../state/side_bar_order.dart';
 import '../commands/window_scope.dart';
-import '../native_drag.dart' show MouseDraggable;
+import '../native_drag.dart' show MouseDraggable, OwnDrag;
 import '../pane_drag.dart';
 import 'back.dart' show KitFloats;
 import 'drag.dart';
@@ -97,8 +97,9 @@ class KitSideList extends ConsumerStatefulWidget {
 class KitSideListState extends ConsumerState<KitSideList> {
   static const _edgeOfList = 28.0;
 
-  /// How long files that were at the edge of a row stay meant for the gap. A hand
-  /// that lets go slips a little, and must not copy or move anything by that.
+  /// How long files that were at the edge of a row stay meant for the gap, whatever
+  /// is under them next. A hand that lets go slips a little, and must not copy or
+  /// move anything by that.
   static const settle = Duration(milliseconds: 250);
 
   final _rows = <_KitSideRowState>{};
@@ -188,7 +189,12 @@ class KitSideListState extends ConsumerState<KitSideList> {
   }) {
     _owner = owner;
     // Whatever they are: a place further down may take them.
-    _scrollNear(at);
+    _scrollNear(at, () {
+      if (OwnDrag.lookAgain()) return;
+      // The system tells where its drag is when it wants to.
+      _aim(owner, null, null, at);
+      again();
+    });
     final pins = files == null ? null : pinsAmong(files);
     final folders = pins == null
         // Not known yet counts as yes: it is looked at again when dropped.
@@ -202,7 +208,7 @@ class KitSideListState extends ConsumerState<KitSideList> {
     _again = again;
     final side = widget.side;
     if (pins == null && bookmarksRequired) {
-      _aim(owner, null, kitNoPinByDrop, at, no: true);
+      _aim(owner, null, kitNoPinByDrop(side), at, no: true);
       return (files: (_, _) {}, paths: (_, _) {}, takes: false);
     }
     final many = pins != null && pins.length > 1 ? ' (${pins.length})' : '';
@@ -236,25 +242,25 @@ class KitSideListState extends ConsumerState<KitSideList> {
     final above = pins(w.above) ? w.above : null;
     final below = pins(w.below) ? w.below : null;
     final box = row.box;
-    if (box == null || above == null && below == null) {
+    if (box != null) {
+      final y = box.globalToLocal(at).dy;
+      final h = box.size.height;
+      final zone = only ? h / 2 : (h / 4).clamp(6.0, 12.0);
+      if (above != null && y < zone) return _edged(above);
+      if (below != null && y >= h - zone) return _edged(below);
+    }
+    _settle();
+    return _edge;
+  }
+
+  /// The files are not at a gap any more, or not over that row.
+  void _settle() {
+    if (_edge == null) return;
+    _settling ??= Timer(settle, () {
+      _settling = null;
       _edge = null;
-      return null;
-    }
-    final y = box.globalToLocal(at).dy;
-    final h = box.size.height;
-    final zone = only ? h / 2 : (h / 4).clamp(6.0, 12.0);
-    if (above != null && y < zone) return _edged(above);
-    if (below != null && y >= h - zone) return _edged(below);
-    if (_edge != null && (_edge == above || _edge == below)) {
-      _settling ??= Timer(settle, () {
-        _settling = null;
-        _edge = null;
-        _again?.call();
-      });
-      return _edge;
-    }
-    _edge = null;
-    return null;
+      _again?.call();
+    });
   }
 
   KitGap _edged(KitGap gap) {
@@ -266,12 +272,7 @@ class KitSideListState extends ConsumerState<KitSideList> {
   void _filesLeft(Object owner) {
     if (!identical(owner, _owner)) return;
     // The next row may take over within the same movement.
-    if (_edge != null) {
-      _settling ??= Timer(settle, () {
-        _settling = null;
-        _edge = null;
-      });
-    }
+    _settle();
     _again = null;
     _clear(owner);
   }
@@ -281,7 +282,7 @@ class KitSideListState extends ConsumerState<KitSideList> {
   void _over(KitSideDrag drag, Offset at) {
     _scrollNear(at, () => _over(drag, at));
     final (gap, says) = switch (drag) {
-      KitSideDrag(group: final group?) => (_groupGap(group, at.dy), null),
+      KitSideDrag(group: final group?) => _groupGap(group, at.dy),
       KitSideDrag(place: final place?) => _placeGap(place, at.dy),
       _ => (null, null),
     };
@@ -289,7 +290,8 @@ class KitSideListState extends ConsumerState<KitSideList> {
   }
 
   (KitGap?, String?) _placeGap(KitPlace place, double y) {
-    final own = KitSideSpot.ofPlace(ref, widget.side, _pinnedAs(place))?.list;
+    // A cloud can be a pin as well. Among the clouds it is dragged as a cloud.
+    final own = KitSideSpot.ofPlace(ref, widget.side, place)?.list;
     if (own == SideBarList.pins) return (_nearest(SideBarList.pins, y), null);
     final pins = _around(
       (r) =>
@@ -298,18 +300,13 @@ class KitSideListState extends ConsumerState<KitSideList> {
       near: y,
     );
     if (pins != null && y >= pins.top && y < pins.bottom) {
-      return (_nearest(SideBarList.pins, y), widget.side.pinTo);
+      final known = widget.side
+          .readPins(ref)
+          .any((p) => p.address == place.address);
+      return (_nearest(SideBarList.pins, y), known ? null : widget.side.pinTo);
     }
     return own == null ? (null, null) : (_nearest(own, y), null);
   }
-
-  /// [place], or the pin of the same folder: a page can show it as something else.
-  KitPlace _pinnedAs(KitPlace place) =>
-      widget.side
-          .readPins(ref)
-          .where((p) => p.address == place.address)
-          .firstOrNull ??
-      place;
 
   /// The gap of [list] that is nearest to [y].
   KitGap? _nearest(SideBarList list, double y) {
@@ -353,14 +350,45 @@ class KitSideListState extends ConsumerState<KitSideList> {
       if (_around((r) => r.widget.group == g) case final r?) (g, r),
   ]..sort((a, b) => a.$2.top.compareTo(b.$2.top));
 
-  KitGap? _groupGap(SideBarGroup moving, double y) {
-    final all = _groups();
-    if (all.length < 2) return null;
+  /// The gap for [moving], and in words where that is when it cannot be seen: a
+  /// group can be longer than the window.
+  (KitGap?, String?) _groupGap(SideBarGroup moving, double y) {
+    final view = _view;
+    final all = [
+      for (final (g, r) in _groups())
+        if (r.overlaps(view)) (g, r),
+    ];
+    if (all.isEmpty) return (null, null);
+    KitGap gap(SideBarGroup? before) =>
+        (list: SideBarList.groups, before: before?.name);
+    String? where(String way, SideBarGroup beside, double edge) =>
+        beside == moving || _isSeen(edge)
+        ? null
+        : '$way “${widget.side.groups[beside]}”';
     for (final (g, r) in all) {
-      if (y < r.center.dy) return (list: SideBarList.groups, before: g.name);
+      // Of what is on screen of it.
+      if (y < r.intersect(view).center.dy) {
+        return (gap(g), where('Above', g, r.top));
+      }
     }
-    return (list: SideBarList.groups, before: null);
+    final (last, r) = all.last;
+    // There can be more of them than those that are on screen.
+    final order = widget.side.readGroups(ref);
+    return (
+      gap(order.skip(order.indexOf(last) + 1).firstOrNull),
+      where('Below', last, r.bottom),
+    );
   }
+
+  /// Where this is on the screen.
+  Rect get _view => switch (context.findRenderObject()) {
+    final RenderBox box when box.hasSize =>
+      box.localToGlobal(Offset.zero) & box.size,
+    _ => Rect.zero,
+  };
+
+  /// Whether [y] of the screen is not above or below what this shows.
+  bool _isSeen(double y) => y >= _view.top && y <= _view.bottom;
 
   void _dropped(KitSideDrag drag) {
     final gap = _gap;
@@ -370,7 +398,7 @@ class KitSideListState extends ConsumerState<KitSideList> {
     if (drag.group case final group?) {
       KitSideSpot.ofGroup(ref, side, group).moveBefore(gap.before);
     } else if (drag.place case final place?) {
-      final spot = KitSideSpot.ofPlace(ref, side, _pinnedAs(place));
+      final spot = KitSideSpot.ofPlace(ref, side, place);
       spot != null && spot.list == gap.list
           ? spot.moveBefore(gap.before)
           : pinFolders(ref, [pinOf(place)], side: side, before: gap.before);
@@ -427,6 +455,8 @@ class KitSideListState extends ConsumerState<KitSideList> {
       y =
           all.where((g) => g.$1.name == gap.before).firstOrNull?.$2.top ??
           all.lastOrNull?.$2.bottom;
+      // Then it is said in words where that is.
+      if (y == null || !_isSeen(y)) return null;
     } else {
       for (final row in _rows) {
         final r = row.rect;
@@ -464,7 +494,9 @@ class KitSideListState extends ConsumerState<KitSideList> {
             child: IgnorePointer(
               child: CustomSingleChildLayout(
                 delegate: KitNearPointer(window.globalToLocal(_at)),
-                child: widget.look.label(says, no: _no),
+                child: _gap?.list == SideBarList.groups
+                    ? widget.look.picture(null, says)
+                    : widget.look.label(says, no: _no),
               ),
             ),
           );
@@ -492,8 +524,8 @@ class KitSideListState extends ConsumerState<KitSideList> {
 
 /// What to say where a folder from another program cannot be pinned by a drop:
 /// the system gives the app no lasting permission with it.
-const kitNoPinByDrop =
-    'To pin a folder of this Mac, use “Add a folder…”: '
+String kitNoPinByDrop(KitSide side) =>
+    'To pin a folder of this Mac, use ${side.addFolder}: '
     'dropping one gives no lasting permission.';
 
 class _Line extends CustomPainter {
@@ -644,7 +676,6 @@ class _KitSideRowState extends State<KitSideRow> {
     final list = _list;
     if (list == null) return widget.child;
     final scope = context.dependOnInheritedWidgetOfExactType<_ListScope>()!;
-    bool pins(KitGap? gap) => gap?.list == SideBarList.pins;
     Widget child = widget.child;
     if (widget.whole != null) {
       child = KitPlaceDropArea(
@@ -654,8 +685,6 @@ class _KitSideRowState extends State<KitSideRow> {
       );
     }
     child = KitBesideScope(
-      takesFiles:
-          pins(widget.whole) || pins(widget.above) || pins(widget.below),
       over: (owner, files, at, {required only, required again}) =>
           list._filesOver(this, owner, files, at, only: only, again: again),
       left: list._filesLeft,

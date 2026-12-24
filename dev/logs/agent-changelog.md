@@ -29,6 +29,9 @@ was lost. Windows Style could do neither. Now every style can, with one piece of
 moved by dragging, `Move up` / `Move down` in the menu (also phone and TV) or Alt+Shift with an arrow. A folder dropped
 between rows is pinned there; on the middle of a row it is copied or moved into it, and the label says which. A new pin
 goes last. The order is one for all styles, and nothing moves by the update. Airclone's own design shows the pins too.
+After a review: a slip from the pins onto a cloud or a disk copies nothing either, a pinned cloud can be moved among the
+clouds, a damaged list of pins takes new ones again, a group lands where the line or the label says, Esc calls a drag
+off, and a phone calls a group what its title says.
 Reasons: "Side Bar: Pins and Order" in `wiki/core/20-explorer-design.md`.
 
 ## [2026-12-23] - Notes of the final 1.2.0

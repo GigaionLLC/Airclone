@@ -287,15 +287,7 @@ class _MobileLocations extends ConsumerWidget {
     final c = AircloneTheme.of(context);
     final remotes = ref.watch(remotesProvider);
     // In the order of the side bar, which this stands for.
-    final groups = aircloneCompactSide.watchGroups(ref);
-    final storage = localStorageSectionTitle(
-      isTelevision: androidIsTelevision,
-      phoneShell: true,
-    );
-    // The storage and the folders in it share a title where one follows the other.
-    final together =
-        groups.indexOf(SideBarGroup.pins) ==
-        groups.indexOf(SideBarGroup.computer) + 1;
+    final side = aircloneCompactSide;
     final needsAccess = ref.watch(needsFileAccessProvider);
 
     return ListView(
@@ -332,43 +324,52 @@ class _MobileLocations extends ConsumerWidget {
           ],
         ),
         if (needsAccess) const StorageAccessBanner(),
-        for (final g in groups)
-          ...switch (g) {
-            SideBarGroup.computer => _storage(context, ref, storage),
-            SideBarGroup.pins => _pins(
+        for (final g in side.watchGroups(ref))
+          ...switch ((g, side.groups[g]!)) {
+            (SideBarGroup.computer, final title) => _places(
               context,
               ref,
-              together ? null : 'Locations',
+              title,
+              ref.watch(drivePlacesProvider),
             ),
-            SideBarGroup.clouds => _cloud(context, ref, c, remotes),
+            (SideBarGroup.pins, final title) => _places(
+              context,
+              ref,
+              title,
+              side.watchPins(ref),
+            ),
+            (SideBarGroup.clouds, final title) => _cloud(
+              context,
+              ref,
+              c,
+              title,
+              remotes,
+            ),
           },
       ],
     );
   }
 
-  List<Widget> _storage(BuildContext context, WidgetRef ref, String title) => [
-    _header(AircloneTheme.of(context), title),
-    for (final p in ref.watch(drivePlacesProvider)) _tile(context, ref, p),
+  List<Widget> _places(
+    BuildContext context,
+    WidgetRef ref,
+    String title,
+    List<KitPlace> places,
+  ) => [
+    if (places.isNotEmpty) _header(AircloneTheme.of(context), title),
+    for (final p in places) _tile(context, ref, p),
   ];
-
-  List<Widget> _pins(BuildContext context, WidgetRef ref, String? title) {
-    final pins = aircloneCompactSide.watchPins(ref);
-    return [
-      if (title != null && pins.isNotEmpty)
-        _header(AircloneTheme.of(context), title),
-      for (final p in pins) _tile(context, ref, p),
-    ];
-  }
 
   List<Widget> _cloud(
     BuildContext context,
     WidgetRef ref,
     AircloneColors c,
+    String title,
     AsyncValue<List<Remote>> remotes,
   ) => [
     _header(
       c,
-      'Cloud',
+      title,
       trailing: IconButton(
         icon: Icon(Icons.add, size: 22, color: c.textMuted),
         tooltip: 'Add, encrypt, or import a remote',

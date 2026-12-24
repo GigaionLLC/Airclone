@@ -136,17 +136,14 @@ typedef KitBeside = ({
 class KitBesideScope extends InheritedWidget {
   const KitBesideScope({
     super.key,
-    required this.takesFiles,
     required this.over,
     required this.left,
     required super.child,
   });
 
-  final bool takesFiles;
-
   /// Asked by [owner] first whenever files move over it; null when they are meant
   /// for the place. With [only] the place cannot take them. [again] is to be
-  /// called when the answer can have changed though nothing moved.
+  /// called when the answer can have changed though the pointer did not move.
   final KitBeside? Function(
     Object owner,
     PaneDragData? files,
@@ -238,10 +235,7 @@ class KitPlaceDropAreaState extends ConsumerState<KitPlaceDropArea> {
       files,
       at,
       only: place == null,
-      again: () {
-        if (!mounted) return;
-        if (_over case (final files, final at)) over(files, at);
-      },
+      again: _again,
     );
     _beside = beside;
     if (beside != null) {
@@ -262,6 +256,22 @@ class KitPlaceDropAreaState extends ConsumerState<KitPlaceDropArea> {
     _aim(files, at, place);
     _refused = _scope != null && _target == null;
     widget.onOver?.call(files, beside: false);
+  }
+
+  /// The rows can have moved, and another one be under the pointer. Then nothing
+  /// goes to this one any more, whatever the label said before.
+  void _again() {
+    final box = mounted ? context.findRenderObject() : null;
+    if ((_over, box) case ((final files, final at), final RenderBox box)) {
+      if ((Offset.zero & box.size).contains(box.globalToLocal(at))) {
+        return over(files, at);
+      }
+      _hold?.cancel();
+      _hold = null;
+      _beside = null;
+      _aim(files, at, null);
+      _refused = true;
+    }
   }
 
   void _aim(PaneDragData? files, Offset at, KitPlace? place) {
@@ -378,9 +388,7 @@ class KitPlaceDropAreaState extends ConsumerState<KitPlaceDropArea> {
     });
     // Asked only when files come over this, which may be before there is a place.
     final takes =
-        widget.place != null ||
-        widget.onHold != null ||
-        (_scope?.takesFiles ?? false);
+        widget.place != null || widget.onHold != null || _scope != null;
     return NativePaneDropRegion(
       onDrop: takes ? _dropped : null,
       accepts: () => !_refused,

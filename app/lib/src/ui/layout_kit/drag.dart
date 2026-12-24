@@ -527,6 +527,7 @@ class KitDropLabel extends StatelessWidget {
     this.fontSize = 12,
   }) : text = target.label,
        textColor = text,
+       sentence = false,
        leading = Icon(
          target.moves ? moveIcon : copyIcon,
          size: 12,
@@ -543,10 +544,14 @@ class KitDropLabel extends StatelessWidget {
     required this.textColor,
     this.radius = Radii.sm,
     this.fontSize = 12,
+    this.sentence = false,
   }) : target = null;
 
   final KitDropTarget? target;
   final String text;
+
+  /// Not a name: its lines end between words.
+  final bool sentence;
   final Widget leading;
   final Color background;
   final Color border;
@@ -568,12 +573,13 @@ class KitDropLabel extends StatelessWidget {
         leading,
         const SizedBox(width: 5),
         Flexible(
-          child: OverflowName(
-            text,
-            style: TextStyle(fontSize: fontSize, color: textColor),
-          ),
+          child: sentence
+              ? Text(text, style: style)
+              : OverflowName(text, style: style),
         ),
       ],
     ),
   );
+
+  TextStyle get style => TextStyle(fontSize: fontSize, color: textColor);
 }

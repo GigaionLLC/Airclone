@@ -6,8 +6,11 @@ import 'package:airclone/src/state/app_layout.dart';
 import 'package:airclone/src/state/device_form.dart';
 import 'package:airclone/src/state/mac_bookmarks.dart';
 import 'package:airclone/src/state/side_bar_order.dart';
+import 'package:airclone/src/ui/commands/app_commands.dart';
 import 'package:airclone/src/ui/layout_kit/drag.dart';
+import 'package:airclone/src/ui/layout_kit/places.dart';
 import 'package:airclone/src/ui/layout_kit/side_list.dart';
+import 'package:airclone/src/ui/mac/mac_menus.dart' show macCommandLabel;
 import 'package:airclone/src/ui/theme/tokens.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -99,6 +102,9 @@ const _styles = [
     ],
   ),
 ];
+
+Comparator<String> _as(List<String> rows) =>
+    (a, b) => rows.indexOf(a).compareTo(rows.indexOf(b));
 
 void main() {
   for (final style in _styles) {
@@ -240,6 +246,60 @@ void main() {
         expect(rig.said.single, startsWith('Copy to '));
       }, variant: shellPlatform);
 
+      testWidgets('nor when it slips onto something that is no pin', (t) async {
+        final rig = await style.pump(t);
+        final order = rig.state.ref.read(sideBarOrderProvider.notifier);
+        const groups = ['pins', 'computer', 'clouds'];
+        for (final (n, first) in ['pins', 'computer', 'clouds'].indexed) {
+          order.move(
+            SideBarList.groups,
+            [first, ...groups.where((g) => g != first)],
+            before: null,
+            shown: groups,
+          );
+          await t.pumpAndSettle();
+          final pins = rig.pinned;
+          final others = [
+            for (final r in rig.rows)
+              if (!r.startsWith('[') && !pins.contains(r)) r,
+          ];
+          expect(others, ['Disk (X:)', 'box', 'work']..sort(_as(rig.rows)));
+          final gaps = [
+            (rig.row(pins.first), At.top),
+            (rig.row(pins.last), At.bottom),
+            for (var i = 0; i < rig.room.evaluate().length; i++)
+              (rig.room.at(i), At.middle),
+          ];
+          final name = 'x$n';
+          final files = boxDrag([name]);
+          for (final (gap, at) in gaps) {
+            for (final to in others) {
+              await rig.hold(files, gap, at);
+              expect(rig.said, [style.pinTo]);
+              final aim = rig.state.aim;
+              t.widget<KitDragWatch>(rig.watch(gap)).onLeft();
+              await t.pump(const Duration(milliseconds: 10));
+              await rig.hold(files, rig.row(to));
+              expect(rig.said, [style.pinTo], reason: '$to in place of $aim');
+              expect(rig.state.aim, aim);
+            }
+          }
+          await rig.drop(files, rig.row(others.last));
+          expect(rig.pinned, contains(name));
+          expect(rig.shell.client.writes, isEmpty);
+        }
+        // Resting there means that place after all.
+        final files = boxDrag(['x']);
+        await rig.hold(files, rig.row(rig.pinned.last), At.bottom);
+        t.widget<KitDragWatch>(rig.watch(rig.row(rig.pinned.last))).onLeft();
+        await rig.hold(files, rig.row('work'));
+        expect(rig.said, [style.pinTo]);
+        await t.pump(KitSideListState.settle * 2);
+        await t.pump();
+        expect(rig.said, ['Copy to work']);
+        expect(rig.state.aim, isNull);
+      }, variant: shellPlatform);
+
       testWidgets('files are never pinned', (t) async {
         final rig = await style.pump(t);
         final files = boxDrag([], files: ['file.txt']);
@@ -286,6 +346,55 @@ void main() {
         await rig.drag(rig.row('box'), rig.row('b'), At.top);
         expect(rig.pinned, contains('box'));
         expect(rig.clouds, hasLength(2));
+        final pins = rig.pinned;
+
+        // Among the clouds it is still dragged as a cloud, and as a pin only
+        // among the pins.
+        Finder cloud(String label) => find.descendant(
+          of: rig.list,
+          matching: find.byWidgetPredicate(
+            (w) =>
+                w is KitSideRow &&
+                w.place?.label == label &&
+                w.place?.kind == KitPlaceKind.remote,
+          ),
+        );
+        await rig.drag(cloud('box'), cloud('work'), At.top);
+        expect([for (final p in rig.clouds) p.label], ['box', 'work']);
+        expect(rig.pinned, pins);
+        await rig.drag(cloud('box'), rig.row(pins.first), At.top);
+        expect([for (final p in rig.clouds) p.label], ['box', 'work']);
+        expect(rig.pinned, ['box', ...pins.where((p) => p != 'box')]);
+      }, variant: shellPlatform);
+
+      testWidgets('Esc calls a drag off, and does nothing else', (t) async {
+        final rig = await style.pump(t);
+        rig.shell.pane(0).open(kDrive);
+        await t.pumpAndSettle();
+        rig.shell.pane(0).selectAll();
+        await t.pumpAndSettle();
+        bool picked() => rig.shell.state(0).hasSelection;
+        expect(picked(), isTrue);
+        final before = rig.rows;
+        final hand = await rig.grab(rig.row('a'));
+        await hand.moveTo(rig.at(rig.row('b'), At.bottom));
+        await t.pump();
+        expect(rig.state.aim, isNotNull);
+        await t.sendKeyDownEvent(_K.escape);
+        await t.sendKeyRepeatEvent(_K.escape);
+        await t.pump();
+        expect(rig.state.aim, isNull);
+        // The button is still down.
+        await hand.moveTo(rig.at(rig.row('b'), At.top));
+        await t.pump();
+        expect(rig.state.aim, isNull);
+        await t.sendKeyUpEvent(_K.escape);
+        await hand.up();
+        await t.pumpAndSettle();
+        expect(rig.rows, before);
+        expect(picked(), isTrue);
+        await rig.drag(rig.row('a'), rig.row('b'), At.bottom);
+        expect(rig.rows, isNot(before));
       }, variant: shellPlatform);
 
       testWidgets('a folder of another program', (t) async {
@@ -300,7 +409,16 @@ void main() {
         debugBookmarksRequired = true;
         addTearDown(() => debugBookmarksRequired = null);
         await rig.hold(null, rig.row('b'), At.top);
-        expect(rig.said, [kitNoPinByDrop]);
+        expect(rig.said, [kitNoPinByDrop(rig.state.widget.side)]);
+        // It names what is there in this style.
+        final scope = CommandScope(rig.state.context, rig.state.ref);
+        final add = AppCommands.addLocation;
+        final name = switch (style.layout) {
+          null => 'the + beside “Locations”',
+          AppLayout.mac => '“${macCommandLabel(add, scope)}”',
+          _ => '“${add.label(scope)}”',
+        };
+        expect(rig.said.single, contains('use $name'));
         expect(rig.state.aim, isNull);
         expect(rig.takes(rig.row('b')), isFalse);
         await rig.hold(boxDrag(['x']), rig.row('b'), At.top);
@@ -334,6 +452,49 @@ void main() {
         expect(rig.rows, style.rows);
       }, variant: shellPlatform);
     });
+  }
+
+  for (final style in _styles.where((s) => s.headings)) {
+    testWidgets('${style.name}: groups longer than the window', (t) async {
+      final rig = await style.pump(t);
+      await rig.pin([for (var i = 0; i < 70; i++) 'p$i']);
+      final order = rig.state.ref.read(sideBarOrderProvider.notifier);
+      order.move(
+        SideBarList.groups,
+        ['computer'],
+        before: 'pins',
+        shown: ['pins', 'computer', 'clouds'],
+      );
+      await t.pumpAndSettle();
+      final pins = rig.state.widget.side.groups[SideBarGroup.pins]!;
+      List<String> groups() =>
+          rig.state.ref.read(sideBarOrderProvider).of(SideBarList.groups);
+
+      // Behind the one that ends below the window, and not behind the next one.
+      final list = t.getRect(rig.list);
+      var hand = await rig.grab(rig.row('[computer]'));
+      await hand.moveTo(Offset(list.center.dx, list.bottom - 40));
+      await t.pump();
+      expect(rig.state.aim, (list: SideBarList.groups, before: 'clouds'));
+      expect(rig.said, ['Below “$pins”']);
+      await hand.up();
+      await t.pumpAndSettle();
+      expect(groups(), ['pins', 'computer', 'clouds']);
+
+      // The same upwards, from the end of the list.
+      rig.state.widget.scroll!.jumpTo(
+        rig.state.widget.scroll!.position.maxScrollExtent,
+      );
+      await t.pumpAndSettle();
+      hand = await rig.grab(rig.row('[clouds]'));
+      await hand.moveTo(Offset(list.center.dx, list.top + 40));
+      await t.pump();
+      expect(rig.state.aim, (list: SideBarList.groups, before: 'pins'));
+      expect(rig.said, ['Above “$pins”']);
+      await hand.up();
+      await t.pumpAndSettle();
+      expect(groups(), ['clouds', 'pins', 'computer']);
+    }, variant: shellPlatform);
   }
 
   testWidgets('the order is one for all styles', (t) async {

@@ -24,6 +24,7 @@ const explorerSide = KitSide(
     SideBarGroup.clouds: 'Cloud',
   },
   pinTo: 'Pin to Quick access',
+  addFolder: '“Add a folder to the navigation pane…” in the menu “New”',
   icons: (
     up: FluentIcons.arrow_up_16_regular,
     down: FluentIcons.arrow_down_16_regular,
@@ -37,6 +38,7 @@ KitSideLook explorerSideLook(BuildContext context) => KitSideLook(
   inset: const EdgeInsets.fromLTRB(Space.x2, 0, Space.x1, 0),
   label: (text, {required no}) => _Says(
     text,
+    sentence: no,
     leading: (s) => Icon(
       no ? FluentIcons.prohibited_16_regular : FluentIcons.pin_16_regular,
       size: 12,
@@ -55,8 +57,9 @@ Widget explorerSidePicture(KitPlace? place, String name) => _Says(
 );
 
 class _Says extends StatelessWidget {
-  const _Says(this.text, {required this.leading});
+  const _Says(this.text, {this.sentence = false, required this.leading});
   final String text;
+  final bool sentence;
   final Widget Function(ExplorerStyle s) leading;
 
   @override
@@ -64,6 +67,7 @@ class _Says extends StatelessWidget {
     final s = ExplorerStyle.of(context);
     return KitDropLabel.saying(
       text,
+      sentence: sentence,
       leading: leading(s),
       background: s.flyout,
       border: s.c.borderStrong,

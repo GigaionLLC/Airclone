@@ -25,6 +25,7 @@ class KitSide {
   const KitSide({
     required this.groups,
     required this.pinTo,
+    this.addFolder,
     this.locationsFirst = false,
     this.homeApart = false,
     this.emptyPins = true,
@@ -36,6 +37,10 @@ class KitSide {
 
   /// What a label says that floats over a gap between the pins.
   final String pinTo;
+
+  /// Where a folder of the computer is picked instead of dropped, to follow "use".
+  /// Null where nothing can be dropped.
+  final String? addFolder;
 
   /// See [locationsThenPinsProvider].
   final bool locationsFirst;
@@ -67,6 +72,9 @@ class KitSide {
   /// The groups from the top down, empty ones as well.
   List<SideBarGroup> watchGroups(WidgetRef ref) =>
       ref.watch(sideBarOrderProvider).groups([...groups.keys]);
+
+  List<SideBarGroup> readGroups(WidgetRef ref) =>
+      ref.read(sideBarOrderProvider).groups([...groups.keys]);
 }
 
 List<String> _addresses(List<KitPlace> places) => [
@@ -117,7 +125,7 @@ class KitSideSpot {
   }
 
   static KitSideSpot ofGroup(WidgetRef ref, KitSide side, SideBarGroup group) {
-    final all = ref.read(sideBarOrderProvider).groups([...side.groups.keys]);
+    final all = side.readGroups(ref);
     final drives = ref.read(drivePlacesProvider);
     bool isShown(SideBarGroup g) => switch (g) {
       SideBarGroup.pins =>

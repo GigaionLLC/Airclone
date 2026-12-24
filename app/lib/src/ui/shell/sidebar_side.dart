@@ -5,7 +5,9 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/android_native.dart' show androidIsTelevision;
 import '../../state/browser_controller.dart';
+import '../../state/local_locations.dart' show localStorageSectionTitle;
 import '../../state/side_bar_order.dart';
 import '../../state/window_tabs.dart';
 import '../home_view.dart' show localKindIcon;
@@ -25,14 +27,18 @@ const aircloneSide = KitSide(
     SideBarGroup.clouds: 'Cloud',
   },
   pinTo: _pinTo,
+  addFolder: 'the + beside “Locations”',
   locationsFirst: true,
 );
 
 /// On a phone the first page stands for it, and has the storage of the phone on
-/// top.
-const aircloneCompactSide = KitSide(
+/// top. The names are its titles.
+KitSide get aircloneCompactSide => KitSide(
   groups: {
-    SideBarGroup.computer: 'Storage',
+    SideBarGroup.computer: localStorageSectionTitle(
+      isTelevision: androidIsTelevision,
+      phoneShell: true,
+    ),
     SideBarGroup.pins: 'Locations',
     SideBarGroup.clouds: 'Cloud',
   },
@@ -44,8 +50,11 @@ const aircloneCompactSide = KitSide(
 KitSideLook aircloneSideLook(BuildContext context) => KitSideLook(
   line: AircloneTheme.of(context).primary,
   inset: const EdgeInsets.symmetric(horizontal: Space.x2),
-  label: (text, {required no}) =>
-      _Says(text, icon: no ? Icons.block : Icons.push_pin_outlined),
+  label: (text, {required no}) => _Says(
+    text,
+    sentence: no,
+    icon: no ? Icons.block : Icons.push_pin_outlined,
+  ),
   picture: (place, name) => _Says(
     name,
     icon: place == null ? Icons.drag_handle : airclonePlaceIcon(place),
@@ -65,8 +74,9 @@ IconData airclonePlaceIcon(KitPlace place) => switch (place.localKind) {
 };
 
 class _Says extends StatelessWidget {
-  const _Says(this.text, {required this.icon});
+  const _Says(this.text, {this.sentence = false, required this.icon});
   final String text;
+  final bool sentence;
   final IconData icon;
 
   @override
@@ -74,6 +84,7 @@ class _Says extends StatelessWidget {
     final c = AircloneTheme.of(context);
     return KitDropLabel.saying(
       text,
+      sentence: sentence,
       leading: Icon(icon, size: 14, color: c.primary),
       background: c.surfaceRaised,
       border: c.borderStrong,

@@ -1,7 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
-import '../native_drag.dart' show InAppDrag;
+import '../native_drag.dart' show InAppDrag, OwnDrag;
 import '../pane_drag.dart';
 import 'touch.dart';
 
@@ -152,7 +152,7 @@ class _FingerDraggable<D extends Object> extends Draggable<D> {
     GestureMultiDragStartCallback onStart,
   ) =>
       _HoldRecognizer(enabled, delay)
-        ..onStart = (at) => hold(at) ? onStart(at) : null;
+        ..onStart = (at) => hold(at) ? OwnDrag.of(onStart(at)) : null;
 }
 
 class _HoldRecognizer extends DelayedMultiDragGestureRecognizer {

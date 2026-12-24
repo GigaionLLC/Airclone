@@ -137,19 +137,21 @@ Future<void> showExplorerCompactItemMenu(
   strip: (_) => ExplorerCompactCommands.itemStrip,
 );
 
-/// The menu of a place on This PC or in the navigation pane.
+/// The menu of a place on This PC or in the navigation pane. [side] has the names
+/// that the groups have there.
 Future<void> showExplorerCompactPlaceMenu(
   BuildContext context,
   WidgetRef ref,
-  KitPlace place,
-) => showExplorerCompactCommands(
+  KitPlace place, {
+  KitSide side = explorerSide,
+}) => showExplorerCompactCommands(
   context,
   ref,
   title: place.label,
   scope: (w) =>
       CommandScope(w.context, w.ref, place: explorerCommandPlace(place)),
   groups: ExplorerCompactCommands.place,
-  more: (w) => kitPlaceMoveRows(w.ref, explorerSide, place),
+  more: (w) => kitPlaceMoveRows(w.ref, side, place),
 );
 
 /// Rows that are no commands.

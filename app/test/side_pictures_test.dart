@@ -132,6 +132,33 @@ void main() {
           await shot(t, '6_group_dragged');
           await hand.cancel();
           await t.pumpAndSettle();
+
+          final many = [for (var i = 1; i < 30; i++) 'Year ${1990 + i}'];
+          await rig.pin(many);
+          final list = t.getRect(rig.list);
+          rig.shell.container
+              .read(sideBarOrderProvider.notifier)
+              .move(
+                SideBarList.groups,
+                ['computer'],
+                before: 'pins',
+                shown: [for (final g in SideBarGroup.values) g.name],
+              );
+          await t.pumpAndSettle();
+          hand = await rig.grab(rig.row('[computer]'));
+          await hand.moveTo(Offset(list.center.dx, list.bottom - 100));
+          await t.pump();
+          await t.pump(const Duration(milliseconds: 300));
+          await shot(t, '6b_group_below_a_long_one');
+          await hand.cancel();
+          await t.pumpAndSettle();
+          rig.shell.container.read(sideBarOrderProvider.notifier).reset();
+          for (final p in many) {
+            rig.shell.container
+                .read(bookmarksProvider.notifier)
+                .remove('work:', p);
+          }
+          await t.pumpAndSettle();
         }
         rig.shell.container
             .read(sideBarOrderProvider.notifier)

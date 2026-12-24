@@ -7,12 +7,15 @@ import 'package:airclone/src/state/app_layout.dart';
 import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/device_form.dart';
 import 'package:airclone/src/state/side_bar_order.dart';
+import 'package:airclone/src/ui/layout_kit/place_drop.dart';
 import 'package:airclone/src/ui/layout_kit/places.dart';
 import 'package:airclone/src/ui/layout_kit/side_list.dart';
+import 'package:airclone/src/ui/native_drag.dart';
 import 'package:airclone/src/ui/theme/tokens.dart';
 import 'package:airclone/src/ui/touch.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -29,13 +32,14 @@ const _layouts = {
   AppLayout.airclone: Skin.airclone,
 };
 
-/// With the folders a and b of "work" pinned.
+/// With [pins] of "work" pinned.
 Future<SideRig> _pump(
   WidgetTester t,
   AppLayout layout, {
   DeviceForm form = DeviceForm.desktop,
   Size size = const Size(1280, 800),
   Remote? open = kDrive,
+  List<String> pins = const ['a', 'b'],
 }) async {
   debugDragsInApp = true;
   addTearDown(() => debugDragsInApp = null);
@@ -58,8 +62,27 @@ Future<SideRig> _pump(
     ],
   );
   final rig = SideRig(t, shell);
-  await rig.pin(['a', 'b']);
+  await rig.pin(pins);
   return rig;
+}
+
+/// Takes the folder Photos out of the file area with the mouse.
+Future<TestGesture> _takePhotos(WidgetTester t) async {
+  final photos = find
+      .text('Photos')
+      .evaluate()
+      .where((e) => e.findAncestorWidgetOfExactType<KitSideList>() == null)
+      .first;
+  // Beside a name there is room to draw a frame around files.
+  final hand = await t.startGesture(
+    t.getRect(find.byWidget(photos.widget)).centerLeft + const Offset(6, 0),
+    kind: PointerDeviceKind.mouse,
+  );
+  for (var i = 0; i < 2; i++) {
+    await hand.moveBy(const Offset(0, 12));
+    await t.pump();
+  }
+  return hand;
 }
 
 /// With `--dart-define=shots=true` it leaves pictures behind.
@@ -137,6 +160,19 @@ void main() {
       ];
       await menu();
       await phoneShot(t, layout, 'phone_menu');
+      // The group is called what the page calls it.
+      if (layout != AppLayout.linux) {
+        final title = switch (layout) {
+          AppLayout.explorer => 'Folders',
+          AppLayout.mac => 'Favorites',
+          _ => 'Locations',
+        };
+        final group = find.textContaining(
+          RegExp('move the group “$title”', caseSensitive: false),
+        );
+        expect(group, findsOneWidget);
+        expect(find.text(title, skipOffstage: false), findsOneWidget);
+      }
       await pick('Move up');
       expect(pins().indexOf('b'), pins().indexOf('a') - 1);
       expect(rig.shell.state(0).remote, isNull, reason: 'it was not opened');
@@ -147,20 +183,7 @@ void main() {
 
     testWidgets('$name: a folder of the file area, with the mouse', (t) async {
       final rig = await _pump(t, layout);
-      final photos = find
-          .text('Photos')
-          .evaluate()
-          .where((e) => e.findAncestorWidgetOfExactType<KitSideList>() == null)
-          .first;
-      // Beside a name there is room to draw a frame around files.
-      final at =
-          t.getRect(find.byWidget(photos.widget)).centerLeft +
-          const Offset(6, 0);
-      final hand = await t.startGesture(at, kind: PointerDeviceKind.mouse);
-      await hand.moveBy(const Offset(0, 12));
-      await t.pump();
-      await hand.moveBy(const Offset(0, 12));
-      await t.pump();
+      final hand = await _takePhotos(t);
       await hand.moveTo(rig.at(rig.row('b'), At.middle));
       await t.pump();
       expect(rig.state.aim, isNull);
@@ -171,6 +194,103 @@ void main() {
       await hand.up();
       await t.pumpAndSettle();
       expect(rig.pinned.indexOf('Photos'), rig.pinned.indexOf('b') - 1);
+      expect(rig.shell.client.writes, isEmpty);
+    }, variant: shellPlatform);
+
+    testWidgets('$name: a few pixels too far, and let go', (t) async {
+      final rig = await _pump(t, layout);
+      final hand = await _takePhotos(t);
+      final pins = rig.pinned;
+      final last = t.getRect(rig.row(pins.last));
+      await hand.moveTo(last.bottomCenter - const Offset(0, 2));
+      await t.pump(const Duration(milliseconds: 300));
+      expect(rig.said, [rig.state.widget.side.pinTo]);
+      await hand.moveTo(last.bottomCenter + const Offset(0, 24));
+      await t.pump(const Duration(milliseconds: 16));
+      // Over a heading it is nothing, and on a place it is still a pin.
+      final said = rig.said;
+      expect(said, anyOf(isEmpty, [rig.state.widget.side.pinTo]));
+      await hand.up();
+      await t.pumpAndSettle();
+      expect(rig.pinned, [...pins, if (said.isNotEmpty) 'Photos']);
+      expect(rig.shell.client.writes, isEmpty);
+    }, variant: shellPlatform);
+
+    testWidgets('$name: Esc calls off a drag of files too', (t) async {
+      final rig = await _pump(t, layout);
+      final hand = await _takePhotos(t);
+      await hand.moveTo(rig.at(rig.row('b'), At.middle));
+      await t.pump();
+      expect(rig.said, hasLength(1));
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pump();
+      expect(rig.said, isEmpty);
+      await hand.up();
+      await t.pumpAndSettle();
+      expect(rig.pinned, hasLength(3));
+      expect(rig.shell.client.writes, isEmpty);
+    }, variant: shellPlatform);
+
+    testWidgets('$name: files held still while the list goes on', (t) async {
+      final rig = await _pump(
+        t,
+        layout,
+        pins: [for (var i = 0; i < 40; i++) 'p$i'],
+      );
+      final list = t.getRect(rig.list);
+      final at = Offset(list.center.dx, list.bottom - 10);
+      String? under() => [
+        for (final e
+            in find
+                .descendant(of: rig.list, matching: find.byType(KitSideRow))
+                .evaluate())
+          if (e.renderObject case final RenderBox box
+              when (box.localToGlobal(Offset.zero) & box.size).contains(at))
+            (e.widget as KitSideRow).place?.label,
+      ].nonNulls.firstOrNull;
+      final hand = await _takePhotos(t);
+      await hand.moveTo(at);
+      await t.pump();
+      final first = under();
+      for (var i = 0; i < 40; i++) {
+        await t.pump(const Duration(milliseconds: 16));
+        for (final says in rig.said.where((s) => s.startsWith('Copy to '))) {
+          expect(says, 'Copy to ${under()}');
+        }
+      }
+      expect(under(), isNot(first));
+      // Out of the edge it stops, and it is the row that is there now.
+      final row = rig.row(under()!);
+      await hand.moveTo(rig.at(row, At.middle) - const Offset(0, 40));
+      await t.pump(KitSideListState.settle * 2);
+      await t.pump();
+      expect(rig.said.single, startsWith('Copy to '));
+      await hand.cancel();
+      await t.pumpAndSettle();
+
+      // A drag of the system says nothing by itself while it stands still. Until
+      // it does, nothing may go to a row that is not under the pointer.
+      rig.state.widget.scroll!.jumpTo(0);
+      await t.pumpAndSettle();
+      final edge = rig.row(under()!);
+      final area = t.state<KitPlaceDropAreaState>(
+        find.descendant(of: edge, matching: find.bySubtype<KitPlaceDropArea>()),
+      )..over(boxDrag([], files: ['x.txt']), at);
+      await t.pump();
+      expect(rig.said, ['Copy to ${under()}']);
+      final region = find.descendant(
+        of: find.byWidget(area.widget),
+        matching: find.byType(NativePaneDropRegion),
+      );
+      while (t.getRect(edge).contains(at)) {
+        await t.pump(const Duration(milliseconds: 16));
+      }
+      await t.pump();
+      expect(rig.said, isEmpty);
+      final drop = t.widget<NativePaneDropRegion>(region.first);
+      expect(drop.accepts!(), isFalse);
+      drop.onDrop!(boxDrag([], files: ['x.txt']));
+      await t.pumpAndSettle();
       expect(rig.shell.client.writes, isEmpty);
     }, variant: shellPlatform);
 

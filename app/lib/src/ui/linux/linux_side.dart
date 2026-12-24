@@ -28,6 +28,7 @@ const linuxSide = KitSide(
     SideBarGroup.computer: 'Disks',
   },
   pinTo: 'Add to Bookmarks',
+  addFolder: '“Add a folder to the sidebar…” in the main menu',
   locationsFirst: true,
   homeApart: true,
 );
@@ -35,8 +36,11 @@ const linuxSide = KitSide(
 KitSideLook linuxSideLook(BuildContext context) => KitSideLook(
   line: LinuxStyle.of(context).color.accent,
   inset: const EdgeInsets.symmetric(horizontal: LinuxSizes.sidebarInset),
-  label: (text, {required no}) =>
-      LinuxDragLabel(glyph: no ? Glyph.warning : Glyph.pin, text: text),
+  label: (text, {required no}) => LinuxDragLabel(
+    glyph: no ? Glyph.warning : Glyph.pin,
+    text: text,
+    sentence: no,
+  ),
   picture: linuxSidePicture,
 );
 

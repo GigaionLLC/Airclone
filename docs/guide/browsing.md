@@ -645,10 +645,11 @@ It is called the navigation pane in Windows Style and the side bar elsewhere. Pi
 **Between or on?** Between two pins, or on the upper or lower edge of one, the label says `Pin to Quick
 access` (or `Add to Favorites` ...) and nothing is copied. On the middle of a row it says `Copy to` or
 `Move to` with the name of that folder, and the files go into it. Files cannot be pinned, only folders.
+If your hand slips off the edge while you let go, the folder is still pinned and nothing is copied.
 
 **Move a pin** by dragging it to another spot. Or use `Move up` and `Move down` in its menu, or
 `Alt+Shift+↑` and `Alt+Shift+↓` while it has the keyboard. With a finger, hold it and then drag; on a phone
-and a television use the menu. Your clouds can be moved in the same way within their group. Disks stay as
+and a television use the menu. `Esc` calls a drag off. Your clouds can be moved in the same way within their group. Disks stay as
 the system has them.
 
 **Move a whole group**, for example your pins below your clouds: drag its heading, or choose `Move the
@@ -659,7 +660,14 @@ All locations) does not move.
 Airclone keeps this order on this device, and it is the same in every style. A pinned folder that is not
 there any more stays in the list until you remove it. In a browser you can drag folders of your clouds,
 but not of the computer in front of you. The Mac App Store version cannot pin a folder of your Mac by
-dropping it, because macOS gives it no lasting permission that way: use `Add a folder`.
+dropping it, because macOS gives it no lasting permission that way. Add it with this instead:
+
+| Style | Where |
+| --- | --- |
+| Windows | `New`, then `Add a folder to the navigation pane…` |
+| macOS | the `...` button, `Go`, then `Add Folder to Sidebar…` |
+| Linux | the main menu, then `Add a folder to the sidebar…` |
+| Airclone | the `+` beside `LOCATIONS` |
 
 ## Windows Style
 
