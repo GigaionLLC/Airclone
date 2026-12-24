@@ -206,6 +206,10 @@ with two buttons:
 
 **Unmount all** at the top right of the section disconnects everything at once.
 
+**Links on an SFTP server:** a mounted drive shows a link as an ordinary folder. Deleting it there, or a folder it is
+in, deletes the files in the folder it leads to. The same goes for a folder you serve. Delete those in Airclone
+itself, which removes only the link.
+
 Mounts are not remembered. Nothing is written to disk about them, so a mount never comes back by
 itself after you quit — you mount again when you need it.
 
