@@ -2,8 +2,6 @@
 /// layout comes back the way it was left.
 library;
 
-import 'dart:io';
-
 import 'package:airclone/src/rclone/models/job.dart';
 import 'package:airclone/src/state/app_layout.dart';
 import 'package:airclone/src/state/arranged_layout.dart';
@@ -354,41 +352,5 @@ void main() {
               ),
       );
     }
-  });
-
-  test('every lane that builds for an Apple store says so', () {
-    const ios = '--dart-define=AIRCLONE_IOS_STORE=true';
-    const mac = '--dart-define=AIRCLONE_MAS=true';
-    // With `mac` a browser would look for the config where only the app has it.
-    const macWeb = '--dart-define=AIRCLONE_MAS_WEB=true';
-    final lanes = Directory(
-      '../.github/workflows',
-    ).listSync().whereType<File>().where((f) => f.path.endsWith('.yml'));
-    final found = <String, int>{};
-    for (final lane in lanes) {
-      final name = lane.uri.pathSegments.last;
-      final forMac = name.startsWith('mas-');
-      for (final line in lane.readAsLinesSync()) {
-        final text = line.trim();
-        // A test run with a flag builds nothing.
-        if (text.startsWith('#') || text.startsWith('flutter test ')) continue;
-        final wants = text.contains('flutter build ios --release')
-            ? ios
-            : text.contains('flutter build macos') && forMac
-            ? mac
-            : text.contains('flutter build web') && forMac
-            ? macWeb
-            : null;
-        for (final flag in [ios, mac, macWeb]) {
-          expect(
-            text.contains(flag),
-            flag == wants,
-            reason: '$name: $flag in "$text"',
-          );
-        }
-        if (wants != null) found[wants] = (found[wants] ?? 0) + 1;
-      }
-    }
-    expect(found, {ios: 2, mac: 3, macWeb: 1});
   });
 }

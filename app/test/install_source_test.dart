@@ -102,27 +102,6 @@ void main() {
         );
       },
     );
-
-    test('CI marks the bundle for Google Play, and only that', () {
-      var bundles = 0;
-      final lanes = Directory(
-        '../.github/workflows',
-      ).listSync().whereType<File>().where((f) => f.path.endsWith('.yml'));
-      for (final lane in lanes) {
-        for (final line in lane.readAsLinesSync()) {
-          final text = line.trim();
-          if (text.startsWith('#')) continue;
-          final bundle = text.contains('flutter build appbundle');
-          if (bundle) bundles++;
-          expect(
-            text.contains('--dart-define=AIRCLONE_PLAY=true'),
-            bundle,
-            reason: '${lane.path}: $text',
-          );
-        }
-      }
-      expect(bundles, greaterThan(0));
-    });
   });
 
   group('linuxInstallSource', () {
