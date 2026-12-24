@@ -401,6 +401,9 @@ class Tour:
         self.shot("more")
         self.tap("Set as sync source")
         self.shot("marked")
+        # The note at the bottom stays until it is pushed away.
+        self.drag(200, 838, 0, 90)
+        self.shot("no-note")
         self.go_home()
         self.shot("home")
         self.tap("Summer trip")
@@ -499,6 +502,9 @@ class Tour:
         self.start("linux", tabs=one(BEST), grid=168, dark=True)
         self.quiet(pictures=8)
         self.shot("best-dark")
+        self.start("linux", tabs=one(BEST), grid=168)
+        self.quiet(pictures=8)
+        self.shot("best")
         self.start("linux")
         self.shot("home")
 
@@ -521,6 +527,8 @@ class Tour:
         self.tap({"key": "transfer"}, rest=0.1, still=False)
         self.shot("menu")
         self.menu({"key": "transfer"}, "Set as sync source")
+        self.shot("marked")
+        self.drag(500, 1318, 0, 50)
         self.tap({"tip": "Photo archive:Summer trip"}, {"text": "Summer trip", "n": 1})
         self.shot("other")
         self.menu({"key": "transfer"}, "Sync Home server")
