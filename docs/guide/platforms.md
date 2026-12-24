@@ -189,7 +189,7 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 | Choose where the config file lives | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | Export a config as a file or a QR code | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Import a QR by scanning it with the camera | ⚠️ image | ⚠️ image | ✅ | ❌ | ⚠️ image | ⚠️ image | ✅ | ❌ | ✅ |
-| Keep an encrypted config backup that survives uninstalling | — | — | — | — | — | — | ✅ | ✅ | ❌ |
+| Keep an encrypted config backup that survives uninstalling | — | ❌ export first | — | ❌ export first | — | ❌ export first | ✅ | ✅ | ❌ |
 | Recent locations list | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 
 - **The console on iPhone, iPad and the Mac App Store build** runs a translated subset of commands,
@@ -197,8 +197,12 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
   [The command console](console.md#two-engines-two-consoles).
 - **"Image"** means that Windows and Linux have no camera scanner, but can read the QR code from a
   picture file you pick instead.
-- **The uninstall-proof backup** is not needed on a computer (—), because a desktop config already
-  lives outside the app and survives a reinstall. On Android, uninstalling deletes the app's private
+- **The uninstall-proof backup** is not needed where the config lives outside the app and stays when you
+  remove it (—). In the Microsoft Store version, a config that the app made itself lies in the app's own
+  folder, and Windows deletes it when you uninstall; the Mac App Store version and the Flatpak can keep it in
+  a folder of their own as well. Before you uninstall one of these, save it with Settings → Config → Import &
+  export → `Export File Config`; see
+  [Before you uninstall on a computer](config-and-devices.md#before-you-uninstall-on-a-computer). On Android, uninstalling deletes the app's private
   storage and your remotes with it, so this switch keeps an encrypted copy outside the app. See
   [Surviving an uninstall](config-and-devices.md#android-surviving-an-uninstall).
 
@@ -261,7 +265,10 @@ download from the Releases page.** It is the same app without the sandbox.
 
 **The Microsoft Store build is a packaged (MSIX) app.** Windows checks that a packaged app's files
 match what the Store signed, so it cannot replace its own rclone engine or update itself. Both
-arrive with Store updates instead. Everything else is the same as the installer.
+arrive with Store updates instead. Windows also keeps the config that this version makes in the app's own
+folder and deletes it when you uninstall, so
+[export it first](config-and-devices.md#before-you-uninstall-on-a-computer). Everything else is the same as
+the installer.
 
 **The Flatpak runs in a sandbox too.** It can do almost everything the AppImage can. A drive it
 mounted inside its own sandbox would be visible only to Airclone, so mounting uses a helper outside

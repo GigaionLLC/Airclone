@@ -59,7 +59,8 @@ Two more differences that catch people out: the rclone engine ships inside the a
 Android and Linux, is downloaded on first launch on the macOS direct-download build, and runs inside
 the app itself on iPhone, iPad and the Mac App Store build
 ([Getting started](getting-started.md)); and your rclone config sits in an ordinary folder on
-desktop but in private app storage on Android and iOS, where uninstalling the app deletes it
+most computers, but in the app's own storage on Android, on iOS and in the Microsoft Store version, where
+uninstalling the app deletes it
 ([Your remotes, and moving them between devices](config-and-devices.md)).
 
 ## What this guide is not

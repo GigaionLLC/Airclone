@@ -26,6 +26,7 @@ are on, and under it a line reading `Encrypted` or `Not encrypted`, then the num
 | Platform | Where it is | Can you move it? |
 |---|---|---|
 | Windows | `%APPDATA%\rclone\rclone.conf` (rclone's own default) | Yes — `Use a different config file…` |
+| Windows, Microsoft Store version | The same path. But a config that this version makes itself is kept by Windows in the app's own folder, and [goes with the app](#before-you-uninstall-on-a-computer) | Yes — `Use a different config file…` |
 | macOS | `~/.config/rclone/rclone.conf` (or under `$XDG_CONFIG_HOME` if you set one) | Yes — `Use a different config file…` |
 | Linux | `~/.config/rclone/rclone.conf` (or under `$XDG_CONFIG_HOME` if you set one) | Yes — `Use a different config file…` |
 | Android (phone, tablet, TV) | Private app storage, inside the app itself | No |
@@ -39,7 +40,8 @@ a `Custom` badge; `Back to default` returns to rclone's own location.
 On Android and iOS the path is shown but cannot be changed. That is deliberate: the config sits in
 private app storage where no other app — and no device backup — can read it. The cost is that
 **uninstalling the app on Android deletes it**, which is what [Survive uninstall](#android-surviving-an-uninstall)
-below exists to solve.
+below exists to solve. The Microsoft Store version on Windows has
+[the same catch](#before-you-uninstall-on-a-computer).
 
 ## The automatic backups
 
@@ -220,6 +222,25 @@ and the app will tell you which you have.
 To move a config **to** a Windows or Linux computer, use `Export File Config` on the device that has
 the remotes and `Import File Config` on the computer.
 
+## Before you uninstall on a computer
+
+**Microsoft Store version: export your remotes first.** When you had no rclone config before, this version
+made one, and Windows keeps it in the app's own folder. Uninstalling the app deletes that folder, and your
+remotes with it. Reinstalling does not bring them back. The `.msix` from the Releases page is the same
+package, so the same is true for it.
+
+1. Open **Settings → Config → Import & export → `Export File Config`**.
+2. Take `All remotes` and `Airclone encrypted (recommended)`, and choose a passphrase that you will remember.
+3. Save the file in a folder of your own, such as Documents, and check that it is there.
+4. After reinstalling, or in the installer version, use `Import File Config` and choose that file.
+
+The [automatic backups](#the-automatic-backups) do not replace this: do not count on them after an uninstall.
+
+**The Windows installer and the portable zip, the macOS download, the AppImage and the tar.gz** use rclone's
+ordinary folder, outside the app. The config stays there when you remove Airclone, and is used again when you
+come back. **The Mac App Store version and the Flatpak** run in a sandbox and can keep it in a folder of their
+own, which may be deleted with the app. Export it there too.
+
 ## Android: surviving an uninstall
 
 On Android your remotes live in private app storage, which the system deletes when the app is
@@ -227,8 +248,9 @@ uninstalled, and which Airclone deliberately keeps out of Android's own backup s
 credentials cannot be read off-device. **So on Android, uninstalling loses every remote unless you
 turn this on first.**
 
-**Settings → Config → `Survive uninstall`**. This is Android only. Desktop does not need it — the
-config already lives outside the app and survives reinstalling — and it does not work on iOS.
+**Settings → Config → `Survive uninstall`**. This is Android only, and it does not work on iOS. On most
+computers the config lives outside the app and stays, but not in the Microsoft Store version: see
+[Before you uninstall on a computer](#before-you-uninstall-on-a-computer).
 
 Turning the switch on asks for a passphrase (at least 8 characters, typed twice). That prompt is the
 setup: there is no separate "choose encryption" step. Airclone then keeps an encrypted copy in a
@@ -273,6 +295,7 @@ to date.
 | Computer → phone | `Import QR Config` on the phone first for the code, then `Export QR Config` on the computer, then scan |
 | Phone → computer | `Export File Config` on the phone and open the file on the computer |
 | Phone → new phone | Turn on `Survive uninstall` (Android), or export a file and import it on the new phone |
+| Microsoft Store version → reinstalled, or the installer version | `Export File Config` [before you uninstall](#before-you-uninstall-on-a-computer), then `Import File Config` |
 | Into the rclone command line | `Export File Config` → `Plaintext rclone.conf` |
 
 ## What Airclone will not do
