@@ -581,7 +581,7 @@ void main() {
       } finally {
         run('icacls', [its, '/remove:d', '*S-1-1-0', '/l']);
       }
-    }, skip: !Platform.isWindows);
+    }, skip: exe.isEmpty || !Platform.isWindows);
 
     test('an engine that was told to follow links leaves none out', () async {
       link('disk/target/out', '$root/other');
