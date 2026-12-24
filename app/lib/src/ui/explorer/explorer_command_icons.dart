@@ -15,6 +15,7 @@ const Map<String, IconData> kExplorerCommandIcons = {
   'uploadUrl': FluentIcons.cloud_arrow_up_20_regular,
   'addRemote': FluentIcons.cloud_add_20_regular,
   'quickConnect': FluentIcons.flash_20_regular,
+  'importRemotes': FluentIcons.arrow_download_20_regular,
   'encryptRemote': FluentIcons.lock_closed_20_regular,
   'addLocation': FluentIcons.folder_add_20_regular,
   // The clipboard and the selection.

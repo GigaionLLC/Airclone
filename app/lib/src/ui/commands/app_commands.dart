@@ -8,6 +8,7 @@ import 'package:flutter/rendering.dart' show RendererBinding;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../config_import_dialog.dart';
 import '../quick_connect_dialog.dart';
 import '../../state/quick/quick_connections.dart';
 import '../../rclone/models/job.dart';
@@ -130,6 +131,14 @@ abstract final class AppCommands {
     run: (s) => showQuickConnect(s.context),
   );
 
+  /// From a config of rclone, or from FileZilla, WinSCP or Cyberduck.
+  static final importRemotes = AppCommand(
+    id: 'importRemotes',
+    label: (_) => 'Import remotes…',
+    icon: (_) => Icons.file_download_outlined,
+    run: (s) => showConfigImportDialog(s.context),
+  );
+
   static final encryptRemote = AppCommand(
     id: 'encryptRemote',
     label: (_) => 'Encrypt a remote…',
@@ -153,7 +162,7 @@ abstract final class AppCommands {
     children: (_) => [
       [newFolder],
       [uploadFile, uploadUrl],
-      [addRemote, quickConnect, encryptRemote, addLocation],
+      [addRemote, quickConnect, importRemotes, encryptRemote, addLocation],
     ],
   );
 
@@ -1684,7 +1693,7 @@ abstract final class AppCommands {
 
   static final all = <AppCommand>[
     ...[newMenu, newFolder, uploadFile, uploadUrl],
-    ...[addRemote, quickConnect, encryptRemote, addLocation],
+    ...[addRemote, quickConnect, importRemotes, encryptRemote, addLocation],
     ...[cut, copy, paste, moveHere, pasteInto],
     ...[duplicate, rename, share, delete, deleteForGood],
     ...[selectAll, selectNone, invertSelection],

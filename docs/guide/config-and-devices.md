@@ -152,7 +152,8 @@ Airclone works out what the file is rather than asking you. It accepts:
 - a plaintext `rclone.conf`;
 - `rclone config dump` JSON;
 - a config encrypted by rclone itself — it asks for the `Config password`;
-- an Airclone encrypted export — it asks for the `Passphrase`.
+- an Airclone encrypted export — it asks for the `Passphrase`;
+- the servers of [FileZilla, WinSCP or Cyberduck](#from-filezilla-winscp-or-cyberduck).
 
 Anything else stops with "That file isn't a recognised rclone or Airclone config." A wrong password
 retries in place; a file that is not an Airclone export at all says so distinctly, so you are never
@@ -166,7 +167,7 @@ there, and the endpoint is: it means a config that has been swapped or tampered 
 re-point one of your remotes at somebody else's server without you seeing it.
 
 If an incoming name is already in use, the row gets an `Import as` field pre-filled with
-`<name>-imported`, which you can edit. Remote names may contain letters, numbers, `_`, `-` and `.`.
+`<name>-imported`, which you can edit. Remote names may contain letters, numbers, spaces, `_`, `-`, `+`, `@` and `.`.
 
 From there you have three choices:
 
@@ -237,6 +238,37 @@ and the app will tell you which you have.
 
 To move a config **to** a Windows or Linux computer, use `Export File Config` on the device that has
 the remotes and `Import File Config` on the computer.
+
+## From FileZilla, WinSCP or Cyberduck
+
+You can take over the servers that you saved in another program. Open `Import File Config`, or `Import remotes…` in the
+`New` menu or the command palette. `Add a remote` has a button for it at the end of its list too.
+
+**On a computer** Airclone shows a button for each of these programs that has servers, such as
+`FileZilla on this computer · 12 servers`. The App Store versions, phones and the Web UI can't look there. Choose the file:
+
+| Program | The file |
+| :--- | :--- |
+| FileZilla, FileZilla Pro | `File > Export`, with the Site Manager entries. Or `sitemanager.xml` in its settings folder |
+| WinSCP | `Tools > Export/Backup Configuration`, which makes `WinSCP.ini` |
+| Cyberduck | Drag the bookmarks out of its window. You can choose several `.duck` files at once |
+
+You then see every server with a tick. Untick what you don't want. Folders come along as
+[folders for your clouds](browsing.md). Nothing in the other program is changed.
+
+**What comes along:** the server, the port, the user name, the key file, and the password where the program has it in the
+file. SFTP, FTP, WebDAV, S3 storage and Backblaze B2 work. Google Drive, Dropbox, OneDrive and Box need a new sign-in: use
+`Add a remote`.
+
+**What does not:**
+
+- **Passwords behind a master password**, and all of Cyberduck, which keeps them in the vault of the system. The list says
+  so. Type them in the settings of the remote.
+- **Keys of PuTTY (`.ppk`).** rclone can't use them. Save the key as OpenSSH, with PuTTYgen for example, and choose that.
+- The folder in which a server opened, and settings such as speed limits.
+
+**FTP:** when the other program was set to use encryption if the server has it, Airclone asks the server while importing. If
+it does not answer, the remote is set to need encryption, so your password is never sent openly by accident.
 
 ## Before you uninstall on a computer
 

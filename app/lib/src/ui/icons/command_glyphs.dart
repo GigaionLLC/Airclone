@@ -21,6 +21,7 @@ const Map<String, Glyph> kCommandGlyphs = {
   'uploadUrl': Glyph.cloudUpload,
   'addRemote': Glyph.addRemote,
   'quickConnect': Glyph.bolt,
+  'importRemotes': Glyph.download,
   'encryptRemote': Glyph.encrypt,
   'addLocation': Glyph.addToSidebar,
   // The clipboard and the selection.

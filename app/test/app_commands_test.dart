@@ -21,7 +21,7 @@ import 'support/shell_harness.dart';
 /// shown (live stats, engine status, banners) or lives in Settings has none.
 const _surfaces = <String, List<String>>{
   'cloud remotes': ['open', 'openNewTab', 'openOtherPane'],
-  'add or encrypt a remote': ['addRemote', 'encryptRemote'],
+  'add or encrypt a remote': ['addRemote', 'importRemotes', 'encryptRemote'],
   'a server for once': ['quickConnect', 'saveQuick', 'disconnectQuick'],
   'remote menu': [
     'testRemote',

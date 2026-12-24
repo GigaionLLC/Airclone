@@ -219,6 +219,7 @@ final _more = [
       [
         AppCommands.addRemote,
         AppCommands.quickConnect,
+        AppCommands.importRemotes,
         AppCommands.encryptRemote,
         AppCommands.addLocation,
       ],
@@ -479,6 +480,7 @@ final _labels = {
   'addRemote': 'Add Remote\u2026',
   'quickConnect': 'Quick Connect\u2026',
   'saveQuick': 'Save This Connection\u2026',
+  'importRemotes': 'Import Remotes\u2026',
   'encryptRemote': 'Encrypt a Remote\u2026',
   'addLocation': 'Add Folder to Sidebar\u2026',
   'moveHere': 'Move Items Here',
