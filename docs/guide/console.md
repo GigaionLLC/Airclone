@@ -116,6 +116,11 @@ If the command can delete or overwrite data, pressing Enter raises a dialog titl
 cannot be undone", suggests adding `--dry-run` first, and shows the exact command it is about to run.
 The buttons are `Cancel` and `Run anyway`.
 
+rclone treats a link to a folder on an **SFTP server** as that folder. `purge`, `move`, `sync` and others then
+delete the files in the folder that it leads to, and the dialog says so when a remote in your command has such a
+server behind it. `--sftp-skip-links` leaves out the links in a folder, but not a link that you name yourself.
+Deleting in the file list does not have this problem.
+
 A safe command can be promoted to destructive by a flag, and the console watches for that. Adding any
 of `--delete-during`, `--delete-before`, `--delete-after`, `--delete-excluded` or `--rmdirs` to an
 otherwise harmless verb raises the same confirmation, because those flags delete at the destination.

@@ -13,6 +13,19 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-23] - Links on an SFTP server are not followed by what deletes
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/server_links.dart` (new), `file_ops.dart`, `transfer_service.dart`,
+`backup_prune.dart`, `dedupe.dart`, `app/lib/src/ui/dedupe_dialog.dart`, `console_pane.dart`,
+`app/lib/src/webui/webui_param_guards.dart`, `server_links_test.dart` and `server_links_engine_test.dart` (new), three
+other tests, five guide pages, `wiki/features/feat-file-browser.md`, this changelog
+**Database/API Changes:** None
+**Summary:** Deleting a link to a folder, or a folder with one in it, emptied the folder it leads to, also behind an
+alias, a crypt or a union. Now the link goes and the folder stays; a move or a sync that would do the same does not
+begin; `Find duplicates` leaves links out behind other remotes too. The Web UI's check of a combine's settings could be
+got around with a comma in the name of a folder, which is closed.
+
 ## [2026-12-23] - Notes of the final 1.2.0
 
 **Agent:** Claude Code (Claude Opus 5.6)
