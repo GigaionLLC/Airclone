@@ -13,6 +13,18 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-23] - The Microsoft Store listing is sent with every submission
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `tool/store_submit.py`, `tool/msstore_listing.py` (new), their tests,
+`docs/store/windows/screenshot-captions.txt` (new), `.github/workflows/submit-msstore.yml`, `ship.yml`, `ci.yml`,
+the store docs, this changelog
+**Database/API Changes:** None
+**Summary:** A submission now also sets the English texts, search terms and screenshots from `docs/store/windows/`.
+Price and listing are read back after the update and once more right before the commit, and a run that fails deletes
+its own draft. Not possible through the API: the website, support and privacy policy addresses (Partner Center →
+Properties, by hand). Tested against a fake Store only; nothing was sent.
+
 ## [2026-12-23] - Notes of the final 1.2.0
 
 **Agent:** Claude Code (Claude Opus 5.6)

@@ -5,16 +5,18 @@ is **paid**, so this copy does NOT claim the app is free / no-paywall. Windows-
 desktop-focused (no mobile/enterprise details). Includes the rclone non-affiliation
 line to avoid trademark/impersonation rejections.
 
-⚠️ **Nothing in this repo pushes this text.** `tool/store_submit.py` creates a
-submission by cloning the last published one — listing copy, screenshots, age rating
-and pricing all carry over untouched, and only the packages change. Editing this file
-therefore changes nothing in the Store until someone pastes the block into Partner
-Center. **Pending paste as of 2026-09-10:** the transfers bullet no longer claims a
-running transfer can be paused — only the *queue* can be
-(`jobs_panel.dart`: *"queued transfers wait; running ones finish"*); scheduled tasks,
-folder backup and the tree view are now in the Description and in Product features,
-because v0.8 shipped all three while this copy still described a 0.7 app; and the
-"What's new" block below was rewritten for 0.8.0.
+⚠️ **This file is what the Store gets.** Every submission sends the blocks below
+(`tool/store_submit.py`, from `main`): description, short description, features,
+keywords, copyright and license terms, and the pictures in `screenshots/` with their
+captions from [`screenshot-captions.txt`](screenshot-captions.txt). So whatever is on
+`main` when a version is submitted is what customers read. Each field is the **first**
+fenced block after its heading; do not rename the headings. "What's new" comes from
+[`../store-release-notes.txt`](../store-release-notes.txt). Check the files with
+`python tool/msstore_listing.py`.
+
+**Not sent, because Microsoft does not take them from the API:** the website, support
+and privacy policy addresses. Change them by hand in Partner Center → **Properties**.
+Also by hand: "Developed by", the system requirements and the two store logos.
 
 > **DO NOT reorder the first two lines of the Description.** Store policy
 > **10.2.4.1** requires any dependency on non-integrated software to be disclosed
@@ -69,18 +71,9 @@ Uninstalling removes Airclone completely. The uninstaller also offers to delete 
 
 ## What's new in this version
 
-**The Microsoft Store is the deliberate exception to the generic release-notes policy**
-([`../store-release-notes.md`](../store-release-notes.md)). Play and the App Store are
-fed the same one-liner from `store-release-notes.txt` by machine; nothing feeds this
-field. `tool/store_submit.py` creates each submission by **cloning the last published
-one**, so this text carries the *previous* release's copy forward untouched and looks
-correct in Partner Center while being a release out of date.
-
-So: **rewrite the block below for the version being submitted, then paste it into
-Partner Center by hand** — every release, before pressing Submit. See
-`dev/windows-signing-and-store.md` §2 Step D. If there is nothing worth writing, paste
-the generic line from `store-release-notes.txt` rather than leaving the last one in
-place.
+Every submission fills this field from
+[`../store-release-notes.txt`](../store-release-notes.txt), the same short text the other
+stores get. The block below is only used if someone pastes it into a **staged** draft.
 
 ```
 Backups, and a scheduler you can find.
@@ -158,5 +151,5 @@ Windows 10 version 1809 or later (64-bit)
 
 - Store logo — 1:1 Box art (required): `store-boxart-1080.png` (use the 1080, not the soft 2160 upscale).
 - Store logo — 2:3 Poster (recommended): `store-poster-720x1080.png`.
-- Screenshots (drag all 5, in order): `screenshots/01-dual-pane-browse.png` … `05-native-skins.png`.
+- Screenshots (sent with every submission, in order of name): `screenshots/01-dual-pane-browse.png` … `05-native-skins.png`.
   Excluded `thumbnails-grid` — its thumbnails are placeholder gradient swatches.

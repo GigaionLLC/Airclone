@@ -152,10 +152,10 @@ the job leaves it alone. The store **"what's new"** is *not* that file: it is
 [`docs/store/store-release-notes.txt`](../docs/store/store-release-notes.txt), one generic line plus a
 link to the releases page, identical every release, copied verbatim to
 `distribution/whatsnew/whatsnew-en-US` for Play and read by `tool/asc_listing.py` as Apple's `whatsNew`.
+`tool/store_submit.py` sends it to Microsoft too.
 It must stay under **500 bytes** — Play truncates silently past that, so `publish-play.yml` fails loudly
 instead. Per-tag distillation was removed on purpose: it shipped a mid-sentence fragment of notes
-written for a different audience to every store user. Microsoft is the exception — `tool/store_submit.py`
-clones the previous submission's field, so Microsoft's "what's new" is edited by hand in Partner Center.
+written for a different audience to every store user.
 
 **Gating — one list per workflow**, because they do not share a set:
 
@@ -215,12 +215,12 @@ with no further action.
 Note the shape of the Apple lanes: every step *is* a workflow, but none is a tag side-effect, and none
 of the three Apple rows above will do the next one for you.
 
-**The Microsoft Store workflow has three modes. Use `stage`.**
+**The Microsoft Store workflow has three modes. Use `submit`, after a `dry-run`.**
 
 | Mode | Does |
 | :--- | :--- |
-| `dry-run` | authenticates, reports pricing and pending state, changes nothing |
-| **`stage`** | **the supported route** — uploads the package and leaves an editable draft; a human then presses *Submit for certification* in Partner Center |
+| `dry-run` | authenticates, reports pricing, pending state and what would change in the store texts; changes nothing |
+| `stage` | the manual route: uploads the package and leaves an editable draft; a human then presses *Submit for certification* in Partner Center |
 | `submit` | ⛔ **refused for this product.** API commit publishes the app at **$0** — it did, on 2026-08-17. See AGENT.md rule 10 |
 
 Set `delete_pending: true` to **supersede** a submission still in certification — but note that only

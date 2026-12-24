@@ -12,6 +12,11 @@ name: Submit to Microsoft Store
 # chosen release, so what gets certified is what was tested. The package itself
 # is unsigned by design - Partner Center signs it; the executables inside it
 # (airclone.exe, rclone.exe) are Azure-signed at build time.
+#
+# The listing (texts, screenshots, "What's new") is the one on the branch this
+# runs from, which is main, and not the one in the tag. A dry run prints how it
+# differs from what is live. The three web addresses are changed by hand in
+# Partner Center: Microsoft ignores them here (dev/msstore-ci-setup.md section 5).
 
 on:
   workflow_dispatch:
@@ -30,6 +35,11 @@ on:
         description: 'Supersede whatever is pending — cancels an in-progress certification if needed. Discards its review progress.'
         required: false
         default: false
+        type: boolean
+      update_listing:
+        description: 'Also send the store texts and screenshots of docs/store/windows/. Off = leave them as they are in the Store.'
+        required: false
+        default: true
         type: boolean
 
 permissions:
@@ -137,7 +147,8 @@ jobs:
         run: pip install --disable-pip-version-check requests
 
       # Dry run authenticates and reads the app's real state without creating
-      # anything; --commit is what makes it a submission.
+      # anything; --commit is what makes it a submission. A run that fails after
+      # it created a draft deletes that draft again.
       - name: Submit to the Store
         shell: bash
         env:
@@ -152,6 +163,7 @@ jobs:
             stage)  ARGS="$ARGS --stage" ;;
           esac
           if [ "${{ inputs.delete_pending }}" = "true" ]; then ARGS="$ARGS --delete-pending"; fi
+          if [ "${{ inputs.update_listing }}" != "true" ]; then ARGS="$ARGS --keep-listing"; fi
           python tool/store_submit.py \
             --app-id "${{ vars.STORE_APP_ID }}" \
             --package airclone.msix $ARGS

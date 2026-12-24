@@ -19,12 +19,9 @@ That exact text lives in `store-release-notes.txt`, and **two** pipelines read i
   `asc-submit-review.yml` writes it, pinned to the version the operator
   confirmed, immediately before it audits and submits.
 
-**The Microsoft Store is not wired to this file.** `tool/store_submit.py` creates
-a submission by cloning the last published one, so listing copy — including
-"What's new" — carries over untouched, and the previous release's text stays
-there until a human replaces it in Partner Center. Microsoft's copy therefore
-lives in [`windows/listing-en-US.md`](windows/listing-en-US.md) and is pasted by
-hand each release.
+- `tool/store_submit.py` sends it as the Microsoft Store's "What's new" (limit
+  1,500) for every English listing, and refuses to submit when the file is
+  missing or empty.
 
 ## Why
 

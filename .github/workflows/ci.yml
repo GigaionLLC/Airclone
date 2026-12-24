@@ -218,9 +218,12 @@ jobs:
         # pricing block it commits is the price customers pay (it once published
         # this app at $0). The tests cover every path that decides a commit, and
         # tool/msstore_price.py's reading of the public catalog that checks it.
+        # test_msstore_listing.py also reads the real listing and screenshots, so
+        # a text over a limit fails here and not half way through a release.
         run: |
           pip install --disable-pip-version-check -q requests
           python tool/test_store_submit.py
+          python tool/test_msstore_listing.py
           python tool/test_msstore_price.py
       - name: Test the ship-to-every-store glue
         working-directory: .

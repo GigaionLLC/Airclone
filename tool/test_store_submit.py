@@ -142,6 +142,7 @@ class FakeStore:
         self.created = False
         self.put_payload: dict | None = None
         self.committed = False
+        self.pending: dict | None = None
         self.deleted: list[str] = []
         self.delete_status = [204]     # one per try; the last one repeats
         self.reads = 0                 # read-backs of our submission so far
@@ -160,6 +161,7 @@ class FakeStore:
     def get(self, url: str, timeout: int = 0) -> Resp:
         if url == f"{API}/applications/{APP}":
             return Resp(body={"primaryName": "Airclone",
+                              "pendingApplicationSubmission": self.pending,
                               "lastPublishedApplicationSubmission": {"id": "live"}})
         if url == f"{API}/applications/{APP}/submissions/live":
             if self.live_status != 200:
@@ -395,6 +397,15 @@ class StoreSubmitTest(unittest.TestCase):
             self.assertEqual(self.run_tool(store, flag), 1)
             self.assertFalse(store.created)
             self.assertIn("10.2.4.1", self.out.getvalue())
+
+    def test_a_bad_listing_does_not_block_the_clean_up(self) -> None:
+        store = FakeStore()
+        store.pending = {"id": "new"}
+        os.remove(self.listing)
+        self.assertEqual(self.run_tool(store, "--delete-pending"), 0)
+        self.assertEqual(len(store.deleted), 1)
+        self.assertFalse(store.created)
+        self.assertEqual(self.run_tool(FakeStore()), 1)  # a plain dry run says so
 
     def test_missing_notes_stop_before_anything_is_created(self) -> None:
         store = FakeStore()

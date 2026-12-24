@@ -291,9 +291,13 @@ def main() -> int:
         try:
             listing = msstore_listing.load(args.listing, args.screenshots, args.captions)
         except msstore_listing.ListingError as e:
-            fail(f"{e}\nNothing was sent. Fix the files, or leave the listing alone "
-                 "with --keep-listing.")
-        print(f"listing: {args.listing} and {len(listing.pictures)} screenshots, checked")
+            if not args.delete_pending or args.commit or args.stage:
+                fail(f"{e}\nNothing was sent. Fix the files, or leave the listing alone "
+                     "with --keep-listing.")
+            # Removing a draft must work with a broken listing file too.
+            print(f"::warning::{e}")
+        else:
+            print(f"listing: {args.listing} and {len(listing.pictures)} screenshots, checked")
     notes = ""
     if os.path.isfile(args.release_notes):
         with open(args.release_notes, encoding="utf-8") as f:

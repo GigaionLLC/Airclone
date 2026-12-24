@@ -416,7 +416,8 @@ Submission is a **manual** workflow, not a tag side-effect:
 [`submit-msstore.yml`](../.github/workflows/submit-msstore.yml) →
 [`tool/store_submit.py`](../tool/store_submit.py), driving the Store submission **REST API**. It
 downloads the tag's `airclone.msix`, checks its identity, creates a submission cloned from the last
-published one, uploads the package, sets the English "What's new" and the price tier, and in
+published one, uploads the package, sets the English listing (texts, screenshots, "What's new") from
+[`docs/store/windows/`](../docs/store/windows/) and the price tier, and in
 `mode: submit` commits it to certification (`mode: stage` stops before that, leaving a draft for a
 human). Setup, the three modes and the pricing trap behind the explicit tier:
 [`dev/msstore-ci-setup.md`](msstore-ci-setup.md).
@@ -492,12 +493,15 @@ URL, and its Package details — and are kept in the collapsed 2026-07-23 block 
 submission uploads the MSIX to Partner Center instead, so the live runbook goes A → D. The letters
 are deliberately not renumbered: D2, D3 and E are cited by letter from other docs.
 
-**D. Store listing** — paste from **`docs/store/windows/listing-en-US.md`** (Description,
+**D. Store listing** — the workflow sends the texts and screenshots itself since 2026-12-23
+([`msstore-ci-setup.md`](msstore-ci-setup.md) §5). By hand only for a submission made in Partner Center:
+paste from **`docs/store/windows/listing-en-US.md`** (Description,
 What's new, Short description, Product features, Keywords, Copyright, **Applicable license
 terms** [required], Developed by). Images from **`docs/store/windows/`**: box art
 `store-boxart-1080.png` (1:1 required — use 1080, not the soft 2160), poster
-`store-poster-720x1080.png` (2:3), screenshots `screenshots/01–05`. **Privacy-policy URL**
-(required): `https://github.com/GigaionLLC/Airclone/blob/main/PRIVACY.md`.
+`store-poster-720x1080.png` (2:3), screenshots `screenshots/`. **Always by hand**, in Partner
+Center → *Properties*, because the API ignores them: website `https://airclone.app/`, support
+`https://airclone.app/guide/`, privacy policy (required) `https://airclone.app/privacy.html`.
 > **PAID release** — the Store version carries the small store-listing fee; the listing
 > copy must NOT claim the app is free / no-paywall (only the license-terms field states
 > AGPLv3). Direct-download / self-build stays free.
