@@ -437,7 +437,8 @@ system-back walks the active pane up and then **collapses the split** rather tha
 `mobileSplitProvider` + `paneSplitOrientationProvider` in
 [pane_layout.dart](../../app/lib/src/state/pane_layout.dart) ·
 [mobile_home.dart](../../app/lib/src/ui/mobile_home.dart) (`_MobileBrowser`) ·
-[pane_split.dart](../../app/lib/src/ui/pane_split.dart).
+[pane_split.dart](../../app/lib/src/ui/pane_split.dart). The button that takes the place of this toggle in 1.2.1, in every
+style and at every size, is designed in [20-explorer-design.md](20-explorer-design.md), "Two Sides".
 
 The intended headline feature is **system integration**: remotes appearing in the phone's own Files
 app via an Android `DocumentsProvider` / iOS File Provider, toggled per remote. **Neither bridge is

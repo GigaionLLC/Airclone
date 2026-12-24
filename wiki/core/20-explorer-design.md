@@ -66,7 +66,7 @@ reflect the **active pane**. Path history, view mode, sort, scroll and selection
 accent indicator makes focus unambiguous; the inactive pane is a first-class drop target.
 **Single-pane is the default** on desktop (`singlePaneProvider` in
 [`pane_layout.dart`](../../app/lib/src/state/pane_layout.dart)); dual-pane is the toggle beside it, and
-mobile stacks a single pane.
+mobile stacks a single pane. How a person finds and uses two of them is under "Two Sides" below.
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────────────┐
@@ -88,6 +88,91 @@ mobile stacks a single pane.
 Quick Look (Space) covers the window over a dimmed barrier — chevrons and ←/→ to move, Space/Esc to
 close — and goes edge-to-edge fullscreen on touch, where a swipe moves and a tap hides the chrome.
 It carries no inspector sidebar ([`quick_look.dart`](../../app/lib/src/ui/quick_look.dart)).
+
+## ↔️ Two Sides: the Split Button
+
+> **Status: designed for 1.2.1, not built yet.** Until it is, splitting is a row named "Split view" in the
+> View menu, one icon among ten in the Airclone Style, and a row in a sheet on phones. Nobody finds it.
+
+One idea, one word, one sign, in every style and at every size. On screen the word is **Split**, and
+each half is a **side** ("the other side"). "Dual-pane", "commander", "second pane" and "split view" are
+no longer on the screen; the search of the command palette still understands them. In the code a side
+stays a *pane*, and the command keeps its id `splitView`.
+
+The sign is `Glyph.splitView`: two separate boxes, left | right. It is drawn by us in all four styles, also in
+Windows Style, whose icon font only has one frame with a line in it, which reads as "columns" or "details".
+It is the same sign when the sides stand one above the other. `Icons.splitscreen*` (the stacked sign) goes.
+
+### What the button does
+
+| State | Look | Press |
+| :--- | :--- | :--- |
+| One side | sign and word; tooltip "Split: show two folders at once (Ctrl+Shift+S)" | a second side opens on the right, or below, and is the side in use |
+| Two sides | the same button, drawn as on; tooltip "Close the split (Ctrl+Shift+S)" | one side is left |
+| No room | the same button with dimmed colors, not switched off | says why, in a notice and in the tooltip |
+| A console tab in front | dimmed in the same way | "A console cannot be split" |
+
+- **The new side starts with the list of places** under the line "Choose what to show on this side". It is
+  the active side, so the next click in the side bar opens there too. If a side was closed in this tab
+  before, a button beside the line brings it back: `Open "Reports" again`.
+- **Closing keeps the side in use.** If that one still shows the list of places and the other has a folder,
+  the folder stays: pressing Split twice changes nothing.
+- **Each side has a head**: the name of its folder, bold with an accent line on the side in use, and a small x,
+  "Close this side", which keeps the *other* side. The x stands where that style has it on its tabs.
+- **Nothing is lost.** A closed side is put away whole, with its history, selection, search and console, for
+  as long as its tab is open. A command that is still running in its console moves to a tab of its own and
+  goes on. Closing the tab remembers the places of both sides and of the one put away.
+- **Back** (the system's) on a side that shows the list of places closes that side, before it leaves the tab or the app.
+- **Ctrl+Shift+S, Cmd+Shift+S** on Apple keyboards, in every style. It is free in all key tables and in the
+  systems. In a browser it belongs to some browsers, so there the command has no key.
+
+### Where it stands
+
+| Style | Wide and medium windows, tablets | Narrow windows and phones |
+| :--- | :--- | :--- |
+| **Windows** | In the row of tabs, directly after `+`: sign and word. In a very low window, which has no such row: the sign before the button with the number of tabs | The sign in the top bar, before the tabs button, where the name keeps 110 px (from about 406 px). Always with its word in the sheet of tabs, beside "New tab", and in `...` |
+| **macOS** | A capsule of its own in the toolbar, right after the views. Not in the row of tabs as well: that row is only there from two tabs on, just below | The sign in the bar of the folder, before the tabs button and `...`; on Browse before Settings |
+| **Linux** | In the header, after the search | The sign in the strip at the bottom, before the tabs button; in one row, before it as well. With its word beside "New tab" in the tab overview |
+| **Airclone** | In the address row of a side, directly after `+`: sign and word. The icon in the top bar goes | The sign in the header of the folder and of the list of locations |
+| **Television** | `Split` in the header of the page, before `More`. When split that button is `Other side`, and `More` has "Close this side" | - |
+
+The word goes before anything else does: before a tab gets narrower than 120 px, before the name of the folder, before any
+other button. The button itself never goes on a computer or a tablet. All widths grow with the size of the text.
+
+Menus: "Split" with a tick in the View menu and in the menu of a tab; "Open on the other side" for a folder and for every
+place, by right click, long press or the menu key of a remote control. It splits when needed.
+
+### Beside, above each other, or not at all
+
+One pure function decides for every style, from the room the files have, not from the width of the window:
+
+| Answer | When |
+| :--- | :--- |
+| **beside** | each side gets 280 px for a mouse or 300 px for a finger, times (1 + text scale) / 2 |
+| **stacked** | else, when each side gets the height of its head, its column titles and three rows; 120 + 168 px more for a side with its console open |
+| **one at a time** | else, for a tab that is split already: both names above, a press shows that side |
+| **no** | else: a split does not start, and the button says why |
+
+| Device | Result | Why |
+| :--- | :--- | :--- |
+| Phone upright | stacked, from about 670 px high at normal text (an estimate, to be measured); below that "Turn the phone to show two sides" | copying from one to the other is the point, and it needs both in sight. Half the width would cut every name |
+| Phone on its side | beside, from 600 px | too low to stack |
+| Tablet | beside, both ways up; stacked where a side bar leaves less than 600 px | |
+| Computer | beside; a narrow window stacks; a narrow and low one says "Make the window wider to show two sides" | |
+| Television | one at a time, with "Side 2 of 2" in the header | from the sofa a list needs the width, and left and right already lead to the rail and to `More` |
+| Keyboard on the screen | the side being typed in, until it is gone | |
+| Text at 200% | needs 420 or 450 px for each side, so it stacks or says no earlier | |
+
+### What the rest of the window does
+
+- Toolbar, address, search, details, preview and status bar follow the side in use, as before. Transfers lie under both sides.
+- A console panel belongs to its side. The new side has none.
+- "Copy to the other side" and "Move to the other side" are there while split. While the other side shows the list of places
+  they say "Open a folder on the other side first". Their arrows point up and down when the sides are stacked.
+- Files dragged from one side to the other are copied, as before. **Dragging to the edge of the window does not split**: the
+  whole file area takes files, and a strip along its edge that means something else would turn a missed drop into the wrong action.
+- The left side stays the same widget when a split starts, ends or turns: it keeps its scroll position, the keyboard and a name
+  being typed. Windows Style has this today; the other three get it from the same shared widget.
 
 ## 🔲 View Modes
 
