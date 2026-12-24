@@ -26,7 +26,10 @@ typedef ProcessRunner =
 /// - Windows: `explorer.exe /select,<path>` — the switch and path are ONE argv
 ///   element joined by the comma (explorer uses its own comma-field parser, not
 ///   `CommandLineToArgvW`). A path containing `,` or `=` gets the path portion
-///   double-quoted.
+///   double-quoted. Not yet tried on a real Windows: Dart puts a backslash
+///   before these quotes, so Explorer may not get what is written here. Try a
+///   file in `C:\Users\me\Doe, Jane`, and names with only a comma, only an
+///   `=` and one of them with a space: its folder has to open with it selected.
 /// - macOS: `open -R <path>` (Reveal in Finder).
 /// - Linux: the freedesktop `org.freedesktop.FileManager1.ShowItems` D-Bus
 ///   method (selects the file in Nautilus/Dolphin/Nemo/…), via `dbus-send`.
@@ -52,7 +55,8 @@ OsCommand revealCommand(TargetPlatform os, String absPath) {
           '--dest=org.freedesktop.FileManager1',
           '/org/freedesktop/FileManager1',
           'org.freedesktop.FileManager1.ShowItems',
-          'array:string:${Uri.file(absPath)}',
+          // A comma would begin the next address, and Uri.file leaves it.
+          'array:string:${'${Uri.file(absPath)}'.replaceAll(',', '%2C')}',
           'string:',
         ],
       );
