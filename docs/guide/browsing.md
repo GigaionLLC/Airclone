@@ -99,6 +99,9 @@ tapping `Files` in the bottom bar when you are already on it.
 goes. If it does not, press `F5`. A tab that is open on a disk you pulled out says that the disk is not connected,
 and shows the folder again when the disk is back.
 
+**Free space** is asked again after your own copies, moves and deletes there, when you press `F5`, and every few
+minutes while it is on screen. A cloud is asked at most twice a minute, so its number can lag a little behind.
+
 Opening things:
 
 | Gesture | Desktop | Phone and tablet touch |

@@ -13,6 +13,22 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-23] - Disks that come and go, free space, typed paths, order in pickers
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/{windows_disks (new),local_locations,remote_about,browser_controller,column_lister}.dart`,
+`native/native_probes_{io,web}.dart`, `ui/layout_kit/{storage,places,address,folder_failed,known_folders}.dart`,
+`ui/{app,home_screen,destination_picker,go_to_folder_dialog}.dart`, `ui/commands/{app_commands,entry_target,thumbnail_commands}.dart`,
+`ui/shell/status_bar.dart`, the address bars of the three styles, `ui/explorer/explorer_nav_{row,pane_tree}.dart`, five new
+test files and two changed ones, `docs/guide/browsing.md`, wiki 07, 10 and 14
+**Database/API Changes:** None. `remoteAboutProvider` is gone: use `placeStorageProvider`.
+**Summary:** Four repairs for 1.2.1. On Windows a disk plugged in while Airclone runs shows up and a pulled one goes; no
+disk is asked on the thread of the window any more, and a tab on a pulled disk says so. Free space was asked once per
+run, and a failure stayed for good; it is asked again now, a cloud at most every 30 seconds. Quotes and `~` in a typed
+path work in Windows Style, macOS Style and `Go to folder` as in Linux Style. Folder pickers and the preview from a
+search put "Season 2" before "Season 10".
+Not tried with a real USB stick or a network drive that is down.
+
 ## [2026-12-23] - Notes of the final 1.2.0
 
 **Agent:** Claude Code (Claude Opus 5.6)

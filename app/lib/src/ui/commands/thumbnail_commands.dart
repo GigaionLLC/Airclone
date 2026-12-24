@@ -12,6 +12,7 @@ import '../../state/browser_controller.dart';
 import '../../state/cloud_placeholder.dart';
 import '../../state/device_form.dart';
 import '../../state/engine_controller.dart';
+import '../../state/remote_about.dart';
 import '../../state/thumbnail_load.dart';
 import '../../state/thumbnail_prefs.dart';
 import '../../state/thumbnail_reload.dart';
@@ -303,9 +304,12 @@ String loadAllCost({
 
 /// Refresh as asked for by hand: thumbnails that were given up get another
 /// chance too, and the disks are looked at again. Works on the start page, which
-/// has no folder but shows the disks.
+/// has no folder but shows the disks and how full everything is.
 Future<void> refreshPane(WidgetRef ref, int pane) {
   ref.read(thumbnailReloadProvider.notifier).refreshed();
   unawaited(ref.read(windowsDisksProvider.notifier).look());
+  if (ref.read(paneProvider(pane)).remote == null) {
+    ref.read(storageBookProvider.notifier).changed();
+  }
   return ref.read(paneProvider(pane).notifier).refresh();
 }

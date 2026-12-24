@@ -25,6 +25,7 @@ import 'linux_options.dart';
 import 'listing_error.dart';
 import 'listing_order.dart';
 import 'pane_search.dart';
+import 'remote_about.dart';
 import 'tree_state.dart';
 import 'undecryptable_names.dart';
 import 'view_memory.dart';
@@ -1185,10 +1186,24 @@ class BrowserController extends Notifier<BrowserState> {
     final ses = tab is _Session ? tab : _s;
     if (!_isOpen(ses) || ses.state.remote == null) return;
     if (tab == null && _jobsFinished()) return _refreshForJobs(ses);
+    _storageChanged(ses);
+    await _refreshNow(ses);
+  }
+
+  Future<void> _refreshNow(_Session ses) async {
     // The first listing of a tab, such as the new side of a split, says nothing
     // about the others.
     if (ses.listedAt != null) ref.read(_changesProvider.notifier).state++;
     await _relist(ses);
+  }
+
+  /// Files may have come or gone where [ses] is, or the user wants to know how it
+  /// is now. Jobs say for themselves where they were.
+  void _storageChanged(_Session ses) {
+    // Without anybody who shows how full it is there is nothing to tell.
+    if (ref.exists(storageBookProvider)) {
+      ref.read(storageBookProvider.notifier).changed(ses.state.remote);
+    }
   }
 
   /// List the tab in front again if a delete, a rename, a transfer or a refresh
@@ -1280,7 +1295,7 @@ class BrowserController extends Notifier<BrowserState> {
       ses.jobAgain = false;
       if (_isOpen(ses)) unawaited(_refreshForJobs(ses));
     });
-    await refresh(tab: ses);
+    if (_isOpen(ses) && ses.state.remote != null) await _refreshNow(ses);
   }
 
   /// Re-list the [folders] an operation touched. The flat views hold one
@@ -1290,6 +1305,7 @@ class BrowserController extends Notifier<BrowserState> {
     final ses = tab is _Session ? tab : _s;
     if (!ses.state.viewMode.byPath) return refresh(tab: ses);
     if (!_isOpen(ses)) return;
+    _storageChanged(ses);
     _searchAgain(ses);
     if (_inColumns(ses)) return _reloadColumns(ses, folders);
     // Other tabs may show one of them.

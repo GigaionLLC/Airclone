@@ -27,6 +27,7 @@ import '../state/look_preview.dart';
 import '../state/mount_policy.dart';
 import '../state/pane_layout.dart';
 import '../state/recent_locations.dart';
+import '../state/remote_about.dart';
 import '../state/remotes_provider.dart';
 import '../state/scheduler_controller.dart';
 import '../state/serve_policy.dart';
@@ -639,8 +640,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ref.listen(browserBProvider, _recordNav);
     ref.listen(jobsControllerProvider, (prev, next) {
       final was = {for (final j in (prev ?? const [])) j.id: j.status};
-      final justDone = next.any((j) => j.isFinished && was[j.id] != j.status);
-      if (justDone) {
+      final justDone = [
+        for (final j in next)
+          if (j.isFinished && was[j.id] != j.status) j,
+      ];
+      if (justDone.isNotEmpty) {
+        ref.read(storageBookProvider.notifier).jobsEnded(justDone);
         ref.read(browserAProvider.notifier).refresh();
         ref.read(browserBProvider.notifier).refresh();
       }
