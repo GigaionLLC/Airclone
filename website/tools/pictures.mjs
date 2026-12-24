@@ -16,7 +16,7 @@ const OLD = 'This picture is from an older version.';
 const special = {
   'sync-dry-run.png': { note: OLD, crop: [434, 208, 718, 558], shown: 560 },
   'conflict-guard.png': { note: OLD, crop: [540, 358, 506, 258], shown: 506 },
-  'thumbnails-grid.png': { note: OLD }, 'webui-desktop.png': { note: OLD }, 'webui-login.png': { note: OLD }, 'webui-phone.png': { note: OLD },
+  'thumbnails-grid.png': { note: OLD },
 };
 const wanted = new Map();
 for (const f of fs.readdirSync(guide).filter(f => f.endsWith('.md'))) {

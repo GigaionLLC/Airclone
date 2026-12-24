@@ -63,10 +63,9 @@
   ]
  },
  "webui-desktop.png": {
-  "sha256": "b165eee0918b72b40d8736f75e13ff418554b479e914c6f86e591edbf813b25f",
-  "width": 2880,
-  "height": 1800,
-  "note": "This picture is from an older version.",
+  "sha256": "0979ed47c75f296795c0e1737572b038829a838119bf3423cac8a37be93fb536",
+  "width": 1920,
+  "height": 1140,
   "sizes": [
    {
     "width": 760,
@@ -79,10 +78,9 @@
   ]
  },
  "webui-login.png": {
-  "sha256": "6f1df9b81d41ed88bf31579b9284e46cd8ed69166aa80a3842e6250ef4e79fdb",
-  "width": 2200,
-  "height": 1520,
-  "note": "This picture is from an older version.",
+  "sha256": "efc1652dda87a8283ac55154fa241e0f721f5dbb3a7906cbd679c9de2e487e01",
+  "width": 1520,
+  "height": 1040,
   "sizes": [
    {
     "width": 560,
@@ -95,10 +93,9 @@
   ]
  },
  "webui-phone.png": {
-  "sha256": "da64200fa2207458578ca67d04ba87c44923c5620fdee998bc9154e067a63f6f",
+  "sha256": "389a306e539614e20b448699a23192a8c8f766511bdb8b6531fe64f84c415c27",
   "width": 780,
-  "height": 1688,
-  "note": "This picture is from an older version.",
+  "height": 1520,
   "sizes": [
    {
     "width": 260,
