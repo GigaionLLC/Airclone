@@ -299,20 +299,33 @@ class MacFolderSize extends ConsumerStatefulWidget {
 }
 
 class _MacFolderSizeState extends ConsumerState<MacFolderSize> {
-  bool _asked = false;
+  /// The count that is running.
+  CompareJob? _job;
   bool _failed = false;
   String? _answer;
 
+  @override
+  void dispose() {
+    unawaited(_job?.cancel());
+    super.dispose();
+  }
+
+  void _stop() {
+    unawaited(_job?.cancel());
+    setState(() => _job = null);
+  }
+
   Future<void> _ask() async {
+    final job = CompareJob();
     setState(() {
-      _asked = true;
+      _job = job;
       _failed = false;
     });
     String? answer;
     try {
       final (count, bytes, :sizeless) = await ref
           .read(fileOpsProvider)
-          .folderSize('${widget.remote.fs}${widget.path}');
+          .folderSize('${widget.remote.fs}${widget.path}', job: job);
       final size = SizeTotal.measured(bytes, sizeless: sizeless);
       answer = [
         size.label ?? 'Not known',
@@ -322,8 +335,9 @@ class _MacFolderSizeState extends ConsumerState<MacFolderSize> {
     } catch (_) {
       // Said below, with another try.
     }
-    if (!mounted) return;
+    if (!mounted || _job != job) return;
     setState(() {
+      _job = null;
       _answer = answer;
       _failed = answer == null;
     });
@@ -334,14 +348,22 @@ class _MacFolderSizeState extends ConsumerState<MacFolderSize> {
     if (_answer case final answer?) {
       return MacFactText(answer, align: widget.align);
     }
-    if (_asked && !_failed) {
-      return MacFactText('Adding up\u2026', align: widget.align);
-    }
+    final busy = _job != null;
     return Wrap(
       spacing: MacSizes.toolbarGap,
       children: [
-        if (_failed) const MacFactText('Could not be worked out'),
-        MacTextButton(_failed ? 'Try Again' : 'Work Out', onPressed: _ask),
+        if (busy)
+          const MacFactText('Adding up\u2026')
+        else if (_failed)
+          const MacFactText('Could not be worked out'),
+        MacTextButton(
+          busy
+              ? 'Stop'
+              : _failed
+              ? 'Try Again'
+              : 'Work Out',
+          onPressed: busy ? _stop : _ask,
+        ),
       ],
     );
   }

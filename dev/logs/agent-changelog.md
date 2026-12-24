@@ -32,6 +32,22 @@ rows and the selection of the first one go at once; a missed disk is looked for 
 tried again by a timer; a place could wait for its free space for good when the engine started; `Empty trash` asks again.
 Not tried with a real USB stick, a card reader or a network drive that is down.
 
+## [2026-12-23] - Copying: links, folder sizes and numbered names
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/` (`transfer_service.dart`, `file_ops.dart`, `name_conflict.dart`,
+`disk_identity.dart`, `same_place.dart`, `jobs_controller.dart`), `app/lib/src/rclone/models/job.dart`, the lists of
+transfers and the folder sizes of every look in `app/lib/src/ui/`, their tests, `docs/guide/transferring.md`,
+`docs/guide/browsing.md`, `wiki/`, this changelog
+**Database/API Changes:** None
+**Summary:** Four repairs for 1.2.1. A linked folder or file can be copied by itself. A copy of a folder says which
+links it left out, and a move which stayed behind. The size of a big folder is a job that is waited for and can be
+stopped. "Keep both" puts its number after the whole name of a folder and before all of `.tar.gz`. After a review: Stop
+while the end of a job is looked into no longer hides that files were left behind, closing the window that counts before
+a sync cancels that sync however it is closed, and a linked folder is not copied into itself through another remote. Still
+open: taking links along with a folder, an ordinary folder that goes into itself through another remote where the folders
+on the way are empty or a link, and a test with a real OneDrive folder and on macOS and Linux.
+
 ## [2026-12-23] - Notes of the final 1.2.0
 
 **Agent:** Claude Code (Claude Opus 5.6)

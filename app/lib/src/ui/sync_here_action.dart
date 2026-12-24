@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -150,14 +152,19 @@ Future<void> runMarkedSyncInto(
     // Sync, where a wait is expected, and cancellable.
     if (effective.mode == TransferMode.sync && !effective.dryRun) {
       final int? n;
+      final job = CompareJob();
       try {
         n = await _withProgress<int?>(
           context,
-          ref.read(fileOpsProvider).folderSize(src.fs).then((r) => r.$1),
+          ref
+              .read(fileOpsProvider)
+              .folderSize(src.fs, job: job)
+              .then((r) => r.$1),
           label: 'Counting what is in ${src.label}…',
+          onCancel: job.cancel,
         );
       } catch (e) {
-        if (!context.mounted) return;
+        if (job.cancelled || !context.mounted) return;
         await _refuse(
           context,
           "Couldn't count what is in ${src.label}, so nothing was run. "
@@ -211,19 +218,20 @@ Future<void> runMarkedSyncInto(
 /// reported the menu item doing nothing at all: it was reading the source, with
 /// no indicator, before any dialog appeared.
 ///
-/// [onCancel] makes the Cancel button real. Without it the only way out was to
-/// close the dialog, which abandoned the wait while the job carried on running
-/// on the engine - so the button has to stop the work, not just the waiting.
+/// Whatever closes it before [work] is done calls [onCancel] and makes this null
+/// at once: the Cancel button, and Back on Android too. What comes after it must
+/// not go on unseen, and the engine must not go on with work nobody waits for.
 Future<T?> _withProgress<T>(
   BuildContext context,
   Future<T> work, {
   required String label,
-  Future<void> Function()? onCancel,
+  required Future<void> Function() onCancel,
 }) async {
-  final navigator = Navigator.of(context);
-  var cancelled = false;
-  showDialog<void>(
+  final navigator = Navigator.of(context, rootNavigator: true);
+  var done = false;
+  final route = DialogRoute<void>(
     context: context,
+    themes: InheritedTheme.capture(from: context, to: navigator.context),
     barrierDismissible: false,
     builder: (ctx) {
       final c = AircloneTheme.of(ctx);
@@ -251,28 +259,30 @@ Future<T?> _withProgress<T>(
             ],
           ),
         ),
-        actions: onCancel == null
-            ? null
-            : [
-                TextButton(
-                  onPressed: () async {
-                    cancelled = true;
-                    await onCancel();
-                    if (ctx.mounted) Navigator.of(ctx).pop();
-                  },
-                  child: const Text('Cancel'),
-                ),
-              ],
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+        ],
       );
     },
   );
+  final closed = navigator.push(route).then<T?>((_) {
+    if (!done) unawaited(onCancel());
+    return null;
+  });
   try {
-    final out = await work;
-    return cancelled ? null : out;
+    return await Future.any<T?>([work, closed]);
   } finally {
-    // Pop the spinner whether the work succeeded or threw, or it becomes a
-    // permanent modal barrier over the app. Cancel already popped it.
-    if (!cancelled && navigator.canPop()) navigator.pop();
+    // Whether the work succeeded or threw, or it becomes a permanent modal
+    // barrier over the app. Something else can be on top of it by now.
+    done = true;
+    if (route.isCurrent) {
+      navigator.pop();
+    } else if (route.isActive) {
+      navigator.removeRoute(route);
+    }
   }
 }
 

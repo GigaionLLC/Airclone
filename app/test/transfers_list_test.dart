@@ -31,6 +31,7 @@ class TestJobs extends JobsController {
 }
 
 const _mode = 'open_transfers_on_start';
+const _notice = 'Without the 1 link in it: inner.';
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -217,6 +218,34 @@ void main() {
       expect(panel, findsOneWidget, reason: 'asked for');
     }, variant: shellPlatform);
 
+    testWidgets('$name: says what was left out, and stays for it', (t) async {
+      for (final size in const [Size(1280, 800), Size(700, 600)]) {
+        final s = await open(t, size);
+        final id = await start(t, s);
+        jobsOf(s).update(id, notice: _notice);
+        await t.pumpAndSettle();
+        expect(find.text(_notice), findsNothing, reason: 'not before the end');
+        jobsOf(s).markDone(id, JobStatus.success);
+        await t.pumpAndSettle();
+        await t.pump(KitTransfersLeave.after * 2);
+        await t.pumpAndSettle();
+        expect(find.text(_notice), findsOneWidget, reason: '$size');
+        // With others: which one it is about.
+        final other = jobsOf(
+          s,
+        ).add(type: JobType.copy, source: 'work:Notes', dest: 'box:Notes').id;
+        jobsOf(s).markDone(other, JobStatus.success);
+        await t.pumpAndSettle();
+        expect(
+          find.text('1 of them is not complete. Photos. $_notice'),
+          findsOneWidget,
+          reason: '$size',
+        );
+        jobsOf(s).clearFinished();
+        await t.pumpWidget(const SizedBox());
+      }
+    }, variant: shellPlatform);
+
     testWidgets('$name: waits behind a question', (t) async {
       final s = await open(t, const Size(1280, 800));
       final home = s.scope().context;
@@ -242,6 +271,42 @@ void main() {
       expect(p.getBool(_mode), isFalse);
     }, variant: shellPlatform);
   }
+
+  testWidgets('narrow: the strip and the list say what was left out', (
+    t,
+  ) async {
+    final s = await explorer(t, const Size(420, 700));
+    final id = await start(t, s);
+    jobsOf(s).update(id, notice: _notice);
+    jobsOf(s).markDone(id, JobStatus.success);
+    await t.pumpAndSettle();
+    await t.pump(KitTransfersLeave.after * 2);
+    await t.pumpAndSettle();
+    expect(
+      find.descendant(of: strip, matching: find.text(_notice)),
+      findsOneWidget,
+    );
+    await t.tap(find.text('Show all'));
+    await t.pumpAndSettle();
+    expect(find.text(_notice), findsOneWidget);
+  }, variant: shellPlatform);
+
+  testWidgets('Airclone Style says what was left out', (t) async {
+    final s = await pumpShell(
+      t,
+      overrides: [
+        jobsControllerProvider.overrideWith(TestJobs.new),
+        jobsDockExpandedProvider.overrideWith((_) => true),
+      ],
+    );
+    final id = await start(t, s);
+    jobsOf(s).update(id, notice: _notice);
+    await t.pumpAndSettle();
+    expect(find.text(_notice), findsNothing);
+    jobsOf(s).markDone(id, JobStatus.success);
+    await t.pumpAndSettle();
+    expect(find.text(_notice), findsOneWidget);
+  }, variant: shellPlatform);
 
   testWidgets('the button has its name, progress and failures', (t) async {
     final s = await explorer(t, const Size(1000, 700));
