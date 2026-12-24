@@ -56,11 +56,9 @@ PATHS: list[tuple[str, str]] = [
     ("SECURITY", "packages/airclone_rc/lib/src/oauth_flow.dart"),
     ("SECURITY", "packages/airclone_rc/lib/src/log_redaction.dart"),
     ("SECURITY", "packages/airclone_rc/lib/src/librclone_object_server.dart"),
-    ("SECURITY", "tool/cla_check.py"),
     # This checker and its tests: weakening them weakens every merge after.
     ("SECURITY", "tool/carveout_paths.py"),
     ("SECURITY", "tool/test_carveout_paths.py"),
-    ("SECURITY", ".github/workflows/cla.yml"),
     ("SECURITY", "docker/"),
     ("SIGNING", "dev/secrets/"),
     ("SIGNING", "dev/vault/"),

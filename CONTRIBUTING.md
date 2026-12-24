@@ -1,8 +1,7 @@
 # Contributing to Airclone
 
 Thank you for helping. Airclone is young and still in beta, so the most useful contribution
-right now is a good bug report. Code is welcome too. This page covers both, and the one
-agreement a code contribution needs.
+right now is a good bug report. Code is welcome too. This page covers both.
 
 ## Reporting a bug or asking for a feature
 
@@ -38,56 +37,25 @@ people and AI agents alike. These rules come up most:
   [PRIVACY.md](PRIVACY.md) is a promise about that. Discuss any new outbound connection in an issue
   first.
 
-## The Contributor Agreement
+## Your contribution and its rights
 
-Everyone who writes a commit in a pull request signs the
-[Airclone Contributor Agreement](CLA.md) (the CLA) before it can be merged. You sign once, and it
-covers every pull request after that one.
+There is nothing to sign. **By contributing to this repository, you agree to these terms:**
 
-**How to sign.** When you open your first pull request, a bot comments on it. Reply with this
-comment, on its own:
+- **You allow Gigaion, LLC to use your contribution in any way**, in Airclone and in anything else it makes: to copy,
+  change, publish, sell and license it, under any license, open or closed, and to pass these rights on. This permission
+  is worldwide, free of charge and permanent, and cannot be taken back. It includes any patent of yours that your
+  contribution needs, and you will not use moral rights against such use.
+- **You keep the rights to your own work.** You can go on using it for anything you like.
+- **You confirm that you may give this permission:** the work is yours, and if your employer or somebody else has rights
+  to it, they have agreed. If you are not an adult where you live, a parent or guardian has agreed. Say so clearly when a
+  part comes [from somewhere else](#code-from-somewhere-else); that part stays under its own license.
 
-```
-I have read the Airclone CLA and I hereby sign it.
-```
+A contribution is anything you send to be included in the project, such as a pull request, a patch, or code, text or
+pictures in an issue. It comes as it is, without a warranty, and Gigaion does not have to use it.
 
-The `Airclone CLA` check turns green, and you are done.
-
-**What it means.** You transfer the copyright in your contribution to Gigaion, LLC, which
-publishes Airclone, and Gigaion gives you back a license to keep using your own work for anything
-you like, including in other projects. Gigaion can then publish your contribution on any terms:
-the AGPLv3, another license, closed source, or through app stores. You also promise that the work is
-yours to give. The [agreement](CLA.md) opens with a plain-language summary.
-
-**Why we ask.** There are three reasons:
-
-1. **App stores.** Airclone is sold on Apple's App Store and Mac App Store, whose terms are widely
-   considered incompatible with the AGPLv3. Gigaion can publish Airclone there only because it can
-   license all of the code on other terms. A single contribution it could use only under the
-   AGPLv3 would put those builds at risk.
-2. **Defending the code.** Only a copyright owner can take action against someone who copies
-   Airclone and ignores its license. With every contribution owned by one party, Gigaion can defend
-   the whole codebase, your part included.
-3. **The future.** The CLA keeps open the option to license future versions of Airclone
-   differently, including as closed source.
-
-**What it does not change.** Every version of Airclone released under the AGPLv3 stays licensed
-under the AGPLv3 for anyone who has a copy, including the code you contributed to it. Nobody can
-take that back, including Gigaion.
-
-**Contributing as part of your job?** If your employer owns what you write, they need to sign the
-[Corporate Contributor Agreement](CLA-CORPORATE.md) as well. You still sign the individual one.
-
-**Not yet an adult where you live** (under 18 in most places)? You cannot sign the CLA yourself
-(Section 8(a)). Get in touch through the [contact](#contact) below, and a parent or guardian can
-sign on your behalf.
-
-**If the check says a commit has "no GitHub account behind it",** the email on that commit is not
-linked to any GitHub account. Add the email to your account (**Settings → Emails**) and comment
-`recheck`, or rewrite the commit with an email that is linked.
-
-**Co-authors.** The check reads commit authors only. If someone else is credited in a
-`Co-authored-by:` line, they need to sign too. Ask them to comment the phrase on the pull request.
+**Why we need this.** Airclone is also sold in app stores, whose terms do not fit the AGPLv3. Gigaion can only publish it
+there if it may license all of the code on other terms too. Every version already released under the AGPLv3 stays under the
+AGPLv3 for everyone who has a copy.
 
 ## Using AI tools
 
@@ -95,7 +63,7 @@ AI-assisted contributions are welcome. Airclone itself is written by AI (see the
 [Built by AI](README.md#-built-by-ai) section). Three rules apply:
 
 - **You are responsible for everything you submit**, whether you typed it or a tool did. Read it,
-  understand it, and test it. The CLA says the same thing in Section 8(f).
+  understand it, and test it.
 - **Say so in the pull request.** If an AI tool wrote a substantial part of the change, name the
   tool in the description.
 - **Don't submit output you have not read.**
@@ -105,8 +73,8 @@ AI-assisted contributions are welcome. Airclone itself is written by AI (see the
 Do not copy code from another project, an answer site, or anywhere else without saying so in the
 pull request, with its source and its license. Code under a permissive license such as MIT, BSD or
 Apache-2.0 is usually fine. Code under a copyleft license (the GPL family, MPL and the like) is
-not: Gigaion could use it only on that license's terms, and that is exactly what the CLA exists to
-avoid.
+not: Gigaion could use it only on that license's terms, and that would keep
+Airclone out of the app stores.
 
 ## Making the change
 
@@ -138,18 +106,17 @@ Flutter lags the pinned version.
 
 ## What happens next
 
-CI runs, the CLA check runs, and a maintainer reviews the pull request. This is a small project, so
+CI runs, and a maintainer reviews the pull request. This is a small project, so
 a review can take a few days. We may ask for changes, or decline a change that does not fit where
 Airclone is going. That is a judgment about the project, not about your work.
 
 ## Contact
 
-For CLA questions, and to send a signed [Corporate Contributor Agreement](CLA-CORPORATE.md):
+For questions about the rights to a contribution:
 [billing@gigaion.com](mailto:billing@gigaion.com). Everything else goes through
 [issues](https://github.com/GigaionLLC/Airclone/issues).
 
 ## License
 
-Airclone is licensed under the [GNU Affero General Public License v3.0](LICENSE). Under the
-[CLA](CLA.md), the copyright in your contributions belongs to Gigaion, LLC, and it releases them as
-part of Airclone under that license.
+Airclone is licensed under the [GNU Affero General Public License v3.0](LICENSE). Your
+contributions are published as part of it, on the [terms above](#your-contribution-and-its-rights).

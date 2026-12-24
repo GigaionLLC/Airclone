@@ -64,7 +64,7 @@ Store shapes, contexts, and data models.
 | Adding an input field, a console/CLI surface, or a destructive action | [Validation Standards](wiki/core/11-validation-standards.md) | [Security](wiki/core/15-security.md) |
 | Anything that reads file **content**, spawns a process, or polls | [Performance & Reliability Standards](wiki/core/14-performance-standards.md) | [External Integrations](wiki/core/10-external-integrations.md) |
 | Native / platform build work (Android jniLibs, librclone, FUSE, channels) | [External Integrations](wiki/core/10-external-integrations.md) | [dev hub](dev/README.md) → `dev/android/`, `dev/desktop/` |
-| Reviewing or merging an outside pull request | [CONTRIBUTING](CONTRIBUTING.md) | [CLA](CLA.md). Never merge one, or copy code from one or from an issue, until its author's `Airclone CLA` status is green. Signing assigns the copyright to Gigaion, which must own every line to license it on non-AGPL terms (the App Store builds depend on it) |
+| Reviewing or merging an outside pull request | [CONTRIBUTING](CONTRIBUTING.md) | Contributing grants Gigaion the right to use it under any license ([terms](CONTRIBUTING.md#your-contribution-and-its-rights)); nobody signs. Never merge one whose author objects to those terms, or that holds somebody else's code under a copyleft license (the App Store builds depend on it) |
 | Replying to a bug report on a GitHub issue | [Bug-report replies](dev/bug-reports.md) | Plain and short, and close the issue with it. The mechanism goes in the commit message, not the reply |
 | Cutting a release | [dev hub](dev/README.md) (Release checklist) · [Store release playbook](dev/store-release-playbook.md) (a final `vX.Y.Z` tag ships to every store via `ship.yml`) | [`dev/releases/`](dev/releases/) — notes must exist **before** the tag |
 | A beta of rclone: in Settings, or in a test release | [Beta engine](dev/beta-engine.md) | `tool/beta_pin.py`. Never in a final tag or a store |
@@ -217,11 +217,8 @@ Store shapes, contexts, and data models.
     contributor. CI is not the soft target: a fork's run gets a read-only token and none of the
     secrets, and no PR-triggerable workflow here uses any. This machine is, and running the code is
     the only step that makes it reachable.
-    - **At merge time, read the bot's comment and the `cla-signatures` ledger — not the check's
-      colour.** A pull request that touches `.github/workflows/` can define a job named
-      `Airclone CLA` and report its own success under the context the ruleset requires. The sticky
-      comment names everyone who still has to sign, and the ledger branch is the record of who did.
-      Rule 9, turned on a status this repo publishes about itself.
+    - **A pull request that touches `.github/workflows/` can report any check as green.** Read what changed there, not the
+      check's colour. Rule 9.
 
 20. **A change to what a platform can do updates the platform checklist in the same commit.**
     [`docs/guide/platforms.md`](docs/guide/platforms.md) is the user-facing promise of which

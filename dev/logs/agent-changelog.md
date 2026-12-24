@@ -13,6 +13,17 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-24] - Contributing needs no signature any more
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `CONTRIBUTING.md`, `README.md`, `AGENT.md`, `.github/pull_request_template.md` (new), `ci.yml`, playbooks,
+`tool/check-docs.py`, `tool/carveout_paths.py`, system index; removed `CLA.md`, `CLA-CORPORATE.md`, `cla.yml`, `tool/cla_check.py`
+and its tests
+**Database/API Changes:** Rulesets "main: contributors have signed the CLA" and "cla-signatures" removed
+**Summary:** Jake found the agreement confusing for users. Contributing now grants Gigaion a permanent permission to use the
+work under any license, and the author keeps the copyright. Before, the copyright was transferred and each author signed in a
+comment. Nobody had ever signed, and no outside pull request was ever merged, so nothing is lost.
+
 ## [2026-12-24] - Store page tools: repairs after a second reading
 
 **Agent:** Claude Code (Claude Opus 5.6)

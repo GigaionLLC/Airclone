@@ -198,8 +198,8 @@ to rclone built by AI, and **air + clone**, copying your files through the air f
 ## Contributing
 
 Bug reports help the most. Code is welcome too: please read [CONTRIBUTING.md](CONTRIBUTING.md) first.
-Everyone who contributes code signs the [Contributor Agreement](CLA.md) once. It transfers the copyright in the
-contribution to Gigaion, LLC, and gives you a license back to use your own work however you like.
+There is nothing to sign: by contributing, you allow Gigaion, LLC to use your contribution in any way and under any license,
+and you keep the rights to your own work. [The exact terms](CONTRIBUTING.md#your-contribution-and-its-rights)
 
 For developers: [how the code is organized and built](wiki/core/04-directory-structure.md),
 [architecture](wiki/core/08-core-architecture.md), [all technical pages](wiki/core/00-system-index.md) and the
