@@ -10,6 +10,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../rclone/models/job.dart';
 import '../rclone/models/remote.dart';
 import 'engine_controller.dart';
+import 'reconnect.dart';
+import 'remotes_provider.dart';
+import 'sign_in_failure.dart';
 import 'windows_disks.dart';
 
 /// Storage totals for a remote, from rclone `operations/about`. Any field may be
@@ -96,6 +99,11 @@ class _Note {
   /// It cannot say, now or later.
   bool never = false;
 
+  /// It did not accept the sign-in. Every question is another attempt, and a
+  /// server may lock out who fails too often, so no timer asks again: only the
+  /// user, an edit of the remotes, or another engine.
+  bool refused = false;
+
   /// The question that is out.
   Object? out;
 }
@@ -122,11 +130,24 @@ class StorageBook extends Notifier<int> {
           note
             ..out = null
             ..never = false
+            ..refused = false
             ..at = null;
         }
         state++;
       },
     );
+    // Read anew after every edit and every new sign-in.
+    ref.listen(remotesProvider, (_, now) {
+      if (now.isLoading) return;
+      var any = false;
+      for (final note in _notes.values.where((n) => n.refused)) {
+        note
+          ..refused = false
+          ..at = null;
+        any = true;
+      }
+      if (any) state++;
+    });
     ref.listen(windowsDisksProvider, (was, now) {
       final gone = disksLost(was ?? '', now);
       if (gone.isEmpty) return;
@@ -148,8 +169,8 @@ class StorageBook extends Notifier<int> {
   bool isKnown(Remote remote) => _notes[remote.fs]?.known ?? false;
 
   /// How long until [remote] should be asked, if it is still on screen by then.
-  /// Null when there is nothing to wait for: it is being asked, it cannot say, or
-  /// nobody can see the window.
+  /// Null when there is nothing to wait for: it is being asked, it cannot say, it
+  /// refused the sign-in, or nobody can see the window.
   Duration? dueIn(Remote remote) {
     if (_hidden) return null;
     final note = _notes[remote.fs];
@@ -157,6 +178,7 @@ class StorageBook extends Notifier<int> {
     if (note.never || note.out != null) return null;
     final at = note.at;
     if (at == null) return Duration.zero;
+    if (note.refused && !note.changed) return null;
     final since = ref.read(storageClockProvider)().difference(at);
     // The clock was set back.
     if (since.isNegative) return Duration.zero;
@@ -184,20 +206,31 @@ class StorageBook extends Notifier<int> {
     final question = note.out = Object();
     note.changed = false;
     RemoteAbout? answer;
-    var never = false;
+    Object? error;
     try {
       final res = await RcApi(client).operations.about(remote.fs);
       int? n(String k) => res[k] is num ? (res[k] as num).toInt() : null;
       answer = RemoteAbout(total: n('total'), used: n('used'), free: n('free'));
     } catch (e) {
-      never = '$e'.contains("doesn't support about");
+      error = e;
     }
     if (_over || !identical(note.out, question)) return;
+    final refused =
+        error != null &&
+        signInFailureReason(
+              '$error',
+              remote: remote.name,
+              usesSignIn: ref.read(remoteUsesSignInProvider(remote.type)),
+            ) !=
+            null;
+    // What changed meanwhile is no reason to try the same sign-in again.
+    if (refused) note.changed = false;
     note
       ..out = null
       ..known = true
       ..at = ref.read(storageClockProvider)()
-      ..never = never
+      ..never = '$error'.contains("doesn't support about")
+      ..refused = refused
       ..last = answer ?? note.last
       ..failures = answer == null ? note.failures + 1 : 0;
     state++;
@@ -229,7 +262,8 @@ class StorageBook extends Notifier<int> {
       (note) =>
           // A disk goes by many names here, and costs nothing to ask.
           note.remote.isDisk ||
-          touched.any((t) => t.startsWith('${note.remote.name}:')),
+          !note.refused &&
+              touched.any((t) => t.startsWith('${note.remote.name}:')),
     );
   }
 

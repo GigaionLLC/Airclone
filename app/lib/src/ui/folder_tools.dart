@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../rclone/models/remote.dart';
 import '../state/browser_controller.dart';
 import '../state/file_ops.dart';
+import '../state/remote_about.dart';
 import 'dialog_body.dart';
 import 'op_failure.dart';
 import 'size_total.dart';
@@ -444,11 +445,14 @@ Future<void> confirmEmptyTrash(
   );
   if (ok != true || !context.mounted) return;
   final messenger = ScaffoldMessenger.of(context);
+  final storage = ref.read(storageBookProvider.notifier);
   final done = await runOrReport(
     context,
     "Couldn't empty the trash (not every remote has one)",
     () => ref.read(fileOpsProvider).cleanup(remote),
   );
-  if (!done || !messenger.mounted) return;
+  if (!done) return;
+  storage.changed(remote);
+  if (!messenger.mounted) return;
   messenger.showSnackBar(const SnackBar(content: Text('Trash emptied.')));
 }

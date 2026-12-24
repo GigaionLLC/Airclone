@@ -16,7 +16,10 @@ import '../../state/remote_about.dart';
 class PlaceStorage
     extends AutoDisposeFamilyNotifier<AsyncValue<RemoteAbout?>, Remote> {
   Timer? _timer;
-  bool _inLine = false;
+
+  /// Its place in the line, while it has one. A place from before the last
+  /// [build] does not count: its turn may have come when nothing was shown.
+  Object? _place;
   bool _shown = true;
 
   @override
@@ -27,6 +30,7 @@ class PlaceStorage
     });
     final ready = ref.watch(engineControllerProvider.select((e) => e.isReady));
     _shown = true;
+    _place = null;
     ref.listen(storageBookProvider, (_, _) => _plan());
     final book = ref.read(storageBookProvider.notifier);
     if (ready) scheduleMicrotask(_plan);
@@ -45,22 +49,25 @@ class PlaceStorage
     }
     _timer?.cancel();
     final due = book.dueIn(arg);
-    if (due == null || _inLine) return;
+    if (due == null || _place != null) return;
     if (due > Duration.zero) {
       _timer = Timer(due, _plan);
       return;
     }
     // It says so when there is one, through the book.
     if (ref.read(engineControllerProvider).client == null) return;
-    _inLine = true;
+    final place = _place = Object();
     ref
         .read(_turnsProvider(arg.isLocal))
-        .take<void>(() => _shown, () {
+        .take<void>(() => _shown && identical(_place, place), () {
           // From here on the book knows that the question is out.
-          _inLine = false;
+          _place = null;
           return book.ask(arg);
         })
-        .whenComplete(_plan);
+        .whenComplete(() {
+          if (identical(_place, place)) _place = null;
+          _plan();
+        });
   }
 }
 

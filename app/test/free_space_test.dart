@@ -9,10 +9,13 @@ import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/remote_about.dart';
+import 'package:airclone/src/state/remotes_provider.dart';
 import 'package:airclone/src/state/windows_disks.dart';
+import 'package:airclone/src/ui/folder_tools.dart';
 import 'package:airclone/src/ui/layout_kit/storage.dart';
+import 'package:airclone/src/ui/theme/app_theme.dart';
 import 'package:airclone_rc/airclone_rc.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 // flutter_test's binding also defines `EnginePhase`; hide it so ours wins.
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
@@ -38,6 +41,7 @@ class _Client implements RcloneClient {
   int free = 100;
   Object? failure;
   Completer<void>? hold;
+  Duration? takes;
 
   int count(Remote r) => asked.where((fs) => fs == r.fs).length;
 
@@ -51,6 +55,7 @@ class _Client implements RcloneClient {
     asked.add('${params!['fs']}');
     final answer = {'total': 1000, 'free': free};
     if (hold case final wait?) await wait.future;
+    if (takes case final time?) await Future<void>.delayed(time);
     if (failure case final e?) throw e;
     return answer;
   }
@@ -67,6 +72,8 @@ class _Engine extends EngineController {
 
   void restart(RcloneClient client) =>
       state = EngineUi(phase: EnginePhase.ready, client: client);
+
+  void starting() => state = const EngineUi(phase: EnginePhase.starting);
 }
 
 void main() {
@@ -160,6 +167,101 @@ void main() {
     await t.pump();
     expect(free(c, _work), 100);
   });
+
+  // Every question is a sign-in, and some servers lock out who fails too often.
+  for (final said in [
+    'couldn\'t get about: 401 Unauthorized',
+    'ssh: unable to authenticate, attempted methods [none password]',
+  ]) {
+    spaceTest('a refused sign-in is not tried again by itself: $said', (
+      t,
+      engine,
+      c,
+    ) async {
+      engine.failure = RcloneException('operations/about', said);
+      show(c, _work);
+      await t.pump();
+      for (var i = 0; i < 144; i++) {
+        await t.pump(const Duration(minutes: 10));
+        t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+        t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      }
+      final book = c.read(storageBookProvider.notifier);
+      book.jobsEnded([job(JobType.copy, 'box:Trip', 'work:Trip')]);
+      await t.pump(const Duration(hours: 1));
+      expect(engine.count(_work), 1);
+
+      // The user asks: once.
+      book.changed(_work);
+      await t.pump(const Duration(hours: 1));
+      expect(engine.count(_work), 2);
+
+      // The remote was edited, or signed in to again.
+      engine.failure = null;
+      c.invalidate(remotesProvider);
+      for (var i = 0; i < 5; i++) {
+        await t.pump(const Duration(milliseconds: 10));
+      }
+      expect(free(c, _work), 100);
+      expect(engine.count(_work), 3);
+    });
+  }
+
+  spaceTest('another engine is asked after a refused sign-in', (
+    t,
+    engine,
+    c,
+  ) async {
+    engine.failure = RcloneException('operations/about', '401 Unauthorized');
+    show(c, _work);
+    await t.pump();
+    final other = _Client()..free = 60;
+    (c.read(engineControllerProvider.notifier) as _Engine).restart(other);
+    await t.pump();
+    await t.pump();
+    expect(free(c, _work), 60);
+  });
+
+  for (final ms in [1, 5, 10, 30]) {
+    spaceTest('all are asked when the engine starts, $ms ms each', (
+      t,
+      engine,
+      c,
+    ) async {
+      final control = c.read(engineControllerProvider.notifier) as _Engine;
+      engine.takes = Duration(milliseconds: ms);
+      final places = [
+        for (final l in ['C', 'D', 'E', 'F'])
+          Remote(name: 'Disk ($l:)', type: 'local', fs: '$l:/', isLocal: true),
+      ];
+      control.starting();
+      await t.pumpWidget(
+        UncontrolledProviderScope(
+          container: c,
+          child: Consumer(
+            builder: (_, ref, _) {
+              for (final p in places) {
+                ref.watch(placeStorageProvider(p));
+              }
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+      control.restart(engine);
+      for (var i = 0; i < 60; i++) {
+        await t.pump(const Duration(milliseconds: 16));
+      }
+      expect([for (final p in places) free(c, p)], everyElement(100));
+      control.starting();
+      control.restart(engine..free = 60);
+      for (var i = 0; i < 60; i++) {
+        await t.pump(const Duration(milliseconds: 16));
+      }
+      expect([for (final p in places) free(c, p)], everyElement(60));
+      await t.pumpWidget(const SizedBox());
+    });
+  }
 
   spaceTest('a failure does not take the number away', (t, engine, c) async {
     show(c, _work);
@@ -274,6 +376,38 @@ void main() {
     await t.pump();
     await t.pump();
     expect(free(c, _disk), 80);
+  });
+
+  spaceTest('emptying the trash asks again there', (t, engine, c) async {
+    show(c, _work);
+    show(c, _box);
+    await t.pump();
+    await t.pump(const Duration(seconds: 40));
+    await t.pumpWidget(
+      UncontrolledProviderScope(
+        container: c,
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: Scaffold(
+            body: Consumer(
+              builder: (context, ref, _) => TextButton(
+                onPressed: () => confirmEmptyTrash(context, ref, 0, of: _work),
+                child: const Text('trash'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    engine.free = 160;
+    await t.tap(find.text('trash'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Empty'));
+    await t.pumpAndSettle();
+    expect(find.text('Trash emptied.'), findsOneWidget);
+    expect(free(c, _work), 160);
+    expect(engine.count(_box), 1);
+    await t.pumpWidget(const SizedBox());
   });
 
   spaceTest('nobody is asked about what is not on screen', (
