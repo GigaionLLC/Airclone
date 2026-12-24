@@ -13,6 +13,21 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-23] - The official website named where it belongs
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/website.dart` (new), `app/lib/src/ui/about_section.dart` (new),
+`app/lib/src/ui/settings_screen.dart`, `app/lib/src/headless/cli_info.dart`, `app/test/website_links_test.dart` (new),
+`app/pubspec.yaml`, `app/web/`, the Linux metainfo and desktop files, `app/windows/installer/airclone.iss`, `docker/`,
+`.github/ISSUE_TEMPLATE/config.yml`, `tool/asc_testflight.py`, `docs/guide/platforms.md`, `docs/store/README.md`,
+`wiki/core/07-state-context.md`, `packages/airclone_rc/README.md`, two scripts in `tool/`
+**Database/API Changes:** None
+**Summary:** airclone.app is now the home page in the installer, the Linux package, the Docker image and the public
+beta on TestFlight; source code, issues and releases stay on GitHub. Settings > About has `User guide` and `Website`
+in a direct download only. Copies from a store, the iPhone and iPad app and the Web UI do not have them, because the
+website offers downloads (Microsoft policy 10.2.5). The app opens the website only when a person presses a button.
+The short description is one sentence everywhere: "All your clouds in one file manager".
+
 ## [2026-12-23] - Notes of the final 1.2.0
 
 **Agent:** Claude Code (Claude Opus 5.6)
