@@ -214,17 +214,21 @@ ${toc ? `<nav class="d-toc" aria-label="On this page"><p>On this page</p>${toc}<
 
 // The start page of the guide: search, questions, all chapters, and what else the README of the guide says.
 {
-  const c = chapters.get('README'), at = linker(c.source, c.name);
+  // "Help and contact" is what the App Store shows as our support page, so it has to stay here: the
+  // stores send people to this address (docs/store, "Support address"), and Apple wants a real way to reach us on it.
+  const c = chapters.get('README'), at = linker(c.source, c.name), help = read(site, 'pages/help.html').trim();
+  for (const need of ['id="help"', `${settings.repo}/discussions"`, `${settings.repo}/issues"`]) if (!help.includes(need)) fail(`pages/help.html must have ${need}`);
   const rest = c.html.slice(c.html.indexOf('</table></div>', c.html.indexOf('id="the-pages"')) + '</table></div>'.length);
   if (!c.html.includes('id="the-pages"')) fail('docs/guide/README.md has no "The pages"');
   const row = f => { const p = chapters.get(f), h = hooks(c.source, c.name); return `<li><a href="${path.posix.basename(p.name)}">${escapeHtml(p.short)}</a>${p.about ? `<span>${render(p.about, h).html.replace(/^<p>|<\/p>$/g, '')}</span>` : ''}</li>`; };
   page(c.name, {
     title: 'Airclone user guide', kind: 'd-guide d-start', description: 'How to use Airclone: adding a cloud, copying, backups, schedules, phones, and what to do when something goes wrong.',
-    strip: `<div class="d-title"><div><h1 id="d-title">${escapeHtml(c.title)}</h1><p>For Airclone ${version}, on every device.</p></div></div>${search(true)}`,
+    strip: `<div class="d-title"><div><h1 id="d-title">${escapeHtml(c.title)}</h1><p>For Airclone ${version}, on every device. <a href="#help">Help and contact</a></p></div></div>${search(true)}`,
     body: `<div class="d-body" id="d-text" tabindex="-1">
 <section class="d-asks" aria-label="Common questions">
 ${json(site, 'pages/questions.json').map(g => `<div><h2>${escapeHtml(g.title)}</h2><ul>${g.ask.map(([q, to]) => `<li><a href="${at(to).href}">${escapeHtml(q)}</a></li>`).join('')}</ul></div>`).join('\n')}
 </section>
+${help}
 <section class="d-all" id="the-pages" aria-labelledby="all-h"><h2 id="all-h">All chapters</h2>
 ${groups.map(g => `<div class="d-group"><h3>${g.title}</h3><ul>${g.files.map(row).join('\n')}</ul></div>`).join('\n')}
 </section>
@@ -239,6 +243,7 @@ ${rest}
 {
   const names = [...order, 'README'].map(f => chapters.get(f)), parts = [];
   names.forEach((c, n) => { for (const p of c.parts) if (p.id !== 'the-pages') parts.push([n, p.id, p.title === c.short || !p.id ? '' : p.title, p.text.replace(/\s+/g, ' ').trim()]); });
+  parts.push([names.length - 1, 'help', 'Help and contact', plain(read(site, 'pages/help.html').replace(/<!--[\s\S]*?-->|<h2[\s\S]*?<\/h2>/g, '').replace(/<\/d[td]>/g, '. ')).replace(/\s+/g, ' ').trim()]);
   write('guide/search-index.js', `window.airclone = ${JSON.stringify({ pages: names.map(c => [path.posix.basename(c.name), c.short]), also: json(site, 'pages/search-words.json'), parts })};\n`.replace(/<\//g, '<\\/').replace(/[\u2028\u2029]/g, ''));
 }
 
