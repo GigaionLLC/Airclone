@@ -59,6 +59,8 @@ PATHS: list[tuple[str, str]] = [
     # This checker and its tests: weakening them weakens every merge after.
     ("SECURITY", "tool/carveout_paths.py"),
     ("SECURITY", "tool/test_carveout_paths.py"),
+    # Holds a write token while a stranger's pull request is open.
+    ("SECURITY", ".github/workflows/contribution-note.yml"),
     ("SECURITY", "docker/"),
     ("SIGNING", "dev/secrets/"),
     ("SIGNING", "dev/vault/"),
