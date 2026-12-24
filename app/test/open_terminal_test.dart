@@ -50,11 +50,11 @@ const _hostilePosix = [
   'ends with a space ',
 ];
 
-const _wt = r'C:\Users\Ann\AppData\Local\Microsoft\WindowsApps\wt.exe';
+const _wt = r'C:\Users\me\AppData\Local\Microsoft\WindowsApps\wt.exe';
 const _powerShell =
     r'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe';
 const _cmd = r'C:\Windows\System32\cmd.exe';
-const _windowsEnv = {'LocalAppData': r'C:\Users\Ann\AppData\Local'};
+const _windowsEnv = {'LocalAppData': r'C:\Users\me\AppData\Local'};
 
 FakeTerminalSystem _windows({
   Set<String> programs = const {_powerShell, _cmd},
@@ -86,7 +86,7 @@ FakeTerminalSystem _linux(
   links: links,
   broken: broken,
   inFlatpak: flatpak,
-  environment: {'XDG_CURRENT_DESKTOP': desktop, 'HOME': '/home/ann'},
+  environment: {'XDG_CURRENT_DESKTOP': desktop, 'HOME': '/home/me'},
 );
 
 Future<TerminalLaunch> _open(
@@ -218,10 +218,10 @@ void main() {
         );
 
     test('Terminal, or what the user has made the default', () async {
-      final plain = await _open(mac(), '/Users/ann/', 'Films');
+      final plain = await _open(mac(), '/Users/me/', 'Films');
       expect(plain.exe, '/usr/bin/open');
       expect(plain.args, ['-b', 'com.apple.Terminal', '.']);
-      expect(plain.folder, '/Users/ann/Films');
+      expect(plain.folder, '/Users/me/Films');
       // `open` ends at once, and its exit code says whether it worked.
       expect(plain.waits, isTrue);
 
@@ -240,8 +240,8 @@ void main() {
 
     test('a name is the working folder and nothing else', () async {
       for (final name in _hostilePosix) {
-        final got = await _open(mac(), '/Users/ann', name);
-        expect(got.folder, '/Users/ann/$name');
+        final got = await _open(mac(), '/Users/me', name);
+        expect(got.folder, '/Users/me/$name');
         expect(got.args, ['-b', 'com.apple.Terminal', '.']);
       }
     });
@@ -253,12 +253,12 @@ void main() {
         for (final name in _hostilePosix) {
           final got = await _open(
             _linux({'/usr/bin/$terminal'}),
-            '/home/ann',
+            '/home/me',
             name,
           );
           expect(got.exe, '/usr/bin/$terminal');
           expect(got.args, linuxTerminalArgs[terminal]);
-          expect(got.folder, '/home/ann/$name');
+          expect(got.folder, '/home/me/$name');
           expect(got.waits, isFalse);
         }
       }
@@ -271,7 +271,7 @@ void main() {
         texts: {xte: '#!/bin/sh\n --print-id)'},
         answers: {'$xte --print-id': 'org.gnome.Ptyxis.desktop:new-window\n'},
       );
-      final got = await _open(named, '/home/ann');
+      final got = await _open(named, '/home/me');
       expect(got.exe, '/usr/bin/ptyxis');
       expect(got.args, ['--new-window', '--working-directory=.']);
 
@@ -282,14 +282,14 @@ void main() {
           texts: {xte: '--print-id'},
           answers: {'$xte --print-id': id},
         );
-        final own = await _open(other, '/home/ann');
+        final own = await _open(other, '/home/me');
         expect(own.exe, xte);
         expect(own.args, isEmpty);
       }
 
       // An early one would run "--print-id" as a command.
       final early = _linux({xte}, texts: {xte: '#!/bin/sh'});
-      expect((await _open(early, '/home/ann')).exe, xte);
+      expect((await _open(early, '/home/me')).exe, xte);
       expect(early.asked, isEmpty);
     });
 
@@ -306,7 +306,7 @@ void main() {
           'org.gnome.desktop.default-applications.terminal exec';
       Future<String> gnome(String said) async => (await _open(
         _linux(all, desktop: 'ubuntu:GNOME', answers: {ask: said}),
-        '/home/ann',
+        '/home/me',
       )).exe;
       expect(await gnome("'tilix'\n"), '/usr/bin/tilix');
       expect(await gnome("'/usr/bin/tilix'\n"), '/usr/bin/tilix');
@@ -325,9 +325,9 @@ void main() {
         _linux(
           all,
           desktop: 'KDE',
-          texts: {'/home/ann/.config/kdeglobals': file},
+          texts: {'/home/me/.config/kdeglobals': file},
         ),
-        '/home/ann',
+        '/home/me',
       )).exe;
       expect(
         await kde('[General]\nTerminalApplication=tilix\n'),
@@ -340,7 +340,7 @@ void main() {
 
       final xfce = await _open(
         _linux({'/usr/bin/exo-open', '/usr/bin/xterm'}, desktop: 'XFCE'),
-        '/home/ann',
+        '/home/me',
       );
       expect(xfce.exe, '/usr/bin/exo-open');
       expect(xfce.args, ['--launch', 'TerminalEmulator']);
@@ -359,23 +359,23 @@ void main() {
           desktop: desktop,
           links: {'/usr/bin/x-terminal-emulator': ?link},
         ),
-        '/home/ann',
+        '/home/me',
       )).exe;
       expect(await exe('LXQt', '/usr/bin/konsole.wrapper'), '/usr/bin/konsole');
       expect(await exe('LXQt', '/opt/odd'), '/usr/bin/qterminal');
       expect(await exe('', null), '/usr/bin/konsole');
 
       final next = _linux(all, broken: {'/usr/bin/konsole'});
-      expect((await _open(next, '/home/ann')).exe, '/usr/bin/qterminal');
+      expect((await _open(next, '/home/me')).exe, '/usr/bin/qterminal');
       await expectLater(
-        openTerminalIn(_linux({}), '/home/ann', ''),
+        openTerminalIn(_linux({}), '/home/me', ''),
         _fails('No terminal was found'),
       );
     });
 
     test('programs come from folders of the system only', () async {
       final s = _linux({});
-      await expectLater(openTerminalIn(s, '/home/ann', ''), _fails('found'));
+      await expectLater(openTerminalIn(s, '/home/me', ''), _fails('found'));
       final folders = {
         for (final p in s.looked) p.substring(0, p.lastIndexOf('/')),
       };
@@ -391,12 +391,12 @@ void main() {
     test('a Flatpak starts the terminal of the computer', () async {
       final got = await _open(
         _linux({'/run/host/usr/bin/kgx'}, flatpak: true),
-        '/home/ann',
+        '/home/me',
         r'-e $(calc)',
       );
       expect(got.exe, '/usr/bin/flatpak-spawn');
       expect(got.args, ['--host', '/usr/bin/kgx']);
-      expect(got.folder, r'/home/ann/-e $(calc)');
+      expect(got.folder, r'/home/me/-e $(calc)');
 
       for (final own in ['/', '/tmp', '/app/x', '/etc', '/usr/share', '/run']) {
         await expectLater(
@@ -409,7 +409,7 @@ void main() {
           reason: own,
         );
       }
-      for (final shared in ['/run/media/ann/stick', '/var/home/ann', '/mnt']) {
+      for (final shared in ['/run/media/me/stick', '/var/home/me', '/mnt']) {
         final s = _linux({'/run/host/usr/bin/kgx'}, flatpak: true);
         expect((await _open(s, shared)).folder, shared);
       }
@@ -474,7 +474,7 @@ void main() {
     test('nothing of the AppImage goes along', () {
       expect(
         terminalEnvironment({
-          'APPIMAGE': '/home/ann/Airclone.AppImage',
+          'APPIMAGE': '/home/me/Airclone.AppImage',
           'APPDIR': '/tmp/.mount_a',
           'LD_LIBRARY_PATH': '/tmp/.mount_a/lib',
           'XDG_DATA_DIRS': '/tmp/.mount_a/share:/usr/share',
@@ -505,13 +505,13 @@ void main() {
       final drive = [on('work:', 'M:')];
       expect(path('work:', '', drive, true), 'M:\\');
       expect(path('work:', 'a/b c', drive, true), r'M:\a\b c');
-      final deep = [on('work:Films', '/home/ann/films')];
-      expect(path('work:', 'Films', deep, false), '/home/ann/films');
-      expect(path('work:', 'Films/New', deep, false), '/home/ann/films/New');
+      final deep = [on('work:Films', '/home/me/films')];
+      expect(path('work:', 'Films', deep, false), '/home/me/films');
+      expect(path('work:', 'Films/New', deep, false), '/home/me/films/New');
     });
 
     test('and nothing else is', () {
-      final deep = [on('work:Films', '/home/ann/films')];
+      final deep = [on('work:Films', '/home/me/films')];
       expect(path('work:', '', deep, false), isNull);
       expect(path('work:', 'Filmsy', deep, false), isNull);
       expect(path('other:', 'Films', deep, false), isNull);
