@@ -76,8 +76,8 @@ def _key(vk: int, up: bool) -> None:
     time.sleep(0.03)
 
 
-def _mouse(flags: int) -> None:
-    _send(INPUT(0, _U(mi=MOUSEINPUT(0, 0, 0, flags, 0, 0))))
+def _mouse(flags: int, data: int = 0) -> None:
+    _send(INPUT(0, _U(mi=MOUSEINPUT(0, 0, data & 0xFFFFFFFF, flags, 0, 0))))
 
 
 # --- The app ------------------------------------------------------------------
@@ -163,17 +163,29 @@ class App:
     def away(self) -> None:
         user32.SetCursorPos(1918, 1078)
 
-    def click(self, x: int, y: int, times: int = 1, right: bool = False) -> None:
+    def click(self, x: int, y: int, shift: bool = False) -> None:
         """Points are pixels of the picture."""
         l, t = self.corner()
         user32.SetCursorPos(l + x, t + y)
         time.sleep(0.25)
-        for _ in range(times):
-            _mouse(8 if right else 2)
-            time.sleep(0.04)
-            _mouse(16 if right else 4)
-            time.sleep(0.06)
-        time.sleep(0.45)
+        if shift:
+            _key(VK["shift"], False)
+        _mouse(2)
+        time.sleep(0.04)
+        _mouse(4)
+        if shift:
+            _key(VK["shift"], True)
+        time.sleep(0.5)
+
+    def wheel(self, x: int, y: int, notches: int) -> None:
+        """Down, or up when negative."""
+        l, t = self.corner()
+        user32.SetCursorPos(l + x, t + y)
+        time.sleep(0.2)
+        for _ in range(abs(notches)):
+            _mouse(0x0800, -120 if notches > 0 else 120)
+            time.sleep(0.05)
+        time.sleep(0.5)
 
     def drag(self, x: int, y: int, tx: int, ty: int) -> None:
         l, t = self.corner()
@@ -400,16 +412,13 @@ def rename_pc() -> None:
 
 def main_picture(lab: Lab) -> None:
     app = lab.start("main_picture", view="large")
-    lab.keep(app, "main_picture-plain")
-    app.type("sunr")
     app.command("Details pane")
     app.away()
-    app.still(3)
-    lab.keep(app, "main_picture-details")
-    app.command("Preview pane")
+    app.still()
+    app.click(375, 413)  # Dark cliffs
     app.away()
     app.still(3)
-    lab.keep(app, "main_picture-preview")
+    lab.keep(app, "main_picture")
     app.close()
 
 
@@ -430,6 +439,7 @@ def mac(lab: Lab) -> None:
     app.away()
     app.still()
     app.step("trip")
+    app.command("Preview pane")
     app.click(870, 545)  # Sunrise over the bay
     app.away()
     app.still(3)
@@ -470,10 +480,28 @@ def backup(lab: Lab) -> None:
     app.away()
     app.still()
     app.step("form")
+    app.click(484, 611)  # Also run while Airclone is closed: nobody has tested that in the Store's package
     app.click(1080, 262)  # What to back up: Choose
+    app.click(760, 530)  # Pictures
+    app.still()
+    app.step("pictures")
+    app.click(760, 417)  # Summer 2026
+    app.still()
+    app.step("summer")
+    app.click(1055, 763)  # Select this folder
+    app.step("chosen")
+    app.click(1080, 368)  # Where to keep it: Choose
+    app.wheel(760, 500, 20)
+    app.still()
+    app.step("clouds")
+    app.click(760, 670)  # Photo archive
+    app.still()
+    app.step("archive")
+    app.click(760, 351)  # Backups
+    app.still()
+    app.click(1055, 763)  # Select this folder
     app.away()
     app.still()
-    app.step("places")
     lab.keep(app, "backup")
     app.close()
 
@@ -493,7 +521,7 @@ def sync(lab: Lab) -> None:
     app.away()
     app.still()
     app.step("options")
-    app.click(1108, 833)  # Dry run
+    app.click(1108, 781)  # Dry run
     app.away()
     app.still(3)
     lab.keep(app, "sync")
@@ -513,18 +541,20 @@ def older_copy(work: str) -> None:
 
 
 def copying(lab: Lab) -> None:
-    both = tabs({"a": archive("Best of summer"), "b": server("Photos"), "side": 0})
-    app = lab.start("copying", open_tabs=both, view="large")
-    app.click(600, 500)
-    app.key("ctrl+a")
-    app.command("Copy to other pane")
+    app = lab.start("copying", open_tabs=tabs({"a": archive("Best of summer")}, {"a": server("Photos")}), view="large")
+    app.click(375, 248)
+    app.click(1329, 248, shift=True)  # eight photos, as many as the list has room for
+    app.key("ctrl+c", "ctrl+tab")
     app.away()
-    for i in range(12):
-        time.sleep(1.5)
+    app.still()
+    app.key("ctrl+v")
+    time.sleep(0.7)
+    app.key("ctrl+tab")
+    app.click(1402, 278)  # which files
+    app.away()
+    for i in range(16):
+        time.sleep(1)
         lab.keep(app, f"copying-{i:02d}")
-        if i == 3:
-            app.click(1402, 278)  # which files
-            app.away()
     app.close()
 
 
@@ -551,7 +581,7 @@ def main() -> int:
     failed = []
     wanted = [n for n in args.only.replace(" ", "").split(",") if n] or list(PICTURES)
     for name in wanted:
-        lab.clouds("300k" if name in SLOW else "off", PREPARE.get(name))
+        lab.clouds("100k" if name in SLOW else "off", PREPARE.get(name))
         try:
             PICTURES[name](lab)
         except (Exception, SystemExit) as e:  # the other pictures are still wanted
