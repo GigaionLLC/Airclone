@@ -79,11 +79,18 @@ gh workflow run play-listing.yml -f mode=apply      # sends it to Google's revie
   ([`play-ci-setup.md`](play-ci-setup.md) step 5). The last try to send a picture, on 2026-08-30, ended like this.
   `validate` does not find it.
 - Google shows a line break exactly where the text has one. The tool warns when a sentence is cut by one.
+- **Before the commit it reads everything back.** Lost line breaks, or pictures in another order, stop the run in
+  `validate` and `apply`, and nothing is sent.
+- **The three address headings** (website, support, privacy) must be in the document all together. A lost or
+  misspelled one is refused. Only an older document with none of them gets a warning, and the store keeps its address.
+- **Screenshots must be solid.** A picture that is see-through anywhere is refused. A raw phone screenshot
+  (1080x2400) is refused too: use `store-ready/phone`, which is 9:16.
 - Other languages, contact email and phone, the video, icon, feature graphic and TV banner stay as they are.
 
 Icon, feature graphic, TV banner, or a single set: **Actions → *Play Store listing images***
 ([`play-images.yml`](../.github/workflows/play-images.yml)), with the image `type`, its folder in `dir`, `replace=true`,
-and `mode=report` before `mode=apply`. Without `replace` Play **appends**, which leaves duplicates.
+and `mode=report` before `mode=apply`. Without `replace` Play **appends**, which leaves duplicates; it is only for adding a
+picture to a set, and then a folder with a single one is enough.
 
 **The privacy policy address: a step for a person.** The Google Play API has no field for it. Its app details hold only
 the default language, email, phone and website, and the listing only name, texts and video (checked in Google's API

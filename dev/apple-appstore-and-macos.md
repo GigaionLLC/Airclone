@@ -206,6 +206,10 @@ draft.
   <https://airclone.app/guide/>, and its part "Help and contact" is
   [`website/pages/help.html`](../website/pages/help.html). The website build stops
   when that part is gone. The audit compares both addresses with the listing doc.
+- **A listing doc with only some of the three address headings is refused**, and the audit
+  counts it as a gap. With none of them the store keeps its addresses, and the audit says
+  "NOT CHECKED".
+- **Keywords are limited to 100 bytes, not letters**: an accented letter is two.
 - **The screenshot calls are deprecated** since version 4.5.1 of Apple's API, in favour
   of the "App Asset Library". They still work and no end date is given (2026-12-23).
 - **`whatsNew` is required on every update, and it is per-VERSION.** Description

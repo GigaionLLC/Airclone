@@ -13,6 +13,18 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-24] - Store page tools: repairs after a second reading
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `tool/picture_alpha.py` (new), `tool/listing_fields.py`, `tool/play_edit.py`, `tool/play_images.py`,
+`tool/play_listing.py`, `tool/asc_listing.py`, `tool/asc_screenshots.py`, `tool/asc_build.py`, `tool/test_store_pages.py`,
+`play-images.yml`, `dev/google-play-store.md`, `dev/apple-appstore-and-macos.md`, this changelog
+**Database/API Changes:** None
+**Summary:** A lost or misspelled address heading is refused instead of leaving the old address in the store. Lost line
+breaks and a wrong picture order stop a Play run before the commit. See-through screenshots are refused before the old set
+is deleted. Apple's keywords are counted in bytes, and a new picture that is not in Apple's list yet is waited for. A lost
+connection to Google is a plain sentence. A single picture can be added to a set again. Nothing was sent to a store.
+
 ## [2026-12-23] - The Play store page and all addresses are sent from the repo
 
 **Agent:** Claude Code (Claude Opus 5.6)
