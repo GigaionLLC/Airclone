@@ -61,6 +61,35 @@ class Texts(unittest.TestCase):
         self.assertIn("no closing", self.problems(LISTING_DOC.rstrip().removesuffix("```")))
         self.assertIn("twice", self.problems(LISTING_DOC + "\n## Keywords\n\n```\nx\n```\n"))
 
+    def test_a_badly_merged_file_is_refused(self) -> None:
+        """Conflict markers and swallowed sections must never reach customers."""
+        for marker in ("<<<<<<< HEAD", "=======", ">>>>>>> feat/x", "||||||| base"):
+            with self.subTest(marker):
+                self.assertIn("merge conflict",
+                              self.problems(LISTING_DOC.replace("More text", f"{marker}\nMore text")))
+                # Between two blocks as well: the file was not merged to the end.
+                self.assertIn("merge conflict",
+                              self.problems(LISTING_DOC.replace(
+                                  "## Keywords", f"{marker}\n\n## Keywords")))
+        self.assertEqual(self.problems(LISTING_DOC.replace("More text", "== More text")), "")
+
+    def test_a_block_that_swallowed_the_next_section_is_refused(self) -> None:
+        for heading, following in (("Description", "Short description"),
+                                   ("Keywords", "Website address")):
+            with self.subTest(heading):
+                # The end of one block and the start of the next one are lost.
+                start = LISTING_DOC.index("\n```\n", LISTING_DOC.index(f"## {heading}") + len(
+                    heading) + 30)
+                following_at = LISTING_DOC.index(f"## {following}")
+                opening = LISTING_DOC.index("```\n", following_at)
+                doc = (LISTING_DOC[:start] + "\n\n" + LISTING_DOC[following_at:opening]
+                       + LISTING_DOC[opening + 4:])
+                self.assertIn(f'the block under "## {heading}" runs into', self.problems(doc))
+        # Only the end is lost, and the next block opens with a language name.
+        doc = LISTING_DOC.replace("with a dash.\n```\n\n## Short description (<= 270 chars)\n\n```",
+                                  "with a dash.\n\n```text")
+        self.assertIn('the block under "## Description" runs into', self.problems(doc))
+
     def test_limits(self) -> None:
         two = "Airclone.\nThe Visual C++ runtime is included.\n"
         for heading, good, bad in (
@@ -126,6 +155,10 @@ class Pictures(unittest.TestCase):
         self.assertIn("caption has 201", self.problems({"a.png": png()}, "a.png|" + "x" * 201))
         self.assertIn("not a PNG", self.problems({"a.png": b"JFIF" * 20}))
         self.assertIn("only .png", self.problems({"a.png": png(), "b.jpg": b"x"}))
+
+    def test_conflict_markers_in_the_captions(self) -> None:
+        self.assertIn("merge conflict", self.problems(
+            {"a.png": png()}, "<<<<<<< HEAD\na.png | A\n=======\na.png | B\n>>>>>>> feat/x\n"))
 
     def test_too_many(self) -> None:
         files = {f"{i:02}.png": png() for i in range(11)}

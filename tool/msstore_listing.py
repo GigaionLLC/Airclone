@@ -74,6 +74,9 @@ MAX_SIZE = (3840, 2160)
 # lines of the description. Certification failed on this on 2026-07-29.
 RUNTIME = re.compile(r"Visual C\+\+ runtime")
 
+# A line that git leaves behind when a merge was not finished.
+CONFLICT = re.compile(r"^(<{7}|\|{7}|>{7})( .*)?$|^={7}$", re.M)
+
 
 class ListingError(Exception):
     """The files cannot be sent as they are. The message lists every reason."""
@@ -109,11 +112,23 @@ def plain(text: str | None) -> str:
 # -- Reading the files --------------------------------------------------------
 
 
+def conflict(text: str) -> str | None:
+    """What to say when a file holds an unfinished merge, else None."""
+    found = CONFLICT.search(text)
+    if not found:
+        return None
+    line = text.count("\n", 0, found.start()) + 1
+    return f"line {line} is left over from a merge conflict: {found.group(0)!r}"
+
+
 def blocks(doc: str) -> dict[str, str | None]:
     """{heading: the first fenced block after it} for every `## ` heading.
 
     None when the heading has no complete block before the next heading. A
     trailing "(up to 7)" is not part of the name.
+
+    A block that holds a heading or the start of another block has lost its own
+    end. Everything up to the next ``` would go to customers, so it is refused.
     """
     out: dict[str, str | None] = {}
     heading = None
@@ -124,6 +139,9 @@ def blocks(doc: str) -> dict[str, str | None]:
                 if out.get(heading) is None:
                     out[heading] = "\n".join(inside).strip("\n")
                 inside = None
+            elif line.startswith(("## ", "```")):
+                raise ListingError(f'the block under "## {heading}" runs into {line!r}: '
+                                   "its closing ``` is missing")
             else:
                 inside.append(line)
         elif line.startswith("```"):
@@ -140,6 +158,9 @@ def blocks(doc: str) -> dict[str, str | None]:
 
 def read_texts(doc: str, listing: Listing) -> list[str]:
     """Fill `listing` from the file; return what is wrong with it."""
+    unfinished = conflict(doc)
+    if unfinished:
+        return [unfinished]
     try:
         found = blocks(doc)
     except ListingError as e:
@@ -225,6 +246,10 @@ def read_pictures(folder: str, captions_file: str, listing: Listing) -> list[str
         return [f"the folder {folder} is missing"]
     if not os.path.isfile(captions_file):
         return [f"the file {captions_file} is missing"]
+    with open(captions_file, encoding="utf-8") as f:
+        unfinished = conflict(f.read())
+    if unfinished:
+        return [f"{captions_file}: {unfinished}"]
     captions = read_captions(captions_file)
     names = sorted(n for n in os.listdir(folder)
                    if os.path.isfile(os.path.join(folder, n)) and not n.startswith("."))
@@ -323,21 +348,41 @@ def apply(base: dict, listing: Listing) -> list[Picture]:
     return list(listing.pictures)
 
 
-def differences(base: dict, listing: Listing) -> list[str]:
-    """What the Store holds that is not what we sent. Empty means all is well.
+def pictures_by_type(base: dict) -> dict[str, list[tuple]]:
+    """{image type: its pictures, in order}, without those marked for deletion."""
+    out: dict[str, list[tuple]] = {}
+    for i in base.get("images") or []:
+        if i.get("fileStatus") != "PendingDelete":
+            out.setdefault(str(i.get("imageType")), []).append(
+                (i.get("fileName"), plain(i.get("description"))))
+    return out
 
-    The three addresses are left out: the API ignores them.
+
+def differences(sent: dict, now: dict) -> list[str]:
+    """What one baseListing lost or changed between our request and the
+    read-back. Empty means all is well.
+
+    Every text and list that was sent must be there, not only the ones we set,
+    so this holds for the other languages too. Left out: the addresses (the API
+    ignores them) and fields that were sent empty (nothing to lose).
     """
-    out = [f"{name} is not the text that was sent" for name, text in listing.texts.items()
-           if plain(base.get(name)) != plain(text)]
-    out += [f"{name} are {base.get(name)}, not the {len(items)} that were sent"
-            for name, items in listing.lists.items()
-            if [plain(i) for i in base.get(name) or []] != [plain(i) for i in items]]
-    have = {(i.get("fileName"), plain(i.get("description"))) for i in screenshots(base)}
-    want = {(p.name, plain(p.caption)) for p in listing.pictures}
-    out += [f"screenshot missing, or with another caption: {n}" for n, _ in sorted(want - have)]
-    out += [f"screenshot that should be gone: {n}" for n, _ in
-            sorted(have - want, key=str) if n not in {w for w, _ in want}]
+    out = []
+    for name, value in sent.items():
+        if name in ADDRESSES.values() or not value:
+            continue
+        have = now.get(name)
+        if isinstance(value, str):
+            if not isinstance(have, str) or plain(have) != plain(value):
+                out.append(f"{name} is not the text that was sent")
+        elif isinstance(value, list) and all(isinstance(v, str) for v in value):
+            if [plain(str(v)) for v in have or []] != [plain(v) for v in value]:
+                out.append(f"{name} are {have}, not the {len(value)} that were sent")
+    want_pictures, have_pictures = pictures_by_type(sent), pictures_by_type(now)
+    for kind in sorted(want_pictures.keys() | have_pictures.keys()):
+        want, have = want_pictures.get(kind, []), have_pictures.get(kind, [])
+        if want != have:
+            out.append(f"the {kind} pictures are {[n for n, _ in have]}, sent were "
+                       f"{[n for n, _ in want]} (names, order and captions must match)")
     return out
 
 

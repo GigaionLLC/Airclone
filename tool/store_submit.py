@@ -302,6 +302,9 @@ def main() -> int:
     if os.path.isfile(args.release_notes):
         with open(args.release_notes, encoding="utf-8") as f:
             notes = f.read().strip()
+    unfinished = msstore_listing.conflict(notes)
+    if unfinished and (args.commit or args.stage or not args.delete_pending):
+        fail(f"{args.release_notes}: {unfinished}. Nothing was sent.")
     if msstore_listing.length(notes) > msstore_listing.MAX_RELEASE_NOTES:
         fail(f"{args.release_notes} has {msstore_listing.length(notes)} characters; the Store "
              f"takes {msstore_listing.MAX_RELEASE_NOTES}.")
@@ -352,13 +355,7 @@ def main() -> int:
                     f"submission {pid} (status {state}) blocks a new one.\n"
                     "Re-run with --delete-pending to supersede it, or finish it in Partner Center."
                 )
-            if state in IN_FLIGHT:
-                # Superseding a release under review is legitimate — a newer
-                # build should not wait behind an older one — but say plainly
-                # what is being thrown away.
-                print(f"::warning::superseding submission {pid}, which is in {state}.")
-            print(f"clearing pending submission {pid} (status {state})")
-            clear_pending(http, args.app_id, pid, state)
+            # Not cleared yet: first come the checks that can still refuse.
 
     last = app.get("lastPublishedApplicationSubmission", {}).get("id")
     print(f"last published submission: {last}")
@@ -408,10 +405,10 @@ def main() -> int:
             )
 
     lang = msstore_listing.find_language(live_listings)
-    if listing and live_listings and not lang:
+    if listing and not pricing_unknown and not lang:  # the live submission was read
         fail(f"the live submission has no {msstore_listing.LANGUAGE} listing, only "
-             f"{sorted(live_listings)}. Nothing was created. --keep-listing submits without "
-             "touching the texts.")
+             f"{sorted(live_listings)}. Nothing was created or deleted. --keep-listing submits "
+             "without touching the texts.")
 
     if not (args.commit or args.stage):
         if lang:
@@ -454,17 +451,36 @@ def main() -> int:
         print(f"--stage uploads it as a draft; --commit submits it at {BASE_PRICE_TIER}.")
         return 0
 
+    # Nothing refuses any more, so only now may an older submission go.
+    if pending:
+        if state in IN_FLIGHT:
+            # Superseding a release under review is legitimate — a newer build
+            # should not wait behind an older one — but say plainly what is
+            # being thrown away.
+            print(f"::warning::superseding submission {pid}, which is in {state}.")
+        print(f"clearing pending submission {pid} (status {state})")
+        clear_pending(http, args.app_id, pid, state)
+
     # ── 3. Create ───────────────────────────────────────────────────────────
     # This clones the last published submission, so the age rating, the other
     # languages and everything we do not name below carry over untouched.
+    #
+    # Without an id there may be a draft we cannot name, and deleting one we only
+    # guess is ours could delete somebody's own. So say it, and leave it.
+    maybe = "A draft may exist: look with mode 'dry-run' before another try."
     try:
         created = http.post(f"{API}/applications/{args.app_id}/submissions", timeout=120)
     except requests.RequestException as e:
-        # No answer, so no id: there may be a draft we cannot name, and deleting
-        # one we only guess is ours could delete somebody's own.
-        fail(f"create submission: no answer ({type(e).__name__}). A draft may exist: look with "
-             "mode 'dry-run' before another try.")
-    sub = check(created, "create submission")
+        fail(f"create submission: no answer ({type(e).__name__}). {maybe}")
+    if created.status_code >= 500:  # a server error can come after the work was done
+        fail(f"create submission failed [{created.status_code}]\n{created.text}\n{maybe}")
+    try:
+        sub = check(created, "create submission")
+    except ValueError:  # not JSON
+        sub = {}
+    if not sub.get("id"):
+        # The answer is not printed: it can hold the upload address, which is a key.
+        fail(f"create submission: the answer [{created.status_code}] names no submission. {maybe}")
     print(f"created submission {sub['id']}")
     with OwnDraft(http, args.app_id, sub["id"]) as draft:
         fill_and_send(http, args, draft, sub, notes, listing, live_pricing, pricing_unknown)
@@ -526,23 +542,25 @@ def check_price(now: dict, live_pricing: dict, pricing_unknown: str, stage: bool
             fail(f"{detail}.\nRefusing to commit. Investigate before another try.")
 
 
-def check_listing(now: dict, languages: list[str], lang: str | None,
-                  listing: msstore_listing.Listing | None) -> None:
-    """Refuse unless the Store holds the listing we sent and lost no language.
+def check_listing(now: dict, sent: dict, our_lang: str | None) -> None:
+    """Refuse unless the Store holds every listing as it was sent.
 
-    Also when staging: a wrong text is easy to miss in a draft, so there is no
-    "report and continue" here.
+    All languages, also with --keep-listing: nothing may get lost. Also when
+    staging: a wrong text is easy to miss in a draft, so there is no "report
+    and continue" here. our_lang is the one we set, None with --keep-listing.
     """
     listings = now.get("listings") or {}
-    lost = sorted(set(languages) - set(listings))
+    lost = sorted(set(sent) - set(listings))
     if lost:
         fail(f"the Store dropped the listing of {', '.join(lost)}. Refusing to go on.")
-    if listing:
-        bad = msstore_listing.differences(listings[lang].get("baseListing") or {}, listing)
+    for lang, entry in sent.items():
+        bad = msstore_listing.differences(entry.get("baseListing") or {},
+                                          listings[lang].get("baseListing") or {})
         if bad:
             fail(f"the listing {lang} did not arrive as it was sent:\n  - "
-                 + "\n  - ".join(bad)
-                 + "\nRefusing to go on. --keep-listing submits without touching the listing.")
+                 + "\n  - ".join(bad) + "\nRefusing to go on."
+                 + (" --keep-listing submits without touching the texts."
+                    if lang == our_lang else ""))
         print(f"listing {lang} read back as sent")
 
 
@@ -612,7 +630,7 @@ def fill_and_send(http: requests.Session, args: argparse.Namespace, draft: OwnDr
     def read_back_and_check() -> None:
         now = check(http.get(draft.url, timeout=60), "read back submission")
         check_price(now.get("pricing", {}), live_pricing, pricing_unknown, args.stage)
-        check_listing(now, list(listings), our_lang, listing)
+        check_listing(now, listings, our_lang)
 
     read_back_and_check()
 

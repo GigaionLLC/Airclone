@@ -148,6 +148,7 @@ class FakeStore:
         self.reads = 0                 # read-backs of our submission so far
         # called with (submission, number of this read) before we see it
         self.tamper = lambda sub, n: None
+        self.create_answer: Resp | None = None  # instead of the new submission
         self.put_status = 200
         self.commit_status = 200
         self.status = {"status": "PreProcessing"}
@@ -177,11 +178,15 @@ class FakeStore:
             return Resp(body=sub)
         if url == f"{API}/applications/{APP}/submissions/new/status":
             return Resp(body=self.status)
+        if url == f"{API}/applications/{APP}/submissions/old/status":
+            return Resp(body={"status": "PendingCommit"})
         raise AssertionError(f"unexpected GET {url}")
 
     def post(self, url: str, timeout: int = 0) -> Resp:
         if url == f"{API}/applications/{APP}/submissions":
             self.created = True
+            if self.create_answer is not None:
+                return self.create_answer
             return Resp(body={"id": "new", "fileUploadUrl": "https://blob/sas",
                               "applicationPackages": [{"fileName": "old.msix"}],
                               "listings": copy.deepcopy(self.live_listings),
@@ -418,6 +423,61 @@ class StoreSubmitTest(unittest.TestCase):
         self.assertEqual(self.run_tool(store, "--commit"), 1)
         self.assertFalse(store.created)
 
+    def test_conflict_markers_in_the_notes_stop_before_anything_is_created(self) -> None:
+        for flags in ((), ("--commit",), ("--stage",), ("--commit", "--keep-listing")):
+            store = FakeStore()
+            self.write(self.notes, "<<<<<<< HEAD\nOne.\n=======\nTwo.\n>>>>>>> feat/x\n")
+            with self.subTest(flags):
+                self.assertEqual(self.run_tool(store, *flags), 1)
+                self.assertFalse(store.created)
+                self.assertIn("merge conflict", self.out.getvalue())
+
+    def test_a_refusal_keeps_the_pending_submission(self) -> None:
+        """--delete-pending must not remove anything when the run then refuses."""
+        for name, store in {
+            "no English listing": FakeStore(live_listings={"de-de": LISTINGS["de-de"]}),
+            "no listing at all": FakeStore(live_listings={}),
+            "live price unreadable": FakeStore(live_status=500),
+            "not the advanced model": FakeStore(
+                live_pricing={**LIVE, "isAdvancedPricingModel": False}),
+        }.items():
+            store.pending = {"id": "old"}
+            with self.subTest(name):
+                self.assertEqual(self.run_tool(store, "--commit", "--delete-pending"), 1)
+                self.assertEqual(store.deleted, [])
+                self.assertFalse(store.created)
+
+    def test_delete_pending_supersedes_when_nothing_is_refused(self) -> None:
+        store = FakeStore()
+        store.pending = {"id": "old"}
+        self.assertEqual(self.run_tool(store, "--commit"), 1)  # never without being told
+        self.assertEqual((store.deleted, store.created), ([], False))
+        self.assertEqual(self.run_tool(store, "--commit", "--delete-pending"), 0)
+        self.assertEqual(store.deleted, [f"{API}/applications/{APP}/submissions/old"])
+        self.assertTrue(store.committed)
+
+    def test_the_clean_up_needs_no_live_submission(self) -> None:
+        store = FakeStore(live_status=500)
+        store.pending = {"id": "old"}
+        self.assertEqual(self.run_tool(store, "--delete-pending"), 0)
+        self.assertEqual(len(store.deleted), 1)
+
+    def test_a_create_without_a_clear_answer_warns_of_a_draft(self) -> None:
+        for name, answer, hint in (
+            ("gateway timeout", Resp(504, {"code": "x"}), True),
+            ("no id", Resp(200, {"fileUploadUrl": "https://blob/sas?sig=SECRET"}), True),
+            ("empty", Resp(201), True),
+            ("refused", Resp(409, {"code": "x"}), False),  # the Store said no: no draft
+        ):
+            store = FakeStore()
+            store.create_answer = answer
+            with self.subTest(name):
+                self.assertEqual(self.run_tool(store, "--commit"), 1)
+                self.assertEqual("A draft may exist" in self.out.getvalue(), hint)
+                self.assertNotIn("SECRET", self.out.getvalue())
+                self.assertEqual(store.deleted, [])  # no id, so nothing we may delete
+                self.assertIsNone(store.put_payload)
+
     def test_dry_run_shows_live_against_new(self) -> None:
         store = FakeStore()
         self.assertEqual(self.run_tool(store), 0)
@@ -489,6 +549,9 @@ class StoreSubmitTest(unittest.TestCase):
         def base(sub):
             return sub["listings"]["en-us"]["baseListing"]
 
+        def other(sub):
+            return sub["listings"]["de-de"]["baseListing"]
+
         def old_picture_is_back(sub):
             next(i for i in base(sub)["images"]
                  if i["fileName"] == "old1.png")["fileStatus"] = "Uploaded"
@@ -500,7 +563,15 @@ class StoreSubmitTest(unittest.TestCase):
             "picture": lambda s: base(s)["images"].pop(0),
             "caption": lambda s: base(s)["images"][0].update(description=""),
             "old picture": old_picture_is_back,
+            "order of pictures": lambda s: base(s)["images"].insert(0, base(s)["images"].pop(1)),
+            "logo": lambda s: base(s).update(images=[
+                i for i in base(s)["images"] if i["imageType"] == "Screenshot"]),
+            "title": lambda s: base(s).update(title=""),
+            "notes": lambda s: base(s).update(releaseNotes=""),
             "language": lambda s: s["listings"].pop("de-de"),
+            "text of another language": lambda s: other(s).update(description=""),
+            "notes of another language": lambda s: other(s).pop("releaseNotes"),
+            "picture of another language": lambda s: other(s).update(images=[]),
         }.items():
             for flag in ("--commit", "--stage"):
                 store = FakeStore()
@@ -508,11 +579,22 @@ class StoreSubmitTest(unittest.TestCase):
                 with self.subTest(name, flag=flag):
                     self.refused(store, flag)
 
+    def test_lost_texts_are_refused_with_keep_listing_too(self) -> None:
+        for lang in LISTINGS:
+            store = FakeStore()
+            store.tamper = lambda sub, n, l=lang: sub["listings"][l]["baseListing"].update(
+                description="")
+            with self.subTest(lang):
+                self.refused(store, "--commit", "--keep-listing")
+
     def test_line_ends_and_ignored_addresses_are_no_difference(self) -> None:
         def change(sub: dict, n: int) -> None:
             b = sub["listings"]["en-us"]["baseListing"]
             b["description"] = b["description"].replace("\n", "\r\n") + "\r\n"
             b["websiteUrl"] = "https://old.example/"
+            b["supportContact"] = None
+            # Another way to say "nothing", and a field we never sent.
+            sub["listings"]["de-de"]["baseListing"].update(features=[], recommendedHardware=None)
             b["images"] = [i for i in b["images"] if i["fileStatus"] != "PendingDelete"]
 
         store = FakeStore()
