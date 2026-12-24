@@ -1,0 +1,79 @@
+name: Windows screenshots
+
+# Takes the raw pictures for the Microsoft Store from the RELEASED Windows app,
+# on a throw-away machine, with invented clouds. It publishes nothing: the
+# pictures are an artifact of the run, and a person frames them (dev/store/frame.py),
+# looks at them and puts them into Partner Center.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release to take them from'
+        required: false
+        default: 'v1.2.0'
+      only:
+        description: 'Names of pictures in dev/store/windows/shots.py, with a comma between them (blank = all)'
+        required: false
+        default: ''
+  push:
+    branches: [store/shots-windows]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-screenshots-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  pictures:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      TAG: ${{ inputs.tag || 'v1.2.0' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with: { ref: store-demo-kit, path: kit }
+
+      - name: The released app (verified)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = 'airclone-windows-x64.zip'
+          gh release download $env:TAG --repo $env:GITHUB_REPOSITORY --pattern $zip --pattern SHA256SUMS --dir dl
+          if ($LASTEXITCODE) { throw 'could not download the release' }
+          $line = Get-Content dl/SHA256SUMS | Where-Object { ($_ -split '\s+')[-1].TrimStart('*', '.', '/') -eq $zip } | Select-Object -First 1
+          if (-not $line) { throw "no checksum for $zip" }
+          $want = ($line -split '\s+')[0]
+          $have = (Get-FileHash "dl/$zip" -Algorithm SHA256).Hash
+          if ($have -ne $want) { throw "checksum mismatch: expected $want, got $have" }
+          Expand-Archive "dl/$zip" -DestinationPath C:\Airclone
+          Get-ChildItem C:\Airclone | Select-Object Name, Length
+
+      - name: A clean desktop of 1920x1080
+        shell: powershell
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          Start-Sleep 3
+          Get-DisplayResolution
+          (New-Object -ComObject Shell.Application).MinimizeAll()
+          Get-PSDrive -PSProvider FileSystem
+
+      - name: The pictures
+        shell: pwsh
+        env:
+          ONLY: ${{ inputs.only }}
+        run: |
+          python -m pip install --disable-pip-version-check pillow==12.0.0
+          python dev/store/windows/shots.py --app C:\Airclone --kit kit --out shots --only "$env:ONLY"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: windows-screenshots
+          path: shots
+          retention-days: 14
