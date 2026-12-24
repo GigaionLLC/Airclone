@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/browser_controller.dart';
+import '../../state/device_form.dart';
 import '../../state/explorer_view.dart';
 import '../../state/layout_options.dart';
 import '../commands/app_commands.dart';
@@ -22,10 +23,10 @@ import 'explorer_compact_sheet.dart';
 import 'explorer_compact_tabs.dart';
 import 'explorer_form.dart';
 import 'explorer_frame.dart';
+import 'explorer_home.dart';
 import 'explorer_menu_commands.dart';
 import 'explorer_nav_pane_label.dart';
 import 'explorer_nav_row_button.dart';
-import 'explorer_nav_row_path.dart';
 import 'explorer_style.dart';
 import 'explorer_tabs_button.dart';
 
@@ -143,8 +144,8 @@ class _ExplorerCompactTopBarState extends ConsumerState<ExplorerCompactTopBar> {
             ),
           ],
           KitMenuItem(
-            label: kExplorerHome,
-            icon: FluentIcons.desktop_20_regular,
+            label: ref.read(deviceFormProvider).thisOneTitle,
+            icon: explorerHomeIcon(ref.read(deviceFormProvider)),
             on: remote == null,
             onSelected: ctrl.goHome,
           ),
@@ -189,7 +190,7 @@ class _ExplorerCompactTopBarState extends ConsumerState<ExplorerCompactTopBar> {
     final scope = widget.commands ? _scopeWidth : 0.0;
     final title = st.activeIsConsole
         ? 'Console'
-        : st.segments.lastOrNull ?? remote?.name ?? kExplorerHome;
+        : st.segments.lastOrNull ?? remote?.name ?? explorerHomeName(ref);
     return Container(
       // Higher where the name of a remote takes more lines.
       constraints: BoxConstraints(minHeight: height),

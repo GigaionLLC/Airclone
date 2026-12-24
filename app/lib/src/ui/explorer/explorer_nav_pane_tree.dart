@@ -413,12 +413,13 @@ class ExplorerNavItem {
   bool get isDivider => kind == ExplorerNavKind.divider;
 }
 
-/// The rows on screen, top to bottom.
+/// The rows on screen, top to bottom. [home] is what the start page is called.
 List<ExplorerNavItem> explorerNavItems({
   required ExplorerNavTree tree,
   required List<KitPlace> pins,
   required List<KitPlace> drives,
   required AsyncValue<List<KitPlace>> remotes,
+  required String home,
 }) {
   final rows = <ExplorerNavItem>[];
 
@@ -478,7 +479,7 @@ List<ExplorerNavItem> explorerNavItems({
     ExplorerNavItem(
       kind: ExplorerNavKind.thisPc,
       id: ExplorerNavTree.pcHead,
-      label: 'This PC',
+      label: home,
       canExpand: drives.isNotEmpty,
       expanded: pcOpen && drives.isNotEmpty,
     ),

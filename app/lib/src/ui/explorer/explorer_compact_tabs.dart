@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/browser_controller.dart' show PaneKind;
+import '../../state/device_form.dart';
 import '../../state/window_tabs.dart';
 import '../commands/app_commands.dart';
 import '../commands/command_menus.dart';
@@ -12,6 +13,7 @@ import '../overflow_name.dart';
 import '../theme/tokens.dart';
 import 'explorer_command_icons.dart';
 import 'explorer_compact_sheet.dart';
+import 'explorer_home.dart';
 import 'explorer_nav_row_button.dart';
 import 'explorer_style.dart';
 
@@ -105,7 +107,7 @@ class ExplorerCompactTabs extends ConsumerWidget {
   }
 }
 
-class _TabRow extends StatelessWidget {
+class _TabRow extends ConsumerWidget {
   const _TabRow({
     super.key,
     required this.tab,
@@ -121,7 +123,7 @@ class _TabRow extends StatelessWidget {
   final VoidCallback onMenu;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final s = ExplorerStyle.of(context);
     final side = tab.sides[tab.side];
     return Material(
@@ -150,7 +152,7 @@ class _TabRow extends StatelessWidget {
                           tab.kind == PaneKind.console
                               ? FluentIcons.window_console_20_regular
                               : side.isHome
-                              ? FluentIcons.desktop_20_regular
+                              ? explorerHomeIcon(ref.watch(deviceFormProvider))
                               : FluentIcons.folder_20_regular,
                           size: 22,
                           color: front ? s.c.primary : s.c.textMuted,

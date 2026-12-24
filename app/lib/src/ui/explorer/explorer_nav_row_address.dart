@@ -99,7 +99,7 @@ class _ExplorerAddressBarState extends ConsumerState<ExplorerAddressBar> {
     if (!_editing) {
       _text.text = widget.remote == null
           ? ''
-          : explorerAddress(widget.remote, widget.path);
+          : addressOf(widget.remote!, widget.path);
       setState(() => _editing = true);
     }
     _text.selection = TextSelection(
@@ -122,14 +122,18 @@ class _ExplorerAddressBarState extends ConsumerState<ExplorerAddressBar> {
     // The address as it was offered: nothing to work out, only to list again.
     final same =
         widget.remote != null &&
-        typed == explorerAddress(widget.remote, widget.path);
+        typed == addressOf(widget.remote!, widget.path);
     final (:remote, :path, :problem) = same
         ? (remote: widget.remote, path: widget.path, problem: null)
         : readAddress(typed, current: widget.remote, places: allPlaces(ref));
-    if (remote == null) {
+    if (problem != null) {
       setState(() => _problem = problem);
       _focus.requestFocus();
       return;
+    }
+    if (remote == null) {
+      _leave();
+      return ref.read(provider.notifier).goHome();
     }
     if (same || path.isEmpty) {
       _leave();

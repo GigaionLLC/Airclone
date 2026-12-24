@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../rclone/models/remote.dart';
+import 'device_words.dart';
 import 'host_platform.dart';
 import 'mac_bookmarks.dart';
 
@@ -23,6 +24,9 @@ enum LocalKind {
   drive,
   root,
   folder,
+
+  /// All that there is of an iPhone or iPad: the app's own folder.
+  device,
 }
 
 /// A local-filesystem shortcut surfaced in the sidebar. Browsing it uses rclone's
@@ -54,7 +58,7 @@ class LocalLocation {
   );
 
   Map<String, dynamic> toJson() => {
-    'name': remote.name,
+    'name': storedFolderName(remote.name),
     'fs': remote.fs,
     'kind': kind.name,
     if (bookmark != null) 'bookmark': bookmark,
@@ -62,15 +66,18 @@ class LocalLocation {
 
   factory LocalLocation.fromJson(Map<String, dynamic> j) => LocalLocation(
     remote: Remote(
-      name: (j['name'] ?? '') as String,
+      name: shownFolderName((j['name'] ?? '') as String),
       type: 'local',
       fs: (j['fs'] ?? '') as String,
       isLocal: true,
     ),
-    kind: LocalKind.values.firstWhere(
-      (k) => k.name == j['kind'],
-      orElse: () => LocalKind.folder,
-    ),
+    // Until 1.2.0 it was stored as the folder for documents.
+    kind: storedFolderName((j['name'] ?? '') as String) == kOnMyDevice
+        ? LocalKind.device
+        : LocalKind.values.firstWhere(
+            (k) => k.name == j['kind'],
+            orElse: () => LocalKind.folder,
+          ),
     // Absent for every pre-bookmark entry and on every non-MAS platform.
     bookmark: j['bookmark'] as String?,
   );
@@ -190,12 +197,12 @@ List<LocalLocation> buildIosUserFolders(String documentsRoot) {
   return [
     LocalLocation(
       remote: Remote(
-        name: 'On My Device',
+        name: shownFolderName(kOnMyDevice),
         type: 'local',
         fs: fsRoot(documentsRoot),
         isLocal: true,
       ),
-      kind: LocalKind.documents,
+      kind: LocalKind.device,
     ),
   ];
 }
@@ -493,29 +500,3 @@ class CollapsedSections extends Notifier<Set<String>> {
 
 final collapsedSectionsProvider =
     NotifierProvider<CollapsedSections, Set<String>>(CollapsedSections.new);
-
-/// Heading for the section listing the machine's own disks and folders.
-///
-/// On the Web UI this is the **host's** storage, never the viewer's. A phone
-/// showing the Web UI is a screen: the disks under this heading belong to the
-/// machine running Airclone, and a mount made from here appears there too. The
-/// phone shell used to head that list "This phone", which told the user the
-/// opposite of the truth about where their files were — the one piece of
-/// wording in the app that a remote UI makes actively false.
-///
-/// [phoneShell] is which layout is asking (the width-gated phone shell, or the
-/// desktop one), not which device it is running on; an Android tablet gets the
-/// desktop shell and still wants "This device".
-String localStorageSectionTitle({
-  required bool isTelevision,
-  required bool phoneShell,
-}) {
-  if (HostPlatform.isWeb) return 'Host computer';
-  if (isTelevision) return 'This TV';
-  if (phoneShell) return 'This phone';
-  // iPads get the desktop layout via the 700px width gate, so without the iOS
-  // test here it called an iPad "This computer".
-  return (HostPlatform.isAndroid || HostPlatform.isIOS)
-      ? 'This device'
-      : 'This computer';
-}

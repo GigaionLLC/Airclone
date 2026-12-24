@@ -100,6 +100,7 @@ class _ConfirmRemoveAllState extends State<_ConfirmRemoveAll> {
     final c = AircloneTheme.of(context);
     final n = widget.names.length;
     return AlertDialog(
+      scrollable: true,
       backgroundColor: c.surfaceRaised,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(Radii.md),

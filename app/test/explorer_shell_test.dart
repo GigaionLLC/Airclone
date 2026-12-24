@@ -534,9 +534,12 @@ void main() {
     final p = await SharedPreferences.getInstance();
     expect(p.getBool('explorer_details'), isFalse);
     expect(p.getDouble('explorer_nav_width'), 200);
-    // A narrow window has no room for it, and brings it back when it has.
+    // It stays beside the files in a smaller window. The narrowest has no room
+    // for it, and brings it back when it has.
     await shell.click(_button('details'));
     await shell.resize(const Size(959, 800));
+    expect(find.byType(ExplorerDetailsPane), findsOneWidget);
+    await shell.resize(const Size(599, 800));
     expect(find.byType(ExplorerDetailsPane), findsNothing);
     await shell.resize(const Size(1000, 800));
     expect(find.byType(ExplorerDetailsPane), findsOneWidget);

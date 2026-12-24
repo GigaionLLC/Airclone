@@ -7,6 +7,7 @@ import '../overflow_name.dart';
 import '../theme/motion.dart';
 import '../theme/tokens.dart';
 import 'explorer_form.dart';
+import 'explorer_home.dart';
 import 'explorer_icons.dart';
 import 'explorer_nav_pane_label.dart';
 import 'explorer_nav_pane_tree.dart';
@@ -104,9 +105,8 @@ class _ExplorerNavPaneRowState extends State<ExplorerNavPaneRow> {
     Widget glyph(IconData data, Color color) =>
         Icon(data, size: ExplorerNavPaneRow._iconSize, color: color);
     return switch (item.kind) {
-      ExplorerNavKind.thisPc => glyph(
-        FluentIcons.desktop_16_regular,
-        s.c.primary,
+      ExplorerNavKind.thisPc => const ExplorerHomeIcon(
+        size: ExplorerNavPaneRow._iconSize,
       ),
       ExplorerNavKind.cloud => glyph(FluentIcons.cloud_16_regular, s.c.primary),
       ExplorerNavKind.addRemote => glyph(

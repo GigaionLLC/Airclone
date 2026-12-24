@@ -38,6 +38,7 @@ import 'mac_panels.dart';
 import 'mac_region.dart';
 import 'mac_sidebar.dart';
 import 'mac_style.dart';
+import 'mac_toolbar.dart' show macHomeName;
 import 'mac_touch_form.dart';
 
 /// An open Quick Look. [entry] is one that was clicked but is not selected: it is
@@ -702,7 +703,9 @@ class _MacQuickLookPanelState extends ConsumerState<MacQuickLookPanel> {
     );
     if (!entry.file.isDir && hasPreview(entry.file)) return look;
     // A card: there is nothing to look into.
-    final facts = MacFacts.of(context, scope.state, [entry]);
+    final facts = MacFacts.of(context, scope.state, [
+      entry,
+    ], home: macHomeName(ref));
     return Padding(
       padding: const EdgeInsets.all(Space.x5),
       child: Row(

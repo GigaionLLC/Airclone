@@ -69,7 +69,7 @@ class ExplorerTvStyle extends KitTvStyle {
   @override
   Widget icon(KitTvIcon icon, {double? size, Color? color}) => Icon(
     switch (icon) {
-      KitTvIcon.home => FluentIcons.desktop_24_regular,
+      KitTvIcon.home => FluentIcons.tv_24_regular,
       KitTvIcon.transfers ||
       KitTvIcon.otherSide => FluentIcons.arrow_swap_24_regular,
       KitTvIcon.settings => FluentIcons.settings_24_regular,

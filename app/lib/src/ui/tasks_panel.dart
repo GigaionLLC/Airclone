@@ -1072,6 +1072,7 @@ Future<({String resyncMode, bool dryRun})?> showBaselineDialog(
       final c = AircloneTheme.of(dctx);
       return StatefulBuilder(
         builder: (dctx, setState) => AlertDialog(
+          scrollable: true,
           backgroundColor: c.surfaceRaised,
           title: const Text('Establish two-way baseline'),
           content: DialogBody(

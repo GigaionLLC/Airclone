@@ -6,6 +6,7 @@ import '../rclone/models/remote.dart';
 import '../state/advanced_mode.dart';
 import '../state/android_native.dart';
 import '../state/browser_controller.dart';
+import '../state/device_form.dart';
 import '../state/engine_controller.dart';
 import '../state/local_locations.dart';
 import '../state/pane_layout.dart';
@@ -15,6 +16,7 @@ import 'browser_pane.dart';
 import 'engine_gate.dart';
 import 'jobs_dock.dart';
 import 'layout_kit/kit_tv_parts.dart' show kitTvLine;
+import 'layout_kit/service_name.dart';
 import 'layout_kit/transfers_open.dart';
 import 'layout_kit/transfers_strip.dart';
 import 'mobile_action_sheets.dart';
@@ -320,13 +322,7 @@ class _MobileLocations extends ConsumerWidget {
           ],
         ),
         if (needsAccess) const StorageAccessBanner(),
-        _header(
-          c,
-          localStorageSectionTitle(
-            isTelevision: androidIsTelevision,
-            phoneShell: true,
-          ),
-        ),
+        _header(c, ref.watch(deviceFormProvider).thisOneTitle),
         for (final d in drives) _tile(context, ref, d.remote, d.kind),
         for (final l in locations) _tile(context, ref, l.remote, l.kind),
         _header(
@@ -414,7 +410,10 @@ class _MobileLocations extends ConsumerWidget {
       ),
       subtitle: r.isLocal
           ? null
-          : Text(r.type, style: TextStyle(color: c.textFaint, fontSize: 12)),
+          : Text(
+              serviceName(r.type),
+              style: TextStyle(color: c.textFaint, fontSize: 12),
+            ),
       trailing: cloudActions
           ? IconButton(
               icon: Icon(Icons.more_vert, size: 20, color: c.textFaint),
@@ -437,6 +436,7 @@ class _MobileLocations extends ConsumerWidget {
     LocalKind.drive => Icons.smartphone_outlined,
     LocalKind.root => Icons.smartphone_outlined,
     LocalKind.folder => Icons.folder_outlined,
+    LocalKind.device => Icons.smartphone_outlined,
   };
 }
 
@@ -541,7 +541,9 @@ class _MobilePaneHeader extends ConsumerWidget {
         : (state.path.isEmpty ? remote.name : state.path.split('/').last);
     final subtitle = !hasRemote
         ? 'Pick a location'
-        : (state.path.isEmpty ? remote.type : '${remote.name}/${state.path}');
+        : (state.path.isEmpty
+              ? serviceName(remote.type)
+              : '${remote.name}/${state.path}');
 
     return Container(
       height: 52,

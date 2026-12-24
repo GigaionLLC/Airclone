@@ -18,7 +18,7 @@ an error anyone would read as "the folder moved".
 
 | # | Shows |
 | :-- | :--- |
-| `01-home` | the sidebar — On My Device, and the Demo Cloud remote |
+| `01-home` | the sidebar — On My iPhone or On My iPad, and the Demo Cloud remote |
 | `02-remote` | browsing that remote: Photos, Documents, Videos |
 | `03-photos` | the photographs, with real names and sizes |
 | `04-on-my-device` | the app's own folder, which is all of "local" on iOS |

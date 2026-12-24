@@ -304,7 +304,7 @@ PROBE conf=  remote = .../Application/CB2C6DC7-.../Documents
 The demo remote therefore points at **`/tmp/airclone-demo`** on the host. A
 simulator app is a host process and can read host paths, so that survives any
 number of reinstalls. Content is still copied into each container as well,
-because that is what *On My Device* legitimately shows.
+because that is what *On My iPhone* legitimately shows.
 
 ### Never revoke a certificate under a build in review
 

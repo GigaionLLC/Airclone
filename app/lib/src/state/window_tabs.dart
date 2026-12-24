@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../rclone/models/remote.dart';
 import 'arranged_layout.dart';
 import 'browser_controller.dart';
+import 'device_form.dart';
 import 'engine_controller.dart';
 import 'pane_layout.dart';
 import 'remotes_provider.dart';
@@ -68,6 +69,8 @@ class WindowTabs extends Notifier<WindowTabsState> {
 
   @override
   WindowTabsState build() {
+    // A phone that unfolds is a tablet, and is called one.
+    ref.listen(deviceFormProvider, (_, _) => _publish());
     ref.onDispose(() {
       _on = false;
       _wins.clear();
@@ -626,9 +629,10 @@ class WindowTabs extends Notifier<WindowTabsState> {
 
   void _publish() {
     if (!_on || _busy) return;
+    final home = ref.read(deviceFormProvider).thisOneTitle;
     final next = WindowTabsState(
       enabled: true,
-      tabs: [for (final w in _wins) w.info],
+      tabs: [for (final w in _wins) w.info(home)],
       current: _wins.indexOf(_current),
       canReopen: _closed.isNotEmpty,
     );
@@ -799,26 +803,23 @@ class _Win {
   bool get isConsole => a.kind == PaneKind.console;
   PaneTab get shown => side == 0 ? a : b;
 
-  WindowTab get info => WindowTab(
+  /// [home] is what the start page is called.
+  WindowTab info(String home) => WindowTab(
     id: id,
-    sides: [_side(a), if (split) _side(b)],
+    sides: [_side(a, home), if (split) _side(b, home)],
     side: side,
     kind: a.kind,
     consoleId: a.consoleId,
   );
 
-  static WindowTabSide _side(PaneTab t) {
+  static WindowTabSide _side(PaneTab t, String home) {
     if (t.kind == PaneKind.console) {
       return const WindowTabSide(label: 'Console', location: 'Console');
     }
     final s = t.view;
     final r = s.remote;
     if (r == null) {
-      return const WindowTabSide(
-        label: 'This PC',
-        location: 'This PC',
-        isHome: true,
-      );
+      return WindowTabSide(label: home, location: home, isHome: true);
     }
     final root = !r.isLocal
         ? '${r.name}:'

@@ -7,16 +7,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../commands/side_panes.dart';
 import '../theme/motion.dart';
 import 'explorer_content.dart';
-import 'explorer_details_pane.dart';
 import 'explorer_form.dart';
 import 'explorer_nav_pane.dart';
 import 'explorer_style.dart';
 
-/// [child] with the side pane over it that [sidePanesProvider] has open.
-///
-/// The navigation pane is a drawer: it dims the files and closes on a press
-/// beside it, on Escape and once a place was opened. The details leave the files
-/// in use, because one looks at one file after another with them open.
+/// [child] with the navigation pane over it while [sidePanesProvider] has it
+/// open: a drawer, which dims the files and closes on a press beside it, on
+/// Escape and once a place was opened.
 class ExplorerSideOverlay extends ConsumerWidget {
   const ExplorerSideOverlay({super.key, required this.child});
   final Widget child;
@@ -37,7 +34,6 @@ class ExplorerSideOverlay extends ConsumerWidget {
           max(ref.watch(explorerNavWidthProvider), fingers ? 320.0 : 280.0),
           most,
         );
-        final details = min(ref.watch(explorerDetailsWidthProvider), most);
         return Stack(
           fit: StackFit.expand,
           children: [
@@ -46,24 +42,14 @@ class ExplorerSideOverlay extends ConsumerWidget {
               _Dim(onTap: panes.close, label: 'Close navigation pane'),
             _Slide(
               shown: open == SidePane.navigation,
-              left: true,
               width: nav,
               onClose: panes.close,
-              takesKeyboard: true,
               builder: () => ExplorerNavPane(
                 fixedWidth: nav,
                 onMenu: menus.place,
                 onDrop: menus.drop,
                 onOpened: panes.close,
               ),
-            ),
-            _Slide(
-              shown: open == SidePane.details,
-              left: false,
-              width: details,
-              onClose: panes.close,
-              builder: () =>
-                  ExplorerDetailsPane(width: details, resizable: false),
             ),
           ],
         );
@@ -96,25 +82,20 @@ class _Dim extends StatelessWidget {
 
 const _slide = Duration(milliseconds: 167);
 
-/// Slides a pane in from a side, and drops it once it is out again.
+/// Slides a pane in from the left, and drops it once it is out again. It takes
+/// the keyboard, and gives it back when it closes.
 class _Slide extends StatefulWidget {
   const _Slide({
     required this.shown,
-    required this.left,
     required this.width,
     required this.onClose,
     required this.builder,
-    this.takesKeyboard = false,
   });
 
   final bool shown;
-  final bool left;
   final double width;
   final VoidCallback onClose;
   final Widget Function() builder;
-
-  /// Moves the keyboard into the pane, and back when it closes.
-  final bool takesKeyboard;
 
   @override
   State<_Slide> createState() => _SlideState();
@@ -139,7 +120,6 @@ class _SlideState extends State<_Slide> with SingleTickerProviderStateMixin {
     (widget.shown ? _in.forward() : _in.reverse()).whenCompleteOrCancel(() {
       if (mounted) setState(() {});
     });
-    if (!widget.takesKeyboard) return;
     if (widget.shown) {
       _before = FocusManager.instance.primaryFocus;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -166,13 +146,13 @@ class _SlideState extends State<_Slide> with SingleTickerProviderStateMixin {
     if (!widget.shown && _in.isDismissed) return const SizedBox.shrink();
     final s = ExplorerStyle.of(context);
     return Align(
-      alignment: widget.left ? Alignment.centerLeft : Alignment.centerRight,
+      alignment: Alignment.centerLeft,
       child: ClipRect(
         // Room for the shadow on the side that faces the files.
-        clipper: _Beside(left: widget.left),
+        clipper: const _Beside(),
         child: SlideTransition(
           position: Tween(
-            begin: Offset(widget.left ? -1 : 1, 0),
+            begin: const Offset(-1, 0),
             end: Offset.zero,
           ).animate(_at),
           child: IgnorePointer(
@@ -189,7 +169,7 @@ class _SlideState extends State<_Slide> with SingleTickerProviderStateMixin {
                 return KeyEventResult.handled;
               },
               child: Material(
-                color: widget.left ? s.nav : s.content,
+                color: s.nav,
                 elevation: 12,
                 child: SizedBox(
                   width: widget.width,
@@ -206,17 +186,11 @@ class _SlideState extends State<_Slide> with SingleTickerProviderStateMixin {
 }
 
 class _Beside extends CustomClipper<Rect> {
-  const _Beside({required this.left});
-  final bool left;
+  const _Beside();
 
   @override
-  Rect getClip(Size size) => Rect.fromLTRB(
-    left ? 0 : -32,
-    0,
-    size.width + (left ? 32 : 0),
-    size.height,
-  );
+  Rect getClip(Size size) => Rect.fromLTRB(0, 0, size.width + 32, size.height);
 
   @override
-  bool shouldReclip(_Beside old) => old.left != left;
+  bool shouldReclip(_Beside old) => false;
 }

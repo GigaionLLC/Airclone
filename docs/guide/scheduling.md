@@ -101,13 +101,15 @@ the sentence for the device you are holding.
 
 The exact wording Airclone uses:
 
-- Windows and Android: "Scheduled tasks run in the background, even with
+- Windows and Android: "Scheduled tasks run while Airclone is open. Where "Also
+  run while Airclone is closed" is ticked, they run in the background, even with
   Airclone closed."
 - macOS and Linux: "Scheduled tasks run while Airclone is open. A run missed
   while it was closed starts once on next launch."
-- iPhone and iPad: "Scheduled tasks run while Airclone is open, and iOS runs
-  them in the background when it allows, usually while charging on Wi-Fi. A run
-  iOS does not get to starts once on next launch."
+- iPhone and iPad: "Scheduled tasks run while Airclone is open. Where "Also run
+  while Airclone is closed" is ticked, iOS also runs them in the background when
+  it allows, usually while charging on Wi-Fi. A run iOS does not get to starts
+  once on next launch."
 
 While Airclone is open, on any platform that schedules at all, it checks its
 schedules every 30 seconds.

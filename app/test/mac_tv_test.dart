@@ -116,9 +116,9 @@ void main() {
 
   _tv('every place on the rail is reached and opens', (r) async {
     await r.left();
-    expect(r.at, 'Computer');
+    expect(r.at, 'This TV');
     expect(await r.walk(_down), [
-      'Computer',
+      'This TV',
       'Projects',
       'box',
       'work',

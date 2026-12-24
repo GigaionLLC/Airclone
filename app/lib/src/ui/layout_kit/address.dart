@@ -4,6 +4,7 @@ library;
 import 'dart:math';
 
 import '../../rclone/models/remote.dart';
+import '../../state/device_words.dart' show namesStartPage;
 
 /// [path] on [remote] the way it is typed: `work:Photos`, `C:/Users`.
 String addressOf(Remote remote, String path) => !remote.isLocal
@@ -13,6 +14,7 @@ String addressOf(Remote remote, String path) => !remote.isLocal
     : '${remote.fs}/$path';
 
 /// A typed address: where it leads, or [problem] saying why it leads nowhere.
+/// With neither a remote nor a problem it is the start page.
 typedef TypedAddress = ({Remote? remote, String path, String? problem});
 
 /// Reads what was typed into the address bar.
@@ -23,7 +25,8 @@ typedef TypedAddress = ({Remote? remote, String path, String? problem});
 /// disk; anywhere else it may be part of a name and stays.
 ///
 /// In order: a folder on this computer, `remote:path`, and otherwise a path
-/// inside [current] counted from its top level.
+/// inside [current] counted from its top level. The name of the start page, on
+/// this or any other device, is that page, unless a remote is called the same.
 TypedAddress readAddress(
   String typed, {
   required Remote? current,
@@ -62,6 +65,7 @@ TypedAddress readAddress(
       return at(r, colon < 0 ? '' : typed.substring(colon + 1));
     }
   }
+  if (namesStartPage(typed)) return (remote: null, path: '', problem: null);
   if (_drive.hasMatch(typed)) return bad('There is no disk "${typed[0]}:".');
   if (colon > 0) return bad('There is no remote called "$name".');
   if (current == null) return bad('Type a folder, like work:Photos.');

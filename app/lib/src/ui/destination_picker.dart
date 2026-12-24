@@ -8,6 +8,7 @@ import '../state/local_locations.dart';
 import '../state/remotes_provider.dart';
 import 'home_view.dart' show localKindIcon;
 import 'dialog_body.dart';
+import 'layout_kit/service_name.dart';
 import 'overflow_name.dart';
 import 'theme/tokens.dart';
 import 'tv.dart' show TvFirst, TvStep;
@@ -333,7 +334,7 @@ class _DestinationPickerDialogState
                       ),
                     ),
                     Text(
-                      remote.type,
+                      serviceName(remote.type),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(color: c.textFaint, fontSize: 12),

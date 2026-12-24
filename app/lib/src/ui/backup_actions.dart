@@ -128,8 +128,6 @@ Future<void> showVersionCleanup(
                         for (final v in preview.candidates)
                           Text(
                             v.path,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: c.textMuted,
                               fontSize: 11,

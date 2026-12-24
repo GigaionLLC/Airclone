@@ -28,11 +28,11 @@ import '../thumbnail_image.dart';
 import 'explorer_command_icons.dart';
 import 'explorer_file_area_details.dart' show explorerDate;
 import 'explorer_form.dart';
+import 'explorer_home.dart';
 import 'explorer_icons.dart';
 import 'explorer_menu_commands.dart';
 import 'explorer_nav_pane_row.dart' show explorerHoverTime, explorerIconOf;
 import 'explorer_nav_row_button.dart';
-import 'explorer_nav_row_path.dart';
 import 'explorer_style.dart';
 
 /// The width the user dragged the details pane to.
@@ -137,11 +137,12 @@ class _ExplorerDetailsPaneState extends ConsumerState<ExplorerDetailsPane> {
 
   KitDetails? _details(CommandScope s, KitPlace? picked) {
     if (s.state.activeIsConsole) return null;
+    final home = explorerHomeName(ref);
     final remote = s.remote;
     if (remote == null) {
       if (picked == null) {
         return homeDetails(
-          kExplorerHome,
+          home,
           folders: ref.watch(pinnedPlacesProvider).length,
           drives: ref.watch(drivePlacesProvider).length,
           remotes: ref.watch(remotePlacesProvider).valueOrNull?.length,
@@ -149,7 +150,7 @@ class _ExplorerDetailsPaneState extends ConsumerState<ExplorerDetailsPane> {
       }
       return placeDetails(
         picked,
-        home: kExplorerHome,
+        home: home,
         about: ref.watch(placeStorageProvider(picked.remote)),
       );
     }
@@ -166,7 +167,7 @@ class _ExplorerDetailsPaneState extends ConsumerState<ExplorerDetailsPane> {
     return folderDetails(
       s.state,
       entries,
-      home: kExplorerHome,
+      home: home,
       place: place,
       name: (f) => shownName(f, ref.watch(layoutOptionsProvider)),
       date: (at) => explorerDate(context, at),
@@ -203,20 +204,32 @@ class _ExplorerDetailsPaneState extends ConsumerState<ExplorerDetailsPane> {
                   color: style.content,
                   border: Border(left: BorderSide(color: style.c.border)),
                 ),
-                child: d == null ? _nothing(style) : _body(style, s, d),
-              ),
-            ),
-            Positioned(
-              top: fingers ? 0 : Space.x2,
-              right: fingers ? 0 : Space.x2,
-              child: ExplorerChromeButton(
-                icon: FluentIcons.dismiss_16_regular,
-                tooltip: 'Close details',
-                width: closeSize,
-                height: closeSize,
-                onPressed: () => ref
-                    .read(sidePanesProvider.notifier)
-                    .show(SidePane.details, false),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // In a row of its own: on the picture nobody saw it.
+                    Padding(
+                      padding: fingers
+                          ? EdgeInsets.zero
+                          : const EdgeInsets.fromLTRB(0, Space.x2, Space.x2, 0),
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: ExplorerChromeButton(
+                          icon: FluentIcons.dismiss_16_regular,
+                          tooltip: 'Close details',
+                          width: closeSize,
+                          height: closeSize,
+                          onPressed: () => ref
+                              .read(sidePanesProvider.notifier)
+                              .show(SidePane.details, false),
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: d == null ? _nothing(style) : _body(style, s, d),
+                    ),
+                  ],
+                ),
               ),
             ),
             if (widget.resizable)
@@ -256,7 +269,7 @@ class _ExplorerDetailsPaneState extends ConsumerState<ExplorerDetailsPane> {
     return SingleChildScrollView(
       // Another item starts at the top again.
       key: ValueKey((s.remote?.fs, s.state.path, d.title)),
-      padding: const EdgeInsets.fromLTRB(20, 20, 16, 20),
+      padding: const EdgeInsets.fromLTRB(20, Space.x1, 16, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -325,11 +338,7 @@ class _ExplorerDetailsPaneState extends ConsumerState<ExplorerDetailsPane> {
     if (d.place case final place?) return explorerIconOf(place, 96);
     final remote = s.remote;
     if (remote == null) {
-      return Icon(
-        FluentIcons.desktop_32_regular,
-        size: 72,
-        color: style.c.primary,
-      );
+      return const ExplorerHomeIcon(size: 72);
     }
     if (d.art.isEmpty) {
       return s.state.path.isEmpty

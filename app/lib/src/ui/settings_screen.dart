@@ -2537,7 +2537,7 @@ class _ExternalBackupSectionState
                   ExternalBackupMode.encrypted =>
                     'On, encrypted with your passphrase.',
                   ExternalBackupMode.plaintext =>
-                    'On, NOT encrypted — anything on this phone can read it.',
+                    'On, NOT encrypted — anything on this device can read it.',
                 },
                 style: TextStyle(
                   color: backup.mode == ExternalBackupMode.plaintext

@@ -45,7 +45,7 @@ import 'mac_touch_shell.dart';
 class MacShell extends ConsumerStatefulWidget {
   const MacShell({super.key});
 
-  /// The least that fingers have columns in.
+  /// The least that fingers have columns in, or the details beside the files.
   static const double columnsFrom = 700;
 
   @override
@@ -63,20 +63,25 @@ class _MacShellState extends ConsumerState<MacShell> with KitFitWatch {
   static bool _docks(KitFit fit, Size window) =>
       fit.docksNav && (!fit.touch || window.width > window.height);
 
+  /// Whether there is room for the files only, one folder at a time.
+  static bool _isNarrow(KitFit fit, Size window) =>
+      fit.form == KitForm.compact ||
+      fit.touch && window.width < MacShell.columnsFrom;
+
   @override
   void fitChanged(KitFit fit) {
     ref.read(macFitProvider.notifier).state = fit;
     final docks = _docks(fit, MediaQuery.sizeOf(context));
-    final small = fit.form == KitForm.compact;
+    final small = _isNarrow(fit, MediaQuery.sizeOf(context));
     ref
         .read(sidePanesProvider.notifier)
         .arrange(
           floating: {
             if (!docks) SidePane.navigation,
-            if (small || fit.touch && !docks) SidePane.details,
+            if (small) SidePane.details,
           },
-          splits: !small,
-          previews: !small && (!fit.touch || docks),
+          splits: fit.form != KitForm.compact,
+          previews: !small,
         );
     if (!fit.touch) {
       for (final pane in const [0, 1]) {
@@ -90,12 +95,7 @@ class _MacShellState extends ConsumerState<MacShell> with KitFitWatch {
   void _fitViews() {
     final fit = this.fit;
     if (fit == null || !ref.read(layoutSessionProvider(AppLayout.mac))) return;
-    arrangeViews(
-      ref,
-      narrow:
-          fit.form == KitForm.compact ||
-          fit.touch && MediaQuery.sizeOf(context).width < MacShell.columnsFrom,
-    );
+    arrangeViews(ref, narrow: _isNarrow(fit, MediaQuery.sizeOf(context)));
   }
 
   @override
@@ -196,7 +196,7 @@ class _MacShellState extends ConsumerState<MacShell> with KitFitWatch {
     final docks = _docks(now, window);
     final compact = now.form == KitForm.compact;
     // Turned, or a little wider, with the same form.
-    final turned = (docks, now.touch && window.width < MacShell.columnsFrom);
+    final turned = (docks, _isNarrow(now, window));
     if (now == before && turned != _turned) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) fitChanged(fit!);

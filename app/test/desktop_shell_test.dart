@@ -386,13 +386,13 @@ void main() {
         expect(all.where((s) => s != 'Actions'), [
           header('Locations'),
           'Add a folder…',
-          ...tile('Projects', 'local'),
+          ...tile('Projects', 'Local disk'),
           header('Disks'),
-          ...tile('Disk (X:)', 'local'),
+          ...tile('Disk (X:)', 'Local disk'),
           header('Cloud'),
           'Add or encrypt a remote',
-          ...tile('box', 'dropbox'),
-          ...tile('work', 'drive'),
+          ...tile('box', 'Dropbox'),
+          ...tile('work', 'Google Drive'),
         ]);
         // A disk is detected, not added, so it has nothing to act on.
         expect(all.where((s) => s == 'Actions'), hasLength(3));

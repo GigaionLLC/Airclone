@@ -10,6 +10,7 @@ import '../state/config_transfer_controller.dart';
 import '../state/offline_qr.dart';
 import '../state/remote_summary.dart';
 import 'dialog_body.dart';
+import 'layout_kit/service_name.dart';
 import 'theme/tokens.dart';
 import 'overflow_name.dart';
 
@@ -768,7 +769,7 @@ class _ScanFromDesktopScreenState
                     ),
                     const SizedBox(width: Space.x2),
                     Text(
-                      d.type.isEmpty ? 'unknown type' : d.type,
+                      d.type.isEmpty ? 'unknown type' : serviceName(d.type),
                       style: TextStyle(color: c.textFaint, fontSize: 11),
                     ),
                   ],

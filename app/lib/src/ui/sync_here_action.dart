@@ -286,6 +286,7 @@ Future<void> _refuse(BuildContext context, String message) async {
     builder: (ctx) {
       final c = AircloneTheme.of(ctx);
       return AlertDialog(
+        scrollable: true,
         backgroundColor: c.surfaceRaised,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(Radii.md),

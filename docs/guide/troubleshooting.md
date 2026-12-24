@@ -116,11 +116,11 @@ reports are one of the rows below rather than a fault.
 
 | Platform | What Airclone promises |
 |---|---|
-| Windows | Scheduled tasks run in the background, even with Airclone closed. |
-| Android | Scheduled tasks run in the background, even with Airclone closed. |
+| Windows | Scheduled tasks run while Airclone is open. Where "Also run while Airclone is closed" is ticked, they run in the background, even with Airclone closed. |
+| Android | Scheduled tasks run while Airclone is open. Where "Also run while Airclone is closed" is ticked, they run in the background, even with Airclone closed. |
 | macOS | Scheduled tasks run while Airclone is open. A run missed while it was closed starts once on next launch. |
 | Linux | Scheduled tasks run while Airclone is open. A run missed while it was closed starts once on next launch. |
-| iOS | Scheduled tasks run while Airclone is open, and iOS runs them in the background when it allows, usually while charging on Wi-Fi. A run iOS does not get to starts once on next launch. |
+| iOS | Scheduled tasks run while Airclone is open. Where "Also run while Airclone is closed" is ticked, iOS also runs them in the background when it allows, usually while charging on Wi-Fi. A run iOS does not get to starts once on next launch. |
 
 Settings → **Automation** prints the line for the device you are holding. Work
 through the checks below in order.

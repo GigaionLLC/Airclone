@@ -186,7 +186,11 @@ class _LinuxPathFieldState extends ConsumerState<LinuxPathField> {
       current: here.remote,
       places: allPlaces(ref),
     );
-    if (remote == null) return _say(problem!);
+    if (problem != null) return _say(problem);
+    if (remote == null) {
+      _leave();
+      return _pane.goHome();
+    }
     final tab = _pane.currentTab;
     final ask = ++_asked;
     setState(() {

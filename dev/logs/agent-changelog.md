@@ -13,6 +13,21 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-24] - The device by its own name, and menus and details that stay usable
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/device_words.dart` (new), `device_form.dart`, `local_locations.dart`, `window_tabs.dart`,
+`restore_tabs.dart`, `bookmarks_controller.dart`, `view_memory.dart`, `explorer_view.dart`, `scheduling_policy.dart`,
+`ui/layout_kit/menu.dart`, `address.dart`, `service_name.dart`, `ui/explorer/explorer_home.dart` (new) and the bars, shells
+and details pane there, the bars and shells in `ui/mac/`, `ui/disclosure.dart`, the dialogs that delete or replace,
+`app/test/flutter_test_config.dart` (new) and tests, the guide, the design pages, `dev/releases/v1.2.1.md`, this changelog
+**Database/API Changes:** None. Saved tabs, pins and views keep the names they had. `LocalKind.device` is new; a place
+stored as `documents` with the name `On My Device` becomes one when it is read.
+**Summary:** The start page is called This PC only on Windows and has its own name on every other device. A menu closes
+when the window changes, no longer when an iPad moves its bars. The details stand beside the files on tablets, and their X
+is in a row of its own. Sentences about deleting and replacing wrap, on a small phone with large text too. The text under a
+schedule follows the box above it. Every cloud has its proper name. The folder of an iPhone has the picture of a phone.
+
 ## [2026-12-24] - Store page tools: repairs after a second reading
 
 **Agent:** Claude Code (Claude Opus 5.6)

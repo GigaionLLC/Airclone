@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
+import '../../state/device_form.dart';
 import '../../state/engine_controller.dart';
 import '../commands/app_commands.dart';
 import '../commands/window_scope.dart';
@@ -23,7 +24,7 @@ import 'mac_menus.dart';
 import 'mac_place_drop.dart';
 import 'mac_region.dart';
 import 'mac_style.dart';
-import 'mac_toolbar.dart' show macHome;
+import 'mac_toolbar.dart' show macHomeGlyph, macHomeOn;
 import 'mac_touch_form.dart';
 
 /// The pane whose path bar is a text field now, or null.
@@ -177,6 +178,7 @@ class _Trail extends ConsumerWidget {
     final MacTrail(:remote, :folder, :item) = ref.watch(
       paneProvider(pane).select(macTrail),
     );
+    final device = ref.watch(deviceFormProvider);
     final icon = 14 * textScaleOf(context);
     final finger = s.size.input == MacInput.touch ? MacSizes.finger : 0.0;
     final names = [
@@ -200,7 +202,7 @@ class _Trail extends ConsumerWidget {
         );
     final parts = [
       if (remote == null)
-        part(macHome, Glyph.computer, '')
+        part(macHomeOn(device), macHomeGlyph(device), '')
       else ...[
         part(remote.name, macFolderGlyph(remote, ''), ''),
         for (var i = 0; i < names.length; i++)
@@ -431,12 +433,16 @@ class _FieldState extends ConsumerState<_Field> {
       places: allPlaces(ref),
     );
     final remote = to.remote;
-    if (remote == null) {
-      setState(() => _problem = to.problem);
+    if (to.problem case final why?) {
+      setState(() => _problem = why);
       _focus.requestFocus();
       return;
     }
     final ctrl = ref.read(paneProvider(widget.pane).notifier);
+    if (remote == null) {
+      _leave();
+      return ctrl.goHome();
+    }
     // A slash at the end says that it is a folder.
     final mayBeFile =
         to.path.isNotEmpty &&

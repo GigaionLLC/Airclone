@@ -159,7 +159,7 @@ AppArt(Art.document, size: 48, mark: 'pdf', tint: ...)
 | Fluent icon | Where | Glyph |
 | :--- | :--- | :--- |
 | `add_16_regular`, `add_20_regular` | New tab, "Add a remote", drag label for a copy | `add` |
-| `add_circle_32_regular` | Empty tile on This PC | `addCircle` |
+| `add_circle_32_regular` | Empty tile on the start page | `addCircle` |
 | `apps_list_20_regular` | Status bar: details view | `viewDetails` |
 | `arrow_clockwise_20_regular`, `arrow_clockwise_24_regular` | Refresh and retry | `refresh` |
 | `arrow_left_16_regular`, `arrow_left_20_regular` | Back, and the arrow on a button | `arrowLeft` |
@@ -176,7 +176,7 @@ AppArt(Art.document, size: 48, mark: 'pdf', tint: ...)
 | `cloud_16_regular`, `cloud_20_regular` | A remote | `cloud` |
 | `cloud_20_filled` | A remote on a tab or in the path menu | `cloudFilled` |
 | `cloud_dismiss_20_regular` | The remote cannot be reached | `cloudOff` |
-| `desktop_16_regular`, `desktop_20_regular`, `desktop_32_regular` | This PC | `computer` |
+| `desktop_20_regular`, `desktop_32_regular`; `phone_`, `tablet_`, `tv_` alike | The start page, by device (`ExplorerHomeIcon`) | `computer`, `phone` |
 | `dismiss_12_regular`, `dismiss_16_regular`, `dismiss_20_regular` | Close, clear, stop | `close` |
 | `dismiss_circle_20_regular` | Transfer canceled | `canceled` |
 | `error_circle_20_regular` | Something failed | `error` |

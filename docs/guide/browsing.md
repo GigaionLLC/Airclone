@@ -232,7 +232,7 @@ a folder, use `Folder size`.
 selection mode: a plain tap now toggles items instead of opening them, and the pane header turns
 into a selection bar with a close button, the live count, select-all, `Copy`, `Cut` and `Delete`.
 The system Back button clears a selection before it does anything else. In Windows Style, Back at
-the top of a tab goes to This PC, from there to the tab you used before, and only then out of the app.
+the top of a tab goes to the start page (This PC), from there to the tab you used before, and only then out of the app.
 Leaving with Back while files are on their way puts Airclone in the background: they go on, and are still
 listed when you come back.
 
@@ -392,7 +392,7 @@ Settings → `Thumbnails and previews` holds what counts everywhere:
 | Setting | What it does |
 |---|---|
 | `Always show icons, never thumbnails` | turns thumbnails off for all places. The choices of the places are kept for later. Also under `View` → `Show` in Windows Style. |
-| `Pictures on folders` | `On this computer` (the default), `Everywhere` or `Never`. A folder shows the first picture inside it. On a remote that takes a listing and a download for each folder on screen, so it is off there unless you choose `Everywhere`. |
+| `Pictures on folders` | `On this PC` (the default; on another device its own name), `Everywhere` or `Never`. A folder shows the first picture inside it. On a remote that takes a listing and a download for each folder on screen, so it is off there unless you choose `Everywhere`. |
 | `Save mobile data` | Android phones and tablets. On mobile data only pictures up to 1 MB load, and no videos. On by default. |
 | `Stored thumbnails` | how much is on disk, with `Clear`. At most 1 GB, or 250 MB on phones and televisions; those not looked at for the longest go first. Not in the Web UI, where a browser keeps none. |
 | `Keep in memory only` | never writes a thumbnail to disk. |
@@ -643,7 +643,9 @@ Arranged like Windows Explorer. It is the one a new installation starts with, on
   Airclone keeps no list of them.
 - **The address row** has back, forward, up, refresh, the path and the search box. Above the top folder
   of a remote is **This PC**, a page with your folders, disks and remotes, and it is a step like any
-  other: Back returns from it. While a folder loads, refresh becomes a stop button, and `Esc` stops it too.
+  other: Back returns from it. The page has the name of the device you are on: **This Mac**, **This computer** on
+  Linux, **This phone**, **This tablet**, **This TV**, **This iPhone**, **This iPad**, and **Host computer** in a
+  browser. Typed into the address, each of these names and `This PC` leads there on every device. While a folder loads, refresh becomes a stop button, and `Esc` stops it too.
 - **The command bar** has `New`, the clipboard, `Rename`, `Share`, `Delete`, `Sort`, `View` and
   `Transfer`. In split view it also has `Copy to` and `Move to` with the name of the other folder.
   Everything without a button is under `More` (`...`), and a button that cannot be used says why when you
@@ -660,7 +662,8 @@ Arranged like Windows Explorer. It is the one a new installation starts with, on
   mobile data, is only downloaded after you press **Show preview**. Sound and video wait for **Play**.
 - **The status bar** counts items and what is selected, and has the bandwidth limit and two views.
 - **In a smaller window**, under 960 pixels wide, the navigation pane opens over the files from the
-  button before Back, and Details opens over them too. Two panes need 840 pixels; a tab that is split
+  button before Back. Details stand beside the files down to 600 pixels, and below that they come up from the
+  bottom. Two panes need 840 pixels; a tab that is split
   shows one side at a time below that, with both names above to switch. In a very low window all the
   bars share one row, and the tabs are under the button with their number.
 - **On a tablet** everything to press is larger. A long press on a file starts picking files: each then

@@ -7,6 +7,7 @@ import 'package:airclone/src/state/shell_layout.dart';
 import 'package:airclone/src/ui/commands/app_commands.dart';
 import 'package:airclone/src/ui/inspector_panel.dart';
 import 'package:airclone/src/ui/layout_kit/menu_panel.dart';
+import 'package:airclone/src/ui/mac/mac_content.dart';
 import 'package:airclone/src/ui/mac/mac_column.dart';
 import 'package:airclone/src/ui/mac/mac_place_drop.dart';
 import 'package:airclone/src/ui/mac/mac_quick_look.dart';
@@ -215,17 +216,38 @@ void main() {
     }, variant: shellPlatform);
   });
 
-  testWidgets('details come over the files upright, and Back closes them', (
-    t,
-  ) async {
-    final shell = await pumpMacTouch(t, size: kTablet);
-    AppCommands.details.call(shell.scope());
-    await t.pumpAndSettle();
-    expect(find.byType(InspectorPanel), findsOneWidget);
-    await t.binding.handlePopRoute();
-    await t.pumpAndSettle();
-    expect(find.byType(InspectorPanel), findsNothing);
-    expect(shell.state(0).remote, kDrive);
+  testWidgets('details stand beside the files where there is room', (t) async {
+    for (final size in const [Size(744, 1133), kTablet, kTabletLow]) {
+      final shell = await pumpMacTouch(t, size: size);
+      AppCommands.details.call(shell.scope());
+      await t.pumpAndSettle();
+      final panel = t.getRect(find.byType(InspectorPanel));
+      expect(panel.right, size.width, reason: '$size');
+      expect(
+        t.getRect(find.byType(MacContent)).right,
+        lessThanOrEqualTo(panel.left),
+        reason: '$size',
+      );
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 5));
+    }
+  }, variant: shellPlatform);
+
+  testWidgets('without room they come over them, and Back or a press beside '
+      'them closes them', (t) async {
+    final shell = await pumpMacTouch(t, size: const Size(640, 1000));
+    for (final close in [
+      () => t.binding.handlePopRoute(),
+      () => t.tapAt(const Offset(80, 500)),
+    ]) {
+      AppCommands.details.call(shell.scope());
+      await t.pumpAndSettle();
+      expect(find.byType(InspectorPanel), findsOneWidget);
+      await close();
+      await t.pumpAndSettle();
+      expect(find.byType(InspectorPanel), findsNothing);
+      expect(shell.state(0).remote, kDrive);
+    }
   }, variant: shellPlatform);
 
   testWidgets('what leaves the toolbar is in the "..." menu', (t) async {
