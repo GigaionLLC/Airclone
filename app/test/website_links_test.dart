@@ -5,6 +5,7 @@ library;
 import 'dart:io';
 
 import 'package:airclone/src/headless/cli_info.dart';
+import 'package:airclone/src/state/build_flavor.dart';
 import 'package:airclone/src/state/install_source.dart';
 import 'package:airclone/src/state/website.dart';
 import 'package:airclone/src/ui/about_section.dart';
@@ -47,6 +48,29 @@ void main() {
       InstallSource by(String? i) => androidInstallSource(i, 'com.example.app');
       expect(_allowed(by('com.android.vending')), isFalse);
       expect(_allowed(by('com.google.android.packageinstaller')), isTrue);
+    }, skip: kPlayBuild);
+
+    test('the bundle for Google Play has none, whoever installed it', () async {
+      for (final installer in <String?>[
+        null,
+        '',
+        'com.google.android.packageinstaller',
+        'com.sec.android.easyMover',
+        'com.example.otherstore',
+      ]) {
+        final source = androidInstallSource(
+          installer,
+          'com.example.app',
+          playBuild: true,
+        );
+        expect(_allowed(source), isFalse, reason: 'installer=$installer');
+      }
+      final failed = await askAndroidInstallSource(
+        () async => throw StateError('no answer'),
+        'com.example.app',
+        playBuild: true,
+      );
+      expect(_allowed(failed), isFalse);
     });
 
     test('no links while the source is not known', () {

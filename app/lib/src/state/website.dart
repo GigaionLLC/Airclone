@@ -19,7 +19,13 @@ import 'install_source.dart';
 const String kWebsiteUrl = 'https://airclone.app/';
 const String kGuideUrl = 'https://airclone.app/guide/';
 
-/// Whether this copy may link to the website. No whenever that is not certain:
+/// Whether this copy may link to the website: only a direct download.
+///
+/// On Android that is an APK which no known store installed. The bundle for
+/// Google Play is marked when it is built, so it is never taken for one
+/// ([androidInstallSource]).
+///
+/// Also no links when:
 ///
 /// - [source] is null while it is still being looked up;
 /// - in a browser ([isWeb]) the page cannot tell which copy serves it, and that
