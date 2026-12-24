@@ -513,19 +513,26 @@ def older_copy(work: str) -> None:
 
 
 def copying(lab: Lab) -> None:
-    app = lab.start("copying", open_tabs=tabs({"a": archive("Best of summer")}, {"a": server("Photos")}), view="large")
-    app.click(375, 248)
-    app.click(1329, 248, shift=True)  # eight photos, as many as the list has room for
+    """One folder is one job, so its numbers fit together. The picture shows the
+    photos that are being copied; the other two tabs are where it was started."""
+    app = lab.start("copying", view="large",
+                    open_tabs=tabs({"a": archive("Best of summer")}, {"a": archive("")}, {"a": server("Photos")}))
+    app.key("ctrl+tab")
+    app.still()
+    app.type("best")
     app.key("ctrl+c", "ctrl+tab")
-    app.away()
     app.still()
     lab.slow("400k")
     app.key("ctrl+v")
     time.sleep(0.7)
     app.key("ctrl+tab")
+    app.away()
+    for i in range(6):
+        time.sleep(1.5)
+        lab.keep(app, f"copying-{i:02d}")
     app.click(1402, 278)  # which files
     app.away()
-    for i in range(16):
+    for i in range(6, 14):
         time.sleep(1)
         lab.keep(app, f"copying-{i:02d}")
     app.close()
