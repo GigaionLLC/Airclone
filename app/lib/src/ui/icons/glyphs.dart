@@ -458,6 +458,22 @@ enum Glyph {
     ],
     mirrors: true,
   ),
+  moveUp(
+    [_folder],
+    accent: [
+      Line([8, 10, 16, 10]),
+      Line([12, 17.5, 12, 13]),
+      Line([9, 15.75, 12, 12.75, 15, 15.75]),
+    ],
+  ),
+  moveDown(
+    [_folder],
+    accent: [
+      Line([8, 17, 16, 17]),
+      Line([12, 9.5, 12, 14]),
+      Line([9, 11.25, 12, 14.25, 15, 11.25]),
+    ],
+  ),
   showInFolder(
     [_folder],
     accent: [

@@ -36,7 +36,6 @@ import '../state/jobs_controller.dart';
 import '../state/local_locations.dart';
 import '../state/open_external.dart';
 import '../state/native_actions_policy.dart';
-import '../state/os_integration.dart';
 import '../state/recent_locations.dart';
 import '../rclone/models/mount_options.dart';
 import '../state/mount_defaults.dart';
@@ -52,6 +51,7 @@ import '../state/title_bar.dart';
 import '../state/window_backdrop.dart';
 import 'about_section.dart';
 import 'beta_engine_section.dart';
+import 'commands/file_actions.dart' show revealInFiles;
 import 'config_encryption_dialog.dart';
 import 'config_export_dialog.dart';
 import 'format.dart';
@@ -737,7 +737,7 @@ class _ConfigSectionState extends ConsumerState<_ConfigSection> {
   Future<void> _openFolder() async {
     final p = _activePath;
     if (p == null) return;
-    await ref.read(osIntegrationProvider).revealInFileManager(p);
+    await revealInFiles(context, ref, p);
   }
 
   @override
@@ -946,6 +946,7 @@ class _ConfigToolsHookState extends ConsumerState<_ConfigToolsHook> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true,
         backgroundColor: c.surfaceRaised,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(Radii.md),
@@ -2478,6 +2479,7 @@ class _ExternalBackupSectionState
     return await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
+            scrollable: true,
             backgroundColor: c.surfaceRaised,
             title: const Text('Turn off and delete the backup?'),
             content: DialogBody(
@@ -2572,7 +2574,7 @@ class _ExternalBackupSectionState
                   ExternalBackupMode.encrypted =>
                     'On, encrypted with your passphrase.',
                   ExternalBackupMode.plaintext =>
-                    'On, NOT encrypted — anything on this phone can read it.',
+                    'On, NOT encrypted — anything on this device can read it.',
                 },
                 style: TextStyle(
                   color: backup.mode == ExternalBackupMode.plaintext
@@ -3198,9 +3200,7 @@ class _InstallUpdateButton extends ConsumerWidget {
                   ),
                   if (ref.watch(revealEnabledProvider))
                     TextButton(
-                      onPressed: () => ref
-                          .read(osIntegrationProvider)
-                          .revealInFileManager(file.path),
+                      onPressed: () => revealInFiles(context, ref, file.path),
                       child: const Text('Show the file'),
                     ),
                 ],
@@ -3338,7 +3338,7 @@ class _IosKeepScreenOnRow extends ConsumerWidget {
                 style: TextStyle(color: c.text, fontSize: 13),
               ),
               Text(
-                'iOS stops apps soon after the phone locks, so a long sync '
+                'iOS stops apps soon after the screen locks, so a long sync '
                 'needs the screen on. Leaving Airclone gives a transfer about '
                 '30 seconds to finish.',
                 style: TextStyle(color: c.textFaint, fontSize: 11),

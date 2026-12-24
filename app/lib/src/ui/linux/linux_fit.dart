@@ -59,9 +59,6 @@ class LinuxFit {
   /// Below this height the strips on top and at the bottom are one.
   static const double lowest = 480;
 
-  /// Two folders beside each other need this much.
-  static const double splitFrom = 960;
-
   static const double sidebarLeast = 180;
   static const double sidebarMost = 280;
 
@@ -82,7 +79,6 @@ class LinuxFit {
   /// Menus and small windows are sheets at the bottom, near the thumb. With a
   /// mouse they stay at what they are about, and on a tablet there is room.
   bool get sheets => isNarrow && input == LinuxInput.touch;
-  bool get splits => form == LinuxForm.wide && width >= splitFrom;
 
   /// A fifth of the window, or wider where the longest name needs [names], until
   /// the user dragged it to a width of their own: [chosen], which is 0 before

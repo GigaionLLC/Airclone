@@ -31,6 +31,7 @@ enum KitTvIcon {
   more,
   search,
   paste,
+  split,
   otherSide,
 
   /// Ends a selection.
@@ -79,13 +80,14 @@ enum KitTvGroup {
 @immutable
 class KitTvWords {
   const KitTvWords({
-    this.home = 'This PC',
+    this.home = 'This TV',
     this.transfers = 'Transfers',
     this.settings = 'Settings',
     this.more = 'More',
     this.search = 'Search',
     this.paste = 'Paste',
     this.otherSide = 'Other side',
+    this.closeSide = 'Close this side',
     this.actions = 'Actions',
     this.clear = 'Clear',
     this.addRemote = 'Add a remote',
@@ -117,6 +119,7 @@ class KitTvWords {
   final String search;
   final String paste;
   final String otherSide;
+  final String closeSide;
   final String actions;
   final String clear;
   final String addRemote;

@@ -27,24 +27,30 @@ import '../state/look_preview.dart';
 import '../state/mount_policy.dart';
 import '../state/pane_layout.dart';
 import '../state/recent_locations.dart';
+import '../state/remote_about.dart';
 import '../state/remotes_provider.dart';
 import '../state/scheduler_controller.dart';
 import '../state/serve_policy.dart';
 import '../state/settings_file.dart';
 import '../state/window_tabs.dart';
+import '../state/windows_disks.dart';
 import 'add_remote_dialog.dart';
 import 'beta_engine_section.dart' show betaGivenUpText;
 import 'command_palette.dart';
-import 'commands/command.dart' show CommandScope, paletteRequestProvider;
+import 'commands/app_commands.dart';
 import 'commands/file_actions.dart' show findDuplicates, toggleFavorite;
 import 'commands/palette_commands.dart';
 import 'commands/side_panes.dart';
+import 'commands/split_commands.dart';
 import 'commands/thumbnail_commands.dart' show refreshPane;
+import 'commands/primary_key.dart';
 import 'external_backup_dialogs.dart';
 import 'file_op_dialogs.dart';
+import 'icons/glyphs.dart' show Glyph;
 import 'inspector_panel.dart';
 import 'keys_on_top.dart';
 import 'layout_kit/places.dart' show orderedBookmarksProvider;
+import 'layout_kit/service_name.dart';
 import 'layouts/layout_session.dart';
 import 'layouts/layout_spec.dart';
 import 'mobile_home.dart';
@@ -116,8 +122,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (start.trouble == null) return;
     // Before the question how Airclone should look, which waits for this to be
     // closed: without the news it would seem to be a new installation.
-    await showSettingsNotice(context, start);
+    final look = await showSettingsNotice(context, start);
     await settingsTroubleTold();
+    if (look && mounted) await showTasksDialog(context);
   }
 
   /// Airclone stopped using a beta of rclone by itself, now or in a run that
@@ -294,7 +301,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (remote == null) return;
     final sel = st.selectedEntries.where((e) => !e.isDir).toList();
     if (sel.isEmpty) return;
-    final entries = st.visibleEntries;
+    final entries = st.beside(sel.first);
     final start = entries.indexOf(sel.first);
     final ctrl = ref.read(paneProvider(idx).notifier);
     final tab = ctrl.currentTab;
@@ -326,6 +333,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   /// F2 on the active pane: rename the single selected entry.
   Future<void> _renameActiveSelection() async {
+    // This key is a binding, which text fields do not keep to themselves.
+    if (ownKeysHaveFocus()) return;
     final idx = ref.read(activePaneProvider);
     final st = ref.read(paneProvider(idx));
     if (st.remote == null) return;
@@ -418,7 +427,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   /// captured immediately; ignores selection/loading-only state changes.
   void _recordNav(BrowserState? prev, BrowserState next) {
     final r = next.remote;
-    if (r == null) return;
+    if (r == null) {
+      // Back on the page with the disks.
+      if (prev?.remote != null) {
+        unawaited(ref.read(windowsDisksProvider.notifier).look());
+      }
+      return;
+    }
     final changed =
         prev == null || prev.remote?.fs != r.fs || prev.path != next.path;
     if (!changed) return;
@@ -454,14 +469,30 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         .where((l) => l.key != currentKey && !pinnedKeys.contains(l.key))
         .take(8);
 
+    final scope = CommandScope(context, ref);
+    final terminal = AppCommands.openTerminalHere;
     final actions = [
-      // Advanced: open the rclone command console in a new tab of the active
-      // pane (a text console instead of the folder view).
+      // The console, below the files or with a tab of its own.
+      if (advanced && !active.activeIsConsole)
+        PaletteAction(
+          label: 'Console',
+          icon: Icons.terminal,
+          hint: 'Ctrl+J',
+          keywords: 'terminal command line cli shell rclone advanced',
+          run: () => AppCommands.console.call(CommandScope(context, ref)),
+        ),
+      if (terminal.applies(scope) && terminal.blocked(scope) == null)
+        PaletteAction(
+          label: terminal.label(scope),
+          icon: Icons.terminal,
+          keywords: 'command prompt powershell shell console',
+          run: () => terminal.call(scope),
+        ),
       if (advanced)
         PaletteAction(
-          label: 'New console tab (run rclone commands)',
+          label: 'Console in a new tab',
           icon: Icons.terminal,
-          keywords: 'terminal command line cli console shell rclone advanced',
+          keywords: 'terminal command line cli shell rclone advanced',
           run: () => pane().newConsoleTab(),
         ),
       if (activeRemote != null)
@@ -555,15 +586,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         run: () =>
             ref.read(sidePanesProvider.notifier).toggle(SidePane.navigation),
       ),
-      if (ref.read(sidePanesProvider).splits || !ref.read(singlePaneProvider))
-        PaletteAction(
-          label: 'Toggle dual-pane view',
-          icon: Icons.splitscreen,
-          keywords: 'commander split two panes',
-          run: () => ref.read(singlePaneProvider.notifier).state = !ref.read(
-            singlePaneProvider,
-          ),
-        ),
+      PaletteAction(
+        label: ref.read(singlePaneProvider) ? 'Split' : 'Close the split',
+        icon: Icons.chevron_right,
+        glyph: Glyph.splitView,
+        hint: CommandScope(context, ref).shortcutOf(AppCommands.splitView),
+        keywords: kSplitAlsoCalled,
+        run: () => toggleSplit(CommandScope(context, ref)),
+      ),
       if (advanced)
         PaletteAction(
           label: 'Saved tasks',
@@ -594,13 +624,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         PaletteAction(
           label: 'Go to ${r.name}',
           icon: r.isLocal ? Icons.computer : Icons.cloud_outlined,
-          hint: r.type,
-          keywords: 'open browse remote location ${r.type}',
+          hint: serviceName(r.type),
+          keywords:
+              'open browse remote location ${r.type} ${serviceName(r.type)}',
           isPlace: true,
           run: () => go(r, ''),
         ),
     ];
-    final scope = CommandScope(context, ref);
     return scope.spec.shell == null
         ? actions
         : [...paletteCommands(scope), ...actions.where((a) => a.isPlace)];
@@ -633,8 +663,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ref.listen(browserBProvider, _recordNav);
     ref.listen(jobsControllerProvider, (prev, next) {
       final was = {for (final j in (prev ?? const [])) j.id: j.status};
-      final justDone = next.any((j) => j.isFinished && was[j.id] != j.status);
-      if (justDone) {
+      final justDone = [
+        for (final j in next)
+          if (j.isFinished && was[j.id] != j.status) j,
+      ];
+      if (justDone.isNotEmpty) {
+        ref.read(storageBookProvider.notifier).jobsEnded(justDone);
         ref.read(browserAProvider.notifier).refresh();
         ref.read(browserBProvider.notifier).refresh();
       }
@@ -684,18 +718,25 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     return Scaffold(
       body: CallbackShortcuts(
         bindings: {
-          const SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true): () =>
+          const _ArrowKey(LogicalKeyboardKey.arrowLeft): () =>
               activePane().back(),
-          const SingleActivator(LogicalKeyboardKey.arrowRight, alt: true): () =>
+          const _ArrowKey(LogicalKeyboardKey.arrowRight): () =>
               activePane().forward(),
-          const SingleActivator(LogicalKeyboardKey.arrowUp, alt: true): () =>
-              activePane().up(),
+          const _ArrowKey(LogicalKeyboardKey.arrowUp): () => activePane().up(),
           const SingleActivator(LogicalKeyboardKey.keyF, control: true): () =>
               ref
                   .read(paneFilterFocusProvider(ref.read(activePaneProvider)))
                   .requestFocus(),
           const SingleActivator(LogicalKeyboardKey.keyI, control: true): () =>
               ref.read(inspectorVisibleProvider.notifier).update((v) => !v),
+          const SingleActivator(LogicalKeyboardKey.keyJ, control: true): () =>
+              AppCommands.console.call(CommandScope(context, ref)),
+          const SingleActivator(
+            LogicalKeyboardKey.keyS,
+            control: true,
+            shift: true,
+          ): () =>
+              toggleSplit(CommandScope(context, ref)),
           const SingleActivator(LogicalKeyboardKey.keyT, control: true): () =>
               activePane().newTab(),
           const SingleActivator(LogicalKeyboardKey.keyW, control: true): () {
@@ -731,6 +772,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               _editActivePath,
         },
         child: Focus(
+          focusNode: ref.watch(classicKeysProvider),
           autofocus: true,
           onKeyEvent: _onKey,
           // This shell also runs on ANDROID TABLETS (anything ≥700px wide),
@@ -746,4 +788,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ),
     );
   }
+}
+
+/// Alt with an arrow, which goes to another folder. On an Apple keyboard it moves
+/// through the text while somebody types, as it does in the other layouts.
+class _ArrowKey extends SingleActivator {
+  const _ArrowKey(super.trigger) : super(alt: true);
+
+  @override
+  bool accepts(KeyEvent event, HardwareKeyboard state) =>
+      !(isAppleKeys && textEditingHasFocus()) && super.accepts(event, state);
 }

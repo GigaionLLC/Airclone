@@ -26,12 +26,24 @@ this project a review cycle somewhere:
 3. **Never point a reviewer at the command console.**
 4. **The copy must not promise what the binary cannot do.**
 
-And one that is specific to iOS, and sharper than the Mac sandbox:
+And some that are specific to iOS, the first one sharper than the Mac sandbox:
 
 5. **iOS has no arbitrary local filesystem.** "Local" on iOS is the app's own
    folder, which the Files app shows as *On My iPhone → Airclone*. There is no
    folder picker, no browsing the device, no mount, and no archive. Cloud remotes
    are the full experience; the local side is a shared drop-box.
+6. **macOS Style is not in this build**; the Mac App Store has it from 1.2.1 on. Do not
+   name or show it here, and do not name another phone platform.
+7. **No "background transfers".** iOS gives a transfer about 30 seconds after the user
+   leaves the app. Schedules run in the background only where "Also run while Airclone is
+   closed" is ticked, and only when iOS allows it.
+8. **No photo library.** The app cannot open or back up the photos of the device: it asks
+   for no such permission. The description says so, and "photos" is not a keyword, because
+   somebody who buys the app for that is misled.
+9. **No link in the description.** The user guide is behind the support address.
+10. **These texts are for 1.2.1.** The Split button and moving pins are not in 1.2.0. The review
+   notes call the app's own folder "On My iPhone" and "On My iPad", as the app does since 1.2.1;
+   until 1.2.0 it says "On My Device". Look at the start page of the final build before you submit.
 
 ---
 
@@ -48,43 +60,62 @@ Same as the Mac listing, and it stays true here.
 Editable without a new version, unlike the description.
 
 ```
-Browse, move and sync files across 70+ clouds from your iPhone or iPad. Photo and video thumbnails, background transfers, and a dry-run preview before anything changes.
+New: the Split button opens two folders at once. All your clouds in one app on iPhone and iPad: copy from one to another, and look at the photos and videos in them.
 ```
 
 ## Description (4,000 max)
 
 ```
-Airclone is a modern, easy-to-use file manager for the clouds you already use.
+Airclone puts all your clouds in one file manager on your iPhone and iPad. Open Google Drive, OneDrive, Dropbox, Amazon S3, Backblaze B2, your own server and many others, more than 70 storage services in all, and copy files from one to another. It works the way you expect from a file manager, with folders, search, and copy and paste, and it runs on your own device.
 
-It is built on rclone, the open-source engine that can move and sync files across 70+ storage services — Google Drive, Dropbox, OneDrive, Amazon S3, Backblaze B2, SFTP, WebDAV and many more. Airclone gives it a clean, fast interface on your iPhone and iPad, so you can manage all of your storage from one app without ever touching a command line.
+CHOOSE HOW IT LOOKS
+You pick a style the first time you open Airclone. You can change it any time in Settings.
+• Windows Style: several folders open in tabs, and the main buttons within reach.
+• Linux Style: one simple bar with the path, and little else in the way.
+Both fit iPhone and iPad, and have a light and a dark version.
 
 WHAT YOU CAN DO
-• Browse every cloud like a folder. All of your remotes sit side by side, with familiar rows, previews and long-press actions.
-• Move and copy between clouds directly. Send a file from one cloud to another — the transfer runs as a background job you can watch or cancel, and you can pause the queue so nothing new starts.
-• Sync and back up folders. Mirror, copy, move or two-way sync, with a dry-run preview that shows exactly what will change before anything happens.
-• See your photos and videos. Image and video thumbnails load right in the app for any remote.
-• Stay in control. Nothing is overwritten silently — every collision asks first: skip, replace, or keep both.
+• Copy and move files from one cloud to another. You see progress, speed and time left, and you can stop a copy. The files go through your device, so use Wi-Fi for large ones.
+• See two folders at once. Press Split, and they stand side by side, or one above the other when the screen is narrow.
+• Keep your favorite folders at hand. Pin them, and put your pins in the order you like.
+• Look before you download. Pictures, PDFs, videos and music open inside Airclone, and photos and videos show as small pictures in the list. Word, Excel, Pages and other documents open in Quick Look.
+• Back up a folder, for example from one cloud to another. Choose what, where and how often. A backup only copies, and when a file has changed, the version before it is kept too.
+• Keep two folders the same. This is called sync. It also deletes what the other folder doesn't have, so Airclone warns you first and offers a trial run that changes nothing.
+• Encrypt files and their names before they are uploaded, so that they can't be read without your password.
+
+CAREFUL WITH YOUR FILES
+When you paste a file and one with that name is already there, you choose: skip it, replace it, or keep both. Airclone asks before it deletes, because it cannot bring a file back.
 
 YOUR FILES STAY YOURS
-Airclone runs entirely on your device. There are no accounts to create, no tracking and no telemetry. Your files and your cloud credentials never pass through our servers, because we do not have any.
+There is no Airclone account, no advertising and no tracking. Your files go directly between your device and the clouds you use, never through us, and your sign-ins stay on your device.
+
+GOOD TO KNOW ABOUT IPHONE AND IPAD
+• An app cannot see all files on the device. Airclone has a folder of its own, which the Files app shows under "On My iPhone" or "On My iPad" as Airclone. What you download lands there, and what you put there is ready to upload.
+• Airclone cannot open or back up the photo library of your iPhone or iPad. To upload a photo, first save it to Airclone's folder in the Files app.
+• When you leave the app, a transfer has about 30 seconds to finish. After that it waits until you come back.
+• Scheduled backups and syncs run while Airclone is open. Where "Also run while Airclone is closed" is ticked, they also run in the background when iOS allows it, usually while the device is charging on Wi-Fi.
+• Using a cloud as a disk, and packing or unpacking archives such as .zip, are not available.
+
+GOOD TO KNOW ABOUT GOOGLE DRIVE
+From April 2027, Google Drive and Google Photos will work well only with a sign-in of your own. Making one takes about ten minutes on a computer, and the guide on our support page shows every step.
 
 BUILT ON RCLONE
-The rclone engine is built into the app, so there is nothing else to install and no command line to learn. Airclone is an independent companion to rclone and is not affiliated with, sponsored by, or endorsed by the rclone project.
+The copying is done by rclone, a well-known open-source program that is normally used by typing commands. It is built into the app, so there is nothing else to install, and you don't need to know any commands. Airclone is an independent companion to rclone and is not affiliated with, sponsored by, or endorsed by the rclone project.
 
-ABOUT FILES ON THIS DEVICE
-iOS does not let an app browse your whole device, so Airclone's local side is its own folder — the one the Files app shows under "On My iPhone" as Airclone. Anything you copy down from a cloud lands there, and anything you put there from Files is ready to upload. Mounting a cloud as a drive, and creating or extracting archives, are not available on iOS.
+Airclone is made by Gigaion, LLC. It is not made by, or connected with, Microsoft or the companies whose clouds it opens.
 ```
 
 ## Keywords (100 max, comma-separated)
 
-Same conservative set as the Mac listing, and for the same reason: `dropbox`,
+Nearly the set of the Mac listing, without "photos" (see 8 above), and as careful: `dropbox`,
 `onedrive` and `drive` are third-party trademarks, Apple *has* rejected keyword
 sets over them, and a first submission is the wrong place to find out. `rclone`
 is deliberately absent — a trademark in the keyword field is the highest-risk
-placement, even though the term is central to the description.
+placement, even though the term is central to the description. "s3" is not there
+either: it is the name of a product, and Apple wants more than two characters.
 
 ```
-cloud storage,file manager,sync,backup,file transfer,s3,webdav,sftp,remote files
+storage,sync,backup,transfer,copy,server,nas,webdav,sftp,ftp,smb,remote,folder,encrypt,documents
 ```
 
 ## URLs and version
@@ -96,10 +127,32 @@ modest-looking number. It is created by `tool/asc_build.py --create-version X.Y.
 (releaseType MANUAL) and pinned at submit time by `asc-submit-review.yml`'s
 `confirm_version`.
 
-| Field | Value |
-| :--- | :--- |
-| Support URL | `https://github.com/GigaionLLC/Airclone` |
-| Marketing URL | *(optional — leave blank unless there is a product page)* |
+**The three addresses below are sent too**, by the same tool. The privacy address belongs to the
+app and not to a version: it can only be changed while a new version is being prepared, and the
+tool says so when that is not the case. Support has to lead to a page with an easy way to contact
+us (guideline 1.5).
+
+⚠️ **Open question for the owner:** the start page of the guide offers only GitHub under "Help and
+contact", in public and with an account there. An e-mail address for support on that page, before the
+Apple submission, would settle it.
+
+## Website address
+
+```
+https://airclone.app/
+```
+
+## Support address
+
+```
+https://airclone.app/guide/
+```
+
+## Privacy policy address
+
+```
+https://airclone.app/privacy.html
+```
 
 ## Copyright
 
@@ -118,7 +171,11 @@ Airclone is a file manager for cloud storage that the user already owns. There i
 
 The first time it opens, the app asks which look to use. Press "Use this look"; it can be changed later in Settings under Appearance.
 
-To try it without configuring a real cloud account: open "On My Device" on the home page (one tap on iPhone, a double tap on iPad). That is the app's own Documents folder, which also appears in the Files app under "On My iPhone" as Airclone. Files can be added there from Files and then copied or moved within the app, which exercises the same transfer engine used for cloud remotes.
+To try it without configuring a real cloud account: open "On My iPhone" on the home page with one tap, or on an iPad "On My iPad" with a double tap. That is the app's own Documents folder. The Files app shows it under the same name, as Airclone. Files can be added there from Files and then copied or moved within the app, which exercises the same transfer engine used for cloud remotes.
+
+NEW IN 1.2.1
+- Split: the "Split" button shows two folders at once, side by side, or one above the other when the screen is narrow. On an iPhone it is in the bar at the bottom. On an iPad it is in the row of tabs in Windows Style and in the header in Linux Style. The new side asks what to show.
+- Pinned folders and clouds can be put in another order with "Move up" and "Move down" in their menu.
 
 To try a cloud remote, tap "Add a remote" on the home page and pick any provider; the app walks through that provider's normal setup.
 
@@ -137,8 +194,13 @@ REGULATED INDUSTRY / THIRD-PARTY MATERIAL. The app operates in no regulated indu
 ACCOUNTS AND PURCHASES. There is no account registration, login or account deletion, no in-app purchase or subscription, and no user-generated content or social features.
 ```
 
+**NEW IN 1.2.1 is there because guideline 2.3.1(a) asks for it:** every new feature, by name, in
+these notes. Write that paragraph anew for each version, or take it out; `tool/test_store_pages.py`
+refuses an old one. `asc-version.yml` with `notes` sends these notes.
+
 ⚠️ Do **not** mention the command console in these notes, and do not show it in a
-screenshot.
+screenshot. The open question about its new button is in
+[the Mac listing](listing-en-US.md#app-review-information).
 
 ## Related
 

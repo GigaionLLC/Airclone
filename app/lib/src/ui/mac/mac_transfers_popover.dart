@@ -229,6 +229,17 @@ class MacTransferRow extends ConsumerWidget {
                 ] else if (t.route case final route?)
                   OverflowName(route, style: quiet),
                 if (failed.isNotEmpty) _why(s, failed),
+                if (t.notice case final notice?)
+                  Tooltip(
+                    message: notice,
+                    excludeFromSemantics: true,
+                    child: Text(
+                      notice,
+                      maxLines: 4,
+                      overflow: TextOverflow.ellipsis,
+                      style: s.text(11),
+                    ),
+                  ),
               ],
             ),
           ),

@@ -109,6 +109,13 @@ along as the in-app marker, which is how a drop region tells our own drag from a
      **server-side** copy; across two remotes the same call streams.
    - A directory → `sync/copy` / `sync/move`. A `stat` that *failed* also takes this branch — the
      directory-safe fallback, because treating a folder as a file is the worse mistake.
+   - A link on a disk that is **copied** by itself → what it leads to (asked with `listFs`), unless the
+     destination is in there, under its own name or any other (`TransferService._leadsTo`). A **move** takes
+     the link, so it never empties what is behind it; it fails across disks, and `_orLink` says why.
+   - After a folder from a disk, `TransferService._linksIn` lists the links that rclone left out, which it
+     only logs. They become `Job.notice` of a job that went well, shown in every transfers list.
+   - **Stop while the end of a job is looked into** (`JobsController.onEnded`) only cuts that short. The job
+     still ends with what is known, never with a bare "Done" when something was left behind.
    - OS → remote is the same call with a `local` fs on one side; a download is its mirror.
 3. **Run async** with `_async:true` + a `_group`; a **single shared ~1 Hz poller** reads
    `core/stats {group}` + `job/status` and feeds per-file + aggregate progress/ETA into the Job panel.
@@ -148,7 +155,7 @@ running transfers are about to write there, compare them with the incoming names
 collides, ask — *"N of M already exist here"*, with the colliding names listed, and four answers:
 **Cancel · Skip these · Replace · Keep both**. "Keep both" renames through `uniqueName`, which puts
 the counter before the extension the way desktop file managers do (`report.pdf` → `report (2).pdf`;
-a dotfile or an extension-less name gets it at the end) and counts up against names it has already
+before the whole of `.tar.gz`; a folder, a dotfile or an extension-less name gets it at the end) and counts up against names it has already
 assigned in the same batch, so a plan never collides with itself. Names that differ only in case are
 one name unless the remote says that it tells them apart. Files a browser uploads go through the same
 question (`uploadNamesIntoFolder`). Nothing is moved onto itself, a copy beside the original keeps both

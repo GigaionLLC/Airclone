@@ -15,6 +15,9 @@ import '../commands/window_scope.dart';
 import '../encrypt_remote_dialog.dart';
 import '../engine_gate.dart';
 import '../home_view.dart';
+import '../commands/open_terminal_action.dart';
+import '../commands/side_panes.dart';
+import '../commands/split_commands.dart' show openOnOtherSide;
 import '../layout_kit/menu_panel.dart';
 import '../layout_kit/place_drop.dart';
 import '../layout_kit/places.dart';
@@ -65,7 +68,27 @@ class _ShellSidebarState extends ConsumerState<ShellSidebar> {
     List<KitMenuEntry> Function()? rows,
   }) {
     List<KitMenuEntry> all() {
-      final own = rows?.call() ?? const [];
+      final folder = (remote: p.remote, path: p.path);
+      final own = [
+        if (ref.read(sidePanesProvider).sides.splits)
+          KitMenuItem(
+            label: 'Open on the other side',
+            onSelected: () => openOnOtherSide(
+              context,
+              ref,
+              ref.read(activePaneProvider),
+              p.remote,
+              p.path,
+            ),
+          ),
+        // Asked now: a remote can have been mounted since the side bar was drawn.
+        if (canOpenTerminal(ref, folder))
+          KitMenuItem(
+            label: 'Open in Terminal',
+            onSelected: () => openTerminalAt(context, ref, folder),
+          ),
+        ...?rows?.call(),
+      ];
       final moves = kitPlaceMoveRows(ref, aircloneSide, p);
       // They begin with a line.
       return [...own, ...own.isEmpty ? moves.skip(1) : moves];

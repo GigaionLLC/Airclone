@@ -14,17 +14,16 @@ import '../layout_kit/back.dart';
 import '../layout_kit/bottom_bar.dart';
 import '../layout_kit/transfers.dart';
 import '../layout_kit/transfers_open.dart';
+import '../layout_kit/sides.dart';
 import '../layout_kit/transfers_strip.dart';
-import '../overflow_name.dart';
-import 'mac_button.dart';
 import 'mac_compact_browse.dart';
 import 'mac_compact_folder.dart';
 import 'mac_compact_menus.dart';
 import 'mac_content.dart';
 import 'mac_icons.dart';
 import 'mac_info.dart';
+import 'mac_side_head.dart' show macSidesLook;
 import 'mac_style.dart';
-import 'mac_toolbar.dart';
 import 'mac_touch_select.dart';
 import 'mac_transfers.dart' show MacRing;
 import 'mac_transfers_popover.dart';
@@ -76,6 +75,11 @@ class MacCompactShell extends ConsumerStatefulWidget {
 
 class _MacCompactShellState extends ConsumerState<MacCompactShell> {
   bool _listed = false;
+
+  /// The files of each side, which stay the same widgets when a split starts or
+  /// ends: with them the scroll position and what is being typed.
+  final _files = [GlobalKey(), GlobalKey()];
+  Widget _content(int pane) => MacContent(key: _files[pane], only: pane);
 
   void _closeTransfers() => closeTransfersList(ref);
 
@@ -174,18 +178,27 @@ class _MacCompactShellState extends ConsumerState<MacCompactShell> {
           );
         },
       );
-    } else if (home || !running) {
-      page = MacContent(only: pane);
+    } else if (running && !ref.watch(singlePaneProvider)) {
+      page = MacCompactSplit(content: _content);
     } else {
-      page = MacCompactFolder(key: ValueKey(pane), pane: pane, low: widget.low);
+      page = KitSidesMeasure(
+        look: macSidesLook(context),
+        top: s.size.compactBar,
+        child: home || !running
+            ? _content(pane)
+            : MacCompactFolder(
+                key: ValueKey(pane),
+                pane: pane,
+                low: widget.low,
+                content: _content(pane),
+              ),
+      );
     }
     return Material(
       color: home || recents ? MacCompactPage.behind(context) : s.content,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (!ref.watch(singlePaneProvider) && !transfers && !recents)
-            const _Sides(),
           Expanded(child: page),
           KitBottomBar(
             children: [
@@ -344,59 +357,6 @@ class _TransfersPage extends StatelessWidget {
         ),
         Expanded(child: MacTransfersPopover(onClose: onClose, page: true)),
       ],
-    );
-  }
-}
-
-/// A tab with two sides shows one at a time, and here one goes to the other.
-class _Sides extends ConsumerWidget {
-  const _Sides();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final s = MacStyle.of(context);
-    final active = ref.watch(activePaneProvider);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
-      child: Row(
-        children: [
-          for (final pane in const [0, 1])
-            Expanded(
-              child: Consumer(
-                builder: (context, ref, _) {
-                  final name = ref.watch(paneProvider(pane).select(macTitle));
-                  return MacPressable(
-                    label: '$name, side ${pane + 1} of 2',
-                    selected: pane == active,
-                    onPressed: () =>
-                        ref.read(activePaneProvider.notifier).state = pane,
-                    child: Container(
-                      constraints: BoxConstraints(minHeight: s.size.capsule),
-                      alignment: Alignment.center,
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      decoration: BoxDecoration(
-                        border: Border(
-                          bottom: BorderSide(
-                            width: 2,
-                            color: pane == active ? s.accent : s.barLine,
-                          ),
-                        ),
-                      ),
-                      child: OverflowName(
-                        name,
-                        align: TextAlign.center,
-                        style: s.text(
-                          13,
-                          color: pane == active ? s.accent : s.detail,
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-        ],
-      ),
     );
   }
 }

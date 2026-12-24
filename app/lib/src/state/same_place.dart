@@ -58,6 +58,17 @@ class SamePlace {
   Future<bool> mayBeBehind(String fs) async =>
       (await _natures.of(fs)).mayBeBehind;
 
+  /// Where [place] is on a disk of this computer, as the system writes it. The
+  /// path is null when that is not known.
+  Future<({bool onDisk, String? path})> diskPath(Place place) async {
+    final nature = await _natures.of(place.fs);
+    return (onDisk: nature.onDisk, path: _below(nature.disk, place.path));
+  }
+
+  static String? _below(String? disk, String path) => disk == null
+      ? null
+      : [disk.endsWith('/') || path.isEmpty ? disk : '$disk/', path].join();
+
   /// What was found, for as long as pasting many files into one folder takes.
   final _found = <String, ({DateTime at, Future<bool?> one})>{};
   final _seeming = <(Place, Place, int), ({DateTime at, Future<bool> one})>{};
@@ -137,16 +148,39 @@ class SamePlace {
   static String? _ownName(Place p) => placeOf(p.fs, p.path).skip(1).lastOrNull;
 
   /// Whether [target], which may not be there yet, is somewhere in [folder].
-  Future<bool> isInside(Place target, Place folder) async {
+  ///
+  /// That is told by the name of [folder], and by what is in the last folder on
+  /// the way. With [byName] false, as for what a link leads to, it can have any
+  /// name there, and what is on the way can be empty or not there yet. That takes
+  /// a listing for each folder on the way.
+  Future<bool> isInside(
+    Place target,
+    Place folder, {
+    bool byName = true,
+  }) async {
     if (_isTold(target, folder)) return false;
     final parent = splitOff(target).folder;
     final way = placeOf(parent.fs, parent.path).skip(1).toList();
     final own = _ownName(folder);
     final onDisk = _drive.hasMatch(placeOf(parent.fs).first);
+    final any = !byName && (await _natures.of(parent.fs)).service == null;
     // The other remote may begin at the folder, or somewhere above it.
-    for (var i = 0; i <= way.length; i++) {
-      if (i == 0 ? own != null && onDisk : own == null) continue;
-      if (i > 0 && !_alike(way[i - 1], own!)) continue;
+    var above = parent;
+    for (var i = way.length; i >= 0; i--) {
+      final at = above;
+      above = splitOff(above).folder;
+      if (i == 0
+          ? own != null && onDisk
+          : !any && (own == null || !_alike(way[i - 1], own))) {
+        continue;
+      }
+      // An empty folder counts here too: the copy would go on in what it has just
+      // made.
+      if (!byName &&
+          await _share(folder, at, orEmpty: true) &&
+          await _isOne(folder, at) == true) {
+        return true;
+      }
       final same = _in(folder, way.skip(i).join('/'));
       if (await isOneFolder(same, parent)) return true;
     }
@@ -173,13 +207,15 @@ class SamePlace {
   static bool _timesFit(DateTime? a, DateTime? b) =>
       a != null && b != null && a.difference(b).inSeconds.abs() <= 2;
 
-  /// Whether both are there and have something in common.
-  Future<bool> _share(Place a, Place b) async {
+  /// Whether both are there and have something in common; with [orEmpty] two
+  /// empty ones have.
+  Future<bool> _share(Place a, Place b, {bool orEmpty = false}) async {
     try {
       final one = await _ops.listOrNull(b.fs, b.path, opt: Remote.namesOpt);
-      if (one == null || one.isEmpty) return false;
+      if (one == null || one.isEmpty && !orEmpty) return false;
       final other = await _ops.listOrNull(a.fs, a.path, opt: Remote.namesOpt);
       if (other == null) return false;
+      if (one.isEmpty) return other.isEmpty;
       final there = {for (final f in one) f.name: f};
       return other.any((f) {
         final twin = there[f.name];
@@ -224,14 +260,9 @@ class SamePlace {
       if (config == null) return null;
       pair.addAll([place.fs, place.path, config]);
       if (!nature.onDisk) continue;
-      final disk = nature.disk;
-      if (disk == null) return null;
-      final id = await identity(
-        [
-          disk.endsWith('/') || place.path.isEmpty ? disk : '$disk/',
-          place.path,
-        ].join(),
-      );
+      final path = _below(nature.disk, place.path);
+      if (path == null) return null;
+      final id = await identity(path);
       if (id == null) return null;
       pair.add(id);
     }

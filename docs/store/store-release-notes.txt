@@ -1,3 +1,7 @@
-Airclone 1.2: choose how Airclone looks, on every screen size. Files are safer: deleting a link to a folder on your computer no longer empties the real folder, deleting from search removes exactly the file you picked, and replacing keeps the old file until the new one has arrived. A guide helps with the Google Drive change of April 2027.
+Airclone 1.2.1
 
-Full release notes: https://github.com/GigaionLLC/Airclone/releases
+• New: the Split button opens two folders at once.
+• Put your pinned folders and your clouds in the order you like.
+• Safer on SFTP servers: deleting, moving or syncing a folder no longer empties another folder that a link in it leads to.
+• The size of a very big folder is counted to the end, and free space is up to date after a copy or a delete.
+• Next and Previous in an opened photo follow the order of the gallery.

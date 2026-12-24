@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../rclone/models/remote.dart';
+import 'device_words.dart';
 import 'stored_change.dart';
 
 /// A pinned folder: enough to rebuild its [Remote] and navigate back into it.
@@ -37,7 +38,7 @@ class Bookmark {
   Remote get remote => Remote(name: name, type: type, fs: fs, isLocal: isLocal);
 
   Map<String, dynamic> toJson() => {
-    'name': name,
+    'name': isLocal ? storedFolderName(name) : name,
     'type': type,
     'fs': fs,
     'path': path,
@@ -45,7 +46,9 @@ class Bookmark {
   };
 
   factory Bookmark.fromJson(Map<String, dynamic> j) => Bookmark(
-    name: (j['name'] ?? '') as String,
+    name: j['isLocal'] == true
+        ? shownFolderName((j['name'] ?? '') as String)
+        : (j['name'] ?? '') as String,
     type: (j['type'] ?? '') as String,
     fs: (j['fs'] ?? '') as String,
     path: (j['path'] ?? '') as String,

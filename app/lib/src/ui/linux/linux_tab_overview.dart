@@ -8,6 +8,7 @@ import '../../state/browser_controller.dart';
 import '../../state/device_form.dart';
 import '../../state/window_tabs.dart';
 import '../commands/app_commands.dart';
+import '../commands/split_commands.dart';
 import '../theme/motion.dart';
 import 'linux_button.dart';
 import 'linux_dialog.dart' show LinuxCloseButton;
@@ -146,19 +147,32 @@ class LinuxTabOverview extends ConsumerWidget {
                 ),
                 Padding(
                   padding: const EdgeInsets.all(LinuxSizes.cardRadius),
-                  child: Center(
-                    heightFactor: 1,
-                    child: LinuxTextButton(
-                      label: 'New tab',
-                      action: LinuxAction.main,
-                      autofocus: true,
-                      onPressed: () {
-                        done();
-                        AppCommands.newTab.call(
-                          CommandScope(window.context, window.ref),
-                        );
-                      },
-                    ),
+                  child: Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: LinuxSizes.cardRadius,
+                    runSpacing: LinuxSizes.cardRadius,
+                    children: [
+                      LinuxTextButton(
+                        label: 'New tab',
+                        action: LinuxAction.main,
+                        autofocus: true,
+                        onPressed: () {
+                          done();
+                          AppCommands.newTab.call(
+                            CommandScope(window.context, window.ref),
+                          );
+                        },
+                      ),
+                      LinuxTextButton(
+                        label: state.tabs[state.current].split
+                            ? 'Close the split'
+                            : SplitButtonLook.label,
+                        onPressed: () {
+                          done();
+                          toggleSplit(CommandScope(window.context, window.ref));
+                        },
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -198,7 +212,7 @@ class _CardState extends State<_Card> {
   Widget build(BuildContext context) {
     final s = LinuxStyle.of(context);
     final tab = widget.tab;
-    final name = tab.sides[tab.side].isHome ? linuxPlaces : tab.label;
+    final name = tab.front.isHome ? linuxPlaces : tab.label;
     final corners = BorderRadius.circular(LinuxSizes.cardRadius);
     final close = s.size.button;
     return Column(
@@ -213,7 +227,7 @@ class _CardState extends State<_Card> {
                 selected: widget.front,
                 label: [
                   name,
-                  if (tab.split) 'two folders',
+                  if (tab.split) 'two sides',
                   if (tab.loading) 'loading',
                 ].join(', '),
                 excludeSemantics: true,
@@ -297,7 +311,7 @@ class _Picture extends StatelessWidget {
     Widget sign(Glyph glyph) =>
         Center(child: LinuxIcon(glyph, size: 48, color: s.color.offIcon));
     if (tab.kind == PaneKind.console) return sign(Glyph.console);
-    if (tab.sides[tab.side].isHome) return sign(Glyph.network);
+    if (tab.front.isHome) return sign(Glyph.network);
     if (files.isEmpty) return sign(Glyph.folder);
     return Padding(
       // Beside the button that closes it.

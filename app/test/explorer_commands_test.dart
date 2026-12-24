@@ -84,7 +84,7 @@ void main() {
       ...['List', 'Details', 'Tiles', 'Content', 'Media gallery', 'Tree'],
       ...['-', 'Details pane'],
       if (s.spec.parts.contains(LayoutPart.previewPane)) 'Preview pane',
-      ...['-', 'Thumbnails', 'Show', 'Split view'],
+      ...['-', 'Thumbnails', 'Show', 'Split'],
     ]);
     expect(_rows(s, AppCommands.show.children!(s)).take(8), [
       ...['Navigation pane', '-', 'Compact view', 'Item check boxes'],

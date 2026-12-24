@@ -216,7 +216,7 @@ begin
   DelTree(Support, True, True, True);
   DelTree(Cache, True, True, True);
   // Drop the now-empty publisher folder as well; a no-op if anything else is in
-  // it (another Gigaion app).
+  // it (another Gigaion, LLC app).
   RemoveDir(ExpandConstant('{userappdata}\{#AppPublisher}'));
   RemoveDir(ExpandConstant('{localappdata}\{#AppPublisher}'));
 end;

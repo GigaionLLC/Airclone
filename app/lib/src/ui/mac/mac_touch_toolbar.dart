@@ -15,6 +15,7 @@ import 'mac_item.dart' show MacName, macTextWidth;
 import 'mac_menus.dart';
 import 'mac_menu.dart';
 import 'mac_search_field.dart';
+import 'mac_split_button.dart';
 import 'mac_style.dart';
 import 'mac_toolbar.dart';
 import 'mac_touch_select.dart';
@@ -77,13 +78,23 @@ class _Normal extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = MacStyle.of(context);
     final provider = paneProvider(pane);
+    final home = macHomeName(ref);
     final (title, whole, searches) = ref.watch(
       provider.select(
-        (p) => (macTitle(p), p.openFolder.isEmpty, macSearching(p)),
+        (p) => (macTitle(p, home: home), p.openFolder.isEmpty, macSearching(p)),
       ),
     );
     final focus = ref.watch(paneFilterFocusProvider(pane));
     final button = s.size.capsule;
+    final titleWidth = macTitleRoom(
+      ref,
+      pane,
+      home,
+      (title, remote) => min(
+        macTextWidth(context, title, s.titleText) + 16,
+        (remote ? 200 : 140) * min(textScaleOf(context), 1.4),
+      ),
+    );
     const gap = SizedBox(width: MacSizes.toolbarGap);
     return LayoutBuilder(
       builder: (context, box) => ListenableBuilder(
@@ -95,21 +106,15 @@ class _Normal extends ConsumerWidget {
           // Of a group of buttons, with its edge and the gap beside it.
           double group(int buttons) =>
               buttons * button + 2 + MacSizes.toolbarGap;
-          // The name of a remote gets more room than that of a folder.
           var left =
               box.maxWidth -
               // Never less than the button that stops a slow listing, which comes
               // and goes in the room of the title.
-              max(
-                button + MacSizes.toolbarGap,
-                min(
-                  macTextWidth(context, title, s.titleText) + 24,
-                  (whole ? 200 : 140) * min(scale, 1.4),
-                ),
-              ) -
+              max(button + MacSizes.toolbarGap, titleWidth) -
               (besidesSidebar ? 0 : button + MacSizes.toolbarGap) -
               group(2) - // back and forward
               group(1) - // more
+              group(1) - // Split
               MacSizes.titleGap -
               (searching ? 200 : button + MacSizes.toolbarGap);
           bool fits(double width) {
@@ -121,8 +126,13 @@ class _Normal extends ConsumerWidget {
           // In this order: people look for the transfers where they were.
           final transfers = fits(group(1));
           final selects = fits(select + MacSizes.toolbarGap);
-          final wide = !ref.watch(narrowViewsProvider);
-          final views = fits(group(wide ? 4 : 2));
+          // Two of the views are better than none; (...) has them all.
+          final narrow = ref.watch(narrowViewsProvider);
+          final wide = !narrow && fits(group(4));
+          final views = wide || fits(group(2));
+          final word =
+              transfers && selects && fits(MacSplitButton.wordWidth(context));
+          final console = fits(group(1));
           final double search = searching
               ? 200 + max(0.0, left)
               : left > 120
@@ -177,7 +187,13 @@ class _Normal extends ConsumerWidget {
                   ],
                 ),
               ],
+              gap,
+              MacSplitButton(word: word),
               if (selects) ...[gap, _Select(pane: pane, width: select)],
+              if (console) ...[
+                gap,
+                MacCapsule(children: [MacCommandButton(AppCommands.console)]),
+              ],
               gap,
               MacTransfersButton(
                 key: const ValueKey('transfers'),
@@ -196,8 +212,9 @@ class _Normal extends ConsumerWidget {
               _More(
                 key: const ValueKey('more'),
                 selects: selects,
-                views: views,
+                views: wide || views && narrow,
                 transfers: transfers,
+                console: console,
               ),
             ],
           );
@@ -235,9 +252,11 @@ class _More extends ConsumerWidget {
     required this.selects,
     required this.views,
     required this.transfers,
+    required this.console,
   });
   final bool selects;
   final bool views;
+  final bool console;
   final bool transfers;
 
   @override
@@ -273,7 +292,11 @@ class _More extends ConsumerWidget {
                       AppCommands.viewColumns,
                       AppCommands.viewOneLarge,
                     ],
-                  [AppCommands.sort, if (!transfers) AppCommands.showTransfers],
+                  [
+                    AppCommands.sort,
+                    if (!console) AppCommands.console,
+                    if (!transfers) AppCommands.showTransfers,
+                  ],
                   ...macMenuGroups(MacMenu.more),
                   [AppCommands.settings],
                 ]),

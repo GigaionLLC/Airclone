@@ -42,36 +42,33 @@ void main() {
   const wide = ExplorerForm.wide;
   const medium = ExplorerForm.medium;
   const compact = ExplorerForm.compact;
-  for (final (device, w, h, form, short, docks, splits) in const [
-    (_phone, 320.0, 568.0, compact, false, false, false),
-    (_phone, 360.0, 800.0, compact, false, false, false),
-    (_phone, 412.0, 915.0, compact, false, false, false),
-    (_phone, 800.0, 360.0, compact, true, false, false),
+  for (final (device, w, h, form, short, docks) in const [
+    (_phone, 320.0, 568.0, compact, false, false),
+    (_phone, 360.0, 800.0, compact, false, false),
+    (_phone, 412.0, 915.0, compact, false, false),
+    (_phone, 800.0, 360.0, compact, true, false),
     // Unfolded it is a tablet.
-    (_tablet, 673.0, 841.0, medium, false, false, false),
-    (_tablet, 768.0, 1024.0, medium, false, false, false),
-    (_tablet, 1024.0, 768.0, medium, false, true, true),
-    (_tablet, 1280.0, 800.0, medium, false, true, true),
+    (_tablet, 673.0, 841.0, medium, false, false),
+    (_tablet, 768.0, 1024.0, medium, false, false),
+    (_tablet, 1024.0, 768.0, medium, false, true),
+    (_tablet, 1280.0, 800.0, medium, false, true),
     // A tablet app in a third of the screen.
-    (_tablet, 400.0, 800.0, compact, false, false, false),
-    (_desktop, 420.0, 400.0, compact, true, false, false),
-    (_desktop, 599.0, 800.0, compact, false, false, false),
-    (_desktop, 600.0, 800.0, medium, false, false, false),
-    (_desktop, 839.0, 800.0, medium, false, false, false),
-    (_desktop, 840.0, 800.0, medium, false, false, true),
-    (_desktop, 959.0, 800.0, medium, false, false, true),
-    (_desktop, 960.0, 480.0, wide, false, true, true),
-    (_desktop, 1280.0, 479.0, wide, true, true, true),
-    (_desktop, 3840.0, 2160.0, wide, false, true, true),
-    (DeviceForm.tv, 960.0, 540.0, ExplorerForm.tv, false, false, false),
-    (DeviceForm.tv, 960.0, 400.0, ExplorerForm.tv, false, false, false),
+    (_tablet, 400.0, 800.0, compact, false, false),
+    (_desktop, 420.0, 400.0, compact, true, false),
+    (_desktop, 599.0, 800.0, compact, false, false),
+    (_desktop, 600.0, 800.0, medium, false, false),
+    (_desktop, 839.0, 800.0, medium, false, false),
+    (_desktop, 840.0, 800.0, medium, false, false),
+    (_desktop, 959.0, 800.0, medium, false, false),
+    (_desktop, 960.0, 480.0, wide, false, true),
+    (_desktop, 1280.0, 479.0, wide, true, true),
+    (_desktop, 3840.0, 2160.0, wide, false, true),
+    (DeviceForm.tv, 960.0, 540.0, ExplorerForm.tv, false, false),
+    (DeviceForm.tv, 960.0, 400.0, ExplorerForm.tv, false, false),
   ]) {
     test('${device.name} at ${w.round()} x ${h.round()}: ${form.name}', () {
       final fit = _fit(w, h, device: device);
-      expect(
-        (fit.form, fit.short, fit.docksNav, fit.splits),
-        (form, short, docks, splits),
-      );
+      expect((fit.form, fit.short, fit.docksNav), (form, short, docks));
     });
   }
 
@@ -99,15 +96,15 @@ void main() {
     }
   });
 
-  test('so do the split and the height', () {
+  test('so does the height', () {
     var fit = _fit(840, 480);
-    expect((fit.splits, fit.short), (true, false));
-    fit = _fit(839, 479, last: fit);
-    expect((fit.splits, fit.short), (false, true));
-    fit = _fit(863, 503, last: fit);
-    expect((fit.splits, fit.short), (false, true));
-    fit = _fit(864, 504, last: fit);
-    expect((fit.splits, fit.short), (true, false));
+    expect(fit.short, isFalse);
+    fit = _fit(840, 479, last: fit);
+    expect(fit.short, isTrue);
+    fit = _fit(840, 503, last: fit);
+    expect(fit.short, isTrue);
+    fit = _fit(840, 504, last: fit);
+    expect(fit.short, isFalse);
   });
 
   test('a minimised window keeps what there was', () {

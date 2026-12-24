@@ -1,0 +1,20 @@
+# Captions of the Microsoft Store screenshots: file name | caption
+#
+# tool/store_submit.py sends the pictures in screenshots/ ordered by name, each
+# with its caption from here (200 characters at most). A picture without a line
+# here is refused. A line without a picture does nothing, so a new set and its
+# captions can arrive in either order.
+
+# The set for 1.2.1. Each scene has the same words in every store.
+01-all-your-clouds.png | All your clouds in one app
+02-split.png | See two clouds at once with Split
+03-macos-style.png | Switch to macOS Style
+04-linux-style.png | Switch to Linux Style
+05-copy-running.png | See how far every copy is
+06-sync-preview.png | See what a sync will change
+07-dark.png | Light or dark, as you like
+
+# Pictures of 1.2.0 that go when the new ones come
+02-two-clouds.png | Two folders side by side
+07-folder-backup.png | Back up a folder: choose what, where and how often
+08-dark.png | Light or dark, as you like

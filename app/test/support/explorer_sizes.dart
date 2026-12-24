@@ -186,10 +186,11 @@ Future<void> _walk(
   for (var i = 0; i < 5; i++) {
     win.openNew(remote: kBox, path: 'Project plans');
   }
-  expect(shell.container.read(sidePanesProvider).splits, fit.splits);
-  if (fit.splits) {
-    shell.set(singlePaneProvider, false);
-    await settle('split');
+  shell.set(singlePaneProvider, false);
+  await settle('split, with nothing on the new side');
+  await shell.pane(1).open(kBox);
+  await settle('split');
+  if (shell.container.read(sidePanesProvider).sides.both) {
     expect(find.byType(ExplorerFileArea), findsNWidgets(2));
     shell.pane(shell.container.read(activePaneProvider)).selectAll();
     await settle('split selected');
@@ -199,14 +200,14 @@ Future<void> _walk(
       if (fit.docksNav) panes.show(SidePane.navigation, true);
       shell.set(jobsDockExpandedProvider, true);
       await settle('everything');
-      expect(find.byType(ExplorerFileArea), findsNWidgets(2));
+      // With large text that can leave room for one side only.
+      final both = shell.container.read(sidePanesProvider).sides.both;
+      expect(find.byType(ExplorerFileArea), findsNWidgets(both ? 2 : 1));
       shell.set(jobsDockExpandedProvider, false);
       panes.show(SidePane.details, false);
     }
   } else {
-    // A tab that was split in a larger window.
-    shell.set(singlePaneProvider, false);
-    await settle('one side of a split');
+    // One side at a time.
     expect(find.byType(ExplorerFileArea), findsOneWidget);
   }
   shell.set(singlePaneProvider, true);

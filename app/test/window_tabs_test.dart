@@ -340,15 +340,14 @@ void main() {
         r.win
           ..enter()
           ..openNew(remote: _one, path: 'x') // reply 0
-          ..setSplit(true) // reply 1, on side B
-          ..setSide(1);
+          ..setSplit(true);
+        unawaited(r.ctrl(1).open(_one, path: 'x')); // reply 1, on side B
         r.win.duplicate(r.tab.id); // replies 2 and 3
         final copy = r.tab.id;
         r.win
           ..move(copy, 0)
-          ..setSplit(
-            false,
-          ); // B's tab goes to pane A, the one of reply 2 closes
+          // B's tab goes to pane A, the one of reply 2 is put aside.
+          ..setSplit(false);
         r.client.answer(3, ['copy B']);
         r.client.answer(2, ['copy A']);
         await _settle();
@@ -481,18 +480,17 @@ void main() {
       expect(r.client.asked.skip(asked), ['one:|a/b', 'two:|c']);
     });
 
-    test('split off keeps the active side, split on brings the other back', () {
+    test('split off keeps the active side, the other can come back', () {
       final r = _Rig();
       r.win
         ..enter()
         ..openNew(remote: _one)
         ..setSplit(true);
       r.check();
-      expect([for (final s in r.tab.sides) s.label], ['one', 'one']);
-      unawaited(r.ctrl(1).open(_two, path: 'x'));
-      r.win.setSide(1);
-      r.check();
+      expect([for (final s in r.tab.sides) s.label], ['one', 'This PC']);
       expect(r.active, 1);
+      unawaited(r.ctrl(1).open(_two, path: 'x'));
+      r.check();
 
       r.win.setSplit(false);
       r.check();
@@ -502,8 +500,13 @@ void main() {
 
       r.win.setSplit(true);
       r.check();
+      expect([for (final s in r.tab.sides) s.label], ['x', 'This PC']);
+      expect(r.tab.side, 1);
+      expect(r.tab.aside?.label, 'one');
+      r.win.bringBack();
+      r.check();
       expect([for (final s in r.tab.sides) s.label], ['x', 'one']);
-      expect(r.tab.side, 0);
+      expect(r.tab.side, 1);
     });
 
     test('reopening a split brings both sides and the active one back', () {
@@ -587,8 +590,8 @@ void main() {
       expect(r.labels, ['This PC']);
       r.win.reopenClosed();
       r.check();
-      expect(r.labels, ['one', 'This PC']);
-      expect(r.tab.split, isTrue);
+      expect([for (final s in r.tab.sides) s.label], ['one', 'This PC']);
+      expect(r.ui.tabs, hasLength(2));
     });
 
     test('closing one side stops what the other was doing', () async {
@@ -599,6 +602,7 @@ void main() {
         ..openNew()
         ..previous()
         ..setSplit(true);
+      unawaited(r.ctrl(1).open(_two));
       r.ctrl(1).setSearchScope(SearchScope.subfolders);
       await _settle();
       r.ctrl(0).closeTab(0);
@@ -803,6 +807,8 @@ void main() {
         Remote remote() => pick([_one, _two, _three, _disk]);
         String path() => pick(['', 'a', 'a/b', 'c d/e']);
 
+        // The sides that were closed: in no pane, but not gone.
+        final aside = <PaneTab>{};
         for (var step = 0; step < steps; step++) {
           final on = r.ui.enabled;
           final sessions = r.open;
@@ -829,8 +835,18 @@ void main() {
           final i = rnd.nextInt(n);
           // Only while on: a window tab, and what putting a split away closes.
           final id = on ? r.ui.tabs[i].id : -1;
+          void closes(int side) {
+            if (!r.tab.split) return;
+            closing.add(r.ctrl(side).shownTab);
+            aside.add(r.ctrl(side).shownTab);
+          }
+
           void unsplits() {
-            if (r.tab.split) closing.add(r.ctrl(1 - r.tab.side).shownTab);
+            final side = r.tab.side;
+            final empty =
+                r.ctrl(side).shownTab.isHome &&
+                !r.ctrl(1 - side).shownTab.isHome;
+            closes(empty ? side : 1 - side);
           }
 
           final actions = <String, void Function()>{
@@ -899,25 +915,38 @@ void main() {
                 unsplits();
                 r.win.setSplit(false);
               },
+              'closeSide': () {
+                closes(p);
+                r.win.closeSide(p);
+              },
+              'bringBack': r.win.bringBack,
               'setSide': () => r.win.setSide(p),
             },
           };
           final name = pick(actions.keys.toList());
+          // Those are tabs of pane B while window tabs are off.
+          if (name == 'enter') closing.addAll(aside);
           actions[name]!();
 
           final why = 'seed $seed, step $step: $name on pane $p, tab $i';
           final now = r.open;
+          // One of a tab that was reopened is new.
+          if (name == 'leave') {
+            aside.addAll(now.where((t) => !sessions.contains(t)));
+          }
           expect(now.toSet(), hasLength(now.length), reason: '$why: twice');
           expect(
             now.toSet().containsAll(used.difference(closing)),
             isTrue,
             reason: '$why: a tab was lost',
           );
-          expect(
-            now.toSet().intersection(closing),
-            isEmpty,
-            reason: '$why: not closed',
-          );
+          if (name != 'enter') {
+            expect(
+              now.toSet().intersection(closing),
+              isEmpty,
+              reason: '$why: not closed',
+            );
+          }
           // Each tab is listed when first shown and never again by itself.
           final firstShown = now.where(
             (t) =>

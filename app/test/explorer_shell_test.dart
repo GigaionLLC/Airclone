@@ -277,9 +277,11 @@ void main() {
     final shell = await _pump(t);
     expect(find.byType(ExplorerPaneCaption), findsNothing);
     await shell.click(_button('view'));
-    await shell.choose('Split view');
+    await shell.choose('Split');
     expect(find.byType(ExplorerPaneCaption), findsNWidgets(2));
     expect(shell.win.tabs.single.split, isTrue);
+    await shell.pane(1).open(kDrive);
+    await shell.settle();
     final (left, right) = (_files.first, _files.last);
     await shell.click(_in(right, 'alpha.txt'));
     expect(shell.active, 1);
@@ -288,7 +290,7 @@ void main() {
     expect(shell.active, 0);
     expect(shell.state(0).selected, {'beta.txt'});
     await shell.click(_button('view'));
-    await shell.choose('Split view');
+    await shell.choose('Split');
     expect(find.byType(ExplorerPaneCaption), findsNothing);
     expect(shell.picked, {'beta.txt'});
   });
@@ -433,7 +435,7 @@ void main() {
     await shell.choose('Size');
     expect(views.byTypeIn(shell.state(0)), isNull);
     expect(shell.state(0).sortKey, SortKey.size);
-    expect(shell.state(0).ascending, isFalse, reason: 'the direction stays');
+    expect(shell.state(0).ascending, isFalse, reason: 'the largest first');
   });
 
   _test('switching to Airclone and back keeps every place', (t) async {
@@ -512,7 +514,7 @@ void main() {
     final shell = await _pump(t);
     await shell.settle();
     await shell.click(_button('more'));
-    await shell.choose('New console tab');
+    await shell.choose('Console in a new tab');
     expect(find.byType(ConsolePane), findsOneWidget);
     expect(shell.labels, ['work', 'Console']);
     await shell.key(LogicalKeyboardKey.digit1, ctrl: true);
@@ -534,9 +536,12 @@ void main() {
     final p = await SharedPreferences.getInstance();
     expect(p.getBool('explorer_details'), isFalse);
     expect(p.getDouble('explorer_nav_width'), 200);
-    // A narrow window has no room for it, and brings it back when it has.
+    // It stays beside the files in a smaller window. The narrowest has no room
+    // for it, and brings it back when it has.
     await shell.click(_button('details'));
     await shell.resize(const Size(959, 800));
+    expect(find.byType(ExplorerDetailsPane), findsOneWidget);
+    await shell.resize(const Size(599, 800));
     expect(find.byType(ExplorerDetailsPane), findsNothing);
     await shell.resize(const Size(1000, 800));
     expect(find.byType(ExplorerDetailsPane), findsOneWidget);
@@ -721,7 +726,7 @@ void main() {
       'Serve on network',
       'Set as sync source',
       'Pin to Quick access',
-      'Open in other pane',
+      'Open on the other side',
     ]);
     // Local folders and disks.
     await menu(
@@ -737,7 +742,7 @@ void main() {
       'Copy to',
       'Move to',
       'Copy / Move / Sync selection',
-      'Compare with other pane',
+      'Compare with the other side',
     ]);
     await shell.click(_in(left, 'alpha.txt'));
     await shell.key(LogicalKeyboardKey.escape);
@@ -745,8 +750,8 @@ void main() {
       'Copy / Move / Sync this folder',
       'Set as sync source',
     ]);
-    // Split view, the panes and the thumbnails.
-    await menu(() => shell.click(_button('view')), ['Split view']);
+    // Split, the panes and the thumbnails.
+    await menu(() => shell.click(_button('view')), ['Split']);
     await menu(() => shell.click(_button('view')), [
       'Navigation pane',
       'Details pane',
@@ -759,7 +764,7 @@ void main() {
       'Find duplicate files',
       'Empty trash',
       'Open network stream',
-      'New console tab',
+      'Console in a new tab',
       'Mount as drive',
       'Serve on network',
       'Saved tasks',

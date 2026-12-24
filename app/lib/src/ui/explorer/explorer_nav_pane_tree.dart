@@ -14,6 +14,7 @@ import '../../state/listing_error.dart';
 import '../../state/name_order.dart';
 import '../../state/remotes_provider.dart';
 import '../../state/side_bar_order.dart';
+import '../../state/windows_disks.dart';
 import '../layout_kit/places.dart';
 import '../layout_kit/side_list.dart';
 
@@ -119,6 +120,9 @@ class ExplorerNavTreeController extends Notifier<ExplorerNavTree> {
     ref.listen(browserAProvider, _paneChanged);
     ref.listen(browserBProvider, _paneChanged);
     ref.listen(jobsControllerProvider, _jobsChanged);
+    ref.listen(windowsDisksProvider, (was, now) {
+      _disksGone(disksLost(was ?? '', now));
+    });
     ref.listen(
       engineControllerProvider.select((e) => e.client),
       (_, _) => _engineChanged(),
@@ -222,6 +226,29 @@ class ExplorerNavTreeController extends Notifier<ExplorerNavTree> {
       return;
     }
     _keep(remote, now.path, now.entries, flags);
+  }
+
+  /// Another disk can get the letter, so nothing known of the last one stays and
+  /// its rows are folded.
+  void _disksGone(Set<String> letters) {
+    if (letters.isEmpty) return;
+    final roots = {for (final l in letters) '${l.toLowerCase()}:'};
+    bool on(String address) => roots.any((r) => placeIsWithin(address, r));
+    _drop((a) => on(a.address));
+    state = state.copyWith(
+      open: {
+        for (final id in state.open)
+          if (!on(id.split('|').last)) id,
+      },
+      folders: {
+        for (final MapEntry(:key, :value) in state.folders.entries)
+          if (!on(key)) key: value,
+      },
+      failed: {
+        for (final MapEntry(:key, :value) in state.failed.entries)
+          if (!on(key)) key: value,
+      },
+    );
   }
 
   void _engineChanged() {
@@ -462,12 +489,13 @@ class ExplorerNavItem {
   );
 }
 
-/// The rows on screen, top to bottom.
+/// The rows on screen, top to bottom. [home] is what the start page is called.
 List<ExplorerNavItem> explorerNavItems({
   required ExplorerNavTree tree,
   required List<KitPlace> pins,
   required List<KitPlace> drives,
   required AsyncValue<List<KitPlace>> remotes,
+  required String home,
   List<SideBarGroup> groups = SideBarGroup.values,
   String hint = '',
 }) {
@@ -578,7 +606,7 @@ List<ExplorerNavItem> explorerNavItems({
       ExplorerNavItem(
         kind: ExplorerNavKind.thisPc,
         id: ExplorerNavTree.pcHead,
-        label: 'This PC',
+        label: home,
         canExpand: drives.isNotEmpty,
         expanded: pcOpen && drives.isNotEmpty,
         group: group,

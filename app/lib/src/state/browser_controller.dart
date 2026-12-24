@@ -26,9 +26,11 @@ import 'linux_options.dart';
 import 'listing_error.dart';
 import 'listing_order.dart';
 import 'pane_search.dart';
+import 'remote_about.dart';
 import 'tree_state.dart';
 import 'undecryptable_names.dart';
 import 'view_memory.dart';
+import 'windows_disks.dart';
 
 export 'hidden_files.dart' show HiddenItems, HiddenMode;
 export 'pane_search.dart';
@@ -83,6 +85,8 @@ class TabInfo {
     required this.label,
     this.kind = PaneKind.browser,
     this.consoleId = '',
+    this.panelId = '',
+    this.panelOpen = false,
   });
   final String label;
 
@@ -93,6 +97,12 @@ class TabInfo {
   /// The stable console id (for `consoleControllerProvider`) — empty for browser
   /// tabs.
   final String consoleId;
+
+  /// The console below the files of a browser tab: its id, which is empty until
+  /// it was first opened, and whether it is in sight. A closed one keeps its
+  /// output, and a command goes on running in it.
+  final String panelId;
+  final bool panelOpen;
 }
 
 @immutable
@@ -213,6 +223,19 @@ class BrowserState {
       activeTab >= 0 &&
       activeTab < tabs.length &&
       tabs[activeTab].kind == PaneKind.console;
+
+  /// The id of the console that is open below the files, or null.
+  String? get consolePanel {
+    final tab = tabs.elementAtOrNull(activeTab);
+    return tab != null && tab.panelOpen ? tab.panelId : null;
+  }
+
+  /// The id of that console whether it is in sight or not, or null when there
+  /// never was one.
+  String? get anyConsolePanel {
+    final id = tabs.elementAtOrNull(activeTab)?.panelId ?? '';
+    return id.isEmpty ? null : id;
+  }
 
   /// True when [entries] are from an earlier listing because the last refresh
   /// failed. They still work, but they may be out of date.
@@ -384,6 +407,14 @@ class BrowserState {
     return shown.where((e) => matchesName(e.name, filter)).toList();
   }
 
+  /// What [file] of the open folder stands among on screen, in that order: Next
+  /// and Previous in a preview go by it. A file that the media gallery does not
+  /// show has its place in the folder's list.
+  List<RcloneFile> beside(RcloneFile file) =>
+      viewMode == ViewMode.media && isGalleryMedia(file)
+      ? galleryOrder(visibleEntries)
+      : visibleEntries;
+
   /// Keeps [error] unless a new one is given or [clearError] is set. Losing it
   /// has to be deliberate: a failed listing without its error looks exactly
   /// like an empty folder.
@@ -452,6 +483,10 @@ class _Session {
 
   PaneKind kind = PaneKind.browser;
   String consoleId = '';
+
+  /// See [TabInfo.panelId].
+  String panelId = '';
+  bool panelOpen = false;
 
   /// The pane that holds this tab, once it was handed to one ([PaneTabs]).
   /// Null while it is still in the pane that made it.
@@ -637,6 +672,13 @@ class BrowserController extends Notifier<BrowserState> {
       }
       _publish();
     });
+    ref.listen(windowsDisksProvider, (was, now) {
+      final before = was ?? '';
+      _disksChanged(
+        gone: disksLost(before, now),
+        there: disksLost(now, before),
+      );
+    });
     ref.onDispose(() {
       for (final ses in _sessions) {
         ses.jobTimer?.cancel();
@@ -664,6 +706,37 @@ class BrowserController extends Notifier<BrowserState> {
       ses.dropLoads();
       unawaited(refresh(tab: ses));
     }
+  }
+
+  /// List again the tabs on a disk that is [gone], and those on one that is
+  /// [there] now and could not be shown before. The rows of a disk that was
+  /// pulled out must not stay: another one can get its letter, and Delete goes by
+  /// the names on screen.
+  void _disksChanged({required Set<String> gone, required Set<String> there}) {
+    for (final ses in [..._sessions]) {
+      if (ses.waiting) continue;
+      final s = ses.state;
+      final letter = diskLetterOf(s.remote);
+      final failed = s.error != null || s.tree.errors.isNotEmpty;
+      if (gone.contains(letter)) {
+        _forgetRows(ses);
+      } else if (!failed || !there.contains(letter)) {
+        continue;
+      }
+      unawaited(_relist(ses));
+    }
+  }
+
+  /// Nothing [ses] shows is there any more, nor is what it was still asked for.
+  /// It stays in its folder, with the same folders open.
+  void _forgetRows(_Session ses) {
+    ses.leaveRemote();
+    final s = ses.state;
+    ses.state = s.copyWith(
+      entries: const [],
+      selected: const {},
+      tree: TreeState(expanded: s.tree.expanded),
+    );
   }
 
   /// Public snapshot: the active session's state + the tab metadata. Whatever
@@ -780,7 +853,11 @@ class BrowserController extends Notifier<BrowserState> {
           kind: PaneKind.console,
           consoleId: ses.consoleId,
         )
-      : TabInfo(label: _labelFor(ses.state));
+      : TabInfo(
+          label: _labelFor(ses.state),
+          panelId: ses.panelId,
+          panelOpen: ses.panelOpen,
+        );
 
   static String _labelFor(BrowserState s) {
     final r = s.remote;
@@ -870,6 +947,33 @@ class BrowserController extends Notifier<BrowserState> {
     state = _emit();
   }
 
+  /// Opens the console below the files of the tab in front, or puts it away. It
+  /// belongs to the tab and goes with it. Nothing in a console tab.
+  void toggleConsole() {
+    final ses = _s;
+    if (ses.kind == PaneKind.console) return;
+    if (ses.panelId.isEmpty) ses.panelId = 'console-${_consoleSeq++}';
+    ses.panelOpen = !ses.panelOpen;
+    state = _emit();
+  }
+
+  /// Gives the console below the files a tab of its own, with its output and
+  /// whatever it is running.
+  void consoleToTab() {
+    final ses = _s;
+    if (ses.kind == PaneKind.console || ses.panelId.isEmpty) return;
+    _sessions.add(
+      _Session()
+        ..kind = PaneKind.console
+        ..consoleId = ses.panelId,
+    );
+    ses
+      ..panelId = ''
+      ..panelOpen = false;
+    _active = _sessions.length - 1;
+    state = _emit();
+  }
+
   void switchTab(int i) {
     if (i < 0 || i >= _sessions.length || i == _active) return;
     _active = i;
@@ -890,8 +994,8 @@ class BrowserController extends Notifier<BrowserState> {
     state = _emit();
   }
 
-  /// Stop what [closing] still has running. Closing a console tab also FREES
-  /// its controller: consoleControllerProvider is a non-autoDispose family
+  /// Stop what [closing] still has running. Closing a tab with a console also
+  /// FREES its controller: consoleControllerProvider is a non-autoDispose family
   /// keyed by a monotonic id, so without this the subscription (and its
   /// ~2000-line scrollback) would leak for the app's lifetime and orphan a
   /// running command.
@@ -900,8 +1004,9 @@ class BrowserController extends Notifier<BrowserState> {
     closing.dropColumns();
     closing.jobTimer?.cancel();
     closing.jobTimer = null;
-    if (closing.kind == PaneKind.console && closing.consoleId.isNotEmpty) {
-      final p = consoleControllerProvider(closing.consoleId);
+    for (final id in [closing.consoleId, closing.panelId]) {
+      if (id.isEmpty) continue;
+      final p = consoleControllerProvider(id);
       ref.read(p.notifier).stop();
       ref.invalidate(p);
     }
@@ -1162,10 +1267,24 @@ class BrowserController extends Notifier<BrowserState> {
     final ses = tab is _Session ? tab : _s;
     if (!_isOpen(ses) || ses.state.remote == null) return;
     if (tab == null && _jobsFinished()) return _refreshForJobs(ses);
+    _storageChanged(ses);
+    await _refreshNow(ses);
+  }
+
+  Future<void> _refreshNow(_Session ses) async {
     // The first listing of a tab, such as the new side of a split, says nothing
     // about the others.
     if (ses.listedAt != null) ref.read(_changesProvider.notifier).state++;
     await _relist(ses);
+  }
+
+  /// Files may have come or gone where [ses] is, or the user wants to know how it
+  /// is now. Jobs say for themselves where they were.
+  void _storageChanged(_Session ses) {
+    // Without anybody who shows how full it is there is nothing to tell.
+    if (ref.exists(storageBookProvider)) {
+      ref.read(storageBookProvider.notifier).changed(ses.state.remote);
+    }
   }
 
   /// List the tab in front again if a delete, a rename, a transfer or a refresh
@@ -1257,7 +1376,7 @@ class BrowserController extends Notifier<BrowserState> {
       ses.jobAgain = false;
       if (_isOpen(ses)) unawaited(_refreshForJobs(ses));
     });
-    await refresh(tab: ses);
+    if (_isOpen(ses) && ses.state.remote != null) await _refreshNow(ses);
   }
 
   /// Re-list the [folders] an operation touched. The flat views hold one
@@ -1267,6 +1386,7 @@ class BrowserController extends Notifier<BrowserState> {
     final ses = tab is _Session ? tab : _s;
     if (!ses.state.viewMode.byPath) return refresh(tab: ses);
     if (!_isOpen(ses)) return;
+    _storageChanged(ses);
     _searchAgain(ses);
     if (_inColumns(ses)) return _reloadColumns(ses, folders);
     // Other tabs may show one of them.
@@ -1393,7 +1513,11 @@ class BrowserController extends Notifier<BrowserState> {
   void sortSearch(HitColumn by, {bool? up}) {
     final old = state.search.order;
     final search = state.search.copyWith(
-      order: (by: by, up: up ?? !(old?.by == by && old!.up)),
+      order: (
+        by: by,
+        // Another column than before begins at A, or with the largest.
+        up: up ?? (old?.by == by ? !old!.up : by != HitColumn.size),
+      ),
     );
     _set(state.copyWith(search: _matches(_s, state.copyWith(search: search))));
   }
@@ -1957,12 +2081,13 @@ class BrowserController extends Notifier<BrowserState> {
       );
     } catch (e) {
       if (superseded()) return;
-      final missing = looksLikeMissingFolder('$e');
+      final message = listingFailure(ref, remote, e);
+      final missing = looksLikeMissingFolder(message);
       _setTree(
         ses,
         (t) => (missing ? withoutGone(t, folder, const {}) : t).copyWith(
           children: missing ? ({...t.children}..remove(folder)) : null,
-          errors: {...t.errors, folder: '$e'},
+          errors: {...t.errors, folder: message},
           loading: {...t.loading}..remove(folder),
         ),
       );
@@ -2063,7 +2188,7 @@ class BrowserController extends Notifier<BrowserState> {
       // Keep a listing that is on screen until the newer request has answered.
       if (gen < ses.loadGen && ses.state.entries.isNotEmpty) return;
       ses.loadShown = gen;
-      fail('$e');
+      fail(listingFailure(ref, remote, e));
     }
   }
 }

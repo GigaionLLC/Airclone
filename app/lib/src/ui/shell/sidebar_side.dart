@@ -5,9 +5,8 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../state/android_native.dart' show androidIsTelevision;
 import '../../state/browser_controller.dart';
-import '../../state/local_locations.dart' show localStorageSectionTitle;
+import '../../state/device_form.dart';
 import '../../state/side_bar_order.dart';
 import '../../state/window_tabs.dart';
 import '../home_view.dart' show localKindIcon;
@@ -33,12 +32,9 @@ const aircloneSide = KitSide(
 
 /// On a phone the first page stands for it, and has the storage of the phone on
 /// top. The names are its titles.
-KitSide get aircloneCompactSide => KitSide(
+KitSide aircloneCompactSide(WidgetRef ref) => KitSide(
   groups: {
-    SideBarGroup.computer: localStorageSectionTitle(
-      isTelevision: androidIsTelevision,
-      phoneShell: true,
-    ),
+    SideBarGroup.computer: ref.watch(deviceFormProvider).thisOneTitle,
     SideBarGroup.pins: 'Locations',
     SideBarGroup.clouds: 'Cloud',
   },

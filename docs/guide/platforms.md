@@ -43,8 +43,8 @@ builds with different limits:
 
 **The layout follows the screen, not the device.** Windows, macOS and Linux Style each fit themselves to the size
 of the window. In the Airclone design from before, a window narrower than 700 pixels gets the phone
-layout, with three tabs along the bottom. A wider one gets the desktop layout, with a sidebar, two
-panes and a top bar. So an iPad or an Android tablet gets the desktop layout, and a desktop window
+layout, with three tabs along the bottom. A wider one gets the desktop layout, with a sidebar
+and a top bar. So an iPad or an Android tablet gets the desktop layout, and a desktop window
 dragged narrow gets the phone layout. The ⚠️ marks for tablets below are about this.
 
 ## Browsing and files
@@ -58,15 +58,17 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 | Choose your style, when you first start and in Settings | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Windows Style and Linux Style | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | macOS Style | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
-| Desktop layout of the Airclone design (sidebar, two panes, top bar) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ | ⚠️ | ⚠️ |
+| Two folders at once with `Split` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ one side at a time | ✅ |
+| Desktop layout of the Airclone design (sidebar and top bar) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ | ⚠️ | ⚠️ |
 | Interface size (80–250%, and `AIRCLONE_SCALE`) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | Tree view | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
-| Drag and drop (between panes and to or from the OS) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| Drag and drop (between the sides and to or from the OS) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | Keyboard shortcuts and the Ctrl+K command palette | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ | ⚠️ | ⚠️ |
 | Open a file in another app / share sheet | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ Quick Look |
 | Choose the audio track and subtitles; subtitle files beside a video | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Image subtitles (Blu-ray PGS, DVD VobSub) | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
 | Show in File Explorer / Finder / file manager | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| Open in Terminal, in the folder you are in | ✅ | ✅ | ✅ | ❌ | ✅ | ⚠️ permission | ❌ | ❌ | ❌ |
 | Compress, extract and list archives | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ |
 | Window backdrop (Mica / Acrylic) | ✅ Win 11 | ✅ Win 11 | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 
@@ -94,6 +96,9 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
   for that remote, with no download first. Without a mount, and on phones, it downloads a copy
   first, as before. This follows wherever mounting works; see
   [Mounting and sharing](mount-and-share.md#where-mounting-works).
+- **Open in Terminal** is for folders on this computer, and for a remote while Airclone has it mounted. The
+  Flatpak needs the permission that mounting needs, and the Web UI does not have it. See
+  [Open in Terminal](browsing.md#open-in-terminal).
 - **Audio tracks and subtitles** are chosen in the built-in player, and that player is not in the
   Web UI, where the browser plays the file itself. Subtitle files next to a video (`.srt`, `.ass`,
   `.ssa`, `.vtt`) are picked up on every build above.
@@ -123,8 +128,8 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
   app shortly after you leave it: a transfer gets about 30 seconds to finish, then waits until you
   come back. Settings → Transfers → `Keep the screen on during transfers` (on by default) stops the
   phone locking itself while one runs.
-- **Download on iPhone and iPad** always saves into `Downloads` in **On My Device**, which the Files
-  app shows under On My iPhone → Airclone. iOS has no folder picker to choose another.
+- **Download on iPhone and iPad** always saves into `Downloads` in **On My iPhone** (**On My iPad** on
+  an iPad). In the Files app that is On My iPhone → Airclone. iOS has no folder picker to choose another.
 
 ## Backup and scheduling
 
@@ -193,8 +198,10 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 | Recent locations list | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 
 - **The console on iPhone, iPad and the Mac App Store build** runs a translated subset of commands,
-  not the full rclone command line, because those builds run rclone inside the app. See
-  [The command console](console.md#two-engines-two-consoles).
+  not the full rclone command line, because those builds run rclone inside the app. The `Console` button
+  and the console say so. See [The command console](console.md#two-engines-two-consoles).
+- **The console below the files** is there on computers and on tablets, in windows wide enough for it.
+  Phones and TVs open the console in a tab of its own.
 - **"Image"** means that Windows and Linux have no camera scanner, but can read the QR code from a
   picture file you pick instead.
 - **The uninstall-proof backup** is not needed where the config lives outside the app and stays when you
@@ -257,8 +264,8 @@ transfer only runs while Airclone is on screen.
 
 **The Mac App Store build runs in Apple's App Sandbox.** A sandboxed app may only run code that was
 signed with it, may only open the folders you choose for it, and cannot load a filesystem driver.
-So that build runs rclone inside the app, like iOS, and cannot mount, show a file in Finder, work
-with archives, take engine flags, or download a newer engine. Serving to your network is turned off in that build to
+So that build runs rclone inside the app, like iOS, and cannot mount, show a file in Finder, open a
+terminal, work with archives, take engine flags, or download a newer engine. Serving to your network is turned off in that build to
 keep Apple's review simple; the sandbox would allow it. A folder of your Mac cannot be
 [pinned by dropping it](browsing.md#pinned-folders-and-the-order-of-the-side-bar) there; that page says how to add it instead. **If you need these on a Mac, use the signed
 download from the Releases page.** It is the same app without the sandbox.
@@ -272,7 +279,8 @@ the installer.
 
 **The Flatpak runs in a sandbox too.** It can do almost everything the AppImage can. A drive it
 mounted inside its own sandbox would be visible only to Airclone, so mounting uses a helper outside
-the sandbox, which needs a permission you grant once. The Flathub build also does not download
+the sandbox, which needs a permission you grant once. A terminal is a program outside the sandbox too,
+and needs the same permission. The Flathub build also does not download
 engines, because Flathub reviews and delivers what runs.
 
 **macOS Style is not in the iPhone and iPad version.** The `.ipa` is made the same way as the App Store version, so

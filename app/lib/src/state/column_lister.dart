@@ -13,6 +13,7 @@ import 'engine_controller.dart';
 import 'folder_preview.dart';
 import 'hidden_files.dart';
 import 'undecryptable_names.dart';
+import 'windows_disks.dart';
 
 /// The stats group of every column listing. rclone makes a group for each
 /// background job without one and keeps only the newest thousand, so browsing
@@ -126,6 +127,7 @@ class ColumnLister {
     this.onListed,
     this.flagsOf,
     this.closed = const ClosedFolderCheck(on: false),
+    this.failure,
   });
 
   final RcloneClient? Function() _client;
@@ -147,6 +149,9 @@ class ColumnLister {
 
   /// Tells a folder that macOS keeps closed from an empty one.
   final ClosedFolderCheck closed;
+
+  /// What to say of a listing that failed. Without it, what the engine said.
+  final String Function(Remote remote, Object error)? failure;
 
   final _waiting = <ListTicket>[];
 
@@ -289,7 +294,7 @@ class ColumnLister {
       // Both, or a hidden file is on screen for a moment and can be selected.
       if (files != null) ticket.flagged = await flags;
     } catch (e) {
-      error = '$e';
+      error = failure?.call(ticket.remote, e) ?? '$e';
       if (!run.stopped) unawaited(_stopJob(run));
     }
     run.grace?.cancel();
@@ -453,6 +458,7 @@ final columnListerProvider = Provider<ColumnLister>((ref) {
             folder,
           ])?.then((found) => found[folder]),
     closed: ref.read(closedFolderCheckProvider),
+    failure: (remote, error) => listingFailure(ref, remote, error),
   );
   ref.onDispose(lister.dispose);
   return lister;

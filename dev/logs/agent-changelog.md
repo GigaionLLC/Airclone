@@ -99,6 +99,204 @@ took the new one away as well; it comes too late now. The Mac App Store build no
 program for it. The question before a restart leaves out archives, which go on. Dependabot's pull requests keep GitHub's
 Mac. CI runs the tests with a running archive job, which always skipped themselves.
 
+## [2026-12-24] - The small repairs, joined with the Split button, the console and Open in Terminal
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/browser_pane.dart`, `gallery_next_test.dart`, `open_failed_test.dart`,
+`dev/releases/v1.2.1.md`, this changelog
+**Database/API Changes:** None
+**Summary:** The menu of the Airclone Style opens and shows files with the repaired functions and has `Open in Terminal` too.
+New tests: the arrow keys follow the media gallery on the right side of a split window, and "Show in Explorer" means the file
+on the side in use and says when it fails. The notes of 1.2.1 have the sentences of all four branches.
+
+## [2026-12-24] - Open in Terminal, joined with the Split button and the console
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/` (`browser_pane.dart`, `home_screen.dart`, `mobile_action_sheets.dart`,
+`shell/sidebar.dart`, `shell/sidebar_remote_tile.dart`, `linux/linux_main_menu.dart`),
+`open_terminal_commands_test.dart`, `docs/guide/browsing.md`, this changelog
+**Database/API Changes:** None
+**Summary:** In a split window every menu opens the terminal in the folder of the side in use. Airclone Style has the
+command in the menu of a disk or a folder in the side bar and in the sheet of a narrow window too, as the other
+styles do. In the main menu of the Linux Style it stands beside the console. In a window 700 px high the settings
+are still in sight there, and one more row would push them out.
+
+## [2026-12-24] - The Split button and the console below the files, joined
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/` (`shell/with_jobs_dock.dart`, `jobs_dock.dart`, `layout_kit/sides.dart`,
+`explorer/explorer_command_bar.dart`), `pane_layout.dart`, `console_split_test.dart` (new), wiki core 20, this changelog
+**Database/API Changes:** None
+**Summary:** In a low window the transfers make room for a console on either side of a split, but only for one that is on the
+screen. Of two sides above each other, the one with a console gets the height that a console needs. The command bar of
+Windows Style has one order for a split window: the name of the other folder goes first, then the names of Console
+and Details, then the words of Copy and Move, and only then a button. The title of the folded transfers says why
+the list is away in narrow windows too.
+
+## [2026-12-24] - Open in Terminal: not with the old PowerShell in a folder with brackets
+**Changes Made:** Tried with real terminals on Windows Server 2025, macOS 27, Ubuntu 24.04 and Arch Linux, with
+up to 26 odd names. All opened in their folder, except Windows PowerShell 5.1 with `[` or `]` in the path: it
+begins in its own folder. For such a folder Airclone now goes on to the Command Prompt. The guide says it.
+**Files Modified:** `app/lib/src/state/open_terminal.dart`, `app/test/open_terminal_test.dart`, `docs/guide/browsing.md`
+**Database/API Changes:** None.
+
+## [2026-12-24] - The Split button
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/split_sides.dart`, `app/lib/src/ui/commands/split_commands.dart`,
+`app/lib/src/ui/layout_kit/` (`sides.dart`, `sides_fit.dart`, `kit_tv_split.dart`) and
+`app/lib/src/ui/shell/pane_sides.dart` (all new), `window_tabs.dart`, `pane_tabs.dart`, `pane_layout.dart`, the bars, menus
+and key tables of the four looks, phones and television, `backup_actions.dart`, `glyphs.dart`, their tests, nine guide pages,
+wiki core 05, 06, 07 and 20, `wiki/components/app-glyphs.md`, `dev/releases/v1.2.1.md`, this changelog.
+**Database/API Changes:** None. `mobileSplitProvider` and `resolveSplitAxis` are gone.
+**Summary:** Jake found that nobody could tell how to see two folders at once. There is now one button named `Split`, beside `+`
+for a new tab or where that style has its main buttons, in every style and at every size, with `Ctrl+Shift+S` (`Cmd+Shift+S`
+on a Mac). The new side starts with the list of places and says what to do. Each side has a name and an x that keeps the
+other one, and a closed side can be opened again until its tab closes. `Open on the other side` is in the menu of folders and
+places and splits if needed, and so does restoring a backup, which used to open on a side nobody saw. One pure function
+decides for all layouts how the sides stand. Splitting by dragging files to the edge is left out on purpose: the edge
+belongs to the list that takes the files. After two reviews: Delete no longer reaches a selection on a side that was away,
+nothing opens behind a console, Back returns from what was opened on the other side, the button has its word wherever it
+really fits and does not move when pressed, a small window closes the list of transfers for the split, and a television names the other
+side and has a button that closes this one.
+
+## [2026-12-24] - The console below the files, after two reviews
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/console/` (`console_command.dart`, `console_folder.dart`,
+`console_autocomplete.dart`, `console_controller.dart`, `console_redaction.dart`), `pane_layout.dart`,
+`app/lib/src/ui/` (`console_pane.dart`, `with_console.dart`, `jobs_dock.dart`, `shell/with_jobs_dock.dart`,
+`home_screen.dart`, `explorer/explorer_command_bar.dart`, `explorer/explorer_transfers.dart`), their tests, `docs/guide/console.md` and
+`transferring.md`, `wiki/core/07-state-context.md`, this changelog
+**Database/API Changes:** None
+**Summary:** A command line is never trimmed with `String.trim`: that also took a U+00A0 off the end of a folder's
+name, and `purge` with the inserted folder went to the folder without it. A word with any kind of space is shown in
+quotes. The preview has the height it needs also while the suggestions are open. The title with the folder is
+always there, and in a low window the transfers dock gives way to the console. `Tab` does what the offer says.
+`lsf --hash MD5` and `dedupe newest` are read right. The Console button takes no button from the command bar of
+Windows Style in a split window at 1280 px. On a Mac, Option with an arrow stays in the text in Airclone Style.
+
+## [2026-12-23] - The console below the files
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/console/` (`console_folder.dart` new), `browser_controller.dart`,
+`pane_layout.dart`, `pane_tabs.dart`, `app/lib/src/ui/with_console.dart`, `console_folder_name.dart` and
+`commands/console_commands.dart` (new), `console_pane.dart`, `touch.dart`, `home_screen.dart`, the toolbars,
+menus and key tables of the four looks, their tests, `docs/guide/console.md` and four other guide pages, seven wiki
+pages, this changelog.
+**Database/API Changes:** New preference `console_height` (per layout)
+**Summary:** Jake asked for a `Console` button, a console seen together with the files, and one that starts in the open
+folder. The button and `Ctrl+J` (`Cmd+J` on a Mac) open it below the files of the active pane; it belongs to the
+tab. Commands that only read get the open folder when no path is typed. A command that can change something never
+does: it is refused without a whole path, with an offer to insert the folder. `ConsoleController.run` checks the
+same, so `delete` without a path is now refused in a console tab too. On phones, TVs and narrow windows `Console`
+in the menu opens a tab as before. The Transfers button of Windows Style no longer runs 1 px over its room with
+a note at large text (it left out the element for screen readers).
+
+## [2026-12-23] - Open in Terminal
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/open_terminal.dart`, `app/lib/src/native/terminal_system{,_io,_web}.dart`,
+`app/lib/src/ui/commands/open_terminal_action.dart` (all new), `app/lib/src/state/open_external.dart`,
+`app/lib/src/ui/commands/{app_commands,command_menus,palette_commands}.dart`, the menus of the four looks,
+`app/lib/src/ui/home_screen.dart`, `app/macos/Runner/SecurityScopedBookmarks.swift`,
+`app/test/open_terminal{,_commands}_test.dart` (new), the test harness, `docs/guide/browsing.md`,
+`docs/guide/platforms.md`, this changelog
+**Database/API Changes:** None. New method `defaultTerminal` on the channel `airclone/native`, macOS only.
+**Summary:** Jake asked for the system's terminal in the open folder. The name of the folder is only ever the working
+folder of the program, never an argument, and no shell is used. Programs are started by a full path from folders of the
+system. The environment goes without `RCLONE_*` and `AIRCLONE_*`: the in-process engine puts the config password into
+that of the app itself. Windows needs `CreateProcessW`, because Dart starts a program without a console or with a hidden
+one. The Mac App Store build does not have it: it may not start programs. The tests use a computer that only notes
+what it was asked to start; no terminal has been opened on a real system yet.
+After review: a mount is matched to its remote by the exact name, because `Work:` and `work:` are two remotes to
+rclone (this was wrong for "Open in another app" too); the terminal of elementary OS gets `--new-window --new-tab`;
+a mounted folder has 15 seconds to answer and is not called missing when it does not; `checkFixedArguments` refuses
+any start with other arguments than the known ones; the name of a remote stays out of the log.
+
+## [2026-12-23 22:30] - Small repairs for 1.2.1
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/{settings_copy (new),settings_file,os_integration,listing_order,browser_controller,explorer_view}.dart`,
+`app/lib/src/state/{scheduler_pause,tray_controller}.dart`, `app/lib/src/ui/{settings_screen,tasks_panel}.dart`, `ui/mac/mac_quick_look.dart`,
+`app/lib/src/ui/{settings_notice,inspector_panel,media_gallery,browser_pane,home_screen}.dart`,
+`ui/commands/{file_actions,app_commands,command}.dart`, `ui/explorer/explorer_{file_area_views,nav_row_address}.dart`,
+`ui/mac/mac_{facts,file_area_views}.dart`, `ui/linux/linux_preview.dart`; new tests `gallery_next`, `open_failed`,
+`inspector_date`, `explorer_sort_first`, `settings_copy`; the guide (browsing, troubleshooting), `wiki/core/{07,12}`
+**Database/API Changes:** New preferences `settings_put_back` and `settings_earlier_copy`; `scheduler_paused` can have
+`copyFrom`; on Windows and Linux a new file
+`shared_preferences-last-good.json` beside the settings.
+**Summary:** Next and Previous follow the media gallery; "Open with default app" and "Show in Explorer" say when they
+fail; "Show in file manager" on Linux works with a comma in the path; the old look has the full date in its details
+panel; Windows Style sorts by date and size from the newest and largest; a last good copy of the settings for when a
+power cut or a full disk damages the file, and a settings file that is gone for a moment is no longer taken for a new
+installation. After a review: scheduled tasks that came back with the copy are paused until somebody has looked at them; a
+copy from before an older Airclone started with defaults is kept; the arrow keys work in Quick Look over the photos by
+date in macOS Style; two buttons in Settings say when the file manager does not open. Open: try "Show in Explorer" on Windows with a comma or an `=` in the
+path (what to try is in `os_integration.dart`).
+
+## [2026-12-24] - Join for 1.2.1: disks, copying, names of the device and the store pages
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `ui/layout_kit/places.dart` and the four address fields that use it, `app/test/typed_path_test.dart`,
+`docs/guide/browsing.md`, `dev/releases/v1.2.1.md`, the picture lists of Google and Apple, `docs/store/apple/listing-ios-en-US.md`,
+this changelog
+**Database/API Changes:** `readTyped` takes the pane it is typed in (`from:`) and also answers with the start page: neither
+a remote nor a problem, and the caller goes home.
+**Summary:** Four branches in one. Quotes, `~` and the names of the start page work together in every address field. Sentences
+of the store pages that spoke of menus closing on an iPad, of "This PC" on a phone or of a branch still to come are put right, the
+iPhone and iPad page says which schedules run in the background,
+and the release notes have the sentences of the disks and copying repairs. Split, moving pins, Console, Open in Terminal and
+macOS Style of the Mac App Store are promised by the store texts and are not in this join: they come with the others.
+
+## [2026-12-24] - The device by its own name, and menus and details that stay usable
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/device_words.dart` (new), `device_form.dart`, `local_locations.dart`, `window_tabs.dart`,
+`restore_tabs.dart`, `bookmarks_controller.dart`, `view_memory.dart`, `explorer_view.dart`, `scheduling_policy.dart`,
+`ui/layout_kit/menu.dart`, `address.dart`, `service_name.dart`, `ui/explorer/explorer_home.dart` (new) and the bars, shells
+and details pane there, the bars and shells in `ui/mac/`, `ui/disclosure.dart`, the dialogs that delete or replace,
+`app/test/flutter_test_config.dart` (new) and tests, the guide, the design pages, `dev/releases/v1.2.1.md`, this changelog
+**Database/API Changes:** None. Saved tabs, pins and views keep the names they had. `LocalKind.device` is new; a place
+stored as `documents` with the name `On My Device` becomes one when it is read.
+**Summary:** The start page is called This PC only on Windows and has its own name on every other device. A menu closes
+when the window changes, no longer when an iPad moves its bars. The details stand beside the files on tablets, and their X
+is in a row of its own. Sentences about deleting and replacing wrap, on a small phone with large text too. The text under a
+schedule follows the box above it. Every cloud has its proper name. The folder of an iPhone has the picture of a phone.
+After a review: the X closes the details of macOS Style also where they lie over the files, more questions about deleting
+scroll instead of losing their end (one shared question for a remote), `Transfer options` fits a low screen, a typed name
+of the start page yields to a folder known to be there, and the photo backup says tablet or TV on those.
+
+## [2026-12-24] - Store texts for 1.2.1: repairs after a second reading
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `tool/store_notes.py` (new), `tool/asc_listing.py`, `tool/store_submit.py`, `tool/test_store_pages.py`,
+`tool/test_store_submit.py`, `docs/store/store-release-notes-mac.txt` and `-windows.txt` (new), the Microsoft and Apple
+listings, `dev/windows-signing-and-store.md` (D2), `dev/store-release-playbook.md`, the store runbooks, this changelog
+**Database/API Changes:** None
+**Summary:** The Mac App Store and the Microsoft Store have a "What's new" of their own: macOS Style, and "open Airclone once"
+for people with scheduled tasks. A "What's new" that names another version than the one it would go to is refused, and CI
+refuses one older than `app/pubspec.yaml`. The price code of `store_submit.py` is unchanged. The notes for Microsoft's testers
+are written anew for the design of 1.2.1, from the code; somebody has to walk them once in the real package. Apple's review
+notes name what is new in 1.2.1. A pin is made by dropping *between* pins; on one, the files are copied or moved. The conditions
+before 1.2.1 goes to a store are a list in the release playbook. Nothing was sent.
+
+## [2026-12-24] - Store texts for 1.2.1: Microsoft, Mac, iPhone and iPad
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `docs/store/windows/listing-en-US.md`, `docs/store/windows/screenshot-captions.txt`,
+`docs/store/apple/listing-en-US.md`, `docs/store/apple/listing-ios-en-US.md`, `docs/store/store-release-notes.txt`,
+`docs/store/store-release-notes-ios.txt` (new), `docs/store/store-release-notes.md`, `tool/asc_listing.py`,
+`tool/test_store_pages.py`, the store runbooks, this changelog
+**Database/API Changes:** None
+**Summary:** The three texts name what 1.2.1 brings (Split, moving pins; Console and Open in Terminal only for Microsoft;
+macOS Style now for the Mac too) and say what was missing: the Google Drive change of April 2027, no photo library on
+iPhone and iPad, WinFsp for drives, only one older version in a backup, and that some clouds have a trash of their own.
+Out: links in the Apple texts, the direct download, "s3" and "rclone" as search words. "What's new" has no link any more,
+and iPhone and iPad can have a file of their own. **Before sending:** REMOVING AIRCLONE depends on the trial on a real
+Windows, which passed with a test program and is still to do with Airclone's own package; the Trash and remembered
+folders have to be tried once in the store build on a Mac; the pictures are still of 1.2.0. Do not send these texts with a version before 1.2.1.
+
 ## [2026-12-24] - Store page tools: repairs after a second reading
 
 **Agent:** Claude Code (Claude Opus 5.6)
@@ -239,6 +437,54 @@ through for the sandbox for the first time: a visible way to add a folder, a rea
 grant for a folder that is added again, no camera scan in narrow windows without a camera, and the app's container is
 no place to copy to. Restored tabs wait until macOS has opened the folders (`restore_tabs.dart`). Not tried on a Mac
 yet: the folder panel, the Trash and starting access again after a restart.
+
+## [2026-12-23] - Disks that come and go, free space, typed paths, order in pickers
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/{windows_disks (new),local_locations,remote_about,browser_controller,column_lister}.dart`,
+`native/native_probes_{io,web}.dart`, `ui/layout_kit/{storage,places,address,folder_failed,known_folders}.dart`,
+`ui/{app,home_screen,destination_picker,go_to_folder_dialog}.dart`, `ui/commands/{app_commands,entry_target,thumbnail_commands}.dart`,
+`ui/shell/status_bar.dart`, `ui/folder_tools.dart`, the address bars of the three styles, `ui/explorer/explorer_nav_{row,pane_tree}.dart`, five new
+test files and two changed ones, `docs/guide/browsing.md`, wiki 07, 10 and 14
+**Database/API Changes:** None. `remoteAboutProvider` is gone: use `placeStorageProvider`.
+**Summary:** Four repairs for 1.2.1. On Windows a disk plugged in while Airclone runs shows up and a pulled one goes; no
+disk is asked on the thread of the window any more, and a tab on a pulled disk says so. Free space was asked once per
+run, and a failure stayed for good; it is asked again now, a cloud at most every 30 seconds. Quotes and `~` in a typed
+path work in Windows Style, macOS Style and `Go to folder` as in Linux Style. Folder pickers and the preview from a
+search put "Season 2" before "Season 10".
+After review: a memory card changed in a reader that keeps its letter is noticed by its volume serial number, and the
+rows and the selection of the first one go at once; a missed disk is looked for every 6 s; a refused sign-in is not
+tried again by a timer; a place could wait for its free space for good when the engine started; `Empty trash` asks again.
+Not tried with a real USB stick, a card reader or a network drive that is down.
+
+## [2026-12-23] - Copying: links, folder sizes and numbered names
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/` (`transfer_service.dart`, `file_ops.dart`, `name_conflict.dart`,
+`disk_identity.dart`, `same_place.dart`, `jobs_controller.dart`), `app/lib/src/rclone/models/job.dart`, the lists of
+transfers and the folder sizes of every look in `app/lib/src/ui/`, their tests, `docs/guide/transferring.md`,
+`docs/guide/browsing.md`, `wiki/`, this changelog
+**Database/API Changes:** None
+**Summary:** Four repairs for 1.2.1. A linked folder or file can be copied by itself. A copy of a folder says which
+links it left out, and a move which stayed behind. The size of a big folder is a job that is waited for and can be
+stopped. "Keep both" puts its number after the whole name of a folder and before all of `.tar.gz`. After a review: Stop
+while the end of a job is looked into no longer hides that files were left behind, closing the window that counts before
+a sync cancels that sync however it is closed, and a linked folder is not copied into itself through another remote. Still
+open: taking links along with a folder, an ordinary folder that goes into itself through another remote where the folders
+on the way are empty or a link, and a test with a real OneDrive folder and on macOS and Linux.
+
+## [2026-12-23] - The Microsoft Store listing is sent with every submission
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `tool/store_submit.py`, `tool/msstore_listing.py` (new), their tests,
+`docs/store/windows/screenshot-captions.txt` (new), `.github/workflows/submit-msstore.yml`, `ship.yml`, `ci.yml`,
+the store docs, this changelog
+**Database/API Changes:** None
+**Summary:** A submission now also sets the English texts, search terms and screenshots from `docs/store/windows/`.
+Price and listing are read back after the update and once more right before the commit, and a run that fails deletes
+its own draft. The read-back covers every language, half-merged files are refused, and an older pending submission is
+only removed after all checks that can refuse. Not possible through the API: the website, support and privacy policy addresses (Partner Center →
+Properties, by hand). Tested against a fake Store only; nothing was sent.
 
 ## [2026-12-23] - Notes of the final 1.2.0
 

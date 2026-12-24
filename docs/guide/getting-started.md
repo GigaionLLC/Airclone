@@ -101,6 +101,13 @@ is open, until you choose something else there.
 Airclone only asks by itself again when there is a new style for your device. If you start Airclone in the tray,
 it waits until you open the window. In the Web UI, each browser is asked once.
 
+## Two folders beside each other
+
+Press **`Split`** to see two folders at once and copy from one to the other. It is beside the `+` for a new tab in
+Windows Style, in the toolbar in macOS Style, in the header in Linux Style, and in the bar with the main buttons on a
+phone. The new side asks what to show, and the same button puts the window together again.
+[Browsing your files](browsing.md#two-folders-at-once-split) has the details.
+
 ## Large and small windows
 
 **The three styles** arrange themselves for the size of the window. In a small one, and on a phone, the list of
@@ -113,7 +120,7 @@ the operating system:
 
 - **Below 700 logical pixels wide** — the phone shell: three tabs along the bottom, `Files`,
   `Transfers` and `Settings`.
-- **700 or wider** — the desktop shell: a top bar, a sidebar on the left, one or two file panes, and
+- **700 or wider** — the desktop shell: a top bar, a sidebar on the left, the files, and
   a status bar.
 
 So an Android tablet and an iPad get the desktop layout, and a desktop window you drag narrow
@@ -310,7 +317,7 @@ them in Settings; now everybody has them, whatever that switch was set to:
 | **Saved tasks** | Desktop top-bar button, and Settings → Automation on every platform. See [scheduling](scheduling.md). |
 | **Serve / Share on LAN** | Desktop top-bar button, on computers. See [mount and share](mount-and-share.md). |
 | **Mount as a drive** | Desktop top-bar button, on computers. See [mount and share](mount-and-share.md). |
-| **The command console** | Tab strip, the desktop pane's address row, and the phone's `Airclone` header. See [console](console.md). |
+| **The command console** | The `Console` button beside the details button, `Ctrl + J`, or the menu. On a phone, the `Airclone` header or the menu. See [console](console.md). |
 | **Two-way sync** | The fourth mode in the Copy / Move / Sync dialog. See [transferring](transferring.md#two-way-sync-and-its-baseline). |
 | **Set as sync source** and **Sync … into this folder…** | The file list's right-click menu. |
 | **Transfer concurrency**, **Engine flags**, **Remember recent folders** | Settings. |

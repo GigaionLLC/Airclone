@@ -21,6 +21,7 @@ import '../layout_kit/home_pick.dart';
 import '../layout_kit/places.dart';
 import '../layout_kit/side_list.dart';
 import '../layout_kit/service_name.dart';
+import '../layout_kit/sides.dart' show KitSideScope;
 import '../layout_kit/storage.dart';
 import '../layout_kit/text_size.dart';
 import '../overflow_name.dart';
@@ -310,12 +311,24 @@ class _LinuxPlacesPageState extends ConsumerState<LinuxPlacesPage> {
       (ref.watch(deviceFormProvider).thisOneTitle, disks),
     ];
     final heading = s.size.listTop;
+    // The sentence over an empty side belongs to what is right below it.
+    final below = KitSideScope.of(context) == null
+        ? null
+        : groups.firstWhere((g) => g.$2.isNotEmpty || g.$1 == 'Remotes').$1;
     // Inside of the page, where the text is as it is drawn.
     List<_Row> rows(BuildContext context, double width, double card) => [
       for (final (title, places) in groups)
         if (places.isNotEmpty || title == 'Remotes' && none) ...[
           (
-            height: heading,
+            height: title == below
+                ? min(
+                    heading,
+                    max(
+                      LinuxSizes.underNote,
+                      16 + linuxTextSize(context, 'Ag', s.title).height,
+                    ),
+                  )
+                : heading,
             place: null,
             build: (context) => _title(context, title),
           ),
@@ -387,7 +400,10 @@ class _LinuxPlacesPageState extends ConsumerState<LinuxPlacesPage> {
           return ListView.builder(
             controller: _scroll,
             primary: false,
-            padding: const EdgeInsets.symmetric(vertical: LinuxSizes.gridTop),
+            // Not below the sentence that is over an empty side.
+            padding: KitSideScope.of(context) == null
+                ? const EdgeInsets.symmetric(vertical: LinuxSizes.gridTop)
+                : const EdgeInsets.only(bottom: LinuxSizes.gridTop),
             itemCount: _rows.length,
             itemExtentBuilder: (i, _) =>
                 i < _rows.length ? _rows[i].height : null,

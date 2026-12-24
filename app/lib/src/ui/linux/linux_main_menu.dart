@@ -1,12 +1,15 @@
 import '../commands/app_commands.dart';
 
-/// What is in the main menu, in order.
+/// What is in the main menu, in order. Split is not: its button is always in
+/// sight, and with one row more the settings fall off a window 700 high.
 final linuxMainMenu = <List<AppCommand>>[
   [AppCommands.newTab, MoreCommands.tabOverview, AppCommands.reopenTab],
   [AppCommands.addRemote, AppCommands.encryptRemote, AppCommands.addLocation],
   [
     AppCommands.networkStream,
     AppCommands.console,
+    AppCommands.consoleTab,
+    AppCommands.openTerminalHere,
     AppCommands.mount,
     AppCommands.serve,
   ],
@@ -16,6 +19,6 @@ final linuxMainMenu = <List<AppCommand>>[
     AppCommands.backupWizard,
     AppCommands.bandwidth,
   ],
-  [AppCommands.splitView, AppCommands.navPane, AppCommands.palette],
+  [AppCommands.navPane, AppCommands.palette],
   [AppCommands.settings, AppCommands.keyboardHelp],
 ];

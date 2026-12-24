@@ -111,6 +111,8 @@ with `makeappx unpack` / `pack` instead of rebuilt — see
 - **It cannot create the first submission.** The Store submission API updates an app that already has
   a completed submission. Listing copy, screenshots, age rating and the privacy-policy URL must
   already exist, done by hand once.
+- **It cannot change the website, support or privacy policy address.** Microsoft ignores those in the
+  API (§5, *The listing*). They are set by hand in Partner Center → *Properties*.
 - **It does not make certification faster.** Play publishes in minutes; Microsoft review takes days,
   and this app has already burned cycles on identity rejections (v0.6.0, 4×) and a policy 10.2.5
   rejection. Automation makes *submitting* cheap — a bad submission still costs a review cycle.
@@ -350,11 +352,52 @@ upload and stops; the last two rows belong to `--commit` alone:
 | :--- | :--- |
 | token (client credentials, `resource=…devcenter…`) | the only place a wrong tenant/app/secret shows up |
 | `GET /applications/{id}` | reads real state; **refuses if a submission is already pending** |
-| `POST /submissions` | clones the last published submission — listing copy, screenshots, age rating and **pricing** carry over untouched |
-| `PUT /submissions/{id}` | old packages → `PendingDelete`, new one → `PendingUpload` |
-| `PUT` the zip to the SAS URL | `x-ms-blob-type: BlockBlob` |
+| `POST /submissions` | clones the last published submission — age rating, other languages and everything not named below carry over untouched |
+| `PUT /submissions/{id}` | old packages → `PendingDelete`, new one → `PendingUpload`; the English listing; the explicit price tier |
+| `GET /submissions/{id}` | price and listing must read back as sent |
+| `PUT` the zip to the SAS URL | `x-ms-blob-type: BlockBlob`; holds the package and the new screenshots |
+| `GET /submissions/{id}` again (`--commit` only) | the same check of price and listing, right before the commit |
 | `POST /commit` (`--commit` only) | hands it to certification |
 | `GET /status`, bounded poll (`--commit` only) | catches an immediate rejection; certification itself takes **days**, so polling to completion is pointless |
+
+### The listing
+
+Since 2026-12-23 every submission also sets the `en-us` listing, from the files on `main`
+([`tool/msstore_listing.py`](../tool/msstore_listing.py)). `update_listing: false` (`--keep-listing`)
+leaves it alone. Check the files without any network: `python tool/msstore_listing.py` (CI does).
+
+| From | API field | Limit |
+| :--- | :--- | :--- |
+| `## Description` | `description` | 10,000 characters; one of the first two lines must say "Visual C++ runtime" (policy 10.2.4.1) |
+| `## Short description` | `shortDescription` | 270 (the Store takes 1,000, but shows 270 in some places) |
+| `## Product features` | `features` | 20 lines of 200 |
+| `## Keywords` | `keywords` | 7 of 40, 21 words together |
+| `## Copyright and trademark info` | `copyrightAndTrademarkInfo` | 200 |
+| `## Applicable license terms` | `licenseTerms` | 10,000 |
+| `screenshots/*.png` + `screenshot-captions.txt` | `images`, type `Screenshot` | 1 to 10 pictures, 1366x768 to 3840x2160, 50 MB; caption 200 |
+| `## Website address`, `## Support address`, `## Privacy policy address` | `websiteUrl`, `supportContact`, `privacyPolicy` | **ignored by Microsoft**, see below |
+
+- **The three addresses are set by hand:** Partner Center → the product → *Properties*. Microsoft's
+  [listing resource](https://learn.microsoft.com/en-us/windows/uwp/monetize/manage-app-submissions#base-listing-object)
+  calls the fields obsolete: "If you set this value, it will be ignored." The tool sends them anyway,
+  never claims that they arrived, and prints what to type. On 2026-12-23 the public catalog showed
+  another website of ours and no support address at all.
+- **Old screenshots are marked `PendingDelete`, not left out.** Microsoft's own
+  [StoreBroker](https://github.com/microsoft/StoreBroker) does it that way, because a picture that is
+  only left out stays in the Store. The two store logos are not touched.
+- **A screenshot's name in the ZIP has a piece of its content's hash**, so a changed picture is always a
+  new file. When names, order and captions are the same as live, no picture is sent.
+- **Other languages are never changed or removed.** The read-back is compared with what was sent, for
+  every language: all texts, "What's new", the title, and the pictures with their order and captions.
+  The run stops if anything is missing or different. `update_listing: false` does not switch this off.
+- **A half-merged file is refused**: conflict markers in the listing, the captions or the release notes,
+  or a block that lost its closing fence and would take the next section along.
+- **A create call without a clear answer** (no answer, a 5xx, no id) can leave a draft that the run cannot
+  name, so it does not delete anything. The log says `A draft may exist`: look with `mode: dry-run`.
+- **A run that fails deletes its own draft**: a refused price, a text that did not arrive, a failed
+  upload, a cancelled job, a commit that Microsoft refused. It never deletes a submission it did not
+  create, nor one that Microsoft has accepted. If the delete fails three times the log says
+  `COULD NOT BE DELETED`: remove it with `mode: dry-run` and `delete_pending: true`.
 
 ### Driving Partner Center without losing your work
 
@@ -397,7 +440,8 @@ Microsoft review takes days, so a newer build *will* sometimes be ready while an
 in certification. It must not have to wait: run the workflow with **`delete_pending: true`** and it
 supersedes whatever is in flight. The tool deletes the pending submission, and if the API refuses —
 which it does once certification has started — it cancels first and then deletes, the same thing the
-**Cancel certification** button does in Partner Center.
+**Cancel certification** button does in Partner Center. It does this only after the checks that can
+still refuse the run (live price, English listing, our own files), so a refusal costs you nothing.
 
 Superseding a submission in `PreProcessing` / `Certification` / `Release` throws away its review
 progress and restarts the clock, so it is announced with a `::warning::` rather than done quietly.

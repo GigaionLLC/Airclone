@@ -63,30 +63,54 @@ bool get canSchedule => schedulingSupport != SchedulingSupport.none;
 /// lands in one place.
 bool get canRunWhileClosed => schedulingSupport == SchedulingSupport.background;
 
-/// One sentence of truth to put under a schedule control, per platform.
+const String _whileOpen =
+    'Scheduled tasks run while Airclone is open. A run missed while it was '
+    'closed starts once on next launch.';
+
+/// What will happen with all the schedules together, for the user: tonight, and
+/// not which part of the system does it.
 ///
-/// Written for a user, not a changelog: it says what will happen tonight, not
-/// which subsystem is missing.
+/// Every task has its own box for running with Airclone closed, so this names
+/// the box. Beside the box itself, use [schedulingPromise].
 String schedulingSummaryFor(SchedulingSupport s) => switch (s) {
   SchedulingSupport.background =>
-    'Scheduled tasks run in the background, even with Airclone closed.',
-  SchedulingSupport.whileOpen =>
-    'Scheduled tasks run while Airclone is open. A run missed while it was '
-        'closed starts once on next launch.',
+    'Scheduled tasks run while Airclone is open. Where "Also run while Airclone '
+        'is closed" is ticked, they run in the background, even with Airclone '
+        'closed.',
+  SchedulingSupport.whileOpen => _whileOpen,
   SchedulingSupport.none =>
     'Scheduling is not available on this device yet — saved tasks still run '
         'when you start them by hand.',
 };
 
-/// The iOS sentence. Background support there is real but on iOS's terms: it
-/// picks the moment, so promising "even with Airclone closed" without saying
-/// that would be the overpromise this file exists to prevent.
+/// The iOS sentence. iOS picks the moment, so promising "even with Airclone
+/// closed" without saying that would be the overpromise this file exists to
+/// prevent.
 const String kIosSchedulingSummary =
-    'Scheduled tasks run while Airclone is open, and iOS runs them in the '
-    'background when it allows, usually while charging on Wi-Fi. A run iOS '
-    'does not get to starts once on next launch.';
+    'Scheduled tasks run while Airclone is open. Where "Also run while Airclone '
+    'is closed" is ticked, iOS also runs them in the background when it allows, '
+    'usually while charging on Wi-Fi. A run iOS does not get to starts once on '
+    'next launch.';
 
 /// [schedulingSummaryFor] for the current platform.
 String get schedulingSummary => HostPlatform.isIOS
     ? kIosSchedulingSummary
     : schedulingSummaryFor(schedulingSupport);
+
+/// What a schedule with the box "Also run while Airclone is closed" as it is now
+/// ([runWhileClosed]) will do. A platform without the box runs nothing then.
+String schedulingPromise({
+  required String operatingSystem,
+  required bool runWhileClosed,
+}) => switch (schedulingSupportFor(operatingSystem)) {
+  SchedulingSupport.none => schedulingSummaryFor(SchedulingSupport.none),
+  SchedulingSupport.background when runWhileClosed =>
+    operatingSystem == 'ios'
+        ? 'The schedule runs while Airclone is open, and iOS runs it in the '
+              'background when it allows, usually while charging on Wi-Fi. A '
+              'run iOS does not get to starts once on next launch.'
+        : 'The schedule runs in the background, even with Airclone closed.',
+  _ =>
+    'The schedule runs while Airclone is open. A run missed while it was '
+        'closed starts once on next launch.',
+};

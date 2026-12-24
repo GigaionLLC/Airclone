@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/browser_controller.dart';
+import '../../state/device_form.dart';
 import '../commands/app_commands.dart';
 import '../commands/command_menus.dart';
 import '../commands/entry_target.dart';
@@ -23,14 +24,15 @@ import 'explorer_nav_row_path.dart' show explorerNameBeside;
 import 'explorer_side.dart';
 
 /// What [c] is called here. The two that send across name the folder they send
-/// to, since there is room for it and "other pane" makes one look for it.
+/// to, since there is room for it and "the other side" makes one look for it.
 String explorerCommandLabel(AppCommand c, CommandScope s) {
-  if (c.pointsLeft == null || c.short == null) return c.label(s);
+  if (c.points == null || c.short == null) return c.label(s);
   final remote = s.other.remote;
   if (remote == null) return c.label(s);
   final all = explorerNameBeside(
     (remote, s.other.openFolder),
     (s.remote, s.state.openFolder),
+    home: s.ref.read(deviceFormProvider).thisOneTitle,
   ).characters;
   // The middle goes: folders often differ only at the end.
   final name = all.length <= 24
@@ -95,7 +97,7 @@ List<KitMenuEntry> explorerMenuRows(
 
 KitMenuItem _row(CommandScope s, AppCommand c) => KitMenuItem(
   label: explorerCommandLabel(c, s),
-  icon: explorerCommandIcon(c, s),
+  art: explorerCommandArt(c, s),
   shortcut: s.shortcutOf(c),
   blocked: c.blocked(s),
   tooltip: c.detail?.call(s),

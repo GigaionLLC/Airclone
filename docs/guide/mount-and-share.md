@@ -223,8 +223,13 @@ and asks first:
 
 The buttons are `Keep Airclone open` and `Disconnect and close`. Clicking outside the dialog does not
 dismiss it, and counts as neither answer — the app stays open. If you confirm, Airclone unmounts
-first and stops the engine afterwards, so you are never left with a drive that looks alive but is
+first and stops the engine afterwards, so that you are not left with a drive that looks alive but is
 backed by nothing.
+
+On macOS and Linux that can still happen when another program is using the drive, such as a terminal
+that is in one of its folders: the system then refuses to unmount it. Close such programs first. To
+remove a drive that was left behind, run `umount <folder>` in a terminal, or on Linux
+`fusermount3 -u <folder>`.
 
 If transfers are running too, one question covers both. See
 [Closing the window](tray.md#closing-the-window).

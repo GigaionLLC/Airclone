@@ -23,7 +23,7 @@ import '../../state/layout_options.dart';
 import '../../state/local_locations.dart';
 import '../../state/mount_policy.dart';
 import '../../state/open_external.dart';
-import '../../state/pane_layout.dart';
+import '../../state/open_terminal.dart';
 import '../../state/reconnect.dart';
 import '../../state/remotes_provider.dart';
 import '../../state/serve_policy.dart';
@@ -40,6 +40,7 @@ import '../column_header.dart' show SortKey;
 import '../encrypt_remote_dialog.dart';
 import '../folder_tools.dart';
 import '../go_to_folder_dialog.dart';
+import '../icons/glyphs.dart' show Glyph;
 import '../layouts/layout_spec.dart';
 import '../mount_panel.dart';
 import '../network_stream_dialog.dart';
@@ -62,15 +63,18 @@ import '../layout_kit/places.dart' show orderedBookmarksProvider, placeKey;
 import '../layout_kit/side_order.dart' as side_order show removeLocation;
 import 'archive_actions.dart';
 import 'command.dart';
+import 'console_commands.dart';
 import 'entry_target.dart';
 import 'home_folder.dart';
 import 'file_actions.dart';
 import 'more_commands.dart';
+import 'open_terminal_action.dart';
 import 'primary_key.dart';
 import 'file_actions.dart'
     as actions
     show findDuplicates, pasteInto, showInFolder;
 import 'side_panes.dart';
+import 'split_commands.dart';
 import 'thumbnail_commands.dart';
 
 export 'command.dart';
@@ -433,7 +437,11 @@ abstract final class AppCommands {
     icon: (_) => Icons.open_in_new_outlined,
     applies: (s) =>
         s.oneFile != null && s.remote!.isLocal && HostPlatform.isDesktop,
-    run: (s) => openLocal(s.ref, s.state, s.oneFile!),
+    run: (s) => openInDefaultApp(
+      s.context,
+      s.ref,
+      localOsPath(s.remote, s.oneFile!.path)!,
+    ),
   );
 
   static final openExternal = AppCommand(
@@ -479,18 +487,20 @@ abstract final class AppCommands {
 
   static final openOtherPane = AppCommand(
     id: 'openOtherPane',
-    label: (_) => 'Open in other pane',
-    icon: (_) => Icons.splitscreen_outlined,
+    label: (_) => 'Open on the other side',
+    glyph: Glyph.openInOtherPane,
     applies: (s) => s.place != null || _onlyFolders(s),
     blocked: (s) {
       if (s.folders.length > 1) return 'Select one folder';
-      return s.split ? null : splitView.blocked(s);
+      return s.split ? null : splitBlocked(s);
     },
-    run: (s) {
-      // Without a split the other pane is not on screen.
-      if (!s.split) s.ref.read(singlePaneProvider.notifier).state = false;
-      return openInOtherPane(s.ref, s.pane, s.folder!.remote, s.folder!.path);
-    },
+    run: (s) => openOnOtherSide(
+      s.context,
+      s.ref,
+      s.pane,
+      s.folder!.remote,
+      s.folder!.path,
+    ),
   );
 
   static final showInFolder = AppCommand(
@@ -516,7 +526,28 @@ abstract final class AppCommands {
         s.remote!.isLocal &&
         HostPlatform.isDesktop &&
         subprocessAllowedHere,
-    run: (s) => revealLocal(s.ref, s.state, s.one!),
+    run: (s) =>
+        revealInFiles(s.context, s.ref, localOsPath(s.remote, s.one!.path)!),
+  );
+
+  /// In the one folder that is meant.
+  static final openTerminal = AppCommand(
+    id: 'openTerminal',
+    label: (_) => 'Open in Terminal',
+    icon: (_) => Icons.terminal,
+    applies: (s) => _terminalIn(s, s.folder),
+    blocked: (s) => s.ref.read(openTerminalBlockedProvider),
+    run: (s) => openTerminalAt(s.context, s.ref, s.folder!),
+  );
+
+  /// In the open folder, whatever is selected in it. For the menus of the window.
+  static final openTerminalHere = AppCommand(
+    id: 'openTerminalHere',
+    label: openTerminal.label,
+    icon: openTerminal.icon,
+    applies: (s) => _terminalIn(s, _openFolder(s)),
+    blocked: openTerminal.blocked,
+    run: (s) => openTerminalAt(s.context, s.ref, _openFolder(s)!),
   );
 
   static final copyPath = AppCommand(
@@ -633,7 +664,8 @@ abstract final class AppCommands {
     label: (_) => 'Refresh',
     icon: (_) => Icons.refresh,
     whileTyping: true,
-    blocked: _noFolder,
+    // The start page shows disks, which come and go.
+    blocked: (s) => s.state.activeIsConsole ? _noFolder(s) : null,
     run: (s) => refreshPane(s.ref, s.pane),
   );
 
@@ -780,17 +812,18 @@ abstract final class AppCommands {
             :final order,
           )) {
             if (_hitColumn(key) case final by?) {
-              s.controller.sortSearch(by, up: order?.up ?? true);
+              s.controller.sortSearch(
+                by,
+                up: s.spec.explorerViews && order?.by != by
+                    ? null
+                    : order?.up ?? true,
+              );
             }
             return;
           }
           if (_sortedBy(s) == key) return;
           if (s.spec.explorerViews) {
-            final up = _sortsUp(s);
-            final views = s.ref.read(explorerViewProvider.notifier);
-            views.sortBy(s.pane, key);
-            // Sorting by the same column again turns it round.
-            if (!up) views.sortBy(s.pane, key);
+            s.ref.read(explorerViewProvider.notifier).sortBy(s.pane, key);
             return;
           }
           s.controller.setSort(
@@ -1185,14 +1218,15 @@ abstract final class AppCommands {
 
   static final splitView = AppCommand(
     id: 'splitView',
-    label: (_) => 'Split view',
-    icon: (_) => Icons.splitscreen_outlined,
+    label: (_) => SplitButtonLook.label,
+    glyph: Glyph.splitView,
     mark: CommandMark.check,
-    isOn: (s) => s.split,
-    blocked: (s) => s.state.activeIsConsole
-        ? 'A console cannot be split'
-        : _noRoomToSplit(s),
-    run: (s) => s.ref.read(singlePaneProvider.notifier).state = s.split,
+    whileTyping: true,
+    isOn: isSplit,
+    blocked: splitBlocked,
+    // It says why when it cannot.
+    byKey: toggleSplit,
+    run: toggleSplit,
   );
 
   // -- Transfers --------------------------------------------------------------
@@ -1210,7 +1244,7 @@ abstract final class AppCommands {
 
   static AppCommand _sendToOther({required bool move}) => AppCommand(
     id: move ? 'moveToOther' : 'copyToOther',
-    label: (_) => move ? 'Move to other pane' : 'Copy to other pane',
+    label: (_) => move ? 'Move to the other side' : 'Copy to the other side',
     short: move ? 'Move' : 'Copy',
     detail: (s) {
       final to = s.other.remote;
@@ -1219,15 +1253,15 @@ abstract final class AppCommands {
       return move && s.movesOnServer(to) ? '$path (without downloading)' : path;
     },
     icon: (_) => move ? Icons.drive_file_move_outline : Icons.copy_all,
-    pointsLeft: (s) => s.otherIsLeft,
+    points: (s) => s.otherIs,
     applies: (s) => s.split,
     blocked: (s) {
       final nothing = _nothing(s, move ? 'move' : 'copy');
       if (nothing != null) return nothing;
       final to = s.other;
-      if (to.remote == null) return 'Open a folder in the other pane first';
+      if (to.remote == null) return 'Open a folder on the other side first';
       if (to.remote == s.remote && to.openFolder == s.state.openFolder) {
-        return 'Both panes show the same folder';
+        return 'Both sides show the same folder';
       }
       return _sendBlocked(s.remote!, s.groups, (
         remote: to.remote!,
@@ -1286,11 +1320,11 @@ abstract final class AppCommands {
 
   static final compare = AppCommand(
     id: 'compare',
-    label: (_) => 'Compare with other pane',
+    label: (_) => 'Compare with the other side',
     icon: (_) => Icons.compare_arrows,
     applies: (s) => s.split,
     blocked: (s) => s.remote == null || s.other.remote == null
-        ? 'Open a folder in both panes first'
+        ? 'Open a folder on both sides first'
         : null,
     run: (s) => showCompareDialog(s.context, s.ref),
   );
@@ -1411,11 +1445,27 @@ abstract final class AppCommands {
     run: (s) => showNetworkStreamDialog(s.context),
   );
 
+  /// The console below the files. A television has no room for it there.
   static final console = AppCommand(
     id: 'console',
-    label: (_) => 'New console tab',
+    label: (_) => 'Console',
     icon: (_) => Icons.terminal,
-    applies: (s) => s.advanced && HostPlatform.isDesktop,
+    whileTyping: true,
+    mark: CommandMark.check,
+    applies: (s) =>
+        s.advanced && s.ref.read(deviceFormProvider) != DeviceForm.tv,
+    isOn: (s) => s.state.consolePanel != null,
+    blocked: (s) => s.state.activeIsConsole ? 'This tab is a console' : null,
+    detail: consoleDetail,
+    run: toggleConsole,
+  );
+
+  /// The console with a tab to itself.
+  static final consoleTab = AppCommand(
+    id: 'consoleTab',
+    label: (_) => 'Console in a new tab',
+    icon: (_) => Icons.terminal,
+    applies: (s) => s.advanced,
     run: (s) => s.controller.newConsoleTab(),
   );
 
@@ -1616,7 +1666,8 @@ abstract final class AppCommands {
       openNewTab,
       openOtherPane,
     ],
-    ...[showInFolder, reveal, copyPath, publicLink, checksums],
+    ...[showInFolder, reveal, openTerminal, openTerminalHere],
+    ...[copyPath, publicLink, checksums],
     ...[properties, getInfo, pin],
     ...[back, forward, up, refresh, editAddress, goToFolder],
     ...[search, searchSubfolders, nextRegion, previousRegion],
@@ -1631,7 +1682,8 @@ abstract final class AppCommands {
     ...[sync, setSyncSource, syncToHere, compare, download],
     ...[compress, extractHere, extractTo, listArchive],
     ...[folderSize, storageBreakdown, findDuplicates, emptyTrash],
-    ...[networkStream, console, mount, serve, savedTasks, backupWizard],
+    ...[networkStream, console, consoleTab],
+    ...[mount, serve, savedTasks, backupWizard],
     ...[bandwidth, showTransfers, transfersPanel],
     ...[palette, keyboardHelp, settings],
     ...[newTab, duplicateTab, closeTab, closeOtherTabs, closeTabsRight],
@@ -1764,13 +1816,6 @@ bool _hasMouse(CommandScope s) => switch (s.ref.read(deviceFormProvider)) {
   DeviceForm.tv => false,
 };
 
-/// Two panes of files need room. A tab that is split already can still be put
-/// back together.
-String? _noRoomToSplit(CommandScope s) =>
-    s.split || s.ref.read(sidePanesProvider).splits
-    ? null
-    : 'There is no room for two panes here';
-
 /// A television has nothing to share to, and a desktop has no share sheet.
 bool get _hasShareSheet =>
     HostPlatform.isIOS || (HostPlatform.isAndroid && !androidIsTelevision);
@@ -1787,6 +1832,12 @@ bool _onlyFolders(CommandScope s) =>
 
 bool _oneFolder(CommandScope s) =>
     s.folder != null && (s.place != null || s.groups.isNotEmpty);
+
+FolderRef? _openFolder(CommandScope s) =>
+    s.remote == null ? null : (remote: s.remote!, path: s.state.openFolder);
+
+bool _terminalIn(CommandScope s, FolderRef? folder) =>
+    folder != null && canOpenTerminal(s.ref, folder);
 
 bool _onCloud(CommandScope s) => s.place?.kind == PlaceKind.cloud;
 
@@ -1872,12 +1923,19 @@ List<List<AppCommand>> _destinations(CommandScope s, {required bool move}) {
   if (from == null) return const [];
   final verb = move ? 'moveTo' : 'copyTo';
   final seen = <(Remote, String)>{(from, s.state.openFolder)};
-  AppCommand? to(String label, IconData icon, Remote remote, String path) {
+  AppCommand? to(
+    String label,
+    IconData? icon,
+    Remote remote,
+    String path, {
+    Glyph? glyph,
+  }) {
     if (!seen.add((remote, path))) return null;
     return AppCommand(
       id: '$verb:${remote.fs}$path',
       label: (_) => label,
-      icon: (_) => icon,
+      icon: icon == null ? null : (_) => icon,
+      glyph: glyph,
       detail: (_) => pathText(remote, path),
       blocked: (s) => _sendBlocked(s.remote!, s.groups, (
         remote: remote,
@@ -1914,10 +1972,11 @@ List<List<AppCommand>> _destinations(CommandScope s, {required bool move}) {
       ),
       if (s.split && other.remote != null)
         ?to(
-          'Other pane: ${other.openFolder.isEmpty ? other.remote!.name : leafOf(other.openFolder)}',
-          Icons.splitscreen_outlined,
+          'Other side: ${other.openFolder.isEmpty ? other.remote!.name : leafOf(other.openFolder)}',
+          null,
           other.remote!,
           other.openFolder,
+          glyph: Glyph.splitView,
         ),
     ],
     [

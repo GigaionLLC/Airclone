@@ -123,7 +123,8 @@ void main() {
     expect(runner.asked, [true]);
     expect(_strip(t).topLeft, Offset.zero);
     final end = _strip(t).right.round();
-    expect(end, lessThan(320));
+    // With the buttons for a new tab and for a split.
+    expect(end, lessThan(360));
     expect(runner.region('drag'), [end, 0, 1280 - 138, 42]);
     expect(runner.region('max'), [1280 - 92, 0, 1280 - 46, 42]);
 

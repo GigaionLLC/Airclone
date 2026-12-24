@@ -5,8 +5,6 @@
 ///  * Navigation pane, because the rail is always there, and Settings and
 ///    Transfers, which are on it;
 ///  * the command palette and the list of keyboard shortcuts;
-///  * starting a split view, for which there is no room. One that came from
-///    elsewhere can still be put together again;
 ///  * the views that look like one of the two there are here;
 ///  * grouping, compact view and check boxes, which are for rows under a mouse,
 ///    and file name extensions, which only a rename would need;
@@ -21,6 +19,8 @@ import '../../state/window_tabs.dart';
 import '../commands/app_commands.dart';
 import '../commands/command_menus.dart';
 import '../commands/entry_target.dart';
+import '../commands/split_commands.dart';
+import '../commands/touch_commands.dart';
 import '../icons/command_glyphs.dart';
 import '../icons/glyphs.dart';
 import 'kit_tv_look.dart';
@@ -117,7 +117,7 @@ abstract class KitTvMenus {
     ]),
     _line,
     tabs(s),
-    ...unsplit(s),
+    ...sides(s),
     _line,
     ...rows(s, tools),
   ];
@@ -133,18 +133,14 @@ abstract class KitTvMenus {
       AppCommands.findDuplicates,
       AppCommands.emptyTrash,
     ],
-    [AppCommands.networkStream, console, AppCommands.mount, AppCommands.serve],
+    [
+      AppCommands.networkStream,
+      TouchCommands.console,
+      AppCommands.mount,
+      AppCommands.serve,
+    ],
     [AppCommands.savedTasks, AppCommands.backupWizard, AppCommands.bandwidth],
   ];
-
-  /// The shared one is for desktops only.
-  static final console = AppCommand(
-    id: AppCommands.console.id,
-    label: AppCommands.console.label,
-    icon: AppCommands.console.icon,
-    applies: (s) => s.advanced,
-    run: (s) => AppCommands.console.run!(s),
-  );
 
   KitMenuItem search(CommandScope s, VoidCallback run) => KitMenuItem(
     label: label(AppCommands.search, s),
@@ -188,7 +184,7 @@ abstract class KitTvMenus {
     children: () => [
       for (final (i, tab) in s.tabs.tabs.indexed)
         KitMenuItem(
-          label: tab.sides[tab.side].isHome ? style.words.home : tab.label,
+          label: tab.front.isHome ? style.words.home : tab.label,
           mark: CommandMark.radio,
           on: i == s.tabs.current,
           onSelected: () =>
@@ -199,11 +195,22 @@ abstract class KitTvMenus {
     ],
   );
 
-  /// Two panes that came from elsewhere are shown one at a time.
-  List<KitMenuEntry> unsplit(CommandScope s) => s.split
-      ? rows(s, [
-          [AppCommands.splitView, AppCommands.compare],
-        ])
+  /// The two sides of a split, which are shown one at a time. The menu of the
+  /// tabs starts one, as the button above the files does.
+  List<KitMenuEntry> sides(CommandScope s) => s.split
+      ? [
+          ...rows(s, [
+            [AppCommands.splitView],
+          ]),
+          row(
+            style.words.closeSide,
+            KitTvIcon.cancelMenu,
+            run: () => closeSplitSide(s.context, s.ref, s.pane),
+          ),
+          ...rows(s, [
+            [AppCommands.compare],
+          ]),
+        ]
       : const [];
 
   /// The menu of an entry, or of the selection when it was opened without one.
@@ -232,7 +239,7 @@ abstract class KitTvMenus {
     ...select(acts),
     if (s.files.length == 1) details(acts),
     ...rows(s, [
-      [AppCommands.openNewTab, AppCommands.pin],
+      [AppCommands.openNewTab, AppCommands.openOtherPane, AppCommands.pin],
       [
         // Where both lead to the same link, once is enough.
         if (!AppCommands.publicLink.applies(s)) AppCommands.share,
@@ -299,7 +306,6 @@ CommandPlace kitTvPlace(KitPlace place) => CommandPlace(
 /// the icon they were given.
 final _places = {
   Icons.folder_open_outlined: Glyph.folderOpen,
-  Icons.splitscreen_outlined: Glyph.splitView,
   Icons.push_pin_outlined: Glyph.pin,
   Icons.folder_outlined: Glyph.folder,
   Icons.computer: Glyph.drive,
@@ -311,7 +317,7 @@ final _places = {
 Glyph? kitTvGlyph(AppCommand c, CommandScope s) {
   final own = c.icon?.call(s);
   if (c == AppCommands.pin && own == Icons.push_pin) return Glyph.unpin;
-  return kCommandGlyphs[c.id] ?? _places[own];
+  return kCommandGlyphs[c.id] ?? c.glyph ?? _places[own];
 }
 
 /// Opens the menu of the open folder, or of the start page.

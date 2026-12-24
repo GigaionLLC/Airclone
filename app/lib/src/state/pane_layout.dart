@@ -1,12 +1,13 @@
-import 'package:flutter/widgets.dart' show Axis;
+import 'dart:math';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'arranged_layout.dart';
 
 /// Dual-pane layout state: the persisted split *ratio* (how the two panes share
-/// the work area), the persisted *orientation* choice, and the phone-only
-/// opt-in split toggle. The pure helpers below (clamp/resolve/cycle) are kept
+/// the work area), the persisted *orientation* choice, and
+/// whether there is one pane. The pure helpers below (clamp/cycle) are kept
 /// free of Riverpod/BuildContext so they can be unit-tested in isolation.
 
 /// The split ratio can never let either pane collapse below this fraction of
@@ -30,10 +31,19 @@ const double kMaxJobsDockFraction = 0.8;
 /// resizable, so an existing install opens looking exactly the same.
 const double kDefaultJobsDockHeight = 240;
 
+/// The dock with nothing but its tab strip.
+const double kFoldedJobsDockHeight = 31;
+
 /// Clamp a dock height against the [available] work-area height. [available]
-/// <= 0 (a first layout pass) leaves the height alone bar the floor. Pure —
-/// unit-tested.
-double clampJobsDockHeight(double height, double available) {
+/// <= 0 (a first layout pass) leaves the height alone bar the floor. The panes
+/// above it [keep] that much: they are what the window is for, and without the
+/// room for its least the dock is folded to its tab strip. Pure — unit-tested.
+double clampJobsDockHeight(double height, double available, {double keep = 0}) {
+  if (keep > 0 && available > 0) {
+    final room = available - keep;
+    if (room < kMinJobsDockHeight) return kFoldedJobsDockHeight;
+    return min(clampJobsDockHeight(height, available), room);
+  }
   final max = available > 0
       ? (available * kMaxJobsDockFraction)
       : double.infinity;
@@ -43,10 +53,38 @@ double clampJobsDockHeight(double height, double available) {
   return height.clamp(kMinJobsDockHeight, max).toDouble();
 }
 
-/// Below this main-axis width (dp) an *adaptive* split stacks the panes
-/// (Column) instead of placing them side-by-side (Row) — a phone in portrait
-/// gets a top/bottom split, a wide tablet/desktop gets left/right.
-const double kSideBySideBreakpoint = 600;
+/// The console below the files can never be dragged shorter than this, which is
+/// its title, a few lines of output, the preview and the input. The files keep
+/// [kMinAboveConsole]. Both are for text of the normal size.
+const double kMinConsoleHeight = 168;
+const double kMinAboveConsole = 120;
+const double kDefaultConsoleHeight = 240;
+
+/// What the console cannot do without, with text [scale] times as large: its
+/// title with the folder, one line that says what would run, and the input.
+double leastConsole(double scale) => 108 + 28 * scale;
+
+/// The same without that line, and without the edge to drag.
+double leastConsoleRows(double scale) => 76 + 15 * scale;
+
+/// What a pane with a console needs: the least of both, some room to drag the
+/// edge between them, and what a pane has above its files, which is most in
+/// Airclone Style: its toolbar, its tabs and the names of the columns.
+double leastPaneWithConsole(double scale) =>
+    156 + (kMinConsoleHeight + kMinAboveConsole) * scale;
+
+/// Clamp the height of the console against the [available] height of its pane,
+/// with text [scale] times as large. Where there is no room for the least of
+/// both, each has half, but the console never less than [leastConsole] while
+/// there is that much. Pure — unit-tested.
+double clampConsoleHeight(double height, double available, {double scale = 1}) {
+  final least = max(kMinConsoleHeight * scale, leastConsole(scale));
+  final most = available - kMinAboveConsole * scale;
+  if (most < least) {
+    return min(max(available / 2, leastConsole(scale)), max(available, 0));
+  }
+  return height.clamp(least, most).toDouble();
+}
 
 /// Clamp a raw split ratio so neither pane collapses. Pure — unit-tested.
 double clampSplitRatio(double ratio) =>
@@ -65,21 +103,6 @@ enum PaneSplitOrientation {
     PaneSplitOrientation.stacked => 'Stacked',
   };
 }
-
-/// Resolve an [orientation] + available [width] to a concrete layout axis:
-/// [Axis.horizontal] = side-by-side (Row, drag the divider left/right),
-/// [Axis.vertical] = stacked (Column, drag the divider up/down). Pure so the
-/// width→axis decision is unit-tested without pumping a widget.
-Axis resolveSplitAxis(
-  PaneSplitOrientation orientation,
-  double width, {
-  double breakpoint = kSideBySideBreakpoint,
-}) => switch (orientation) {
-  PaneSplitOrientation.sideBySide => Axis.horizontal,
-  PaneSplitOrientation.stacked => Axis.vertical,
-  PaneSplitOrientation.adaptive =>
-    width >= breakpoint ? Axis.horizontal : Axis.vertical,
-};
 
 /// The next orientation in the manual cycle (adaptive → side-by-side →
 /// stacked → adaptive), used by the phone's one-button orientation control.
@@ -195,6 +218,53 @@ final jobsDockHeightProvider = NotifierProvider<JobsDockHeight, double>(
   JobsDockHeight.new,
 );
 
+/// Persisted height (dp) of the console below the files, one for all tabs. Like
+/// the dock's it is stored as it was dragged, and clamped where it is drawn.
+class ConsoleHeight extends Notifier<double> {
+  late String _key;
+
+  /// Per key, so a layout that comes back has its size at once.
+  final _known = <String, double>{};
+
+  @override
+  double build() {
+    _key = ref.watch(
+      arrangedLayoutProvider.select((l) => sizeKey(l, 'console_height')),
+    );
+    if (_known[_key] case final known?) return known;
+    _load(_key);
+    return kDefaultConsoleHeight;
+  }
+
+  Future<void> _load(String key) async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      final v = p.getDouble(key);
+      // Another layout, or dragged meanwhile.
+      if (key != _key || _known[key] != null) return;
+      if (v != null && v.isFinite && v > 0) state = _known[key] = v;
+    } catch (_) {
+      // keep default
+    }
+  }
+
+  Future<void> set(double v) async {
+    if (!v.isFinite || v <= 0 || v == state) return;
+    final key = _key;
+    state = _known[key] = v;
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setDouble(key, v);
+    } catch (_) {
+      // best-effort
+    }
+  }
+}
+
+final consoleHeightProvider = NotifierProvider<ConsoleHeight, double>(
+  ConsoleHeight.new,
+);
+
 /// Persisted orientation choice for the dual-pane split (default [adaptive]).
 class PaneSplitOrientationController extends Notifier<PaneSplitOrientation> {
   static const _key = 'pane_split_orientation';
@@ -240,11 +310,6 @@ final paneSplitOrientationProvider =
       PaneSplitOrientationController.new,
     );
 
-/// Phone-only opt-in: whether the mobile browser shows a second pane. Session
-/// state (default single-pane) — the desktop shell has its own dual-pane
-/// toggle ([singlePaneProvider]).
-final mobileSplitProvider = StateProvider<bool>((_) => false);
-
 /// Whether the explorer shows a single wide pane (default) or
-/// the dual-pane commander. Toggled from the top bar.
+/// two sides. Toggled with Split.
 final singlePaneProvider = StateProvider<bool>((ref) => true);

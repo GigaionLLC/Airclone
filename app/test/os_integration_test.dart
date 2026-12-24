@@ -49,6 +49,17 @@ void main() {
         expect(c.args.last, 'string:'); // empty startup-id
       },
     );
+
+    test('Linux sends a path with commas as one address', () {
+      // dbus-send splits "array:string:a,b" at the comma, and Uri.file leaves
+      // one as it is.
+      const path = '/home/me/Doe, Jane/a,b.pdf';
+      final c = revealCommand(TargetPlatform.linux, path);
+      final array = c.args.singleWhere((a) => a.startsWith('array:string:'));
+      final sent = array.substring('array:string:'.length).split(',');
+      expect(sent, ['file:///home/me/Doe%2C%20Jane/a%2Cb.pdf']);
+      expect(Uri.parse(sent.single).toFilePath(windows: false), path);
+    });
   });
 
   test('revealFallbackCommand opens the parent DIRECTORY, not the file', () {

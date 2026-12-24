@@ -6,10 +6,13 @@ import 'package:flutter/material.dart';
 
 import '../../state/browser_controller.dart' show PaneKind;
 import '../../state/window_tabs.dart';
+import '../icons/app_glyph.dart';
 import '../layout_kit/text_size.dart';
 import '../theme/motion.dart';
 import '../theme/tokens.dart';
+import 'explorer_command_icons.dart';
 import 'explorer_form.dart';
+import 'explorer_home.dart';
 import 'explorer_keys.dart';
 import 'explorer_nav_pane_label.dart';
 import 'explorer_nav_row_button.dart';
@@ -118,8 +121,8 @@ class _ExplorerTabChipState extends State<ExplorerTabChip> {
     if (tab.error != null) {
       return icon(FluentIcons.error_circle_20_regular, s.c.error);
     }
-    final side = tab.sides[tab.side];
-    if (side.isHome) return icon(FluentIcons.desktop_20_regular, s.c.primary);
+    final side = tab.front;
+    if (side.isHome) return const ExplorerHomeIcon();
     // The top level of a remote is "name:" and of a disk ends in "/".
     if (side.location == '${side.label}:') {
       return icon(FluentIcons.cloud_20_filled, s.c.info);
@@ -204,13 +207,16 @@ class _ExplorerTabChipState extends State<ExplorerTabChip> {
                             style: style,
                           ),
                   ),
-                  if (tab.split)
+                  // Its two sides are in sight below the tab in front, and a
+                  // narrow tab needs the room for its name.
+                  if (tab.split && !widget.current && widget.width >= 150)
                     Padding(
                       padding: const EdgeInsets.only(left: Space.x1),
-                      child: Icon(
-                        FluentIcons.layout_column_two_20_regular,
+                      child: AppGlyph(
+                        Glyph.splitView,
                         size: 14,
                         color: s.c.textMuted,
+                        style: kExplorerGlyphStyle,
                       ),
                     ),
                 ],
@@ -244,7 +250,7 @@ class _ExplorerTabChipState extends State<ExplorerTabChip> {
             button: true,
             label: [
               tab.label,
-              if (tab.split) 'two panes',
+              if (tab.split) 'two sides',
               if (tab.loading) 'loading',
               if (tab.error != null) 'could not be listed',
             ].join(', '),

@@ -45,7 +45,6 @@ class _Look {
     required this.tileSubtitle,
     required this.tileInset,
     required this.tintedIcons,
-    required this.paneDot,
     required this.newLabel,
     required this.viewSwitcher,
     required this.detailsButton,
@@ -63,7 +62,6 @@ class _Look {
   final bool tileSubtitle;
   final double tileInset;
   final bool tintedIcons;
-  final bool paneDot;
   final String newLabel;
   final bool viewSwitcher;
   final bool detailsButton;
@@ -81,7 +79,6 @@ class _Look {
       tileSubtitle: true,
       tileInset: 0,
       tintedIcons: false,
-      paneDot: true,
       newLabel: 'New folder',
       viewSwitcher: false,
       detailsButton: false,
@@ -96,7 +93,6 @@ class _Look {
       tileSubtitle: false,
       tileInset: 4,
       tintedIcons: true,
-      paneDot: false,
       newLabel: 'New',
       viewSwitcher: true,
       detailsButton: true,
@@ -111,7 +107,6 @@ class _Look {
       tileSubtitle: false,
       tileInset: 6,
       tintedIcons: true,
-      paneDot: false,
       newLabel: 'New folder',
       viewSwitcher: true,
       detailsButton: false,
@@ -126,7 +121,6 @@ class _Look {
       tileSubtitle: false,
       tileInset: 4,
       tintedIcons: false,
-      paneDot: false,
       newLabel: 'New folder',
       viewSwitcher: true,
       detailsButton: false,
@@ -136,28 +130,34 @@ class _Look {
   };
 }
 
-const _console = 'New console tab (run rclone commands)';
+/// The engine of these tests is not the one that runs every command.
+const _console =
+    'Console (Ctrl+J)\n'
+    'This version of Airclone runs only a part of the commands';
 const _window = Rect.fromLTWH(0, 0, 1280, 800);
 const _switcher = ['List', 'Icons', 'Gallery', 'Tree'];
 const _selectionVerbs = [
   '1 selected',
-  'Copy to other pane',
-  'Move to other pane',
+  'Copy to the other side',
+  'Move to the other side',
   'Copy / Move / Sync selection… (filters · dry-run)',
   'Clear selection',
 ];
 
-List<String> _addressRow(String remote) => [
+/// Two sides are too narrow for the search, which is in the row below then.
+List<String> _addressRow(String remote, {int? side}) => [
   'Back (Alt+←)',
   'Forward (Alt+→)',
   'Up (Alt+↑)',
   'Refresh',
   'New tab (Ctrl+T)',
-  _console,
+  if (side == null) 'Split: show two folders at once (Ctrl+Shift+S)',
+  if (side == 0) 'Close the split (Ctrl+Shift+S)',
   remote,
   'Edit path',
-  'Search this folder',
-  'Close pane (deselect remote)',
+  if (side == null) 'Search this folder',
+  'Home',
+  if (side != null) 'Close this side',
 ];
 
 /// The command row with room for every verb.
@@ -181,6 +181,7 @@ List<String> _compactRow(_Look look) => [
   look.newLabel,
   if (look.viewSwitcher) ..._switcher,
   'View',
+  'Search this folder',
   'More actions',
   if (look.detailsButton) 'Details',
 ];
@@ -194,6 +195,7 @@ const _oneRow = [
   'View',
   'Sort',
   'More actions',
+  'Split: show two folders at once (Ctrl+Shift+S)',
   'Search this folder',
 ];
 
@@ -286,8 +288,8 @@ void main() {
             'Hide sidebar',
             if (look.branded) ...['Airclone', 'v9.9.9'],
             'Bandwidth limit',
-            'Dual-pane view (commander)',
             'Show details (Ctrl+I)',
+            _console,
             'Hide transfers',
             'Saved tasks',
             'Serve / Share on LAN',
@@ -345,7 +347,7 @@ void main() {
           final left = r.pane(0);
           final right = r.pane(1);
           expect(left.left, r.sidebar.right + 6);
-          expect(right.left, left.right + 8);
+          expect(right.left, left.right + 1);
           expect(right.right, _window.right);
           expect(right.width, left.width);
           expect((left.top, left.bottom), (right.top, right.bottom));
@@ -356,16 +358,13 @@ void main() {
           expect(left.bottom, r.dock.top - 8);
 
           for (final (i, remote) in ['work', 'box'].indexed) {
-            expect(r.ownToolbar(i).height, 78);
+            // With the line that marks the side in use.
+            expect(r.ownToolbar(i).height, 79);
             expect(controlRows(tester, r.ownToolbar(i)), [
-              _addressRow(remote),
+              _addressRow(remote, side: i),
               _compactRow(look),
             ]);
           }
-          expect(
-            controlRow(tester, r.topBar),
-            containsAllInOrder(['Bandwidth limit', 'Single-pane view']),
-          );
           expect(tester.takeException(), isNull);
         }, variant: shellPlatform);
       }
@@ -386,15 +385,15 @@ void main() {
         expect(all.where((s) => s != 'Actions'), [
           header('Locations'),
           'Add a folder…',
-          ...tile('Projects', 'local'),
+          ...tile('Projects', 'Local disk'),
           header('Disks'),
-          ...tile('Disk (X:)', 'local'),
+          ...tile('Disk (X:)', 'Local disk'),
           header('Cloud'),
           'Add or encrypt a remote',
-          ...tile('box', 'dropbox'),
-          ...tile('work', 'drive'),
+          ...tile('box', 'Dropbox'),
+          ...tile('work', 'Google Drive'),
         ]);
-        // A disk too: its group can be moved.
+        // A disk too: it can be opened on the other side, and its group moved.
         expect(all.where((s) => s == 'Actions'), hasLength(4));
 
         Finder tileOf(String name) => find
@@ -505,7 +504,7 @@ void main() {
           'work',
           'New tab',
           'New tab (Ctrl+T)',
-          'New console tab',
+          'Console in a new tab',
         ]);
         // Under a hoisted toolbar, but over the pane's own.
         final address = tester.getRect(find.byType(PathBar));
@@ -599,17 +598,18 @@ void main() {
                   .data,
           ],
           [
+            'Home',
             'New folder',
             'Cut',
             'Copy',
             'Paste',
             'Rename',
             'Delete',
-            'Copy to other pane',
-            'Move to other pane',
+            'Copy to the other side',
+            'Move to the other side',
             'Copy / Move / Sync this folder…',
             'Sort by',
-            'Compare with other pane',
+            'Compare with the other side',
             'Upload from URL…',
             'Open network stream…',
             'Folder size',
@@ -640,43 +640,47 @@ void main() {
         expect(tester.takeException(), isNull);
       }, variant: shellPlatform);
 
-      testWidgets('the path keeps its room where a pane is narrow', (
+      testWidgets('every button of the top bar fits the narrowest window', (
         tester,
       ) async {
-        await pumpShell(tester, skin: skin, dual: true);
-        expect(find.byTooltip(_console), findsNWidgets(2));
-        tester.view.physicalSize = const Size(1240, 800);
-        await tester.pumpAndSettle();
-        expect(find.byTooltip(_console), findsNothing);
-        expect(tester.takeException(), isNull);
+        // 1 is about twice as wide as real text here, so this is large text.
+        for (final scale in [0.5, 1.0]) {
+          final shell = await pumpShell(tester, skin: skin, textScale: scale);
+          await shell.resize(const Size(700, 700));
+          for (final name in ['Show details (Ctrl+I)', _console, 'Settings']) {
+            expect(find.byTooltip(name).hitTestable(), findsOneWidget);
+          }
+          final edge = tester.getRect(find.byTooltip('Settings')).right;
+          expect(edge, lessThanOrEqualTo(700), reason: '$scale');
+          tester.takeException();
+          await tester.pumpWidget(const SizedBox());
+        }
       }, variant: shellPlatform);
     });
   }
 
-  testWidgets('only the Airclone skin marks the active pane with a dot', (
-    tester,
-  ) async {
-    Iterable<Color?> dots() => tester
-        .widgetList<Container>(find.byType(Container))
-        .where(
-          (w) =>
-              w.constraints == BoxConstraints.tight(const Size(6, 6)) &&
-              w.decoration is BoxDecoration &&
-              (w.decoration! as BoxDecoration).shape == BoxShape.circle,
-        )
-        .map((w) => (w.decoration! as BoxDecoration).color);
-    for (final skin in Skin.values) {
-      final shell = await pumpShell(tester, skin: skin, dual: true);
-      final c = AircloneColors.forSkin(skin, Brightness.light);
-      final marked = _Look.of[skin]!.paneDot;
-      expect(dots(), marked ? [c.primary, c.border] : isEmpty);
-      shell.set(activePaneProvider, 1);
-      await tester.pumpAndSettle();
-      expect(dots(), marked ? [c.border, c.primary] : isEmpty);
-      // The next skin starts from a fresh app, not this one re-themed.
-      await tester.pumpWidget(const SizedBox());
-    }
-  }, variant: shellPlatform);
+  testWidgets(
+    'a line in the accent color is under the header of the side in use',
+    (tester) async {
+      Iterable<Color?> lines() => tester
+          .widgetList<ColoredBox>(find.byType(ColoredBox))
+          .where(
+            (w) => w.child is SizedBox && (w.child! as SizedBox).height == 2,
+          )
+          .map((w) => w.color);
+      for (final skin in Skin.values) {
+        final shell = await pumpShell(tester, skin: skin, dual: true);
+        final c = AircloneColors.forSkin(skin, Brightness.light);
+        expect(lines(), [c.primary, c.border]);
+        shell.set(activePaneProvider, 1);
+        await tester.pumpAndSettle();
+        expect(lines(), [c.border, c.primary]);
+        // The next skin starts from a fresh app, not this one re-themed.
+        await tester.pumpWidget(const SizedBox());
+      }
+    },
+    variant: shellPlatform,
+  );
 
   group('resize handles', () {
     /// Drags from [from] and answers what [measure] read half way and at the
@@ -741,13 +745,13 @@ void main() {
       final r = _Regions(tester);
       final (w1, w2) = await drag(
         tester,
-        r.pane(0).centerRight + const Offset(4, 0),
+        r.pane(0).centerRight,
         const Offset(30, 0),
         () => r.pane(0).width,
       );
       // The split is kept in thousandths of the width.
       expect(w2 - w1, closeTo(30, 1.5));
-      expect(r.pane(1).left, r.pane(0).right + 8);
+      expect(r.pane(1).left, r.pane(0).right + 1);
       expect(tester.takeException(), isNull);
     }, variant: shellPlatform);
   });

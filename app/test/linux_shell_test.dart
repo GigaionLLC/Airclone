@@ -129,9 +129,11 @@ void main() {
   testWidgets('a split shows both sides where there is room', (t) async {
     final shell = await pumpLinux(t);
     AppCommands.splitView.call(shell.scope());
+    await shell.pane(1).open(kDrive);
     await t.pumpAndSettle();
     expect(find.byType(LinuxFileArea), findsNWidgets(2));
-    await shell.resize(const Size(900, 800));
+    // Too narrow for them beside each other, and too low for one above the other.
+    await shell.resize(const Size(560, 300));
     await t.pumpAndSettle();
     expect(find.byType(LinuxFileArea), findsOneWidget);
     expect(shell.container.read(singlePaneProvider), isFalse);
@@ -144,7 +146,7 @@ void main() {
     final client = _mixed();
     final shell = await pumpLinux(t, client: client);
     AppCommands.splitView.call(shell.scope());
-    await t.pumpAndSettle();
+    await shell.pane(1).open(kDrive);
     await shell.pane(1).navigateTo('Beach');
     await t.pumpAndSettle();
     Finder part(String name) => find.descendant(
@@ -323,14 +325,19 @@ void main() {
         for (final r in panel().level.rows.whereType<KitMenuItem>()) r.label,
       ];
       final first = rows();
-      final at = t.getTopRight(find.byKey(panel().level.panelKey));
+      Offset at() {
+        final menu = t.getRect(find.byKey(panel().level.panelKey));
+        return Offset(menu.center.dx, menu.top);
+      }
+
+      final before = at();
       await t.tap(find.text('New'));
       await t.pumpAndSettle();
       // One menu, not two beside each other, where the first one was.
       expect(find.byType(KitMenuPanel), findsOneWidget);
       expect(rows().take(2), ['New', 'Folder']);
-      // Its button is near the edge of the window, which holds it on the right.
-      expect(t.getTopRight(find.byKey(panel().level.panelKey)), at);
+      // Both are centered on the button, whichever is the wider one.
+      expect(at(), before);
       await t.tap(find.text('New'));
       await t.pumpAndSettle();
       expect(rows(), first);
@@ -370,6 +377,8 @@ void main() {
       shell.pane(0).toggleSelect('alpha.txt');
       final s = shell.scope();
       final reached = <AppCommand>{};
+      // The console has rows of its own there, by the size of the window.
+      bool has(AppCommand c) => reached.any((r) => r.id == c.id);
       void walk(AppCommand c) {
         if (reached.add(c)) c.children?.call(s).expand((g) => g).forEach(walk);
       }
@@ -407,8 +416,7 @@ void main() {
       };
       expect([
         for (final c in AppCommands.all)
-          if (c.isIn(s.spec) && !reached.contains(c) && !elsewhere.contains(c))
-            c.id,
+          if (c.isIn(s.spec) && !has(c) && !elsewhere.contains(c)) c.id,
       ], isEmpty);
       // And an icon, where a button may show one.
       expect([

@@ -166,7 +166,7 @@ void main() {
     final stored = (await SharedPreferences.getInstance()).getString(_key);
     final r = _Run(ready: false);
     await _settle();
-    expect(r.tabs, ['This PC']);
+    expect(r.tabs, ['This tablet']);
     expect((await SharedPreferences.getInstance()).getString(_key), stored);
     (r.c.read(engineControllerProvider.notifier) as _Engine).isReady();
     await _settle();
@@ -190,7 +190,7 @@ void main() {
       r.win.openNew(remote: kDrive);
       (r.c.read(engineControllerProvider.notifier) as _Engine).isReady();
       await _settle();
-      expect(r.tabs, ['This PC', 'work:']);
+      expect(r.tabs, ['This tablet', 'work:']);
     },
   );
 
@@ -228,7 +228,7 @@ void main() {
       SharedPreferences.setMockInitialValues({_key: bad});
       final r = _Run();
       await _settle();
-      expect(r.tabs, ['This PC'], reason: bad);
+      expect(r.tabs, ['This tablet'], reason: bad);
       r.win.openNew(remote: kDrive);
       await _settle();
       final p = await SharedPreferences.getInstance();

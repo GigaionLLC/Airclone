@@ -1,135 +1,98 @@
 # iOS App Store screenshots
 
-Captured on simulators by
-[`ios-screenshots.yml`](../../../../.github/workflows/ios-screenshots.yml).
-Nobody on this project owns an iPhone or an iPad, and Apple requires **both**:
-the app ships `TARGETED_DEVICE_FAMILY = "1,2"`, so iPad screenshots are
-mandatory, not a nice-to-have.
+Six pictures of Airclone 1.2.0 for each device. **Drafts until the owner has seen them;
+nothing has been uploaded.** The app in them is the one Apple gets
+(`AIRCLONE_IOS_STORE=true`), running on Apple's simulators;
+[`frame.py`](../../../../dev/store/frame.py) puts it on the blue ground and writes the
+caption. Nobody on this project owns an iPhone or an iPad.
 
-Four per device, captured by driving the real app with `integration_test`.
+Apple requires **both** sets: the app ships `TARGETED_DEVICE_FAMILY = "1,2"`. They are
+separate sets in App Store Connect, so they are separate folders here:
+`tool/asc_screenshots.py --device iphone` uploads all of `docs/store/apple/ios/iphone`,
+`--device ipad` all of `docs/store/apple/ios/ipad`. Those paths are the script's defaults
+and nothing in the release path passes others, so moving a folder breaks the uploader.
 
-iPhone and iPad are **separate screenshot sets** in App Store Connect, not one set
-holding both sizes, so they live in separate folders here:
-`tool/asc_screenshots.py --device iphone` uploads `docs/store/apple/ios/iphone` and
-`--device ipad` uploads `docs/store/apple/ios/ipad`. Both paths are that script's
-built-in defaults — `--dir` can override either, but nothing in the release path
-passes one, so moving or renaming a folder breaks the uploader rather than producing
-an error anyone would read as "the folder moved".
-
-| # | Shows |
-| :-- | :--- |
-| `01-home` | the sidebar — On My Device, and the Demo Cloud remote |
-| `02-remote` | browsing that remote: Photos, Documents, Videos |
-| `03-photos` | the photographs, with real names and sizes |
-| `04-on-my-device` | the app's own folder, which is all of "local" on iOS |
-
-| Device | Size | Apple's requirement |
+| iPhone, 1320 × 2868 (6.9") | Caption | Shows |
 | :--- | :--- | :--- |
-| iPhone 17 Pro Max | 1320 × 2868 | 6.9" — exact |
-| iPad Pro 13-inch (M5) | 2064 × 2752 | 13" — exact |
+| `iphone/01-all-your-clouds-1320x2868.png` | All your clouds in one app | Windows Style, the start page with the clouds |
+| `iphone/02-gallery-1320x2868.png` | Your cloud photos as a gallery | Windows Style, a folder of photos |
+| `iphone/03-photo-1320x2868.png` | Open photos right from the cloud | one photo, opened |
+| `iphone/04-copy-running-1320x2868.png` | See how far every copy is | a copy at 42% |
+| `iphone/05-linux-style-1320x2868.png` | Switch to Linux Style | Linux Style, the same photos |
+| `iphone/06-sync-preview-1320x2868.png` | See what a sync will change | Windows Style, the preview of a sync |
 
-## Why the sizes need no work
+| iPad, 2064 × 2752 (13") | Caption | Shows |
+| :--- | :--- | :--- |
+| `ipad/01-main-2064x2752.png` | Your clouds in one window | Windows Style, clouds on the left, photos on the right |
+| `ipad/02-two-folders-2064x2752.png` | Two folders side by side | Windows Style, two clouds at once |
+| `ipad/03-copy-running-2064x2752.png` | See how far every copy is | Windows Style, a copy at 28% |
+| `ipad/04-linux-style-2064x2752.png` | Switch to Linux Style | Linux Style, photos |
+| `ipad/05-sync-preview-2064x2752.png` | See what a sync will change | Windows Style, the preview of a sync |
+| `ipad/06-dark-2064x2752.png` | Go dark whenever you like | Windows Style, dark |
 
-`xcrun simctl io screenshot` captures at the device's **native** resolution, and
-those resolutions already are the ones Apple accepts. Nothing is rescaled and
-nothing is cropped.
+The captures have exactly these sizes too (`simctl io screenshot` takes them at the native
+resolution). In the frame they are smaller, 81% on iPhone and 82% on iPad, never larger.
 
-That is a real difference from the Mac rig, which has to set a display mode, pin
-the window to 1280×800 and centre-crop, because the runner's display offers none
-of Apple's four accepted Mac sizes.
-
-## What these show, and why it is honest
-
-Both come from a build with **librclone statically linked and running** — the
-iPad shot's status line reads `engine ok · rclone <version>`, which is `v1.75.0` in
-the shots banked for 0.6.8; the pin moved to `v1.75.1` in v0.7.3 (`RCLONE_VERSION` in
-`release.yml`), so a fresh capture prints the newer string. The point is that a
-version is printed at all: the app cannot print one without having started the engine.
-
-The content is seeded into each app's own container: an rclone `alias` remote
-("Demo Cloud") pointing at the app's Documents directory, plus the same CC0
-photographs the Play listing uses. That matters — Google rejected a screenshot
-from this project as *"placeholder images or stock photos"* when the same
-`IMG_010x.jpg` filenames held gradient tiles. Provenance:
-[`../../play/DEMO-MEDIA-PROVENANCE.md`](../../play/DEMO-MEDIA-PROVENANCE.md).
-
-Nothing shown is absent from the iOS build: no mount, no archive, no folder
-picker, and no browsing outside the app's own folder.
-
-**iPhone and iPad show genuinely different layouts.** iPad crosses the 700 px
-width gate and gets the desktop shell — sidebar, toolbar, transfers dock — while
-iPhone gets the phone shell. Both are real, and both are worth showing.
-
-## Two defects these shots found
-
-Worth recording, because the point of looking at output is to see what is wrong
-with it:
-
-- an empty **DISKS** section header rendered over nothing. iOS has no browsable
-  filesystem and a sandboxed Mac App Store build cannot be granted `/`, so the
-  list is empty on both — the header is now hidden when there is nothing under it.
-- the iPad said **"This computer"**. iPad crosses the width gate into the desktop
-  layout, and the label only special-cased Android.
-
-Both are fixed; the next capture will not show them.
-
-## Two traps in the seeding, both found by looking rather than reasoning
-
-**Never bake a container path into the seeded config.** `flutter drive` reinstalls
-the app, and a reinstall *preserves the data while giving the container a new
-UUID*. The config travels with the data, the photographs travel with it, and the
-absolute path inside the config stays behind — so rclone lists a directory that no
-longer exists and the browser correctly shows "Empty folder". From outside the
-process this is invisible: the config is there, the files are there, both look
-right. The app said it in two lines from inside its own sandbox:
-
-```
-PROBE docs=  .../Application/2EBB2267-.../Documents
-PROBE conf=  remote = .../Application/CB2C6DC7-.../Documents
+```bash
+python dev/store/frame.py --device iphone --check docs/store/apple/ios/iphone/*.png
+python dev/store/frame.py --device ipad --check docs/store/apple/ios/ipad/*.png
 ```
 
-The demo remote therefore points at `/tmp/airclone-demo` on the host, which a
-simulator app can read and which survives any number of reinstalls.
+## Why these are legitimate
 
-**The view control cycles, and its tooltip names the CURRENT mode.** It reads
-"View: List" and tapping goes List → Grid → Gallery, so `byTooltip('Gallery')`
-matches only once you are already there. Match the `View: ` prefix instead.
+- **The app is the store build.** It has no macOS Style, so no picture shows or names it.
+  Nor is there a mount, an archive, a folder picker or a console, which iOS does not have.
+  `store_tour.dart` refuses to start in any other build.
+- **Nothing of the app is changed for a picture.** The tour puts settings and made-up
+  clouds in place, starts the app's own `main()`, and sends it touches.
+- **The photos are real**: CC0 photographs, see
+  [`../../play/DEMO-MEDIA-PROVENANCE.md`](../../play/DEMO-MEDIA-PROVENANCE.md). Google once
+  rejected drawn ones as *"placeholder images or stock photos"*.
+- **The clouds are invented.** "Home server" (SFTP) and "Photo archive" (WebDAV) are two
+  small servers on the same Mac with the files of the branch `store-demo-kit`. The others
+  are only names in the list. The copy that is running is a real one, and Home server is
+  slowed down for it.
+- **One picture is hard to reach by hand in 1.2.0.** `ipad/05-sync-preview` comes from the
+  Transfer menu, and on the iPad simulator the drop-down menus of 1.2.0 close by themselves
+  after about half a second. Since 1.2.1 they stay open until the size of the window really
+  changes (`app/lib/src/ui/layout_kit/menu.dart`). That was tested with simulated changes of
+  the window only: open that menu once on an iPad, or leave the picture out.
+- **The start page has another name since 1.2.1:** "This iPhone" or "This iPad". Pictures that
+  say "This PC" or "On My Device" are of 1.2.0 and must not go out with 1.2.1.
 
-## A wrong screenshot reached the App Store
+## How to take them again
 
-The `01-home` shots uploaded on 2026-08-29 were the **iOS springboard**, not the
-app. `flutter drive` uninstalls the app when the test finishes, so the
-"belt and braces" fallback step that followed launched nothing, captured the home
-screen of the simulator, and wrote it over the driver's real capture under the
-same filename. A `|| echo warning` on the launch is what hid the failure.
+```bash
+gh workflow run ios-screenshots.yml -f mode=capture                  # all scenes
+gh workflow run ios-screenshots.yml -f mode=capture -f only=t_sync   # some: p_ iPhone, t_ iPad
+```
 
-Two rules came out of it, both now enforced in the workflow:
+[`ios-screenshots.yml`](../../../../.github/workflows/ios-screenshots.yml) builds the app
+and boots one simulator per job; `tool/ios_store_tour.py` walks through the scenes and
+takes many more pictures than are needed (branch `store/shots-ios` until it is merged).
+Beside each there is a `.txt` with every word on the screen. Then choose, **look at each
+one at full size**, and frame it.
 
-- **A fallback must never overwrite a better artifact.** It now runs only when
-  the driver produced nothing for that device.
-- **A capture step must fail rather than save a picture of the wrong thing.** If
-  the launch does not succeed, it refuses to screenshot at all.
+This set: runs 51553693198, 51565541708, 51571203357 and 51574648925.
 
-The giveaway was file size — 3.6 MB against 145 KB — because a photographic
-springboard compresses far worse than a flat app UI. Worth remembering as a cheap
-sanity check on any captured set.
+What cost several runs:
 
-## Grid and gallery: attempted, abandoned, and why
+- **`integration_test` hangs in views with thumbnails**, for hours. The app draws its own
+  frames now, and the taps come from inside it, because `simctl` cannot tap.
+- **One simulator per job.** Two are too much for a Mac with 8 GB; our own stopped
+  answering, and all it had taken was gone.
+- **GitHub's `macos-26` is the better place for it**, but it is not always there: a job that
+  finds no Mac within 15 minutes is given up. Start it again.
+- **Do not mix the two Macs in one set.** Pictures of the iPhone on our own (macOS 27) have
+  no Dynamic Island, those on `macos-26` do.
+- **A copy of small photos says 100% at once** when the place it goes TO is slow. The place
+  it comes FROM has to be.
+- **Some minutes after the start the iPad announces Apple Intelligence** over the app. Take
+  the frames after it.
 
-They would be the best shots — real thumbnails instead of filenames. Two runs
-were spent and both were cancelled:
+## A wrong screenshot reached the App Store once
 
-| Attempt | Result |
-| :--- | :--- |
-| 90-minute timeout | cancelled at 91 minutes, iPhone half done |
-| 180-minute timeout | cancelled at 181 minutes having written **nothing**, not even `01-home`, which is captured before any view switching |
-
-The second is a **hang**, not slowness. Switching view generates thumbnails for
-every photograph through the loopback object server, and something in that
-interacts badly with the `integration_test` binding — but the run produces no
-output to diagnose from, and each attempt costs three hours.
-
-Four screenshots per device are uploaded and the listing is complete, so this was
-stopped rather than paid for. The finder is correct and kept in the test for
-whoever picks it up. The workflow timeout went back to 120 minutes so a hang
-fails in an hour rather than half a day.
+The `01-home` pictures uploaded on 2026-08-29 were the **home screen of the simulator**, not
+the app: a fallback step had started nothing and written over the right picture. Hence the
+rules: a fallback never overwrites a better picture, a step that could not start the app
+takes none, and **somebody looks at every picture** before it goes anywhere.

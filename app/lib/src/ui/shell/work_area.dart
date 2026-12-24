@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../state/browser_controller.dart';
 import '../../state/engine_controller.dart';
-import '../../state/pane_layout.dart';
 import '../browser_pane.dart';
 import '../engine_gate.dart';
 import '../inspector_panel.dart';
-import '../pane_split.dart';
 import '../theme/tokens.dart';
+import 'pane_sides.dart';
 import 'with_jobs_dock.dart';
 
 /// The panes with the details panel beside them and the transfers dock below, or
@@ -28,26 +26,15 @@ class WorkArea extends ConsumerWidget {
       return EngineGate(engine: engine);
     }
     final inspectorOpen = ref.watch(inspectorVisibleProvider);
-    final singlePane = ref.watch(singlePaneProvider);
-    final active = ref.watch(activePaneProvider);
     final panes = Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (singlePane)
-          Expanded(
-            child: BrowserPane(index: active, showToolbar: !hoistToolbar),
-          )
-        else
-          // Resizable dual-pane: a draggable divider (persisted split
-          // ratio, clamped so neither pane collapses) replaces the old
-          // fixed 50/50. Desktop is always side-by-side.
-          const Expanded(
-            child: PaneSplit(
-              axis: Axis.horizontal,
-              first: BrowserPane(index: 0),
-              second: BrowserPane(index: 1),
-            ),
+        Expanded(
+          child: PaneSides(
+            side: (index) =>
+                BrowserPane(index: index, showToolbar: !hoistToolbar),
           ),
+        ),
         if (inspectorOpen) ...[
           VerticalDivider(width: 1, color: c.border),
           const SizedBox(width: 300, child: InspectorPanel()),

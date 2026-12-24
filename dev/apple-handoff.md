@@ -135,8 +135,9 @@ sent the field, and the audit never checked it.
 
 It is the one listing field that does **not** carry forward — description and
 keywords persist across versions, this one starts empty on every release. Apple
-accepts the same generic line the other two stores get
-(`docs/store/store-release-notes.txt`), so there is nothing to write per release.
+accepts the same short text the other two stores get
+(`docs/store/store-release-notes.txt`); the Mac and iPhone and iPad can have files of their own
+([why](../docs/store/store-release-notes.md)).
 
 `asc-submit-review.yml` now refreshes the listing from the docs before it audits,
 pinned with `--version` to the string the operator confirmed. That pin closed a

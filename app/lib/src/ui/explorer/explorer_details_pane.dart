@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -28,11 +30,11 @@ import '../thumbnail_image.dart';
 import 'explorer_command_icons.dart';
 import 'explorer_file_area_details.dart' show explorerDate;
 import 'explorer_form.dart';
+import 'explorer_home.dart';
 import 'explorer_icons.dart';
 import 'explorer_menu_commands.dart';
 import 'explorer_nav_pane_row.dart' show explorerHoverTime, explorerIconOf;
 import 'explorer_nav_row_button.dart';
-import 'explorer_nav_row_path.dart';
 import 'explorer_style.dart';
 
 /// The width the user dragged the details pane to.
@@ -69,6 +71,20 @@ class ExplorerDetailsPane extends ConsumerStatefulWidget {
 class _ExplorerDetailsPaneState extends ConsumerState<ExplorerDetailsPane> {
   _Measured? _measured;
 
+  /// Of [_measured], while it is running.
+  CompareJob? _job;
+
+  @override
+  void dispose() {
+    unawaited(_job?.cancel());
+    super.dispose();
+  }
+
+  void _stop() {
+    unawaited(_job?.cancel());
+    _job = _measured = null;
+  }
+
   static List<AppCommand> _commandsFor(CommandScope s) => switch (s) {
     _ when s.place != null => [
       AppCommands.open,
@@ -100,12 +116,14 @@ class _ExplorerDetailsPaneState extends ConsumerState<ExplorerDetailsPane> {
   };
 
   Future<void> _measure(Object of, Remote remote, String path) async {
+    _stop();
+    final job = _job = CompareJob();
     setState(() => _measured = (of: of, size: null, files: 0, failed: false));
     _Measured done;
     try {
       final (count, bytes, :sizeless) = await ref
           .read(fileOpsProvider)
-          .folderSize('${remote.fs}$path');
+          .folderSize('${remote.fs}$path', job: job);
       done = (
         of: of,
         size: SizeTotal.measured(bytes, sizeless: sizeless),
@@ -115,8 +133,17 @@ class _ExplorerDetailsPaneState extends ConsumerState<ExplorerDetailsPane> {
     } catch (_) {
       done = (of: of, size: null, files: 0, failed: true);
     }
-    if (mounted && _measured?.of == of) setState(() => _measured = done);
+    if (!mounted || _job != job) return;
+    setState(() {
+      _job = null;
+      _measured = done;
+    });
   }
+
+  /// What the size of a folder is kept under. Listed again, what is in it may
+  /// have changed.
+  static Object _sizeOf(CommandScope s, Remote remote, String path) =>
+      (remote.fs, path, identityHashCode(s.state.entries));
 
   static List<EntryLoc> _picked(CommandScope s) => [
     if (s.one case final one?)
@@ -137,11 +164,12 @@ class _ExplorerDetailsPaneState extends ConsumerState<ExplorerDetailsPane> {
 
   KitDetails? _details(CommandScope s, KitPlace? picked) {
     if (s.state.activeIsConsole) return null;
+    final home = explorerHomeName(ref);
     final remote = s.remote;
     if (remote == null) {
       if (picked == null) {
         return homeDetails(
-          kExplorerHome,
+          home,
           folders: ref.watch(pinnedPlacesProvider).length,
           drives: ref.watch(drivePlacesProvider).length,
           remotes: ref.watch(remotePlacesProvider).valueOrNull?.length,
@@ -149,7 +177,7 @@ class _ExplorerDetailsPaneState extends ConsumerState<ExplorerDetailsPane> {
       }
       return placeDetails(
         picked,
-        home: kExplorerHome,
+        home: home,
         about: ref.watch(placeStorageProvider(picked.remote)),
       );
     }
@@ -166,7 +194,7 @@ class _ExplorerDetailsPaneState extends ConsumerState<ExplorerDetailsPane> {
     return folderDetails(
       s.state,
       entries,
-      home: kExplorerHome,
+      home: home,
       place: place,
       name: (f) => shownName(f, ref.watch(layoutOptionsProvider)),
       date: (at) => explorerDate(context, at),
@@ -187,6 +215,13 @@ class _ExplorerDetailsPaneState extends ConsumerState<ExplorerDetailsPane> {
     final style = ExplorerStyle.of(context);
     final s = explorerScope(context, ref);
     final d = _details(s, picked);
+    // Something else is shown by now, and nobody waits for the answer.
+    if (_job != null &&
+        (d?.measures == null ||
+            _measured?.of !=
+                _sizeOf(s, d!.measures!.remote, d.measures!.path))) {
+      _stop();
+    }
     final fingers = ExplorerSizing.of(context).touch;
     final closeSize = fingers ? ExplorerSizing.touching : 28.0;
     return Semantics(
@@ -203,20 +238,32 @@ class _ExplorerDetailsPaneState extends ConsumerState<ExplorerDetailsPane> {
                   color: style.content,
                   border: Border(left: BorderSide(color: style.c.border)),
                 ),
-                child: d == null ? _nothing(style) : _body(style, s, d),
-              ),
-            ),
-            Positioned(
-              top: fingers ? 0 : Space.x2,
-              right: fingers ? 0 : Space.x2,
-              child: ExplorerChromeButton(
-                icon: FluentIcons.dismiss_16_regular,
-                tooltip: 'Close details',
-                width: closeSize,
-                height: closeSize,
-                onPressed: () => ref
-                    .read(sidePanesProvider.notifier)
-                    .show(SidePane.details, false),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // In a row of its own: on the picture nobody saw it.
+                    Padding(
+                      padding: fingers
+                          ? EdgeInsets.zero
+                          : const EdgeInsets.fromLTRB(0, Space.x2, Space.x2, 0),
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: ExplorerChromeButton(
+                          icon: FluentIcons.dismiss_16_regular,
+                          tooltip: 'Close details',
+                          width: closeSize,
+                          height: closeSize,
+                          onPressed: () => ref
+                              .read(sidePanesProvider.notifier)
+                              .show(SidePane.details, false),
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: d == null ? _nothing(style) : _body(style, s, d),
+                    ),
+                  ],
+                ),
               ),
             ),
             if (widget.resizable)
@@ -256,7 +303,7 @@ class _ExplorerDetailsPaneState extends ConsumerState<ExplorerDetailsPane> {
     return SingleChildScrollView(
       // Another item starts at the top again.
       key: ValueKey((s.remote?.fs, s.state.path, d.title)),
-      padding: const EdgeInsets.fromLTRB(20, 20, 16, 20),
+      padding: const EdgeInsets.fromLTRB(20, Space.x1, 16, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -325,11 +372,7 @@ class _ExplorerDetailsPaneState extends ConsumerState<ExplorerDetailsPane> {
     if (d.place case final place?) return explorerIconOf(place, 96);
     final remote = s.remote;
     if (remote == null) {
-      return Icon(
-        FluentIcons.desktop_32_regular,
-        size: 72,
-        color: style.c.primary,
-      );
+      return const ExplorerHomeIcon(size: 72);
     }
     if (d.art.isEmpty) {
       return s.state.path.isEmpty
@@ -397,7 +440,7 @@ class _ExplorerDetailsPaneState extends ConsumerState<ExplorerDetailsPane> {
             borderRadius: BorderRadius.circular(Radii.sm),
           ),
         ),
-        icon: Icon(explorerCommandIcon(c, s), size: 16),
+        icon: explorerCommandArt(c, s, size: 16),
         label: Text(explorerCommandLabel(c, s)),
         // Read again: what is selected may have changed since this was drawn.
         onPressed: () => c.call(explorerScope(context, ref)),
@@ -482,8 +525,7 @@ class _ExplorerDetailsPaneState extends ConsumerState<ExplorerDetailsPane> {
     Remote remote,
     String path,
   ) {
-    // Listed again, what is in it may have changed.
-    final of = (remote.fs, path, identityHashCode(s.state.entries));
+    final of = _sizeOf(s, remote, path);
     final m = _measured?.of == of ? _measured : null;
     if (m?.size case final size?) {
       return _fact(
@@ -498,9 +540,7 @@ class _ExplorerDetailsPaneState extends ConsumerState<ExplorerDetailsPane> {
         ),
       );
     }
-    if (m != null && !m.failed) {
-      return _fact(style, const KitFact('Size', 'Adding up...'));
-    }
+    final busy = m != null && !m.failed;
     return _row(
       style,
       'Size',
@@ -509,7 +549,7 @@ class _ExplorerDetailsPaneState extends ConsumerState<ExplorerDetailsPane> {
         children: [
           if (m != null)
             Text(
-              'Could not be worked out',
+              busy ? 'Adding up...' : 'Could not be worked out',
               textAlign: _align(below),
               style: TextStyle(fontSize: 12, color: style.c.text),
             ),
@@ -524,8 +564,16 @@ class _ExplorerDetailsPaneState extends ConsumerState<ExplorerDetailsPane> {
                 borderRadius: BorderRadius.circular(Radii.sm),
               ),
             ),
-            onPressed: () => _measure(of, remote, path),
-            child: Text(m == null ? 'Work out' : 'Try again'),
+            onPressed: busy
+                ? () => setState(_stop)
+                : () => _measure(of, remote, path),
+            child: Text(
+              busy
+                  ? 'Stop'
+                  : m == null
+                  ? 'Work out'
+                  : 'Try again',
+            ),
           ),
         ],
       ),

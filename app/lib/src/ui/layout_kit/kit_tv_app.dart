@@ -31,7 +31,6 @@ class KitTvApp extends ConsumerStatefulWidget {
     AppCommands.editAddress,
     AppCommands.nextRegion,
     AppCommands.previousRegion,
-    AppCommands.splitView,
     AppCommands.previewPane,
     ...AppCommands.views,
   };
@@ -63,7 +62,6 @@ class _KitTvAppState extends ConsumerState<KitTvApp> {
         .read(sidePanesProvider.notifier)
         .arrange(
           floating: const {SidePane.navigation, SidePane.details},
-          splits: false,
           previews: false,
         );
   });

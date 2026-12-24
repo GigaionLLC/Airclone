@@ -255,20 +255,15 @@ copying back — which means it inherits the conflict prompt, the transfer optio
 and the progress display everything else already has.
 
 In **Saved tasks**, press the restore icon on the backup's row, **Restore from
-this backup…**. Airclone opens the backup's destination in the *other* pane and
-says "Backup opened in the other pane. Copy from it to restore." The other pane,
-not the one you are standing in, because the pane you are in is where you are
-restoring *to*.
-
-That means you need two panes visible:
-
-| Platform | Do this first |
-|---|---|
-| Desktop (and any window 700px or wider) | Airclone opens in single-pane view. Turn on **Dual-pane view (commander)** in the top bar, or the second pane is loaded but not on screen. |
-| Phone | Open the pane's **⋯** menu and choose **Split view** under **Layout**. |
+this backup…**. Airclone opens the backup's destination on the *other* side and
+says "Backup opened on the other side. Copy from it to restore." The other side,
+not the one you are standing in, because the side you are in is where you are
+restoring *to*. If the window is not [split](browsing.md#two-folders-at-once-split),
+Airclone splits it for you. On a television, `Other side: ...` above the files changes
+between the two.
 
 Then browse the backup to the file or folder you want, select it, and copy it
-across — `Copy to other pane`, drag and drop, or Copy and Paste. See
+across — `Copy to the other side`, drag and drop, or Copy and Paste. See
 [Copying, moving and syncing](transferring.md) for the mechanics.
 
 If anything you are copying back has the same name as something already in the
@@ -293,7 +288,8 @@ the same way — see [Photo backup on Android](photos-android.md).
   iPad, iOS decides when. On Windows and Android, check that **Also run while Airclone is closed** is
   ticked on the task's schedule.
 - **Everything scheduled has stopped.** Look for the paused banner in **Saved
-  tasks** — one task tripping the delete guard stops them all until you resume.
+  tasks** — one task tripping the delete guard stops them all until you resume, and
+  so does going back to a copy of your settings.
 - **The backup folder keeps growing.** It is meant to. Deletions at the source are
   never copied forward, and versions are only removed when you ask. Use **Clean up
   old versions…**.

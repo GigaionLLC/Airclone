@@ -162,6 +162,17 @@ class JobsController extends Notifier<List<Job>> {
   /// job counts as over.
   final Map<int, Future<String?> Function(String? error)> _finishing = {};
 
+  /// Which attempt of which job [_finishing] is at.
+  final _settling = <(int, int)>{};
+
+  /// Jobs that were done by the time the user pressed Stop.
+  final _hurried = <int>{};
+
+  /// Whether the user has pressed Stop for the running job [id], and waits for
+  /// what is left to do for it. Looking into things has to end then, and what
+  /// that leaves open has to be said.
+  bool isHurried(int id) => _hurried.contains(id) || _stopping.contains(id);
+
   /// Jobs the engine is being asked about, or that are being ended, right now.
   /// The next tick can come before that is over, and must not ask again.
   final Set<int> _asked = {};
@@ -339,6 +350,7 @@ class JobsController extends Notifier<List<Job>> {
     int? total,
     double? speedBps,
     String? error,
+    String? notice,
     int? jobid,
     String? rcMethod,
     Map<String, dynamic>? rcParams,
@@ -356,6 +368,7 @@ class JobsController extends Notifier<List<Job>> {
         total: total,
         speedBps: speedBps,
         error: error,
+        notice: notice,
         jobid: jobid,
         rcMethod: rcMethod,
         rcParams: rcParams,
@@ -378,6 +391,7 @@ class JobsController extends Notifier<List<Job>> {
     if (job != null && job.isFinished) return;
     _cancels.remove(id);
     _whenCut.remove(id);
+    _hurried.remove(id);
     if (job != null) {
       _put(
         job.copyWith(
@@ -441,11 +455,18 @@ class JobsController extends Notifier<List<Job>> {
   /// Cancels a running or queued job: drops it from the pending queue, asks
   /// rclone to stop the async job if it was dispatched, then marks it canceled
   /// locally. Safe to call even if the engine is gone.
+  ///
+  /// When the engine has ended it already, the job ends with what is found out
+  /// about it: calling it canceled or done would hide that something is missing.
   Future<void> stop(int id) async {
     final job = jobOf(id);
     if (job == null) return;
     // If it never left the queue, just remove the pending dispatch.
     _unqueue(id);
+    if (job.isRunning && _settling.contains((id, job.attempts))) {
+      _hurried.add(id);
+      return;
+    }
     // A registered cancel (e.g. a console command) owns its own teardown +
     // terminal state — invoke it instead of job/stop.
     // It stays until the job is over, so that pressing Stop again does not call
@@ -493,6 +514,7 @@ class JobsController extends Notifier<List<Job>> {
     // Its last numbers are from the middle of it.
     _sent[id] = (files: null, seen: wasSending(id));
     if (job.isRunning) {
+      _hurried.add(id);
       if (!_asked.add(id)) return; // It is being ended already.
       try {
         await _end(job, true, '');
@@ -654,7 +676,13 @@ class JobsController extends Notifier<List<Job>> {
     if (!isUnderWay(job.id, job.attempts)) return;
     var err = said.isEmpty ? null : said;
     if (_finishing.remove(job.id) case final finish?) {
-      err = await finish(success ? null : err ?? 'unknown error');
+      final attempt = (job.id, job.attempts);
+      _settling.add(attempt);
+      try {
+        err = await finish(success ? null : err ?? 'unknown error');
+      } finally {
+        _settling.remove(attempt);
+      }
       success = err == null;
       if (!isUnderWay(job.id, job.attempts)) return;
     }

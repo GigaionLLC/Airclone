@@ -154,6 +154,27 @@ final columnWidthsProvider =
       ColumnWidthsController.new,
     );
 
+/// The least of a name that a column of its details may leave.
+const double _leastName = 120;
+
+/// Which columns beside the name have room in a list [width] wide. On a narrow
+/// side of a split they go one after the other, the time first, so that the name
+/// stays. The header and the rows ask here, so that they agree.
+({bool size, bool modified}) detailColumnsIn(
+  double width,
+  ColumnWidths widths,
+) {
+  // The space at both ends, the icon and the button at the end.
+  final name = width - 2 * Space.x3 - 22 - Space.x2 - 28;
+  final size = name - Space.x2 - widths.size >= _leastName;
+  return (
+    size: size,
+    modified:
+        size &&
+        name - 2 * Space.x2 - widths.size - widths.modified >= _leastName,
+  );
+}
+
 /// A 28px-tall header row that sits directly above the file [ListView] and
 /// mirrors its column layout (checkbox slot, name, size, modified).
 ///
@@ -168,7 +189,11 @@ class ColumnHeader extends ConsumerWidget {
     required this.sortKey,
     required this.ascending,
     required this.onSort,
+    this.detailsFrom = 0,
   });
+
+  /// A tree has only names on a pane narrower than this.
+  final double detailsFrom;
 
   /// The column the list is currently sorted by.
   final SortKey sortKey;
@@ -192,56 +217,69 @@ class ColumnHeader extends ConsumerWidget {
         border: Border(bottom: BorderSide(color: c.border)),
       ),
       padding: const EdgeInsets.symmetric(horizontal: Space.x3),
-      child: Row(
-        children: [
-          // Aligns with the file-row checkbox column.
-          const SizedBox(width: 22),
-          const SizedBox(width: Space.x2),
-          Expanded(
-            child: _HeaderLabel(
-              label: 'Name',
-              column: SortKey.name,
-              activeKey: sortKey,
-              ascending: ascending,
-              onSort: onSort,
-              colors: c,
-            ),
-          ),
-          _ResizeHandle(
-            colors: c,
-            onDelta: (d) => controller.setSize(widths.size - d),
-          ),
-          SizedBox(
-            width: widths.size,
-            child: _HeaderLabel(
-              label: 'Size',
-              column: SortKey.size,
-              activeKey: sortKey,
-              ascending: ascending,
-              onSort: onSort,
-              colors: c,
-              alignEnd: true,
-            ),
-          ),
-          _ResizeHandle(
-            colors: c,
-            onDelta: (d) => controller.setModified(widths.modified - d),
-          ),
-          SizedBox(
-            width: widths.modified,
-            child: _HeaderLabel(
-              label: 'Modified',
-              column: SortKey.modified,
-              activeKey: sortKey,
-              ascending: ascending,
-              onSort: onSort,
-              colors: c,
-              alignEnd: true,
-            ),
-          ),
-          // Mirrors the per-row actions button so columns line up with the list.
-          const SizedBox(width: 28),
-        ],
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final width = box.maxWidth + 2 * Space.x3;
+          final details = width >= detailsFrom;
+          final fits = detailColumnsIn(width, widths);
+          final showSize = details && fits.size;
+          final showModified = details && fits.modified;
+          return Row(
+            children: [
+              // Aligns with the file-row checkbox column.
+              const SizedBox(width: 22),
+              const SizedBox(width: Space.x2),
+              Expanded(
+                child: _HeaderLabel(
+                  label: 'Name',
+                  column: SortKey.name,
+                  activeKey: sortKey,
+                  ascending: ascending,
+                  onSort: onSort,
+                  colors: c,
+                ),
+              ),
+              if (showSize) ...[
+                _ResizeHandle(
+                  colors: c,
+                  onDelta: (d) => controller.setSize(widths.size - d),
+                ),
+                SizedBox(
+                  width: widths.size,
+                  child: _HeaderLabel(
+                    label: 'Size',
+                    column: SortKey.size,
+                    activeKey: sortKey,
+                    ascending: ascending,
+                    onSort: onSort,
+                    colors: c,
+                    alignEnd: true,
+                  ),
+                ),
+              ],
+              if (showModified) ...[
+                _ResizeHandle(
+                  colors: c,
+                  onDelta: (d) => controller.setModified(widths.modified - d),
+                ),
+                SizedBox(
+                  width: widths.modified,
+                  child: _HeaderLabel(
+                    label: 'Modified',
+                    column: SortKey.modified,
+                    activeKey: sortKey,
+                    ascending: ascending,
+                    onSort: onSort,
+                    colors: c,
+                    alignEnd: true,
+                  ),
+                ),
+              ],
+              // Mirrors the per-row actions button so columns line up with the list.
+              const SizedBox(width: 28),
+            ],
+          );
+        },
       ),
     );
   }

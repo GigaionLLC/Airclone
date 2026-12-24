@@ -217,8 +217,8 @@ class _TasksDialog extends ConsumerWidget {
           ),
           const SizedBox(height: Space.x1),
           Text(
-            'Open a source in the active pane and a destination in the other '
-            'pane, then click "New task".',
+            'Press Split, open a source on one side and a destination on '
+            'the other, then click "New task".',
             textAlign: TextAlign.center,
             style: TextStyle(color: c.textFaint, fontSize: 12),
           ),
@@ -572,7 +572,8 @@ class _AutomationRow extends StatelessWidget {
   }
 }
 
-/// Shown while the delete-cap circuit breaker is tripped.
+/// Shown while the delete-cap circuit breaker is tripped, or while the tasks came
+/// back with a copy of the settings and nobody has looked at them.
 ///
 /// Nothing scheduled runs until Resume is pressed, so this states which task
 /// tripped it and quotes the engine verbatim — a user deciding whether it is
@@ -612,13 +613,19 @@ class _PausedBanner extends ConsumerWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '"${pause.taskName}" would have deleted more than its cap, '
-                  'so nothing scheduled has run since '
-                  '${_stamp(pause.at)}. Check that the source is where you '
-                  'expect it before resuming.',
+                  pause.copyFrom != null
+                      ? 'Your settings came back from a copy of '
+                            '${_stamp(pause.copyFrom!)}. A task that you '
+                            'changed or deleted after that may be back as it '
+                            'was. Look through your tasks before resuming: '
+                            'nothing scheduled runs until then.'
+                      : '"${pause.taskName}" would have deleted more than its '
+                            'cap, so nothing scheduled has run since '
+                            '${_stamp(pause.at)}. Check that the source is '
+                            'where you expect it before resuming.',
                   style: TextStyle(color: c.textMuted, fontSize: 11),
                 ),
-                if (pause.reason.isNotEmpty) ...[
+                if (pause.copyFrom == null && pause.reason.isNotEmpty) ...[
                   const SizedBox(height: 4),
                   Text(
                     pause.reason,
@@ -775,7 +782,7 @@ class _TaskRow extends ConsumerWidget {
                   messenger.showSnackBar(
                     const SnackBar(
                       content: Text(
-                        'Backup opened in the other pane. Copy from it to '
+                        'Backup opened on the other side. Copy from it to '
                         'restore.',
                       ),
                     ),
@@ -1072,6 +1079,7 @@ Future<({String resyncMode, bool dryRun})?> showBaselineDialog(
       final c = AircloneTheme.of(dctx);
       return StatefulBuilder(
         builder: (dctx, setState) => AlertDialog(
+          scrollable: true,
           backgroundColor: c.surfaceRaised,
           title: const Text('Establish two-way baseline'),
           content: DialogBody(
@@ -1098,6 +1106,8 @@ Future<({String resyncMode, bool dryRun})?> showBaselineDialog(
                 DropdownButton<String>(
                   value: mode,
                   isExpanded: true,
+                  // As high as its lines: large text needs more than one.
+                  itemHeight: null,
                   dropdownColor: c.surfaceRaised,
                   items: const [
                     DropdownMenuItem(

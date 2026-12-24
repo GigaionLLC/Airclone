@@ -167,8 +167,7 @@ void main() {
       expect(fit(1024, on: DeviceForm.web).input, LinuxInput.mouse);
     });
 
-    test('two panes from 960, and a side bar of a fifth', () {
-      expect((fit(959).splits, fit(960).splits), (false, true));
+    test('a side bar of a fifth', () {
       expect(
         [
           for (final w in [700.0, 1000.0, 1280.0, 1600.0]) fit(w).sidebar(0),

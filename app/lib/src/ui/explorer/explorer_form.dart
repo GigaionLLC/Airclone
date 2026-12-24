@@ -225,7 +225,6 @@ class ExplorerFormScope extends InheritedWidget {
     touch: false,
     short: false,
     docksNav: true,
-    splits: true,
   );
 
   static ExplorerFit of(BuildContext context) =>

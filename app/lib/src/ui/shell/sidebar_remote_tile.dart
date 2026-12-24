@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../rclone/models/remote.dart';
 import '../layout_kit/menu_panel.dart';
+import '../layout_kit/service_name.dart';
 import '../overflow_name.dart';
 import '../theme/tokens.dart';
 import 'sidebar_side.dart';
@@ -109,7 +110,7 @@ class SidebarRemoteTile extends StatelessWidget {
                   if (chrome.tileShowsSubtitle)
                     Text(
                       label == null || label == remote.name
-                          ? remote.type
+                          ? serviceName(remote.type)
                           : remote.name,
                       style: TextStyle(color: subFg, fontSize: 11),
                     ),

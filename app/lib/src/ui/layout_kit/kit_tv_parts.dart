@@ -273,9 +273,13 @@ class KitTvButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.focusNode,
+    this.shown,
   });
   final KitTvIcon icon;
   final String label;
+
+  /// Instead of a [label] that is too long to show.
+  final String? shown;
   final VoidCallback onPressed;
   final FocusNode? focusNode;
 
@@ -296,7 +300,7 @@ class KitTvButton extends StatelessWidget {
                 KitTvTheme.of(context).icon(icon, size: 22, color: s.text),
                 const SizedBox(width: Space.x2),
                 Text(
-                  label,
+                  shown ?? label,
                   maxLines: 1,
                   softWrap: false,
                   style: s.font(s.button),
@@ -317,15 +321,20 @@ class KitTvHeader extends StatelessWidget {
     required this.title,
     this.detail,
     this.buttons = const [],
+    this.sides,
   });
   final String title;
   final String? detail;
   final List<Widget> buttons;
 
+  /// In a split, the row for its two sides. Beside the others there is no room
+  /// for the name of a folder.
+  final Widget? sides;
+
   @override
   Widget build(BuildContext context) {
     final s = KitTvLook.of(context);
-    return Padding(
+    final top = Padding(
       padding: const EdgeInsets.fromLTRB(Space.x3, 0, 0, Space.x2),
       child: LayoutBuilder(
         builder: (context, box) => Row(
@@ -364,6 +373,12 @@ class KitTvHeader extends StatelessWidget {
           ],
         ),
       ),
+    );
+    if (sides == null) return top;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [top, sides!],
     );
   }
 }

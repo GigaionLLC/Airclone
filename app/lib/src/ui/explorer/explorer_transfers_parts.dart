@@ -317,6 +317,10 @@ class TransferRow extends ConsumerWidget {
                         : '${failed.length} failed. The first: ',
                   ),
                 ],
+                if (t.notice case final notice?) ...[
+                  const SizedBox(height: 2),
+                  _Notice(notice),
+                ],
               ],
             ),
           ),
@@ -411,6 +415,8 @@ class TransferItemRow extends ConsumerWidget {
                     style: TextStyle(fontSize: 12, color: c.text),
                   ),
                   if (failed) _Reason(job),
+                  if (job.status == JobStatus.success)
+                    if (job.notice case final notice?) _Notice(notice),
                 ],
               ),
             ),
@@ -442,6 +448,24 @@ class TransferItemRow extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// What a job that went well could not take along.
+class _Notice extends StatelessWidget {
+  const _Notice(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: text,
+    excludeFromSemantics: true,
+    child: Text(
+      text,
+      maxLines: 4,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(fontSize: 12, color: AircloneTheme.of(context).text),
+    ),
+  );
 }
 
 /// Why a job failed, cut to a few lines. All of it, and what the engine said,

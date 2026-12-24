@@ -30,6 +30,8 @@ import 'column_header.dart';
 import 'commands/archive_actions.dart';
 import 'commands/entry_target.dart';
 import 'commands/file_actions.dart';
+import 'commands/open_terminal_action.dart';
+import 'commands/split_commands.dart' show openOnOtherSide;
 import 'commands/thumbnail_commands.dart';
 import 'context_menu.dart';
 import 'file_grid.dart';
@@ -51,9 +53,12 @@ import 'sync_here_action.dart';
 import 'home_view.dart';
 import 'console_pane.dart';
 import 'tab_strip.dart';
+import 'layout_kit/text_size.dart';
+import 'shell/pane_sides.dart';
 import 'theme/tokens.dart';
 import 'touch.dart';
 import 'tree_view.dart';
+import 'with_console.dart';
 
 export 'commands/file_actions.dart' show runAdvancedTransfer;
 
@@ -139,8 +144,6 @@ class BrowserPane extends ConsumerWidget {
   final bool showToolbar;
   final bool showTabs;
 
-  int get _other => index == 0 ? 1 : 0;
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = AircloneTheme.of(context);
@@ -170,6 +173,8 @@ class BrowserPane extends ConsumerWidget {
             // no on-screen affordance to switch back to (or add) a browser tab.
             if (showTabs && (state.tabs.length > 1 || isConsole))
               PaneTabStrip(index: index),
+            if (isConsole && paneHasClose(context))
+              _HeadLine(paneHeadLine(context, ref, index)),
             if (isConsole)
               Expanded(
                 // Key by console id so switching console tabs gets a fresh state
@@ -182,64 +187,74 @@ class BrowserPane extends ConsumerWidget {
             else ...[
               if (showToolbar) ...[
                 _PaneToolbar(index: index, active: active, state: state),
-                Divider(height: 1, color: c.border),
+                _HeadLine(paneHeadLine(context, ref, index)),
               ],
               Expanded(
-                child: state.remote == null
-                    ? _empty(context, ref, c)
-                    : NativePaneDropRegion(
-                        // In-app drag → copy into this pane (its listing is
-                        // loaded, so collisions are detected without a re-list).
-                        onDrop: (data) => dropOnto(
-                          context,
-                          ref,
-                          index,
-                          data,
-                          state.remote!,
-                          state.path,
-                          knownNames: state.knownNames,
-                        ),
-                        // OS files dragged in from Explorer/Finder → upload.
-                        onOsDrop: () => (
-                          paths: (paths) => uploadLocal(
+                child: WithConsole(
+                  pane: index,
+                  files: state.remote == null
+                      ? Column(
+                          children: [
+                            PaneNote(index: index),
+                            Expanded(child: _empty(context, ref, c)),
+                          ],
+                        )
+                      : NativePaneDropRegion(
+                          // In-app drag → copy into this pane (its listing is
+                          // loaded, so collisions are detected without a re-list).
+                          onDrop: (data) => dropOnto(
                             context,
                             ref,
-                            paths,
+                            index,
+                            data,
                             state.remote!,
                             state.path,
+                            knownNames: state.knownNames,
                           ),
-                          // A browser drop carries bytes and never a path, and
-                          // used to vanish after showing a copy badge.
-                          data: (file) => uploadDroppedBytes(
-                            context,
-                            ref,
-                            file,
-                            state.remote!,
-                            state.path,
+                          // OS files dragged in from Explorer/Finder → upload.
+                          onOsDrop: () => (
+                            paths: (paths) => uploadLocal(
+                              context,
+                              ref,
+                              paths,
+                              state.remote!,
+                              state.path,
+                            ),
+                            // A browser drop carries bytes and never a path, and
+                            // used to vanish after showing a copy badge.
+                            data: (file) => uploadDroppedBytes(
+                              context,
+                              ref,
+                              file,
+                              state.remote!,
+                              state.path,
+                            ),
+                          ),
+                          // Auto-scroll the list while dragging near its edges.
+                          scrollController: ref.watch(
+                            paneScrollProvider(index),
+                          ),
+                          highlightColor: c.primary,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.translucent,
+                            onSecondaryTapUp: (d) => _showEmptyMenu(
+                              context,
+                              ref,
+                              state,
+                              d.globalPosition,
+                            ),
+                            // Touch: long-press on empty space = the folder menu
+                            // (rows win the gesture arena with their own handler).
+                            onLongPressStart: (d) => _showEmptyMenu(
+                              context,
+                              ref,
+                              state,
+                              d.globalPosition,
+                            ),
+                            child: _body(context, ref, state, highlight: false),
                           ),
                         ),
-                        // Auto-scroll the list while dragging near its edges.
-                        scrollController: ref.watch(paneScrollProvider(index)),
-                        highlightColor: c.primary,
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.translucent,
-                          onSecondaryTapUp: (d) => _showEmptyMenu(
-                            context,
-                            ref,
-                            state,
-                            d.globalPosition,
-                          ),
-                          // Touch: long-press on empty space = the folder menu
-                          // (rows win the gesture arena with their own handler).
-                          onLongPressStart: (d) => _showEmptyMenu(
-                            context,
-                            ref,
-                            state,
-                            d.globalPosition,
-                          ),
-                          child: _body(context, ref, state, highlight: false),
-                        ),
-                      ),
+                ),
               ),
             ],
           ],
@@ -432,7 +447,7 @@ class BrowserPane extends ConsumerWidget {
         parentPath: state.path,
         file: f,
         siblings: state.entries,
-        visibleSiblings: visible,
+        visibleSiblings: state.beside(f),
       );
 
       // Open the immersive Quick Look on [f], navigable across the listing.
@@ -490,50 +505,60 @@ class BrowserPane extends ConsumerWidget {
           );
         case ViewMode.list:
           final selectionMode = isTouchPrimary && state.selected.isNotEmpty;
-          content = ListView.builder(
-            controller: ref.watch(paneScrollProvider(index)),
-            physics: physics,
-            itemCount: visible.length,
-            itemBuilder: (_, i) {
-              final f = visible[i];
-              final selected = state.isSelected(f.name);
-              return FileRow(
-                file: f,
-                selected: selected,
-                selectionMode: selectionMode,
-                // Marked in the LIST, not discovered on click. The same probe
-                // buildThumbRequest already runs per row, so this costs nothing
-                // extra - it was simply never surfaced.
-                // Folders too: a cloud provider marks a whole directory
-                // dataless when its contents are not on this device, and a
-                // folder that would pull down gigabytes on entry is exactly
-                // what a user wants to see before clicking it.
-                onlineOnly:
-                    state.remote != null &&
-                    wouldHydrateOnRead(
+          final widths = ref.watch(columnWidthsProvider);
+          content = LayoutBuilder(
+            builder: (_, box) {
+              final fits = detailColumnsIn(box.maxWidth, widths);
+              return ListView.builder(
+                controller: ref.watch(paneScrollProvider(index)),
+                physics: physics,
+                itemCount: visible.length,
+                itemBuilder: (_, i) {
+                  final f = visible[i];
+                  final selected = state.isSelected(f.name);
+                  return FileRow(
+                    showDetails: fits.size,
+                    showModified: fits.modified,
+                    file: f,
+                    selected: selected,
+                    selectionMode: selectionMode,
+                    // Marked in the LIST, not discovered on click. The same probe
+                    // buildThumbRequest already runs per row, so this costs nothing
+                    // extra - it was simply never surfaced.
+                    // Folders too: a cloud provider marks a whole directory
+                    // dataless when its contents are not on this device, and a
+                    // folder that would pull down gigabytes on entry is exactly
+                    // what a user wants to see before clicking it.
+                    onlineOnly:
+                        state.remote != null &&
+                        wouldHydrateOnRead(
+                          state.remote!,
+                          state.path.isEmpty
+                              ? f.name
+                              : '${state.path}/${f.name}',
+                          entry: f,
+                        ),
+                    // Dragging a selected row carries the whole selection.
+                    dragData: PaneDragData(
                       state.remote!,
-                      state.path.isEmpty ? f.name : '${state.path}/${f.name}',
-                      entry: f,
+                      state.path,
+                      selected ? state.selectedEntries : <RcloneFile>[f],
                     ),
-                // Dragging a selected row carries the whole selection.
-                dragData: PaneDragData(
-                  state.remote!,
-                  state.path,
-                  selected ? state.selectedEntries : <RcloneFile>[f],
-                ),
-                onOpen: () => ctrl.enterDir(f),
-                onToggle: () => ctrl.toggleSelect(f.name),
-                onPreview: () => quickLook(f),
-                onContextMenu: (pos) =>
-                    _showFileMenu(context, ref, state, flatLoc(f), pos),
-                onDropInto: (data) => dropOnto(
-                  context,
-                  ref,
-                  index,
-                  data,
-                  state.remote!,
-                  joinPath(state.path, f.name),
-                ),
+                    onOpen: () => ctrl.enterDir(f),
+                    onToggle: () => ctrl.toggleSelect(f.name),
+                    onPreview: () => quickLook(f),
+                    onContextMenu: (pos) =>
+                        _showFileMenu(context, ref, state, flatLoc(f), pos),
+                    onDropInto: (data) => dropOnto(
+                      context,
+                      ref,
+                      index,
+                      data,
+                      state.remote!,
+                      joinPath(state.path, f.name),
+                    ),
+                  );
+                },
               );
             },
           );
@@ -600,6 +625,7 @@ class BrowserPane extends ConsumerWidget {
               sortKey: state.sortKey,
               ascending: state.ascending,
               onSort: ctrl.setSort,
+              detailsFrom: state.viewMode.byPath ? kTreeDetailsMinWidth : 0,
             ),
           // Partial hiding is the quieter half of the same failure: the folder
           // lists, nothing looks wrong, and some entries are simply absent.
@@ -653,7 +679,6 @@ class BrowserPane extends ConsumerWidget {
     final rowHeight = AircloneTheme.rowHeightOf(context);
     final file = loc.file;
     final clip = ref.read(clipboardControllerProvider);
-    final hasOther = ref.read(paneProvider(_other)).remote != null;
     // Read the cached backend capability synchronously — never block the menu on
     // an fsinfo RC call. Reading the provider also warms it for next time, so the
     // "Get public link" item appears once the capability is known.
@@ -665,10 +690,12 @@ class BrowserPane extends ConsumerWidget {
       pos,
       isDir: file.isDir,
       canPaste: clip.isNotEmpty,
-      hasOtherPane: hasOther,
       canPublicLink: feats?['PublicLink'] == true,
       isLocal: state.remote!.isLocal,
       isArchive: !file.isDir && looksLikeArchive(file.name),
+      canOpenTerminal:
+          file.isDir &&
+          canOpenTerminal(ref, (remote: state.remote!, path: loc.path)),
       showThumbnailLabel: showThumbnailLabel(ref, state.remote!, loc),
       canSelect: isTouchPrimary && !searchResult,
       showInFolder: searchResult,
@@ -723,9 +750,22 @@ class BrowserPane extends ConsumerWidget {
           );
         }
       case FileMenuAction.openWith:
-        await openLocal(ref, state, loc);
+        final path = localOsPath(state.remote, loc.path);
+        if (path != null && context.mounted) {
+          await openInDefaultApp(context, ref, path);
+        }
       case FileMenuAction.revealInFolder:
-        await revealLocal(ref, state, loc);
+        final path = localOsPath(state.remote, loc.path);
+        if (path != null && context.mounted) {
+          await revealInFiles(context, ref, path);
+        }
+      case FileMenuAction.openTerminal:
+        if (context.mounted) {
+          await openTerminalAt(context, ref, (
+            remote: state.remote!,
+            path: loc.path,
+          ));
+        }
       case FileMenuAction.copyPath:
         await copyPaths(ref, state.remote!, [loc.path]);
       case FileMenuAction.showThumbnail:
@@ -779,12 +819,15 @@ class BrowserPane extends ConsumerWidget {
           );
         }
       case FileMenuAction.openInOtherPane:
-        await openInOtherPane(
-          ref,
-          index,
-          state.remote!,
-          file.isDir ? loc.path : loc.parentPath,
-        );
+        if (context.mounted) {
+          await openOnOtherSide(
+            context,
+            ref,
+            index,
+            state.remote!,
+            file.isDir ? loc.path : loc.parentPath,
+          );
+        }
       case FileMenuAction.rename:
         if (context.mounted) await _rename(context, ref, state, loc);
       case FileMenuAction.delete:
@@ -842,6 +885,10 @@ class BrowserPane extends ConsumerWidget {
       context,
       pos,
       canPaste: clip.isNotEmpty,
+      canOpenTerminal: canOpenTerminal(ref, (
+        remote: state.remote!,
+        path: state.path,
+      )),
       advanced: ref.read(advancedModeProvider),
       // Offered whenever a source is marked, even when it overlaps this folder:
       // runMarkedSyncInto refuses those and SAYS WHY. A row that silently is not
@@ -881,6 +928,13 @@ class BrowserPane extends ConsumerWidget {
         await refreshPane(ref, index);
       case EmptyMenuAction.selectAll:
         ctrl.selectAll();
+      case EmptyMenuAction.openTerminal:
+        if (context.mounted) {
+          await openTerminalAt(context, ref, (
+            remote: state.remote!,
+            path: state.path,
+          ));
+        }
     }
   }
 
@@ -926,6 +980,18 @@ class BrowserPane extends ConsumerWidget {
 /// compact filter box (its look is unchanged).
 double _searchWidth(double avail, {required bool alwaysVisible}) =>
     alwaysVisible ? (avail * 0.28).clamp(120.0, 220.0) : 150.0;
+
+/// The line under the toolbar of a pane.
+class _HeadLine extends StatelessWidget {
+  const _HeadLine(this.line);
+  final BorderSide line;
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: line.color,
+    child: SizedBox(height: line.width),
+  );
+}
 
 /// A Finder/Adwaita-style segmented view switcher — three icon cells
 /// (List · Icons · Gallery) with the active one highlighted. Pure presentation:
@@ -1066,6 +1132,13 @@ class _PaneToolbar extends ConsumerWidget {
     );
   }
 
+  /// Narrower than this the second row has its commands in a menu, and with that
+  /// the room for the search.
+  static const double _narrow = 600;
+
+  /// Narrower than this Forward and Refresh are only keys.
+  static const double _tight = 420;
+
   // ── Row 1: nav + breadcrumb path + filter ────────────────────────────────
   Widget _addressRow(BuildContext context, WidgetRef ref, AircloneColors c) {
     final ctrl = ref.read(paneProvider(index).notifier);
@@ -1075,6 +1148,7 @@ class _PaneToolbar extends ConsumerWidget {
       height: 38,
       child: LayoutBuilder(
         builder: (context, cons) {
+          final tight = cons.maxWidth < _tight;
           final searchW = _searchWidth(
             cons.maxWidth,
             alwaysVisible: chrome.searchAlwaysVisible,
@@ -1083,85 +1157,57 @@ class _PaneToolbar extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(horizontal: Space.x2),
             child: Row(
               children: [
-                if (chrome.showActivePaneDot)
-                  Container(
-                    width: 6,
-                    height: 6,
-                    margin: const EdgeInsets.only(right: Space.x2),
-                    decoration: BoxDecoration(
-                      color: active ? c.primary : c.border,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
                 IconButton(
                   onPressed: ctrl.canBack ? ctrl.back : null,
                   icon: const Icon(Icons.arrow_back, size: 15),
                   tooltip: 'Back (Alt+←)',
                   visualDensity: VisualDensity.compact,
                 ),
-                IconButton(
-                  onPressed: ctrl.canForward ? ctrl.forward : null,
-                  icon: const Icon(Icons.arrow_forward, size: 15),
-                  tooltip: 'Forward (Alt+→)',
-                  visualDensity: VisualDensity.compact,
-                ),
+                if (!tight)
+                  IconButton(
+                    onPressed: ctrl.canForward ? ctrl.forward : null,
+                    icon: const Icon(Icons.arrow_forward, size: 15),
+                    tooltip: 'Forward (Alt+→)',
+                    visualDensity: VisualDensity.compact,
+                  ),
                 IconButton(
                   onPressed: segs.isEmpty ? null : ctrl.up,
                   icon: const Icon(Icons.arrow_upward, size: 15),
                   tooltip: 'Up (Alt+↑)',
                   visualDensity: VisualDensity.compact,
                 ),
-                IconButton(
-                  onPressed: state.remote == null
-                      ? null
-                      : () => refreshPane(ref, index),
-                  icon: const Icon(Icons.refresh, size: 15),
-                  tooltip: 'Refresh',
-                  visualDensity: VisualDensity.compact,
-                ),
+                if (!tight)
+                  IconButton(
+                    onPressed: state.remote == null
+                        ? null
+                        : () => refreshPane(ref, index),
+                    icon: const Icon(Icons.refresh, size: 15),
+                    tooltip: 'Refresh',
+                    visualDensity: VisualDensity.compact,
+                  ),
                 IconButton(
                   onPressed: ctrl.newTab,
                   icon: const Icon(Icons.add, size: 15),
                   tooltip: 'New tab (Ctrl+T)',
                   visualDensity: VisualDensity.compact,
                 ),
-                // Advanced, desktop-only: open the rclone command console. Also
-                // reachable from the tab strip + Ctrl+K, but the strip is hidden
-                // with a single tab — so surface it here where it's discoverable.
-                // A narrow pane needs the room for its path.
-                if (cons.maxWidth >= 500 &&
-                    (HostPlatform.isWindows ||
-                        HostPlatform.isMacOS ||
-                        HostPlatform.isLinux) &&
-                    ref.watch(advancedModeProvider))
-                  IconButton(
-                    onPressed: ctrl.newConsoleTab,
-                    icon: const Icon(Icons.terminal, size: 15),
-                    tooltip: 'New console tab (run rclone commands)',
-                    visualDensity: VisualDensity.compact,
-                  ),
-                const SizedBox(width: Space.x1),
                 Expanded(
-                  child: PathBar(
-                    remote: state.remote,
-                    path: state.path,
-                    onSegment: ctrl.goToSegment,
-                    onNavigate: ctrl.navigateTo,
-                    editRequestTick: ref.watch(pathEditRequestProvider(index)),
+                  child: _splitAndPath(
+                    context,
+                    ref,
+                    ctrl,
+                    home: state.remote != null && cons.maxWidth < _narrow,
                   ),
                 ),
-                if (state.remote != null)
+                if (state.remote != null && cons.maxWidth >= _narrow)
                   SizedBox(
                     width: searchW,
                     child: PaneSearchBox(index: index),
                   ),
-                if (state.remote != null)
-                  IconButton(
-                    tooltip: 'Close pane (deselect remote)',
-                    onPressed: ctrl.clear,
-                    icon: const Icon(Icons.cancel_outlined, size: 15),
-                    visualDensity: VisualDensity.compact,
-                  ),
+                // Beside the search; without that it is beside the path.
+                if (state.remote != null && cons.maxWidth >= _narrow)
+                  _homeButton(ctrl),
+                if (paneHasClose(context)) PaneCloseButton(index: index),
               ],
             ),
           );
@@ -1169,6 +1215,51 @@ class _PaneToolbar extends ConsumerWidget {
       ),
     );
   }
+
+  /// How wide the button for Home is, and the one for Split without its word.
+  static double get _button => isTouchPrimary ? 40 : 32;
+
+  Widget _homeButton(BrowserController ctrl) => IconButton(
+    tooltip: 'Home',
+    onPressed: ctrl.clear,
+    icon: const Icon(Icons.home_outlined, size: 16),
+    visualDensity: VisualDensity.compact,
+  );
+
+  /// Split and the path. For the name of the place to be there whole, the word
+  /// goes, and Home, which the menu has too. The pencil in the path goes before.
+  Widget _splitAndPath(
+    BuildContext context,
+    WidgetRef ref,
+    BrowserController ctrl, {
+    required bool home,
+  }) => LayoutBuilder(
+    builder: (context, box) {
+      final split = paneHasSplitButton(context, ref, index);
+      final least = PathBar.leastWidth(context, state.remote, state.path);
+      var room = box.maxWidth - Space.x1;
+      final word = PaneSplitButton.widthOf(context);
+      final named = split && room - word - (home ? _button : 0) >= least;
+      if (split) room -= named ? word : _button;
+      return Row(
+        children: [
+          if (split) PaneSplitButton(word: named),
+          const SizedBox(width: Space.x1),
+          Expanded(
+            child: PathBar(
+              remote: state.remote,
+              path: state.path,
+              onSegment: ctrl.goToSegment,
+              onNavigate: ctrl.navigateTo,
+              editRequestTick: ref.watch(pathEditRequestProvider(index)),
+              muted: paneInUse(context, ref, index) == false,
+            ),
+          ),
+          if (home && room - _button >= least) _homeButton(ctrl),
+        ],
+      );
+    },
+  );
 
   // ── Row 2: command bar (file verbs + Sort/View menus) ────────────────────
   Widget _commandRow(BuildContext context, WidgetRef ref, AircloneColors c) {
@@ -1187,7 +1278,7 @@ class _PaneToolbar extends ConsumerWidget {
           // Collapse the file verbs into a ⋯ overflow when the bar is too narrow
           // to show them inline — otherwise they hide behind a non-obvious
           // horizontal scroll and read as "missing".
-          if (cons.maxWidth < 600) {
+          if (cons.maxWidth < _narrow) {
             return _compactCommandBar(
               context,
               ref,
@@ -1197,6 +1288,7 @@ class _PaneToolbar extends ConsumerWidget {
               oneSel: oneSel,
               clipFull: clipFull,
               other: other,
+              counts: cons.maxWidth >= _tight,
             );
           }
           return Padding(
@@ -1322,14 +1414,14 @@ class _PaneToolbar extends ConsumerWidget {
                   _cmd(
                     c,
                     Icons.copy_all,
-                    'Copy to other pane',
+                    'Copy to the other side',
                     enabled: other.remote != null,
                     onTap: () => _transferToOther(context, ref, JobType.copy),
                   ),
                   _cmd(
                     c,
                     Icons.drive_file_move_outline,
-                    'Move to other pane',
+                    'Move to the other side',
                     enabled: other.remote != null,
                     onTap: () => _transferToOther(context, ref, JobType.move),
                   ),
@@ -1379,6 +1471,7 @@ class _PaneToolbar extends ConsumerWidget {
     required bool oneSel,
     required bool clipFull,
     required BrowserState other,
+    required bool counts,
   }) {
     final ctrl = ref.read(paneProvider(index).notifier);
     final chrome = AircloneTheme.chromeOf(context);
@@ -1411,8 +1504,20 @@ class _PaneToolbar extends ConsumerWidget {
             _viewMenu(context, ref, c),
           ] else
             _viewMenu(context, ref, c),
-          const Spacer(),
-          if (hasSel)
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, box) => !hasRemote || box.maxWidth < 80
+                  ? const SizedBox()
+                  : Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 220),
+                        child: PaneSearchBox(index: index),
+                      ),
+                    ),
+            ),
+          ),
+          if (hasSel && counts)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: Space.x1),
               child: Text(
@@ -1508,6 +1613,9 @@ class _PaneToolbar extends ConsumerWidget {
                   clipFull: clipFull,
                   other: other,
                 ),
+                PaneSplitButton(
+                  word: cons.maxWidth >= 700 * textScaleOf(context),
+                ),
                 if (hasRemote)
                   SizedBox(
                     width: searchW,
@@ -1543,6 +1651,8 @@ class _PaneToolbar extends ConsumerWidget {
     final toOther = hasSel && other.remote != null;
     return MenuAnchor(
       menuChildren: [
+        item(Icons.home_outlined, 'Home', hasRemote ? ctrl.clear : null),
+        const Divider(height: 8),
         item(
           Icons.create_new_folder_outlined,
           'New folder',
@@ -1577,12 +1687,12 @@ class _PaneToolbar extends ConsumerWidget {
         const Divider(height: 8),
         item(
           Icons.copy_all,
-          'Copy to other pane',
+          'Copy to the other side',
           toOther ? () => _transferToOther(context, ref, JobType.copy) : null,
         ),
         item(
           Icons.drive_file_move_outline,
-          'Move to other pane',
+          'Move to the other side',
           toOther ? () => _transferToOther(context, ref, JobType.move) : null,
         ),
         item(
@@ -1625,7 +1735,7 @@ class _PaneToolbar extends ConsumerWidget {
         // the roomy command bar).
         item(
           Icons.compare_arrows,
-          'Compare with other pane',
+          'Compare with the other side',
           () => showCompareDialog(context, ref),
         ),
         // Web only: everywhere else the host's own file dialogs are reachable
@@ -1668,6 +1778,7 @@ class _PaneToolbar extends ConsumerWidget {
         const Divider(height: 8),
         item(Icons.refresh, 'Refresh', hasRemote ? ctrl.refresh : null),
         item(Icons.add, 'New tab', ctrl.newTab),
+        _terminalItem(context, ref, c),
         item(
           Icons.view_sidebar_outlined,
           'Details',
@@ -1684,6 +1795,24 @@ class _PaneToolbar extends ConsumerWidget {
       ),
     );
   }
+
+  /// For the open folder. Looked up when the menu opens: a remote can have been
+  /// mounted since the toolbar was drawn.
+  Widget _terminalItem(BuildContext context, WidgetRef ref, AircloneColors c) =>
+      Consumer(
+        builder: (_, inMenu, _) {
+          final remote = state.remote;
+          if (remote == null) return const SizedBox.shrink();
+          final folder = (remote: remote, path: state.openFolder);
+          if (!canOpenTerminal(inMenu, folder)) return const SizedBox.shrink();
+          return MenuItemButton(
+            leadingIcon: Icon(Icons.terminal, size: 16, color: c.textMuted),
+            // Not with what is in the menu: that is gone by then.
+            onPressed: () => openTerminalAt(context, ref, folder),
+            child: const Text('Open in Terminal'),
+          );
+        },
+      );
 
   /// A labelled toolbar button (Explorer's "New", "Details"). Icon + text.
   Widget _cmdLabeled(
@@ -1769,7 +1898,7 @@ class _PaneToolbar extends ConsumerWidget {
         MenuItemButton(
           leadingIcon: Icon(Icons.compare_arrows, size: 16, color: c.textMuted),
           onPressed: () => showCompareDialog(context, ref),
-          child: const Text('Compare with other pane'),
+          child: const Text('Compare with the other side'),
         ),
         MenuItemButton(
           leadingIcon: Icon(
@@ -1812,6 +1941,7 @@ class _PaneToolbar extends ConsumerWidget {
               : null,
           child: const Text('Empty trash…'),
         ),
+        _terminalItem(context, ref, c),
       ],
       builder: (context, controller, _) =>
           _menuButton(c, 'Tools', Icons.build_outlined, controller),

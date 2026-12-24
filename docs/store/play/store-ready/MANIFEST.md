@@ -84,10 +84,11 @@ There are no people in them.
 ## Deliberately omitted
 
 **The first page, with the list of clouds.** In 1.2.0 its title is "This PC", also on a phone
-or tablet, which looks like a mistake to a buyer. Take it when the app says something better
-there, and without the size of the disk behind "Home server".
+or tablet, which looks like a mistake to a buyer. Since 1.2.1 it is "This phone" or "This
+tablet", so the next set can have it, without the size of the disk behind "Home server".
 
-**A tablet with the details pane open.** In 1.2.0 the pane lies over the last photos.
+**A tablet with the details pane open.** In 1.2.0 the pane lies over the last photos. Since
+1.2.1 it stands beside them.
 
 **No "video playing" screenshot.** The Android emulator cannot render video at
 all - media_kit forces software rendering there and `eglCreateContext` fails

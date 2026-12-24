@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/shell_layout.dart';
 import '../inspector_panel.dart' show inspectorVisibleProvider;
+import '../layout_kit/sides_fit.dart';
 
 /// The panes beside the files that can be shown and hidden.
 ///
@@ -17,7 +18,9 @@ class SidePanesState {
   const SidePanesState({
     this.floating = const {},
     this.open,
-    this.splits = true,
+    this.sides = SidesFit.beside,
+    this.splitsTurned = false,
+    this.splitsFolded = false,
     this.previews = true,
   });
 
@@ -28,8 +31,15 @@ class SidePanesState {
   /// The one of [floating] that is open.
   final SidePane? open;
 
-  /// Whether two panes of files fit next to each other.
-  final bool splits;
+  /// How two sides of files stand in the room there is. What shows the files
+  /// measures it, see `KitSides`.
+  final SidesFit sides;
+
+  /// Whether two would fit after turning the phone or tablet.
+  final bool splitsTurned;
+
+  /// Whether two would fit after closing the transfers below the files.
+  final bool splitsFolded;
 
   /// Whether there is room for the preview pane. Without it the pane is away
   /// and cannot be switched, but the choice stays.
@@ -40,12 +50,20 @@ class SidePanesState {
       other is SidePanesState &&
       setEquals(other.floating, floating) &&
       other.open == open &&
-      other.splits == splits &&
+      other.sides == sides &&
+      other.splitsTurned == splitsTurned &&
+      other.splitsFolded == splitsFolded &&
       other.previews == previews;
 
   @override
-  int get hashCode =>
-      Object.hash(Object.hashAllUnordered(floating), open, splits, previews);
+  int get hashCode => Object.hash(
+    Object.hashAllUnordered(floating),
+    open,
+    sides,
+    splitsTurned,
+    splitsFolded,
+    previews,
+  );
 }
 
 /// The one switch for each side pane, whatever the size of the window.
@@ -68,16 +86,26 @@ class SidePanes extends Notifier<SidePanesState> {
   };
 
   /// Not during a build.
-  void arrange({
-    Set<SidePane> floating = const {},
-    bool splits = true,
-    bool previews = true,
-  }) {
+  void arrange({Set<SidePane> floating = const {}, bool previews = true}) {
     state = SidePanesState(
       floating: floating,
       open: floating.contains(state.open) ? state.open : null,
-      splits: splits,
+      sides: state.sides,
+      splitsTurned: state.splitsTurned,
+      splitsFolded: state.splitsFolded,
       previews: previews,
+    );
+  }
+
+  /// How two sides fit now. Not during a build.
+  void fitSides(SidesFit sides, {required bool turned, bool folded = false}) {
+    state = SidePanesState(
+      floating: state.floating,
+      open: state.open,
+      sides: sides,
+      splitsTurned: turned,
+      splitsFolded: folded,
+      previews: state.previews,
     );
   }
 
@@ -100,7 +128,9 @@ class SidePanes extends Notifier<SidePanesState> {
       state = SidePanesState(
         floating: state.floating,
         open: shown ? pane : null,
-        splits: state.splits,
+        sides: state.sides,
+        splitsTurned: state.splitsTurned,
+        splitsFolded: state.splitsFolded,
         previews: state.previews,
       );
     }

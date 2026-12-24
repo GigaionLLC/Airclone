@@ -30,7 +30,7 @@ The desktop layout has two more doors to the same list: the `Saved tasks` button
 the top bar, and `Ctrl + K` → "Saved tasks".
 
 On Android, Settings → Automation also holds **Back up your photos** and
-**Background on this phone**. Those are covered in
+**Background on this phone** (or **tablet**, or **TV**). Those are covered in
 [Backing up your photos](photos-android.md).
 
 ## Making a saved task
@@ -101,13 +101,15 @@ the sentence for the device you are holding.
 
 The exact wording Airclone uses:
 
-- Windows and Android: "Scheduled tasks run in the background, even with
+- Windows and Android: "Scheduled tasks run while Airclone is open. Where "Also
+  run while Airclone is closed" is ticked, they run in the background, even with
   Airclone closed."
 - macOS and Linux: "Scheduled tasks run while Airclone is open. A run missed
   while it was closed starts once on next launch."
-- iPhone and iPad: "Scheduled tasks run while Airclone is open, and iOS runs
-  them in the background when it allows, usually while charging on Wi-Fi. A run
-  iOS does not get to starts once on next launch."
+- iPhone and iPad: "Scheduled tasks run while Airclone is open. Where "Also run
+  while Airclone is closed" is ticked, iOS also runs them in the background when
+  it allows, usually while charging on Wi-Fi. A run iOS does not get to starts
+  once on next launch."
 
 While Airclone is open, on any platform that schedules at all, it checks its
 schedules every 30 seconds.
@@ -183,7 +185,7 @@ Android has exactly one periodic wake, so **everything** goes through it,
 including a `Daily at 09:00` task. Airclone tells you what that means:
 
 > Android wakes Airclone about every 15 minutes and runs this when it is due, so
-> it can start late — and later still if the phone is asleep, on battery saver,
+> it can start late — and later still if the device is asleep, on battery saver,
 > or off Wi-Fi.
 
 A daily task will therefore not fire at 09:00 on the nose. Fifteen minutes is
@@ -302,6 +304,11 @@ than trust a summary.
 timeout and no automatic recovery — the whole point is that a person looks first.
 The pause survives closing and reopening Airclone, and a background run on
 Windows or Android checks it too and refuses to run anything while it stands.
+
+The same banner appears when Airclone had to go back to a
+[copy of your settings](troubleshooting.md#your-settings-came-back-from-a-copy-or-airclone-started-with-default-settings):
+a task that you changed or deleted after the copy was made may be back as it was. Look through the list,
+then press `Resume`.
 
 ### The refusal that the cap cannot cover
 

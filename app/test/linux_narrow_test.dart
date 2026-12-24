@@ -440,7 +440,9 @@ void main() {
     expect(t.takeException(), isNull);
   }, variant: shellPlatform);
 
-  testWidgets('a split shows one side, and a press the other', (t) async {
+  testWidgets('a split is stacked, then one side with a press for the other', (
+    t,
+  ) async {
     final shell = await pumpLinux(
       t,
       size: const Size(1280, 800),
@@ -448,6 +450,9 @@ void main() {
       dual: true,
     );
     await shell.resize(const Size(400, 700));
+    expect(t.takeException(), isNull);
+    expect(find.byType(LinuxFileArea), findsNWidgets(2));
+    await shell.resize(const Size(400, 320));
     expect(t.takeException(), isNull);
     expect(find.byType(LinuxFileArea), findsOneWidget);
     await t.tap(find.text('box'));

@@ -21,10 +21,10 @@ commands are the same everywhere, and `Ctrl+K` finds any command in every style.
 
 Which one you see depends on the **width of the window in logical pixels**, not on the operating system:
 
-- **700 pixels wide or more** — the desktop shell: sidebar, one or two panes, a details panel, a
+- **700 pixels wide or more** — the desktop shell: sidebar, the files on one side or two, a details panel, a
   transfers dock along the bottom.
-- **Narrower than 700** — the phone shell: a bottom `Files` / `Transfers` / `Settings` bar, one
-  pane at a time, bottom sheets instead of menus.
+- **Narrower than 700** — the phone shell: a bottom `Files` / `Transfers` / `Settings` bar, bottom
+  sheets instead of menus.
 
 So an Android tablet or an iPad gets the desktop layout, and a desktop window dragged narrow
 switches to the phone layout while you watch. An Android TV always gets the phone shell, with the
@@ -32,36 +32,59 @@ bottom tabs moved to a left-hand side rail.
 
 Everything below says which of the two it applies to when they differ.
 
-## Panes
+## Two folders at once: Split
 
-A **pane** is one file list. It has its own folder, its own selection, its own view mode and its own
-back/forward history.
+Press **`Split`** and the files take one half of the window, with a second side beside them. The new side
+starts with the list of your folders, disks and remotes and the line `Choose what to show on this side`.
+It is the side in use, so the next place you click in the side bar opens there too. The button is always
+in sight, with its word where there is room for it:
 
-**On the desktop**, Airclone opens with a single pane. The `Dual-pane view (commander)` button in
-the top bar splits the work area into two panes side by side; the same button, now reading
-`Single-pane view`, puts it back. Desktop panes are always left and right — there is no stacked
-option there.
+| Style | Where `Split` is | On a phone and in a narrow window |
+|---|---|---|
+| Windows Style | in the row of tabs, beside `+` for a new tab | in the bar at the bottom |
+| macOS Style | in the toolbar, beside the views | in the bar at the top |
+| Linux Style | in the header | in the bar at the bottom |
+| Airclone design | in the address row, beside `+` for a new tab | at the top of the folder |
+| Any style on a television | above the files, before `More` | - |
 
-Drag the divider between two panes to change how they share the width. The drag is clamped so
-neither pane can be squeezed below a fifth of the area, and the position is remembered across
-launches.
+`Ctrl+Shift+S` (`Cmd+Shift+S` on a Mac) does the same, also while you are typing. In a browser it has no
+key, because some browsers use that one themselves.
 
-Click anywhere in a pane to make it the **active** pane. The active pane is what the keyboard, the
-sidebar, the details panel and the status bar all follow. In the `Airclone` look the active
-pane is marked with a small coloured dot at the left of its address row.
+- **The side in use** has its name in bold with a colored line. Click or tap anywhere in a side to use it. The
+  keyboard, the side bar, the details and the status bar all follow the side in use.
+- **To close the split**, press the same button. The side in use stays. The small `x` beside the name of a side,
+  `Close this side`, closes that side and keeps the other one.
+- **To get a closed side back**, press `Split` again: beside the line at the top is, for example,
+  `Open "Reports" again`. Its folder, its history and what was selected are kept until you close the tab or Airclone. In
+  the Airclone design it is simply there again.
+- **`Open on the other side`** is in the menu of a folder and of a place: right-click it, or hold it on a touch
+  screen. It splits the window if it is not split yet.
+- **Drag the line between the sides** to give one of them more room. Airclone remembers it.
+- **`Copy to the other side`** and `Move to the other side` are among the commands while the window is split, and you can
+  drag files from one side to the other.
 
-**On the phone** the split is opt-in and off by default. Open `⋯` (`More actions`) in the pane
-header, and under `Layout` choose `Split view`. Once split you also get `Adaptive`, `Side by side`
-and `Stacked`:
+**Without room for two halves beside each other** the sides stand one above the other. That is how it is on a
+phone held upright; turn it on its side and they stand next to each other. When a window gets too small even
+for that, you see one side at a time, with both names above it to change. Where a split could not be used at
+all, the button is dimmed and says why when you press it, such as `Make the window wider to show two sides`.
+In a small window of the Airclone design the open list of transfers closes to make room, and comes back when you close the split.
+
+On a television one side fills the screen. Above the files are then `Other side`, with the name of the folder that is
+open there, and `Close this side`.
+
+In the Windows, macOS and Linux Style the split belongs to its tab: another tab is split or not, as you left it.
+
+In the Airclone design on a phone, the `⋯` (`More actions`) sheet of a folder also has a choice for how the
+sides stand under `Layout`:
 
 | Choice | What it does |
 |---|---|
-| `Adaptive` | side by side when the area is at least 600px wide, stacked when it is narrower |
-| `Side by side` | always left and right |
-| `Stacked` | always top and bottom |
+| `Adaptive` | side by side where there is room for it, otherwise stacked |
+| `Side by side` | left and right |
+| `Stacked` | top and bottom |
 
-`Adaptive` is the default. The second pane's `⋯` sheet has `Close second pane`; the first pane's
-has `Close split view`.
+`Adaptive` is the default. This page calls a list of files a **pane**. Without a split there is one; with a
+split each side is one, with its own folder, selection, view and back/forward history.
 
 ## Tabs
 
@@ -72,13 +95,15 @@ only tab is a console.
 A tab is labelled with the folder name, or the remote name at a remote's root, or `New tab` before
 you pick anything. The last tab in a pane cannot be closed.
 
-A pane can also hold a **console tab**, labelled `Console`, which runs rclone commands instead of
-showing files. That is covered in [the command console](console.md).
+The `Console` button, or `Ctrl+J`, opens a **console** below the files of the tab, which runs rclone
+commands in the folder you have open. It can also have a tab of its own, labelled `Console`. See
+[the command console](console.md).
 
 ## The address bar and getting around
 
 The desktop address row, left to right: `Back (Alt+←)`, `Forward (Alt+→)`, `Up (Alt+↑)`, `Refresh`,
-`New tab (Ctrl+T)`, the breadcrumb path, the search box, and `Close pane (deselect remote)`.
+`New tab (Ctrl+T)`, the breadcrumb path, the search box, and `Home`, the list of places. `Split` is
+beside `New tab`.
 
 The breadcrumb shows the remote followed by each folder in the path. Click any crumb to jump
 straight there. When the trail is too long for the width, the middle collapses into a `…` chip whose
@@ -94,6 +119,15 @@ button at the left of the header changes meaning with where you are — its tool
 a folder, `All locations` at a remote's root, and `Close console` on a console tab. Inside a folder a
 **Home** button beside it (`All locations`) goes straight back to the list of locations, and so does
 tapping `Files` in the bottom bar when you are already on it.
+
+**Disks on Windows:** a USB stick or another disk you plug in shows up within a few seconds, and one you pull out
+goes. If it does not, press `F5`. A tab that is open on a disk you pulled out says that the disk is not connected,
+and shows the folder again when the disk is back. When you change the memory card in a card reader, an open tab
+shows the new card within a few seconds, with nothing selected.
+
+**Free space** is asked again after your own copies, moves and deletes there, when you press `F5`, and every few
+minutes while it is on screen. A cloud is asked at most twice a minute, so its number can lag a little behind. One that did not accept the user name,
+password or sign-in is not asked again until you press `F5` or correct it, so that it does not lock you out.
 
 Opening things:
 
@@ -142,7 +176,8 @@ open in Gallery while a documents remote opens as a list.
 
 The Gallery shows images and video and nothing else. Items are grouped by the day they were last
 modified, newest day first, under headers that stay pinned as you scroll; anything without a
-modification time is collected into a final `Unknown date` group.
+modification time is collected into a final `Unknown date` group. In the preview of a photo or video from
+here, Next and Previous go through them in that order; from a video they go to the next video.
 
 Because it filters, a folder of documents looks empty in this view. Rather than leave you at a dead
 end, the Gallery says `No photos or videos here`, tells you how many folders and files it is
@@ -226,13 +261,15 @@ them. `Ctrl+A` selects everything currently displayed and `Esc` clears the selec
 shows the count and the total size, and the command row shows `N selected` with the actions that
 apply to it. Folders have no size in a listing, and some online documents have none either, so a
 selection with any of those reads `at least 12 MB`, or shows no size when none is known. To measure
-a folder, use `Folder size`.
+a folder, use `Folder size`. A big folder in a cloud can take minutes: `Stop`, or leaving the place,
+ends the counting.
 
 **On touch**, long-press an item and choose `Select` at the top of the menu. The pane drops into
 selection mode: a plain tap now toggles items instead of opening them, and the pane header turns
 into a selection bar with a close button, the live count, select-all, `Copy`, `Cut` and `Delete`.
 The system Back button clears a selection before it does anything else. In Windows Style, Back at
-the top of a tab goes to This PC, from there to the tab you used before, and only then out of the app.
+the top of a tab goes to the start page (**This phone** or **This tablet**, for example), from there to the tab you used
+before, and only then out of the app.
 Leaving with Back while files are on their way puts Airclone in the background: they go on, and are still
 listed when you come back.
 
@@ -246,7 +283,8 @@ listed when you come back.
 ## The details panel
 
 `Show details (Ctrl+I)` opens a 300-pixel panel on the right of the desktop shell, headed `DETAILS`.
-It follows the active pane and has two tabs, `Overview` and `More`. There is no details panel in the
+It follows the active pane and has two tabs, `Overview` and `More`. For one file it shows the date and time
+it was changed in full; the list has only a short form such as `3w`. There is no details panel in the
 phone shell.
 
 With one file selected, `Overview` shows a large thumbnail or type icon, the name, the kind and
@@ -392,7 +430,7 @@ Settings → `Thumbnails and previews` holds what counts everywhere:
 | Setting | What it does |
 |---|---|
 | `Always show icons, never thumbnails` | turns thumbnails off for all places. The choices of the places are kept for later. Also under `View` → `Show` in Windows Style. |
-| `Pictures on folders` | `On this computer` (the default), `Everywhere` or `Never`. A folder shows the first picture inside it. On a remote that takes a listing and a download for each folder on screen, so it is off there unless you choose `Everywhere`. |
+| `Pictures on folders` | `On this PC` (the default; on another device its own name), `Everywhere` or `Never`. A folder shows the first picture inside it. On a remote that takes a listing and a download for each folder on screen, so it is off there unless you choose `Everywhere`. |
 | `Save mobile data` | Android phones and tablets. On mobile data only pictures up to 1 MB load, and no videos. On by default. |
 | `Stored thumbnails` | how much is on disk, with `Clear`. At most 1 GB, or 250 MB on phones and televisions; those not looked at for the longest go first. Not in the Web UI, where a browser keeps none. |
 | `Keep in memory only` | never writes a thumbnail to disk. |
@@ -482,9 +520,11 @@ and on the platform, which is why the list is not identical everywhere:
 | `Open with default app` | local files on desktop |
 | `Show in File Explorer` | local files, on builds allowed to start another program — not the Mac App Store build, not iOS, not Android |
 | `Download` | files on a cloud remote, everywhere except Android |
+| `Open in Terminal` | one folder that is on this computer, on Windows, macOS and Linux — not the Mac App Store build; see [Open in Terminal](#open-in-terminal) |
 | `Copy path`, `Checksums…` | always (Checksums for files) |
 | `Copy`, `Cut`, `Paste` | always (Paste when something is on the clipboard) |
-| `Copy to…`, `Move to…`, `Open in other pane` | always |
+| `Copy to…`, `Move to…` | always |
+| `Open on the other side` | folders |
 | `Set as sync source`, `Sync … into this folder…` | folders; the second once a source is set |
 | `Compress…` | builds allowed to start another program |
 | `Extract here`, `Extract to…`, `List contents…` | the same builds, and only on a recognised archive. Extracting also needs rclone 1.75.1 or newer, since older versions can write outside the destination folder; Settings says so when yours is older |
@@ -496,7 +536,7 @@ rclone's local backend cannot write to, so on a phone you copy the file and past
 folder instead.
 
 Right-clicking or long-pressing **empty space** in a pane gives a shorter menu: `Paste`,
-`New folder`, `Refresh`, `Select all`, plus the sync-source items.
+`New folder`, `Refresh`, `Select all` and `Open in Terminal`, plus the sync-source items.
 
 A **new folder** is looked for after it was made. If it is not there, because you may not write there
 or the name is not allowed, a message says so and why.
@@ -547,6 +587,39 @@ deleting them all together is safe.
 `Find duplicates` also leaves out links: shortcuts in Google Drive, and links on an SFTP server, whatever that is
 behind. A link is no second copy.
 
+## Open in Terminal
+
+On Windows, macOS and Linux, `Open in Terminal` opens a window of your system's own terminal in a folder.
+Right-click the folder, or the empty space in it; in macOS Style it is under `More`. A disk or a folder in the
+sidebar has it as well. The `More` or `⋯` menu, the main menu and the command palette (`Ctrl+K`) have it too, for
+the folder that is open, and in a [split](#two-folders-at-once-split) window for the one on the side in use.
+
+**Which terminal it is, you decide in your system:**
+
+| System | What opens |
+| :--- | :--- |
+| Windows | Windows Terminal with your default profile. Without it PowerShell, and if that does not start the Command Prompt |
+| macOS | Terminal, or the app that you made the default terminal, if it can open folders |
+| Linux | The terminal chosen on your desktop. If none is, the one that belongs to the desktop, or another that is installed |
+
+**The folder has to be on this computer.** A folder on a remote has the command only while Airclone has that
+remote [mounted as a drive](mount-and-share.md), and the terminal then opens in the drive. An alias of a
+folder here counts as a remote.
+
+- **The window is yours.** It stays open when you quit Airclone. Airclone does not give it the password of your
+  rclone config or of the Web UI, and does not run anything in it.
+- **In a mounted remote, close the terminal** (or leave the drive in it with `cd ~`) before you unmount or quit
+  Airclone. On macOS and Linux a drive that a terminal stands in is busy and may not come off; see
+  [Closing Airclone with a drive still mounted](mount-and-share.md#closing-airclone-with-a-drive-still-mounted).
+- **The Flatpak** may not start other apps until you allow it, so there the command is greyed out. The
+  permission is the one that [mounting](mount-and-share.md#mounting-from-the-flatpak-needs-one-permission) needs.
+- **Windows** opens no terminal in a folder whose path is longer than 258 characters, or with a dot or a space
+  at the end of its name. A message says so.
+- **Windows PowerShell** (the old one, version 5.1) cannot begin in a folder with `[` or `]` in its path: it
+  begins in its own folder instead. If it is the default profile of your Windows Terminal, look at the prompt
+  first. Without Windows Terminal, Airclone opens the Command Prompt for such a folder.
+- To run rclone commands on your remotes instead, use [the command console](console.md) in Airclone.
+
 ## Drag and drop
 
 Dragging is a **desktop** gesture. On Android and iOS it is switched off deliberately, because the
@@ -571,7 +644,7 @@ The desktop `Tools` menu, and the phone's `⋯` sheet, carry the things that act
 | Item | Desktop | Phone |
 |---|---|---|
 | `Copy / Move / Sync this folder…` | `Tools` menu | `⋯` → `ADVANCED` |
-| `Compare with other pane` | `Tools` menu | `⋯` → `ADVANCED` |
+| `Compare with the other side` | `Tools` menu | `⋯` → `ADVANCED` |
 | `Upload from URL…` | `Tools` menu | the `+` button → `Upload from URL` |
 | `Folder size` | `Tools` menu | `⋯` → `Tools` |
 | `Storage breakdown…` | `Tools` menu | `⋯` → `Tools` |
@@ -605,6 +678,7 @@ time to see the list in the app; this is the whole of it.
 | Keys | Does |
 |---|---|
 | `Ctrl + K` | Command palette |
+| `Ctrl + J` | Open or close the console below the files |
 | `Ctrl + Shift + F` | Search here and in subfolders |
 | `Alt + ←` | Back |
 | `Alt + →` | Forward |
@@ -613,6 +687,7 @@ time to see the list in the app; this is the whole of it.
 | type… | Jump to a name |
 | `Ctrl + T` | New tab |
 | `Ctrl + W` | Close tab |
+| `Ctrl + Shift + S` | Split, or close the split |
 | `Ctrl + I` | Toggle details |
 | `Ctrl + A` | Select all |
 | `Esc` | Clear selection, then step out of the search |
@@ -633,8 +708,8 @@ Typing plain letters jumps to the first item whose name starts with what you typ
 only when that item is off screen; the buffer
 clears after about a second of not typing.
 
-None of these fire while you are typing in the search box or the address bar (except `Esc`, which
-steps out of the search there too). The keys belong to the
+None of these fire while you are typing in the search box or the address bar, except `Esc`, which
+steps out of the search there too, and `Ctrl + Shift + S`. The keys belong to the
 field you are in.
 
 In the three styles `F1` lists the keys of that style instead.
@@ -687,8 +762,8 @@ dropping it, because macOS gives it no lasting permission that way. Add it with 
 Arranged like Windows Explorer. It is the one a new installation starts with, on every system.
 [Getting started](getting-started.md#choosing-how-airclone-looks) says how to change it.
 
-- **Tabs** run along the top of the window, one row for everything. A tab shows one folder, or two side
-  by side with **View → Split view**. Drag tabs to reorder them; `Ctrl+Shift+T` brings back a closed one.
+- **Tabs** run along the top of the window, one row for everything. A tab shows one folder, or two with
+  [`Split`](#two-folders-at-once-split), the button beside `+`. Drag tabs to reorder them; `Ctrl+Shift+T` brings back a closed one.
   On Windows they stand in the title bar, and the empty part beside them moves the window. **Settings →
   Appearance → Use the Windows title bar** puts them below an ordinary one. In a narrow or very low
   window, and with a Windows contrast theme, the title bar is always the ordinary one.
@@ -697,12 +772,17 @@ Arranged like Windows Explorer. It is the one a new installation starts with, on
   Airclone keeps no list of them.
 - **The address row** has back, forward, up, refresh, the path and the search box. Above the top folder
   of a remote is **This PC**, a page with your folders, disks and remotes, and it is a step like any
-  other: Back returns from it. While a folder loads, refresh becomes a stop button, and `Esc` stops it too.
+  other: Back returns from it. The page has the name of the device you are on: **This Mac**, **This computer** on
+  Linux, **This phone**, **This tablet**, **This TV**, **This iPhone**, **This iPad**, and **Host computer** in a
+  browser. Typed into the address, each of these names and `This PC` leads there on every device. A folder at the top of a remote that really is called
+  `This PC` opens with `work:This PC`, and by its name alone while you are in that remote and Airclone has just listed it. While a folder loads, refresh becomes a stop button, and `Esc` stops it too.
+  A path copied in Windows can be pasted with its quotes, and `~` is your own folder.
 - **The command bar** has `New`, the clipboard, `Rename`, `Share`, `Delete`, `Sort`, `View` and
-  `Transfer`. In split view it also has `Copy to` and `Move to` with the name of the other folder.
+  `Transfer`. While the tab is split it also has `Copy to` and `Move to` with the name of the other folder.
   Everything without a button is under `More` (`...`), and a button that cannot be used says why when you
   point at it.
-- **Transfers** is a button of its own at the right, beside `Details`. It shows how far your transfers are
+- **Console**, left of `Details`, opens [the command console](console.md) below the files.
+- **Transfers** is a button of its own at the right, beside `Console`. It shows how far your transfers are
   and what failed. When you start one, its list opens by itself, without taking the keyboard; a click on
   the files closes it. The check box `Open this when a transfer starts` in that list turns this off, and so
   does **Settings → Transfers**. `Show all` in the list opens the full transfers panel.
@@ -715,8 +795,8 @@ Arranged like Windows Explorer. It is the one a new installation starts with, on
   mobile data, is only downloaded after you press **Show preview**. Sound and video wait for **Play**.
 - **The status bar** counts items and what is selected, and has the bandwidth limit and two views.
 - **In a smaller window**, under 960 pixels wide, the navigation pane opens over the files from the
-  button before Back, and Details opens over them too. Two panes need 840 pixels; a tab that is split
-  shows one side at a time below that, with both names above to switch. In a very low window all the
+  button before Back. Details stand beside the files down to 600 pixels, and below that they come up from the
+  bottom. The two sides of a split stand one above the other when there is no room for them side by side. In a very low window all the
   bars share one row, and the tabs are under the button with their number.
 - **On a tablet** everything to press is larger. A long press on a file starts picking files: each then
   has a circle, a tap picks one more or lets it go, and Back or `...` → `Select none` ends it. The menu
@@ -738,6 +818,8 @@ What works differently from the Airclone design:
   such as `Ctrl+T`.
 - **Open** comes first in the menu of a file. A file on this computer opens in its own app, and `Preview`
   is the row below. A file on a remote opens in the preview.
+- **Sorting by `Date modified` or `Size`** starts with the newest or the largest. A second click on the
+  title turns it round.
 - **Right-click on a column title** fits that column or all of them to what is in them, and shows or hides
   `Date modified`, `Type` and `Size`. This and the widths are remembered, the same for every folder.
 - **View → Show** has `Compact view` and `Item check boxes` for a mouse, and `File name extensions` and
@@ -747,7 +829,7 @@ What works differently from the Airclone design:
   usual in your language.
 - Typing a name on This PC goes to that place. Files can be dropped on a folder in the address, too.
 - `Ctrl+K` finds every command of the menus, by the same name.
-- In split view, two folders of the same name also say which remote they are on.
+- In a split tab, two folders of the same name also say which remote they are on.
 - `F6` goes to the next part of the window (tabs, address, commands, navigation pane, files, status bar)
   and `Shift+F6` to the one before.
 - What you paste, drop or make is selected when it arrives. After a delete the next item is selected, and
@@ -778,7 +860,7 @@ the place of `Cmd`.
 - **The side bar** has your favorites, clouds and disks, in
   [the order you like](#pinned-folders-and-the-order-of-the-side-bar). In a window under 960 pixels wide it opens over the files.
 - **The path bar** at the bottom shows the folders above the one you are in. Click one to go there.
-- **`Cmd+I`** opens Get Info, and **`Cmd+Shift+G`** asks for a folder to go to.
+- **`Cmd+I`** opens Get Info, and **`Cmd+Shift+G`** asks for a folder to go to. There `~` is your own folder.
 - **Hidden files**, whose names start with a dot, are shown paler. `Cmd+Shift+.` or **View → Show Hidden Files** hides
   them and brings them back. While they are hidden the status bar says how many there are, and nothing you do to
   all files touches them. Only a folder you copy, move or delete still takes everything that is in it.
@@ -787,6 +869,7 @@ the place of `Cmd`.
 - **The `...` button** has every command, sorted like the menu bar of a Mac: File, Edit, View, Go and Window.
 - **On a Mac `Cmd+Backspace` deletes**; elsewhere `Delete` does. As in the Finder there is no cut on a Mac: copy, then
   `Cmd+Option+V` moves the files here.
+- **`Split`** is in the toolbar, beside the views. Each side has a path bar of its own under its files.
 - **In the Mac App Store version** your own folders are in the side bar and on the start page once you have added them
   with **Add a folder…**. macOS lets that version open only those, so **Go to Folder** goes there and to your clouds.
   When macOS stops letting Airclone read one, the folder says so and has **Add the folder again…**.
@@ -804,6 +887,8 @@ Arranged like Nautilus, the Files app of GNOME. You can have it on every system.
 - **All locations** lists your disks and clouds, and the side bar has your bookmarks. `Ctrl+D` adds the open
   folder to them, and so does [dropping one there](#pinned-folders-and-the-order-of-the-side-bar). It does
   not delete anything.
+- **`Split`** is in the header, and in a small window in the bar at the bottom. In the menu of a folder
+  `Open on the other side` is under `Open`.
 - **Transfers** is at the bottom of the side bar while it is shown, otherwise in the top bar.
 - **Hidden files** are shown or not with `Ctrl+H`; on a Mac use the menu. The three styles share this choice.
 - **In a small window and on a phone** the path is at the top and the buttons are at the bottom. Hold a file to

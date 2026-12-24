@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:math' show max;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
+import '../../state/window_tabs.dart';
 import '../commands/app_commands.dart';
 import '../engine_gate.dart' show StorageAccessHint;
 import '../commands/home_folder.dart';
@@ -20,6 +22,7 @@ import 'mac_icons.dart';
 import 'mac_item.dart';
 import 'mac_menu.dart';
 import 'mac_search_field.dart';
+import 'mac_split_button.dart';
 import 'mac_style.dart';
 import 'mac_toolbar.dart';
 import 'mac_touch_select.dart';
@@ -28,8 +31,16 @@ import 'mac_touch_select.dart';
 /// search, which scroll away with the files, and the files. A console has the
 /// bar only.
 class MacCompactFolder extends ConsumerStatefulWidget {
-  const MacCompactFolder({super.key, required this.pane, required this.low});
+  const MacCompactFolder({
+    super.key,
+    required this.pane,
+    required this.low,
+    required this.content,
+  });
   final int pane;
+
+  /// The files of [pane], which go on as they are when a split starts.
+  final Widget content;
 
   /// The window is too low for more than a row above the files.
   final bool low;
@@ -38,12 +49,12 @@ class MacCompactFolder extends ConsumerStatefulWidget {
   ConsumerState<MacCompactFolder> createState() => _MacCompactFolderState();
 }
 
-class _MacCompactFolderState extends ConsumerState<MacCompactFolder> {
-  late final FocusNode _search = ref.read(paneFilterFocusProvider(widget.pane));
-  late final _names = OverflowNameSizer(onFonts: () => setState(() {}));
-  final _scrolled = ValueNotifier(0.0);
+/// The search of a page about the files of [pane], and the folders above them.
+mixin _Finds<T extends ConsumerStatefulWidget> on ConsumerState<T> {
+  int get pane;
+  late final FocusNode _search = ref.read(paneFilterFocusProvider(pane));
 
-  BrowserController get _ctrl => ref.read(paneProvider(widget.pane).notifier);
+  BrowserController get _ctrl => ref.read(paneProvider(pane).notifier);
 
   @override
   void initState() {
@@ -54,15 +65,19 @@ class _MacCompactFolderState extends ConsumerState<MacCompactFolder> {
   @override
   void dispose() {
     _search.removeListener(_searchFocused);
-    _names.dispose();
-    _scrolled.dispose();
     super.dispose();
   }
+
+  /// In build. Back closed the search with the cursor still in it.
+  void _followSearch() =>
+      ref.listen(paneProvider(pane).select((s) => s.search.open), (was, open) {
+        if ((was ?? false) && !open) _search.unfocus();
+      });
 
   /// The search stays open when the keyboard on the screen goes away, until it
   /// is closed or stepped out of.
   void _searchFocused() {
-    final s = ref.read(paneProvider(widget.pane));
+    final s = ref.read(paneProvider(pane));
     if (_search.hasFocus && s.remote != null && !s.search.open) {
       _ctrl.openSearchBox();
     }
@@ -76,7 +91,7 @@ class _MacCompactFolderState extends ConsumerState<MacCompactFolder> {
 
   /// Every folder above this one.
   void _showWay() {
-    final s = ref.read(paneProvider(widget.pane));
+    final s = ref.read(paneProvider(pane));
     final remote = s.remote;
     if (remote == null) return;
     final ctrl = _ctrl;
@@ -105,8 +120,8 @@ class _MacCompactFolderState extends ConsumerState<MacCompactFolder> {
           onSelected: () => go(-1),
         ),
         KitMenuItem(
-          label: 'Browse',
-          art: const MacIcon(Glyph.computer),
+          label: macBrowse,
+          art: const MacIcon(Glyph.phone),
           mark: CommandMark.radio,
           onSelected: () {
             if (identical(ctrl.currentTab, tab)) ctrl.goHome();
@@ -116,14 +131,58 @@ class _MacCompactFolderState extends ConsumerState<MacCompactFolder> {
     );
   }
 
+  /// The search in a row of its own. It stays in the tree while it is not
+  /// [shown], so that the keyboard can come to it.
+  Widget _searchRow(
+    BuildContext context, {
+    required bool shown,
+    required bool searching,
+  }) => Offstage(
+    key: const ValueKey('search'),
+    offstage: !shown,
+    // Always a color: with none a Container is built another way, and the field
+    // would be a new one that has no keyboard.
+    child: Container(
+      color: searching ? MacStyle.of(context).content : Colors.transparent,
+      padding: const EdgeInsetsDirectional.only(
+        start: MacSizes.compactInset,
+        end: MacSizes.compactInset - 8,
+        top: Space.x2,
+        bottom: Space.x2,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: MacSearchField(key: ValueKey(pane), pane: pane),
+          ),
+          if (searching)
+            MacBarWord('Cancel', onPressed: _cancelSearch)
+          else
+            const SizedBox(width: 8),
+        ],
+      ),
+    ),
+  );
+}
+
+class _MacCompactFolderState extends ConsumerState<MacCompactFolder>
+    with _Finds {
+  @override
+  int get pane => widget.pane;
+  late final _names = OverflowNameSizer(onFonts: () => setState(() {}));
+  final _scrolled = ValueNotifier(0.0);
+
+  @override
+  void dispose() {
+    _names.dispose();
+    _scrolled.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final pane = widget.pane;
     final provider = paneProvider(pane);
-    // Back closed the search with the cursor still in it.
-    ref.listen(provider.select((s) => s.search.open), (was, open) {
-      if ((was ?? false) && !open) _search.unfocus();
-    });
+    _followSearch();
     final (remote, path, console, searches) = ref.watch(
       provider.select(
         (s) => (
@@ -139,7 +198,7 @@ class _MacCompactFolderState extends ConsumerState<MacCompactFolder> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _Bar(pane: pane, title: 'Console', whole: false, onTitle: null),
-          Expanded(child: MacContent(only: pane)),
+          Expanded(child: widget.content),
         ],
       );
     }
@@ -181,7 +240,7 @@ class _MacCompactFolderState extends ConsumerState<MacCompactFolder> {
                       height: head,
                       scrolled: _scrolled,
                       onTap: folded ? null : _showWay,
-                      child: MacContent(only: pane),
+                      child: widget.content,
                     ),
                     ValueListenableBuilder(
                       valueListenable: _scrolled,
@@ -207,40 +266,10 @@ class _MacCompactFolderState extends ConsumerState<MacCompactFolder> {
                                 ),
                               ),
                             ),
-                          // It stays in the tree, so that the keyboard can come
-                          // to it.
-                          Offstage(
-                            key: const ValueKey('search'),
-                            offstage: field == 0,
-                            // Always a color: with none a Container is built
-                            // another way, and the field would be a new one that
-                            // has no keyboard.
-                            child: Container(
-                              color: searching ? s.content : Colors.transparent,
-                              padding: const EdgeInsetsDirectional.only(
-                                start: MacSizes.compactInset,
-                                end: MacSizes.compactInset - 8,
-                                top: Space.x2,
-                                bottom: Space.x2,
-                              ),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: MacSearchField(
-                                      key: ValueKey(pane),
-                                      pane: pane,
-                                    ),
-                                  ),
-                                  if (searching)
-                                    MacBarWord(
-                                      'Cancel',
-                                      onPressed: _cancelSearch,
-                                    )
-                                  else
-                                    const SizedBox(width: 8),
-                                ],
-                              ),
-                            ),
+                          _searchRow(
+                            context,
+                            shown: field > 0,
+                            searching: searching,
                           ),
                         ],
                       ),
@@ -280,6 +309,69 @@ class _MacCompactFolderState extends ConsumerState<MacCompactFolder> {
                   (macTextWidth(context, title, large) > width ? 2 : 1);
     _names.sweep();
     return (height + Space.x1).ceilToDouble();
+  }
+}
+
+/// Two sides on a phone: one bar on top, which is about the side in use, and
+/// under it both with a small head each. There is no room for large titles.
+class MacCompactSplit extends ConsumerWidget {
+  const MacCompactSplit({super.key, required this.content});
+  final Widget Function(int pane) content;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final pane = ref.watch(activePaneProvider);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _SplitTop(key: ValueKey(pane), pane: pane),
+        StorageAccessHint(pane: pane),
+        Expanded(
+          key: const ValueKey('sides'),
+          child: MacSides(content: content),
+        ),
+      ],
+    );
+  }
+}
+
+class _SplitTop extends ConsumerStatefulWidget {
+  const _SplitTop({super.key, required this.pane});
+  final int pane;
+
+  @override
+  ConsumerState<_SplitTop> createState() => _SplitTopState();
+}
+
+class _SplitTopState extends ConsumerState<_SplitTop> with _Finds {
+  @override
+  int get pane => widget.pane;
+
+  @override
+  Widget build(BuildContext context) {
+    _followSearch();
+    final (remote, path, searches) = ref.watch(
+      paneProvider(pane).select(
+        (s) => (s.remote, s.openFolder, macSearching(s) || s.search.open),
+      ),
+    );
+    final searching = remote != null && (searches || _search.hasFocus);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // The rest of the room is for the files.
+        if (!searching || watchMacPicks(ref, pane))
+          _Bar(
+            pane: pane,
+            title: remote == null ? 'Browse' : macFolderName(remote, path),
+            whole: path.isEmpty,
+            search: remote != null,
+            onTitle: remote == null ? null : _showWay,
+          ),
+        if (remote != null)
+          _searchRow(context, shown: searching, searching: searching),
+      ],
+    );
   }
 }
 
@@ -415,105 +507,140 @@ class _Bar extends ConsumerWidget {
     final parent = console || remote == null
         ? 'Back'
         : above == null
-        ? (around == null ? 'Browse' : macFolderName(around.$1, around.$2))
+        ? (around == null ? macBrowse : macFolderName(around.$1, around.$2))
         : macFolderName(remote, above);
     final style = s.text(14, color: s.accent);
-    return Row(
-      children: [
-        const SizedBox(width: Space.x1),
-        Expanded(
-          child: ListenableBuilder(
-            listenable: scrolled ?? _none,
-            builder: (context, _) {
-              final titled = (scrolled?.value ?? double.infinity) > room;
-              final back = MacPressable(
-                label: console ? 'Close the console' : 'Back to $parent',
-                radius: s.size.capsule / 2,
-                onPressed: () => console
-                    ? unawaited(Navigator.of(context).maybePop())
-                    : AppCommands.up.call(
-                        CommandScope(context, ref, pane: pane),
-                      ),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: s.size.capsule,
-                    minWidth: MacSizes.finger,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      MacIcon(Glyph.chevronLeft, size: 24, color: s.accent),
-                      if (!titled)
-                        Flexible(
-                          child: Padding(
-                            padding: const EdgeInsetsDirectional.only(
-                              start: 2,
-                              end: 8,
-                            ),
-                            // It can be the name of a remote.
-                            child: above == ''
-                                ? OverflowName(parent, style: style)
-                                : MacName(parent, style: style),
-                          ),
+    final tabs = ref.watch(windowTabsProvider.select((t) => t.tabs.length > 1));
+    // What stands there with the large title, and what without it.
+    final names = max(
+      MacSizes.finger + macTextWidth(context, title, s.titleText) + Space.x4,
+      24 + 2 + macTextWidth(context, parent, style) + 8 + Space.x2,
+    );
+    return LayoutBuilder(
+      builder: (context, box) => Row(
+        children: [
+          const SizedBox(width: Space.x1),
+          Expanded(
+            child: ListenableBuilder(
+              listenable: scrolled ?? _none,
+              builder: (context, _) {
+                final titled = (scrolled?.value ?? double.infinity) > room;
+                final back = MacPressable(
+                  label: console ? 'Close the console' : 'Back to $parent',
+                  radius: s.size.capsule / 2,
+                  onPressed: () => console
+                      ? unawaited(Navigator.of(context).maybePop())
+                      : AppCommands.up.call(
+                          CommandScope(context, ref, pane: pane),
                         ),
-                    ],
-                  ),
-                ),
-              );
-              if (!titled) {
-                return Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  heightFactor: 1,
-                  child: back,
-                );
-              }
-              final name = whole
-                  ? OverflowName(
-                      title,
-                      align: TextAlign.center,
-                      style: s.titleText,
-                    )
-                  : MacName(title, align: TextAlign.center, style: s.titleText);
-              return Row(
-                children: [
-                  back,
-                  Expanded(
-                    child: Semantics(
-                      header: true,
-                      button: onTitle != null,
-                      hint: onTitle == null ? null : 'Shows the folders above',
-                      child: InkWell(
-                        key: const ValueKey('title'),
-                        onTap: onTitle,
-                        borderRadius: BorderRadius.circular(8),
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            minHeight: s.size.capsule,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: s.size.capsule,
+                      minWidth: MacSizes.finger,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        MacIcon(Glyph.chevronLeft, size: 24, color: s.accent),
+                        if (!titled)
+                          Flexible(
+                            child: Padding(
+                              padding: const EdgeInsetsDirectional.only(
+                                start: 2,
+                                end: 8,
+                              ),
+                              // It can be the name of a remote.
+                              child: above == ''
+                                  ? OverflowName(parent, style: style)
+                                  : MacName(parent, style: style),
+                            ),
                           ),
-                          child: Center(heightFactor: 1, child: name),
+                      ],
+                    ),
+                  ),
+                );
+                if (!titled) {
+                  return Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    heightFactor: 1,
+                    child: back,
+                  );
+                }
+                final name = whole
+                    ? OverflowName(
+                        title,
+                        align: console || remote != null
+                            ? TextAlign.center
+                            : TextAlign.start,
+                        style: s.titleText,
+                      )
+                    : MacName(
+                        title,
+                        align: TextAlign.center,
+                        style: s.titleText,
+                      );
+                return Row(
+                  children: [
+                    // On the list of places there is nothing to go back to.
+                    if (console || remote != null)
+                      back
+                    else
+                      const SizedBox(width: MacSizes.compactInset),
+                    Expanded(
+                      child: Semantics(
+                        header: true,
+                        button: onTitle != null,
+                        hint: onTitle == null
+                            ? null
+                            : 'Shows the folders above',
+                        child: InkWell(
+                          key: const ValueKey('title'),
+                          onTap: onTitle,
+                          borderRadius: BorderRadius.circular(8),
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              minHeight: s.size.capsule,
+                            ),
+                            child: Align(
+                              alignment: console || remote != null
+                                  ? Alignment.center
+                                  : AlignmentDirectional.centerStart,
+                              heightFactor: 1,
+                              child: name,
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
-              );
-            },
+                  ],
+                );
+              },
+            ),
           ),
-        ),
-        MacStopButton(key: ValueKey('stop-$pane'), pane: pane),
-        if (search)
-          MacCompactButton(
-            glyph: Glyph.search,
-            label: 'Search',
-            words: false,
-            onPressed: (_) =>
-                AppCommands.search.call(CommandScope(context, ref)),
+          MacStopButton(key: ValueKey('stop-$pane'), pane: pane),
+          if (search)
+            MacCompactButton(
+              glyph: Glyph.search,
+              label: 'Search',
+              words: false,
+              onPressed: (_) =>
+                  AppCommands.search.call(CommandScope(context, ref)),
+            ),
+          MacSplitButton(
+            plain: true,
+            word:
+                box.maxWidth -
+                    2 * Space.x1 -
+                    (2 + (search ? 1 : 0) + (tabs ? 1 : 0)) * MacSizes.finger -
+                    MacSplitButton.wordWidth(context, plain: true) >=
+                names,
           ),
-        const MacTabsButton(),
-        MacCompactMore(title: title),
-        const SizedBox(width: Space.x1),
-      ],
+          const MacTabsButton(),
+          MacCompactMore(title: title),
+          const SizedBox(width: Space.x1),
+        ],
+      ),
     );
   }
 }
