@@ -18,6 +18,7 @@ import '../layout_kit/known_folders.dart';
 import '../layout_kit/menu.dart';
 import '../layout_kit/place_drop.dart';
 import '../layout_kit/places.dart';
+import '../layout_kit/service_logo.dart';
 import '../layout_kit/text_size.dart';
 import '../op_failure.dart';
 import '../overflow_name.dart';
@@ -857,6 +858,7 @@ class _TrailState extends ConsumerState<_Trail> {
                   _Here(
                     name: last,
                     glyph: names.isEmpty ? glyph : null,
+                    remote: remote,
                     room: room,
                     onEdit: widget.console ? null : widget.onEdit,
                   ),
@@ -883,37 +885,45 @@ const double _pad = 6;
 /// middle: remotes often differ only at the end.
 ///
 /// Only the first part, which is the remote, has a [glyph].
-Widget _name(LinuxStyle s, String name, Glyph? glyph, double room, Color ink) =>
-    ConstrainedBox(
-      constraints: BoxConstraints(maxWidth: room),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (glyph != null) ...[
-            LinuxIcon(glyph, color: ink),
-            const SizedBox(width: _pad),
-          ],
-          Flexible(
-            child: LinuxName(
-              name,
-              ofRemote: glyph != null,
-              style: s.text(color: ink, bold: true),
-            ),
-          ),
-        ],
+Widget _name(
+  LinuxStyle s,
+  String name,
+  Glyph? glyph,
+  Remote? remote,
+  double room,
+  Color ink,
+) => ConstrainedBox(
+  constraints: BoxConstraints(maxWidth: room),
+  child: Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      if (glyph != null) ...[
+        ServiceLogo(remote, child: LinuxIcon(glyph, color: ink)),
+        const SizedBox(width: _pad),
+      ],
+      Flexible(
+        child: LinuxName(
+          name,
+          ofRemote: glyph != null,
+          style: s.text(color: ink, bold: true),
+        ),
       ),
-    );
+    ],
+  ),
+);
 
 /// The folder that is open. It has no menu; a press edits the path.
 class _Here extends StatefulWidget {
   const _Here({
     required this.name,
     required this.glyph,
+    required this.remote,
     required this.room,
     required this.onEdit,
   });
   final String name;
   final Glyph? glyph;
+  final Remote? remote;
   final double room;
   final VoidCallback? onEdit;
 
@@ -945,7 +955,14 @@ class _HereState extends State<_Here> {
         child: Container(
           foregroundDecoration: linuxFrame(s, _keys),
           padding: const EdgeInsets.all(_pad),
-          child: _name(s, widget.name, widget.glyph, widget.room, s.color.text),
+          child: _name(
+            s,
+            widget.name,
+            widget.glyph,
+            widget.remote,
+            widget.room,
+            s.color.text,
+          ),
         ),
       ),
     );
@@ -1056,6 +1073,7 @@ class _ParentState extends ConsumerState<_Parent> {
                   s,
                   widget.name,
                   widget.glyph,
+                  widget.remote,
                   widget.room,
                   _hover ? s.color.text : s.color.second,
                 ),

@@ -15,6 +15,7 @@ import '../commands/window_scope.dart';
 import '../go_to_folder_dialog.dart';
 import '../layout_kit/address.dart';
 import '../layout_kit/places.dart';
+import '../layout_kit/service_logo.dart';
 import '../layout_kit/text_size.dart';
 import '../pane_drag.dart' show joinPath;
 import 'mac_button.dart';
@@ -335,7 +336,15 @@ class _Trail extends ConsumerWidget {
             children: [
               const SizedBox(width: _pad),
               p.item == null
-                  ? MacIcon(p.glyph, size: icon, color: s.favoriteIcon)
+                  ? ServiceLogo(
+                      remote,
+                      path: p.folder,
+                      child: MacIcon(
+                        p.glyph,
+                        size: icon,
+                        color: s.favoriteIcon,
+                      ),
+                    )
                   : MacFileIcon(file: p.item!, size: icon),
               if (named) ...[
                 const SizedBox(width: _pad),

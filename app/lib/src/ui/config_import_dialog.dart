@@ -7,6 +7,8 @@ import '../state/config_io.dart';
 import '../state/config_transfer_controller.dart';
 import '../state/diagnostics.dart';
 import '../state/remote_summary.dart';
+import '../state/service_id.dart';
+import 'layout_kit/service_logo.dart';
 import 'dialog_body.dart';
 import 'layout_kit/service_name.dart';
 import 'theme/tokens.dart';
@@ -757,10 +759,15 @@ class _ConfigImportDialogState extends ConsumerState<_ConfigImportDialog> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Icon(
-            d.collision ? Icons.sync_problem_outlined : Icons.cloud_outlined,
-            size: 16,
-            color: d.collision ? c.warning : c.textMuted,
+          ServiceLogoOf(
+            d.collision
+                ? null
+                : serviceIdOf(d.type, _incoming?[d.name] ?? const {}),
+            child: Icon(
+              d.collision ? Icons.sync_problem_outlined : Icons.cloud_outlined,
+              size: 16,
+              color: d.collision ? c.warning : c.textMuted,
+            ),
           ),
           const SizedBox(width: Space.x2),
           Expanded(

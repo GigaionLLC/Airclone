@@ -12,6 +12,7 @@ import '../state/pane_layout.dart';
 import '../state/remotes_provider.dart';
 import '../state/side_bar_order.dart';
 import '../state/transfers_list.dart';
+import 'layout_kit/service_logo.dart';
 import 'browser_pane.dart';
 import 'commands/split_commands.dart';
 import 'engine_gate.dart';
@@ -452,11 +453,15 @@ class _MobileLocations extends ConsumerWidget {
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: Space.x2),
       visualDensity: VisualDensity.compact,
-      leading: Icon(switch (p.localKind) {
-        final kind? => _kindIcon(kind),
-        null when cloud => Icons.cloud_outlined,
-        null => Icons.push_pin_outlined,
-      }, color: c.primary),
+      leading: ServiceLogo(
+        p.remote,
+        path: p.path,
+        child: Icon(switch (p.localKind) {
+          final kind? => _kindIcon(kind),
+          null when cloud => Icons.cloud_outlined,
+          null => Icons.push_pin_outlined,
+        }, color: c.primary),
+      ),
       title: OverflowName(
         p.label,
         style: TextStyle(color: c.text, fontWeight: FontWeight.w500),

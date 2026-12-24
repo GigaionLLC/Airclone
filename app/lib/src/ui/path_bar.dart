@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../rclone/models/remote.dart';
+import 'layout_kit/service_logo.dart';
 import 'layout_kit/text_size.dart';
 import 'linux/linux_item.dart' show LinuxName;
 import 'theme/tokens.dart';
@@ -393,7 +394,14 @@ class _PathBarState extends State<PathBar> {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (icon != null) ...[
-              Icon(icon, size: 13, color: strong ? c.primary : c.textMuted),
+              ServiceLogo(
+                root ? widget.remote : null,
+                child: Icon(
+                  icon,
+                  size: 13,
+                  color: strong ? c.primary : c.textMuted,
+                ),
+              ),
               const SizedBox(width: 4),
             ],
             if (most == null)

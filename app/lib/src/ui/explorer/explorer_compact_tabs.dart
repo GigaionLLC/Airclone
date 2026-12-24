@@ -8,6 +8,7 @@ import '../../state/window_tabs.dart';
 import '../commands/app_commands.dart';
 import '../commands/command_menus.dart';
 import '../commands/window_scope.dart';
+import '../layout_kit/service_logo.dart';
 import '../layout_kit/text_size.dart';
 import '../overflow_name.dart';
 import '../theme/tokens.dart';
@@ -155,14 +156,19 @@ class _TabRow extends ConsumerWidget {
                     ),
                     child: Row(
                       children: [
-                        Icon(
-                          tab.kind == PaneKind.console
-                              ? FluentIcons.window_console_20_regular
-                              : side.isHome
-                              ? explorerHomeIcon(ref.watch(deviceFormProvider))
-                              : FluentIcons.folder_20_regular,
-                          size: 22,
-                          color: front ? s.c.primary : s.c.textMuted,
+                        ServiceLogo(
+                          side.remote,
+                          child: Icon(
+                            tab.kind == PaneKind.console
+                                ? FluentIcons.window_console_20_regular
+                                : side.isHome
+                                ? explorerHomeIcon(
+                                    ref.watch(deviceFormProvider),
+                                  )
+                                : FluentIcons.folder_20_regular,
+                            size: 22,
+                            color: front ? s.c.primary : s.c.textMuted,
+                          ),
                         ),
                         const SizedBox(width: Space.x4),
                         Expanded(

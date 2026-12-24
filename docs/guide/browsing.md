@@ -721,6 +721,10 @@ It is called the navigation pane in Windows Style and the side bar elsewhere. Pi
 `Quick access` in Windows Style, `Favorites` in macOS Style, `Bookmarks` in Linux Style, and they are in
 `Locations` in the Airclone design.
 
+A cloud has the logo of its service there, such as Google Drive or Dropbox. Your own servers, iCloud Drive and
+services without a usable logo have a plain icon. The logos belong to their owners, and none of these companies
+is behind Airclone or recommends it.
+
 **Pin a folder** in one of these ways:
 
 - Use `Pin to …` or `Add to …` in its menu. It goes to the end of your pins.

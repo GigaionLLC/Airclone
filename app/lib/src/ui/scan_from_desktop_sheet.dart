@@ -13,6 +13,8 @@ import '../state/device_form.dart';
 import '../state/host_platform.dart';
 import '../state/offline_qr.dart';
 import '../state/remote_summary.dart';
+import '../state/service_id.dart';
+import 'layout_kit/service_logo.dart';
 import 'dialog_body.dart';
 import 'layout_kit/service_name.dart';
 import 'theme/tokens.dart';
@@ -765,10 +767,15 @@ class _ScanFromDesktopScreenState
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            d.collision ? Icons.sync_problem_outlined : Icons.cloud_outlined,
-            size: 18,
-            color: d.collision ? c.warning : c.textMuted,
+          ServiceLogoOf(
+            d.collision
+                ? null
+                : serviceIdOf(d.type, _incoming?[d.name] ?? const {}),
+            child: Icon(
+              d.collision ? Icons.sync_problem_outlined : Icons.cloud_outlined,
+              size: 18,
+              color: d.collision ? c.warning : c.textMuted,
+            ),
           ),
           const SizedBox(width: Space.x2),
           Expanded(

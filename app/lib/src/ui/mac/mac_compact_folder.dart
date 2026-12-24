@@ -11,6 +11,7 @@ import '../commands/app_commands.dart';
 import '../engine_gate.dart' show StorageAccessHint;
 import '../commands/home_folder.dart';
 import '../layout_kit/menu.dart';
+import '../layout_kit/service_logo.dart';
 import '../overflow_name.dart';
 import '../theme/tokens.dart';
 import 'mac_button.dart';
@@ -114,7 +115,7 @@ mixin _Finds<T extends ConsumerStatefulWidget> on ConsumerState<T> {
           ),
         KitMenuItem(
           label: remote.name,
-          art: MacIcon(macFolderGlyph(remote, '')),
+          art: ServiceLogo(remote, child: MacIcon(macFolderGlyph(remote, ''))),
           on: names.isEmpty,
           mark: CommandMark.radio,
           onSelected: () => go(-1),

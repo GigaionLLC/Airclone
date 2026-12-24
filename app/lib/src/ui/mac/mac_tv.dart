@@ -20,6 +20,7 @@ import '../layout_kit/kit_tv_menus.dart';
 import '../layout_kit/menu_panel.dart'
     show KitMenuEntry, KitMenuItem, KitMenuSeparator;
 import '../layout_kit/places.dart';
+import '../layout_kit/service_logo.dart';
 import '../layout_kit/text_size.dart';
 import '../layouts/layout_session.dart';
 import 'mac_icons.dart';
@@ -205,10 +206,14 @@ class MacTvStyle extends KitTvStyle {
   );
 
   @override
-  Widget placeIcon(KitPlace place, double size, KitTvLook s) => MacIcon(
-    macPlaceGlyph(place),
-    size: size,
-    color: place.kind == KitPlaceKind.drive ? s.muted : s.accent,
+  Widget placeIcon(KitPlace place, double size, KitTvLook s) => ServiceLogo(
+    place.remote,
+    path: place.path,
+    child: MacIcon(
+      macPlaceGlyph(place),
+      size: size,
+      color: place.kind == KitPlaceKind.drive ? s.muted : s.accent,
+    ),
   );
 
   @override

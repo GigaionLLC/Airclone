@@ -17,6 +17,7 @@ import '../commands/unmount_action.dart' show mountsAmong;
 import '../layout_kit/address.dart';
 import '../layout_kit/menu.dart';
 import '../layout_kit/places.dart';
+import '../layout_kit/service_logo.dart';
 import '../layout_kit/side_list.dart';
 import '../pane_drag.dart';
 import 'linux_header.dart' show linuxPlaces;
@@ -274,7 +275,16 @@ class _LinuxSidebarPlacesState extends ConsumerState<LinuxSidebarPlaces> {
       tooltip: place == null ? null : addressOf(place.remote, place.path),
       state: state,
       icon: !waits
-          ? null
+          ? place == null || place.remote.isLocal || place.path.isNotEmpty
+                ? null
+                : ServiceLogo(
+                    place.remote,
+                    child: LinuxIcon(
+                      glyph,
+                      size: LinuxSizes.sidebarIcon,
+                      color: s.color.sidebarText,
+                    ),
+                  )
           // How long until it opens.
           : TweenAnimationBuilder<double>(
               tween: Tween(begin: 0, end: 1),

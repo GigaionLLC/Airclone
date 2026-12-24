@@ -18,6 +18,7 @@ import '../commands/primary_key.dart';
 import '../format.dart';
 import '../layout_kit/home_pick.dart';
 import '../layout_kit/places.dart';
+import '../layout_kit/service_logo.dart';
 import '../layout_kit/side_list.dart';
 import '../layout_kit/service_name.dart';
 import '../layout_kit/storage.dart';
@@ -394,12 +395,16 @@ class _Place extends ConsumerWidget {
                       MacSizes.iconSquareRadius,
                     ),
                   ),
-                  child: MacIcon(
-                    macPlaceGlyph(place),
-                    size: MacSizes.iconBox * .75,
-                    color: place.kind == KitPlaceKind.drive
-                        ? s.locationIcon
-                        : s.favoriteIcon,
+                  child: ServiceLogo(
+                    place.remote,
+                    path: place.path,
+                    child: MacIcon(
+                      macPlaceGlyph(place),
+                      size: MacSizes.iconBox * .75,
+                      color: place.kind == KitPlaceKind.drive
+                          ? s.locationIcon
+                          : s.favoriteIcon,
+                    ),
                   ),
                 ),
                 const SizedBox(height: MacSizes.pillGap),

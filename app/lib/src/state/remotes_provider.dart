@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../rclone/models/remote.dart';
+import 'service_id.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'cloud_placeholder.dart';
 import 'engine_controller.dart';
@@ -46,6 +47,7 @@ final remotesProvider = FutureProvider<List<Remote>>((ref) async {
         type: type,
         fs: '$name:',
         sharesGoogleSignIn: cfg is Map && sharesGoogleSignIn(cfg),
+        service: serviceIdOf(type, cfg is Map ? cfg : const {}),
       ),
     );
   });

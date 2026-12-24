@@ -884,6 +884,7 @@ class WindowTabSide {
     this.isHome = false,
     this.loading = false,
     this.error,
+    this.remote,
   });
 
   /// The folder's name, or the remote's at its top level.
@@ -895,6 +896,9 @@ class WindowTabSide {
   final bool loading;
   final String? error;
 
+  /// Set at the top level of a remote only, for the logo of its service.
+  final Remote? remote;
+
   @override
   bool operator ==(Object other) =>
       other is WindowTabSide &&
@@ -902,10 +906,12 @@ class WindowTabSide {
       other.location == location &&
       other.isHome == isHome &&
       other.loading == loading &&
-      other.error == error;
+      other.error == error &&
+      other.remote == remote;
 
   @override
-  int get hashCode => Object.hash(label, location, isHome, loading, error);
+  int get hashCode =>
+      Object.hash(label, location, isHome, loading, error, remote);
 }
 
 class _Win {
@@ -976,6 +982,7 @@ class _Win {
       location: '$root$at',
       loading: s.openLoading,
       error: s.openError,
+      remote: at.isEmpty && !r.isLocal ? r : null,
     );
   }
 }

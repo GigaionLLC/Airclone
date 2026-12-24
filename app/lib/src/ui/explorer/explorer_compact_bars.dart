@@ -14,6 +14,7 @@ import '../commands/window_scope.dart';
 import '../icons/app_glyph.dart';
 import '../layout_kit/menu.dart';
 import '../layout_kit/menu_panel.dart';
+import '../layout_kit/service_logo.dart';
 import '../layout_kit/text_size.dart';
 import '../layout_kit/transfers.dart';
 import '../overflow_name.dart';
@@ -139,9 +140,13 @@ class _ExplorerCompactTopBarState extends ConsumerState<ExplorerCompactTopBar> {
               ),
             KitMenuItem(
               label: remote.name,
-              icon: remote.isLocal
-                  ? FluentIcons.hard_drive_20_regular
-                  : FluentIcons.cloud_20_regular,
+              icon: remote.isLocal ? FluentIcons.hard_drive_20_regular : null,
+              art: remote.isLocal
+                  ? null
+                  : ServiceLogo(
+                      remote,
+                      child: const Icon(FluentIcons.cloud_20_regular, size: 18),
+                    ),
               on: names.isEmpty,
               onSelected: () => ctrl.goToSegment(-1),
             ),

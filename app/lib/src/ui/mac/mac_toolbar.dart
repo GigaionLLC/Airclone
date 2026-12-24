@@ -10,6 +10,7 @@ import '../../state/device_form.dart';
 import '../../state/pane_layout.dart' show singlePaneProvider;
 import '../commands/app_commands.dart';
 import '../layout_kit/menu.dart';
+import '../layout_kit/service_logo.dart';
 import '../layout_kit/text_size.dart';
 import '../layout_kit/transfers.dart';
 import '../title_bar_row.dart';
@@ -322,10 +323,14 @@ void showMacHistory(
           places[i].path,
           home: macHomeOn(device),
         ),
-        art: MacIcon(
-          places[i].remote == null
-              ? macHomeGlyph(device)
-              : macFolderGlyph(places[i].remote!, places[i].path),
+        art: ServiceLogo(
+          places[i].remote,
+          path: places[i].path,
+          child: MacIcon(
+            places[i].remote == null
+                ? macHomeGlyph(device)
+                : macFolderGlyph(places[i].remote!, places[i].path),
+          ),
         ),
         mark: CommandMark.radio,
         on: i == now,

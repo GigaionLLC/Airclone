@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../rclone/models/remote.dart';
 import '../icons/app_icon.dart';
+import '../layout_kit/service_logo.dart';
 import '../overflow_name.dart';
 import 'mac_icons.dart';
 import 'mac_style.dart';
@@ -11,6 +13,7 @@ class MacSidebarRow extends StatefulWidget {
   const MacSidebarRow({
     super.key,
     required this.glyph,
+    this.remote,
     required this.label,
     this.selected = false,
     required this.accent,
@@ -24,6 +27,9 @@ class MacSidebarRow extends StatefulWidget {
   });
 
   final Glyph glyph;
+
+  /// The remote this row is the top of. Its logo is in the place of [glyph].
+  final Remote? remote;
   final String label;
   final bool selected;
 
@@ -124,10 +130,13 @@ class _MacSidebarRowState extends State<MacSidebarRow> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   beside(
-                    MacIcon(
-                      widget.glyph,
-                      size: MacSizes.sidebarIcon,
-                      color: widget.accent ? s.favoriteIcon : s.locationIcon,
+                    ServiceLogo(
+                      widget.remote,
+                      child: MacIcon(
+                        widget.glyph,
+                        size: MacSizes.sidebarIcon,
+                        color: widget.accent ? s.favoriteIcon : s.locationIcon,
+                      ),
                     ),
                   ),
                   const SizedBox(width: textStart),

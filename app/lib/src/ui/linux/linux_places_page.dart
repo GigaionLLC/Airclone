@@ -19,6 +19,7 @@ import '../format.dart';
 import '../layout_kit/address.dart';
 import '../layout_kit/home_pick.dart';
 import '../layout_kit/places.dart';
+import '../layout_kit/service_logo.dart';
 import '../layout_kit/side_list.dart';
 import '../layout_kit/service_name.dart';
 import '../layout_kit/sides.dart' show KitSideScope;
@@ -612,7 +613,11 @@ class _Card extends ConsumerWidget {
                           color: s.color.field,
                           shape: BoxShape.circle,
                         ),
-                        child: LinuxIcon(linuxPlaceGlyph(place)),
+                        child: ServiceLogo(
+                          place.remote,
+                          path: place.path,
+                          child: LinuxIcon(linuxPlaceGlyph(place)),
+                        ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(

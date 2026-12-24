@@ -7,6 +7,7 @@ import '../state/device_form.dart';
 import '../state/local_locations.dart';
 import '../state/recent_locations.dart';
 import '../state/remotes_provider.dart';
+import 'layout_kit/service_logo.dart';
 import 'add_remote_dialog.dart';
 import 'layout_kit/places.dart' show orderedBookmarksProvider;
 import 'layout_kit/service_name.dart';
@@ -174,6 +175,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
         if (_match(r.name, '${r.type} ${serviceName(r.type)}'))
           _Tile(
             icon: Icons.cloud_outlined,
+            remote: r,
             title: r.name,
             subtitle: chrome.tileShowsSubtitle ? serviceName(r.type) : null,
             onTap: () => widget.onOpen(r, ''),
@@ -297,9 +299,13 @@ class _Tile extends StatelessWidget {
     this.subtitle,
     this.iconColor,
     this.outlined = false,
+    this.remote,
   });
 
   final IconData icon;
+
+  /// Its logo is in the place of [icon].
+  final Remote? remote;
   final String title;
   final String? subtitle;
   final Color? iconColor;
@@ -325,7 +331,10 @@ class _Tile extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Icon(icon, size: 22, color: iconColor ?? c.primary),
+            ServiceLogo(
+              remote,
+              child: Icon(icon, size: 22, color: iconColor ?? c.primary),
+            ),
             const SizedBox(width: Space.x3),
             Expanded(
               child: Column(

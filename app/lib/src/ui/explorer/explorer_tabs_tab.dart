@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../state/browser_controller.dart' show PaneKind;
 import '../../state/window_tabs.dart';
 import '../icons/app_glyph.dart';
+import '../layout_kit/service_logo.dart';
 import '../layout_kit/text_size.dart';
 import '../theme/motion.dart';
 import '../theme/tokens.dart';
@@ -125,7 +126,10 @@ class _ExplorerTabChipState extends State<ExplorerTabChip> {
     if (side.isHome) return const ExplorerHomeIcon();
     // The top level of a remote is "name:" and of a disk ends in "/".
     if (side.location == '${side.label}:') {
-      return icon(FluentIcons.cloud_20_filled, s.c.info);
+      return ServiceLogo(
+        side.remote,
+        child: icon(FluentIcons.cloud_20_filled, s.c.info),
+      );
     }
     return side.location.endsWith('/')
         ? ExplorerLocalIcon(side.location)

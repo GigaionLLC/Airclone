@@ -13,6 +13,7 @@ import '../../state/window_tabs.dart';
 import '../commands/app_commands.dart';
 import '../commands/window_scope.dart';
 import '../layout_kit/menu.dart';
+import '../layout_kit/service_logo.dart';
 import '../overflow_name.dart';
 import '../theme/tokens.dart';
 import 'mac_button.dart';
@@ -396,14 +397,17 @@ class _TabRow extends StatelessWidget {
                         width: 36,
                         child: Align(
                           alignment: AlignmentDirectional.centerStart,
-                          child: MacIcon(
-                            tab.kind == PaneKind.console
-                                ? Glyph.console
-                                : side.isHome
-                                ? Glyph.phone
-                                : Glyph.folder,
-                            size: 21,
-                            color: front ? s.accent : s.detail,
+                          child: ServiceLogo(
+                            side.remote,
+                            child: MacIcon(
+                              tab.kind == PaneKind.console
+                                  ? Glyph.console
+                                  : side.isHome
+                                  ? Glyph.phone
+                                  : Glyph.folder,
+                              size: 21,
+                              color: front ? s.accent : s.detail,
+                            ),
                           ),
                         ),
                       ),

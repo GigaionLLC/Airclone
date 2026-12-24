@@ -152,6 +152,9 @@ dependencies:
   # dev/archive-plans/dual-engine-plan.md.
   ffi: ^2.1.0
   basic_utils: ^5.8.2
+  # Draws the logos of the cloud services (assets/service_logos/svg), which the
+  # compiler below makes from SVG files when the app is built.
+  vector_graphics: ^1.3.2
 
 dev_dependencies:
   flutter_test:
@@ -173,6 +176,7 @@ dev_dependencies:
   # Packages the Windows build as an .msix for the Microsoft Store (see the
   # msix_config section below + release.yml). Dev-only tool, not shipped in-app.
   msix: ^3.18.0
+  vector_graphics_compiler: ^1.3.4
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -191,6 +195,12 @@ flutter:
   # macOS, so they must be real assets. A few KB; mobile and web never load them.
   assets:
     - assets/tray/
+    # The logos of the cloud services. They belong to their owners and are not
+    # under Airclone's license: see assets/service_logos/README.md.
+    - assets/service_logos/png/
+    - path: assets/service_logos/svg/
+      transformers:
+        - package: vector_graphics_compiler
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

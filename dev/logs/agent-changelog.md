@@ -13,6 +13,19 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-24 14:30] - The logos of the cloud services
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/assets/service_logos/` (64 logos and their README), `app/lib/src/state/service_id.dart`,
+`app/lib/src/ui/layout_kit/service_logo.dart`, `remote.dart`, `remotes_provider.dart`, `window_tabs.dart`, every place of the four
+styles that draws a cloud, `provider_picker.dart`, `licenses.dart`, `pubspec.yaml`, tests, the guide, `dev/releases/v1.2.1.md`
+**Database/API Changes:** None. New packages: `vector_graphics` (in the app) and `vector_graphics_compiler` (when building only),
+both from the Flutter team, BSD-3-Clause
+**Summary:** A cloud is shown with the logo of its service (Jake 2026-12-24: the real logo where possible, SVG preferred). The
+logos are in a folder of their own that says they are not ours, with the owner and the source of each. S3 and WebDAV are known
+by `provider`, `vendor` or the address. `ServiceLogo` takes the place and the size of our own icon, which stays for folders,
+disks, servers and services without a logo. iCloud Drive has none on purpose: Apple licenses its symbols only in writing.
+
 ## [2026-12-24 13:00] - 1.2.1: everything in one branch
 
 **Agent:** Claude Code (Claude Opus 5.6)

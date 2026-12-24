@@ -114,6 +114,7 @@ class _ShellSidebarState extends ConsumerState<ShellSidebar> {
         child: SidebarRemoteTile(
           remote: p.remote,
           label: p.label,
+          path: p.path,
           selected: selected,
           leadingIcon: icon ?? airclonePlaceIcon(p),
           leadingIconColor:

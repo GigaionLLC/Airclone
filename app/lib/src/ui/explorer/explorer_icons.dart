@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../rclone/models/remote.dart';
 import '../../state/local_locations.dart';
 import '../file_icon.dart';
+import '../layout_kit/service_logo.dart';
 
 /// Drawn art for a file or folder, at any size from 16 to 256. Says what kind
 /// of file it is; a real picture of the content is the thumbnail's job.
@@ -176,7 +177,7 @@ class ExplorerPlaceIcon extends StatelessWidget {
       null when _wrappers.contains(remote.type) => (_Art.cloud, _grey),
       null => (_Art.cloud, _blue),
     };
-    return _picture(
+    final own = _picture(
       size,
       _ArtPainter(
         art,
@@ -184,6 +185,7 @@ class ExplorerPlaceIcon extends StatelessWidget {
         system: kind == LocalKind.root || remote.fs.toUpperCase() == 'C:/',
       ),
     );
+    return kind == null ? ServiceLogo(remote, child: own) : own;
   }
 
   /// A machine someone runs, rather than a service.

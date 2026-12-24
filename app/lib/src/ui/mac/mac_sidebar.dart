@@ -498,6 +498,7 @@ class _PlacesState extends ConsumerState<_Places> {
           borderRadius: BorderRadius.circular(MacSizes.sidebarRadius),
           child: MacSidebarRow(
             glyph: macPlaceGlyph(p),
+            remote: p.path.isEmpty ? p.remote : null,
             label: p.label,
             // Only one of them, where a favorite and a remote are the same.
             selected: identical(p, current),

@@ -16,6 +16,7 @@ import '../layout_kit/back.dart';
 import '../layout_kit/facts.dart';
 import '../layout_kit/home_pick.dart';
 import '../layout_kit/places.dart';
+import '../layout_kit/service_logo.dart';
 import '../layout_kit/storage.dart';
 import '../theme/tokens.dart';
 import '../overflow_name.dart';
@@ -353,19 +354,27 @@ class _MacInfoPanelState extends ConsumerState<MacInfoPanel> {
                 file: one.file,
                 size: MacSizes.infoIcon,
               ),
-              (_, final place?, _) => MacIcon(
-                macPlaceGlyph(place),
-                size: MacSizes.infoIcon,
-                color: s.locationIcon,
+              (_, final place?, _) => ServiceLogo(
+                place.remote,
+                path: place.path,
+                child: MacIcon(
+                  macPlaceGlyph(place),
+                  size: MacSizes.infoIcon,
+                  color: s.locationIcon,
+                ),
               ),
               (_, _, final first?) => MacFileIcon(
                 file: first.file,
                 size: MacSizes.infoIcon,
               ),
-              _ => MacIcon(
-                macFolderGlyph(remote, t.state.openFolder),
-                size: MacSizes.infoIcon,
-                color: s.favoriteIcon,
+              _ => ServiceLogo(
+                remote,
+                path: t.state.openFolder,
+                child: MacIcon(
+                  macFolderGlyph(remote, t.state.openFolder),
+                  size: MacSizes.infoIcon,
+                  color: s.favoriteIcon,
+                ),
               ),
             },
           ),

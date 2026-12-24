@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../rclone/models/remote.dart';
 import '../layout_kit/menu_panel.dart';
+import '../layout_kit/service_logo.dart';
 import '../layout_kit/service_name.dart';
 import '../overflow_name.dart';
 import '../theme/tokens.dart';
@@ -15,6 +16,7 @@ class SidebarRemoteTile extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.label,
+    this.path = '',
     this.rows,
     this.leadingIcon,
     this.leadingIconColor,
@@ -25,6 +27,9 @@ class SidebarRemoteTile extends StatelessWidget {
 
   /// Of a folder in it; null is the name of [remote].
   final String? label;
+
+  /// Of that folder. Only the top of a remote has the logo of its service.
+  final String path;
 
   /// Its menu, at a button and with a right click. Asked for when it opens.
   final List<KitMenuEntry> Function()? rows;
@@ -81,13 +86,17 @@ class SidebarRemoteTile extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Icon(
-              leadingIcon ??
-                  (remote.isLocal
-                      ? Icons.computer_outlined
-                      : Icons.cloud_outlined),
-              size: 18,
-              color: icoColor,
+            ServiceLogo(
+              remote,
+              path: path,
+              child: Icon(
+                leadingIcon ??
+                    (remote.isLocal
+                        ? Icons.computer_outlined
+                        : Icons.cloud_outlined),
+                size: 18,
+                color: icoColor,
+              ),
             ),
             const SizedBox(width: Space.x2),
             Expanded(

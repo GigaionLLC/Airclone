@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../rclone/models/remote.dart';
 import '../../state/android_native.dart';
 import '../../state/browser_controller.dart';
 import '../../state/local_locations.dart' show foldersNeedGrantProvider;
@@ -18,6 +19,7 @@ import '../../state/window_tabs.dart';
 import '../commands/app_commands.dart';
 import '../engine_gate.dart' show StorageAccessBanner;
 import '../layout_kit/places.dart';
+import '../layout_kit/service_logo.dart';
 import '../layout_kit/service_name.dart';
 import '../overflow_name.dart';
 import '../theme/tokens.dart';
@@ -62,6 +64,7 @@ class MacCompactBrowse extends ConsumerWidget {
       return MacPlaceLine(
         key: ValueKey(p.address),
         glyph: macPlaceGlyph(p),
+        remote: p.path.isEmpty ? p.remote : null,
         label: p.label,
         // Which remote a folder is on, and what a remote is.
         about: p.remote.isLocal
@@ -208,6 +211,7 @@ class MacCompactRecents extends ConsumerWidget {
                 MacPlaceLine(
                   key: ValueKey(at.key),
                   glyph: macFolderGlyph(at.remote, at.path),
+                  remote: at.path.isEmpty ? at.remote : null,
                   label: at.path.isEmpty
                       ? at.remote.name
                       : at.path.split('/').last,
@@ -506,6 +510,7 @@ class MacPlaceLine extends StatefulWidget {
   const MacPlaceLine({
     super.key,
     required this.glyph,
+    this.remote,
     required this.label,
     this.about,
     required this.accent,
@@ -516,6 +521,9 @@ class MacPlaceLine extends StatefulWidget {
   });
 
   final Glyph glyph;
+
+  /// The remote this line is the top of. Its logo is in the place of [glyph].
+  final Remote? remote;
 
   /// Never cut, and neither is [about]: either can be the name of a remote.
   final String label;
@@ -563,10 +571,13 @@ class _MacPlaceLineState extends State<MacPlaceLine> {
               ),
               child: Row(
                 children: [
-                  MacIcon(
-                    widget.glyph,
-                    size: MacSizes.compactIcon,
-                    color: widget.accent ? s.favoriteIcon : s.locationIcon,
+                  ServiceLogo(
+                    widget.remote,
+                    child: MacIcon(
+                      widget.glyph,
+                      size: MacSizes.compactIcon,
+                      color: widget.accent ? s.favoriteIcon : s.locationIcon,
+                    ),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
