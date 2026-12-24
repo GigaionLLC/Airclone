@@ -75,10 +75,9 @@ class ExplorerCommandBar extends ConsumerWidget {
   static const _beforeWords = 5;
 
   /// So many of them go before the console does, which was asked for in plain
-  /// sight. All four are in "See more" and in the menu of a file or a folder. The
-  /// first [_beforeNames] go before it and Details lose their names.
+  /// sight. All four are in "See more" and in the menu of a file or a folder. Not
+  /// one goes so that it and Details can have their names.
   static const _beforeConsole = 4;
-  static const _beforeNames = 2;
 
   /// What the right-click menu of an entry has and neither the bar nor the rest
   /// of "See more" does, so that nothing needs a right-click.
@@ -239,19 +238,15 @@ class ExplorerCommandBar extends ConsumerWidget {
     ];
     // The buttons that send across keep their words longer than the console
     // stays.
-    Iterable<(int, _Words)> between(int from, int to) => first.where(
-      (p) => p.$1 >= from && p.$1 <= to && (!across || p.$2 != _Words.none),
-    );
+    Iterable<(int, _Words)> between(int most) =>
+        first.where((p) => p.$1 <= most && (!across || p.$2 != _Words.none));
     final wideNames = room > 860;
     final plans = <_Plan>[
       if (hasConsole) ...[
         if (wideNames)
-          for (final (gone, words) in between(0, _beforeNames))
+          for (final (gone, words) in between(0))
             (gone: gone, words: words, names: true, console: true),
-        for (final (gone, words) in between(
-          wideNames ? _beforeNames : 0,
-          _beforeConsole,
-        ))
+        for (final (gone, words) in between(_beforeConsole))
           (gone: gone, words: words, names: false, console: true),
       ],
       for (final (gone, words) in first)
@@ -263,18 +258,21 @@ class ExplorerCommandBar extends ConsumerWidget {
             console: false,
           ),
     ];
+    final forFailed = named && !dense
+        ? ExplorerTransfersButton.failedWidth(context, text)
+        : 0.0;
     final plan = plans.firstWhere(
-      (plan) => widthWith(plan) <= room,
+      (plan) => widthWith(plan) + (plan.names ? forFailed : 0) <= room,
       orElse: () => plans.last,
     );
     final (:gone, :words, :names, console: showsConsole) = plan;
-    // Its name takes no place from another button. Without it the outline shows
-    // that it is one.
+    // Its name takes no place from another button or from the failed transfers.
+    // Without it the outline shows that it is one.
     final moreWidth = widthOf(AppCommands.newMenu, 'More');
     final moreNamed =
         !onlyMore &&
         !dense &&
-        widthWith(plan) - sizing.commandWidth + moreWidth <= room;
+        widthWith(plan) - sizing.commandWidth + moreWidth + forFailed <= room;
     final out = (onlyMore ? leaving : leaving.take(gone)).toSet();
     final hidden = commands.where(out.contains).toList();
 

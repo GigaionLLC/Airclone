@@ -31,15 +31,19 @@ console is open, and pressing it again puts the console away.
 
 `Ctrl + J` does the same from the keyboard (`⌘J` on a Mac in Windows, macOS and Linux Style). The
 command palette (`Ctrl + K`) has it as `Console`. In a window that is too narrow for the button it is
-in the menu with the other commands. A window under about 640 pixels, 680 in Linux Style, is as narrow as
-a phone's: there `Console` in the menu opens a tab.
+in the menu with the other commands. In a window as narrow as a phone's, `Console` in the menu opens a
+tab.
 
 - **Two panes:** the button is about the pane you are working in, and each pane can have a console.
 - **Tabs:** the console belongs to its tab. Another tab has its own, or none.
 - **Height:** drag the line above the console. Airclone remembers it. A double click makes the console
-  as tall as it can be, and back.
-- **Keys:** opening it puts the cursor into the input. While the cursor is there, no key reaches the
-  files: `Delete` or `Ctrl + A` is about your text. Click the files to use the keys for them again.
+  as tall as it can be, and back. In a low window the transfers list makes room for the console: it gets
+  smaller, or only its title stays until you close the console.
+- **Keys:** opening it puts the cursor into the input. While the cursor is there, no key does anything to
+  your files: `Delete` or `Ctrl + A` is about your text. Click the files to use the keys for them again.
+  The keys for getting around the window still work, such as `Alt + ←` and `Alt + ↑` for another folder,
+  `F5` for refresh and `Ctrl + W` to close the tab. On a Mac, `Option` with an arrow moves through your
+  text.
 - **Putting it away** with the button, the `✕` or the key keeps its output. A command that is running
   goes on, and Airclone says so. Closing the *tab* stops the command and discards the output. So does
   closing the second pane.
@@ -68,8 +72,8 @@ The console below the files knows the folder that is open above it. Its title sh
 
 **Commands that only read use that folder when you type no path.** These are `ls`, `lsd`, `lsl`,
 `lsf`, `lsjson`, `size`, `tree`, `about`, `md5sum`, `sha1sum` and `hashsum` with the name of a hash.
-Typing `lsd` runs `rclone lsd photos-cloud:Trips/2026`, and the line above the input shows exactly that
-before you press Enter. They also take the name of something in the folder: `ls Coast`, or `ls .` for
+Typing `lsd` runs `rclone lsd photos-cloud:Trips/2026`, and the line above the input shows exactly that,
+all of it, before you press Enter. They also take the name of something in the folder: `ls Coast`, or `ls .` for
 the folder itself. `cat plan.txt` works too.
 
 **Commands that change something never get the folder by themselves.** `delete`, `purge`, `copy`,
@@ -125,8 +129,9 @@ Start typing and a suggestion list appears above the input.
   is listed in it. The console never lists a folder just to suggest something.
 
 `Tab` accepts the highlighted suggestion. `↑` and `↓` move through the list. `Esc` hides it until you
-type again. With the list closed, `Tab` inserts the open folder where the console offers that. Destructive entries are shown in the error colour. Where rclone has a documentation page
-for a suggestion, a `docs ↗` link on the row opens it in your browser.
+type again. Where the console offers `Insert the open folder (Tab)`, `Tab` does that instead. Destructive
+entries are shown in the error colour. Where rclone has a documentation page for a suggestion, a `docs ↗`
+link on the row opens it in your browser.
 
 ## History recall
 

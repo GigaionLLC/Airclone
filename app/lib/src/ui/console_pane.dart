@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,6 +16,7 @@ import '../state/console/console_redaction.dart';
 import '../state/console/rclone_commands.dart';
 import '../state/engine_controller.dart';
 import '../state/jobs_controller.dart';
+import '../state/pane_layout.dart';
 import '../state/remotes_provider.dart';
 import 'commands/console_commands.dart';
 import 'console_folder_name.dart';
@@ -58,6 +60,7 @@ class _ConsolePaneState extends ConsumerState<ConsolePane> {
   final _inputFocus = FocusNode();
   final _scroll = ScrollController();
   final _popScroll = ScrollController(); // the suggestion popover's own scroll
+  final _previewScroll = ScrollController();
   int _lastLogLen = 0;
   int _sel = 0; // selected suggestion index
 
@@ -65,6 +68,10 @@ class _ConsolePaneState extends ConsumerState<ConsolePane> {
   /// keep the highlighted row in view.
   static const double _suggestionExtent = 30;
   bool _popClosed = false; // Escape hides the popover until the next edit
+
+  /// Whether there was room to show the suggestions. Keys never act on a list
+  /// that nobody sees.
+  bool _popFits = true;
 
   /// Command-history cursor: null = editing the live buffer (not recalling);
   /// otherwise an index into the controller's history (oldest → newest).
@@ -116,6 +123,7 @@ class _ConsolePaneState extends ConsumerState<ConsolePane> {
     _inputFocus.dispose();
     _scroll.dispose();
     _popScroll.dispose();
+    _previewScroll.dispose();
     super.dispose();
   }
 
@@ -123,10 +131,13 @@ class _ConsolePaneState extends ConsumerState<ConsolePane> {
       ref.read(remotesProvider).valueOrNull?.map((r) => r.name).toList() ??
       const [];
 
+  /// What is typed. Read as it is: see [tidyLine] for why it is never trimmed.
+  ConsoleCommand get _typed => ConsoleCommand.parse(_input.text);
+
   List<Suggestion> _suggestions() {
     // No popover on an empty prompt: it would just be the full command menu, and
     // it must stay clear so ↑/↓ recall command history (terminal-style) there.
-    if (_popClosed || !_inputFocus.hasFocus || _input.text.trim().isEmpty) {
+    if (_popClosed || !_inputFocus.hasFocus || _typed.isEmpty) {
       return const [];
     }
     final pane = widget.pane;
@@ -160,6 +171,23 @@ class _ConsolePaneState extends ConsumerState<ConsolePane> {
     _inputFocus.requestFocus();
   }
 
+  /// What Tab writes into the line in place of a suggestion: the offer to insert
+  /// the open folder, unless the highlighted suggestion would add something else.
+  ConsoleCommand? _tabInserts(
+    ConsoleCommand typed,
+    ConsoleCommand? offer,
+    List<Suggestion> shown,
+  ) {
+    if (offer == null || shown.isEmpty) return offer;
+    if (_sel != 0) return null;
+    final then = ConsoleCommand.parse(
+      applySuggestion(_input.text, shown.first.value),
+    ).tokens;
+    return listEquals(then, typed.tokens) || listEquals(then, offer.tokens)
+        ? offer
+        : null;
+  }
+
   void _apply(Suggestion s) {
     _input.text = applySuggestion(_input.text, s.value);
     _input.selection = TextSelection.collapsed(offset: _input.text.length);
@@ -172,7 +200,7 @@ class _ConsolePaneState extends ConsumerState<ConsolePane> {
 
   KeyEventResult _onKey(FocusNode node, KeyEvent e) {
     if (e is! KeyDownEvent) return KeyEventResult.ignored;
-    final sug = _suggestions();
+    final sug = _popFits ? _suggestions() : const <Suggestion>[];
     final k = e.logicalKey;
     if (k == LogicalKeyboardKey.escape) {
       if (sug.isNotEmpty) {
@@ -180,6 +208,14 @@ class _ConsolePaneState extends ConsumerState<ConsolePane> {
         return KeyEventResult.handled;
       }
       return KeyEventResult.ignored;
+    }
+    if (k == LogicalKeyboardKey.tab &&
+        !HardwareKeyboard.instance.isShiftPressed) {
+      final typed = _typed;
+      if (_tabInserts(typed, _resolve(typed).offer, sug) case final offer?) {
+        _insert(offer);
+        return KeyEventResult.handled;
+      }
     }
     // Popover open → arrows drive the suggestion list; Tab accepts.
     if (sug.isNotEmpty) {
@@ -198,15 +234,6 @@ class _ConsolePaneState extends ConsumerState<ConsolePane> {
         return KeyEventResult.handled;
       }
       return KeyEventResult.ignored;
-    }
-    if (k == LogicalKeyboardKey.tab &&
-        !HardwareKeyboard.instance.isShiftPressed &&
-        _input.text.trim().isNotEmpty) {
-      final typed = ConsoleCommand.parse(_input.text.trim());
-      if (_resolve(typed).offer case final offer?) {
-        _insert(offer);
-        return KeyEventResult.handled;
-      }
     }
     // Popover closed → arrows walk the command history (terminal-style).
     if (k == LogicalKeyboardKey.arrowUp) return _historyPrev();
@@ -272,7 +299,7 @@ class _ConsolePaneState extends ConsumerState<ConsolePane> {
     final ctrl = ref.read(consoleControllerProvider(_id).notifier);
     if (ref.read(consoleControllerProvider(_id)).running) return;
     final line = _input.text;
-    final typed = ConsoleCommand.parse(line.trim());
+    final typed = ConsoleCommand.parse(line);
     if (typed.isEmpty) return;
     // The folder of this moment. From here on the command is what it is,
     // wherever the files go: the user confirms the one that runs.
@@ -372,7 +399,7 @@ class _ConsolePaneState extends ConsumerState<ConsolePane> {
       });
     }
 
-    final live = _resolve(ConsoleCommand.parse(_input.text.trim()));
+    final live = _resolve(_typed);
     final suggestions = _suggestions();
 
     // Stable keys are load-bearing here, not cosmetic. The popover + preview are
@@ -412,35 +439,41 @@ class _ConsolePaneState extends ConsumerState<ConsolePane> {
     List<Suggestion> suggestions,
     BoxConstraints box,
   ) {
-    // As a panel it can be low. The input comes first; the title goes where there
-    // is no room for anything else.
+    // As a panel it can be low. The title with its folder and the input are
+    // always there; in a window that has no room even for them, the input is.
     final scale = MediaQuery.textScalerOf(context).scale(1);
-    final titled = !_isPanel || box.maxHeight >= 100 + 30 * scale;
-    return Column(
-      children: [
-        if (titled)
-          KeyedSubtree(
-            key: const ValueKey('console-header'),
-            child: _header(c, folder),
-          ),
-        Expanded(
-          key: const ValueKey('console-middle'),
-          child: LayoutBuilder(
-            builder: (context, box) =>
-                _middle(c, st, live, suggestions, box.maxHeight, scale),
-          ),
+    final height = max(box.maxHeight, leastConsoleRows(scale));
+    return ClipRect(
+      child: OverflowBox(
+        alignment: Alignment.bottomCenter,
+        minHeight: height,
+        maxHeight: height,
+        child: Column(
+          children: [
+            KeyedSubtree(
+              key: const ValueKey('console-header'),
+              child: _header(c, folder),
+            ),
+            Expanded(
+              key: const ValueKey('console-middle'),
+              child: LayoutBuilder(
+                builder: (context, box) =>
+                    _middle(c, st, live, suggestions, box.maxHeight, scale),
+              ),
+            ),
+            KeyedSubtree(
+              key: const ValueKey('console-input'),
+              child: _inputRow(c, st),
+            ),
+          ],
         ),
-        KeyedSubtree(
-          key: const ValueKey('console-input'),
-          child: _inputRow(c, st),
-        ),
-      ],
+      ),
     );
   }
 
-  /// What is between the title and the input, in [room]. The preview comes first,
-  /// because it says what would run; the suggestions get what is left, and the
-  /// output the rest.
+  /// What is between the title and the input, in [room]. The preview has the
+  /// height it needs, because it says what would run; the output has the rest,
+  /// and the suggestions lie over that.
   Widget _middle(
     AircloneColors c,
     ConsoleState st,
@@ -449,33 +482,50 @@ class _ConsolePaneState extends ConsumerState<ConsolePane> {
     double room,
     double scale,
   ) {
-    final preview = live.command.isEmpty
-        ? 0.0
-        : min(room, suggestions.isEmpty ? 104 * scale : 18 + 18 * scale);
-    final left = room - preview;
     return Column(
       children: [
-        if (!_isPanel || st.log.isEmpty && left >= 60 + 80 * scale)
-          KeyedSubtree(
-            key: const ValueKey('console-banner'),
-            child: _engineBanner(c),
+        Expanded(
+          key: const ValueKey('console-above'),
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final left = box.maxHeight;
+              _popFits = left >= _suggestionExtent + 2;
+              return Stack(
+                children: [
+                  Column(
+                    children: [
+                      if (!_isPanel ||
+                          st.log.isEmpty && left >= 60 + 80 * scale)
+                        _engineBanner(c),
+                      Expanded(
+                        key: const ValueKey('console-output'),
+                        // No hint half under the suggestions.
+                        child: st.log.isEmpty && suggestions.isNotEmpty
+                            ? const SizedBox.expand()
+                            : _output(c, st),
+                      ),
+                      if (!_isPanel || left >= 30 + 30 * scale)
+                        _progressRow(c, st),
+                    ],
+                  ),
+                  if (suggestions.isNotEmpty && _popFits)
+                    Positioned(
+                      key: const ValueKey('console-popover'),
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: _popover(c, suggestions, min(240, left)),
+                    ),
+                ],
+              );
+            },
           ),
-        Expanded(key: const ValueKey('console-output'), child: _output(c, st)),
-        if (!_isPanel || left >= 30 + 30 * scale)
-          KeyedSubtree(
-            key: const ValueKey('console-progress'),
-            child: _progressRow(c, st),
-          ),
-        if (suggestions.isNotEmpty)
-          KeyedSubtree(
-            key: const ValueKey('console-popover'),
-            child: _popover(c, suggestions, min(240, left)),
-          ),
-        if (preview > 0)
+        ),
+        if (!live.command.isEmpty)
           ConstrainedBox(
             key: const ValueKey('console-preview'),
-            constraints: BoxConstraints(maxHeight: preview),
-            child: _previewBar(c, live),
+            constraints: BoxConstraints(maxHeight: room),
+            child: _previewBar(c, live, suggestions),
           ),
       ],
     );
@@ -752,7 +802,11 @@ class _ConsolePaneState extends ConsumerState<ConsolePane> {
     );
   }
 
-  Widget _previewBar(AircloneColors c, ConsoleResolution live) {
+  Widget _previewBar(
+    AircloneColors c,
+    ConsoleResolution live,
+    List<Suggestion> suggestions,
+  ) {
     final cmd = live.command;
     final (label, badge) = switch (cmd.tier) {
       _ when live.refusal != null => ('needs a path', c.error),
@@ -767,78 +821,103 @@ class _ConsolePaneState extends ConsumerState<ConsolePane> {
         horizontal: Space.x3,
         vertical: Space.x2,
       ),
-      // Whole, however long: what is read here is what runs.
-      child: SingleChildScrollView(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-              decoration: BoxDecoration(
-                color: badge.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(Radii.sm),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+            decoration: BoxDecoration(
+              color: badge.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(Radii.sm),
+            ),
+            child: Text(
+              label,
+              style: TextStyle(
+                color: badge,
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
               ),
-              child: Text(
-                label,
-                style: TextStyle(
-                  color: badge,
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(width: Space.x2),
+          Expanded(
+            // Whole, however long: what is read here is what runs. Where the
+            // window has no room for that, its end is in sight, which is where
+            // the command goes to, and a scroll bar says that there is more.
+            child: Scrollbar(
+              controller: _previewScroll,
+              thumbVisibility: true,
+              child: SingleChildScrollView(
+                controller: _previewScroll,
+                reverse: true,
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: live.refusal == null
+                      ? Text(
+                          redactedPreview(cmd),
+                          style: TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 12,
+                            color: c.textMuted,
+                          ),
+                        )
+                      : _refused(
+                          c,
+                          live.refusal!,
+                          live.offer,
+                          byTab:
+                              _tabInserts(_typed, live.offer, suggestions) !=
+                              null,
+                        ),
                 ),
               ),
             ),
-            const SizedBox(width: Space.x2),
-            Expanded(
-              child: live.refusal == null
-                  ? Text(
-                      redactedPreview(cmd),
-                      style: TextStyle(
-                        fontFamily: 'monospace',
-                        fontSize: 12,
-                        color: c.textMuted,
-                      ),
-                    )
-                  : _refused(c, live.refusal!, live.offer),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
   /// Why the line does not run yet, and the same line with the open folder in it.
-  Widget _refused(AircloneColors c, String why, ConsoleCommand? offer) =>
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(why, style: TextStyle(fontSize: 12, color: c.textMuted)),
-          if (offer != null) ...[
-            const SizedBox(height: Space.x1),
-            InkWell(
-              onTap: () => _insert(offer),
-              borderRadius: BorderRadius.circular(Radii.sm),
-              child: Text.rich(
+  /// [byTab]: the key does that now, and does not take a suggestion.
+  Widget _refused(
+    AircloneColors c,
+    String why,
+    ConsoleCommand? offer, {
+    required bool byTab,
+  }) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(why, style: TextStyle(fontSize: 12, color: c.textMuted)),
+      if (offer != null) ...[
+        const SizedBox(height: Space.x1),
+        InkWell(
+          onTap: () => _insert(offer),
+          borderRadius: BorderRadius.circular(Radii.sm),
+          child: Text.rich(
+            TextSpan(
+              children: [
                 TextSpan(
-                  children: [
-                    TextSpan(
-                      text: 'Insert the open folder (Tab):  ',
-                      style: TextStyle(
-                        color: c.primary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    TextSpan(
-                      text: redactedPreview(offer),
-                      style: const TextStyle(fontFamily: 'monospace'),
-                    ),
-                  ],
+                  text: byTab
+                      ? 'Insert the open folder (Tab):  '
+                      : 'Insert the open folder:  ',
+                  style: TextStyle(
+                    color: c.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-                style: TextStyle(fontSize: 12, color: c.text),
-              ),
+                TextSpan(
+                  text: redactedPreview(offer),
+                  style: const TextStyle(fontFamily: 'monospace'),
+                ),
+              ],
             ),
-          ],
-        ],
-      );
+            style: TextStyle(fontSize: 12, color: c.text),
+          ),
+        ),
+      ],
+    ],
+  );
 
   Widget _inputRow(AircloneColors c, ConsoleState st) => Container(
     color: c.surface,

@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/widgets.dart' show Axis;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -30,10 +32,19 @@ const double kMaxJobsDockFraction = 0.8;
 /// resizable, so an existing install opens looking exactly the same.
 const double kDefaultJobsDockHeight = 240;
 
+/// The dock with nothing but its tab strip.
+const double kFoldedJobsDockHeight = 31;
+
 /// Clamp a dock height against the [available] work-area height. [available]
-/// <= 0 (a first layout pass) leaves the height alone bar the floor. Pure —
-/// unit-tested.
-double clampJobsDockHeight(double height, double available) {
+/// <= 0 (a first layout pass) leaves the height alone bar the floor. The panes
+/// above it [keep] that much: they are what the window is for, and without the
+/// room for its least the dock is folded to its tab strip. Pure — unit-tested.
+double clampJobsDockHeight(double height, double available, {double keep = 0}) {
+  if (keep > 0 && available > 0) {
+    final room = available - keep;
+    if (room < kMinJobsDockHeight) return kFoldedJobsDockHeight;
+    return min(clampJobsDockHeight(height, available), room);
+  }
   final max = available > 0
       ? (available * kMaxJobsDockFraction)
       : double.infinity;
@@ -50,13 +61,29 @@ const double kMinConsoleHeight = 168;
 const double kMinAboveConsole = 120;
 const double kDefaultConsoleHeight = 240;
 
+/// What the console cannot do without, with text [scale] times as large: its
+/// title with the folder, one line that says what would run, and the input.
+double leastConsole(double scale) => 108 + 28 * scale;
+
+/// The same without that line, and without the edge to drag.
+double leastConsoleRows(double scale) => 76 + 15 * scale;
+
+/// What a pane with a console needs: the least of both, some room to drag the
+/// edge between them, and what a pane has above its files, which is most in
+/// Airclone Style: its toolbar, its tabs and the names of the columns.
+double leastPaneWithConsole(double scale) =>
+    156 + (kMinConsoleHeight + kMinAboveConsole) * scale;
+
 /// Clamp the height of the console against the [available] height of its pane,
 /// with text [scale] times as large. Where there is no room for the least of
-/// both, each has half. Pure — unit-tested.
+/// both, each has half, but the console never less than [leastConsole] while
+/// there is that much. Pure — unit-tested.
 double clampConsoleHeight(double height, double available, {double scale = 1}) {
-  final least = kMinConsoleHeight * scale;
+  final least = max(kMinConsoleHeight * scale, leastConsole(scale));
   final most = available - kMinAboveConsole * scale;
-  if (most <= least) return available / 2;
+  if (most < least) {
+    return min(max(available / 2, leastConsole(scale)), max(available, 0));
+  }
   return height.clamp(least, most).toDouble();
 }
 

@@ -9,6 +9,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:airclone/src/state/browser_controller.dart';
+import 'package:airclone/src/state/shell_layout.dart';
 import 'package:airclone/src/ui/console_pane.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -124,6 +125,53 @@ void main() {
         await t.pump();
         await shell.keys(LogicalKeyboardKey.escape);
         await _shot(t, '$name-split');
+      });
+    }, variant: shellPlatform);
+
+    // As it looks while somebody types, with the suggestions open and a folder
+    // whose path takes more than one line.
+    testWidgets('$name, typing', (t) async {
+      const long =
+          'Family pictures of the long summer/Trips to the coast and the '
+          'islands/2026 with everybody';
+      await shadows(() async {
+        final shell = await pumpConsole(
+          t,
+          look,
+          client: _client()..folders = {...photoFolders, long: const []},
+          textScale: text,
+          dual: true,
+          size: const Size(1280, 720),
+        );
+        await shell.pane(1).open(kPhotos, path: long);
+        shell.set(activePaneProvider, 1);
+        await t.pumpAndSettle();
+        await t.tap(consoleButton);
+        await t.pumpAndSettle();
+        await t.enterText(consoleInput(), 'size');
+        await t.pump();
+        await _shot(t, '$name-typing-in-a-long-folder');
+        await t.enterText(consoleInput(), 'purge');
+        await t.pump();
+        await _shot(t, '$name-typing-purge-in-a-long-folder');
+      });
+    }, variant: shellPlatform);
+
+    testWidgets('$name, a low window', (t) async {
+      await shadows(() async {
+        final shell = await pumpConsole(
+          t,
+          look,
+          client: _client(),
+          textScale: text,
+          size: const Size(1280, 640),
+        );
+        shell.set(jobsDockExpandedProvider, true);
+        await t.pumpAndSettle();
+        await t.tap(consoleButton);
+        await t.pumpAndSettle();
+        await shell.enter('lsd');
+        await _shot(t, '$name-low-window-640px');
       });
     }, variant: shellPlatform);
 

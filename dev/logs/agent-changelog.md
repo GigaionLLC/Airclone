@@ -13,6 +13,22 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-24] - The console below the files, after two reviews
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/console/` (`console_command.dart`, `console_folder.dart`,
+`console_autocomplete.dart`, `console_controller.dart`, `console_redaction.dart`), `pane_layout.dart`,
+`app/lib/src/ui/` (`console_pane.dart`, `with_console.dart`, `jobs_dock.dart`, `shell/with_jobs_dock.dart`,
+`home_screen.dart`, `explorer/explorer_command_bar.dart`, `explorer/explorer_transfers.dart`), their tests, `docs/guide/console.md` and
+`transferring.md`, `wiki/core/07-state-context.md`, this changelog
+**Database/API Changes:** None
+**Summary:** A command line is never trimmed with `String.trim`: that also took a U+00A0 off the end of a folder's
+name, and `purge` with the inserted folder went to the folder without it. A word with any kind of space is shown in
+quotes. The preview has the height it needs also while the suggestions are open. The title with the folder is
+always there, and in a low window the transfers dock gives way to the console. `Tab` does what the offer says.
+`lsf --hash MD5` and `dedupe newest` are read right. The Console button takes no button from the command bar of
+Windows Style in a split window at 1280 px. On a Mac, Option with an arrow stays in the text in Airclone Style.
+
 ## [2026-12-23] - The console below the files
 
 **Agent:** Claude Code (Claude Opus 5.6)

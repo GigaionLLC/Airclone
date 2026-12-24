@@ -147,13 +147,13 @@ class ConsoleController extends FamilyNotifier<ConsoleState, String> {
   /// another folder in the meantime changes nothing in it.
   Future<void> run({ConsoleCommand? command}) async {
     if (state.running) return;
-    final cmd = command ?? ConsoleCommand.parse(state.draft.trim());
+    final cmd = command ?? ConsoleCommand.parse(state.draft);
     if (cmd.isEmpty) return;
 
     // Record the raw line in the session history for ↑/↓ recall — BEFORE the
     // blocked/refused checks below, so a command you need to fix and rerun is
     // still recallable. Skip a consecutive duplicate (bash `ignoredups`).
-    final entry = state.draft.trim();
+    final entry = tidyLine(state.draft);
     if (state.history.isEmpty || state.history.last != entry) {
       final next = [...state.history, entry];
       state = state.copyWith(

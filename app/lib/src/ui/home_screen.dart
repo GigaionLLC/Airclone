@@ -40,6 +40,7 @@ import 'commands/file_actions.dart' show findDuplicates, toggleFavorite;
 import 'commands/palette_commands.dart';
 import 'commands/side_panes.dart';
 import 'commands/thumbnail_commands.dart' show refreshPane;
+import 'commands/primary_key.dart';
 import 'external_backup_dialogs.dart';
 import 'file_op_dialogs.dart';
 import 'inspector_panel.dart';
@@ -692,12 +693,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     return Scaffold(
       body: CallbackShortcuts(
         bindings: {
-          const SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true): () =>
+          const _ArrowKey(LogicalKeyboardKey.arrowLeft): () =>
               activePane().back(),
-          const SingleActivator(LogicalKeyboardKey.arrowRight, alt: true): () =>
+          const _ArrowKey(LogicalKeyboardKey.arrowRight): () =>
               activePane().forward(),
-          const SingleActivator(LogicalKeyboardKey.arrowUp, alt: true): () =>
-              activePane().up(),
+          const _ArrowKey(LogicalKeyboardKey.arrowUp): () => activePane().up(),
           const SingleActivator(LogicalKeyboardKey.keyF, control: true): () =>
               ref
                   .read(paneFilterFocusProvider(ref.read(activePaneProvider)))
@@ -756,4 +756,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ),
     );
   }
+}
+
+/// Alt with an arrow, which goes to another folder. On an Apple keyboard it moves
+/// through the text while somebody types, as it does in the other layouts.
+class _ArrowKey extends SingleActivator {
+  const _ArrowKey(super.trigger) : super(alt: true);
+
+  @override
+  bool accepts(KeyEvent event, HardwareKeyboard state) =>
+      !(isAppleKeys && textEditingHasFocus()) && super.accepts(event, state);
 }
