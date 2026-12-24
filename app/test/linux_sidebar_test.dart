@@ -565,11 +565,11 @@ void main() {
     expect(labels.where((l) => l == '|'), hasLength(5));
     final order = [
       for (final l in [
+        'Split',
         'Encrypt',
         'Console',
         'Console in a new tab',
         'Saved tasks',
-        'Split',
         'Settings',
       ])
         labels.indexWhere((x) => x.contains(l)),

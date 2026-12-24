@@ -59,6 +59,8 @@ const _table = <String, (List<String>, List<String>?)>{
   'newTab': (['Ctrl+T'], null),
   'closeTab': (['Ctrl+W'], null),
   'reopenTab': (['Ctrl+Shift+T'], null),
+  'splitView': (['Ctrl+Shift+S'], null),
+  'console': (['Ctrl+J'], null),
   'nextTab': (['Ctrl+Page Down', 'Ctrl+Tab'], ['Cmd+Page Down', 'Ctrl+Tab']),
   'previousTab': (
     ['Ctrl+Page Up', 'Ctrl+Shift+Tab'],

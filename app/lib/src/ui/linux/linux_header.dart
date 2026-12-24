@@ -1,3 +1,5 @@
+import 'dart:math' show max;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -14,6 +16,7 @@ import 'linux_bottom_bar.dart' show LinuxTabsButton;
 import 'linux_button.dart';
 import 'linux_file_area.dart';
 import 'linux_icons.dart';
+import 'linux_item.dart' show linuxTextWidth;
 import 'linux_jobs_row.dart';
 import 'linux_menu.dart';
 import 'linux_path_field.dart';
@@ -101,6 +104,16 @@ class LinuxHeader extends ConsumerWidget {
     return MediaQuery.sizeOf(context).width >= 860 * scale ? 200 * scale : 0;
   }
 
+  /// Whether Split has its word. A place with a long name needs that room.
+  static bool _hasWord(BuildContext context, String? place) {
+    final scale = textScaleOf(context);
+    final name = place == null
+        ? 0.0
+        : linuxTextWidth(context, place, LinuxStyle.of(context).body);
+    return MediaQuery.sizeOf(context).width >=
+        860 * scale + max(0, name - 90 * scale);
+  }
+
   /// Whether the path has enough left beside a button for the console, which is
   /// in the main menu too. With large text it needs more.
   static bool _hasConsole(BuildContext context) =>
@@ -112,9 +125,10 @@ class LinuxHeader extends ConsumerWidget {
     final pane = ref.watch(activePaneProvider);
     final sidebar = !narrow && ref.watch(sidebarVisibleProvider);
     final steps = !narrow || oneRow;
-    final (searching, files) = ref.watch(
-      paneProvider(pane).select((p) => (linuxIsSearching(p), p.remote != null)),
+    final (searching, place) = ref.watch(
+      paneProvider(pane).select((p) => (linuxIsSearching(p), p.remote?.name)),
     );
+    final files = place != null;
     const gap = SizedBox(width: LinuxSizes.stripInset);
     if (narrow && !oneRow && _stacks(context)) {
       return Container(
@@ -216,7 +230,7 @@ class LinuxHeader extends ConsumerWidget {
                           ),
                           gap,
                           if (!narrow) ...[
-                            LinuxSplitButton(word: _wordRoom(context) > 0),
+                            LinuxSplitButton(word: _hasWord(context, place)),
                             gap,
                           ],
                           if (!narrow && _hasConsole(context)) ...[

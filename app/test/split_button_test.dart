@@ -40,6 +40,7 @@ const _screens = [
   (DeviceForm.desktop, Size(600, 420)),
   (DeviceForm.tablet, Size(768, 1024)),
   (DeviceForm.tablet, Size(1024, 768)),
+  (DeviceForm.phone, Size(320, 568)),
   (DeviceForm.phone, Size(360, 640)),
   (DeviceForm.phone, Size(360, 800)),
   (DeviceForm.phone, Size(412, 915)),

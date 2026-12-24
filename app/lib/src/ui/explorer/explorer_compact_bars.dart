@@ -672,7 +672,7 @@ class _CompactButton extends StatelessWidget {
   /// For a switch.
   final bool? isOn;
 
-  /// Why it cannot be used now. Pressing it says so.
+  /// Why it cannot be used now. Pressing it says so; a switch does that itself.
   final String? blocked;
 
   void _sayWhy(BuildContext context) => ScaffoldMessenger.maybeOf(context)
@@ -683,6 +683,7 @@ class _CompactButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = ExplorerStyle.of(context).c;
     final on = blocked == null;
+    final usable = on || isOn != null;
     final size = ExplorerSizing.of(context).button;
     final color = on ? this.color ?? c.text : c.textFaint;
     final body = IconTheme.merge(
@@ -706,20 +707,23 @@ class _CompactButton extends StatelessWidget {
             ),
     );
     return Tooltip(
-      message: blocked ?? tooltip,
+      // A switch keeps its name beside the reason.
+      message: isOn == null || blocked == null
+          ? blocked ?? tooltip
+          : '$label\n$blocked',
       excludeFromSemantics: true,
       child: Semantics(
         button: true,
-        enabled: on,
+        enabled: usable,
         // A switch is called the same on and off.
         label: isOn == null ? tooltip : label,
         toggled: isOn,
         hint: blocked,
-        onTap: on ? onPressed : null,
+        onTap: usable ? onPressed : null,
         excludeSemantics: true,
         child: InkWell(
           borderRadius: BorderRadius.circular(Radii.sm),
-          onTap: on ? onPressed : () => _sayWhy(context),
+          onTap: usable ? onPressed : () => _sayWhy(context),
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: size),
             child: body,

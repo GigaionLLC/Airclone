@@ -152,71 +152,75 @@ class _PathBarState extends State<PathBar> {
               ? Icons.computer_outlined
               : Icons.cloud_outlined);
 
-    return Row(
-      children: [
-        Expanded(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final plan = _planCrumbs(
-                c,
-                rootLabel: rootLabel,
-                segments: segs,
-                maxWidth: constraints.maxWidth,
-              );
-              // The empty area to the right of the trail enters edit mode. The
-              // trail is left-aligned. Where even the shortest one does not fit
-              // it shows its end, and scrolls: names are not cut off.
-              return Stack(
-                children: [
-                  Positioned.fill(
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.translucent,
-                      onTap: disabled ? null : _startEditing,
-                      child: const SizedBox.expand(),
+    return LayoutBuilder(
+      builder: (context, box) => Row(
+        children: [
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final plan = _planCrumbs(
+                  c,
+                  rootLabel: rootLabel,
+                  segments: segs,
+                  maxWidth: constraints.maxWidth,
+                );
+                // The empty area to the right of the trail enters edit mode. The
+                // trail is left-aligned. Where even the shortest one does not fit
+                // it shows its end, and scrolls: names are not cut off.
+                return Stack(
+                  children: [
+                    Positioned.fill(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.translucent,
+                        onTap: disabled ? null : _startEditing,
+                        child: const SizedBox.expand(),
+                      ),
                     ),
-                  ),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    reverse: true,
-                    padding: const EdgeInsets.symmetric(horizontal: Space.x1),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _crumb(
-                          c,
-                          rootLabel,
-                          disabled ? null : () => widget.onSegment(-1),
-                          icon: rootIcon,
-                          root: true,
-                        ),
-                        if (plan.overflow.isNotEmpty) ...[
-                          _chevron(c),
-                          _overflowCrumb(c, plan.overflow),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      reverse: true,
+                      padding: const EdgeInsets.symmetric(horizontal: Space.x1),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _crumb(
+                            c,
+                            rootLabel,
+                            disabled ? null : () => widget.onSegment(-1),
+                            icon: rootIcon,
+                            root: true,
+                          ),
+                          if (plan.overflow.isNotEmpty) ...[
+                            _chevron(c),
+                            _overflowCrumb(c, plan.overflow),
+                          ],
+                          for (final i in plan.tail) ...[
+                            _chevron(c),
+                            _crumb(c, segs[i], () => widget.onSegment(i)),
+                          ],
                         ],
-                        for (final i in plan.tail) ...[
-                          _chevron(c),
-                          _crumb(c, segs[i], () => widget.onSegment(i)),
-                        ],
-                      ],
+                      ),
                     ),
-                  ),
-                ],
-              );
-            },
+                  ],
+                );
+              },
+            ),
           ),
-        ),
-        // Edit affordance — also enters edit mode.
-        IconButton(
-          onPressed: disabled ? null : _startEditing,
-          icon: const Icon(Icons.edit_outlined, size: 14),
-          tooltip: 'Edit path',
-          color: c.textFaint,
-          splashRadius: 16,
-          visualDensity: VisualDensity.compact,
-          constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
-          padding: EdgeInsets.zero,
-        ),
-      ],
+          // Edit affordance — also enters edit mode. The name goes first: a press
+          // beside it, and Ctrl+L, do the same.
+          if (box.maxWidth >= 72)
+            IconButton(
+              onPressed: disabled ? null : _startEditing,
+              icon: const Icon(Icons.edit_outlined, size: 14),
+              tooltip: 'Edit path',
+              color: c.textFaint,
+              splashRadius: 16,
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+              padding: EdgeInsets.zero,
+            ),
+        ],
+      ),
     );
   }
 

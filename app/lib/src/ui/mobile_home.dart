@@ -16,6 +16,7 @@ import 'commands/split_commands.dart';
 import 'engine_gate.dart';
 import 'jobs_dock.dart';
 import 'layout_kit/kit_tv_parts.dart' show kitTvLine;
+import 'layout_kit/text_size.dart' show textWidth;
 import 'layout_kit/transfers_open.dart';
 import 'layout_kit/transfers_strip.dart';
 import 'mobile_action_sheets.dart';
@@ -287,6 +288,12 @@ class _MobileLocations extends ConsumerWidget {
     final locations = ref.watch(userLocationsProvider);
     final drives = ref.watch(drivesProvider);
     final needsAccess = ref.watch(needsFileAccessProvider);
+    final advanced = ref.watch(advancedModeProvider);
+    final title = TextStyle(
+      color: c.text,
+      fontSize: 18,
+      fontWeight: FontWeight.w600,
+    );
 
     return ListView(
       padding: const EdgeInsets.symmetric(
@@ -294,33 +301,38 @@ class _MobileLocations extends ConsumerWidget {
         vertical: Space.x2,
       ),
       children: [
-        Row(
-          children: [
-            Icon(Icons.cloud_sync_outlined, size: 22, color: c.primary),
-            const SizedBox(width: Space.x2),
-            Text(
-              'Airclone',
-              style: TextStyle(
-                color: c.text,
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
+        LayoutBuilder(
+          builder: (context, box) => Row(
+            children: [
+              Icon(Icons.cloud_sync_outlined, size: 22, color: c.primary),
+              const SizedBox(width: Space.x2),
+              Text('Airclone', style: title),
+              const Spacer(),
+              // Advanced: open the rclone command console (parity with desktop).
+              // Reachable here so it doesn't require opening a location first to
+              // reveal the tab strip's console button. Opening it makes the pane's
+              // active tab a console, which flips the Files tab to the browser.
+              if (advanced)
+                IconButton(
+                  onPressed: () =>
+                      ref.read(paneProvider(index).notifier).newConsoleTab(),
+                  icon: Icon(Icons.terminal, size: 20, color: c.textMuted),
+                  tooltip: 'Console',
+                  visualDensity: VisualDensity.compact,
+                ),
+              PaneSplitButton(
+                touch: true,
+                // On a small phone with large text the sign is what fits.
+                word:
+                    box.maxWidth -
+                        22 -
+                        Space.x2 -
+                        textWidth(context, 'Airclone', title) -
+                        (advanced ? kMinInteractiveDimension : 0) >=
+                    PaneSplitButton.widthOf(context, touch: true),
               ),
-            ),
-            const Spacer(),
-            // Advanced: open the rclone command console (parity with desktop).
-            // Reachable here so it doesn't require opening a location first to
-            // reveal the tab strip's console button. Opening it makes the pane's
-            // active tab a console, which flips the Files tab to the browser.
-            if (ref.watch(advancedModeProvider))
-              IconButton(
-                onPressed: () =>
-                    ref.read(paneProvider(index).notifier).newConsoleTab(),
-                icon: Icon(Icons.terminal, size: 20, color: c.textMuted),
-                tooltip: 'Console',
-                visualDensity: VisualDensity.compact,
-              ),
-            const PaneSplitButton(touch: true),
-          ],
+            ],
+          ),
         ),
         if (needsAccess) const StorageAccessBanner(),
         _header(

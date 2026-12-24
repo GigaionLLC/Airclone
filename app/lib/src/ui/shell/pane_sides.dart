@@ -36,6 +36,16 @@ class PaneSplitButton extends ConsumerStatefulWidget {
   final bool word;
   final bool touch;
 
+  static TextStyle _text({required bool touch}) =>
+      TextStyle(fontSize: touch ? 14 : 12, fontWeight: FontWeight.w500);
+
+  /// How wide it is with its word.
+  static double widthOf(BuildContext context, {bool touch = false}) =>
+      (touch ? 20 : 16) +
+      6 +
+      textWidth(context, SplitButtonLook.label, _text(touch: touch)) +
+      2 * (Space.x2 + 1);
+
   @override
   ConsumerState<PaneSplitButton> createState() => _PaneSplitButtonState();
 }
@@ -106,11 +116,9 @@ class _PaneSplitButtonState extends ConsumerState<PaneSplitButton> {
                   const SizedBox(width: 6),
                   Text(
                     SplitButtonLook.label,
-                    style: TextStyle(
-                      color: color,
-                      fontSize: touch ? 14 : 12,
-                      fontWeight: FontWeight.w500,
-                    ),
+                    style: PaneSplitButton._text(
+                      touch: touch,
+                    ).copyWith(color: color),
                   ),
                 ],
               ],

@@ -70,9 +70,10 @@ void main() {
       '-',
       'More >',
     ]);
-    expect(_rows(on('Photos'), MacMenu.item).take(4), [
+    expect(_rows(on('Photos'), MacMenu.item).take(5), [
       'Open',
       'Open in New Tab',
+      'Open on the Other Side',
       '-',
       'Delete\u2026',
     ]);

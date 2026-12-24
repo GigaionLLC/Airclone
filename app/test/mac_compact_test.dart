@@ -14,6 +14,7 @@ import 'package:airclone/src/state/window_tabs.dart';
 import 'package:airclone/src/ui/commands/app_commands.dart';
 import 'package:airclone/src/ui/layout_kit/rename_field.dart';
 import 'package:airclone/src/ui/layout_kit/transfers_strip.dart';
+import 'package:airclone/src/ui/mac/mac_entries.dart';
 import 'package:airclone/src/ui/mac/mac_compact_browse.dart';
 import 'package:airclone/src/ui/mac/mac_compact_row.dart';
 import 'package:airclone/src/ui/mac/mac_compact_sheet.dart';
@@ -54,6 +55,18 @@ Future<void> _tap(WidgetTester t, Finder what) async {
 Future<void> _more(WidgetTester t, List<String> words) async {
   await _tap(t, _button('More').first);
   for (final w in words) {
+    if (find.text(w).evaluate().isEmpty) {
+      await t.scrollUntilVisible(
+        find.text(w),
+        60,
+        scrollable: find
+            .descendant(
+              of: find.byType(MacSheetMenu),
+              matching: find.byType(Scrollable),
+            )
+            .last,
+      );
+    }
     await t.ensureVisible(find.text(w));
     await t.pumpAndSettle();
     await _tap(t, find.text(w));
@@ -401,15 +414,20 @@ void main() {
     expect(shell.container.read(windowTabsProvider).tabs, hasLength(1));
   }, variant: shellPlatform);
 
-  testWidgets('a tab with two sides shows one, and the way to the other', (
-    t,
-  ) async {
+  testWidgets('a tab with two sides, and the way to the other', (t) async {
     final shell = await pumpMacTouch(t, dual: true);
     expect(shell.state(1).remote, kBox);
     expect(find.byType(MacCompactRow), findsWidgets);
     await _tap(t, _button('box, side 2 of 2'));
     expect(shell.container.read(activePaneProvider), 1);
-    await shell.tapFile('Photos');
+    await _tap(
+      t,
+      find
+          .byWidgetPredicate(
+            (w) => w is MacItemSemantics && w.item.name == 'Photos',
+          )
+          .last,
+    );
     expect((shell.state(0).path, shell.state(1).path), ('', 'Photos'));
   }, variant: shellPlatform);
 

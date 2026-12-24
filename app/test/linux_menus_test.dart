@@ -201,6 +201,7 @@ void main() {
     expect(_rows(disk, LinuxMenu.place), isNot(contains('Empty trash\u2026')));
     expect(_rows(shell.scope(), LinuxMenu.tab), [
       'New tab',
+      'Split',
       'Duplicate tab',
       'Reopen closed tab',
       '-',

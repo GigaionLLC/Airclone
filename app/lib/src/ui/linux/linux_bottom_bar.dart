@@ -41,10 +41,13 @@ class LinuxBottomBar extends StatelessWidget {
               final room = box.maxWidth - 6 * one - 1;
               final wide = LinuxSplitButton.wordWidth(context);
               final word = room - wide >= 120;
+              // On the smallest phones Forward goes: Back is what gets one out
+              // of a folder, and everything else here has no other place.
+              final forward = room >= one;
               return Row(
                 children: [
                   const LinuxStep(back: true),
-                  const LinuxStep(back: false),
+                  if (forward) const LinuxStep(back: false),
                   const Spacer(),
                   LinuxJobsButton(room: word ? room - wide : room),
                   LinuxSplitButton(word: word),
