@@ -1,3 +1,4 @@
+import 'package:airclone/src/state/device_form.dart';
 import 'package:airclone/src/state/photo_backup.dart';
 import 'package:airclone/src/state/tasks_controller.dart';
 import 'package:airclone/src/ui/photo_backup_section.dart';
@@ -124,4 +125,51 @@ void main() {
     expect(spec.includeVideos, isFalse);
     expect(tasks.single.dstFs, existing.dstFs, reason: 'kept, not re-picked');
   });
+
+  testWidgets('a tablet and a TV are not called a phone', (tester) async {
+    for (final (form, name) in [
+      (DeviceForm.tablet, 'this tablet'),
+      (DeviceForm.tv, 'this TV'),
+    ]) {
+      await tester.pumpWidget(
+        ProviderScope(
+          key: ValueKey(form),
+          overrides: [deviceFormProvider.overrideWith(() => _Device(form))],
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            home: Builder(
+              builder: (ctx) => Column(
+                children: [
+                  TextButton(
+                    onPressed: () => showPhotoBackupDialog(ctx),
+                    child: const Text('open'),
+                  ),
+                  TextButton(
+                    onPressed: () => confirmStopPhotoBackup(ctx, form),
+                    child: const Text('stop'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('"Background on $name"'), findsOneWidget);
+      expect(find.textContaining('phone'), findsNothing);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('stop'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('nothing on $name is'), findsOneWidget);
+    }
+  });
+}
+
+class _Device extends DeviceFormController {
+  _Device(this.form);
+  final DeviceForm form;
+  @override
+  DeviceForm build() => form;
 }

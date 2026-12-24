@@ -30,7 +30,7 @@ The desktop layout has two more doors to the same list: the `Saved tasks` button
 the top bar, and `Ctrl + K` → "Saved tasks".
 
 On Android, Settings → Automation also holds **Back up your photos** and
-**Background on this phone**. Those are covered in
+**Background on this phone** (or **tablet**, or **TV**). Those are covered in
 [Backing up your photos](photos-android.md).
 
 ## Making a saved task
@@ -152,7 +152,7 @@ Android has exactly one periodic wake, so **everything** goes through it,
 including a `Daily at 09:00` task. Airclone tells you what that means:
 
 > Android wakes Airclone about every 15 minutes and runs this when it is due, so
-> it can start late — and later still if the phone is asleep, on battery saver,
+> it can start late — and later still if the device is asleep, on battery saver,
 > or off Wi-Fi.
 
 A daily task will therefore not fire at 09:00 on the nose. Fifteen minutes is

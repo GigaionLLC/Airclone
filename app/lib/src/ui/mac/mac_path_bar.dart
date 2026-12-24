@@ -14,6 +14,7 @@ import '../commands/app_commands.dart';
 import '../commands/window_scope.dart';
 import '../go_to_folder_dialog.dart';
 import '../layout_kit/address.dart';
+import '../layout_kit/known_folders.dart';
 import '../layout_kit/places.dart';
 import '../layout_kit/text_size.dart';
 import '../pane_drag.dart' show joinPath;
@@ -431,6 +432,7 @@ class _FieldState extends ConsumerState<_Field> {
       typed,
       current: _from.remote,
       places: allPlaces(ref),
+      topFolders: ref.read(knownFoldersProvider).atTop(_from),
     );
     final remote = to.remote;
     if (to.problem case final why?) {

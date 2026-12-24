@@ -232,7 +232,8 @@ a folder, use `Folder size`.
 selection mode: a plain tap now toggles items instead of opening them, and the pane header turns
 into a selection bar with a close button, the live count, select-all, `Copy`, `Cut` and `Delete`.
 The system Back button clears a selection before it does anything else. In Windows Style, Back at
-the top of a tab goes to the start page (This PC), from there to the tab you used before, and only then out of the app.
+the top of a tab goes to the start page (**This phone** or **This tablet**, for example), from there to the tab you used
+before, and only then out of the app.
 Leaving with Back while files are on their way puts Airclone in the background: they go on, and are still
 listed when you come back.
 
@@ -645,7 +646,8 @@ Arranged like Windows Explorer. It is the one a new installation starts with, on
   of a remote is **This PC**, a page with your folders, disks and remotes, and it is a step like any
   other: Back returns from it. The page has the name of the device you are on: **This Mac**, **This computer** on
   Linux, **This phone**, **This tablet**, **This TV**, **This iPhone**, **This iPad**, and **Host computer** in a
-  browser. Typed into the address, each of these names and `This PC` leads there on every device. While a folder loads, refresh becomes a stop button, and `Esc` stops it too.
+  browser. Typed into the address, each of these names and `This PC` leads there on every device. A folder at the top of a remote that really is called
+  `This PC` opens with `work:This PC`. While a folder loads, refresh becomes a stop button, and `Esc` stops it too.
 - **The command bar** has `New`, the clipboard, `Rename`, `Share`, `Delete`, `Sort`, `View` and
   `Transfer`. In split view it also has `Copy to` and `Move to` with the name of the other folder.
   Everything without a button is under `More` (`...`), and a button that cannot be used says why when you

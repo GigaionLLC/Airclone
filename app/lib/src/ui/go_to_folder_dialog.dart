@@ -5,6 +5,7 @@ import '../state/browser_controller.dart';
 import '../state/window_tabs.dart';
 import 'commands/window_scope.dart';
 import 'layout_kit/address.dart';
+import 'layout_kit/known_folders.dart';
 import 'layout_kit/places.dart';
 
 /// Asks for a folder, such as `work:Photos`, and opens it in pane [index]. For
@@ -66,6 +67,7 @@ class _GoToFolderState extends ConsumerState<_GoToFolder> {
       _text.text,
       current: _pane.remote,
       places: allPlaces(ref),
+      topFolders: ref.read(knownFoldersProvider).atTop(_pane),
     );
     if (to.problem case final why?) return setState(() => _problem = why);
     Navigator.of(context).pop(to);

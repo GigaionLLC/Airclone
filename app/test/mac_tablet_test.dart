@@ -228,17 +228,25 @@ void main() {
         lessThanOrEqualTo(panel.left),
         reason: '$size',
       );
+      await _tap(t, find.byTooltip('Close'));
+      expect(find.byType(InspectorPanel), findsNothing, reason: '$size');
       await t.pumpWidget(const SizedBox());
       await t.pump(const Duration(seconds: 5));
     }
   }, variant: shellPlatform);
 
-  testWidgets('without room they come over them, and Back or a press beside '
-      'them closes them', (t) async {
+  testWidgets('without room they come over them, and Back, a press beside them '
+      'or their X closes them', (t) async {
     final shell = await pumpMacTouch(t, size: const Size(640, 1000));
     for (final close in [
       () => t.binding.handlePopRoute(),
       () => t.tapAt(const Offset(80, 500)),
+      () => t.tap(
+        find.descendant(
+          of: find.byType(InspectorPanel),
+          matching: find.byTooltip('Close'),
+        ),
+      ),
     ]) {
       AppCommands.details.call(shell.scope());
       await t.pumpAndSettle();

@@ -217,6 +217,7 @@ class _ConsolePaneState extends ConsumerState<ConsolePane> {
     return showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
+        scrollable: true,
         backgroundColor: c.surfaceRaised,
         title: const Text('Run a destructive command?'),
         content: Column(

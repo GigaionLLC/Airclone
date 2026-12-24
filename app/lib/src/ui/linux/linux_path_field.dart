@@ -185,6 +185,7 @@ class _LinuxPathFieldState extends ConsumerState<LinuxPathField> {
       cleanTyped(typed, home: _home),
       current: here.remote,
       places: allPlaces(ref),
+      topFolders: ref.read(knownFoldersProvider).atTop(here),
     );
     if (problem != null) return _say(problem);
     if (remote == null) {

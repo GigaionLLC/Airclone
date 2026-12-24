@@ -8,7 +8,19 @@ import 'package:airclone/src/state/device_form.dart';
 import 'package:airclone/src/state/device_words.dart';
 import 'package:airclone/src/state/local_locations.dart';
 import 'package:airclone/src/ui/layout_kit/address.dart';
+import 'package:airclone/src/ui/theme/tokens.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/shell_harness.dart';
+
+Map<String, dynamic> _folder(String path) => {
+  'Name': path.split('/').last,
+  'Path': path,
+  'IsDir': true,
+  'Size': -1,
+};
 
 void main() {
   void on(String system) {
@@ -76,6 +88,85 @@ void main() {
         problem: null,
       ));
     });
+
+    test('inside a remote a folder known to be there comes first', () {
+      const named = Remote(name: 'This Mac', type: 'sftp', fs: 'This Mac:');
+      TypedAddress from(Remote? current, String typed, List<String>? top) =>
+          readAddress(
+            typed,
+            current: current,
+            places: const [disk, work, named],
+            topFolders: top,
+          );
+      const start = (remote: null, path: '', problem: null);
+      expect(from(work, 'This PC', ['This PC', 'Photos']), (
+        remote: work,
+        path: 'This PC',
+        problem: null,
+      ));
+      expect(from(work, 'This PC', ['Photos']), start);
+      expect(from(work, 'This PC', null), start);
+      // Only a Windows disk does not tell capitals apart.
+      expect(from(work, 'this pc', ['This PC']), start);
+      expect(from(disk, 'this pc', ['This PC']).remote, disk);
+      // Then a remote.
+      expect(from(work, 'This Mac', ['Photos']), (
+        remote: named,
+        path: '',
+        problem: null,
+      ));
+      expect(from(work, 'This Mac', ['This Mac']).remote, work);
+    });
+
+    test('the names of the macOS Style only where no folder can be meant', () {
+      for (final typed in ['Computer', 'Browse']) {
+        expect(readAddress(typed, current: null, places: const [disk, work]), (
+          remote: null,
+          path: '',
+          problem: null,
+        ));
+        expect(readAddress(typed, current: work, places: const [disk, work]), (
+          remote: work,
+          path: typed,
+          problem: null,
+        ));
+      }
+    });
+
+    for (final layout in ['explorer', 'mac', 'linux']) {
+      testWidgets('$layout: a folder with that name opens', (t) async {
+        final shell = await pumpShell(
+          t,
+          skin: Skin.windows,
+          prefs: {'layout_desktop': layout, 'show_experimental_layouts': true},
+          client: ShellClient()
+            ..folders = {
+              '': [_folder('This PC')],
+              'This PC': [_folder('This PC/Old')],
+            },
+        );
+        Future<void> type(String typed) async {
+          await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+          await t.sendKeyEvent(LogicalKeyboardKey.keyL);
+          await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+          await t.pumpAndSettle();
+          await t.enterText(
+            find.byWidgetPredicate(
+              (w) => w is EditableText && w.focusNode.hasFocus,
+            ),
+            typed,
+          );
+          await t.testTextInput.receiveAction(TextInputAction.done);
+          await t.pumpAndSettle();
+        }
+
+        await type('This PC');
+        expect(shell.state(0).remote?.name, 'work');
+        expect(shell.state(0).path, 'This PC');
+        await type('This computer');
+        expect(shell.state(0).remote, isNull);
+      }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+    }
 
     test('anything else unknown is still a problem', () {
       expect(

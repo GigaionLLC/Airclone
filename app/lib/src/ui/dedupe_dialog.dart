@@ -282,6 +282,7 @@ class _DedupeDialogState extends State<_DedupeDialog> {
     return await showDialog<bool>(
           context: context,
           builder: (_) => AlertDialog(
+            scrollable: true,
             backgroundColor: c.surfaceRaised,
             title: const Text('Download online-only files?'),
             content: Text(
@@ -410,6 +411,7 @@ class _DedupeDialogState extends State<_DedupeDialog> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
+        scrollable: true,
         backgroundColor: c.surfaceRaised,
         title: const Text('Delete duplicates?'),
         content: Text(

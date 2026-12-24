@@ -13,6 +13,7 @@ import '../../state/listing_error.dart';
 import '../commands/entry_target.dart';
 import '../commands/file_actions.dart';
 import '../layout_kit/address.dart';
+import '../layout_kit/known_folders.dart';
 import '../layout_kit/places.dart';
 import '../theme/tokens.dart';
 import 'explorer_form.dart';
@@ -125,7 +126,14 @@ class _ExplorerAddressBarState extends ConsumerState<ExplorerAddressBar> {
         typed == addressOf(widget.remote!, widget.path);
     final (:remote, :path, :problem) = same
         ? (remote: widget.remote, path: widget.path, problem: null)
-        : readAddress(typed, current: widget.remote, places: allPlaces(ref));
+        : readAddress(
+            typed,
+            current: widget.remote,
+            places: allPlaces(ref),
+            topFolders: ref
+                .read(knownFoldersProvider)
+                .atTop(ref.read(provider)),
+          );
     if (problem != null) {
       setState(() => _problem = problem);
       _focus.requestFocus();

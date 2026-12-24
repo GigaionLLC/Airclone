@@ -58,11 +58,17 @@ const _startPageNames = {
   'all locations',
 };
 
+/// What the macOS Style calls it. Many folders have these names too.
+const _startPageNamesOnIt = {'computer', 'browse'};
+
 /// Whether [typed] in an address bar means the start page. The names of all
 /// devices do: people know "This PC" from Windows, and until 1.2.0 it was the
-/// name everywhere.
-bool namesStartPage(String typed) =>
-    _startPageNames.contains(typed.trim().toLowerCase());
+/// name everywhere. Some only do [onIt], where no folder can be meant.
+bool namesStartPage(String typed, {required bool onIt}) {
+  final name = typed.trim().toLowerCase();
+  return _startPageNames.contains(name) ||
+      onIt && _startPageNamesOnIt.contains(name);
+}
 
 /// The app's own folder on an iPhone or iPad, as it is stored.
 const String kOnMyDevice = 'On My Device';

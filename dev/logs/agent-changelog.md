@@ -27,6 +27,9 @@ stored as `documents` with the name `On My Device` becomes one when it is read.
 when the window changes, no longer when an iPad moves its bars. The details stand beside the files on tablets, and their X
 is in a row of its own. Sentences about deleting and replacing wrap, on a small phone with large text too. The text under a
 schedule follows the box above it. Every cloud has its proper name. The folder of an iPhone has the picture of a phone.
+After a review: the X closes the details of macOS Style also where they lie over the files, more questions about deleting
+scroll instead of losing their end (one shared question for a remote), `Transfer options` fits a low screen, a typed name
+of the start page yields to a folder known to be there, and the photo backup says tablet or TV on those.
 
 ## [2026-12-24] - Store page tools: repairs after a second reading
 

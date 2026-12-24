@@ -7,6 +7,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../state/config_io.dart';
 import '../state/config_transfer_controller.dart';
+import '../state/device_form.dart';
 import '../state/offline_qr.dart';
 import '../state/remote_summary.dart';
 import 'dialog_body.dart';
@@ -217,8 +218,8 @@ class _ScanFromDesktopScreenState
     }
     _toError(
       "That QR isn't an Airclone config QR. On your computer, open Airclone → "
-      'Settings → "Export QR Config", enter the code shown on this phone, then '
-      'scan the QR it makes.',
+      'Settings → "Export QR Config", enter the code shown on '
+      '${ref.read(deviceFormProvider).thisOne}, then scan the QR it makes.',
     );
   }
 
@@ -646,7 +647,7 @@ class _ScanFromDesktopScreenState
             Text(
               denied
                   ? 'Airclone needs the camera to scan the QR code. Turn it on '
-                        'in your phone Settings → Apps → Airclone → Permissions, '
+                        'in the device Settings → Apps → Airclone → Permissions, '
                         'then come back — or use "Import File Config" instead.'
                   : "This device can't scan a QR. Use \"Import File Config\" / "
                         '"Export File Config" to move your config instead.',

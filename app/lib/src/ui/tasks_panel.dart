@@ -1099,6 +1099,8 @@ Future<({String resyncMode, bool dryRun})?> showBaselineDialog(
                 DropdownButton<String>(
                   value: mode,
                   isExpanded: true,
+                  // As high as its lines: large text needs more than one.
+                  itemHeight: null,
                   dropdownColor: c.surfaceRaised,
                   items: const [
                     DropdownMenuItem(
