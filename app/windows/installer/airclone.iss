@@ -192,10 +192,10 @@ begin
   RemoveDir(ExpandConstant('{localappdata}\{#AppPublisher}'));
 end;
 
-// Remove Airclone's Windows Scheduled Tasks.
+// Remove the Windows Scheduled Tasks of THIS copy of Airclone.
 //
 // A schedule the user set up registers a task under the `Airclone\` folder
-// pointing at {app}irclone.exe --run-task <id>. Uninstalling deletes that exe
+// pointing at {app}\airclone.exe --run-task <id>. Uninstalling deletes that exe
 // and leaves the registration behind, so Task Scheduler goes on firing it
 // forever and logging a failure every time — residue on a machine the user
 // believes is clean, and the same class of finding as Store policy 10.2.7.
@@ -204,9 +204,14 @@ end;
 // data question is "do you want to keep your settings?", whereas a task pointing
 // at a deleted executable is not something anyone wants kept.
 //
+// Only the tasks that start a program in {app}: a portable Airclone uses the
+// same folder, and removing its tasks would stop schedules somebody still uses.
+// The folder goes only when nothing is left in it. The Microsoft Store copy has
+// a folder of its own (`Airclone Store`), which is not touched here.
+//
 // Verified 2026-09-09 against a real Task Scheduler: a task created under
-// `Airclone\` and then put through exactly these two steps leaves neither the
-// task nor the folder.
+// `Airclone\` and then put through these two steps leaves neither the task nor
+// the folder. The check for {app} is newer than that.
 //
 // Best-effort like TerminateProcessesInAppDir: SilentlyContinue throughout (the
 // folder does not exist unless a schedule was registered), and nothing here may
@@ -215,13 +220,18 @@ end;
 // cannot do.
 procedure RemoveScheduledTasks;
 var
-  Params: String;
+  AppDir, Params: String;
   ResultCode: Integer;
 begin
+  // Goes into a single-quoted PowerShell string, where a quote is doubled.
+  AppDir := ExpandConstant('{app}\');
+  StringChangeEx(AppDir, '''', '''''', True);
   Params :=
     '-NoProfile -NonInteractive -Command "' +
     '$ErrorActionPreference = ''SilentlyContinue''; ' +
     'Get-ScheduledTask -TaskPath ''\Airclone\'' | ' +
+    'Where-Object { ([string]$_.Actions[0].Execute).StartsWith(''' + AppDir +
+    ''', [StringComparison]::OrdinalIgnoreCase) } | ' +
     'Unregister-ScheduledTask -Confirm:$false; ' +
     '$s = New-Object -ComObject Schedule.Service; $s.Connect(); ' +
     '$s.GetFolder(''\'').DeleteFolder(''Airclone'', 0)"';
