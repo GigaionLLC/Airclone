@@ -82,6 +82,8 @@ class TabInfo {
     required this.label,
     this.kind = PaneKind.browser,
     this.consoleId = '',
+    this.panelId = '',
+    this.panelOpen = false,
   });
   final String label;
 
@@ -92,6 +94,12 @@ class TabInfo {
   /// The stable console id (for `consoleControllerProvider`) — empty for browser
   /// tabs.
   final String consoleId;
+
+  /// The console below the files of a browser tab: its id, which is empty until
+  /// it was first opened, and whether it is in sight. A closed one keeps its
+  /// output, and a command goes on running in it.
+  final String panelId;
+  final bool panelOpen;
 }
 
 @immutable
@@ -212,6 +220,19 @@ class BrowserState {
       activeTab >= 0 &&
       activeTab < tabs.length &&
       tabs[activeTab].kind == PaneKind.console;
+
+  /// The id of the console that is open below the files, or null.
+  String? get consolePanel {
+    final tab = tabs.elementAtOrNull(activeTab);
+    return tab != null && tab.panelOpen ? tab.panelId : null;
+  }
+
+  /// The id of that console whether it is in sight or not, or null when there
+  /// never was one.
+  String? get anyConsolePanel {
+    final id = tabs.elementAtOrNull(activeTab)?.panelId ?? '';
+    return id.isEmpty ? null : id;
+  }
 
   /// True when [entries] are from an earlier listing because the last refresh
   /// failed. They still work, but they may be out of date.
@@ -451,6 +472,10 @@ class _Session {
 
   PaneKind kind = PaneKind.browser;
   String consoleId = '';
+
+  /// See [TabInfo.panelId].
+  String panelId = '';
+  bool panelOpen = false;
 
   /// The pane that holds this tab, once it was handed to one ([PaneTabs]).
   /// Null while it is still in the pane that made it.
@@ -779,7 +804,11 @@ class BrowserController extends Notifier<BrowserState> {
           kind: PaneKind.console,
           consoleId: ses.consoleId,
         )
-      : TabInfo(label: _labelFor(ses.state));
+      : TabInfo(
+          label: _labelFor(ses.state),
+          panelId: ses.panelId,
+          panelOpen: ses.panelOpen,
+        );
 
   static String _labelFor(BrowserState s) {
     final r = s.remote;
@@ -869,6 +898,33 @@ class BrowserController extends Notifier<BrowserState> {
     state = _emit();
   }
 
+  /// Opens the console below the files of the tab in front, or puts it away. It
+  /// belongs to the tab and goes with it. Nothing in a console tab.
+  void toggleConsole() {
+    final ses = _s;
+    if (ses.kind == PaneKind.console) return;
+    if (ses.panelId.isEmpty) ses.panelId = 'console-${_consoleSeq++}';
+    ses.panelOpen = !ses.panelOpen;
+    state = _emit();
+  }
+
+  /// Gives the console below the files a tab of its own, with its output and
+  /// whatever it is running.
+  void consoleToTab() {
+    final ses = _s;
+    if (ses.kind == PaneKind.console || ses.panelId.isEmpty) return;
+    _sessions.add(
+      _Session()
+        ..kind = PaneKind.console
+        ..consoleId = ses.panelId,
+    );
+    ses
+      ..panelId = ''
+      ..panelOpen = false;
+    _active = _sessions.length - 1;
+    state = _emit();
+  }
+
   void switchTab(int i) {
     if (i < 0 || i >= _sessions.length || i == _active) return;
     _active = i;
@@ -889,8 +945,8 @@ class BrowserController extends Notifier<BrowserState> {
     state = _emit();
   }
 
-  /// Stop what [closing] still has running. Closing a console tab also FREES
-  /// its controller: consoleControllerProvider is a non-autoDispose family
+  /// Stop what [closing] still has running. Closing a tab with a console also
+  /// FREES its controller: consoleControllerProvider is a non-autoDispose family
   /// keyed by a monotonic id, so without this the subscription (and its
   /// ~2000-line scrollback) would leak for the app's lifetime and orphan a
   /// running command.
@@ -899,8 +955,9 @@ class BrowserController extends Notifier<BrowserState> {
     closing.dropColumns();
     closing.jobTimer?.cancel();
     closing.jobTimer = null;
-    if (closing.kind == PaneKind.console && closing.consoleId.isNotEmpty) {
-      final p = consoleControllerProvider(closing.consoleId);
+    for (final id in [closing.consoleId, closing.panelId]) {
+      if (id.isEmpty) continue;
+      final p = consoleControllerProvider(id);
       ref.read(p.notifier).stop();
       ref.invalidate(p);
     }

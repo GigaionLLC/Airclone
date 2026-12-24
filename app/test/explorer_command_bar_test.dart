@@ -132,7 +132,7 @@ void main() {
     }
 
     [
-      [AppCommands.newMenu, AppCommands.details],
+      [AppCommands.newMenu, AppCommands.console, AppCommands.details],
       ...CommandMenus.bar,
     ].expand((g) => g).forEach(walk);
     // The navigation row, and what only means something on one place or tab.

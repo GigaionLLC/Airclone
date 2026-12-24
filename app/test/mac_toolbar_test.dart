@@ -66,6 +66,7 @@ void main() {
     }
     expect(seen, [
       {...MacToolbarPart.values},
+      {...MacToolbarPart.values}..remove(MacToolbarPart.share),
       {MacToolbarPart.views, MacToolbarPart.transfers},
       {MacToolbarPart.transfers},
       <MacToolbarPart>{},

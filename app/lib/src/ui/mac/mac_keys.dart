@@ -114,6 +114,7 @@ final macKeys = MacKeys({
     const CommandKey(_K.f5),
   ],
   'palette': [const CommandKey(_K.keyK, primary: true)],
+  'console': [const CommandKey(_K.keyJ, primary: true)],
   'nextRegion': [const CommandKey(_K.f6)],
   'previousRegion': [const CommandKey(_K.f6, shift: true)],
   'keyboardHelp': [const CommandKey(_K.f1)],

@@ -21,6 +21,7 @@ import '../../state/window_tabs.dart';
 import '../commands/app_commands.dart';
 import '../commands/command_menus.dart';
 import '../commands/entry_target.dart';
+import '../commands/touch_commands.dart';
 import '../icons/command_glyphs.dart';
 import '../icons/glyphs.dart';
 import 'kit_tv_look.dart';
@@ -132,18 +133,14 @@ abstract class KitTvMenus {
       AppCommands.findDuplicates,
       AppCommands.emptyTrash,
     ],
-    [AppCommands.networkStream, console, AppCommands.mount, AppCommands.serve],
+    [
+      AppCommands.networkStream,
+      TouchCommands.console,
+      AppCommands.mount,
+      AppCommands.serve,
+    ],
     [AppCommands.savedTasks, AppCommands.backupWizard, AppCommands.bandwidth],
   ];
-
-  /// The shared one is for desktops only.
-  static final console = AppCommand(
-    id: AppCommands.console.id,
-    label: AppCommands.console.label,
-    icon: AppCommands.console.icon,
-    applies: (s) => s.advanced,
-    run: (s) => AppCommands.console.run!(s),
-  );
 
   KitMenuItem search(CommandScope s, VoidCallback run) => KitMenuItem(
     label: label(AppCommands.search, s),

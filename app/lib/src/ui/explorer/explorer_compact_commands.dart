@@ -28,15 +28,6 @@ abstract final class ExplorerCompactCommands {
     run: (s) => showScanFromDesktopSheet(s.context),
   );
 
-  /// The shared one is for desktops only, where the console has more use.
-  static final console = AppCommand(
-    id: AppCommands.console.id,
-    label: AppCommands.console.label,
-    icon: AppCommands.console.icon,
-    applies: (s) => s.advanced,
-    run: (s) => AppCommands.console.run!(s),
-  );
-
   /// A page of its own: a dialog leaves too little of a phone's width.
   static final settings = AppCommand(
     id: AppCommands.settings.id,
@@ -170,7 +161,12 @@ abstract final class ExplorerCompactCommands {
       AppCommands.backupWizard,
       AppCommands.bandwidth,
     ],
-    [AppCommands.networkStream, console, AppCommands.mount, AppCommands.serve],
+    [
+      AppCommands.networkStream,
+      TouchCommands.console,
+      AppCommands.mount,
+      AppCommands.serve,
+    ],
     // Beside the folder's commands it is a button above them.
     [
       AppCommands.palette,

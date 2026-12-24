@@ -39,7 +39,7 @@ const macHome = 'Computer';
 /// What leaves the toolbar for the (...) menu when there is no room, in this
 /// order. The transfers stay longest: people look for them where they were.
 /// Back, the title and the search never leave.
-enum MacToolbarPart { share, views, transfers }
+enum MacToolbarPart { share, console, views, transfers }
 
 /// What fits in [room], the search included: [round] is the width of its button,
 /// which is all of it that shows when it has no room either. [before] is what
@@ -55,6 +55,7 @@ enum MacToolbarPart { share, views, transfers }
   final widths = {
     MacToolbarPart.transfers: round + 2 + gap,
     MacToolbarPart.share: MacSizes.selectedViewWidth,
+    MacToolbarPart.console: MacSizes.selectedViewWidth,
     MacToolbarPart.views: MacSizes.viewsWidth + gap,
   };
   const more = MacSizes.selectedViewWidth + 2;
@@ -199,6 +200,8 @@ class MacToolbar extends ConsumerWidget {
                   gap,
                   MacCapsule(
                     children: [
+                      if (fit.parts.contains(MacToolbarPart.console))
+                        MacCommandButton(AppCommands.console),
                       if (fit.parts.contains(MacToolbarPart.share))
                         MacCommandButton(AppCommands.share),
                       MacMoreButton(
@@ -367,6 +370,7 @@ class MacMoreButtonState extends ConsumerState<MacMoreButton> {
         if (gone.isNotEmpty)
           [
             if (gone.contains(MacToolbarPart.share)) AppCommands.share,
+            if (gone.contains(MacToolbarPart.console)) AppCommands.console,
             if (gone.contains(MacToolbarPart.transfers)) _transfers,
           ],
         ...macMenuGroups(MacMenu.more),

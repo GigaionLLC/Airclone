@@ -35,7 +35,7 @@ import '../state/window_tabs.dart';
 import 'add_remote_dialog.dart';
 import 'beta_engine_section.dart' show betaGivenUpText;
 import 'command_palette.dart';
-import 'commands/command.dart' show CommandScope, paletteRequestProvider;
+import 'commands/app_commands.dart';
 import 'commands/file_actions.dart' show findDuplicates, toggleFavorite;
 import 'commands/palette_commands.dart';
 import 'commands/side_panes.dart';
@@ -325,6 +325,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   /// F2 on the active pane: rename the single selected entry.
   Future<void> _renameActiveSelection() async {
+    // This key is a binding, which text fields do not keep to themselves.
+    if (ownKeysHaveFocus()) return;
     final idx = ref.read(activePaneProvider);
     final st = ref.read(paneProvider(idx));
     if (st.remote == null) return;
@@ -454,13 +456,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         .take(8);
 
     final actions = [
-      // Advanced: open the rclone command console in a new tab of the active
-      // pane (a text console instead of the folder view).
+      // The console, below the files or with a tab of its own.
+      if (advanced && !active.activeIsConsole)
+        PaletteAction(
+          label: 'Console',
+          icon: Icons.terminal,
+          hint: 'Ctrl+J',
+          keywords: 'terminal command line cli shell rclone advanced',
+          run: () => AppCommands.console.call(CommandScope(context, ref)),
+        ),
       if (advanced)
         PaletteAction(
-          label: 'New console tab (run rclone commands)',
+          label: 'Console in a new tab',
           icon: Icons.terminal,
-          keywords: 'terminal command line cli console shell rclone advanced',
+          keywords: 'terminal command line cli shell rclone advanced',
           run: () => pane().newConsoleTab(),
         ),
       if (activeRemote != null)
@@ -695,6 +704,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   .requestFocus(),
           const SingleActivator(LogicalKeyboardKey.keyI, control: true): () =>
               ref.read(inspectorVisibleProvider.notifier).update((v) => !v),
+          const SingleActivator(LogicalKeyboardKey.keyJ, control: true): () =>
+              AppCommands.console.call(CommandScope(context, ref)),
           const SingleActivator(LogicalKeyboardKey.keyT, control: true): () =>
               activePane().newTab(),
           const SingleActivator(LogicalKeyboardKey.keyW, control: true): () {

@@ -566,7 +566,7 @@ void main() {
     final order = [
       for (final l in [
         'Encrypt',
-        'console',
+        'Console in a new tab',
         'Saved tasks',
         'Split',
         'Settings',
@@ -583,6 +583,39 @@ void main() {
     await t.tap(find.byTooltip('Go to a place or command'));
     await t.pumpAndSettle();
     expect(shell.container.read(paletteRequestProvider), asked + 1);
+  }, variant: shellPlatform);
+
+  testWidgets('the main menu has the console once, at every width', (t) async {
+    final shell = await pumpLinux(t);
+    for (final (width, label, tab) in [
+      // The header has a button for the one below the files.
+      (1280.0, 'Console in a new tab', true),
+      (720.0, 'Console', false),
+      (500.0, 'Console', true),
+    ]) {
+      await shell.resize(Size(width, 800));
+      final before = shell.state(0).tabs.length;
+      await t.tap(find.byTooltip('Main menu').hitTestable());
+      await t.pumpAndSettle();
+      final rows = find.descendant(
+        of: find.byType(KitMenuPanel),
+        matching: find.textContaining('Console'),
+      );
+      expect(rows, findsOneWidget, reason: '$width');
+      expect(t.widget<Text>(rows).data, label, reason: '$width');
+      await t.ensureVisible(rows);
+      await t.tap(rows);
+      await t.pumpAndSettle();
+      expect(shell.state(0).activeIsConsole, tab, reason: '$width');
+      expect(shell.state(0).consolePanel != null, !tab, reason: '$width');
+      if (tab) {
+        shell.pane(0).closeTab(shell.state(0).activeTab);
+      } else {
+        shell.pane(0).toggleConsole();
+      }
+      await t.pumpAndSettle();
+      expect(shell.state(0).tabs.length, before);
+    }
   }, variant: shellPlatform);
 
   testWidgets('the edge: dragged within its limits, by keys, and back', (

@@ -136,7 +136,10 @@ class _Look {
   };
 }
 
-const _console = 'New console tab (run rclone commands)';
+/// The engine of these tests is not the one that runs every command.
+const _console =
+    'Console (Ctrl+J)\n'
+    'This version of Airclone runs only a part of the commands';
 const _window = Rect.fromLTWH(0, 0, 1280, 800);
 const _switcher = ['List', 'Icons', 'Gallery', 'Tree'];
 const _selectionVerbs = [
@@ -153,7 +156,6 @@ List<String> _addressRow(String remote) => [
   'Up (Alt+↑)',
   'Refresh',
   'New tab (Ctrl+T)',
-  _console,
   remote,
   'Edit path',
   'Search this folder',
@@ -288,6 +290,7 @@ void main() {
             'Bandwidth limit',
             'Dual-pane view (commander)',
             'Show details (Ctrl+I)',
+            _console,
             'Hide transfers',
             'Saved tasks',
             'Serve / Share on LAN',
@@ -505,7 +508,7 @@ void main() {
           'work',
           'New tab',
           'New tab (Ctrl+T)',
-          'New console tab',
+          'Console in a new tab',
         ]);
         // Under a hoisted toolbar, but over the pane's own.
         final address = tester.getRect(find.byType(PathBar));
@@ -640,15 +643,21 @@ void main() {
         expect(tester.takeException(), isNull);
       }, variant: shellPlatform);
 
-      testWidgets('the path keeps its room where a pane is narrow', (
+      testWidgets('every button of the top bar fits the narrowest window', (
         tester,
       ) async {
-        await pumpShell(tester, skin: skin, dual: true);
-        expect(find.byTooltip(_console), findsNWidgets(2));
-        tester.view.physicalSize = const Size(1240, 800);
-        await tester.pumpAndSettle();
-        expect(find.byTooltip(_console), findsNothing);
-        expect(tester.takeException(), isNull);
+        // 1 is about twice as wide as real text here, so this is large text.
+        for (final scale in [0.5, 1.0]) {
+          final shell = await pumpShell(tester, skin: skin, textScale: scale);
+          await shell.resize(const Size(700, 700));
+          for (final name in ['Show details (Ctrl+I)', _console, 'Settings']) {
+            expect(find.byTooltip(name).hitTestable(), findsOneWidget);
+          }
+          final edge = tester.getRect(find.byTooltip('Settings')).right;
+          expect(edge, lessThanOrEqualTo(700), reason: '$scale');
+          tester.takeException();
+          await tester.pumpWidget(const SizedBox());
+        }
       }, variant: shellPlatform);
     });
   }

@@ -828,7 +828,7 @@ void main() {
       'Folder size',
       'Storage breakdown…',
       'Empty trash…',
-      'New console tab',
+      'Console',
     ]);
     // The menu of a file and the bar of a selection. Downloading to a phone is
     // copying to a place on it, as there.
@@ -869,7 +869,7 @@ void main() {
 
     // The console, which was on the first page there.
     await _tap(t, _button('more'));
-    await _choose(t, 'New console tab');
+    await _choose(t, 'Console');
     expect(_in(_top, 'Console'), findsOneWidget);
     await _tap(t, find.byTooltip('Close console'));
     expect(_in(_top, 'Console'), findsNothing);

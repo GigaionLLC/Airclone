@@ -50,9 +50,13 @@ class ConsoleCommand {
 
   /// The exact command that will run, `rclone`-prefixed, tokens quoted where
   /// they contain spaces. Secret redaction is layered on in Phase 2.
-  String preview() => 'rclone ${tokens.map(_quote).join(' ')}';
+  String preview() => 'rclone $line';
 
-  static String _quote(String t) => (t.contains(' ') || t.isEmpty) ? '"$t"' : t;
+  /// The command as it can be typed: parsing it gives the same tokens.
+  String get line => tokens.map(_quote).join(' ');
+
+  static String _quote(String t) =>
+      t.isEmpty || t.contains(RegExp(r'[ \t]')) ? '"$t"' : t;
 }
 
 /// A flag token's name without any `=value` suffix

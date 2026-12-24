@@ -43,6 +43,23 @@ double clampJobsDockHeight(double height, double available) {
   return height.clamp(kMinJobsDockHeight, max).toDouble();
 }
 
+/// The console below the files can never be dragged shorter than this, which is
+/// its title, a few lines of output, the preview and the input. The files keep
+/// [kMinAboveConsole]. Both are for text of the normal size.
+const double kMinConsoleHeight = 168;
+const double kMinAboveConsole = 120;
+const double kDefaultConsoleHeight = 240;
+
+/// Clamp the height of the console against the [available] height of its pane,
+/// with text [scale] times as large. Where there is no room for the least of
+/// both, each has half. Pure — unit-tested.
+double clampConsoleHeight(double height, double available, {double scale = 1}) {
+  final least = kMinConsoleHeight * scale;
+  final most = available - kMinAboveConsole * scale;
+  if (most <= least) return available / 2;
+  return height.clamp(least, most).toDouble();
+}
+
 /// Below this main-axis width (dp) an *adaptive* split stacks the panes
 /// (Column) instead of placing them side-by-side (Row) — a phone in portrait
 /// gets a top/bottom split, a wide tablet/desktop gets left/right.
@@ -193,6 +210,53 @@ class JobsDockHeight extends Notifier<double> {
 /// The bottom dock's height in dp, persisted across launches.
 final jobsDockHeightProvider = NotifierProvider<JobsDockHeight, double>(
   JobsDockHeight.new,
+);
+
+/// Persisted height (dp) of the console below the files, one for all tabs. Like
+/// the dock's it is stored as it was dragged, and clamped where it is drawn.
+class ConsoleHeight extends Notifier<double> {
+  late String _key;
+
+  /// Per key, so a layout that comes back has its size at once.
+  final _known = <String, double>{};
+
+  @override
+  double build() {
+    _key = ref.watch(
+      arrangedLayoutProvider.select((l) => sizeKey(l, 'console_height')),
+    );
+    if (_known[_key] case final known?) return known;
+    _load(_key);
+    return kDefaultConsoleHeight;
+  }
+
+  Future<void> _load(String key) async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      final v = p.getDouble(key);
+      // Another layout, or dragged meanwhile.
+      if (key != _key || _known[key] != null) return;
+      if (v != null && v.isFinite && v > 0) state = _known[key] = v;
+    } catch (_) {
+      // keep default
+    }
+  }
+
+  Future<void> set(double v) async {
+    if (!v.isFinite || v <= 0 || v == state) return;
+    final key = _key;
+    state = _known[key] = v;
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setDouble(key, v);
+    } catch (_) {
+      // best-effort
+    }
+  }
+}
+
+final consoleHeightProvider = NotifierProvider<ConsoleHeight, double>(
+  ConsoleHeight.new,
 );
 
 /// Persisted orientation choice for the dual-pane split (default [adaptive]).

@@ -100,6 +100,11 @@ class LinuxHeader extends ConsumerWidget {
     return MediaQuery.sizeOf(context).width >= 860 * scale ? 200 * scale : 0;
   }
 
+  /// Whether the path has enough left beside a button for the console, which is
+  /// in the main menu too. With large text it needs more.
+  static bool hasConsole(BuildContext context) =>
+      MediaQuery.sizeOf(context).width >= 750 * (textScaleOf(context) + 3) / 4;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = LinuxStyle.of(context);
@@ -209,6 +214,10 @@ class LinuxHeader extends ConsumerWidget {
                             enabled: files,
                           ),
                           gap,
+                          if (!narrow && hasConsole(context)) ...[
+                            LinuxCommandButton(AppCommands.console),
+                            gap,
+                          ],
                           // The place of the jobs while the side bar is not there.
                           if (!sidebar && steps)
                             LinuxJobsButton(

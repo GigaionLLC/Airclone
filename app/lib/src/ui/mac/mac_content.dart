@@ -10,6 +10,7 @@ import '../console_pane.dart';
 import '../engine_gate.dart';
 import '../layouts/layout_session.dart';
 import '../pane_split.dart';
+import '../with_console.dart';
 import '../shell/with_jobs_dock.dart';
 import 'mac_compact_browse.dart';
 import 'mac_file_area.dart';
@@ -89,15 +90,18 @@ class _Pane extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
-              child: MacRegion(
-                onFocusChange: entered,
-                child: console != null
-                    ? ConsolePane(key: ValueKey(console), consoleId: console)
-                    : home
-                    ? scope.compact
-                          ? MacCompactBrowse(pane: pane)
-                          : MacStartPage(pane: pane)
-                    : MacFileArea(pane: pane),
+              child: WithConsole(
+                pane: pane,
+                files: MacRegion(
+                  onFocusChange: entered,
+                  child: console != null
+                      ? ConsolePane(key: ValueKey(console), consoleId: console)
+                      : home
+                      ? scope.compact
+                            ? MacCompactBrowse(pane: pane)
+                            : MacStartPage(pane: pane)
+                      : MacFileArea(pane: pane),
+                ),
               ),
             ),
             if (path)
