@@ -13,6 +13,23 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-24 12:30] - 1.2.1: repairs after two readers of the joined branch
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/webui/webui_param_guards.dart`, `app/lib/src/ui/explorer/explorer_nav_pane.dart`,
+`app/lib/src/ui/linux/linux_sidebar_places.dart`, `app/lib/src/ui/shell/sidebar.dart`, `app/lib/src/ui/settings_screen.dart`
+(a comment), `app/windows/installer/airclone.iss`, tests, `.github/workflows/ci.yml` and `macos-runner.yml` (comments),
+`website/` (`index.html`, `pages/downloads.json`, `DESIGN.md`), `docs/guide/browsing.md` and `web-ui.md`,
+`wiki/core/15-security.md`, `dev/coordinator-playbook.md`, `dev/rclone-bump-playbook.md`, `dev/releases/v1.2.1.md`
+**Database/API Changes:** None
+**Summary:** The Web UI server now checks a remote inside another in one place, saved or not, and looks at it as rclone will
+after joining it with a path. It also checks every option and parameter that rclone opens as a remote. In the Mac App Store
+version, Windows Style, Linux Style and the Airclone design no longer ask for a folder to be dragged there, which macOS
+does not let them pin. The website and the wiki say the same as the guide: the Mac App Store version has macOS Style since
+1.2.1, and a config that the Microsoft Store version made goes with the app. The uninstaller passes its folder as character
+codes in both of its commands, and starts Windows' own PowerShell by its whole path. The comments about our own Mac say
+what really keeps outside code off it.
+
 ## [2026-12-24 09:00] - 1.2.1: the parts joined, and what they needed together
 
 **Agent:** Claude Code (Claude Opus 5.6)

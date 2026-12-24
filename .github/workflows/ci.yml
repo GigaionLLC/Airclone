@@ -94,10 +94,14 @@ jobs:
     # on all three.
     #
     # The Mac is ours when MAC_RUNNER names it, also for a pull request from this
-    # repository: GitHub often has none, and cancels the job after 15 minutes. A
-    # pull request from a fork always gets GitHub's, and so does one of
+    # repository: GitHub often has none, and cancels the job after 15 minutes. For
+    # a pull request from a fork this line asks for GitHub's, and for one of
     # Dependabot, whose branch is here but whose code nobody has read yet.
     # AGENT.md rule 19: code from outside does not run on our machines.
+    #
+    # This line alone does not keep it away: a fork can change it in its own pull
+    # request. What does is our "yes" before such a run starts, and the runner,
+    # which refuses jobs from forks (dev/coordinator-playbook.md, section 5).
     runs-on: ${{ matrix.os == 'macos-latest' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]') && vars.MAC_RUNNER || matrix.os }}
     strategy:
       fail-fast: false
@@ -285,7 +289,7 @@ jobs:
         working-directory: .
         # tool/release_engine.py looks for rclone in the files of a release. The
         # test also reads the workflows: no release job may go on without its
-        # library, and neither a fork nor Dependabot gets our own Mac.
+        # library, and none may ask for our own Mac for a fork or Dependabot.
         run: python tool/test_release_engine.py
       - name: Check the workflow files
         working-directory: .

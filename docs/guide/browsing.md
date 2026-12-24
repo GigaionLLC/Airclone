@@ -651,7 +651,9 @@ It is called the navigation pane in Windows Style and the side bar elsewhere. Pi
 - Use `Pin to …` or `Add to …` in its menu. It goes to the end of your pins.
 - Drag it to the list: from the files, another tab or side, the start page, or from Windows Explorer, the
   Finder or a file manager of Linux. A line shows where it will be. Several folders stay in their order.
-  With nothing pinned yet, drop it where it says `Drag a folder here`.
+  With nothing pinned yet, drop it where it says `Drag a folder here`. The Mac App Store version does not
+  say that, because a folder of your Mac has to be added there first (the table below says where). A folder
+  of a cloud can be dropped in the same place.
 
 **Between or on?** Between two pins, or on the upper or lower edge of one, the label says `Pin to Quick
 access` (or `Add to Favorites` ...) and nothing is copied. On the middle of a row it says `Copy to` or

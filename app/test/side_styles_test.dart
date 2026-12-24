@@ -4,6 +4,7 @@ library;
 
 import 'package:airclone/src/state/app_layout.dart';
 import 'package:airclone/src/state/device_form.dart';
+import 'package:airclone/src/state/local_locations.dart';
 import 'package:airclone/src/state/mac_bookmarks.dart';
 import 'package:airclone/src/state/side_bar_order.dart';
 import 'package:airclone/src/ui/commands/app_commands.dart';
@@ -16,6 +17,7 @@ import 'package:airclone/src/ui/theme/tokens.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 
 import 'support/shell_harness.dart';
@@ -32,6 +34,7 @@ class _Style {
     required this.pinTo,
     required this.rows,
     this.headings = true,
+    this.emptyInStore = 'Folders you add or pin will be here',
   });
 
   final String name;
@@ -43,11 +46,19 @@ class _Style {
   final List<String> rows;
   final bool headings;
 
-  Future<SideRig> pump(WidgetTester t, {bool pins = true}) async {
+  /// What stands where the pins would be, in the Mac App Store version.
+  final String emptyInStore;
+
+  Future<SideRig> pump(
+    WidgetTester t, {
+    bool pins = true,
+    List<Override> overrides = const [],
+  }) async {
     final shell = await pumpShell(
       t,
       skin: skin,
       prefs: {'show_experimental_layouts': true, 'mac_enter_hint_seen': true},
+      overrides: overrides,
     );
     if (layout case final layout?) {
       await shell.container
@@ -78,6 +89,7 @@ const _styles = [
     skin: Skin.macos,
     layout: AppLayout.mac,
     pinTo: 'Add to Favorites',
+    emptyInStore: kMacAddFolder,
     rows: [
       ...['[pins]', 'a', 'b', 'Projects'],
       ...['[clouds]', 'box', 'work'],
@@ -96,6 +108,7 @@ const _styles = [
     'Airclone Style',
     skin: Skin.airclone,
     pinTo: 'Pin to the sidebar',
+    emptyInStore: 'Click + to add a folder.',
     rows: [
       ...['[pins]', 'Projects', 'a', 'b'],
       ...['[computer]', 'Disk (X:)'],
@@ -107,9 +120,46 @@ const _styles = [
 Comparator<String> _as(List<String> rows) =>
     (a, b) => rows.indexOf(a).compareTo(rows.indexOf(b));
 
+class _NoFolders extends UserLocations {
+  @override
+  List<LocalLocation> build() => const [];
+}
+
 void main() {
   for (final style in _styles) {
     group(style.name, () {
+      /// macOS gives the sandbox no lasting permission for a dropped folder, so
+      /// nothing may ask for one there.
+      testWidgets('nothing pinned, with and without the sandbox', (t) async {
+        for (final sandbox in [false, true]) {
+          final rig = await style.pump(
+            t,
+            pins: false,
+            overrides: [
+              foldersNeedGrantProvider.overrideWithValue(sandbox),
+              userLocationsProvider.overrideWith(_NoFolders.new),
+            ],
+          );
+          Finder said(Pattern text) => find.descendant(
+            of: rig.list,
+            matching: find.textContaining(text),
+          );
+          expect(
+            said('Drag a folder here'),
+            sandbox ? findsNothing : findsOneWidget,
+          );
+          expect(
+            said(style.emptyInStore),
+            sandbox ? findsOneWidget : findsNothing,
+          );
+          // A folder of a cloud can be dropped there all the same.
+          await rig.drop(boxDrag(['a']), rig.room.first);
+          expect(rig.pinned, ['a']);
+          await t.pumpWidget(const SizedBox());
+          await t.pumpAndSettle();
+        }
+      }, variant: shellPlatform);
+
       testWidgets('a pin is dragged somewhere else', (t) async {
         final rig = await style.pump(t);
         expect(rig.rows, style.rows);

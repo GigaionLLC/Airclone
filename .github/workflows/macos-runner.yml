@@ -52,8 +52,8 @@ concurrency:
 
 jobs:
   window-behaviour:
-    # A pull request from a fork or from Dependabot always gets GitHub's Mac (see
-    # ci.yml).
+    # For a pull request from a fork or from Dependabot this asks for GitHub's Mac.
+    # What else keeps their code off ours is in ci.yml.
     runs-on: ${{ inputs.runner || (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]') && vars.MAC_RUNNER || 'macos-latest' }}
     timeout-minutes: 45
     steps:

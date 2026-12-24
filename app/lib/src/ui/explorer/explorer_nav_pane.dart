@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/browser_controller.dart';
 import '../../state/engine_controller.dart';
+import '../../state/local_locations.dart' show foldersNeedGrantProvider;
 import '../../state/remotes_provider.dart';
 import '../../state/side_bar_order.dart';
 import '../add_remote_dialog.dart';
@@ -519,7 +520,11 @@ class _NavListState extends ConsumerState<_NavList> {
     _items = explorerNavItems(
       tree: ref.watch(explorerNavTreeProvider),
       groups: explorerSide.watchGroups(ref),
-      hint: drags
+      // A folder of this Mac cannot be dropped in the sandbox of the Mac App
+      // Store. It has to be added first.
+      hint: ref.watch(foldersNeedGrantProvider)
+          ? 'Folders you add or pin will be here'
+          : drags
           ? 'Drag a folder here to pin it'
           : 'Folders you pin will be here',
       pins: explorerSide.watchPins(ref),

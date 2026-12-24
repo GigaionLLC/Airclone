@@ -240,17 +240,33 @@ void main() {
       final script = File(
         'windows/installer/airclone.iss',
       ).readAsStringSync().replaceAll('\r\n', '\n');
-      final body = script.substring(
-        script.indexOf('procedure RemoveScheduledTasks;'),
-        script.indexOf('procedure CurUninstallStepChanged'),
-      );
-      expect(
-        body,
-        contains(
-          ".StartsWith(' +\n    PowerShellText(ExpandConstant('{app}\\')) +",
+      for (final (name, next) in [
+        (
+          'procedure TerminateProcessesInAppDir;',
+          'function InitializeUninstall',
         ),
-      );
-      expect('{app}'.allMatches(body), hasLength(1));
+        (
+          'procedure RemoveScheduledTasks;',
+          'procedure CurUninstallStepChanged',
+        ),
+      ]) {
+        final all = script.substring(
+          script.indexOf(name),
+          script.indexOf(next),
+        );
+        final body = all.replaceAll(RegExp(r'^ *//.*$', multiLine: true), '');
+        expect(
+          body,
+          contains(
+            ".StartsWith(' +\n    PowerShellText(ExpandConstant('{app}\\')) +",
+          ),
+          reason: name,
+        );
+        expect('{app}'.allMatches(body), hasLength(1), reason: name);
+        // By its whole path: this can run as administrator.
+        expect(body, contains('Exec(PowerShellExe,'), reason: name);
+      }
+      expect(script, isNot(contains("Exec('powershell")));
     });
 
     test('the alias in the package has the name the code looks for', () {

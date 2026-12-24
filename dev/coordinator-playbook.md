@@ -116,7 +116,9 @@ until the fix is in a release users can download. Show Jake the draft; post only
 ## 5. Outside pull requests
 
 1. Read the diff on GitHub (`gh pr diff <n>`). Do not check it out (rule 19).
-2. Let hosted CI run it. A first-time contributor's run may need approval in the Actions tab: that is Jake's click.
+2. Let hosted CI run it. A run of an outside contributor waits for approval in the Actions tab: that is Jake's click.
+   Before it, look whether the diff touches `.github/`. A pull request brings its own copy of the workflows, so it can
+   change `runs-on` and ask for our own machines. If it does that, do not approve the run.
 3. CLA: read the bot's sticky comment, then check the ledger (`signatures/cla.json` on branch `cla-signatures`,
    matched by GitHub account id and CLA version, see `tool/cla_check.py`):
    `gh api "repos/GigaionLLC/Airclone/contents/signatures/cla.json?ref=cla-signatures" -q .content | base64 -d`

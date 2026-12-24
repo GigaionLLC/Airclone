@@ -834,8 +834,10 @@ class _ConfigSectionState extends ConsumerState<_ConfigSection> {
         // uninstall + reinstall leaves no `files/` directory at all. Airclone
         // also sets `allowBackup=false` on purpose, so the config never rides
         // along in an ADB or cloud backup where it could be read off-device.
-        // Desktop is unaffected — its config sits outside the app in rclone's
-        // own directory and survives reinstalling.
+        // On desktop the config sits outside the app in rclone's own directory
+        // and survives reinstalling, except one that the Microsoft Store version
+        // made: Windows deletes it with the app. The guide says to export it
+        // first ("Before you uninstall on a computer").
         //
         // [_ExternalBackupSection] is the opt-in way out of that, and owns the
         // copy for BOTH states so the two can never contradict each other.

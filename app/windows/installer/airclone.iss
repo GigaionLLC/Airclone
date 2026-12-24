@@ -106,6 +106,29 @@ Filename: "{app}\{#AppExeName}"; Description: "{cm:LaunchProgram,{#AppName}}"; F
 Type: filesandordirs; Name: "{app}"
 
 [Code]
+// S as a PowerShell expression made of character codes. A path in quotes breaks
+// on a quote in it, and PowerShell takes curly ones for quotes too.
+function PowerShellText(const S: String): String;
+var
+  I: Integer;
+begin
+  Result := '';
+  for I := 1 to Length(S) do
+  begin
+    if I > 1 then
+      Result := Result + ',';
+    Result := Result + IntToStr(Ord(S[I]));
+  end;
+  Result := '(-join [char[]](' + Result + '))';
+end;
+
+// Windows' own PowerShell by its whole path: the uninstaller can run as
+// administrator, and by its name alone another one could be found first.
+function PowerShellExe: String;
+begin
+  Result := ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe');
+end;
+
 // Terminate anything still running FROM the install directory, BEFORE the
 // uninstaller starts deleting.
 //
@@ -146,10 +169,12 @@ begin
   Params :=
     '-NoProfile -NonInteractive -Command "' +
     'Get-CimInstance Win32_Process | ' +
-    'Where-Object { $_.ExecutablePath -like ''' + ExpandConstant('{app}') + '\*'' ' +
+    'Where-Object { ([string]$_.ExecutablePath).StartsWith(' +
+    PowerShellText(ExpandConstant('{app}\')) +
+    ', [StringComparison]::OrdinalIgnoreCase) ' +
     '-and $_.Name -notlike ''unins*'' } | ' +
     'ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"';
-  if Exec('powershell.exe', Params, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+  if Exec(PowerShellExe, Params, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
     // Handles are released asynchronously after the process dies; give the
     // kernel a moment before the first delete attempt.
     Sleep(750);
@@ -196,22 +221,6 @@ begin
   RemoveDir(ExpandConstant('{localappdata}\{#AppPublisher}'));
 end;
 
-// S as a PowerShell expression made of character codes. A path in quotes breaks
-// on a quote in it, and PowerShell takes curly ones for quotes too.
-function PowerShellText(const S: String): String;
-var
-  I: Integer;
-begin
-  Result := '';
-  for I := 1 to Length(S) do
-  begin
-    if I > 1 then
-      Result := Result + ',';
-    Result := Result + IntToStr(Ord(S[I]));
-  end;
-  Result := '(-join [char[]](' + Result + '))';
-end;
-
 // Remove the Windows Scheduled Tasks of THIS copy of Airclone.
 //
 // A schedule the user set up registers a task under the `Airclone\` folder
@@ -253,7 +262,7 @@ begin
     'Unregister-ScheduledTask -Confirm:$false; ' +
     '$s = New-Object -ComObject Schedule.Service; $s.Connect(); ' +
     '$s.GetFolder(''\'').DeleteFolder(''Airclone'', 0)"';
-  Exec('powershell.exe', Params, '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Exec(PowerShellExe, Params, '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

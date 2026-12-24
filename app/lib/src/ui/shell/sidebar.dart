@@ -169,7 +169,14 @@ class _ShellSidebarState extends ConsumerState<ShellSidebar> {
           group: SideBarGroup.pins,
           whole: last,
           below: last,
-          child: _hint(c, 'Drag a folder here, or click + to add one.'),
+          // A folder of this Mac cannot be dropped in the sandbox of the Mac App
+          // Store. It has to be added first.
+          child: _hint(
+            c,
+            ref.watch(foldersNeedGrantProvider)
+                ? 'Click + to add a folder.'
+                : 'Drag a folder here, or click + to add one.',
+          ),
         ),
       if (shown)
         for (final (i, p) in pins.indexed)

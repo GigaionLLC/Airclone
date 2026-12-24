@@ -6,7 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/browser_controller.dart';
 import '../../state/explorer_view.dart' show ExplorerFileAsk, askExplorerFiles;
-import '../../state/local_locations.dart' show LocalKind;
+import '../../state/local_locations.dart'
+    show LocalKind, foldersNeedGrantProvider;
 import '../../state/recent_locations.dart';
 import '../../state/remotes_provider.dart';
 import '../../state/side_bar_order.dart';
@@ -426,7 +427,13 @@ class _LinuxSidebarPlacesState extends ConsumerState<LinuxSidebarPlaces> {
                 group: g,
                 whole: lastPin,
                 below: lastPin,
-                child: const LinuxSidebarHint('Drag a folder here to pin it'),
+                // A folder of this Mac cannot be dropped in the sandbox of the
+                // Mac App Store. It has to be added first.
+                child: LinuxSidebarHint(
+                  ref.watch(foldersNeedGrantProvider)
+                      ? 'Folders you add or pin will be here'
+                      : 'Drag a folder here to pin it',
+                ),
               ),
             ],
             SideBarGroup.pins => all(g, SideBarList.pins, pins),
