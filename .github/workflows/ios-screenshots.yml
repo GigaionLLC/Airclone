@@ -44,6 +44,12 @@ on:
         required: false
         default: ''
         type: string
+      runner:
+        description: 'which Mac: a new one of GitHub, or our own'
+        required: false
+        default: macos-26
+        type: choice
+        options: [macos-26, airclone-mac]
 
 permissions:
   contents: read
@@ -52,9 +58,19 @@ env:
   BUILT: ios-tour  # the app, and the rclone that serves the sample clouds
 
 jobs:
+  # One device in each job. Two simulators at once are too much for the 8 GB of
+  # these Macs: ours stopped answering in the middle of a run, and everything it
+  # had taken was gone.
   screenshots:
-    runs-on: ${{ github.event_name != 'pull_request' && vars.MAC_RUNNER || 'macos-latest' }}
-    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        device: ${{ fromJSON(inputs.mode == 'record' && '["iphone"]' || startsWith(inputs.only, 'p_') && '["iphone"]' || startsWith(inputs.only, 't_') && '["ipad"]' || '["iphone", "ipad"]') }}
+    name: ${{ matrix.device }}
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 75
+    env:
+      DEVICE: ${{ matrix.device }}
     steps:
       - uses: actions/checkout@v7
 
@@ -106,8 +122,7 @@ jobs:
           path: ${{ env.BUILT }}
           key: ${{ steps.built.outputs.cache-primary-key }}
 
-      - name: Pick one device of each class, and boot them
-        id: devices
+      - name: Pick the device and boot it
         run: |
           set -euo pipefail
           mkdir -p artifacts
@@ -115,21 +130,17 @@ jobs:
             xcrun simctl list devices available -j \
               | jq -r --arg re "$1" '[.devices | to_entries[] | select(.key | test("iOS")) | .value[] | select(.isAvailable and (.name | test($re)))] | sort_by(.name) | last | .udid'
           }
-          PHONE="$(pick "iPhone.*Pro Max")"
-          [ "$PHONE" = "null" ] && PHONE="$(pick "iPhone")"
-          PAD="$(pick "iPad Pro.*13")"
-          [ "$PAD" = "null" ] && PAD="$(pick "iPad")"
-          test -n "$PHONE" && test "$PHONE" != null
-          test -n "$PAD" && test "$PAD" != null
-          echo "phone=$PHONE" >> "$GITHUB_OUTPUT"
-          echo "pad=$PAD" >> "$GITHUB_OUTPUT"
-          for U in "$PHONE" "$PAD"; do
-            xcrun simctl boot "$U" || true
-            xcrun simctl bootstatus "$U" -b
-            xcrun simctl list devices | grep "$U" | sed 's/^/  booted: /'
-            xcrun simctl io "$U" screenshot probe.png
-            sips -g pixelWidth -g pixelHeight probe.png | tail -2
-          done
+          case "$DEVICE" in
+            iphone) UDID="$(pick "iPhone.*Pro Max")"; [ "$UDID" != null ] || UDID="$(pick iPhone)" ;;
+            ipad) UDID="$(pick "iPad Pro.*13")"; [ "$UDID" != null ] || UDID="$(pick iPad)" ;;
+          esac
+          test "$UDID" != null
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl list devices | grep "$UDID"
+          xcrun simctl io "$UDID" screenshot probe.png
+          sips -g pixelWidth -g pixelHeight probe.png | tail -2
 
       - name: The sample clouds
         if: ${{ inputs.mode != 'diagnose' }}
@@ -139,16 +150,13 @@ jobs:
 
       - name: Take the pictures
         if: ${{ inputs.mode == 'capture' }}
-        # A time limit for each device, and every scene stands alone: one that
-        # fails costs its own pictures and no others.
-        timeout-minutes: 60
+        # Every scene stands alone: one that fails costs its own pictures only.
+        timeout-minutes: 40
         env:
           ONLY: ${{ inputs.only }}
-          PHONE: ${{ steps.devices.outputs.phone }}
-          PAD: ${{ steps.devices.outputs.pad }}
         run: |
           python3 tool/ios_store_tour.py --app "$BUILT/Runner.app" --rclone "$BUILT/rclone" \
-            --kit kit --out artifacts --only "$ONLY" --minutes 25 "iphone=$PHONE" "ipad=$PAD"
+            --kit kit --out artifacts --only "$ONLY" --minutes 30 "$DEVICE=$UDID"
 
       - name: Record a video walkthrough
         # Apple asks for a recording captured on a PHYSICAL device. A simulator
@@ -156,13 +164,11 @@ jobs:
         # this demonstrates the FLOW, and nothing more should be claimed for it.
         if: ${{ inputs.mode == 'record' }}
         timeout-minutes: 20
-        env:
-          PHONE: ${{ steps.devices.outputs.phone }}
         run: |
           set -euo pipefail
           film=artifacts/airclone-ios-walkthrough.mp4
           python3 tool/ios_store_tour.py --app "$BUILT/Runner.app" --rclone "$BUILT/rclone" \
-            --kit kit --out artifacts --record "$film" "iphone=$PHONE"
+            --kit kit --out artifacts --record "$film" "$DEVICE=$UDID"
           # A recorder that was cut off leaves a file without a film in it.
           bytes=$(wc -c < "$film")
           test "$bytes" -gt 100000 || { echo "::error::the film is $bytes bytes"; exit 1; }
@@ -174,6 +180,6 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: ios-screenshots
+          name: ios-screenshots-${{ matrix.device }}
           path: artifacts/
           if-no-files-found: warn

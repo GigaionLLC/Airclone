@@ -2,7 +2,7 @@
 """Walk through the app on iOS simulators and take the App Store pictures.
 
     python3 tool/ios_store_tour.py --app Runner.app --kit KIT --rclone RCLONE \\
-        --out DIR iphone=UDID ipad=UDID [--only TEXT] [--minutes 20] [--record FILE.mp4]
+        --out DIR iphone=UDID [--only TEXT] [--minutes 20] [--record FILE.mp4]
 
 Run by .github/workflows/ios-screenshots.yml. The app is the store build with
 app/integration_test/store_tour.dart as its start file: that puts in place what
@@ -178,9 +178,10 @@ class Tour:
         with urllib.request.urlopen(url, timeout=20) as answer:
             return json.load(answer)
 
-    def state(self) -> dict | None:
+    def state(self, **what) -> dict | None:
+        """[open]=1 also tells what is covered by something else, which is slow."""
         try:
-            answer = self.ask("state")
+            answer = self.ask("state", **what)
             return answer if "seen" in answer else None
         except OSError:
             return None
@@ -209,10 +210,6 @@ class Tour:
             time.sleep(0.6)
         print("  (it did not come to rest)")
 
-    def has(self, text: str) -> bool:
-        now = self.state()
-        return bool(now) and any(s[1].startswith(text) and s[6] for s in now["seen"])
-
     def tap(self, *ways: dict | str, hold: bool = False, rest: float = 1.2,
             within: float = 10) -> None:
         """The first of [ways] that is there; a string is a text."""
@@ -238,7 +235,7 @@ class Tour:
         self.count += 1
         file = self.out / f"{self.name}-{self.scene}-{self.count:02}-{name}.png"
         self.simctl("io", self.udid, "screenshot", str(file))
-        now = self.state()
+        now = self.state(open=1)
         if not now:
             print(f"  ::warning::{file.name}: the app does not answer")
             return
@@ -275,7 +272,7 @@ class Tour:
                 if time.time() > until:
                     failed.append(f"{self.scene}: no time left")
                     continue
-                print(f"== {self.name} {self.scene}", flush=True)
+                print(f"== {self.name} {self.scene} at {time.strftime('%X')}", flush=True)
                 try:
                     scene(self)
                 except Exception as e:  # noqa: BLE001

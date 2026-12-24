@@ -102,7 +102,7 @@ Future<void> _listen() async {
 Future<Object?> _answer(String what, Map<String, String> ask) async {
   switch (what) {
     case '/state':
-      return _state();
+      return _state(open: ask['open'] == '1');
     case '/tap' || '/hold':
       final at = _find(ask);
       if (at == null) return {'found': false};
@@ -126,8 +126,8 @@ double _number(String? text) => double.parse(text ?? '0');
 typedef _Seen = ({String kind, String text, Rect rect, bool open});
 
 /// Everything on screen with words to it. Pages behind another one are left out,
-/// and [_Seen.open] is false for what something else covers.
-List<_Seen> _all({void Function(Element)? also}) {
+/// and [_Seen.open] is false for what something else covers, if [open] asks.
+List<_Seen> _all({void Function(Element)? also, bool open = true}) {
   final seen = <_Seen>[];
   void look(Element e) {
     also?.call(e);
@@ -149,7 +149,7 @@ List<_Seen> _all({void Function(Element)? also}) {
           kind: found.$1,
           text: found.$2,
           rect: rect,
-          open: _isOpen(box, rect.center),
+          open: open && _isOpen(box, rect.center),
         ));
       }
     }
@@ -194,10 +194,11 @@ Offset? _find(Map<String, String> ask) {
   return null;
 }
 
-Map<String, Object?> _state() {
+Map<String, Object?> _state({required bool open}) {
   var busy = 0;
   var pictures = 0;
   final all = _all(
+    open: open,
     also: (e) {
       final w = e.widget;
       if (w is ProgressIndicator && w.value == null) busy++;
