@@ -44,6 +44,7 @@ for _s in (sys.stdout, sys.stderr):
         pass
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import picture_alpha  # noqa: E402
 import play_edit  # noqa: E402
 
 TYPES = (
@@ -57,8 +58,11 @@ TYPES = (
     "featureGraphic",
 )
 
-# What Play will reject, checked here so the failure names the file rather than
-# arriving as an opaque 400 halfway through a batch:
+# Checked here so the failure names the file rather than arriving as an opaque 400
+# halfway through a batch. The shapes are what Google's help asks for on each device.
+# The same page allows up to 2.3 times as long as wide in general, but only 16:9 and
+# 9:16 can be used where Google recommends apps. So a raw phone screenshot (1080x2400)
+# is refused here on purpose:
 # shape, then the shortest and the longest a side may be, width and height apart.
 LANDSCAPE, EITHER = "16:9", "16:9 or 9:16"
 RULES = {
@@ -123,7 +127,8 @@ def verify(path: pathlib.Path, image_type: str) -> str:
     ratio, min_w, min_h, max_w, max_h = rule
     # 16:9 to within a pixel of rounding.
     if abs(w * 9 - h * 16) > 16 and (ratio == LANDSCAPE or abs(h * 9 - w * 16) > 16):
-        fail(f"{path.name} is {w}x{h}; {image_type} must be {ratio}")
+        fail(f"{path.name} is {w}x{h}; {image_type} must be {ratio}, "
+             "the shape Google's help asks for on this device")
     if w < min_w or h < min_h:
         fail(f"{path.name} is {w}x{h}; {image_type} minimum is {min_w}x{min_h}")
     if w > max_w or h > max_h:
@@ -131,13 +136,18 @@ def verify(path: pathlib.Path, image_type: str) -> str:
     return note
 
 
-def pictures(folder: pathlib.Path, image_type: str) -> list[pathlib.Path]:
-    """The pictures of one slot in the order they are shown, all checked."""
+def pictures(folder: pathlib.Path, image_type: str, whole: bool = True) -> list[pathlib.Path]:
+    """The pictures of one slot in the order they are shown, all checked.
+
+    `whole`: they are the whole set. Otherwise they are added to one, and one is enough.
+    """
     if not folder.is_dir():
         fail(f"{image_type}: there is no folder {folder}")
     files = sorted((p for p in folder.iterdir() if p.suffix.lower() in (".png", ".jpg", ".jpeg")),
                    key=lambda p: p.name)
     least, most = COUNTS[image_type]
+    if not whole:
+        least = 1
     if not least <= len(files) <= most:
         fail(f"{folder} has {len(files)} picture(s); {image_type} needs "
              + (f"exactly {least}" if least == most else f"{least} to {most}"))
@@ -145,12 +155,21 @@ def pictures(folder: pathlib.Path, image_type: str) -> list[pathlib.Path]:
         verify(p, image_type)
         if image_type.endswith("Screenshots") and p.stat().st_size > MAX_BYTES:
             fail(f"{p.name} has {p.stat().st_size} bytes; Google takes at most {MAX_BYTES}")
+        if image_type != "icon" and p.read_bytes()[:4] == b"\x89PNG":  # an icon may be round
+            try:
+                if picture_alpha.see_through(p.read_bytes()):
+                    fail(f"{p.name} is see-through somewhere; Google takes no transparency here")
+            except ValueError as e:
+                fail(f"{p.name}: {e}")
     return files
 
 
 def replace_set(edit: play_edit.Edit, language: str, image_type: str,
-                files: list[pathlib.Path], clear: bool = True) -> None:
-    """Put `files` into the slot, in order. `clear` empties it first."""
+                files: list[pathlib.Path], clear: bool = True) -> bool:
+    """Put `files` into the slot, in order. `clear` empties it first.
+
+    False when Google then lists them in another order.
+    """
     path = f"/listings/{language}/{image_type}"
     if clear:
         edit.delete(path, "images.deleteall")
@@ -167,9 +186,8 @@ def replace_set(edit: play_edit.Edit, language: str, image_type: str,
         if sorted(map(str, there)) != sorted(map(str, sent)):
             raise play_edit.PlayError(
                 f"{image_type}: sent {len(sent)} picture(s), but the slot holds {len(there)}")
-        if there != sent:
-            print(f"  warning: Google lists the {image_type} in another order than they were"
-                  " sent. Look at the order in Play Console.")
+        return there == sent
+    return True
 
 
 def main() -> int:
@@ -189,7 +207,8 @@ def main() -> int:
         fail("need --type and --dir (or --report)")
 
     # Everything that can be wrong on this side is found before Google is asked.
-    files = [] if args.report else pictures(pathlib.Path(args.dir), args.image_type)
+    files = [] if args.report else pictures(pathlib.Path(args.dir), args.image_type,
+                                             whole=args.replace)
     if files:
         print(f"{args.image_type} <- {args.dir}")
         for p in files:
@@ -207,11 +226,13 @@ def main() -> int:
                     found = edit.get(f"/listings/{args.language}/{t}", "images.list")
                     print(f"  {t:22} {len(found.get('images', []))}")
                 return 0
-            replace_set(edit, args.language, args.image_type, files, clear=args.replace)
+            if not replace_set(edit, args.language, args.image_type, files, clear=args.replace):
+                print(f"::warning::Google lists the {args.image_type} in another order than they"
+                      " were sent. Look at the order in Play Console.")
             edit.commit(args.in_review)
             print("committed: Google has it for review")
     except play_edit.PlayError as e:
-        fail(str(e))
+        fail(str(e) + ("" if e.unsure else "\n\nNothing was sent."))
     return 0
 
 

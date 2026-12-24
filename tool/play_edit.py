@@ -49,7 +49,11 @@ def session():
     import google.auth
     from google.auth.transport.requests import AuthorizedSession
 
-    creds, _ = google.auth.default(scopes=[SCOPE])
+    try:
+        creds, _ = google.auth.default(scopes=[SCOPE])
+    except Exception as e:  # noqa: BLE001 - its own errors, which can't be named up there
+        raise PlayError("no sign-in: the key in GOOGLE_APPLICATION_CREDENTIALS can't be used "
+                        "(%s)" % type(e).__name__) from None
     return AuthorizedSession(creds)
 
 
@@ -91,32 +95,48 @@ def check(resp, what: str) -> dict:
     return resp.json() if resp.text.strip() else {}
 
 
+def is_connection_error(e: Exception) -> bool:
+    """No answer, or no sign-in. Google's own classes can't be named without its package."""
+    return isinstance(e, OSError) or type(e).__module__.startswith("google.auth")
+
+
+def ask(call, what: str) -> dict:
+    """Make a call that changes nothing public, and read its answer."""
+    try:
+        return check(call(), what)
+    except Exception as e:
+        if not is_connection_error(e):
+            raise
+        raise PlayError("%s got no answer from Google (%s). Try again later."
+                        % (what, type(e).__name__)) from e
+
+
 class Edit:
     """An open edit. Use it through `opened`, which always closes it."""
 
     def __init__(self, http, package: str) -> None:
         self.http, self.package, self.committed = http, package, False
-        self.id = check(http.post("%s/%s/edits" % (API, package)), "edits.insert")["id"]
+        self.id = ask(lambda: http.post("%s/%s/edits" % (API, package)), "edits.insert")["id"]
         self.url = "%s/%s/edits/%s" % (API, package, self.id)
         self.upload_url = "%s/%s/edits/%s" % (UPLOAD, package, self.id)
 
     def get(self, path: str, what: str) -> dict:
-        return check(self.http.get(self.url + path), what)
+        return ask(lambda: self.http.get(self.url + path), what)
 
     def put(self, path: str, body: dict, what: str) -> dict:
-        return check(self.http.put(
+        return ask(lambda: self.http.put(
             self.url + path, data=json.dumps(body),
             headers={"Content-Type": "application/json; charset=utf-8"}), what)
 
     def delete(self, path: str, what: str) -> dict:
-        return check(self.http.delete(self.url + path), what)
+        return ask(lambda: self.http.delete(self.url + path), what)
 
     def upload(self, path: str, data: bytes, mime: str, what: str) -> dict:
-        return check(self.http.post(self.upload_url + path + "?uploadType=media", data=data,
-                                    headers={"Content-Type": mime}), what)
+        return ask(lambda: self.http.post(self.upload_url + path + "?uploadType=media", data=data,
+                                          headers={"Content-Type": mime}), what)
 
     def validate(self) -> None:
-        check(self.http.post(self.url + ":validate"), "edits.validate")
+        ask(lambda: self.http.post(self.url + ":validate"), "edits.validate")
 
     def commit(self, in_review: str = "refuse", not_sent_for_review: bool = False) -> None:
         params = {"changesInReviewBehavior": IN_REVIEW[in_review]}
@@ -127,12 +147,19 @@ class Edit:
             why = "answer %s" % resp.status_code if resp.status_code >= 500 else ""
         except OSError as e:  # requests' own errors are OSErrors
             resp, why = None, type(e).__name__
+        except Exception as e:
+            if not is_connection_error(e):
+                raise
+            # The sign-in failed. That comes before the call, or after a "no" to it.
+            raise PlayError("edits.commit was not sent, the sign-in failed (%s). Try again later."
+                            % type(e).__name__) from e
         if why:
             lost = PlayError("edits.commit got no clear answer (%s), so it may have arrived or "
                              "not. Run a report before anything is sent again." % why)
             lost.unsure = True
             raise lost
-        check(resp, "edits.commit")
+        if not resp.ok:
+            check(resp, "edits.commit")
         self.committed = True
 
 

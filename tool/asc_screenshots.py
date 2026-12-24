@@ -53,6 +53,7 @@ for _s in (sys.stdout, sys.stderr):
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import asc_api  # noqa: E402
+import picture_alpha  # noqa: E402
 from asc_api import AscError  # noqa: E402
 
 # Apple wants one screenshot SET per display type, and iPhone and iPad are
@@ -96,6 +97,13 @@ def local_shots(folder: str, device: str) -> list[str]:
         if (w, h) not in SIZES[device] and (device == "mac" or (h, w) not in SIZES[device]):
             raise AscError("%s is %dx%d; for %s Apple takes %s" % (
                 name, w, h, device, ", ".join("%dx%d" % s for s in SIZES[device])))
+        with open(os.path.join(folder, name), "rb") as f:
+            data = f.read()
+        try:
+            if picture_alpha.see_through(data):
+                raise AscError("%s is see-through somewhere; Apple takes no transparency" % name)
+        except ValueError as e:
+            raise AscError("%s: %s" % (name, e)) from None
     return names
 
 
@@ -160,10 +168,9 @@ def wait_until_done(api, set_id: str, ids: list[str], sleep=time.sleep) -> None:
     deadline = time.monotonic() + PATIENCE
     while True:
         live = {s["id"]: s for s in in_set(api, set_id)}
+        # A picture that was just sent may take a moment to be in the list.
         gone = [i for i in ids if i not in live]
-        if gone:
-            raise AscError("%d of the pictures just sent are not in the set" % len(gone))
-        bad = [live[i] for i in ids if state_of(live[i]) == "FAILED"]
+        bad = [live[i] for i in ids if i in live and state_of(live[i]) == "FAILED"]
         if bad:
             why = "; ".join("%s: %s" % (
                 s["attributes"].get("fileName"),
@@ -171,9 +178,12 @@ def wait_until_done(api, set_id: str, ids: list[str], sleep=time.sleep) -> None:
                           s["attributes"]["assetDeliveryState"].get("errors") or []) or "no reason")
                 for s in bad)
             raise AscError("Apple refused a picture. %s" % why)
-        if all(state_of(live[i]) == "COMPLETE" for i in ids):
+        if not gone and all(state_of(live[i]) == "COMPLETE" for i in ids):
             return
         if time.monotonic() > deadline:
+            if gone:
+                raise AscError("%d of the pictures just sent are not in the set after %d minutes. "
+                               "Run it again." % (len(gone), PATIENCE // 60))
             raise AscError("Apple is still processing after %d minutes. Run it again later: "
                            "pictures that arrived are not sent twice." % (PATIENCE // 60))
         sleep(10)
@@ -226,7 +236,11 @@ def fill(api, app: str, device: str, folder: str, names: list[str], want: str | 
     # shown in, but only this call makes it so.
     api.call("PATCH", "/v1/appScreenshotSets/%s/relationships/appScreenshots" % sset["id"],
              {"data": [{"type": "appScreenshots", "id": i} for i in ids]})
-    final = in_set(api, sset["id"])
+    for _ in range(6):  # up to a minute, for the same reason as in wait_until_done
+        final = in_set(api, sset["id"])
+        if [s["id"] for s in final] == ids:
+            break
+        sleep(10)
     print("--- final set ---")
     for s in final:
         print("  %-36s %s" % (s["attributes"].get("fileName"), state_of(s)))

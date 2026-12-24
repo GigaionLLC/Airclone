@@ -27,8 +27,8 @@ What is sent, and from which heading (tool/listing_fields.py has the rules):
                    marketingUrl      "## Website address"
   on the app       privacyPolicyUrl  "## Privacy policy address"
 
-A document without one of the three address headings leaves that address in the
-store as it is, and the run says so.
+A document with none of the three address headings leaves the addresses in the store
+as they are, and the run says so. One that has only some of them is refused.
 
 The privacy address belongs to the app, not to a version. It can only be changed
 while Apple has an app info that is open for changes, which there is when a new
@@ -56,6 +56,8 @@ NOTES = "docs/store/store-release-notes.txt"
 # The Mac doc keeps a REJECTED keyword set for the record, and it could come
 # first, so there the right one stands behind this marker.
 KEYWORD_MARKER = "**Use this one**"
+# In bytes, the only field Apple counts that way: an accented letter is two.
+MAX_KEYWORDS = 100
 
 
 def read_fields(doc: str, notes: str) -> tuple[dict[str, str], str | None, list[str]]:
@@ -67,7 +69,8 @@ def read_fields(doc: str, notes: str) -> tuple[dict[str, str], str | None, list[
                               % KEYWORD_MARKER)
     fields = {
         "description": lf.field(doc, "Description", 4000),
-        "keywords": lf.line_field(doc, "Keywords", 100, after=KEYWORD_MARKER if marked else None),
+        "keywords": lf.line_field(doc, "Keywords", MAX_KEYWORDS,
+                                  after=KEYWORD_MARKER if marked else None),
         "promotionalText": lf.line_field(doc, "Promotional text", 170),
         # REQUIRED by Apple on every update, and the one field that is per-version
         # rather than per-listing. Deliberately the SAME generic line the other two
@@ -78,21 +81,19 @@ def read_fields(doc: str, notes: str) -> tuple[dict[str, str], str | None, list[
         # it over, so it has to be written for each one.
         "whatsNew": notes.replace("\r\n", "\n").strip(),
     }
+    size = len(fields["keywords"].encode("utf-8"))
+    if size > MAX_KEYWORDS:
+        raise lf.ListingError('"Keywords" has %d bytes, the limit is %d. A letter with an accent '
+                              'is two bytes or more' % (size, MAX_KEYWORDS))
     if not fields["whatsNew"]:
         raise lf.ListingError("%s is empty" % NOTES)
     if lf.length(fields["whatsNew"]) > 4000:
         raise lf.ListingError("%s is over 4000 characters" % NOTES)
-    missing = []
+    found = lf.addresses(doc, (lf.SUPPORT, lf.WEBSITE, lf.PRIVACY))
     for key, heading in (("supportUrl", lf.SUPPORT), ("marketingUrl", lf.WEBSITE)):
-        value = lf.address(doc, heading)
-        if value is None:
-            missing.append(heading)
-        else:
-            fields[key] = value
-    privacy = lf.address(doc, lf.PRIVACY)
-    if privacy is None:
-        missing.append(lf.PRIVACY)
-    return fields, privacy, missing
+        if found[heading]:
+            fields[key] = found[heading]
+    return fields, found[lf.PRIVACY], [h for h, value in found.items() if not value]
 
 
 def send_version(api, version: dict, fields: dict[str, str], apply: bool) -> None:

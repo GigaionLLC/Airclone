@@ -561,17 +561,8 @@ def audit(ver):
         # which it must be; asc_listing.py sends it.
         with open(DOC, encoding="utf-8") as fh:
             text = fh.read()
-        for f, heading in (("supportUrl", listing_fields.SUPPORT),
-                           ("marketingUrl", listing_fields.WEBSITE)):
-            try:
-                due = listing_fields.address(text, heading)
-            except listing_fields.ListingError as e:
-                row(f + " as in the doc", False, str(e))
-                continue
-            if due is not None:
-                have = a.get(f) or ""
-                row(f + " as in the doc", have == due,
-                    due if have == due else "%s, the doc says %s" % (have or "EMPTY", due))
+        for line in listing_fields.audit_addresses(text, a):
+            row(*line)
         sets = call("GET",
                     "/v1/appStoreVersionLocalizations/%s/appScreenshotSets" % loc["id"])
         found, whole = [], True

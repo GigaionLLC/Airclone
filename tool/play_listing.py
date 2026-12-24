@@ -118,9 +118,11 @@ def send_texts(edit: play_edit.Edit, texts: dict[str, str], write: bool) -> bool
         edit.put(path, {**live, **texts}, "listings.update")
         now = edit.get(path, "listings.get")
         for key, heading, _ in TEXTS:
-            if (now.get(key) or "").split() != texts[key].split():
+            if not lf.same_text(now.get(key), texts[key]):
                 raise play_edit.PlayError(
-                    "%s reads back differently from what was sent" % heading)
+                    "%s reads back differently from what was sent (%d lines, sent were %d)"
+                    % (heading, len((now.get(key) or "").splitlines()),
+                       len(texts[key].splitlines())))
         if now.get("video") != live.get("video"):
             raise play_edit.PlayError("the video of the listing changed; nothing is sent")
     return True
@@ -171,8 +173,13 @@ def send_sets(edit: play_edit.Edit, sets: dict[str, list[pathlib.Path]], write: 
         print("  %s: %d there now, replaced by %d:" % (slot, len(there), len(files)))
         for p in files:
             print("    %-28s %s" % (p.name, play_images.verify(p, slot)))
-        if write:
-            play_images.replace_set(edit, LANGUAGE, slot, files)
+        if write and not play_images.replace_set(edit, LANGUAGE, slot, files):
+            # It would be public in this order, and nobody would look before.
+            raise play_edit.PlayError(
+                "Google lists the %s in another order than they were sent. Send the page "
+                "without pictures (pictures=false, or --no-pictures), and this set alone with "
+                "play-images.yml, which goes on; then look at the order in Play Console."
+                % slot)
     return changed
 
 
@@ -229,7 +236,7 @@ def main(argv: list[str] | None = None) -> int:
     doc_path = pathlib.Path(args.doc)
     try:
         doc = doc_path.read_text(encoding="utf-8")
-        texts, website = read_texts(doc), lf.address(doc, lf.WEBSITE)
+        texts, website = read_texts(doc), lf.addresses(doc, (lf.WEBSITE,))[lf.WEBSITE]
     except OSError as e:
         play_images.fail("can't read %s: %s" % (doc_path, e.strerror))
     except lf.ListingError as e:
@@ -240,6 +247,9 @@ def main(argv: list[str] | None = None) -> int:
     for key, heading, limit in TEXTS:
         print("  %-18s %4d of %d characters" % (heading, lf.length(texts[key]), limit))
     print("  %-18s %s" % ("Website", website or "not in the document"))
+    if website is None:
+        print('::warning::%s has no "## %s". The website stays as it is in the store.'
+              % (doc_path.as_posix(), lf.WEBSITE))
     for slot, files in sets.items():
         print("  %-22s %d pictures" % (slot, len(files)))
     cut = lf.wrapped_lines(texts["fullDescription"])

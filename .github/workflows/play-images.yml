@@ -8,8 +8,9 @@ name: Play Store listing images
 # already in the repo and the API takes them directly, so the manual step was
 # only ever a habit.
 #
-#   docs/store/play/tv/     Android TV  (tvScreenshots)
-#   docs/store/play/phone/  phone       (phoneScreenshots)
+#   docs/store/play/tv/                 Android TV  (tvScreenshots)
+#   docs/store/play/store-ready/phone/  phone       (phoneScreenshots)
+#   docs/store/play/phone/ has the raw 1080x2400 ones, which the tool refuses.
 #
 # For the texts and the four screenshot sets together, use play-listing.yml. This
 # one is for a single slot, and for the icon, feature graphic and TV banner.

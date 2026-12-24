@@ -23,6 +23,8 @@ import struct
 import sys
 import tempfile
 import unittest
+import zlib
+from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tool"))
@@ -30,6 +32,7 @@ import asc_api  # noqa: E402
 import asc_listing  # noqa: E402
 import asc_screenshots  # noqa: E402
 import listing_fields as lf  # noqa: E402
+import picture_alpha  # noqa: E402
 import play_edit  # noqa: E402
 import play_images  # noqa: E402
 import play_listing  # noqa: E402
@@ -44,6 +47,31 @@ def png(w: int, h: int, tag: str = "") -> bytes:
     """The start of a PNG, which is all the checks read."""
     return (b"\x89PNG\r\n\x1a\n" + struct.pack(">I", 13) + b"IHDR"
             + struct.pack(">II", w, h) + b"\x08\x02\x00\x00\x00" + tag.encode())
+
+
+def real_png(alpha=lambda x, y: 255, w: int = 7, h: int = 11, deep: int = 1, shape=None) -> bytes:
+    """A whole PNG with colours and alpha, its lines stored with all five filters in turn.
+
+    `shape` writes another size into the header than there are pixels.
+    """
+    def chunk(kind: bytes, body: bytes) -> bytes:
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+
+    step, raw, above = 4 * deep, b"", bytes(w * 4 * deep)
+    for y in range(h):
+        line = b"".join(bytes([(x * 37 + y * 11 + c) % 256 for c in range(3 * deep)]
+                              + [alpha(x, y)] * deep) for x in range(w))
+        kind, stored = y % 5 if y < 5 else (y + 2) % 5, bytearray()
+        for i, value in enumerate(line):
+            a = line[i - step] if i >= step else 0
+            b, c = above[i], above[i - step] if i >= step else 0
+            p = a + b - c
+            paeth = min((abs(p - a), 0, a), (abs(p - b), 1, b), (abs(p - c), 2, c))[2]
+            stored.append((value - (0, a, b, (a + b) // 2, paeth)[kind]) % 256)
+        raw, above = raw + bytes([kind]) + bytes(stored), line
+    head = struct.pack(">IIBBBBB", *(shape or (w, h)), 8 * deep, 6, 0, 0, 0)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", head) + chunk(b"IDAT", zlib.compress(raw))
+            + chunk(b"IEND", b""))
 
 
 @contextlib.contextmanager
@@ -97,9 +125,80 @@ class FieldsTest(unittest.TestCase):
         with self.assertRaisesRegex(lf.ListingError, "must be exactly"):
             lf.address("## Website Address\n```\n%s\n```\n" % SITE, lf.WEBSITE)
 
+    def test_addresses_are_all_there_or_none(self) -> None:
+        needed = (lf.SUPPORT, lf.WEBSITE, lf.PRIVACY)
+        self.assertEqual(lf.addresses("## Other\n", needed), dict.fromkeys(needed))
+        self.assertEqual(lf.addresses(ADDRESSES, needed),
+                         {lf.SUPPORT: GUIDE, lf.WEBSITE: SITE, lf.PRIVACY: PRIVACY})
+        for name in needed:
+            head = "## " + name
+            for bad, why in (("Gone", 'no heading "%s"' % head), ("", "no heading"),
+                             (" " + head, "must be exactly"), ("##" + name, "must be exactly"),
+                             (head.replace("address", "adress"), "must be exactly")):
+                with self.subTest(bad), self.assertRaisesRegex(lf.ListingError, why):
+                    lf.addresses(ADDRESSES.replace(head, bad), (name,))
+
+    def test_a_lone_misspelled_address_is_not_an_older_document(self) -> None:
+        with self.assertRaisesRegex(lf.ListingError, "must be exactly"):
+            lf.addresses("## Website adress\n```\n%s\n```\n" % SITE, (lf.WEBSITE,))
+
+    def test_audit_of_the_addresses(self) -> None:
+        def ok(doc: str, **live) -> list[bool]:
+            return [good for _, good, _ in lf.audit_addresses(doc, live)]
+        self.assertEqual(ok(ADDRESSES, supportUrl=GUIDE, marketingUrl=SITE), [True, True])
+        self.assertEqual(ok(ADDRESSES, supportUrl="https://old.example/"), [False, False])
+        self.assertEqual(ok(ADDRESSES.replace("## Support address", "## Gone")), [False])
+        self.assertIn("NOT CHECKED", lf.audit_addresses("## Other\n", {})[0][2])
+
+    def test_same_text(self) -> None:
+        self.assertTrue(lf.same_text("One \r\n\r\nTwo\r\n", "One\n\nTwo"))
+        for other in ("One Two", "One\nTwo", "One\n\n\nTwo", None):
+            with self.subTest(other):
+                self.assertFalse(lf.same_text(other, "One\n\nTwo"))
+
     def test_wrapped_lines(self) -> None:
         self.assertEqual(lf.wrapped_lines("x" * 60 + "\nand so on"), 1)
         self.assertEqual(lf.wrapped_lines("x" * 60 + "\n\nNext\n• one\n• two"), 0)
+
+
+class SeeThroughTest(unittest.TestCase):
+    def test_solid_pictures_with_an_alpha_channel(self) -> None:
+        for deep in (1, 2):
+            for w, h in ((7, 11), (1, 12), (9, 1)):
+                with self.subTest(deep=deep, w=w, h=h):
+                    self.assertFalse(picture_alpha.see_through(real_png(w=w, h=h, deep=deep)))
+
+    def test_one_pixel_anywhere_is_found(self) -> None:
+        for deep in (1, 2):
+            for at in ((x, y) for x in range(7) for y in range(11)):
+                with self.subTest(at, deep=deep):
+                    self.assertTrue(picture_alpha.see_through(
+                        real_png(lambda x, y: 254 if (x, y) == at else 255, deep=deep)))
+
+    def test_no_alpha_channel_and_damaged(self) -> None:
+        self.assertFalse(picture_alpha.see_through(png(5, 5)))
+        whole = real_png()
+        for bad in (whole[:60], real_png(shape=(7, 12))):
+            with self.assertRaisesRegex(ValueError, "damaged"):
+                picture_alpha.see_through(bad)
+
+    def test_both_stores_refuse_it(self) -> None:
+        see, solid = (real_png(lambda x, y: a, shape=None) for a in (0, 255))
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "01-x.png"
+            # The size rules are other tests; here a tiny picture is fine.
+            with mock.patch.object(play_images, "verify", return_value=""), \
+                    mock.patch.dict(asc_screenshots.SIZES, mac=((7, 11),)):
+                path.write_bytes(solid)
+                asc_screenshots.local_shots(tmp, "mac")
+                play_images.pictures(pathlib.Path(tmp), "tvScreenshots")
+                path.write_bytes(see)
+                with self.assertRaisesRegex(asc_api.AscError, "see-through"):
+                    asc_screenshots.local_shots(tmp, "mac")
+                with quiet() as (_, err), self.assertRaises(SystemExit):
+                    play_images.pictures(pathlib.Path(tmp), "tvScreenshots")
+                self.assertIn("see-through", err.getvalue())
+                play_images.pictures(pathlib.Path(tmp), "icon")
 
 
 class RepoDocumentsTest(unittest.TestCase):
@@ -109,7 +208,7 @@ class RepoDocumentsTest(unittest.TestCase):
         doc = (ROOT / play_listing.DOC).read_text(encoding="utf-8")
         self.assertEqual(set(play_listing.read_texts(doc)),
                          {"title", "shortDescription", "fullDescription"})
-        lf.address(doc, lf.WEBSITE)
+        lf.addresses(doc, (lf.WEBSITE,))
         with quiet():
             play_listing.read_sets((ROOT / play_listing.DOC).parent)
 
@@ -141,6 +240,8 @@ class Play:
 
     def __init__(self, fail_at: dict[str, Answer] | None = None) -> None:
         self.fail_at = fail_at or {}
+        self.fail_exactly: dict[str, Exception] = {}
+        self.flatten = self.backwards = False
         self.live = {
             "listings": {
                 "en-US": {"language": "en-US", "title": "Old", "shortDescription": "Old short",
@@ -163,6 +264,8 @@ class Play:
                 if isinstance(bad, Exception):
                     raise bad
                 return bad
+        if self.calls[-1] in self.fail_exactly:
+            raise self.fail_exactly[self.calls[-1]]
         if method == "POST" and path == "":
             self.edit = json.loads(json.dumps(self.live))
             return Answer({"id": "e1"})
@@ -184,7 +287,10 @@ class Play:
         language, _, slot = path[len("/listings/"):].partition("/")
         if not slot:
             if method == "PUT":
-                self.edit["listings"][language] = json.loads(data)
+                sent = json.loads(data)
+                if self.flatten:
+                    sent["fullDescription"] = " ".join(sent["fullDescription"].split())
+                self.edit["listings"][language] = sent
             return Answer(self.edit["listings"][language])
         images = self.edit["images"].setdefault(slot, [])
         if method == "DELETE":
@@ -195,6 +301,8 @@ class Play:
             image = {"id": "i%d" % self.count, "sha256": hashlib.sha256(data).hexdigest()}
             images.append(image)
             return Answer({"image": image})
+        if self.backwards:
+            images = images[::-1]
         return Answer({"images": images} if images else {})
 
     def get(self, url):
@@ -305,6 +413,57 @@ class PlayTest(unittest.TestCase):
                 self.run_it(Play({":commit": lost}), "apply")
             self.assertTrue(e.exception.unsure)
 
+    def test_a_broken_connection_is_a_plain_sentence(self) -> None:
+        sign_in = type("RefreshError", (Exception,), {"__module__": "google.auth.exceptions"})
+        whole = Play()
+        self.run_it(whole, "apply")
+        for step in sorted(set(whole.calls) - {"POST :commit"}):
+            for lost in (ConnectionError("gone"), TimeoutError("slow"), sign_in("no")):
+                with self.subTest(step, lost=lost):
+                    play = Play()
+                    play.fail_exactly = {step: lost}
+                    before = json.dumps(play.live)
+                    with self.assertRaisesRegex(play_edit.PlayError, "no answer from Google") as e:
+                        self.run_it(play, "apply")
+                    self.assertFalse(e.exception.unsure)
+                    self.assertEqual(json.dumps(play.live), before)
+        play = Play({":commit": sign_in("no")})
+        with self.assertRaisesRegex(play_edit.PlayError, "was not sent") as e:
+            self.run_it(play, "apply")
+        self.assertFalse(e.exception.unsure)
+
+    def test_our_own_mistakes_are_not_called_a_connection_error(self) -> None:
+        with self.assertRaises(KeyError):
+            self.run_it(Play({"GET /details": KeyError("x")}), "report")
+
+    def test_lost_line_breaks_are_not_committed(self) -> None:
+        for mode in ("validate", "apply"):
+            play = Play()
+            play.flatten = True
+            before = json.dumps(play.live)
+            with self.subTest(mode), self.assertRaisesRegex(
+                    play_edit.PlayError, "Full description reads back differently"):
+                self.run_it(play, mode)
+            self.assertEqual(json.dumps(play.live), before)
+
+    def test_another_picture_order_is_not_committed(self) -> None:
+        for mode in ("validate", "apply"):
+            play = Play()
+            play.backwards = True
+            before = json.dumps(play.live)
+            with self.subTest(mode), self.assertRaisesRegex(play_edit.PlayError, "another order"):
+                self.run_it(play, mode)
+            self.assertEqual(json.dumps(play.live), before)
+
+    def test_one_picture_can_be_added_but_is_no_set(self) -> None:
+        phone = self.folder / "store-ready/phone"
+        for name in ("02", "03", "04"):
+            (phone / (name + "-x.png")).unlink()
+        self.assertEqual(len(play_images.pictures(phone, "phoneScreenshots", whole=False)), 1)
+        with quiet() as (_, err), self.assertRaises(SystemExit):
+            play_images.pictures(phone, "phoneScreenshots")
+        self.assertIn("2 to 8", err.getvalue())
+
     def test_no_english_page_is_refused(self) -> None:
         play = Play()
         del play.live["listings"]["en-US"]
@@ -366,6 +525,8 @@ class Apple:
                         for k in self.infos}
         self.shots: list[dict] = []
         self.has_set, self.processed, self.count = True, processed, 0
+        # So many looks at the list, after this call, miss the newest picture.
+        self.late, self.late_after = 0, "PATCH /v1/appScreenshots/"
 
     def add(self, name: str, checksum: str | None) -> dict:
         self.count += 1
@@ -409,6 +570,9 @@ class Apple:
             if method == "PATCH":
                 order = [d["id"] for d in body["data"]]
                 self.shots.sort(key=lambda s: order.index(s["id"]))
+            if method == "GET" and self.late and any(self.late_after in w for w in self.writes):
+                self.late -= 1
+                return {"data": [{"id": s["id"]} for s in self.shots[1:]]}
             return {"data": [{"id": s["id"]} for s in self.shots]}
         if path.endswith("/appScreenshots") and method == "GET":
             return {"data": list(reversed(self.shots))}
@@ -443,6 +607,19 @@ class AppleTextTest(unittest.TestCase):
         self.assertNotIn("supportUrl", fields)
         self.assertIsNone(privacy)
         self.assertEqual(len(missing), 3)
+
+    def test_a_lost_address_heading_is_refused(self) -> None:
+        for name in lf.ADDRESSES:
+            with self.subTest(name), self.assertRaisesRegex(lf.ListingError, name):
+                asc_listing.read_fields(APPLE_DOC.replace("## " + name, "Gone"), "Notes")
+
+    def test_keywords_are_counted_in_bytes(self) -> None:
+        def read(words: str) -> str:
+            return asc_listing.read_fields(APPLE_DOC.replace("\na,b\n", "\n%s\n" % words),
+                                           "Notes")[0]["keywords"]
+        self.assertEqual(len(read("\u00e9" * 50)), 50)
+        with self.assertRaisesRegex(lf.ListingError, "102 bytes, the limit is 100"):
+            read("\u00e9" * 51)
 
     def send(self, api: Apple, apply: bool, want: str | None = None) -> str:
         with quiet() as (out, _):
@@ -534,6 +711,22 @@ class ApplePicturesTest(unittest.TestCase):
         with self.assertRaisesRegex(asc_api.AscError, "--replace"):
             self.fill(api, replace=False)
         self.assertEqual(api.writes, [])
+
+    def test_a_list_that_is_late_is_looked_at_again(self) -> None:
+        for call in ("PATCH /v1/appScreenshots/", "PATCH /v1/appScreenshotSets/"):
+            with self.subTest(call):
+                api = Apple()
+                api.late, api.late_after = 3, call
+                self.fill(api)
+                self.assertEqual((self.names(api), api.late), (["01", "02", "10"], 0))
+
+    def test_a_picture_that_never_shows_up_is_an_error(self) -> None:
+        api = Apple()
+        api.late = 10 ** 9
+        clock = iter(range(0, 10 ** 6, 100))
+        with mock.patch.object(asc_screenshots.time, "monotonic", lambda: next(clock)), \
+                self.assertRaisesRegex(asc_api.AscError, "not in the set after 5 minutes"):
+            self.fill(api)
 
     def test_a_refused_picture_is_an_error(self) -> None:
         with self.assertRaisesRegex(asc_api.AscError, "refused a picture"):

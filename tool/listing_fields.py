@@ -19,6 +19,7 @@ import re
 WEBSITE = "Website address"
 SUPPORT = "Support address"
 PRIVACY = "Privacy policy address"
+ADDRESSES = (WEBSITE, SUPPORT, PRIVACY)
 
 # No store documents a limit for addresses. 255 is what the forms take.
 MAX_ADDRESS = 255
@@ -55,6 +56,19 @@ def _bare(heading: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", re.sub(r"\(.*", "", heading).lower()).strip()
 
 
+def _almost(doc: str, name: str) -> tuple[int, str] | None:
+    """(line number, line) that was surely meant to be this heading, but isn't it."""
+    fenced = False
+    for n, line in enumerate(doc.split("\n")):
+        if line.startswith("```"):
+            fenced = not fenced
+        elif not fenced:
+            m = re.match(r"\s*#+\s*(.*)", line)
+            if m and difflib.SequenceMatcher(None, _bare(m.group(1)), _bare(name)).ratio() > 0.85:
+                return n, line
+    return None
+
+
 def section(doc: str, name: str) -> str | None:
     """The text under "## name", up to the next heading of level 1 or 2.
 
@@ -68,10 +82,10 @@ def section(doc: str, name: str) -> str | None:
         raise ListingError('"## %s" is there %d times (lines %s); it must be there once'
                            % (name, len(hits), ", ".join(str(n + 1) for n in hits)))
     if not hits:
-        for n, level, text in heads:
-            if _bare(text) == _bare(name):
-                raise ListingError('line %d says "%s %s"; it must be exactly "## %s"'
-                                   % (n + 1, "#" * level, text, name))
+        almost = _almost(doc, name)
+        if almost:
+            raise ListingError('line %d says "%s"; it must be exactly "## %s"'
+                               % (almost[0] + 1, almost[1], name))
         return None
     end = next((n for n, level, _ in heads if n > hits[0] and level <= 2), len(lines))
     return "\n".join(lines[hits[0] + 1:end])
@@ -129,8 +143,8 @@ def line_field(doc: str, name: str, limit: int, *, after: str | None = None) -> 
 def address(doc: str, name: str) -> str | None:
     """An https address, or None when the document doesn't have the heading.
 
-    A document without the heading is an older one. Its caller leaves what is in
-    the store alone and says so. A heading without a proper address is a mistake.
+    A heading without a proper address is a mistake. For what a missing heading
+    means, use addresses().
     """
     if section(doc, name) is None:
         return None
@@ -138,6 +152,49 @@ def address(doc: str, name: str) -> str | None:
     if not re.fullmatch(r"https://[a-z0-9-]+(\.[a-z0-9-]+)+(/[^\s\"'<>\\]*)?", text):
         raise ListingError('"%s" is not a plain https address: %s' % (name, text))
     return text
+
+
+def addresses(doc: str, needed: tuple[str, ...]) -> dict[str, str | None]:
+    """The addresses of the document that a store needs, all of them or none.
+
+    A document with none of the three headings is an older one: every value is None,
+    and the caller leaves what is in the store alone and says so. A document with
+    some of them has lost one, and that is refused, or the old address would stay
+    in the store without anybody noticing.
+    """
+    found = {name: address(doc, name) for name in ADDRESSES}
+    gone = [name for name in needed if found[name] is None]
+    if gone and any(found.values()):
+        raise ListingError("the document has no heading %s, but it has other addresses"
+                           % " and no heading ".join('"## %s"' % name for name in gone))
+    return {name: found[name] for name in needed}
+
+
+def audit_addresses(doc: str, live: dict) -> list[tuple[str, bool, str]]:
+    """Is what the App Store has what the document says? (name, is it, words) each."""
+    try:
+        due = addresses(doc, (SUPPORT, WEBSITE, PRIVACY))
+    except ListingError as e:
+        return [("addresses as in the doc", False, str(e))]
+    if not any(due.values()):
+        return [("addresses as in the doc", True, "NOT CHECKED - the doc has none")]
+    rows = []
+    for key, name in (("supportUrl", SUPPORT), ("marketingUrl", WEBSITE)):
+        have = live.get(key) or ""
+        rows.append((key + " as in the doc", have == due[name], due[name] if have == due[name]
+                     else "%s, the doc says %s" % (have or "EMPTY", due[name])))
+    return rows
+
+
+def same_text(a: str | None, b: str | None) -> bool:
+    """The same text, line for line. Only spaces at the ends of lines are forgiven.
+
+    Line breaks count: a store page that lost them is one long paragraph.
+    """
+    def lines(text: str | None) -> list[str]:
+        text = (text or "").replace("\r\n", "\n").strip()
+        return [line.rstrip() for line in text.split("\n")]
+    return lines(a) == lines(b)
 
 
 def wrapped_lines(text: str) -> int:
