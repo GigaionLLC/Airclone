@@ -205,16 +205,16 @@ Airclone is a file manager for cloud storage that the user already owns. There i
 
 The first time it opens, the app asks which look to use. Press "Use this look"; it can be changed later in Settings under Appearance.
 
-NEW IN 1.2.1
-- Split: the "Split" button shows two folders at once, side by side. It is in the row of tabs in Windows Style, in the toolbar in macOS Style and in the header in Linux Style. The new side asks what to show, and files can be dragged from one side to the other.
-- Side bar: pinned folders and clouds can be put in another order, by dragging or with "Move up" and "Move down" in their menu.
-- macOS Style is new in this edition.
-
 On guideline 5.2.5: one of the looks to choose from is called "macOS Style". It arranges the window in the way Mac users are used to, with a side bar and folders side by side in columns. It is not the default; the user has to choose it. None of its icons or artwork are Apple's: they are our own, apart from a few open source ones. The app's own name and icon stay in the menu bar and the Dock, and the app does not claim to be made by, or connected with, Apple.
 
 To try it without configuring a real cloud account: no folder of the Mac is listed at first, which is deliberate — a sandboxed build seeds no folders of its own, because under the sandbox the home directory is redirected into the app's container and a seeded entry would point somewhere that is not the user's folder. Open the "New" menu and choose "Add a folder to the navigation pane…" to grant access to any folder through the standard macOS panel, then browse, copy and move files within it — this exercises the same transfer engine used for cloud remotes.
 
 To try a cloud remote, open the "New" menu, choose "Add a remote…" and pick any provider; the app walks through that provider's normal setup.
+
+NEW IN 1.2.1
+- Split: the "Split" button shows two folders at once, side by side. It is in the row of tabs in Windows Style, in the toolbar in macOS Style and in the header in Linux Style. The new side asks what to show, and files can be dragged from one side to the other.
+- Side bar: pinned folders and clouds can be put in another order, by dragging or with "Move up" and "Move down" in their menu.
+- macOS Style is new in this edition.
 
 On code execution (guidelines 2.5.2 / 4.7): this build spawns no processes and downloads no code. The rclone engine is statically bundled and runs in-process, which is why mounting a cloud as a disk and archive create/extract are absent from this edition.
 
