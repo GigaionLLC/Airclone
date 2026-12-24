@@ -3,6 +3,7 @@
 //   screen mode ID W H SCALE     sets a mode of W x H points at SCALE pixels a point
 //   screen main ID               makes it the main display, the one at 0,0
 //   screen windows [NAME]        id, layer, x y w h, owner, title of what is on screen
+//   screen dark on|off           the appearance of the system, title bars too
 //   screen place NAME X Y W H    moves and resizes the front window of an app
 import AppKit
 import ApplicationServices
@@ -67,7 +68,12 @@ case "place":
   app.activate(options: [])
   let ax = AXUIElementCreateApplication(app.processIdentifier)
   var v: CFTypeRef?
-  let e = AXUIElementCopyAttributeValue(ax, kAXWindowsAttribute as CFString, &v)
+  var e = AXError.cannotComplete
+  for _ in 0..<60 {  // it does not answer while it starts its engine
+    e = AXUIElementCopyAttributeValue(ax, kAXWindowsAttribute as CFString, &v)
+    if e == .success && !((v as? [AXUIElement]) ?? []).isEmpty { break }
+    usleep(500_000)
+  }
   guard e == .success, let win = (v as? [AXUIElement])?.first else { die("no window through accessibility: \(e.rawValue), trusted \(AXIsProcessTrusted())") }
   for _ in 0..<2 {  // the size may be cut to the display it stood on before
     var p = CGPoint(x: x, y: y), s = CGSize(width: w, height: h)
@@ -75,5 +81,11 @@ case "place":
     AXUIElementSetAttributeValue(win, kAXSizeAttribute as CFString, AXValueCreate(.cgSize, &s)!)
     usleep(300_000)
   }
+case "dark":
+  // Private, and the only way that asks nobody. Every app hears of it at once.
+  guard let lib = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_NOW),
+    let f = dlsym(lib, "SLSSetAppearanceThemeLegacy") else { die("cannot change the appearance") }
+  unsafeBitCast(f, to: (@convention(c) (Bool) -> Void).self)(a.count > 1 && a[1] == "on")
+  usleep(500_000)
 default: die("displays | mode | main | windows | place")
 }

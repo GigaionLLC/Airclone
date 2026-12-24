@@ -50,8 +50,8 @@ open_app() { # [arguments]
   open -n "$APP" --args "$@"
   for _ in $(seq 60); do window >/dev/null && break; sleep 0.5; done
   window >/dev/null || { say "no window"; "$TOOLS/screen" windows; return 1; }
-  sleep 1
   "$TOOLS/screen" place Airclone "$WIN_X" "$WIN_Y" "$WIN_W" "$WIN_H" || say "the window was not placed"
+  sleep 5 # "Starting Airclone", then the folders
   say "window: $("$TOOLS/screen" windows Airclone | head -3 | tr '\n' ';')"
 }
 window() { "$TOOLS/screen" windows Airclone | awk '$2 == 0 && $5 > 300 { print $1; f = 1; exit } END { exit !f }'; }
@@ -90,14 +90,14 @@ seed() { # explorer|linux light|dark TABS
   pref interface_scale float "$SCALE"
   pref restore_tabs bool true
   pref window_tabs_v1 string "$3"
-  if [ "$2" = dark ]; then defaults write -g AppleInterfaceStyle Dark; else defaults delete -g AppleInterfaceStyle 2>/dev/null; fi
+  if [ "$2" = dark ]; then "$TOOLS/screen" dark on; else "$TOOLS/screen" dark off; fi
   views "${VIEW:-large}" "${VIEW2:-}"
 }
 
 # --- mouse and keys. A point is one of the headless lab (tool/headless), where the
 # clicks were worked out: run.sh 2304x1248 --ui-scale 2.2 is this window without its
 # title bar, in pixels: two to a point (LAB is that number, times 1000).
-TITLE="${TITLE:-28}"
+TITLE="${TITLE:-32}"
 at() { echo "$((WIN_X + $1 * 1000 / LAB)),$((WIN_Y + TITLE + $2 * 1000 / LAB))"; }
 click() { cliclick "c:$(at "$1" "$2")"; sleep 0.6; }
 double() { cliclick "dc:$(at "$1" "$2")"; sleep 0.6; }
@@ -114,12 +114,12 @@ picture() { # NAME    now; the window alone, and the whole screen beside it
   screencapture -x "$OUT/$1-screen.png"
   say "$1: $(sips -g pixelWidth -g pixelHeight "$OUT/$1.png" 2>/dev/null | awk '/pixel/ { printf "%s ", $2 }') on top: $("$TOOLS/screen" windows | awk '$2 >= 0 && $2 < 24' | cut -d' ' -f2,7- | head -6 | tr '\n' ';')"
 }
-still() { # NAME [SECONDS]    once nothing has changed for 2 s, at most SECONDS
+still() { # NAME [SECONDS]    once nothing has changed for 3 s, at most SECONDS
   local id a b n=0 end=$(($(date +%s) + ${2:-40})); id="$(window)" || return 1
   a=""
   while [ "$(date +%s)" -lt "$end" ]; do
     screencapture -x -o -l "$id" /tmp/still.png; b="$(md5 -q /tmp/still.png)"
-    if [ "$a" = "$b" ]; then n=$((n + 1)); [ "$n" -ge 4 ] && break; else n=0; a="$b"; fi
+    if [ "$a" = "$b" ]; then n=$((n + 1)); [ "$n" -ge 6 ] && break; else n=0; a="$b"; fi
     sleep 0.5
   done
   picture "$1"

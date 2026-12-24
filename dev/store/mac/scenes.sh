@@ -1,5 +1,5 @@
-# The pictures of the Mac App Store. Sourced by shots.sh. The Mac has 28 points of
-# title bar more than the lab, or TITLE says how many.
+# The pictures of the Mac App Store. Sourced by shots.sh. The Mac has a title
+# bar more than the lab (TITLE in shots.sh).
 trip="$(place 'Home server' 'Photos/Summer trip')"
 photos="$(place 'Home server' 'Photos')"
 best="$(place 'Photo archive' 'Best of summer')"

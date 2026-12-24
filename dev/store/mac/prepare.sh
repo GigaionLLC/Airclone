@@ -13,7 +13,7 @@ mkdir -p "$out"; out="$(cd "$out" && pwd)"
 tools="$RUNNER_TEMP/tools"; mkdir -p "$tools"
 
 echo "== the machine"
-sw_vers; uname -m; csrutil status; echo "user $(id -un), session $(launchctl managername)"
+sw_vers -productVersion; uname -m; csrutil status; echo "user $(id -un), session $(launchctl managername)"
 sudo -n true && echo "sudo works" || echo "NO sudo"
 p=$$; while [ "${p:-1}" -gt 1 ]; do ps -o pid=,ppid=,comm= -p "$p"; p="$(ps -o ppid= -p "$p" | tr -d ' ')"; done
 
