@@ -20,9 +20,8 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
 `tool/check-docs.py`, `tool/carveout_paths.py`, system index; removed `CLA.md`, `CLA-CORPORATE.md`, `cla.yml`, `tool/cla_check.py`
 and its tests
 **Database/API Changes:** Rulesets "main: contributors have signed the CLA" and "cla-signatures" removed
-**Summary:** Jake found the agreement confusing for users. Contributing now grants Gigaion a permanent permission to use the
-work under any license, and the author keeps the copyright. Before, the copyright was transferred and each author signed in a
-comment. Nobody had ever signed, and no outside pull request was ever merged, so nothing is lost.
+**Summary:** Jake found the agreement confusing for users. Contributing itself now transfers the copyright to Gigaion,
+with a permanent permission for any use behind it, and the author may go on using the work. Before, each author signed in a comment. Nobody had ever signed, and no outside pull request was ever merged, so nothing is lost.
 
 ## [2026-12-24] - Store page tools: repairs after a second reading
 

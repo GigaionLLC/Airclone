@@ -41,12 +41,16 @@ people and AI agents alike. These rules come up most:
 
 There is nothing to sign. **By contributing to this repository, you agree to these terms:**
 
-- **You allow Gigaion, LLC to use your contribution in any way**, in Airclone and in anything else it makes: to copy,
-  change, publish, sell and license it, under any license, open or closed, and to pass these rights on. This permission
-  is worldwide, free of charge and permanent, and cannot be taken back. It includes any patent of yours that your
-  contribution needs, and you will not use moral rights against such use.
-- **You keep the rights to your own work.** You can go on using it for anything you like.
-- **You confirm that you may give this permission:** the work is yours, and if your employer or somebody else has rights
+- **Your contribution becomes the property of Gigaion, LLC.** You hereby transfer the copyright in it to Gigaion, which
+  publishes Airclone, at the moment you contribute it. Opening the pull request, or sending the contribution in another
+  way, is your signature for this.
+- **Gigaion may use it in any way**, in Airclone and in anything else it makes: copy, change, publish, sell and license it,
+  under any license, open or closed. Where the transfer is not possible or not valid, you give Gigaion this permission
+  instead: worldwide, free of charge, permanent, not to be taken back, and with the right to pass it on. In both cases it
+  includes any patent of yours that your contribution needs, and you will not use moral rights against such use.
+- **You can go on using your own work.** Gigaion gives you a permanent, free permission to use what you contributed for
+  anything you like, also in other projects.
+- **You confirm that you may do this:** the work is yours, and if your employer or somebody else has rights
   to it, they have agreed. If you are not an adult where you live, a parent or guardian has agreed. Say so clearly when a
   part comes [from somewhere else](#code-from-somewhere-else); that part stays under its own license.
 
@@ -54,7 +58,8 @@ A contribution is anything you send to be included in the project, such as a pul
 pictures in an issue. It comes as it is, without a warranty, and Gigaion does not have to use it.
 
 **Why we need this.** Airclone is also sold in app stores, whose terms do not fit the AGPLv3. Gigaion can only publish it
-there if it may license all of the code on other terms too. Every version already released under the AGPLv3 stays under the
+there if it may license all of the code on other terms too, and only an owner can act against somebody who copies Airclone and
+ignores its license. Every version already released under the AGPLv3 stays under the
 AGPLv3 for everyone who has a copy.
 
 ## Using AI tools

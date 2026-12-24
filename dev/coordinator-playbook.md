@@ -21,7 +21,7 @@ this page and AGENT.md disagree, AGENT.md wins. Stop and report the difference.
 | Open a branch and PR for docs, tests, tooling or app code | Agent | Nothing ships until merge |
 | Merge your own PR once every check is green | Agent | CI is the gate. Not for carve-outs (below) |
 | Merge a Dependabot actions PR | Agent, after the checks in step 6 | It changes workflows, so read the diff |
-| Merge an outside contributor's PR | Agent, only after step 5 | Gigaion must be allowed to license every line |
+| Merge an outside contributor's PR | Agent, only after step 5 | Gigaion must own, or be allowed to license, every line |
 | Post any reply on an issue or discussion | **Jake's OK** for that reply | Public words in Jake's name |
 | Close an issue without a reply, label, or transfer | Agent | Housekeeping, but say why in your notes |
 | Anything in a carve-out: signing, secrets, security review, money | **Claude or Jake** | A DeepSeek coordinator writes a brief for the Opus advisor and stops |
@@ -115,7 +115,7 @@ until the fix is in a release users can download. Show Jake the draft; post only
 
 1. Read the diff on GitHub (`gh pr diff <n>`). Do not check it out (rule 19).
 2. Let hosted CI run it. A first-time contributor's run may need approval in the Actions tab: that is Jake's click.
-3. Rights: contributing grants them ([terms](../CONTRIBUTING.md#your-contribution-and-its-rights)), nobody signs. Stop and ask
+3. Rights: contributing transfers the copyright to Gigaion ([terms](../CONTRIBUTING.md#your-contribution-and-its-rights)), nobody signs. Stop and ask
    Jake if the author took the sentence out of the description or objects to it, if code comes from somewhere else, or if it
    is a large piece of work.
 4. Review it like your own change. Anything in the carve-outs: advisor review first.
