@@ -6,6 +6,10 @@
 </p>
 
 <p align="center">
+  Official website: <b><a href="https://airclone.app/">airclone.app</a></b>
+</p>
+
+<p align="center">
   <b><a href="#downloads-and-price">Download</a></b> for Windows, macOS, Linux, Android, iPhone and iPad
   &nbsp;·&nbsp; <a href="#first-steps">First steps</a>
   &nbsp;·&nbsp; <a href="docs/guide/README.md">User guide</a>
@@ -164,7 +168,7 @@ with rclone share, so it will be slow and often fail. Airclone can't change that
 
 ## Help and questions
 
-- **How do I…?** Look in the [user guide](docs/guide/README.md) or ask in [Discussions](https://github.com/GigaionLLC/Airclone/discussions).
+- **How do I…?** Look in the [user guide](docs/guide/README.md), search it on [airclone.app](https://airclone.app/guide/), or ask in [Discussions](https://github.com/GigaionLLC/Airclone/discussions).
 - **Something is broken?** See [When something goes wrong](docs/guide/troubleshooting.md), then
   [open an issue](https://github.com/GigaionLLC/Airclone/issues). It helps to attach the report from **Settings →
   Diagnostics → Problem report**. Passwords and keys are removed from it.
