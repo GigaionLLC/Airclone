@@ -37,11 +37,11 @@ on:
   workflow_dispatch:
     inputs:
       runner:
-        description: 'Which Mac. The Intel one is often free when the others are not'
+        description: 'Which Mac. The Intel one is often free when the others are not; airclone-mac is our own, when it is on'
         required: true
         default: 'macos-latest'
         type: choice
-        options: [macos-latest, macos-15-intel]
+        options: [macos-latest, macos-15-intel, airclone-mac]
 
 permissions:
   contents: read
@@ -52,7 +52,7 @@ concurrency:
 
 jobs:
   window-behaviour:
-    runs-on: ${{ inputs.runner || 'macos-latest' }}
+    runs-on: ${{ inputs.runner || (github.event_name != 'pull_request' && vars.MAC_RUNNER) || 'macos-latest' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7

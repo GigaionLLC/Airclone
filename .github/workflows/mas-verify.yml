@@ -57,7 +57,7 @@ defaults:
 
 jobs:
   sandbox-verify:
-    runs-on: macos-latest
+    runs-on: ${{ github.event_name != 'pull_request' && vars.MAC_RUNNER || 'macos-latest' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7

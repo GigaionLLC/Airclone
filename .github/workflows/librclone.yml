@@ -48,7 +48,7 @@ jobs:
             lib: macos/librclone/librclone.dylib
           - os: ubuntu-latest
             lib: linux/librclone/librclone.so
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os == 'macos-latest' && github.event_name != 'pull_request' && vars.MAC_RUNNER || matrix.os }}
     steps:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2  # v2.23.0

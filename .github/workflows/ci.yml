@@ -80,7 +80,7 @@ jobs:
     # and the spawned engine is a child process with pipes. A pure-Dart package
     # tested only on Linux says nothing about any of that, and Airclone ships
     # on all three.
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os == 'macos-latest' && github.event_name != 'pull_request' && vars.MAC_RUNNER || matrix.os }}
     strategy:
       fail-fast: false
       matrix:

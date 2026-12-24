@@ -45,7 +45,7 @@ defaults:
 
 jobs:
   build-upload:
-    runs-on: macos-latest
+    runs-on: ${{ github.event_name != 'pull_request' && vars.MAC_RUNNER || 'macos-latest' }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7

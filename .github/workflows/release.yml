@@ -245,7 +245,7 @@ jobs:
           - { os: macos-latest, out: app/macos/librclone/librclone.dylib, artifact: librclone-macos }
           - { os: ubuntu-latest, out: app/linux/librclone/librclone.so, artifact: librclone-linux }
           - { os: ubuntu-24.04-arm, out: app/linux/librclone/librclone.so, artifact: librclone-linux-arm64 }
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os == 'macos-latest' && github.event_name != 'pull_request' && vars.MAC_RUNNER || matrix.os }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -974,7 +974,7 @@ jobs:
   ios-ipa:
     needs: release
     if: ${{ !cancelled() && (needs.release.result == 'success' || github.event_name == 'workflow_dispatch') }}
-    runs-on: macos-latest
+    runs-on: ${{ github.event_name != 'pull_request' && vars.MAC_RUNNER || 'macos-latest' }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
@@ -1062,7 +1062,7 @@ jobs:
           retention-days: 7
 
   macos:
-    runs-on: macos-latest
+    runs-on: ${{ github.event_name != 'pull_request' && vars.MAC_RUNNER || 'macos-latest' }}
     needs: [release, librclone]
     if: ${{ !cancelled() && (needs.release.result == 'success' || github.event_name == 'workflow_dispatch') }}
     timeout-minutes: 90
