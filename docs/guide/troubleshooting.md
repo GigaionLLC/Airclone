@@ -89,20 +89,35 @@ Two limits to expect:
 
 ---
 
-## Airclone started with default settings
+## Your settings came back from a copy, or Airclone started with default settings
 
-If the file with your settings is damaged, for example after a power cut, Airclone starts with default
-settings and tells you so once. The damaged file is kept beside the original, with `-damaged-` and the
-date in its name; the message shows where. Your scheduled tasks and favorites were in that file, so set
-them up again. Remotes are in rclone's own config and are not affected; if you had chosen another config
-file than rclone's usual one, choose it again in Settings.
+On Windows and Linux your settings, scheduled tasks and favorites are in one file. A power cut or a full
+disk can damage it, so Airclone keeps a copy of the last good one beside it, `shared_preferences-last-good.json`,
+and renews that a few seconds after a change. Remotes are in rclone's own config and are not affected.
 
-If the message says your settings **could not be opened**, nothing is damaged: another program was using
-the file. Airclone left it alone, and what you change in Settings during that run is not kept. Quit
-Airclone and start it again.
+- **Your settings are back from a copy.** The file was damaged, and Airclone goes on with the copy. The
+  message says from when it is; only what you changed after that is missing.
+- **Your settings file is damaged.** The copy could not be put in place, usually because the disk is
+  full. Make room, quit Airclone and start it again. Do not delete the copy.
+- **Airclone started with default settings.** There was no good copy either. Set up your scheduled tasks and
+  favorites again; if you had chosen another config file than rclone's usual one, choose it again in
+  Settings.
+- **Your settings could not be opened.** Nothing is damaged: another program was using the file. Airclone
+  left it alone, and what you change in Settings during that run is not kept. Quit Airclone and start
+  it again.
 
-Scheduled runs with the app closed, and `--webui`, do not start in either case. They say why and leave
-the file as it is.
+A damaged file is never thrown away. It is kept in the same folder, with `-damaged-` and the date in its
+name; the message shows where. The copy and the damaged file hold what your settings hold, which can be
+a password in the engine flags, so do not send them to anybody. To start afresh on purpose, quit
+Airclone and remove both the settings file and the copy. On Windows both go with the rest when you let the
+uninstaller remove Airclone's own settings.
+
+An Airclone older than 1.2.1 does not know the copy: if it is the one that finds the file damaged, it starts
+with default settings.
+
+Scheduled runs with the app closed, and `--webui`, do not start while the file is damaged or cannot be opened.
+They say why, name the copy if there is one, and leave everything as it is. Open Airclone once, or put
+the copy in the place of the damaged file yourself.
 
 On macOS, iPhone, iPad, Android and in a browser the system looks after the settings. Airclone starts
 there too, but if the system throws damaged settings away it cannot keep a copy or tell you.

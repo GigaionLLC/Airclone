@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../state/settings_file.dart';
 import 'escape_cancels.dart';
+import 'explorer/explorer_file_area_details.dart' show explorerDate;
 import 'theme/tokens.dart';
 
 /// Tells the user that Airclone started without their settings, and where the
@@ -15,7 +16,27 @@ Future<void> showSettingsNotice(
   const untouched =
       'Your files, and the cloud connections rclone has saved, were not '
       'changed.';
+  final from = switch (explorerDate(context, start.copyFrom)) {
+    '' => '',
+    final date => ' from $date',
+  };
   final (title, text) = switch (trouble) {
+    SettingsTrouble.putBack => (
+      'Your settings are back from a copy',
+      'The file with your settings was damaged, so Airclone goes on with its '
+          'copy$from. If you changed anything after that, such as a scheduled '
+          'task or a favorite, please do it again. $untouched\n\nThe damaged '
+          'file is kept here:',
+    ),
+    SettingsTrouble.notPutBack => (
+      'Your settings file is damaged',
+      'Airclone has a copy of your settings$from, but could not put it in '
+          'place: the disk may be full, or another program may be using the '
+          'file. It started with default settings for now. Your scheduled '
+          'tasks do not run, and changes to the settings are lost when you '
+          'quit. $untouched\n\nMake room on the disk, quit Airclone and start '
+          'it again. Do not delete the copy:',
+    ),
     SettingsTrouble.setAside => (
       'Airclone started with default settings',
       'The file with your settings was damaged and could not be read. Your '

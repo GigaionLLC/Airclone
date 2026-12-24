@@ -361,6 +361,7 @@ Three backing stores, plus rclone's own config which this layer does **not** own
 | `scheduler_paused` | `schedulerPausedProvider` | JSON string — the tripped circuit breaker, persisted so a restart does not quietly resume it |
 | `scheduler_poll_minutes` | `pollCadenceProvider` | int — clamped, because the OS registration built from it outlives the process |
 | `settings_damaged_copy` | `settingsStartProvider` | string - where a damaged settings file was kept, until the user has been told |
+| `settings_put_back` | `settingsStartProvider` | string - the same when the last good copy took its place: the time of that copy, a `\|`, and the path |
 | `skin` | `savedSkinProvider` | enum name |
 | `themeMode` | `settingsControllerProvider` | enum name |
 | `thumb_disabled` | `thumbnailPrefsProvider` | JSON string (list of places that are off; older versions read it too) |
@@ -375,8 +376,11 @@ Three backing stores, plus rclone's own config which this layer does **not** own
 | `window_backdrop` | `windowBackdropProvider` | enum name |
 
 `openSettings()` runs in `main()` before anything reads a key. On Windows and Linux it checks the plugin's JSON file
-first: a damaged one is renamed (never overwritten), one that cannot be opened is left alone and the run uses a store in
-memory. Headless runs and `--webui` refuse to start instead and change nothing. Never log the exception: it quotes the
+first: a damaged one is kept under another name, and the last good copy takes its place; one that cannot be opened is
+left alone and the run uses a store in memory. The copy, `shared_preferences-last-good.json` beside it, is
+[settings_copy.dart](../../app/lib/src/state/settings_copy.dart): made from the file (never from memory) at a good start
+and two seconds after a change, written to a new file, flushed, and renamed over the old copy. A file that is good or
+missing is never replaced by it. Headless runs and `--webui` refuse to start instead and change nothing. Never log the exception: it quotes the
 file, and engine flags can hold a password.
 
 Every read and write is wrapped in a swallowing `try/catch`: a preferences failure degrades to the

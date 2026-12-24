@@ -14,6 +14,7 @@ import 'package:airclone/src/state/external_config_backup.dart';
 import 'package:airclone/src/state/look_intro.dart';
 import 'package:airclone/src/state/scheduler_registration.dart';
 import 'package:airclone/src/state/settings_controller.dart';
+import 'package:airclone/src/state/settings_copy.dart';
 import 'package:airclone/src/state/settings_file.dart';
 import 'package:airclone/src/state/tasks_controller.dart';
 import 'package:airclone/src/state/windows_task_scheduler.dart';
@@ -63,16 +64,20 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late Directory folder;
   late File file;
+  // The copy it makes is in `settings_copy_test.dart`.
+  late SettingsCopy settings;
 
   setUp(() {
     folder = Directory.systemTemp.createTempSync('airclone_settings_');
     file = File('${folder.path}/shared_preferences.json');
+    settings = SettingsCopy(file);
     SharedPreferences.resetStatic();
     SharedPreferencesStorePlatform.instance = SharedPreferencesLinux()
       ..pathProvider = _Folder(folder.path);
   });
-  tearDown(() {
+  tearDown(() async {
     SharedPreferences.setMockInitialValues({});
+    await settings.keep();
     folder.deleteSync(recursive: true);
   });
 
@@ -107,10 +112,13 @@ void main() {
     });
   });
 
-  List<File> files() => folder.listSync().whereType<File>().toList();
+  List<File> files() => [
+    for (final f in folder.listSync().whereType<File>())
+      if (!RegExp(r'(-last-good\.json|\.new)$').hasMatch(f.path)) f,
+  ];
   Future<SettingsStart> open({ReadFile? read}) => read == null
-      ? openSettings(file: file, pause: Duration.zero)
-      : openSettings(file: file, pause: Duration.zero, read: read);
+      ? openSettings(settings: settings, pause: Duration.zero)
+      : openSettings(settings: settings, pause: Duration.zero, read: read);
 
   group('opening the settings', () {
     test('that are fine changes nothing', () async {

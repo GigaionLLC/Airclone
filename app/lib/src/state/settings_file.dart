@@ -3,9 +3,11 @@
 ///
 /// Windows and Linux keep everything in one JSON file, which the preferences
 /// plugin rewrites in place on every change: a power cut can leave it empty,
-/// cut off or full of zero bytes. A damaged file is renamed, never overwritten
-/// or deleted. A file that only cannot be opened now, because another program
-/// has it, is not damaged: it is left alone, and nothing is stored in this run.
+/// cut off or full of zero bytes. A damaged file is kept under another name,
+/// never deleted, and the last good copy (`settings_copy.dart`) takes its place.
+/// Without one the app starts with default settings. A file that only cannot be
+/// opened now, because another program has it, is not damaged: it is left alone,
+/// and nothing is stored in this run.
 ///
 /// macOS and iOS (user defaults), Android (its own XML file, written with a
 /// backup) and browsers (local storage) look after their store themselves. They
@@ -16,7 +18,7 @@
 /// text it failed on, and the engine flags in it can hold a password.
 library;
 
-import 'dart:convert';
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -28,12 +30,24 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
 import 'host_platform.dart';
+import 'settings_copy.dart';
 
 /// Where the copy of a damaged file is, until the user has been told.
 const kDamagedSettingsKey = 'settings_damaged_copy';
 
+/// The same when the last good copy was put in its place: when that was made,
+/// a `|`, and where the damaged file is.
+const kPutBackSettingsKey = 'settings_put_back';
+
 enum SettingsTrouble {
-  /// The file was damaged and is kept under another name.
+  /// The file was damaged and is kept under another name. The last good copy
+  /// has taken its place.
+  putBack,
+
+  /// It is damaged, and the copy could not be put in its place.
+  notPutBack,
+
+  /// It was damaged and is kept under another name, and there was no copy.
   setAside,
 
   /// It is damaged and could not be renamed.
@@ -46,17 +60,24 @@ enum SettingsTrouble {
 /// How the settings were opened.
 @immutable
 class SettingsStart {
-  const SettingsStart({this.trouble, this.path});
+  const SettingsStart({this.trouble, this.path, this.copyFrom});
 
   /// What the user has to be told, if anything.
   final SettingsTrouble? trouble;
 
-  /// The damaged or locked file. Null when the system does not say.
+  /// The damaged or locked file, or the copy that was not put in its place. Null
+  /// when the system does not say.
   final String? path;
+
+  /// From when the copy is that was put back.
+  final DateTime? copyFrom;
 
   /// False when this run started from defaults although other settings are
   /// stored. Nothing outside the app may then be changed to match them.
-  bool get stored => trouble == null || trouble == SettingsTrouble.setAside;
+  bool get stored =>
+      trouble == null ||
+      trouble == SettingsTrouble.putBack ||
+      trouble == SettingsTrouble.setAside;
 }
 
 /// [openSettings]'s answer, from `main()`.
@@ -99,10 +120,8 @@ Future<(_State, bool)> _check(File file, ReadFile read, Duration pause) async {
     } catch (_) {
       // Locked.
     }
-    final settings = bytes == null ? null : _settingsIn(bytes);
-    if (settings != null) {
-      return (_State.fine, settings.keys.any((k) => k.startsWith('flutter.')));
-    }
+    final settings = bytes == null ? null : settingsIn(bytes);
+    if (settings != null) return (_State.fine, hasSettings(settings));
     // Only when it stays the same: one that changes is still being written.
     found = bytes != null && listEquals(bytes, before)
         ? _State.damaged
@@ -112,36 +131,85 @@ Future<(_State, bool)> _check(File file, ReadFile read, Duration pause) async {
   return (found, false);
 }
 
-/// What the plugin reads from [bytes]; null when they are damaged. The plugin
-/// takes an empty file, a list or a number for "no settings yet" and would
-/// write over it.
-Map<String, dynamic>? _settingsIn(Uint8List bytes) {
+/// A name for the damaged [file] that says what it is.
+Future<String> _asideOf(File file) async {
+  final now = DateTime.now().toIso8601String();
+  final stamp = now.substring(0, 19).replaceAll(':', '-');
+  final base = file.path.replaceFirst(RegExp(r'\.json$'), '');
+  var name = '$base-damaged-$stamp.json';
+  // Renaming replaces a file that is there already.
+  for (var n = 2; await File(name).exists(); n++) {
+    name = '$base-damaged-$stamp-$n.json';
+  }
+  return name;
+}
+
+/// Renames [file], and returns the new name. Null when it cannot be renamed.
+Future<String?> _setAside(File file) async {
   try {
-    final data = jsonDecode(utf8.decode(bytes));
-    return data is Map<String, dynamic> && !data.containsValue(null)
-        ? data
-        : null;
-  } on FormatException {
+    return (await file.rename(await _asideOf(file))).path;
+  } catch (_) {
     return null;
   }
 }
 
-/// Renames [file] to a name that says what it is, and returns that. Null when
-/// it cannot be renamed.
-Future<String?> _setAside(File file) async {
-  try {
-    final now = DateTime.now().toIso8601String();
-    final stamp = now.substring(0, 19).replaceAll(':', '-');
-    final base = file.path.replaceFirst(RegExp(r'\.json$'), '');
-    var name = '$base-damaged-$stamp.json';
-    // Renaming replaces a file that is there already.
-    for (var n = 2; await File(name).exists(); n++) {
-      name = '$base-damaged-$stamp-$n.json';
+/// Puts the last good copy in the place of the damaged file. Null when there is
+/// none, and otherwise whether the file is good now.
+Future<bool?> _putBack(
+  SettingsCopy settings,
+  ReadFile read,
+  Duration pause,
+) async {
+  final (state, any) = await _check(settings.copy, read, pause);
+  if (state == _State.unreadable) return false;
+  if (state == _State.damaged || !any) return null;
+  for (var i = 0; i < SettingsCopy.tries; i++) {
+    if (i > 0) await Future<void>.delayed(pause);
+    try {
+      final from = await settings.copy.lastModified();
+      final aside = await _asideOf(settings.file);
+      final done = await settings.putBack(
+        aside,
+        note: {
+          'flutter.$kPutBackSettingsKey':
+              '${from.toUtc().toIso8601String()}|$aside',
+        },
+        without: {'flutter.$kDamagedSettingsKey'},
+      );
+      if (done) return true;
+    } catch (_) {
+      // Once more.
     }
-    return (await file.rename(name)).path;
+  }
+  return false;
+}
+
+Future<DateTime?> _from(File copy) async {
+  try {
+    return await copy.lastModified();
   } catch (_) {
     return null;
   }
+}
+
+/// What the user has still to be told about a damaged file.
+SettingsStart _toTell(SharedPreferences prefs) {
+  if (prefs.get(kPutBackSettingsKey) case final String said
+      when said.contains('|')) {
+    final end = said.indexOf('|');
+    return SettingsStart(
+      trouble: SettingsTrouble.putBack,
+      path: said.substring(end + 1),
+      copyFrom: DateTime.tryParse(said.substring(0, end)),
+    );
+  }
+  return switch (prefs.get(kDamagedSettingsKey)) {
+    final String path => SettingsStart(
+      trouble: SettingsTrouble.setAside,
+      path: path,
+    ),
+    _ => const SettingsStart(),
+  };
 }
 
 /// Makes [SharedPreferences.getInstance] work, whatever is stored. Call it
@@ -150,11 +218,28 @@ Future<SettingsStart> openSettings({
   @visibleForTesting File? file,
   @visibleForTesting ReadFile read = _read,
   @visibleForTesting Duration pause = _pause,
+  @visibleForTesting SettingsCopy? settings,
 }) async {
-  file ??= await _settingsFile();
+  file ??= settings?.file ?? await _settingsFile();
+  settings ??= file == null ? null : SettingsCopy(file);
   var (state, any) = file == null
       ? (_State.fine, false)
       : await _check(file, read, pause);
+  if (state == _State.damaged) {
+    switch (await _putBack(settings!, read, pause)) {
+      case true:
+        (state, any) = (_State.fine, true);
+      case false:
+        // Neither is touched, for the next start: the copy is all there is.
+        _storeInMemory();
+        return SettingsStart(
+          trouble: SettingsTrouble.notPutBack,
+          path: settings.copy.path,
+          copyFrom: await _from(settings.copy),
+        );
+      case null:
+    }
+  }
   String? copy;
   if (state == _State.damaged) copy = await _setAside(file!);
   if (state == _State.fine || copy != null) {
@@ -164,20 +249,24 @@ Future<SettingsStart> openSettings({
       // plugin read it. The first change here would then replace everything.
       if (any && prefs.getKeys().isEmpty) throw StateError('being written');
       if (copy != null) await prefs.setString(kDamagedSettingsKey, copy);
-      return switch (prefs.get(kDamagedSettingsKey)) {
-        final String path => SettingsStart(
-          trouble: SettingsTrouble.setAside,
-          path: path,
-        ),
-        _ => const SettingsStart(),
-      };
+      final start = _toTell(prefs);
+      if (settings != null) {
+        SharedPreferencesStorePlatform.instance = WatchedStore(
+          SharedPreferencesStorePlatform.instance,
+          settings.changed,
+        );
+        unawaited(settings.tidy());
+        // One that was just put back stays as it is until something changes.
+        if (start.trouble != SettingsTrouble.putBack) {
+          unawaited(settings.keep());
+        }
+      }
+      return start;
     } catch (_) {
       state = _State.unreadable;
     }
   }
-  // In memory from here on, so that no default replaces what is stored.
-  SharedPreferencesStorePlatform.instance =
-      InMemorySharedPreferencesStore.empty();
+  _storeInMemory();
   if (copy != null) {
     // This is the only time it can be said.
     return SettingsStart(trouble: SettingsTrouble.setAside, path: copy);
@@ -190,11 +279,17 @@ Future<SettingsStart> openSettings({
   );
 }
 
+/// From here on, so that no default replaces what is stored.
+void _storeInMemory() => SharedPreferencesStorePlatform.instance =
+    InMemorySharedPreferencesStore.empty();
+
 /// The user has read about the damaged file: do not say it again.
 Future<void> settingsTroubleTold() async {
   try {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(kDamagedSettingsKey);
+    for (final key in [kDamagedSettingsKey, kPutBackSettingsKey]) {
+      if (prefs.containsKey(key)) await prefs.remove(key);
+    }
   } catch (_) {
     // Then it is said once more at the next start.
   }
@@ -214,9 +309,17 @@ Future<String?> settingsProblemUnattended({
       : await _check(file, read, pause);
   switch (state) {
     case _State.damaged:
+      final copy = SettingsCopy(file!).copy;
+      final (kept, whole) = await _check(copy, read, pause);
+      // Not used here: a task can have been changed or deleted after it was
+      // made, and nobody would hear of that before the task runs.
+      final way = kept == _State.fine && whole
+          ? 'Open Airclone once to go on with its last good copy, or put that '
+                'in its place yourself: ${copy.path}.'
+          : 'Open Airclone once, or rename that file, to go on with default '
+                'settings.';
       return 'the settings file is damaged and was left as it is: '
-          '${file!.path}. Open Airclone once, or rename that file, to go on '
-          'with default settings.';
+          '${file.path}. $way';
     case _State.unreadable:
       return 'the settings file cannot be opened: ${file!.path}. Another '
           'program may be using it, or this user may not be allowed to read it.';
