@@ -685,6 +685,8 @@ What works differently from the Airclone design:
   such as `Ctrl+T`.
 - **Open** comes first in the menu of a file. A file on this computer opens in its own app, and `Preview`
   is the row below. A file on a remote opens in the preview.
+- **Sorting by `Date modified` or `Size`** starts with the newest or the largest. A second click on the
+  title turns it round.
 - **Right-click on a column title** fits that column or all of them to what is in them, and shows or hides
   `Date modified`, `Type` and `Size`. This and the widths are remembered, the same for every folder.
 - **View → Show** has `Compact view` and `Item check boxes` for a mouse, and `File name extensions` and

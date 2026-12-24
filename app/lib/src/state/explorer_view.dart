@@ -246,8 +246,9 @@ class ExplorerViews extends Notifier<Map<String, ExplorerPref>> {
     fit(pane);
   }
 
-  /// A click on a column title: null is Type. The column already sorted by turns
-  /// round.
+  /// A click on a column title, or a choice in the menu: null is Type. The
+  /// column already sorted by turns round. Another one starts with the newest
+  /// or the largest, or at A.
   void sortBy(int pane, SortKey? key) {
     final s = ref.read(paneProvider(pane));
     if (s.remote == null) return;
@@ -260,7 +261,9 @@ class ExplorerViews extends Notifier<Map<String, ExplorerPref>> {
         sortKey: key ?? s.sortKey,
         ascending: key == null
             ? s.ascending
-            : byType != null || key != s.sortKey || !s.ascending,
+            : byType != null || key != s.sortKey
+            ? key == SortKey.name
+            : !s.ascending,
         byType: key == null ? !(byType ?? false) : null,
         groupBy: pref.groupBy,
       ),

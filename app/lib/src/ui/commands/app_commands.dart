@@ -785,17 +785,18 @@ abstract final class AppCommands {
             :final order,
           )) {
             if (_hitColumn(key) case final by?) {
-              s.controller.sortSearch(by, up: order?.up ?? true);
+              s.controller.sortSearch(
+                by,
+                up: s.spec.explorerViews && order?.by != by
+                    ? null
+                    : order?.up ?? true,
+              );
             }
             return;
           }
           if (_sortedBy(s) == key) return;
           if (s.spec.explorerViews) {
-            final up = _sortsUp(s);
-            final views = s.ref.read(explorerViewProvider.notifier);
-            views.sortBy(s.pane, key);
-            // Sorting by the same column again turns it round.
-            if (!up) views.sortBy(s.pane, key);
+            s.ref.read(explorerViewProvider.notifier).sortBy(s.pane, key);
             return;
           }
           s.controller.setSort(

@@ -1400,7 +1400,11 @@ class BrowserController extends Notifier<BrowserState> {
   void sortSearch(HitColumn by, {bool? up}) {
     final old = state.search.order;
     final search = state.search.copyWith(
-      order: (by: by, up: up ?? !(old?.by == by && old!.up)),
+      order: (
+        by: by,
+        // Another column than before begins at A, or with the largest.
+        up: up ?? (old?.by == by ? !old!.up : by != HitColumn.size),
+      ),
     );
     _set(state.copyWith(search: _matches(_s, state.copyWith(search: search))));
   }
