@@ -390,7 +390,6 @@ On touch, a tap chooses a file and the button copies it. There is no dragging by
 
 - The demo imitates the app by hand. It is close, not identical: the side bar is shorter, and the phone forms are drawn after the app, not taken from it.
 - The pictures of the phones are light in dark mode too, because there are no dark ones yet. The TV and the tablet are drawings, and there is no picture of an iPhone. The browser pictures (`any-browser-*`) are the real app; the plain browser and phone around it are drawn.
-- Three pictures in the guide are from an older version of the app, and say so. The repair is new pictures in `docs/screenshots`.
 - The page is about ten screens long on a desktop and sixteen on a phone. The first button, the button in the navigation and "Other systems" lead to the downloads from the top.
 - The address of the site is not decided. The canonical address and the address of the sharing picture come from the build (`site.json`), and are left out while it is empty.
 - Contrast and layout were measured in Chrome only. Firefox, Safari, a television and a screen reader were not tried.
