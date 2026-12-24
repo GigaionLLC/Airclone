@@ -387,7 +387,13 @@ leaves it alone. Check the files without any network: `python tool/msstore_listi
   only left out stays in the Store. The two store logos are not touched.
 - **A screenshot's name in the ZIP has a piece of its content's hash**, so a changed picture is always a
   new file. When names, order and captions are the same as live, no picture is sent.
-- **Other languages are never changed or removed.** The run stops if one is missing in the read-back.
+- **Other languages are never changed or removed.** The read-back is compared with what was sent, for
+  every language: all texts, "What's new", the title, and the pictures with their order and captions.
+  The run stops if anything is missing or different. `update_listing: false` does not switch this off.
+- **A half-merged file is refused**: conflict markers in the listing, the captions or the release notes,
+  or a block that lost its closing fence and would take the next section along.
+- **A create call without a clear answer** (no answer, a 5xx, no id) can leave a draft that the run cannot
+  name, so it does not delete anything. The log says `A draft may exist`: look with `mode: dry-run`.
 - **A run that fails deletes its own draft**: a refused price, a text that did not arrive, a failed
   upload, a cancelled job, a commit that Microsoft refused. It never deletes a submission it did not
   create, nor one that Microsoft has accepted. If the delete fails three times the log says
@@ -434,7 +440,8 @@ Microsoft review takes days, so a newer build *will* sometimes be ready while an
 in certification. It must not have to wait: run the workflow with **`delete_pending: true`** and it
 supersedes whatever is in flight. The tool deletes the pending submission, and if the API refuses —
 which it does once certification has started — it cancels first and then deletes, the same thing the
-**Cancel certification** button does in Partner Center.
+**Cancel certification** button does in Partner Center. It does this only after the checks that can
+still refuse the run (live price, English listing, our own files), so a refusal costs you nothing.
 
 Superseding a submission in `PreProcessing` / `Certification` / `Release` throws away its review
 progress and restarts the clock, so it is announced with a `::warning::` rather than done quietly.

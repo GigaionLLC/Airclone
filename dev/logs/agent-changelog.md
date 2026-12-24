@@ -22,7 +22,8 @@ the store docs, this changelog
 **Database/API Changes:** None
 **Summary:** A submission now also sets the English texts, search terms and screenshots from `docs/store/windows/`.
 Price and listing are read back after the update and once more right before the commit, and a run that fails deletes
-its own draft. Not possible through the API: the website, support and privacy policy addresses (Partner Center →
+its own draft. The read-back covers every language, half-merged files are refused, and an older pending submission is
+only removed after all checks that can refuse. Not possible through the API: the website, support and privacy policy addresses (Partner Center →
 Properties, by hand). Tested against a fake Store only; nothing was sent.
 
 ## [2026-12-23] - Notes of the final 1.2.0
