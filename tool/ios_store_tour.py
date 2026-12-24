@@ -275,6 +275,16 @@ class Tour:
         time.sleep(1.5)
         self.quiet(seconds=15)
 
+    def push_away(self, note: str) -> None:
+        """A note at the bottom that stays until somebody does this."""
+        for _ in range(3):
+            now = self.state()
+            at = next((s for s in (now or {"seen": []})["seen"] if s[1].startswith(note)), None)
+            if not at:
+                return
+            self.drag(at[2] + 20, at[3] + at[5] / 2, 0, 90)
+        print(f"  (still there: {note!r})")
+
     def shot(self, name: str) -> None:
         self.count += 1
         file = self.out / f"{self.name}-{self.scene}-{self.count:02}-{name}.png"
@@ -407,8 +417,7 @@ class Tour:
         self.shot("more")
         self.tap("Set as sync source")
         self.shot("marked")
-        # The note at the bottom stays until it is pushed away.
-        self.drag(200, 838, 0, 90)
+        self.push_away("Sync source: ")
         self.shot("no-note")
         self.go_home()
         self.shot("home")
@@ -565,7 +574,8 @@ class Tour:
         self.shot("menu")
         self.menu({"key": "transfer"}, "Set as sync source")
         self.shot("marked")
-        self.drag(500, 1318, 0, 50)
+        self.push_away("Sync source: ")
+        self.shot("no-note")
         self.tap({"tip": "Photo archive:Summer trip"}, {"text": "Summer trip", "n": 1})
         self.shot("other")
         self.menu({"key": "transfer"}, "Sync Home server")
