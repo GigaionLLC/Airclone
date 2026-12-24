@@ -96,7 +96,6 @@ class App:
         if not self.window:
             raise SystemExit("the app showed no window within 60 s")
         self.away()
-        self.place()
 
     def _find(self) -> int:
         found = []
@@ -134,6 +133,14 @@ class App:
         user32.SetForegroundWindow(w.HWND(self.window))
         l, t, r, b = self.seen()
         print(f"  window at {l},{t}, {r - l}x{b - t}, dpi {user32.GetDpiForWindow(w.HWND(self.window))}")
+
+    def nudge(self) -> None:
+        """Another size and back, so that everything is drawn for the size it has."""
+        r = w.RECT()
+        user32.GetWindowRect(w.HWND(self.window), ctypes.byref(r))
+        user32.SetWindowPos(w.HWND(self.window), w.HWND(-1), r.left, r.top, r.right - r.left - 60, r.bottom - r.top - 40, 0x40)
+        time.sleep(1)
+        self.place()
 
     def corner(self) -> tuple[int, int]:
         l, t = self.seen()[:2]
@@ -353,8 +360,11 @@ class Lab:
         steps = os.path.join(self.out, "steps", name)
         os.makedirs(steps, exist_ok=True)
         app = App(self.exe, self.env, steps)
+        # Not while it opens: once in a while the first picture then stays, stretched.
         time.sleep(4)
         app.place()
+        app.still(1)
+        app.nudge()
         app.still(3, 60)
         app.step("open")
         return app
@@ -465,7 +475,7 @@ def backup(lab: Lab) -> None:
     app.click(760, 598)  # Photo archive
     app.still()
     app.step("archive")
-    app.click(760, 327)  # Backups
+    app.click(760, 327)  # Albums
     app.still()
     app.click(1020, 766)  # Select this folder
     app.away()
@@ -500,6 +510,11 @@ def sync(lab: Lab) -> None:
     app.close()
 
 
+def albums(work: str) -> None:
+    """A place for the backup. The app makes a folder "Backups" in it itself."""
+    os.makedirs(os.path.join(work, "cloud-b", "Albums"))
+
+
 def older_copy(work: str) -> None:
     """The other side of the sync has two photos too many and an older list."""
     there = os.path.join(work, "cloud-b", "Summer trip")
@@ -530,16 +545,11 @@ def copying(lab: Lab) -> None:
     for i in range(6):
         time.sleep(1.5)
         lab.keep(app, f"copying-{i:02d}")
-    app.click(1402, 278)  # which files
-    app.away()
-    for i in range(6, 14):
-        time.sleep(1)
-        lab.keep(app, f"copying-{i:02d}")
     app.close()
 
 
 PICTURES = {f.__name__: f for f in (main_picture, split, mac, linux, copying, sync, backup, night)}
-PREPARE = {"sync": older_copy}
+PREPARE = {"sync": older_copy, "backup": albums}
 
 
 def main() -> int:
