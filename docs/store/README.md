@@ -199,7 +199,7 @@ to open testing is now its own deliberate run of `publish-play.yml`.
 | What | Where |
 | :--- | :--- |
 | Per-release runbook | [`dev/google-play-store.md`](../../dev/google-play-store.md) |
-| Listing copy + screenshot checklist | [`play/listing-en-US.md`](play/listing-en-US.md) — **text is pasted into the Console by hand**; nothing in this repo pushes it |
+| Listing copy + screenshot checklist | [`play/listing-en-US.md`](play/listing-en-US.md) — sent by [`play-listing.yml`](../../.github/workflows/play-listing.yml) together with the website and the screenshots |
 | Upload the listing images | Actions → **Play Store listing images** ([`play-images.yml`](../../.github/workflows/play-images.yml)) — images only, `replace: true`, report before apply |
 | "What's new" copy (≤500 **bytes**/locale) | [`store-release-notes.md`](store-release-notes.md) — one generic line every release, copied from `store-release-notes.txt` into `distribution/whatsnew/whatsnew-en-US` by `publish-play.yml`; the detail lives on the GitHub release |
 | Android TV assets | [`play/tv/MANIFEST.md`](play/tv/MANIFEST.md) — screenshots and banner, and the two traps that produced a wrong set first |
@@ -367,7 +367,8 @@ GUID — seller, tenant, app, subscription, Partner Center product, or `CN=<GUID
 | *Submit to Microsoft Store* | [`submit-msstore.yml`](../../.github/workflows/submit-msstore.yml) | [`tool/store_submit.py`](../../tool/store_submit.py) — submit the release's MSIX at the explicit price tier; [`tool/msstore_price.py`](../../tool/msstore_price.py) checks the live price |
 | *Submit to App Review (Apple)* | [`asc-submit-review.yml`](../../.github/workflows/asc-submit-review.yml) | [`tool/asc_build.py`](../../tool/asc_build.py) — refresh listing, audit, submit; release stays manual |
 | *App Store Connect (listing text + screenshots)* | [`asc-listing.yml`](../../.github/workflows/asc-listing.yml) | [`tool/asc_listing.py`](../../tool/asc_listing.py) and [`tool/asc_screenshots.py`](../../tool/asc_screenshots.py) — one platform and one thing per run: `what=text` sends that platform's `apple/listing-*.md` plus `whatsNew`; `what=screenshots` uploads one `device` set |
-| *Play Store listing images* | [`play-images.yml`](../../.github/workflows/play-images.yml) | [`tool/play_images.py`](../../tool/play_images.py) — images only; Play text is still pasted by hand |
+| *Play Store listing images* | [`play-images.yml`](../../.github/workflows/play-images.yml) | [`tool/play_images.py`](../../tool/play_images.py) — one slot at a time: icon, feature graphic, TV banner, or a single set |
+| *Play Store page (texts and pictures)* | [`play-listing.yml`](../../.github/workflows/play-listing.yml) | [`tool/play_listing.py`](../../tool/play_listing.py) — name, texts, website and the four screenshot sets in one edit. The privacy policy address is a step for a person: [`dev/google-play-store.md`](../../dev/google-play-store.md) |
 | *Promote on Google Play* | [`promote-play.yml`](../../.github/workflows/promote-play.yml) | [`tool/play_promote.py`](../../tool/play_promote.py) — open testing → production |
 
 ### Documents

@@ -12,6 +12,7 @@ import '../../state/engine_controller.dart';
 import '../../state/listing_error.dart';
 import '../commands/entry_target.dart';
 import '../commands/file_actions.dart';
+import '../layout_kit/address.dart';
 import '../layout_kit/places.dart';
 import '../theme/tokens.dart';
 import 'explorer_form.dart';
@@ -98,7 +99,7 @@ class _ExplorerAddressBarState extends ConsumerState<ExplorerAddressBar> {
     if (!_editing) {
       _text.text = widget.remote == null
           ? ''
-          : explorerAddress(widget.remote, widget.path);
+          : addressOf(widget.remote!, widget.path);
       setState(() => _editing = true);
     }
     _text.selection = TextSelection(
@@ -121,14 +122,18 @@ class _ExplorerAddressBarState extends ConsumerState<ExplorerAddressBar> {
     // The address as it was offered: nothing to work out, only to list again.
     final same =
         widget.remote != null &&
-        typed == explorerAddress(widget.remote, widget.path);
+        typed == addressOf(widget.remote!, widget.path);
     final (:remote, :path, :problem) = same
         ? (remote: widget.remote, path: widget.path, problem: null)
-        : readTyped(ref, typed, current: widget.remote);
-    if (remote == null) {
+        : readTyped(ref, typed, from: ref.read(provider));
+    if (problem != null) {
       setState(() => _problem = problem);
       _focus.requestFocus();
       return;
+    }
+    if (remote == null) {
+      _leave();
+      return ref.read(provider.notifier).goHome();
     }
     if (same || path.isEmpty) {
       _leave();

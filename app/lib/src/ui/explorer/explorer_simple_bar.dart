@@ -10,9 +10,9 @@ import '../theme/tokens.dart';
 import 'explorer_command_bar.dart';
 import 'explorer_form.dart';
 import 'explorer_frame.dart';
+import 'explorer_home.dart';
 import 'explorer_nav_pane_label.dart';
 import 'explorer_nav_row_button.dart';
-import 'explorer_nav_row_path.dart';
 import 'explorer_style.dart';
 import 'explorer_tabs_button.dart';
 
@@ -26,12 +26,13 @@ class ExplorerSimpleBar extends ConsumerWidget {
     final s = ExplorerStyle.of(context);
     final provider = paneProvider(ref.watch(activePaneProvider));
     final ctrl = ref.read(provider.notifier);
+    final home = explorerHomeName(ref);
     final (title, whole, back) = ref.watch(
       provider.select(
         (st) => (
           st.activeIsConsole
               ? 'Console'
-              : st.segments.lastOrNull ?? st.remote?.name ?? kExplorerHome,
+              : st.segments.lastOrNull ?? st.remote?.name ?? home,
           st.remote != null && !st.activeIsConsole && st.path.isEmpty,
           ctrl.canBack && !st.activeIsConsole,
         ),

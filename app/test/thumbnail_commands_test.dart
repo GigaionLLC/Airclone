@@ -72,7 +72,7 @@ void main() {
       '* Off, show icons',
     ]);
     expect(menu(scope(shell, place: disk)), [
-      'On this computer',
+      'On this PC',
       '* Pictures and videos',
       'Pictures only',
       'Off, show icons',
@@ -125,7 +125,7 @@ void main() {
       overrides: [mobileDataProvider.overrideWith(_Mobile.new)],
     );
     expect(menu(scope(shell)).first, 'Saving mobile data');
-    expect(menu(scope(shell, place: disk)).first, 'On this computer');
+    expect(menu(scope(shell, place: disk)).first, 'On this PC');
     expect(ThumbnailCommands.scope.blocked(scope(shell)), isNotNull);
     await ThumbnailCommands.never.call(scope(shell));
     expect(menu(scope(shell)), [
@@ -323,7 +323,7 @@ void main() {
       await t.tap(switchOf('Save mobile data'));
       await pass(t);
       expect(now().saveMobileData, isFalse);
-      await t.tap(find.text('On this computer'));
+      await t.tap(find.text('On this PC'));
       await pass(t);
       await t.tap(find.text('Everywhere').last);
       await pass(t);

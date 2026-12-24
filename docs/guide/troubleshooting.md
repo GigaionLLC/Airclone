@@ -116,11 +116,11 @@ reports are one of the rows below rather than a fault.
 
 | Platform | What Airclone promises |
 |---|---|
-| Windows | Scheduled tasks run in the background, even with Airclone closed. |
-| Android | Scheduled tasks run in the background, even with Airclone closed. |
+| Windows | Scheduled tasks run while Airclone is open. Where "Also run while Airclone is closed" is ticked, they run in the background, even with Airclone closed. |
+| Android | Scheduled tasks run while Airclone is open. Where "Also run while Airclone is closed" is ticked, they run in the background, even with Airclone closed. |
 | macOS | Scheduled tasks run while Airclone is open. A run missed while it was closed starts once on next launch. |
 | Linux | Scheduled tasks run while Airclone is open. A run missed while it was closed starts once on next launch. |
-| iOS | Scheduled tasks run while Airclone is open, and iOS runs them in the background when it allows, usually while charging on Wi-Fi. A run iOS does not get to starts once on next launch. |
+| iOS | Scheduled tasks run while Airclone is open. Where "Also run while Airclone is closed" is ticked, iOS also runs them in the background when it allows, usually while charging on Wi-Fi. A run iOS does not get to starts once on next launch. |
 
 Settings → **Automation** prints the line for the device you are holding. Work
 through the checks below in order.
@@ -210,10 +210,10 @@ names a wall-clock time.
   a "daily at 09:00" task is served by the shared wake and will not fire at
   09:00 on the nose. Android's own floor is 15 minutes. The app's wording:
   "Android wakes Airclone about every 15 minutes and runs this when it is due,
-  so it can start late — and later still if the phone is asleep, on battery
+  so it can start late — and later still if the device is asleep, on battery
   saver, or off Wi-Fi."
 
-On Android, Settings → Automation → **Background on this phone** also has two
+On Android, Settings → Automation → **Background on this phone** (or **tablet**, or **TV**) also has two
 switches that will hold a run back if they are on: `Only on Wi-Fi` ("Never on
 mobile data.") and `Only while charging`. The status line under them reports
 what Android currently thinks — `Registered with Android · next wake …` or

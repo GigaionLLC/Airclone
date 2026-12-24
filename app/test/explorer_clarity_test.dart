@@ -65,7 +65,7 @@ Finder _in(Type region, String text) =>
 void main() {
   test('two folders with one name', () {
     String name(Remote r, String path, Remote other, String otherPath) =>
-        explorerNameBeside((r, path), (other, otherPath));
+        explorerNameBeside((r, path), (other, otherPath), home: 'This PC');
     expect(name(kDrive, 'a/Docs', kBox, 'b'), 'Docs');
     expect(name(kDrive, 'a/Docs', kBox, 'b/docs'), 'Docs (work)');
     expect(name(kBox, 'b/docs', kDrive, 'a/Docs'), 'docs (box)');
@@ -73,7 +73,10 @@ void main() {
     expect(name(kDrive, 'Docs', kDrive, 'b/Docs'), 'Docs (work)');
     expect(name(kDrive, '1/x/Docs', kDrive, '2/x/Docs'), 'Docs (1/x)');
     expect(name(kDrive, 'a/Docs', kDrive, 'a/Docs'), 'Docs', reason: 'one');
-    expect(explorerNameBeside((null, ''), (null, '')), 'This PC');
+    expect(
+      explorerNameBeside((null, ''), (null, ''), home: 'This PC'),
+      'This PC',
+    );
     expect(name(kDrive, '', kBox, 'x/work'), 'work (Google Drive)');
     const cloud = Remote(name: 'Music', type: 'dropbox', fs: 'Music:');
     expect(name(_music.remote, '', cloud, ''), 'Music (This PC)');

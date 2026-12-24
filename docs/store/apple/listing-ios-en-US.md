@@ -118,7 +118,7 @@ Airclone is a file manager for cloud storage that the user already owns. There i
 
 The first time it opens, the app asks which look to use. Press "Use this look"; it can be changed later in Settings under Appearance.
 
-To try it without configuring a real cloud account: open "On My Device" on the home page (one tap on iPhone, a double tap on iPad). That is the app's own Documents folder, which also appears in the Files app under "On My iPhone" as Airclone. Files can be added there from Files and then copied or moved within the app, which exercises the same transfer engine used for cloud remotes.
+To try it without configuring a real cloud account: open "On My iPhone" ("On My iPad" on an iPad) on the home page (one tap on iPhone, a double tap on iPad). That is the app's own Documents folder, which also appears in the Files app under "On My iPhone" as Airclone. Files can be added there from Files and then copied or moved within the app, which exercises the same transfer engine used for cloud remotes.
 
 To try a cloud remote, tap "Add a remote" on the home page and pick any provider; the app walks through that provider's normal setup.
 

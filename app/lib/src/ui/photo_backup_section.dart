@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../state/android_native.dart' show androidIsTelevision;
+import '../state/device_form.dart';
 import '../state/android_work_channel.dart';
 import '../state/android_work_registration.dart';
 import '../state/android_work_settings.dart';
@@ -26,10 +26,8 @@ import 'dialog_body.dart';
 import 'format.dart';
 import 'theme/tokens.dart';
 
-String get _device => androidIsTelevision ? 'TV' : 'phone';
-
 /// Settings → Automation, Android only: **Back up your photos** and
-/// **Background on this phone**.
+/// **Background on this phone** (or tablet, or TV).
 ///
 /// Two things in one section because they are one story on a phone: the
 /// photo backup is the reason background execution exists here, and the
@@ -44,6 +42,7 @@ class PhotoBackupSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     if (!HostPlatform.isAndroid) return const SizedBox.shrink();
     final c = AircloneTheme.of(context);
+    final device = ref.watch(deviceFormProvider).thisOne;
     final tasks = ref.watch(tasksProvider);
     final photo = tasks.where((t) => t.kind == TaskKind.photos).firstOrNull;
     final constraints = ref.watch(androidWorkSettingsProvider);
@@ -63,7 +62,7 @@ class PhotoBackupSection extends ConsumerWidget {
           'Back up your photos',
           help:
               'Copies your camera roll (and any folders you add) to a remote, '
-              'on a schedule. Copy only — nothing on the $_device is ever moved '
+              'on a schedule. Copy only — nothing on $device is ever moved '
               'or deleted.',
         ),
         if (photo == null)
@@ -78,10 +77,7 @@ class PhotoBackupSection extends ConsumerWidget {
         else
           _PhotoBackupCard(task: photo),
         const SizedBox(height: Space.x4),
-        _Label(
-          'Background on this $_device',
-          help: androidWorkExplanation(plan),
-        ),
+        _Label('Background on $device', help: androidWorkExplanation(plan)),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           dense: true,
@@ -369,13 +365,27 @@ class _PhotoBackupCard extends ConsumerWidget {
   }
 
   Future<void> _remove(BuildContext context, WidgetRef ref) async {
-    final ok = await showDialog<bool>(
+    final ok = await confirmStopPhotoBackup(
+      context,
+      ref.read(deviceFormProvider),
+    );
+    if (ok) ref.read(tasksProvider.notifier).remove(task.id);
+  }
+}
+
+/// Asks before the photo backup on [device] is removed.
+Future<bool> confirmStopPhotoBackup(
+  BuildContext context,
+  DeviceForm device,
+) async =>
+    await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true,
         title: const Text('Stop backing up photos?'),
-        content: const Text(
+        content: Text(
           'The schedule is removed. Nothing already copied to the remote is '
-          'touched, and nothing on the phone is either.',
+          'touched, and nothing on ${device.thisOne} is either.',
         ),
         actions: [
           TextButton(
@@ -388,10 +398,8 @@ class _PhotoBackupCard extends ConsumerWidget {
           ),
         ],
       ),
-    );
-    if (ok == true) ref.read(tasksProvider.notifier).remove(task.id);
-  }
-}
+    ) ??
+    false;
 
 /// The three-answer flow: where, which folders, how often. Opens, asks, and
 /// closes — it is not the advanced transfer dialog and must not become it.
@@ -467,8 +475,8 @@ class _PhotoBackupDialogState extends ConsumerState<_PhotoBackupDialog> {
     setState(() {
       if (rel == null) {
         _error =
-            'Only folders on this phone’s internal storage can be backed '
-            'up here.';
+            'Only folders on the internal storage of '
+            '${ref.read(deviceFormProvider).thisOne} can be backed up here.';
       } else if (_spec.folders.contains(rel)) {
         _error = '$rel is already in the list.';
       } else {
@@ -611,7 +619,7 @@ class _PhotoBackupDialogState extends ConsumerState<_PhotoBackupDialog> {
               ),
               Text(
                 'Runs in the background on Wi-Fi by default — see "Background '
-                'on this $_device" in Settings to change that.',
+                'on ${ref.watch(deviceFormProvider).thisOne}" in Settings to change that.',
                 style: faint,
               ),
               if (_error != null) ...[

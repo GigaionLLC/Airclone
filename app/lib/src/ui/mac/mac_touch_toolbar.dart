@@ -77,9 +77,10 @@ class _Normal extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = MacStyle.of(context);
     final provider = paneProvider(pane);
+    final home = macHomeName(ref);
     final (title, whole, searches) = ref.watch(
       provider.select(
-        (p) => (macTitle(p), p.openFolder.isEmpty, macSearching(p)),
+        (p) => (macTitle(p, home: home), p.openFolder.isEmpty, macSearching(p)),
       ),
     );
     final focus = ref.watch(paneFilterFocusProvider(pane));

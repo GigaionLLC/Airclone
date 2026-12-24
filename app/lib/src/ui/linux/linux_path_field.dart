@@ -175,12 +175,12 @@ class _LinuxPathFieldState extends ConsumerState<LinuxPathField> {
         typed == addressOf(here.remote!, here.openFolder)) {
       return _leave();
     }
-    final (:remote, :path, :problem) = readTyped(
-      ref,
-      typed,
-      current: here.remote,
-    );
-    if (remote == null) return _say(problem!);
+    final (:remote, :path, :problem) = readTyped(ref, typed, from: here);
+    if (problem != null) return _say(problem);
+    if (remote == null) {
+      _leave();
+      return _pane.goHome();
+    }
     final tab = _pane.currentTab;
     final ask = ++_asked;
     setState(() {

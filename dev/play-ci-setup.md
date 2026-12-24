@@ -128,7 +128,7 @@ Play Console → **Users and permissions → Invite new user**:
    - *Release apps to production, exclude devices, and use Play App Signing* — **required for the
      promote-to-production workflow**; without it the promote job 403s while uploads still work,
      which is a confusing failure to debug later.
-   - *Manage store presence* — required for the listing-image lane (`play-images.yml`). Without it
+   - *Manage store presence* — required for the store page (`play-listing.yml`, `play-images.yml`). Without it
      `edits.commit` returns a bare **403 after the upload steps report success**, so nothing lands
      and nothing obviously breaks. It also grants edit access to pricing and distribution; weigh
      that against uploading listing images by hand.
@@ -172,7 +172,7 @@ one when you want to run them and delete that too.
 
 ## 7. CI wiring ✅
 
-Five things use this one credential. Upload and promote are deliberately split — a tag is a
+Six things use this one credential. Upload and promote are deliberately split — a tag is a
 consequence, production is a decision — and the rest hang off them:
 
 | Lane | Trigger | What it touches | File |
@@ -180,10 +180,11 @@ consequence, production is a decision — and the rest hang off them:
 | Upload | every `v*` tag | **open testing** (`beta`) | `.github/workflows/release.yml` (android job) |
 | Verify | inside the upload lane, every manual publish | reads every track, asserts one | the `Verify the build really landed in open testing` step + [`tool/play_tracks.py`](../tool/play_tracks.py) `--expect beta=<code>` |
 | Promote | **manual** — Actions → *Promote on Google Play* → Run workflow | production, staged | `.github/workflows/promote-play.yml` + [`tool/play_promote.py`](../tool/play_promote.py) |
+| Store page | **manual** — Actions → *Play Store page (texts and pictures)* → Run workflow | name, texts, contact website and the four screenshot sets, in one edit | `.github/workflows/play-listing.yml` + [`tool/play_listing.py`](../tool/play_listing.py); needs the *Manage store presence* grant |
 | Listing images | **manual** — Actions → *Play Store listing images* → Run workflow | listing graphics, incl. `tvScreenshots` / `tvBanner` | `.github/workflows/play-images.yml` + [`tool/play_images.py`](../tool/play_images.py); needs the *Manage store presence* grant |
 | Monitoring | **daily cron** 08:00 UTC (+ manual) | reads Play reviews and every track's serving version | `.github/workflows/store-feedback.yml` + [`tool/play_reviews.py`](../tool/play_reviews.py) / [`tool/play_tracks.py`](../tool/play_tracks.py) |
 
-**Monitoring is the lane that fails silently-daily if this key lapses.** The other four run when
+**Monitoring is the lane that fails silently-daily if this key lapses.** The others run when
 somebody pushes a tag or presses a button, so a broken credential surfaces the moment it matters.
 The cron runs unattended and its jobs exit **0** when `PLAY_SERVICE_ACCOUNT_JSON` is empty — by
 design, so a fork without the secret is not permanently red — which means a rotation that never

@@ -76,6 +76,7 @@ class _SyncPreviewDialogState extends State<_SyncPreviewDialog> {
       TransferMode.bisync => 'Two-way sync',
     };
     return AlertDialog(
+      scrollable: true,
       backgroundColor: c.surfaceRaised,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(Radii.md),

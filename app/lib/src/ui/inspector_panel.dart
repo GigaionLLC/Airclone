@@ -13,6 +13,7 @@ import '../state/remote_features.dart';
 import '../state/thumbnail_prefs.dart';
 import '../state/thumbnail_service.dart';
 import 'browser_pane.dart' show buildThumbRequest;
+import 'commands/side_panes.dart';
 import 'file_icon.dart';
 import 'format.dart';
 import 'pane_drag.dart';
@@ -87,8 +88,10 @@ class _InspectorPanelState extends ConsumerState<InspectorPanel> {
             color: c.textMuted,
             tooltip: 'Close',
             visualDensity: VisualDensity.compact,
-            onPressed: () =>
-                ref.read(inspectorVisibleProvider.notifier).state = false,
+            // Beside the files or over them.
+            onPressed: () => ref
+                .read(sidePanesProvider.notifier)
+                .show(SidePane.details, false),
           ),
         ],
       ),

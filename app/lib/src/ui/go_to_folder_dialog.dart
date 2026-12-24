@@ -21,10 +21,12 @@ Future<void> showGoToFolderDialog(
   );
   if (to == null || !w.context.mounted) return;
   final ctrl = w.ref.read(paneProvider(index).notifier);
+  final remote = to.remote;
+  if (remote == null) return ctrl.goHome();
   // With window tabs every place is a step that Back returns from.
   await (w.ref.read(windowTabsProvider).enabled
-      ? ctrl.goTo(to.remote!, to.path)
-      : ctrl.open(to.remote!, path: to.path));
+      ? ctrl.goTo(remote, to.path)
+      : ctrl.open(remote, path: to.path));
 }
 
 class _GoToFolder extends ConsumerStatefulWidget {
@@ -60,8 +62,8 @@ class _GoToFolderState extends ConsumerState<_GoToFolder> {
   }
 
   void _go() {
-    final to = readTyped(ref, _text.text, current: _pane.remote);
-    if (to.remote == null) return setState(() => _problem = to.problem);
+    final to = readTyped(ref, _text.text, from: _pane);
+    if (to.problem case final why?) return setState(() => _problem = why);
     Navigator.of(context).pop(to);
   }
 

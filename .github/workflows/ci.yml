@@ -222,6 +222,12 @@ jobs:
           pip install --disable-pip-version-check -q requests
           python tool/test_store_submit.py
           python tool/test_msstore_price.py
+      - name: Test the store page tools
+        working-directory: .
+        # They write the public pages in Google Play and the App Store from
+        # docs/store. This also checks that the texts and pictures there can be
+        # sent as they are: headings, limits, addresses, sizes, number.
+        run: python tool/test_store_pages.py
       - name: Test the ship-to-every-store glue
         working-directory: .
         # tool/ship_lane.py decides, with nobody watching, which run a dispatch

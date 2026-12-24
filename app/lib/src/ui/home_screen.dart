@@ -46,6 +46,7 @@ import 'external_backup_dialogs.dart';
 import 'file_op_dialogs.dart';
 import 'inspector_panel.dart';
 import 'keys_on_top.dart';
+import 'layout_kit/service_name.dart';
 import 'layouts/layout_session.dart';
 import 'layouts/layout_spec.dart';
 import 'mobile_home.dart';
@@ -601,8 +602,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         PaletteAction(
           label: 'Go to ${r.name}',
           icon: r.isLocal ? Icons.computer : Icons.cloud_outlined,
-          hint: r.type,
-          keywords: 'open browse remote location ${r.type}',
+          hint: serviceName(r.type),
+          keywords:
+              'open browse remote location ${r.type} ${serviceName(r.type)}',
           isPlace: true,
           run: () => go(r, ''),
         ),

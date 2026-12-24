@@ -291,6 +291,7 @@ class _DecryptDialogState extends ConsumerState<_DecryptDialog> {
     return PopScope(
       canPop: !_busy,
       child: AlertDialog(
+        scrollable: true,
         backgroundColor: c.surfaceRaised,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(Radii.md),
@@ -316,18 +317,28 @@ class _DecryptDialogState extends ConsumerState<_DecryptDialog> {
                 style: TextStyle(color: c.textMuted, fontSize: 13, height: 1.4),
               ),
               const SizedBox(height: Space.x4),
-              TextField(
-                controller: _confirm,
-                autofocus: true,
-                style: TextStyle(color: c.text),
-                decoration: InputDecoration(
-                  isDense: true,
-                  labelText: 'Type $_phrase to confirm',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(Radii.md),
-                  ),
+              // Not the label of the field, which is cut after one line.
+              ExcludeSemantics(
+                child: Text(
+                  'Type $_phrase to confirm',
+                  style: TextStyle(color: c.text, fontSize: 13),
                 ),
-                onSubmitted: (_) => _busy ? null : _submit(),
+              ),
+              const SizedBox(height: Space.x2),
+              Semantics(
+                label: 'Type $_phrase to confirm',
+                child: TextField(
+                  controller: _confirm,
+                  autofocus: true,
+                  style: TextStyle(color: c.text),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(Radii.md),
+                    ),
+                  ),
+                  onSubmitted: (_) => _busy ? null : _submit(),
+                ),
               ),
               if (_error != null) ...[
                 const SizedBox(height: Space.x2),

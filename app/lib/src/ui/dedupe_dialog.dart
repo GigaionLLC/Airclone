@@ -282,6 +282,7 @@ class _DedupeDialogState extends State<_DedupeDialog> {
     return await showDialog<bool>(
           context: context,
           builder: (_) => AlertDialog(
+            scrollable: true,
             backgroundColor: c.surfaceRaised,
             title: const Text('Download online-only files?'),
             content: Text(
@@ -410,6 +411,7 @@ class _DedupeDialogState extends State<_DedupeDialog> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
+        scrollable: true,
         backgroundColor: c.surfaceRaised,
         title: const Text('Delete duplicates?'),
         content: Text(
@@ -480,23 +482,44 @@ class _DedupeDialogState extends State<_DedupeDialog> {
                     ),
                   ],
                 ),
-                const SizedBox(height: Space.x1),
-                Text(
-                  'Matches files with identical content (size + hash). Remotes '
-                  'that expose no file hashes can’t be scanned.',
-                  style: TextStyle(color: c.textFaint, fontSize: 11),
-                ),
-                if (_leftOut > 0) ...[
-                  const SizedBox(height: Space.x1),
-                  Text(
-                    '${_leftOut == 1 ? '1 file was' : '$_leftOut files were'} '
-                    'left out: another file in the same folder has the same '
-                    'name, so the wrong one could be deleted.',
-                    style: TextStyle(color: c.warning, fontSize: 12),
+                Expanded(
+                  child: CustomScrollView(
+                    slivers: [
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: Space.x3),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const SizedBox(height: Space.x1),
+                              Text(
+                                'Matches files with identical content (size + hash). Remotes '
+                                'that expose no file hashes can’t be scanned.',
+                                style: TextStyle(
+                                  color: c.textFaint,
+                                  fontSize: 11,
+                                ),
+                              ),
+                              if (_leftOut > 0) ...[
+                                const SizedBox(height: Space.x1),
+                                Text(
+                                  '${_leftOut == 1 ? '1 file was' : '$_leftOut files were'} '
+                                  'left out: another file in the same folder has the same '
+                                  'name, so the wrong one could be deleted.',
+                                  style: TextStyle(
+                                    color: c.warning,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                      _body(c),
+                    ],
                   ),
-                ],
-                const SizedBox(height: Space.x3),
-                Expanded(child: _body(c)),
+                ),
                 const SizedBox(height: Space.x2),
                 _footer(c),
               ],
@@ -507,25 +530,33 @@ class _DedupeDialogState extends State<_DedupeDialog> {
     );
   }
 
+  /// A sliver, under the words about it: with large text on a small phone there
+  /// is no room for both.
   Widget _body(AircloneColors c) {
-    if (_scanning) {
-      return _centered(c, spinner: true, text: 'Scanning… (computing hashes)');
-    }
-    if (_error != null) {
-      return Center(
-        child: Text(_error!, style: TextStyle(color: c.error, fontSize: 12)),
+    final groups = _groups;
+    if (!_scanning && _error == null && (groups?.isNotEmpty ?? false)) {
+      return SliverList.builder(
+        itemCount: groups!.length,
+        itemBuilder: (_, gi) => _groupTile(c, groups[gi], gi),
       );
     }
-    final groups = _groups;
-    if (groups == null) {
-      return _centered(c, text: 'Scan this folder to find duplicate files.');
-    }
-    if (groups.isEmpty) {
-      return _centered(c, text: 'No duplicates found. 🎉');
-    }
-    return ListView.builder(
-      itemCount: groups.length,
-      itemBuilder: (_, gi) => _groupTile(c, groups[gi], gi),
+    return SliverFillRemaining(
+      hasScrollBody: false,
+      child: _scanning
+          ? _centered(c, spinner: true, text: 'Scanning… (computing hashes)')
+          : _error != null
+          ? Center(
+              child: Text(
+                _error!,
+                style: TextStyle(color: c.error, fontSize: 12),
+              ),
+            )
+          : _centered(
+              c,
+              text: groups == null
+                  ? 'Scan this folder to find duplicate files.'
+                  : 'No duplicates found. 🎉',
+            ),
     );
   }
 
@@ -612,8 +643,6 @@ class _DedupeDialogState extends State<_DedupeDialog> {
                   fontSize: 12,
                   decoration: willDelete ? TextDecoration.lineThrough : null,
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
               ),
             ),
             const SizedBox(width: Space.x2),
@@ -634,47 +663,51 @@ class _DedupeDialogState extends State<_DedupeDialog> {
     final groups = _groups;
     final targets = groups == null ? const <DupFile>[] : _targets();
     final reclaim = SizeTotal.ofSizes(targets.map((f) => f.size)).label;
-    return Row(
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: Space.x2,
+      runSpacing: Space.x2,
       children: [
+        // On a line of its own where it does not fit beside the buttons.
         if (_status != null)
-          Expanded(
-            child: Text(
-              _status!,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: _statusFailed ? c.error : c.success,
-                fontSize: 12,
-              ),
-            ),
-          )
-        else if (groups != null && groups.isNotEmpty)
-          Expanded(
-            child: Text(
-              reclaim == null
-                  ? '${targets.length} marked'
-                  : '${targets.length} marked · $reclaim to free',
-              style: TextStyle(color: c.textMuted, fontSize: 12),
+          Text(
+            _status!,
+            style: TextStyle(
+              color: _statusFailed ? c.error : c.success,
+              fontSize: 12,
             ),
           )
         else
-          const Spacer(),
-        OutlinedButton(
-          onPressed: (_scanning || _deleting) ? null : _scan,
-          child: Text(groups == null ? 'Scan' : 'Re-scan'),
-        ),
-        const SizedBox(width: Space.x2),
-        FilledButton(
-          onPressed: (_deleting || _scanning || targets.isEmpty)
-              ? null
-              : _delete,
-          child: _deleting
-              ? const SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : Text('Delete ${targets.length}'),
+          Text(
+            groups == null || groups.isEmpty
+                ? ''
+                : reclaim == null
+                ? '${targets.length} marked'
+                : '${targets.length} marked · $reclaim to free',
+            style: TextStyle(color: c.textMuted, fontSize: 12),
+          ),
+        Wrap(
+          spacing: Space.x2,
+          runSpacing: Space.x2,
+          children: [
+            OutlinedButton(
+              onPressed: (_scanning || _deleting) ? null : _scan,
+              child: Text(groups == null ? 'Scan' : 'Re-scan'),
+            ),
+            FilledButton(
+              onPressed: (_deleting || _scanning || targets.isEmpty)
+                  ? null
+                  : _delete,
+              child: _deleting
+                  ? const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Text('Delete ${targets.length}'),
+            ),
+          ],
         ),
       ],
     );

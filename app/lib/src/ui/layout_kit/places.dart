@@ -10,6 +10,7 @@ import '../../state/remotes_provider.dart';
 import '../../state/window_tabs.dart';
 import '../pane_drag.dart';
 import 'address.dart';
+import 'known_folders.dart';
 
 /// Where a place comes from, which decides what its menu can do.
 enum KitPlaceKind { favorite, location, drive, remote, folder }
@@ -194,14 +195,16 @@ Remote? homePlace(WidgetRef ref) => ref
     .map((l) => l.remote)
     .firstOrNull;
 
-/// Reads what was typed or pasted where a path can be: every such field goes
-/// through here, so that all of them understand the same.
+/// Reads what was typed or pasted in the pane [from], where a path can be: every
+/// such field goes through here, so that all of them understand the same. With
+/// neither a remote nor a problem it is the start page, and the pane goes home.
 TypedAddress readTyped(
   WidgetRef ref,
   String typed, {
-  required Remote? current,
+  required BrowserState from,
 }) => readAddress(
   cleanTyped(typed, home: homePlace(ref)),
-  current: current,
+  current: from.remote,
   places: allPlaces(ref),
+  topFolders: ref.read(knownFoldersProvider).atTop(from),
 );

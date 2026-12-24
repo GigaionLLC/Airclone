@@ -21,7 +21,6 @@ import '../layout_kit/places.dart';
 import '../size_total.dart';
 import 'mac_item.dart';
 import 'mac_style.dart';
-import 'mac_toolbar.dart' show macHome;
 
 /// What [s] is about, each entry with the folder it lives in, in the order they
 /// are listed there.
@@ -134,10 +133,12 @@ class MacFacts {
   String get line => [?value('Kind'), ?value('Size')].join(' - ');
 
   /// About [picked], or the folder that is open in [s] when that is empty.
+  /// [home] is what this device is called.
   factory MacFacts.of(
     BuildContext context,
     BrowserState s,
     List<EntryLoc> picked, {
+    required String home,
     KitPlace? place,
     AsyncValue<RemoteAbout?>? about,
   }) {
@@ -151,7 +152,7 @@ class MacFacts {
         onlineOnly: (e) =>
             !e.file.isDir && wouldHydrateOnRead(remote, e.path, entry: e.file),
         about: about,
-        home: macHome,
+        home: home,
         place: place,
       ),
       where: parents.length > 1
@@ -161,11 +162,14 @@ class MacFacts {
     );
   }
 
-  factory MacFacts.ofPlace(KitPlace place, AsyncValue<RemoteAbout?> about) =>
-      MacFacts._from(
-        placeDetails(place, about: about, home: macHome),
-        where: macWhere(place.remote, place.path),
-      );
+  factory MacFacts.ofPlace(
+    KitPlace place,
+    AsyncValue<RemoteAbout?> about, {
+    required String home,
+  }) => MacFacts._from(
+    placeDetails(place, about: about, home: home),
+    where: macWhere(place.remote, place.path),
+  );
 
   factory MacFacts._from(
     KitDetails d, {

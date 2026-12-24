@@ -295,13 +295,20 @@ void main() {
     await shell.pane(0).navigateTo('Photos/2026');
     await t.pumpAndSettle();
     await _tap(t, find.byKey(const ValueKey('title')));
-    for (final place in ['2026', 'Photos', 'work', 'This PC', 'Up', 'Back']) {
+    for (final place in [
+      '2026',
+      'Photos',
+      'work',
+      'This phone',
+      'Up',
+      'Back',
+    ]) {
       expect(_in(_sheet, place), findsOneWidget, reason: place);
     }
     await _tap(t, _in(_sheet, 'Photos'));
     expect(shell.state(0).path, 'Photos');
     await _tap(t, find.byKey(const ValueKey('title')));
-    await _tap(t, _in(_sheet, 'This PC'));
+    await _tap(t, _in(_sheet, 'This phone'));
     expect(shell.state(0).remote, isNull);
     expect(find.byType(ExplorerCompactHome), findsOneWidget);
   });
@@ -478,7 +485,9 @@ void main() {
     expect(_in(_files, 'file 100.txt').hitTestable(), findsOneWidget);
   });
 
-  _test('This PC opens with one tap and has a menu for every place', (t) async {
+  _test('the start page opens with one tap and has a menu for every place', (
+    t,
+  ) async {
     final shell = await _pump(t);
     shell.pane(0).goHome();
     await t.pumpAndSettle();

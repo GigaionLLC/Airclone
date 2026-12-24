@@ -966,6 +966,7 @@ class _ConfigToolsHookState extends ConsumerState<_ConfigToolsHook> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true,
         backgroundColor: c.surfaceRaised,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(Radii.md),
@@ -2443,6 +2444,7 @@ class _ExternalBackupSectionState
     return await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
+            scrollable: true,
             backgroundColor: c.surfaceRaised,
             title: const Text('Turn off and delete the backup?'),
             content: DialogBody(
@@ -2537,7 +2539,7 @@ class _ExternalBackupSectionState
                   ExternalBackupMode.encrypted =>
                     'On, encrypted with your passphrase.',
                   ExternalBackupMode.plaintext =>
-                    'On, NOT encrypted — anything on this phone can read it.',
+                    'On, NOT encrypted — anything on this device can read it.',
                 },
                 style: TextStyle(
                   color: backup.mode == ExternalBackupMode.plaintext
@@ -3303,7 +3305,7 @@ class _IosKeepScreenOnRow extends ConsumerWidget {
                 style: TextStyle(color: c.text, fontSize: 13),
               ),
               Text(
-                'iOS stops apps soon after the phone locks, so a long sync '
+                'iOS stops apps soon after the screen locks, so a long sync '
                 'needs the screen on. Leaving Airclone gives a transfer about '
                 '30 seconds to finish.',
                 style: TextStyle(color: c.textFaint, fontSize: 11),

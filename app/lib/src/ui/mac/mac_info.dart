@@ -25,6 +25,7 @@ import 'mac_icons.dart';
 import 'mac_item.dart';
 import 'mac_panels.dart';
 import 'mac_style.dart';
+import 'mac_toolbar.dart' show macHomeName;
 
 /// What a panel is about, as it was when it was opened.
 @immutable
@@ -212,9 +213,15 @@ class _MacInfoPanelState extends ConsumerState<MacInfoPanel> {
       facts = MacFacts.ofPlace(
         place,
         ref.watch(placeStorageProvider(place.remote)),
+        home: macHomeName(ref),
       );
     } else {
-      facts = MacFacts.of(context, t.state, one == null ? t.picked : [one]);
+      facts = MacFacts.of(
+        context,
+        t.state,
+        one == null ? t.picked : [one],
+        home: macHomeName(ref),
+      );
     }
     final remote = t.place?.remote ?? t.state.remote!;
     final all = SingleChildScrollView(

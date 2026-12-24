@@ -26,7 +26,6 @@ import 'mac_icons.dart';
 import 'mac_item.dart';
 import 'mac_menus.dart';
 import 'mac_style.dart';
-import 'mac_toolbar.dart' show macHome;
 
 /// The layout on a television, and [child] on everything else.
 class MacTvOr extends ConsumerWidget {
@@ -131,7 +130,6 @@ class MacTvStyle extends KitTvStyle {
 
   @override
   KitTvWords get words => const KitTvWords(
-    home: macHome,
     otherSide: 'Second Pane',
     addRemote: 'Add Remote\u2026',
     remotesFailed: 'Could Not Load. Try Again',

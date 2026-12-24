@@ -1,6 +1,6 @@
 # Airclone — Privacy Policy
 
-_Last updated: 2026-12-22_
+_Last updated: 2026-12-24_
 
 Airclone is a desktop and mobile graphical interface for
 [rclone](https://rclone.org), published by **Gigaion, LLC**. This policy
@@ -12,6 +12,9 @@ explains what data Airclone does — and does not — handle.
 about you.** There is no analytics, no telemetry, no advertising, and no
 tracking of any kind. Airclone has no account system and no backend server
 operated by Gigaion, LLC.
+
+This is about the app itself. App stores and our website are separate from it;
+[what they see](#if-you-get-airclone-from-an-app-store) is described below.
 
 ## What stays on your device
 
@@ -101,6 +104,35 @@ scheduled to run later — or that keep the software current:
 
 Airclone does **not** contact any Gigaion, LLC server, because none exists for
 this app.
+
+## If you get Airclone from an app store
+
+Google Play, Apple's App Store and TestFlight, and the Microsoft Store collect
+information of their own about the apps people get from them: for example
+installs, how much an app is used, and crashes. This comes from the store and
+from your device's system. We do not add it to Airclone, and we cannot switch it
+off.
+
+- The stores show us part of it, such as totals, crash reports, and records of
+  sales. Airclone does not give them your files or your cloud sign-ins.
+- Part of it depends on your own settings. Google shares crash data with us only
+  from devices whose owner allowed Android's **Usage & diagnostics**, and Apple
+  shares how an App Store app is used only from people who agreed to it.
+- What each store does with this information is in its own policy:
+  [Google](https://policies.google.com/privacy),
+  [Apple](https://www.apple.com/legal/privacy/), and
+  [Microsoft](https://privacy.microsoft.com/privacystatement).
+
+The downloads on our GitHub page do not come through a store. GitHub counts how
+often each file is downloaded.
+
+## The website airclone.app
+
+The website is separate from the app. It is delivered by GitHub (GitHub Pages)
+and Cloudflare. Like any web host, they see your IP address, your browser, and
+the page you ask for. We may use Cloudflare's visitor statistics to see how many
+people visit and which pages they read. The website never sees your files, your
+clouds, or anything you do in the app.
 
 ## Children's privacy
 

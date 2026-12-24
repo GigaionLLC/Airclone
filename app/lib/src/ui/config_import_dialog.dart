@@ -8,6 +8,7 @@ import '../state/config_transfer_controller.dart';
 import '../state/diagnostics.dart';
 import '../state/remote_summary.dart';
 import 'dialog_body.dart';
+import 'layout_kit/service_name.dart';
 import 'theme/tokens.dart';
 import 'overflow_name.dart';
 
@@ -749,7 +750,7 @@ class _ConfigImportDialogState extends ConsumerState<_ConfigImportDialog> {
   );
 
   Widget _decisionRow(AircloneColors c, ImportDecision d) {
-    final typeLabel = d.type.isEmpty ? 'unknown type' : d.type;
+    final typeLabel = d.type.isEmpty ? 'unknown type' : serviceName(d.type);
     final endpoint = remoteEndpointSummary(_incoming?[d.name] ?? const {});
     return Padding(
       padding: const EdgeInsets.only(bottom: Space.x2),

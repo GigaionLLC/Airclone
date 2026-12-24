@@ -435,6 +435,7 @@ Future<void> confirmEmptyTrash(
   final ok = await showDialog<bool>(
     context: context,
     builder: (dctx) => AlertDialog(
+      scrollable: true,
       backgroundColor: c.surfaceRaised,
       title: const Text('Empty trash'),
       content: Text(

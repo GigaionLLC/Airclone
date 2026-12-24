@@ -44,6 +44,20 @@ final _places = <Override>[
   ]),
 ];
 
+Map<String, dynamic> _folder(String path) => {
+  'Name': path.split('/').last,
+  'Path': path,
+  'IsDir': true,
+  'Size': -1,
+};
+
+/// Remotes with a folder that is called like the start page.
+ShellClient _client() => ShellClient()
+  ..folders = {
+    '': [_folder('Photos'), _folder('This PC')],
+    'Photos': [_folder('Photos/Old')],
+  };
+
 void main() {
   /// Types into the field inside [bar] after [ask] has opened it.
   Future<void> try_(
@@ -92,12 +106,28 @@ void main() {
     // A name in a remote may have quotes.
     await type('"C" and D');
     expect(at(), ('work:', '"C" and D'));
+    // A name of the start page leads there from anywhere, and from there the
+    // rest is read as before.
+    await type('This Mac');
+    expect(at(), (null, ''));
+    await type(r'"C:\Tools"');
+    expect(at(), ('C:/', 'Tools'));
+    await type('This PC');
+    expect(at(), (null, ''));
+    await type('~');
+    expect(at(), ('C:/Users/me/', ''));
+    // Unless a folder is known to be called that where it is typed.
+    await shell.pane(0).goTo(kDrive, '');
+    await t.pumpAndSettle();
+    await type('This PC');
+    expect(at(), ('work:', 'This PC'));
   }
 
   testWidgets('in the address bar of Windows Style', (t) async {
     final shell = await pumpShell(
       t,
       prefs: {'show_experimental_layouts': true},
+      client: _client(),
       overrides: _places,
     );
     await shell.use(AppLayout.explorer);
@@ -110,7 +140,7 @@ void main() {
   }, variant: shellPlatform);
 
   testWidgets('in the path bar of macOS Style', (t) async {
-    final shell = await pumpMac(t, overrides: _places);
+    final shell = await pumpMac(t, client: _client(), overrides: _places);
     await try_(
       t,
       shell,
@@ -123,6 +153,7 @@ void main() {
     final shell = await pumpShell(
       t,
       prefs: {'show_experimental_layouts': true},
+      client: _client(),
       overrides: _places,
     );
     await shell.use(AppLayout.explorer);

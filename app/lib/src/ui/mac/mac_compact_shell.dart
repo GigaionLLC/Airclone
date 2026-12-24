@@ -364,7 +364,11 @@ class _Sides extends ConsumerWidget {
             Expanded(
               child: Consumer(
                 builder: (context, ref, _) {
-                  final name = ref.watch(paneProvider(pane).select(macTitle));
+                  final name = ref.watch(
+                    paneProvider(
+                      pane,
+                    ).select((p) => macTitle(p, home: macBrowse)),
+                  );
                   return MacPressable(
                     label: '$name, side ${pane + 1} of 2',
                     selected: pane == active,

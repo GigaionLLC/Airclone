@@ -47,6 +47,10 @@ class KnownFolders {
     return _shown(remote, path, hit.$2, hit.$3);
   }
 
+  /// Those at the top level of the remote [pane] is in, or null.
+  List<String>? atTop(BrowserState pane) =>
+      pane.remote == null ? null : known(pane, pane.remote!, '');
+
   Future<List<String>> list(Remote remote, String path) async {
     final client = _ref.read(engineControllerProvider).client;
     if (client == null) throw StateError('Engine not ready');

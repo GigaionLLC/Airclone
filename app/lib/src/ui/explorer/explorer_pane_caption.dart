@@ -1,4 +1,3 @@
-import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -8,6 +7,7 @@ import '../../state/local_locations.dart';
 import '../layout_kit/text_size.dart';
 import '../theme/tokens.dart';
 import 'explorer_form.dart';
+import 'explorer_home.dart';
 import 'explorer_icons.dart';
 import 'explorer_nav_pane_label.dart';
 import 'explorer_nav_row_path.dart';
@@ -33,10 +33,12 @@ class ExplorerPaneCaption extends ConsumerWidget {
     final (remote, path) = ref.watch(
       paneProvider(pane).select((st) => (st.remote, st.path)),
     );
-    final title = explorerNameBeside((
-      remote,
-      path,
-    ), ref.watch(paneProvider(1 - pane).select((st) => (st.remote, st.path))));
+    final home = explorerHomeName(ref);
+    final title = explorerNameBeside(
+      (remote, path),
+      ref.watch(paneProvider(1 - pane).select((st) => (st.remote, st.path))),
+      home: home,
+    );
     final caption = Semantics(
       container: true,
       header: onTap == null,
@@ -64,7 +66,7 @@ class ExplorerPaneCaption extends ConsumerWidget {
             const SizedBox(width: Space.x2),
             Expanded(
               child: Tooltip(
-                message: explorerAddress(remote, path),
+                message: explorerAddress(remote, path, home: home),
                 waitDuration: const Duration(milliseconds: 500),
                 child: Align(
                   alignment: Alignment.centerLeft,
@@ -89,7 +91,7 @@ class ExplorerPaneCaption extends ConsumerWidget {
 
   Widget _icon(WidgetRef ref, ExplorerStyle s, Remote? remote, String path) {
     if (remote == null) {
-      return Icon(FluentIcons.desktop_16_regular, size: 16, color: s.c.primary);
+      return const ExplorerHomeIcon();
     }
     if (path.isNotEmpty) return const ExplorerFileIcon.folder(size: 16);
     final local = remote.isLocal

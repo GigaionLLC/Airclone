@@ -17,6 +17,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../ui/column_header.dart' show SortKey;
 import 'browser_controller.dart';
+import 'device_words.dart';
 import 'file_type_label.dart';
 import 'name_order.dart';
 import 'view_memory.dart';
@@ -181,7 +182,9 @@ class ExplorerViews extends Notifier<Map<String, ExplorerPref>> {
       final saved = jsonDecode(raw) as Map<String, dynamic>;
       state = {
         for (final e in saved.entries)
-          e.key: ExplorerPref.fromJson(e.value as Map<String, dynamic>),
+          shownViewKey(e.key): ExplorerPref.fromJson(
+            e.value as Map<String, dynamic>,
+          ),
         ...state,
       };
     } catch (_) {
@@ -200,7 +203,9 @@ class ExplorerViews extends Notifier<Map<String, ExplorerPref>> {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(
         _key,
-        jsonEncode({for (final e in state.entries) e.key: e.value.toJson()}),
+        jsonEncode({
+          for (final e in state.entries) storedViewKey(e.key): e.value.toJson(),
+        }),
       );
     } catch (_) {
       // Best effort: the choice still holds for this session.

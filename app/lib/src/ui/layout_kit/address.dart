@@ -4,6 +4,7 @@ library;
 import 'dart:math';
 
 import '../../rclone/models/remote.dart';
+import '../../state/device_words.dart' show namesStartPage;
 
 /// [path] on [remote] the way it is typed: `work:Photos`, `C:/Users`.
 String addressOf(Remote remote, String path) => !remote.isLocal
@@ -13,6 +14,7 @@ String addressOf(Remote remote, String path) => !remote.isLocal
     : '${remote.fs}/$path';
 
 /// A typed address: where it leads, or [problem] saying why it leads nowhere.
+/// With neither a remote nor a problem it is the start page.
 typedef TypedAddress = ({Remote? remote, String path, String? problem});
 
 /// What was typed or pasted, as an address: `~` is the user's own folder [home],
@@ -43,10 +45,16 @@ final _windowsPath = RegExp(r'^([A-Za-z]:|\\\\)');
 ///
 /// In order: a folder on this computer, `remote:path`, and otherwise a path
 /// inside [current] counted from its top level.
+///
+/// The name of the start page, on this or any other device, is that page, unless
+/// a folder in [topFolders] or a remote is called the same. [topFolders] are
+/// those at the top level of [current], or null when nobody knows them;
+/// `work:This PC` opens such a folder either way.
 TypedAddress readAddress(
   String typed, {
   required Remote? current,
   required Iterable<Remote> places,
+  List<String>? topFolders,
 }) {
   TypedAddress bad(String why) => (remote: null, path: '', problem: why);
   TypedAddress at(Remote remote, String path) {
@@ -75,12 +83,17 @@ TypedAddress readAddress(
 
   final colon = typed.indexOf(':');
   final name = colon < 0 ? typed : typed.substring(0, colon);
-  if (colon >= 0 || current == null) {
+  final start = namesStartPage(typed, onIt: current == null);
+  if (start && current != null && _holds(current, topFolders, typed)) {
+    return at(current, typed);
+  }
+  if (colon >= 0 || current == null || start) {
     for (final r in [?current, ...places]) {
       if (r.isLocal || r.name != name) continue;
       return at(r, colon < 0 ? '' : typed.substring(colon + 1));
     }
   }
+  if (start) return (remote: null, path: '', problem: null);
   if (_drive.hasMatch(typed)) return bad('There is no disk "${typed[0]}:".');
   if (colon > 0) return bad('There is no remote called "$name".');
   if (current == null) return bad('Type a folder, like work:Photos.');
@@ -94,6 +107,16 @@ TypedAddress readAddress(
 
 final _drive = RegExp(r'^[A-Za-z]:([/\\]|$)');
 bool _windows(String fs) => _drive.hasMatch(fs) || fs.startsWith('//');
+
+/// Whether [name] is one of [folders] of [remote]. A Windows disk does not tell
+/// capitals apart.
+bool _holds(Remote remote, List<String>? folders, String name) {
+  if (folders == null) return false;
+  if (folders.contains(name)) return true;
+  if (!remote.isLocal || !_windows(remote.fs)) return false;
+  final small = name.toLowerCase();
+  return folders.any((f) => f.toLowerCase() == small);
+}
 
 /// The part of [typed] below [fs], or null when it is not in there. Windows
 /// does not tell capitals apart, so neither does this on a Windows disk.

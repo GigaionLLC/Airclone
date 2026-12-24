@@ -15,6 +15,7 @@ import 'mac_item.dart';
 import 'mac_look.dart';
 import 'mac_menus.dart';
 import 'mac_style.dart';
+import 'mac_toolbar.dart' show macHomeName;
 
 /// Whether the preview shows every fact, for all that is selected next.
 final _allFacts = StateProvider<bool>((_) => false);
@@ -71,7 +72,12 @@ class _Card extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = MacStyle.of(context);
     final remote = scope.remote!;
-    final facts = MacFacts.of(context, scope.state, picked);
+    final facts = MacFacts.of(
+      context,
+      scope.state,
+      picked,
+      home: macHomeName(ref),
+    );
     final all = ref.watch(_allFacts);
     final one = picked.length == 1 ? picked.single : null;
     // The gallery has the large picture in the middle already.

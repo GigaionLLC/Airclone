@@ -27,7 +27,8 @@ Companion to `dev/windows-signing-and-store.md` (Microsoft Store) — same house
 | Package name | `com.gigaionllc.airclone` |
 | Listing copy | `docs/store/play/listing-en-US.md` |
 | Upload-ready screenshots | `docs/store/play/store-ready/` (+ `MANIFEST.md`) |
-| Privacy policy (required) | `https://github.com/GigaionLLC/Airclone/blob/main/PRIVACY.md` |
+| Website (contact website of the app) | `https://airclone.app/`, sent by `play-listing.yml` |
+| Privacy policy (required) | `https://airclone.app/privacy.html`. **Only a person can set it**, see "The privacy policy address" below |
 | CI upload action | `r0adkll/upload-google-play@v1` → `tracks: beta` (the Console's **Open testing**), status `completed`. `tracks` is **plural**; the singular `track:` is deprecated and would kill the lane silently on a future action bump |
 | What's-new source | `docs/store/store-release-notes.txt` — one generic line, copied verbatim, every release. CI fails the job above **500 bytes** (not chars). Why, and when to break it: `docs/store/store-release-notes.md` |
 | versionCode | the pubspec build number (`version: X.Y.Z+N`) — must strictly increase every upload |
@@ -54,15 +55,50 @@ Companion to `dev/windows-signing-and-store.md` (Microsoft Store) — same house
 
 **C. Update the store listing (only when copy/assets changed)**
 
-*Images ship from the repo.* **Actions → *Play Store listing images* → Run workflow**: pick the image
-`type`, point `dir` at the folder below, leave `replace=true`, run `mode=report` first and then
-`mode=apply`. `--replace` is load-bearing — Play **appends** an uploaded image to a set rather than
-overwriting it, so a second run without it leaves duplicates in the listing. The workflow writes
-images only: it cannot touch text, attach a build, or publish.
+Texts, website and the four screenshot sets ship from the repo together:
+**Actions → *Play Store page (texts and pictures)* → Run workflow**
+([`play-listing.yml`](../.github/workflows/play-listing.yml), [`tool/play_listing.py`](../tool/play_listing.py)).
 
-*Text is still Console-only.* Play Console → **Grow → Store presence → Main store listing**. Paste
-from `docs/store/play/listing-en-US.md`. The table below is both the field map and the fallback for
-uploading graphics by hand:
+```bash
+gh workflow run play-listing.yml -f mode=report     # what differs; changes nothing
+gh workflow run play-listing.yml -f mode=validate   # Google checks it too, then it is thrown away
+gh workflow run play-listing.yml -f mode=apply      # sends it to Google's review, then it is public
+```
+
+- **`apply` is not a draft.** A commit sends the change to review, and it is public when that is through.
+- **With a release:** run `apply` before the release starts. The upload of a release takes back what is in review
+  and sends everything together, so the page and the release arrive at the same time.
+- **While something is in review** it refuses. Google's own default would take that review back and start it
+  again, and a waiting release would lose its place. `in_review=cancel-and-resubmit` does that on purpose.
+- **One edit at a time.** Google allows each user one open edit, and all our Play workflows are the same user.
+  Even a report would break an upload that is running, so the workflow looks for the others first and refuses.
+- **"Changes cannot be sent for review automatically"**: look at Publishing overview in Play Console first (mostly
+  the last change was rejected). Then run it with `not_sent_for_review=true` and press **Send for review** there.
+  When Google says the opposite, leave it off. The tool explains both and never tries by itself.
+- **403 at the commit** after everything else worked: the service account lacks *Manage store presence*
+  ([`play-ci-setup.md`](play-ci-setup.md) step 5). The last try to send a picture, on 2026-08-30, ended like this.
+  `validate` does not find it.
+- Google shows a line break exactly where the text has one. The tool warns when a sentence is cut by one.
+- **Before the commit it reads everything back.** Lost line breaks, or pictures in another order, stop the run in
+  `validate` and `apply`, and nothing is sent.
+- **The three address headings** (website, support, privacy) must be in the document all together. A lost or
+  misspelled one is refused. Only an older document with none of them gets a warning, and the store keeps its address.
+- **Screenshots must be solid.** A picture that is see-through anywhere is refused. A raw phone screenshot
+  (1080x2400) is refused too: use `store-ready/phone`, which is 9:16.
+- Other languages, contact email and phone, the video, icon, feature graphic and TV banner stay as they are.
+
+Icon, feature graphic, TV banner, or a single set: **Actions → *Play Store listing images***
+([`play-images.yml`](../.github/workflows/play-images.yml)), with the image `type`, its folder in `dir`, `replace=true`,
+and `mode=report` before `mode=apply`. Without `replace` Play **appends**, which leaves duplicates; it is only for adding a
+picture to a set, and then a folder with a single one is enough.
+
+**The privacy policy address: a step for a person.** The Google Play API has no field for it. Its app details hold only
+the default language, email, phone and website, and the listing only name, texts and video (checked in Google's API
+description, 2026-12-23). In Play Console: the app → **Monitor and improve → Policy and programs → App content**, under Privacy Policy **Manage** →
+enter `https://airclone.app/privacy.html` → **Save**. If Play Console then lists it under **Publishing overview**, send it
+for review there. Do this when no Play workflow is running: a change in Play Console makes an open edit invalid.
+
+The table is the map for doing it by hand (Play Console → **Grow → Store presence → Main store listing**):
 
 | Markdown section | Play Console field | Limit / source |
 | :--- | :--- | :--- |
@@ -73,11 +109,9 @@ uploading graphics by hand:
 | — | Feature graphic (Graphics) | 1024×500 · `store-ready/feature-1024x500.png` · `type=featureGraphic` |
 | — | Phone / 7-inch / 10-inch screenshots | `store-ready/phone` · `tablet-7in` · `tablet-10in` — workflow `type=phoneScreenshots`, `sevenInchScreenshots`, `tenInchScreenshots` |
 
-> **`--dir` is a whole directory, not a file.** `tool/play_images.py` uploads *every* `.png`/`.jpg`
-> in the directory into the one named slot; there is no per-file option. `icon-512.png` and
-> `feature-1024x500.png` sit in the same `store-ready/` folder, so pointing `type=icon` at it pushes
-> the feature graphic into the icon slot as well. Give those two their own directory, or upload them
-> in the Console. Nothing catches this — neither has a size rule in the script.
+> **`--dir` is a whole directory, not a file.** `tool/play_images.py` uploads *every* `.png`/`.jpg` of it into the one
+> named slot. `icon-512.png` and `feature-1024x500.png` sit in the same `store-ready/` folder, so give each its own
+> folder first. The tool refuses a folder with more than one picture for those slots.
 
 Android TV has two more image types of its own — see [`dev/android-tv.md`](android-tv.md).
 
@@ -189,8 +223,8 @@ verification. Same for any future channel that re-signs our APKs, e.g. an F-Droi
   the API usually means "wait and re-run."
 - **`changesNotSentForReview`** — if the first automated run fails with *"changes cannot be sent for
   review automatically"*, set `changesNotSentForReview: true` for ONE run, then remove it (it errors
-  the opposite way once a reviewed release exists). No workflow carries the flag today (checked 2026-10-25), so
-  using it means a one-run edit to `publish-play.yml`'s upload step.
+  the opposite way once a reviewed release exists). `play-listing.yml` has an input for it. `publish-play.yml` has
+  none, so there it means a one-run edit to the upload step.
 - **A pre-release tag no longer reaches testers by itself** *(fixed in v0.8.3)*. It used to: all
   three Play steps lived in `release.yml` and gated only on `refs/tags/*` plus the secret, with
   `tracks: beta` hardcoded and **no `-beta.N`/`-rc` exclusion anywhere on the Play path** — so an
