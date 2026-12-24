@@ -26,7 +26,8 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
 **Summary:** Next and Previous follow the media gallery; "Open with default app" and "Show in Explorer" say when they
 fail; "Show in file manager" on Linux works with a comma in the path; the old look has the full date in its details
 panel; Windows Style sorts by date and size from the newest and largest; a last good copy of the settings for when a
-power cut or a full disk damages the file. Open: try "Show in Explorer" on Windows with a comma or an `=` in the
+power cut or a full disk damages the file, and a settings file that is gone for a moment is no longer taken for a new
+installation. Open: try "Show in Explorer" on Windows with a comma or an `=` in the
 path (what to try is in `os_integration.dart`).
 
 ## [2026-12-23] - Notes of the final 1.2.0

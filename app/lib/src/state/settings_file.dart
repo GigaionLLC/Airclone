@@ -110,16 +110,22 @@ Future<File?> _settingsFile() async {
 Future<(_State, bool)> _check(File file, ReadFile read, Duration pause) async {
   Uint8List? before;
   var found = _State.unreadable;
+  var gone = false;
   for (var i = 0; i < _tries; i++) {
     if (i > 0) await Future<void>.delayed(pause);
     Uint8List? bytes;
     try {
       bytes = await read(file);
     } on PathNotFoundException {
-      return (_State.fine, false);
+      // Only when it stays away: on Windows there is none for the moment in
+      // which another Airclone gives a new file its name.
+      if (gone) return (_State.fine, false);
+      gone = true;
+      continue;
     } catch (_) {
       // Locked.
     }
+    gone = false;
     final settings = bytes == null ? null : settingsIn(bytes);
     if (settings != null) return (_State.fine, hasSettings(settings));
     // Only when it stays the same: one that changes is still being written.

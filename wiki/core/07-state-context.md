@@ -380,7 +380,8 @@ first: a damaged one is kept under another name, and the last good copy takes it
 left alone and the run uses a store in memory. The copy, `shared_preferences-last-good.json` beside it, is
 [settings_copy.dart](../../app/lib/src/state/settings_copy.dart): made from the file (never from memory) at a good start
 and two seconds after a change, written to a new file, flushed, and renamed over the old copy. A file that is good or
-missing is never replaced by it. Headless runs and `--webui` refuse to start instead and change nothing. Never log the exception: it quotes the
+missing is never replaced by it. One that is missing is looked for twice, because on Windows there is
+none for the moment of that rename. Headless runs and `--webui` refuse to start instead and change nothing. Never log the exception: it quotes the
 file, and engine flags can hold a password.
 
 Every read and write is wrapped in a swallowing `try/catch`: a preferences failure degrades to the

@@ -161,13 +161,22 @@ void main() {
       file.writeAsStringSync(_healthy);
       await settings.keep();
       final other = SettingsCopy(file, wait: Duration.zero);
+      bool whole() {
+        try {
+          return settingsIn(settings.copy.readAsBytesSync()) != null;
+        } on FileSystemException {
+          // Windows: just being renamed. [openSettings] looks again then.
+          return Platform.isWindows;
+        }
+      }
+
       for (var i = 0; i < 40; i++) {
         file.writeAsStringSync(jsonEncode({..._mine, 'flutter.n': i}));
         settings.changed();
         final work = other.keep();
-        expect(settingsIn(settings.copy.readAsBytesSync()), isNotNull);
+        expect(whole(), isTrue);
         await work;
-        expect(settingsIn(settings.copy.readAsBytesSync()), isNotNull);
+        expect(whole(), isTrue);
       }
       await Future<void>.delayed(const Duration(milliseconds: 60));
       await settings.keep();
@@ -309,6 +318,33 @@ void main() {
     expect(file.lengthSync(), 0);
     expect(settings.copy.readAsStringSync(), _healthy);
   });
+
+  // Windows has no file under a name for the moment in which another is given
+  // that name, and a second Airclone can start just then.
+  for (final (what, lost) in [
+    ('settings file', () => file),
+    ('copy', () => settings.copy),
+  ]) {
+    test('a $what that is gone for a moment is not taken for none', () async {
+      settings.copy.writeAsStringSync(_healthy);
+      file.writeAsStringSync(what == 'copy' ? '' : _healthy);
+      final at = lost().path;
+      final away = lost().renameSync('${folder.path}/away');
+      var looks = 0;
+      final start = await openSettings(
+        settings: settings,
+        pause: Duration.zero,
+        read: (f) async {
+          // Back when it is looked for a second time.
+          if (f.path == at && ++looks == 2) away.renameSync(at);
+          return f.readAsBytesSync();
+        },
+      );
+      expect(start.trouble, what == 'copy' ? SettingsTrouble.putBack : null);
+      final p = await SharedPreferences.getInstance();
+      expect(p.getString('transfer_tasks'), '[{"id":"nightly"}]');
+    });
+  }
 
   test('a run with nobody watching names it and changes nothing', () async {
     settings.copy.writeAsStringSync(_healthy);

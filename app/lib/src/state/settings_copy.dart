@@ -141,8 +141,9 @@ class SettingsCopy {
         ..removeWhere((key, _) => without.contains(key))
         ..addAll(note);
       next = await _write(utf8.encode(jsonEncode(settings)));
-      // A copy, not a new name: there is a file at any moment, and an Airclone
-      // that starts without one takes that for a new installation.
+      // A copy, not a new name: an Airclone that starts while there is no file
+      // takes that for a new installation. The rename below leaves none for a
+      // moment on Windows, which is why [openSettings] looks twice.
       kept = await file.copy(aside);
       if (settingsIn(file.readAsBytesSync()) == null) {
         next.renameSync(file.path);
