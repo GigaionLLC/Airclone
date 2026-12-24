@@ -193,6 +193,15 @@ jobs:
           set -euo pipefail
           flutter pub get
           flutter test test/engine_program_test.dart
+          # Quick Connect, with rclone as the server too, and links on a real SSH server.
+          flutter test test/quick_connect_engine_test.dart test/bucket_folders_engine_test.dart test/folder_size_engine_test.dart
+          docker run -d --name airclone-sftp -p 127.0.0.1::22 alpine:3 sh -c '
+            apk add --no-cache openssh && ssh-keygen -A &&
+            adduser -D test && echo test:airclone-test | chpasswd &&
+            echo "PasswordAuthentication yes" >> /etc/ssh/sshd_config &&
+            exec /usr/sbin/sshd -D -e'
+          for _ in $(seq 60); do docker logs airclone-sftp 2>&1 | grep -q 'Server listening' && break; sleep 1; done
+          AIRCLONE_SFTP_DOCKER=airclone-sftp flutter test test/server_links_engine_test.dart
           flutter test --dart-define=AIRCLONE_MAS=true --name 'may start no program' test/engine_program_test.dart test/beta_engine_section_test.dart
       - name: The package never imports the app
         if: runner.os == 'Linux'
