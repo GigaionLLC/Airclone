@@ -104,14 +104,28 @@ class LinuxHeader extends ConsumerWidget {
     return MediaQuery.sizeOf(context).width >= 860 * scale ? 200 * scale : 0;
   }
 
-  /// Whether Split has its word. A place with a long name needs that room.
-  static bool _hasWord(BuildContext context, String? place) {
-    final scale = textScaleOf(context);
-    final name = place == null
-        ? 0.0
-        : linuxTextWidth(context, place, LinuxStyle.of(context).body);
-    return MediaQuery.sizeOf(context).width >=
-        860 * scale + max(0, name - 90 * scale);
+  /// Whether Split has its word where the path, the search and Split share
+  /// [width]: the names in the path come first.
+  static bool _hasWord(BuildContext context, double width, String? place) {
+    final s = LinuxStyle.of(context);
+    final touch = s.size.input == LinuxInput.touch;
+    final button = touch ? LinuxSizes.finger : LinuxSizes.searchWidth;
+    final name = linuxTextWidth(
+      context,
+      place ?? linuxPlaces,
+      s.text(bold: true),
+    );
+    final names = touch
+        // Under each other.
+        ? max(name, 110 * textScaleOf(context))
+        : LinuxSizes.stripIcon + name + 110 * textScaleOf(context);
+    return width -
+            2 * button -
+            3 * LinuxSizes.stripInset -
+            LinuxSplitButton.wordWidth(context) >=
+        2 * LinuxSizes.pathText +
+            names +
+            max(button, LinuxSizes.folderMenuWidth);
   }
 
   /// Whether the path has enough left beside a button for the console, which is
@@ -216,23 +230,37 @@ class LinuxHeader extends ConsumerWidget {
                           ],
                           // Another side of a split has its own path and search.
                           Expanded(
-                            child: _PathOrSearch(
-                              key: ValueKey(pane),
-                              pane: pane,
-                              searching: searching,
+                            child: LayoutBuilder(
+                              builder: (context, box) => Row(
+                                children: [
+                                  Expanded(
+                                    child: _PathOrSearch(
+                                      key: ValueKey(pane),
+                                      pane: pane,
+                                      searching: searching,
+                                    ),
+                                  ),
+                                  gap,
+                                  _SearchButton(
+                                    pane: pane,
+                                    on: searching,
+                                    enabled: files,
+                                  ),
+                                  gap,
+                                  if (steps) ...[
+                                    LinuxSplitButton(
+                                      word: _hasWord(
+                                        context,
+                                        box.maxWidth,
+                                        place,
+                                      ),
+                                    ),
+                                    gap,
+                                  ],
+                                ],
+                              ),
                             ),
                           ),
-                          gap,
-                          _SearchButton(
-                            pane: pane,
-                            on: searching,
-                            enabled: files,
-                          ),
-                          gap,
-                          if (!narrow) ...[
-                            LinuxSplitButton(word: _hasWord(context, place)),
-                            gap,
-                          ],
                           if (!narrow && hasConsole(context)) ...[
                             LinuxCommandButton(AppCommands.console),
                             gap,
@@ -242,10 +270,7 @@ class LinuxHeader extends ConsumerWidget {
                             LinuxJobsButton(
                               room: narrow ? 0 : _wordRoom(context),
                             ),
-                          if (oneRow) ...const [
-                            LinuxSplitButton(),
-                            LinuxTabsButton(),
-                          ],
+                          if (oneRow) const LinuxTabsButton(),
                           if (steps) ...const [LinuxViewButton(), gap],
                           if (!sidebar) ...const [LinuxMainMenuButton(), gap],
                         ],

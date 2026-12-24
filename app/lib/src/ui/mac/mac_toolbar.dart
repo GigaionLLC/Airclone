@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
+import '../../state/pane_layout.dart' show singlePaneProvider;
 import '../commands/app_commands.dart';
 import '../layout_kit/menu.dart';
 import '../layout_kit/text_size.dart';
@@ -36,6 +37,28 @@ String macFolderName(Remote? remote, String path) => remote == null
 
 /// What the start page is called here, whatever the computer is.
 const macHome = 'Computer';
+
+/// Whether it is a remote's name, which is not cut.
+bool macTitleIsRemote(BrowserState s) => s.openFolder.isEmpty;
+
+/// The room for the title, given how much [of] one title takes. It has room for
+/// that of either side and for that of a side that starts, so no button moves
+/// when the window is split or the other side is used.
+double macTitleRoom(
+  WidgetRef ref,
+  int pane,
+  double Function(String title, bool remote) of,
+) {
+  final sides = ref.watch(singlePaneProvider) ? [pane] : const [0, 1];
+  var room = of(macHome, true);
+  for (final side in sides) {
+    final (title, remote) = ref.watch(
+      paneProvider(side).select((p) => (macTitle(p), macTitleIsRemote(p))),
+    );
+    room = max(room, of(title, remote));
+  }
+  return room;
+}
 
 /// What leaves the toolbar for the (...) menu when there is no room, in this
 /// order. The transfers stay longest: people look for them where they were.
@@ -119,12 +142,13 @@ class MacToolbar extends ConsumerWidget {
     final round = s.size.capsule;
     // Some of it always stays empty, to move the window by.
     // The name of a remote gets more room than that of a folder.
-    final remote = ref.watch(
-      paneProvider(pane).select((p) => p.openFolder.isEmpty),
-    );
-    final titleWidth = (macTextWidth(context, title, s.titleText) + 32).clamp(
-      72.0,
-      (remote ? 400 : 220) * textScaleOf(context),
+    final titleWidth = macTitleRoom(
+      ref,
+      pane,
+      (title, remote) => (macTextWidth(context, title, s.titleText) + 32).clamp(
+        72.0,
+        (remote ? 400 : 220) * textScaleOf(context),
+      ),
     );
     void history(BuildContext context, Rect button) =>
         showMacHistory(context, ref, pane, button);

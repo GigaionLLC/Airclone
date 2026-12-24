@@ -534,7 +534,10 @@ class _KitTvFilesState extends ConsumerState<KitTvFiles> {
       ].join('  \u2022  '),
       buttons: [
         // First in a split, where it is how one gets around.
-        if (side != null) const KitTvSplitButton(key: ValueKey('split')),
+        if (side != null) ...[
+          const KitTvSplitButton(key: ValueKey('split')),
+          KitTvCloseSideButton(key: const ValueKey('close side'), pane: _pane),
+        ],
         KitTvButton(
           key: const ValueKey('search'),
           icon: KitTvIcon.search,

@@ -72,7 +72,7 @@ class ExplorerCommandBar extends ConsumerWidget {
     AppCommands.moveToOther,
     AppCommands.copyToOther,
   ];
-  static const _beforeWords = 5;
+  static const _beforeWords = 3;
 
   /// So many of them go before the console does, which was asked for in plain
   /// sight. All four are in "See more" and in the menu of a file or a folder. The
@@ -254,6 +254,11 @@ class ExplorerCommandBar extends ConsumerWidget {
         ))
           (gone: gone, words: words, names: false, console: true),
       ],
+      // Without their words the buttons that send across are still in sight, and
+      // so are Sort and the console.
+      if (hasConsole && across)
+        for (var gone = 0; gone <= _beforeConsole; gone++)
+          (gone: gone, words: _Words.none, names: false, console: true),
       for (final (gone, words) in first)
         if (!hasConsole || gone >= _beforeConsole || gone == leaving.length)
           (

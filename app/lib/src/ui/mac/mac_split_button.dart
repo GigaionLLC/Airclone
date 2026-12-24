@@ -19,18 +19,23 @@ class MacSplitButton extends ConsumerWidget {
   /// Without a capsule and in the accent color, as the buttons on a phone are.
   final bool plain;
 
+  static const _plainIcon = 22.0;
   static const _between = 6.0;
   static const _beside = 11.0;
 
   /// What the word adds to the width.
-  static double wordWidth(BuildContext context) {
+  static double wordWidth(BuildContext context, {bool plain = false}) {
     final s = MacStyle.of(context);
     final sign = s.size.input == MacInput.touch
         ? MacSizes.finger
         : MacSizes.selectedViewWidth;
-    return (MacSizes.toolbarIcon +
+    return ((plain ? _plainIcon : MacSizes.toolbarIcon) +
             _between +
-            macTextWidth(context, SplitButtonLook.label, s.text(13)) +
+            macTextWidth(
+              context,
+              SplitButtonLook.label,
+              s.text(plain ? 14 : 13),
+            ) +
             2 * _beside -
             sign)
         .ceilToDouble();
@@ -74,7 +79,7 @@ class MacSplitButton extends ConsumerWidget {
             children: [
               MacIcon(
                 Glyph.splitView,
-                size: plain ? 22 : MacSizes.toolbarIcon,
+                size: plain ? _plainIcon : MacSizes.toolbarIcon,
                 color: color,
               ),
               if (word) ...[

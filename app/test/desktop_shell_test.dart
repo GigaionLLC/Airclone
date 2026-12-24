@@ -351,15 +351,15 @@ void main() {
           expect(right.right, _window.right);
           expect(right.width, left.width);
           expect((left.top, left.bottom), (right.top, right.bottom));
-          // Under the line that marks the side in use.
-          expect(left.top, r.topBar.bottom + 2);
+          expect(left.top, r.topBar.bottom);
           // One dock under both.
           expect(r.dock.left, left.left);
           expect(r.dock.right, right.right);
           expect(left.bottom, r.dock.top - 8);
 
           for (final (i, remote) in ['work', 'box'].indexed) {
-            expect(r.ownToolbar(i).height, 78);
+            // With the line that marks the side in use.
+            expect(r.ownToolbar(i).height, 79);
             expect(controlRows(tester, r.ownToolbar(i)), [
               _addressRow(remote, side: i),
               _compactRow(look),
@@ -599,6 +599,7 @@ void main() {
                   .data,
           ],
           [
+            'Home',
             'New folder',
             'Cut',
             'Copy',
@@ -659,24 +660,28 @@ void main() {
     });
   }
 
-  testWidgets('a line in the accent color is over the side in use', (
-    tester,
-  ) async {
-    Iterable<Color?> lines() => tester
-        .widgetList<Container>(find.byType(Container))
-        .where((w) => w.constraints == const BoxConstraints.tightFor(height: 2))
-        .map((w) => w.color);
-    for (final skin in Skin.values) {
-      final shell = await pumpShell(tester, skin: skin, dual: true);
-      final c = AircloneColors.forSkin(skin, Brightness.light);
-      expect(lines(), [c.primary, c.surface]);
-      shell.set(activePaneProvider, 1);
-      await tester.pumpAndSettle();
-      expect(lines(), [c.surface, c.primary]);
-      // The next skin starts from a fresh app, not this one re-themed.
-      await tester.pumpWidget(const SizedBox());
-    }
-  }, variant: shellPlatform);
+  testWidgets(
+    'a line in the accent color is under the header of the side in use',
+    (tester) async {
+      Iterable<Color?> lines() => tester
+          .widgetList<ColoredBox>(find.byType(ColoredBox))
+          .where(
+            (w) => w.child is SizedBox && (w.child! as SizedBox).height == 2,
+          )
+          .map((w) => w.color);
+      for (final skin in Skin.values) {
+        final shell = await pumpShell(tester, skin: skin, dual: true);
+        final c = AircloneColors.forSkin(skin, Brightness.light);
+        expect(lines(), [c.primary, c.border]);
+        shell.set(activePaneProvider, 1);
+        await tester.pumpAndSettle();
+        expect(lines(), [c.border, c.primary]);
+        // The next skin starts from a fresh app, not this one re-themed.
+        await tester.pumpWidget(const SizedBox());
+      }
+    },
+    variant: shellPlatform,
+  );
 
   group('resize handles', () {
     /// Drags from [from] and answers what [measure] read half way and at the

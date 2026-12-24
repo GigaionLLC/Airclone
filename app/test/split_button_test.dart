@@ -13,9 +13,13 @@ import 'package:airclone/src/state/tasks_controller.dart';
 import 'package:airclone/src/state/transfer_options.dart';
 import 'package:airclone/src/ui/backup_actions.dart';
 import 'package:airclone/src/ui/browser_pane.dart';
+import 'package:airclone/src/ui/mac/mac_button.dart' show MacCommandButton;
 import 'package:airclone/src/ui/path_bar.dart';
 import 'package:airclone/src/ui/commands/side_panes.dart';
 import 'package:airclone/src/ui/home_screen.dart';
+import 'package:airclone/src/ui/explorer/explorer_columns.dart';
+import 'package:airclone/src/ui/explorer/explorer_tabs_tab.dart';
+import 'package:airclone/src/ui/icons/app_glyph.dart';
 import 'package:airclone/src/ui/commands/split_commands.dart';
 import 'package:airclone/src/ui/layout_kit/sides_fit.dart';
 import 'package:flutter/gestures.dart';
@@ -718,6 +722,124 @@ void main() {
     }
   });
 
+  group('the look of the button', () {
+    final word = find.descendant(
+      of: splitButton,
+      matching: find.text(SplitButtonLook.label),
+    );
+
+    for (final (look, device, size) in [
+      ('explorer', DeviceForm.desktop, const Size(800, 600)),
+      ('mac', DeviceForm.desktop, const Size(800, 600)),
+      ('mac', DeviceForm.tablet, const Size(768, 1024)),
+      ('mac', DeviceForm.phone, const Size(360, 800)),
+      ('linux', DeviceForm.desktop, const Size(800, 600)),
+      ('linux', DeviceForm.tablet, const Size(768, 1024)),
+      ('linux', DeviceForm.phone, const Size(800, 360)),
+      ('explorer', DeviceForm.phone, const Size(800, 360)),
+    ]) {
+      testWidgets('$look, ${_name(device, size)}: it has its word and stays in '
+          'its place', (t) async {
+        final shell = await pumpSplit(t, look, device: device, size: size);
+        expect(word.hitTestable(), findsOneWidget);
+        final before = t.getRect(splitButton.first);
+        await shell.pressSplit();
+        expect(word.hitTestable(), findsOneWidget);
+        // On a phone the search comes into the bar, before it.
+        expect(t.getRect(splitButton.first), before);
+      }, variant: shellPlatform);
+    }
+
+    testWidgets('mac: a tablet keeps the same buttons in a split', (t) async {
+      final shell = await pumpSplit(
+        t,
+        'mac',
+        device: DeviceForm.tablet,
+        size: const Size(768, 1024),
+      );
+      List<String> bar() => [
+        for (final b in t.widgetList<MacCommandButton>(
+          find.byType(MacCommandButton),
+        ))
+          b.command.id,
+      ];
+      final before = bar();
+      expect(before, contains('view.folders'));
+      await shell.pressSplit();
+      expect(bar(), before);
+    }, variant: shellPlatform);
+
+    for (final scale in [1.5, 2.0]) {
+      testWidgets('explorer: text $scale times as large fits in it', (t) async {
+        await pumpSplit(t, 'explorer', textScale: scale);
+        final button = t.getRect(splitButton.first);
+        final text = t.getRect(word);
+        expect(text.top, greaterThanOrEqualTo(button.top));
+        expect(text.bottom, lessThanOrEqualTo(button.bottom));
+        expect(text.center.dy, moreOrLessEquals(button.center.dy, epsilon: 1));
+      }, variant: shellPlatform);
+    }
+  });
+
+  testWidgets('explorer: names have room on a side of a tablet', (t) async {
+    final shell = await pumpSplit(
+      t,
+      'explorer',
+      device: DeviceForm.tablet,
+      size: const Size(768, 1024),
+    );
+    await shell.two();
+    final columns = shell.container.read(explorerColumnsProvider(0));
+    expect(shell.fit, SidesFit.beside);
+    expect(columns.fit(368)[ExplorerColumn.name], 230);
+  }, variant: shellPlatform);
+
+  testWidgets('explorer: Copy and Move lose their words before Sort, View and '
+      'the console leave', (t) async {
+    final shell = await pumpSplit(t, 'explorer', size: const Size(800, 600));
+    await shell.two();
+    for (final id in ['copyToOther', 'moveToOther', 'view', 'console']) {
+      expect(
+        find.byKey(ValueKey(id)).hitTestable(),
+        findsOneWidget,
+        reason: id,
+      );
+    }
+  }, variant: shellPlatform);
+
+  testWidgets('explorer: only a tab behind has the sign of a split', (t) async {
+    final shell = await pumpSplit(t, 'explorer');
+    await shell.pressSplit();
+    final sign = find.descendant(
+      of: find.byType(ExplorerTabChip),
+      matching: find.byWidgetPredicate(
+        (w) => w is AppGlyph && w.glyph == Glyph.splitView,
+      ),
+    );
+    expect(sign, findsNothing);
+    shell.win.openNew();
+    await t.pumpAndSettle();
+    expect(sign, findsOneWidget);
+  }, variant: shellPlatform);
+
+  // In Windows Style it is in line with the arrows before them.
+  for (final (look, heading) in [
+    ('airclone', 'THIS COMPUTER'),
+    ('linux', 'Remotes'),
+  ]) {
+    testWidgets('$look: the sentence is in line with the headings', (t) async {
+      final shell = await pumpSplit(t, look);
+      await shell.pressSplit();
+      expect(
+        t.getTopLeft(chooseForSide).dx,
+        moreOrLessEquals(
+          t.getTopLeft(find.text(heading).hitTestable().last).dx,
+          epsilon: 2,
+        ),
+      );
+    }, variant: shellPlatform);
+  }
+
   group('on a television', () {
     for (final look in _windowed) {
       for (final text in [1.0, 2.0]) {
@@ -749,8 +871,13 @@ void main() {
           await r.goTo(other);
           await r.ok();
           expect(r.pane.remote?.name, 'box');
-          await r.goTo('More');
-          await r.ok();
+          // What is there, and how to close this one, without a menu.
+          expect(
+            find.textContaining(
+              RegExp('Other side: work', caseSensitive: false),
+            ),
+            findsOneWidget,
+          );
           await r.goTo(RegExp('Close this side', caseSensitive: false));
           await r.ok();
           expect(split(), isFalse);

@@ -76,6 +76,12 @@ class ExplorerTvStyle extends KitTvStyle {
       color: color,
       style: kExplorerGlyphStyle,
     ),
+    KitTvIcon.otherSide => AppGlyph(
+      Glyph.openInOtherPane,
+      size: size,
+      color: color,
+      style: kExplorerGlyphStyle,
+    ),
     _ => _icon(icon, size, color),
   };
 

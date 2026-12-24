@@ -384,7 +384,11 @@ class _ExplorerTabStripState extends ConsumerState<ExplorerTabStrip> {
                     _level(
                       ExplorerSplitButton(
                         word: word,
-                        height: sizing.touch ? button + 4 : button,
+                        // The word grows with the text, and the strip too.
+                        height: scaledHeight(
+                          context,
+                          sizing.touch ? button + 4 : button,
+                        ),
                       ),
                     ),
                   ],

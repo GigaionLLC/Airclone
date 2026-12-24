@@ -267,15 +267,17 @@ void main() {
 
     r.win.setSplit(true);
     await t.pumpAndSettle();
-    expect(
-      find.descendant(
-        of: find.byType(ExplorerTabChip),
-        matching: find.byWidgetPredicate(
-          (w) => w is AppGlyph && w.glyph == Glyph.splitView,
-        ),
+    final sign = find.descendant(
+      of: find.byType(ExplorerTabChip),
+      matching: find.byWidgetPredicate(
+        (w) => w is AppGlyph && w.glyph == Glyph.splitView,
       ),
-      findsOne,
     );
+    // Its two sides are in sight below the tab in front.
+    expect(sign, findsNothing);
+    r.win.openNew();
+    await t.pumpAndSettle();
+    expect(sign, findsOne);
 
     r.c.read(browserAProvider.notifier).newConsoleTab();
     await t.pumpAndSettle();

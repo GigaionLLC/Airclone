@@ -8,8 +8,8 @@ import '../commands/split_commands.dart';
 import 'kit_tv_look.dart';
 import 'kit_tv_parts.dart';
 
-/// "Split", or in a split what goes to its other side: a television shows one
-/// side at a time. The menu closes one again.
+/// "Split", or in a split what goes to its other side, with what is open there:
+/// a television shows one side at a time.
 class KitTvSplitButton extends ConsumerWidget {
   const KitTvSplitButton({super.key});
 
@@ -17,9 +17,21 @@ class KitTvSplitButton extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final split = !ref.watch(singlePaneProvider);
     final words = KitTvTheme.of(context).words;
+    final there = ref.watch(
+      paneProvider(1 - ref.watch(activePaneProvider)).select(
+        (s) => s.activeIsConsole
+            ? 'Console'
+            : s.remote == null
+            ? words.home
+            : s.path.isEmpty
+            ? s.remote!.name
+            : s.path.split('/').last,
+      ),
+    );
     return KitTvButton(
       icon: split ? KitTvIcon.otherSide : KitTvIcon.split,
-      label: split ? words.otherSide : SplitButtonLook.label,
+      label: split ? '${words.otherSide}: $there' : SplitButtonLook.label,
+      shown: split ? '${words.otherSide}: ${_short(there)}' : null,
       onPressed: () {
         if (!split) return toggleSplit(CommandScope(context, ref));
         final side = ref.read(activePaneProvider.notifier);
@@ -27,6 +39,27 @@ class KitTvSplitButton extends ConsumerWidget {
       },
     );
   }
+}
+
+/// Without its middle: the end of a remote's name tells it from others.
+String _short(String name) {
+  final letters = name.characters;
+  return letters.length <= 18
+      ? name
+      : '${letters.take(8)}\u2026${letters.takeLast(8)}';
+}
+
+/// Closes the side [pane], and the other one is all there is again.
+class KitTvCloseSideButton extends ConsumerWidget {
+  const KitTvCloseSideButton({super.key, required this.pane});
+  final int pane;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => KitTvButton(
+    icon: KitTvIcon.clear,
+    label: KitTvTheme.of(context).words.closeSide,
+    onPressed: () => closeSplitSide(context, ref, pane),
+  );
 }
 
 /// Which side of a split [pane] is, or null when it is all there is.

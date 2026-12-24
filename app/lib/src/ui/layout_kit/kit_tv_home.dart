@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/android_native.dart' show needsFileAccessProvider;
 import '../../state/browser_controller.dart';
+import '../../state/pane_layout.dart' show singlePaneProvider;
 import '../../state/remotes_provider.dart';
 import '../add_remote_dialog.dart';
 import '../commands/split_commands.dart' show kChooseForSide;
@@ -148,6 +149,8 @@ class _KitTvHomeState extends ConsumerState<KitTvHome> {
               },
               buttons: [
                 const KitTvSplitButton(),
+                if (!ref.watch(singlePaneProvider))
+                  KitTvCloseSideButton(pane: widget.pane),
                 KitTvButton(
                   icon: KitTvIcon.more,
                   label: tv.words.more,

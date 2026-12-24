@@ -40,7 +40,8 @@ class LinuxBottomBar extends StatelessWidget {
               // Beside the two steps, Split, the tabs, and the two of the view.
               final room = box.maxWidth - 6 * one - 1;
               final wide = LinuxSplitButton.wordWidth(context);
-              final word = room - wide >= 120;
+              // Before the words of the jobs, which has a sign for each state.
+              final word = room - wide >= s.size.button;
               // On the smallest phones Forward goes: Back is what gets one out
               // of a folder, and everything else here has no other place.
               final forward = room >= s.size.button;

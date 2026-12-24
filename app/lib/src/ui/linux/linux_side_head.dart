@@ -111,8 +111,8 @@ KitSidesLook linuxSidesLook(BuildContext context) {
     grip: s.size.grip,
     line: s.color.edge,
     accent: s.color.accent,
-    // Under the name.
-    notePadding: const EdgeInsets.symmetric(horizontal: LinuxSizes.pathText),
+    // Over the headings of the places.
+    notePadding: const EdgeInsets.symmetric(horizontal: LinuxSizes.listInset),
     note: s.body,
     noteFill: s.color.content,
     link: s.body.copyWith(color: s.color.accent),

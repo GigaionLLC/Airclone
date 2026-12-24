@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:math' show max;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
+import '../../state/window_tabs.dart';
 import '../commands/app_commands.dart';
 import '../engine_gate.dart' show StorageAccessHint;
 import '../commands/home_folder.dart';
@@ -508,115 +510,137 @@ class _Bar extends ConsumerWidget {
         ? (around == null ? 'Browse' : macFolderName(around.$1, around.$2))
         : macFolderName(remote, above);
     final style = s.text(14, color: s.accent);
-    return Row(
-      children: [
-        const SizedBox(width: Space.x1),
-        Expanded(
-          child: ListenableBuilder(
-            listenable: scrolled ?? _none,
-            builder: (context, _) {
-              final titled = (scrolled?.value ?? double.infinity) > room;
-              final back = MacPressable(
-                label: console ? 'Close the console' : 'Back to $parent',
-                radius: s.size.capsule / 2,
-                onPressed: () => console
-                    ? unawaited(Navigator.of(context).maybePop())
-                    : AppCommands.up.call(
-                        CommandScope(context, ref, pane: pane),
-                      ),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: s.size.capsule,
-                    minWidth: MacSizes.finger,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      MacIcon(Glyph.chevronLeft, size: 24, color: s.accent),
-                      if (!titled)
-                        Flexible(
-                          child: Padding(
-                            padding: const EdgeInsetsDirectional.only(
-                              start: 2,
-                              end: 8,
-                            ),
-                            // It can be the name of a remote.
-                            child: above == ''
-                                ? OverflowName(parent, style: style)
-                                : MacName(parent, style: style),
-                          ),
+    final tabs = ref.watch(windowTabsProvider.select((t) => t.tabs.length > 1));
+    // What stands there with the large title, and what without it.
+    final names = max(
+      MacSizes.finger + macTextWidth(context, title, s.titleText) + Space.x4,
+      24 + 2 + macTextWidth(context, parent, style) + 8 + Space.x2,
+    );
+    return LayoutBuilder(
+      builder: (context, box) => Row(
+        children: [
+          const SizedBox(width: Space.x1),
+          Expanded(
+            child: ListenableBuilder(
+              listenable: scrolled ?? _none,
+              builder: (context, _) {
+                final titled = (scrolled?.value ?? double.infinity) > room;
+                final back = MacPressable(
+                  label: console ? 'Close the console' : 'Back to $parent',
+                  radius: s.size.capsule / 2,
+                  onPressed: () => console
+                      ? unawaited(Navigator.of(context).maybePop())
+                      : AppCommands.up.call(
+                          CommandScope(context, ref, pane: pane),
                         ),
-                    ],
-                  ),
-                ),
-              );
-              if (!titled) {
-                return Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  heightFactor: 1,
-                  child: back,
-                );
-              }
-              final name = whole
-                  ? OverflowName(
-                      title,
-                      align: console || remote != null
-                          ? TextAlign.center
-                          : TextAlign.start,
-                      style: s.titleText,
-                    )
-                  : MacName(title, align: TextAlign.center, style: s.titleText);
-              return Row(
-                children: [
-                  // On the list of places there is nothing to go back to.
-                  if (console || remote != null)
-                    back
-                  else
-                    const SizedBox(width: MacSizes.compactInset),
-                  Expanded(
-                    child: Semantics(
-                      header: true,
-                      button: onTitle != null,
-                      hint: onTitle == null ? null : 'Shows the folders above',
-                      child: InkWell(
-                        key: const ValueKey('title'),
-                        onTap: onTitle,
-                        borderRadius: BorderRadius.circular(8),
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            minHeight: s.size.capsule,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: s.size.capsule,
+                      minWidth: MacSizes.finger,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        MacIcon(Glyph.chevronLeft, size: 24, color: s.accent),
+                        if (!titled)
+                          Flexible(
+                            child: Padding(
+                              padding: const EdgeInsetsDirectional.only(
+                                start: 2,
+                                end: 8,
+                              ),
+                              // It can be the name of a remote.
+                              child: above == ''
+                                  ? OverflowName(parent, style: style)
+                                  : MacName(parent, style: style),
+                            ),
                           ),
-                          child: Align(
-                            alignment: console || remote != null
-                                ? Alignment.center
-                                : AlignmentDirectional.centerStart,
-                            heightFactor: 1,
-                            child: name,
+                      ],
+                    ),
+                  ),
+                );
+                if (!titled) {
+                  return Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    heightFactor: 1,
+                    child: back,
+                  );
+                }
+                final name = whole
+                    ? OverflowName(
+                        title,
+                        align: console || remote != null
+                            ? TextAlign.center
+                            : TextAlign.start,
+                        style: s.titleText,
+                      )
+                    : MacName(
+                        title,
+                        align: TextAlign.center,
+                        style: s.titleText,
+                      );
+                return Row(
+                  children: [
+                    // On the list of places there is nothing to go back to.
+                    if (console || remote != null)
+                      back
+                    else
+                      const SizedBox(width: MacSizes.compactInset),
+                    Expanded(
+                      child: Semantics(
+                        header: true,
+                        button: onTitle != null,
+                        hint: onTitle == null
+                            ? null
+                            : 'Shows the folders above',
+                        child: InkWell(
+                          key: const ValueKey('title'),
+                          onTap: onTitle,
+                          borderRadius: BorderRadius.circular(8),
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              minHeight: s.size.capsule,
+                            ),
+                            child: Align(
+                              alignment: console || remote != null
+                                  ? Alignment.center
+                                  : AlignmentDirectional.centerStart,
+                              heightFactor: 1,
+                              child: name,
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ],
-              );
-            },
+                  ],
+                );
+              },
+            ),
           ),
-        ),
-        MacStopButton(key: ValueKey('stop-$pane'), pane: pane),
-        if (search)
-          MacCompactButton(
-            glyph: Glyph.search,
-            label: 'Search',
-            words: false,
-            onPressed: (_) =>
-                AppCommands.search.call(CommandScope(context, ref)),
+          MacStopButton(key: ValueKey('stop-$pane'), pane: pane),
+          if (search)
+            MacCompactButton(
+              glyph: Glyph.search,
+              label: 'Search',
+              words: false,
+              onPressed: (_) =>
+                  AppCommands.search.call(CommandScope(context, ref)),
+            ),
+          MacSplitButton(
+            plain: true,
+            word:
+                box.maxWidth -
+                    2 * Space.x1 -
+                    (2 + (search ? 1 : 0) + (tabs ? 1 : 0)) * MacSizes.finger -
+                    MacSplitButton.wordWidth(context, plain: true) >=
+                names,
           ),
-        const MacSplitButton(plain: true),
-        const MacTabsButton(),
-        MacCompactMore(title: title),
-        const SizedBox(width: Space.x1),
-      ],
+          const MacTabsButton(),
+          MacCompactMore(title: title),
+          const SizedBox(width: Space.x1),
+        ],
+      ),
     );
   }
 }

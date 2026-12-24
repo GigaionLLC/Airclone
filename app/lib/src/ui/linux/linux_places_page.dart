@@ -303,12 +303,24 @@ class _LinuxPlacesPageState extends ConsumerState<LinuxPlacesPage> {
       (ref.watch(deviceFormProvider).thisOneTitle, disks),
     ];
     final heading = s.size.listTop;
+    // The sentence over an empty side belongs to what is right below it.
+    final below = KitSideScope.of(context) == null
+        ? null
+        : groups.firstWhere((g) => g.$2.isNotEmpty || g.$1 == 'Remotes').$1;
     // Inside of the page, where the text is as it is drawn.
     List<_Row> rows(BuildContext context, double width, double card) => [
       for (final (title, places) in groups)
         if (places.isNotEmpty || title == 'Remotes' && none) ...[
           (
-            height: heading,
+            height: title == below
+                ? min(
+                    heading,
+                    max(
+                      LinuxSizes.underNote,
+                      16 + linuxTextSize(context, 'Ag', s.title).height,
+                    ),
+                  )
+                : heading,
             place: null,
             build: (context) => _title(context, title),
           ),

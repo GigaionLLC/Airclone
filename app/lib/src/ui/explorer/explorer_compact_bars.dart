@@ -256,7 +256,17 @@ class _ExplorerCompactTopBarState extends ConsumerState<ExplorerCompactTopBar> {
                         pane: widget.pane,
                         words: false,
                       ),
-                      const ExplorerSplitButton(),
+                      ExplorerSplitButton(
+                        // Beside ten buttons, with room for the title.
+                        word:
+                            box.maxWidth -
+                                9 * sizing.button -
+                                ExplorerSplitButton.widthOf(
+                                  context,
+                                  word: true,
+                                ) >=
+                            200 * textScaleOf(context),
+                      ),
                     ],
                     ExplorerTabsButton(
                       onPressed: () => showExplorerCompactTabs(context, ref),

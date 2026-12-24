@@ -206,7 +206,9 @@ class _ExplorerTabChipState extends State<ExplorerTabChip> {
                             style: style,
                           ),
                   ),
-                  if (tab.split)
+                  // Its two sides are in sight below the tab in front, and a
+                  // narrow tab needs the room for its name.
+                  if (tab.split && !widget.current && widget.width >= 150)
                     Padding(
                       padding: const EdgeInsets.only(left: Space.x1),
                       child: AppGlyph(

@@ -473,7 +473,11 @@ class KitSideNote extends ConsumerWidget {
     return ColoredBox(
       color: look.noteFill,
       child: Padding(
-        padding: look.notePadding,
+        // The link has room of its own around it. In line with the sentence are
+        // its words, also below it.
+        padding: look.notePadding
+            .subtract(const EdgeInsetsDirectional.only(start: _Link.around))
+            .resolve(Directionality.of(context)),
         child: ConstrainedBox(
           constraints: BoxConstraints(
             minHeight: scaledHeight(context, look.touch ? 40 : 32),
@@ -483,10 +487,12 @@ class KitSideNote extends ConsumerWidget {
             heightFactor: 1,
             child: Wrap(
               crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: Space.x3,
               children: [
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: Space.x1),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: _Link.around,
+                    vertical: Space.x1,
+                  ),
                   child: Text(kChooseForSide, style: look.note),
                 ),
                 if (name != null)
@@ -516,6 +522,10 @@ class _Link extends StatefulWidget {
   final KitSidesLook look;
   final String? tooltip;
   final VoidCallback onPressed;
+
+  /// What is beside the words: an edge of [_edge] and some room.
+  static const around = Space.x2 + _edge;
+  static const _edge = 2.0;
 
   @override
   State<_Link> createState() => _LinkState();
@@ -547,7 +557,7 @@ class _LinkState extends State<_Link> {
             decoration: BoxDecoration(
               borderRadius: radius,
               border: Border.all(
-                width: 2,
+                width: _Link._edge,
                 color: _focused ? look.link.color! : Colors.transparent,
               ),
             ),

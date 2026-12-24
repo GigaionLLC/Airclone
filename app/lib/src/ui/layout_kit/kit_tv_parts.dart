@@ -273,9 +273,13 @@ class KitTvButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.focusNode,
+    this.shown,
   });
   final KitTvIcon icon;
   final String label;
+
+  /// Instead of a [label] that is too long to show.
+  final String? shown;
   final VoidCallback onPressed;
   final FocusNode? focusNode;
 
@@ -296,7 +300,7 @@ class KitTvButton extends StatelessWidget {
                 KitTvTheme.of(context).icon(icon, size: 22, color: s.text),
                 const SizedBox(width: Space.x2),
                 Text(
-                  label,
+                  shown ?? label,
                   maxLines: 1,
                   softWrap: false,
                   style: s.font(s.button),
