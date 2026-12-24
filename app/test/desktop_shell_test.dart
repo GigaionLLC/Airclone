@@ -393,8 +393,9 @@ void main() {
           ...tile('box', 'dropbox'),
           ...tile('work', 'drive'),
         ]);
-        // A disk is detected, not added, so it has nothing to act on.
-        expect(all.where((s) => s == 'Actions'), hasLength(3));
+        // A disk is detected, not added. It can still be opened on the other
+        // side, so it has a menu as the rest has.
+        expect(all.where((s) => s == 'Actions'), hasLength(4));
 
         Finder tileOf(String name) => find
             .ancestor(

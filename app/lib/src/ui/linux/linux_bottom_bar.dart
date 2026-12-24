@@ -43,7 +43,7 @@ class LinuxBottomBar extends StatelessWidget {
               final word = room - wide >= 120;
               // On the smallest phones Forward goes: Back is what gets one out
               // of a folder, and everything else here has no other place.
-              final forward = room >= one;
+              final forward = room >= s.size.button;
               return Row(
                 children: [
                   const LinuxStep(back: true),

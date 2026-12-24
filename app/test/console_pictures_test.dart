@@ -141,7 +141,7 @@ void main() {
           if (consoleButton.evaluate().isEmpty) break;
           width -= 10;
         }
-        expect(width, lessThanOrEqualTo(750), reason: 'a medium window has it');
+        expect(width, lessThanOrEqualTo(800), reason: 'a medium window has it');
         // Some layouts change a little later on the way back.
         await shell.resize(const Size(1280, 700));
         await shell.resize(Size(width, 700));

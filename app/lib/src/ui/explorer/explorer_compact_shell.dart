@@ -5,18 +5,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../state/android_native.dart';
 import '../../state/browser_controller.dart';
 import '../../state/engine_controller.dart';
 import '../../state/shell_layout.dart';
 import '../commands/side_panes.dart';
-import '../engine_gate.dart';
 import '../layout_kit/bottom_bar.dart';
 import '../layout_kit/transfers.dart';
 import '../layout_kit/transfers_open.dart';
 import '../layout_kit/transfers_strip.dart';
 import '../theme/motion.dart';
-import '../theme/tokens.dart';
 import 'explorer_compact_bars.dart';
 import 'explorer_compact_sheet.dart';
 import 'explorer_compact_transfers.dart';
@@ -65,9 +62,6 @@ class _ExplorerCompactShellState extends ConsumerState<ExplorerCompactShell> {
     final running =
         ref.watch(engineControllerProvider.select((e) => e.isReady)) &&
         ref.watch(explorerSessionProvider);
-    final home = ref.watch(
-      paneProvider(pane).select((s) => s.remote == null && !s.activeIsConsole),
-    );
     // The transfers are a sheet here. A dock that was open under the files in a
     // larger window is put away before they are shown: it does not fit.
     final dock = ref.watch(jobsDockExpandedProvider);
@@ -81,7 +75,6 @@ class _ExplorerCompactShellState extends ConsumerState<ExplorerCompactShell> {
     final Widget main = running && dock
         ? const SizedBox.expand()
         : widget.content;
-    final needsAccess = home && ref.watch(needsFileAccessProvider);
     return Column(
       children: [
         ExplorerCompactTopBar(
@@ -89,20 +82,7 @@ class _ExplorerCompactShellState extends ConsumerState<ExplorerCompactShell> {
           pane: pane,
           commands: oneRow,
         ),
-        Expanded(
-          child: _SidePanes(
-            child: Column(
-              children: [
-                if (needsAccess)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: Space.x3),
-                    child: StorageAccessBanner(),
-                  ),
-                Expanded(child: main),
-              ],
-            ),
-          ),
-        ),
+        Expanded(child: _SidePanes(child: main)),
         KitBottomBar(
           children: [
             KitTransfersStrip(

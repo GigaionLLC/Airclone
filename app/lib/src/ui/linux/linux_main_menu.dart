@@ -30,14 +30,10 @@ final _consoleTab = AppCommand(
   run: AppCommands.consoleTab.run,
 );
 
-/// What is in the main menu, in order.
+/// What is in the main menu, in order. Split is not: its button is always in
+/// sight, and with one row more the settings fall off a window 700 high.
 final linuxMainMenu = <List<AppCommand>>[
-  [
-    AppCommands.newTab,
-    AppCommands.splitView,
-    MoreCommands.tabOverview,
-    AppCommands.reopenTab,
-  ],
+  [AppCommands.newTab, MoreCommands.tabOverview, AppCommands.reopenTab],
   [AppCommands.addRemote, AppCommands.encryptRemote, AppCommands.addLocation],
   [
     AppCommands.networkStream,

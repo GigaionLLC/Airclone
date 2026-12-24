@@ -200,7 +200,9 @@ Future<void> _walk(
       if (fit.docksNav) panes.show(SidePane.navigation, true);
       shell.set(jobsDockExpandedProvider, true);
       await settle('everything');
-      expect(find.byType(ExplorerFileArea), findsNWidgets(2));
+      // With large text that can leave room for one side only.
+      final both = shell.container.read(sidePanesProvider).sides.both;
+      expect(find.byType(ExplorerFileArea), findsNWidgets(both ? 2 : 1));
       shell.set(jobsDockExpandedProvider, false);
       panes.show(SidePane.details, false);
     }

@@ -134,7 +134,7 @@ It is the same sign when the sides stand one above the other. `Icons.splitscreen
 
 | Style | Wide and medium windows, tablets | Narrow windows and phones |
 | :--- | :--- | :--- |
-| **Windows** | In the row of tabs, directly after `+`: sign and word. In a very low window, which has no such row: the sign before the button with the number of tabs | On a phone and in a narrow window the row at the bottom has it with its word, between View and Settings. Not in the bar at the top: at 360 px it would cut the name of the folder. In a low window with one row: the sign, before the tabs button |
+| **Windows** | In the row of tabs, directly after `+`: sign and word. In a very low window, which has no such row: the sign before the button with the number of tabs | On a phone and in a narrow window the row at the bottom has it with its word, between Settings and Transfers, also while something is selected, so that neither moves. Not in the bar at the top: at 360 px it would cut the name of the folder. In a low window with one row: the sign, before the tabs button |
 | **macOS** | A capsule of its own in the toolbar, right after the views. Not in the row of tabs as well: that row is only there from two tabs on, just below | The sign in the bar of the folder, before the tabs button and `...`; with its word on Browse, before Settings. Split, there is still one bar, and each side has a slim head |
 | **Linux** | In the header, after the search | In the strip at the bottom, before the tabs button; in one row, before it as well. With its word beside "New tab" in the tab overview |
 | **Airclone** | In the address row of a side, directly after `+`: sign and word (from 560 px). The icon in the top bar is gone | The sign in the header of the folder; with its word above the list of locations |
@@ -143,7 +143,8 @@ It is the same sign when the sides stand one above the other. `Icons.splitscreen
 The word goes before anything else does: before a tab gets narrower than 120 px, before the name of the folder, before any
 other button. The button itself never goes on a computer or a tablet. All widths grow with the size of the text.
 
-Menus: "Split" with a tick in the View menu and in the menu of a tab; "Open on the other side" for a folder and for every
+Menus: "Split" with a tick in the View menu and in the menu of a tab (not in the main menu of the Linux Style, which has no
+room for one row more in a window 700 px high); "Open on the other side" for a folder and for every
 place, by right click, long press or the menu key of a remote control. It splits when needed.
 
 ### Beside, above each other, or not at all

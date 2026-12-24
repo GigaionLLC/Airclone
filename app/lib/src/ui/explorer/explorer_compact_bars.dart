@@ -479,6 +479,7 @@ class ExplorerCompactCommandButtons extends ConsumerWidget {
             send(AppCommands.moveTo, 'Move'),
             button(AppCommands.delete, 'Delete'),
             button(AppCommands.share, 'Share'),
+            if (words) const _SplitButton(),
             _TransfersButton(words: words),
           ]
         : [
@@ -502,11 +503,11 @@ class ExplorerCompactCommandButtons extends ConsumerWidget {
                 (s) => ExplorerCompactCommands.view(s, touch: touch),
               ),
             ),
-            // In one row it is beside the tabs.
-            if (words) const _SplitButton(),
             // In one row it is in "More", right beside.
             if (words) button(ExplorerCompactCommands.settings, 'Settings'),
-            // Last, as with a selection, so that it stays where it is.
+            // In one row it is beside the tabs.
+            if (words) const _SplitButton(),
+            // These two are last with a selection too: they stay where they are.
             _TransfersButton(words: words),
           ];
     return Row(

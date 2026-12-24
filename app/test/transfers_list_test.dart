@@ -450,7 +450,11 @@ void main() {
         expect(menu, findsOneWidget, reason: why);
         await t.tap(menu);
         await t.pumpAndSettle();
-        expect(find.text('Settings').hitTestable(), findsOneWidget);
+        expect(
+          find.text('Settings').hitTestable(),
+          findsOneWidget,
+          reason: why,
+        );
         await t.sendKeyEvent(LogicalKeyboardKey.escape);
         await t.pumpAndSettle();
         expect(t.takeException(), isNull, reason: why);
