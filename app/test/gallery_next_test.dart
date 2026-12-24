@@ -3,7 +3,6 @@
 library;
 
 import 'package:airclone/src/state/browser_controller.dart';
-import 'package:airclone/src/state/pane_layout.dart';
 import 'package:airclone/src/ui/commands/app_commands.dart';
 import 'package:airclone/src/ui/commands/entry_target.dart';
 import 'package:airclone/src/ui/home_screen.dart';
