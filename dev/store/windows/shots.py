@@ -29,6 +29,8 @@ from datetime import datetime, timedelta
 from PIL import Image, ImageChops, ImageGrab
 
 SIZE = (1600, 880)  # what the frame wants, pixel for pixel
+EDGE = 1  # the thin line around a window, which is half transparent: not in the picture
+OUTER = (SIZE[0] + 2 * EDGE, SIZE[1] + 2 * EDGE)
 AT = (120, 60)
 USER = "Sam"  # invented, like the whole profile
 PC = "HOME-PC"
@@ -123,18 +125,22 @@ class App:
             outer = w.RECT()
             user32.GetWindowRect(w.HWND(self.window), ctypes.byref(outer))
             l, t, r, b = self.seen()
-            if (l, t) == AT and (r - l, b - t) == SIZE:
+            if (l, t) == AT and (r - l, b - t) == OUTER:
                 break
             user32.SetWindowPos(
                 w.HWND(self.window), w.HWND(-1), AT[0] + outer.left - l, AT[1] + outer.top - t,
-                SIZE[0] + (outer.right - outer.left) - (r - l), SIZE[1] + (outer.bottom - outer.top) - (b - t), 0x40)
+                OUTER[0] + (outer.right - outer.left) - (r - l), OUTER[1] + (outer.bottom - outer.top) - (b - t), 0x40)
             time.sleep(0.5)
         user32.SetForegroundWindow(w.HWND(self.window))
         l, t, r, b = self.seen()
         print(f"  window at {l},{t}, {r - l}x{b - t}, dpi {user32.GetDpiForWindow(w.HWND(self.window))}")
 
-    def grab(self) -> Image.Image:
+    def corner(self) -> tuple[int, int]:
         l, t = self.seen()[:2]
+        return l + EDGE, t + EDGE
+
+    def grab(self) -> Image.Image:
+        l, t = self.corner()
         return ImageGrab.grab((l, t, l + SIZE[0], t + SIZE[1])).convert("RGB")
 
     def still(self, quiet: float = 1.5, most: float = 30) -> None:
@@ -158,7 +164,8 @@ class App:
         user32.SetCursorPos(1918, 1078)
 
     def click(self, x: int, y: int, times: int = 1, right: bool = False) -> None:
-        l, t = self.seen()[:2]
+        """Points are pixels of the picture."""
+        l, t = self.corner()
         user32.SetCursorPos(l + x, t + y)
         time.sleep(0.25)
         for _ in range(times):
@@ -167,6 +174,17 @@ class App:
             _mouse(16 if right else 4)
             time.sleep(0.06)
         time.sleep(0.45)
+
+    def drag(self, x: int, y: int, tx: int, ty: int) -> None:
+        l, t = self.corner()
+        user32.SetCursorPos(l + x, t + y)
+        time.sleep(0.2)
+        _mouse(2)
+        for i in range(1, 11):
+            user32.SetCursorPos(l + x + (tx - x) * i // 10, t + y + (ty - y) * i // 10)
+            time.sleep(0.02)
+        _mouse(4)
+        time.sleep(0.5)
 
     def key(self, *combos: str) -> None:
         for combo in combos:
@@ -287,17 +305,16 @@ class Lab:
         self.data = os.path.join(self.home, "AppData", "Roaming")
         self.env = {k: v for k, v in os.environ.items() if not k.upper().startswith(("GITHUB_", "RUNNER_", "RCLONE"))}
         self.env.update(USERPROFILE=self.home, APPDATA=self.data, HOMEPATH=rf"\Users\{USER}", USERNAME=USER,
-                        LOCALAPPDATA=os.path.join(self.home, "AppData", "Local"), COMPUTERNAME=PC)
+                        LOCALAPPDATA=os.path.join(self.home, "AppData", "Local"))
         # Windows makes the path of this folder from the variables of the app.
         self.support = os.path.join(self.data, "Gigaion, LLC", "Airclone")
         self.servers: list[subprocess.Popen] = []
         self.work = r"C:\demo"
 
     def profile(self) -> None:
-        for name in ("Desktop", "Documents", "Downloads", "Pictures"):
+        # Few enough that the clouds below them all fit.
+        for name in (r"Documents\Letters", r"Documents\Recipes", r"Pictures\Garden", r"Pictures\Summer 2026"):
             os.makedirs(os.path.join(self.home, name), exist_ok=True)
-        for name in ("Letters", "Recipes", "House"):
-            os.makedirs(os.path.join(self.home, "Documents", name), exist_ok=True)
         conf = os.path.join(self.data, "rclone")
         os.makedirs(conf, exist_ok=True)
         with open(os.path.join(self.kit, "rclone.server.conf"), encoding="utf-8") as f:
@@ -378,45 +395,68 @@ def rename_pc() -> None:
     print(f"this PC is called {said}")
 
 
-# One function for each; the name is the name of the raw picture.
+# One function for each; the raw pictures begin with its name.
 
 
 def main_picture(lab: Lab) -> None:
-    for view in ("extraLarge", "large"):
-        app = lab.start(f"windows-{view}", view=view)
-        lab.keep(app, f"windows-{view}")
-        app.close()
+    app = lab.start("main_picture", view="large")
+    lab.keep(app, "main_picture-plain")
+    app.type("sunr")
+    app.command("Details pane")
+    app.away()
+    app.still(3)
+    lab.keep(app, "main_picture-details")
+    app.command("Preview pane")
+    app.away()
+    app.still(3)
+    lab.keep(app, "main_picture-preview")
+    app.close()
 
 
 def split(lab: Lab) -> None:
     both = tabs({"a": server(TRIP), "b": archive("Best of summer"), "side": 0})
-    for view in ("extraLarge", "large"):
-        app = lab.start(f"split-{view}", open_tabs=both, view=view)
-        lab.keep(app, f"split-{view}")
-        app.close()
-
-
-def mac(lab: Lab) -> None:
-    for mode in ("grid", "columns", "gallery"):
-        app = lab.start(f"mac-{mode}", layout="mac", mode=mode, grid=168)
-        lab.keep(app, f"mac-{mode}")
-        app.close()
-
-
-def linux(lab: Lab) -> None:
-    app = lab.start("linux", layout="linux", grid=168)
-    lab.keep(app, "linux")
+    app = lab.start("split", open_tabs=both, view="large")
+    lab.keep(app, "split")
     app.close()
 
 
+def mac(lab: Lab) -> None:
+    app = lab.start("mac", layout="mac", mode="columns", open_tabs=tabs({"a": server("")}))
+    app.click(330, 161)  # Photos
+    app.away()
+    app.still()
+    app.step("photos")
+    app.click(600, 134)  # Summer trip
+    app.away()
+    app.still()
+    app.step("trip")
+    app.click(870, 545)  # Sunrise over the bay
+    app.away()
+    app.still(3)
+    lab.keep(app, "mac-columns")
+    app.close()
+    app = lab.start("mac-gallery", layout="mac", mode="gallery")
+    app.type("sunr")
+    app.still(3)
+    lab.keep(app, "mac-gallery")
+    app.close()
+
+
+def linux(lab: Lab) -> None:
+    for grid in (112, 140):
+        app = lab.start(f"linux-{grid}", layout="linux", grid=grid, open_tabs=tabs({"a": archive("Best of summer")}))
+        lab.keep(app, f"linux-{grid}")
+        app.close()
+
+
 def night(lab: Lab) -> None:
-    app = lab.start("dark", theme="dark", open_tabs=tabs({"a": archive("Best of summer")}))
-    lab.keep(app, "dark")
+    app = lab.start("night", theme="dark", open_tabs=tabs({"a": archive("Best of summer")}))
+    lab.keep(app, "night")
     app.close()
 
 
 def tasks(lab: Lab) -> None:
-    app = lab.start("tasks", more={"transfer_tasks": saved_tasks(), "scheduler_paused": False})
+    app = lab.start("tasks", view="large", scale=1.5, more={"transfer_tasks": saved_tasks()})
     app.command("Saved tasks")
     app.away()
     app.still()
@@ -425,45 +465,72 @@ def tasks(lab: Lab) -> None:
 
 
 def backup(lab: Lab) -> None:
-    app = lab.start("backup")
+    app = lab.start("backup", view="large", scale=1.5)
     app.command("Back up a folder")
     app.away()
     app.still()
     app.step("form")
+    app.click(1080, 262)  # What to back up: Choose
+    app.away()
+    app.still()
+    app.step("places")
     lab.keep(app, "backup")
     app.close()
 
 
 def sync(lab: Lab) -> None:
-    app = lab.start("sync")
+    app = lab.start("sync", view="large", scale=1.5)
     app.command("Set as sync source")
     app.away()
     app.step("marked")
     app.go("Photo archive:Summer trip")
-    time.sleep(5)
+    time.sleep(12)
     app.step("there")
+    app.drag(700, 780, 700, 878)  # the message about the sync source
+    app.away()
+    app.step("no-message")
     app.command("into here")
     app.away()
     app.still()
     app.step("options")
+    app.click(1108, 833)  # Dry run
+    app.away()
+    app.still(3)
     lab.keep(app, "sync")
     app.close()
 
 
+def older_copy(work: str) -> None:
+    """The other side of the sync has two photos too many and an older list."""
+    there = os.path.join(work, "cloud-b", "Summer trip")
+    for n, name in enumerate(("Dark cliffs.jpg", "Low tide.jpg"), 1):
+        shutil.copy2(os.path.join(work, "cloud-a", "Photos", "Summer trip", name), os.path.join(there, f"Blurry photo {n}.jpg"))
+    packing = os.path.join(there, "Packing list.txt")
+    with open(packing, "w", encoding="utf-8") as f:
+        f.write("Tent\nSun hats\n")
+    old = datetime(2026, 7, 1, 19, 30).timestamp()
+    os.utime(packing, (old, old))
+
+
 def copying(lab: Lab) -> None:
-    app = lab.start("copying", open_tabs=tabs({"a": server("Photos")}, {"a": archive("Prints")}), view="large")
-    app.key("ctrl+a", "ctrl+c", "ctrl+tab")
-    app.still()
-    app.key("ctrl+v")
-    for i in range(6):
-        time.sleep(2)
-        app.step(f"after-{2 * i + 2}s")
-    lab.keep(app, "copying")
+    both = tabs({"a": archive("Best of summer"), "b": server("Photos"), "side": 0})
+    app = lab.start("copying", open_tabs=both, view="large")
+    app.click(600, 500)
+    app.key("ctrl+a")
+    app.command("Copy to other pane")
+    app.away()
+    for i in range(12):
+        time.sleep(1.5)
+        lab.keep(app, f"copying-{i:02d}")
+        if i == 3:
+            app.click(1402, 278)  # which files
+            app.away()
     app.close()
 
 
 PICTURES = {f.__name__: f for f in (main_picture, split, mac, linux, night, tasks, backup, sync, copying)}
 SLOW = {"copying"}
+PREPARE = {"sync": older_copy}
 
 
 def main() -> int:
@@ -484,7 +551,7 @@ def main() -> int:
     failed = []
     wanted = [n for n in args.only.replace(" ", "").split(",") if n] or list(PICTURES)
     for name in wanted:
-        lab.clouds("400k" if name in SLOW else "off")
+        lab.clouds("300k" if name in SLOW else "off", PREPARE.get(name))
         try:
             PICTURES[name](lab)
         except (Exception, SystemExit) as e:  # the other pictures are still wanted
