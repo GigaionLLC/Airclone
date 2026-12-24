@@ -24,7 +24,7 @@ import sys
 import time
 import winreg
 from ctypes import wintypes as w
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from PIL import Image, ImageChops, ImageGrab
 
@@ -283,28 +283,6 @@ def settings(layout: str, theme: str, open_tabs: dict, view: str, grid: int, mod
     return {f"flutter.{k}": v for k, v in prefs.items()}
 
 
-def saved_tasks() -> str:
-    now = datetime.now()
-
-    def task(id_, name, src, dst, kind, hour, options, ago):
-        return {
-            "id": id_, "name": name, "srcFs": src, "srcLabel": src, "dstFs": dst, "dstLabel": dst,
-            "options": options, "kind": kind,
-            "schedule": {"kind": "daily", "intervalMinutes": 360, "hour": hour, "minute": 0, "weekdays": []},
-            "lastRun": now.isoformat(),
-            "history": [{"at": (now - timedelta(hours=ago)).isoformat(), "ok": True, "durationMs": 42000}],
-        }
-
-    return json.dumps([
-        task("a1", "Back up Documents", "Home server:Documents", "Photo archive:Backups/Documents", "backup", 20,
-             {"mode": "copy"}, 3),
-        task("a2", "Copy new photos to the archive", "Home server:Photos", "Photo archive:Photos", "transfer", 21,
-             {"mode": "copy"}, 2),
-        task("a3", "Keep the album up to date", "Home server:Photos/Summer trip", "Photo archive:Summer trip",
-             "transfer", 22, {"mode": "sync"}, 1),
-    ])
-
-
 # --- The pictures -------------------------------------------------------------
 
 
@@ -334,7 +312,7 @@ class Lab:
         with open(os.path.join(conf, "rclone.conf"), "w", encoding="utf-8", newline="\n") as f:
             f.write(text)
 
-    def clouds(self, limit: str = "off", prepare=None) -> None:
+    def clouds(self, prepare=None) -> None:
         """Fresh demo files on two servers."""
         for p in self.servers:
             p.kill()
@@ -347,15 +325,21 @@ class Lab:
             prepare(self.work)
         empty = os.path.join(self.work, "serve.conf")
         open(empty, "w").close()
-        common = ["--config", empty, "--cache-dir", os.path.join(self.work, "cache"), "--bwlimit", limit,
-                  "--dir-cache-time", "1s"]
+        common = ["--config", empty, "--cache-dir", os.path.join(self.work, "cache"), "--dir-cache-time", "1s",
+                  "--rc", "--rc-no-auth"]
         self.servers = [
             subprocess.Popen([self.rclone, "serve", "sftp", self.work + r"\cloud-a", "--addr", "127.0.0.1:8022",
-                              "--user", "sample", "--pass", "sample", *common]),
+                              "--user", "sample", "--pass", "sample", "--rc-addr", "127.0.0.1:5581", *common]),
             subprocess.Popen([self.rclone, "serve", "webdav", self.work + r"\cloud-b", "--addr", "127.0.0.1:8023",
-                              *common]),
+                              "--rc-addr", "127.0.0.1:5582", *common]),
         ]
         time.sleep(2)
+
+    def slow(self, rate: str) -> None:
+        """From now on the clouds are only this fast."""
+        for port in (5581, 5582):
+            subprocess.run([self.rclone, "rc", "--url", f"http://127.0.0.1:{port}/", "core/bwlimit", f"rate={rate}"],
+                           check=True)
 
     def start(self, name: str, layout: str = "explorer", theme: str = "light", open_tabs: dict | None = None,
               view: str = "extraLarge", grid: int = 128, mode: str = "grid", scale: float = 1.25,
@@ -443,20 +427,13 @@ def mac(lab: Lab) -> None:
     app.click(870, 545)  # Sunrise over the bay
     app.away()
     app.still(3)
-    lab.keep(app, "mac-columns")
+    lab.keep(app, "mac")
     app.close()
-    app = lab.start("mac-gallery", layout="mac", mode="gallery")
-    app.type("sunr")
-    app.still(3)
-    lab.keep(app, "mac-gallery")
-    app.close()
-
 
 def linux(lab: Lab) -> None:
-    for grid in (112, 140):
-        app = lab.start(f"linux-{grid}", layout="linux", grid=grid, open_tabs=tabs({"a": archive("Best of summer")}))
-        lab.keep(app, f"linux-{grid}")
-        app.close()
+    app = lab.start("linux", layout="linux", grid=112, open_tabs=tabs({"a": archive("Best of summer")}))
+    lab.keep(app, "linux")
+    app.close()
 
 
 def night(lab: Lab) -> None:
@@ -465,41 +442,32 @@ def night(lab: Lab) -> None:
     app.close()
 
 
-def tasks(lab: Lab) -> None:
-    app = lab.start("tasks", view="large", scale=1.5, more={"transfer_tasks": saved_tasks()})
-    app.command("Saved tasks")
-    app.away()
-    app.still()
-    lab.keep(app, "tasks")
-    app.close()
-
-
 def backup(lab: Lab) -> None:
-    app = lab.start("backup", view="large", scale=1.5)
+    app = lab.start("backup", view="large", scale=1.4)  # at 1.5 the form has to scroll
     app.command("Back up a folder")
     app.away()
     app.still()
     app.step("form")
-    app.click(484, 611)  # Also run while Airclone is closed: nobody has tested that in the Store's package
-    app.click(1080, 262)  # What to back up: Choose
-    app.click(760, 530)  # Pictures
+    app.click(505, 600)  # Also run while Airclone is closed: nobody has tested that in the Store's package
+    app.click(1061, 274)  # What to back up: Choose
+    app.click(760, 499)  # Pictures
     app.still()
     app.step("pictures")
-    app.click(760, 417)  # Summer 2026
+    app.click(760, 387)  # Summer 2026
     app.still()
     app.step("summer")
-    app.click(1055, 763)  # Select this folder
+    app.click(1020, 766)  # Select this folder
     app.step("chosen")
-    app.click(1080, 368)  # Where to keep it: Choose
+    app.click(1061, 373)  # Where to keep it: Choose
     app.wheel(760, 500, 20)
     app.still()
     app.step("clouds")
-    app.click(760, 670)  # Photo archive
+    app.click(760, 598)  # Photo archive
     app.still()
     app.step("archive")
-    app.click(760, 351)  # Backups
+    app.click(760, 327)  # Backups
     app.still()
-    app.click(1055, 763)  # Select this folder
+    app.click(1020, 766)  # Select this folder
     app.away()
     app.still()
     lab.keep(app, "backup")
@@ -524,6 +492,10 @@ def sync(lab: Lab) -> None:
     app.click(1108, 781)  # Dry run
     app.away()
     app.still(3)
+    app.step("preview")
+    app.click(584, 397)  # which two would be deleted
+    app.away()
+    app.still()
     lab.keep(app, "sync")
     app.close()
 
@@ -547,6 +519,7 @@ def copying(lab: Lab) -> None:
     app.key("ctrl+c", "ctrl+tab")
     app.away()
     app.still()
+    lab.slow("400k")
     app.key("ctrl+v")
     time.sleep(0.7)
     app.key("ctrl+tab")
@@ -558,8 +531,7 @@ def copying(lab: Lab) -> None:
     app.close()
 
 
-PICTURES = {f.__name__: f for f in (main_picture, split, mac, linux, night, tasks, backup, sync, copying)}
-SLOW = {"copying"}
+PICTURES = {f.__name__: f for f in (main_picture, split, mac, linux, copying, sync, backup, night)}
 PREPARE = {"sync": older_copy}
 
 
@@ -581,7 +553,7 @@ def main() -> int:
     failed = []
     wanted = [n for n in args.only.replace(" ", "").split(",") if n] or list(PICTURES)
     for name in wanted:
-        lab.clouds("100k" if name in SLOW else "off", PREPARE.get(name))
+        lab.clouds(PREPARE.get(name))
         try:
             PICTURES[name](lab)
         except (Exception, SystemExit) as e:  # the other pictures are still wanted
