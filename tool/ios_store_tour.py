@@ -104,9 +104,8 @@ class Tour:
 
     # -- the clouds -----------------------------------------------------------
 
-    def serve(self, slow: str | None = None) -> None:
-        """Both clouds from a new copy of the kit. With [slow] the archive takes
-        what is copied to it at that speed, so that a copy is still running."""
+    def serve(self) -> None:
+        """Both clouds from a new copy of the kit."""
         self.stop_serving()
         kit = SEED / "kit"
         shutil.rmtree(kit, ignore_errors=True)
@@ -119,9 +118,9 @@ class Tour:
         log = open(self.out / "serve.log", "a")
         for command in (
             ["sftp", str(kit / "cloud-a"), "--addr", "127.0.0.1:8022", "--user", "sample",
-             "--pass", "sample", "--authorized-keys", ""],
-            ["webdav", str(kit / "cloud-b"), "--addr", "127.0.0.1:8023",
-             "--bwlimit", slow or "off"],
+             "--pass", "sample", "--authorized-keys", "",
+             "--rc", "--rc-no-auth", "--rc-addr", "127.0.0.1:8024"],
+            ["webdav", str(kit / "cloud-b"), "--addr", "127.0.0.1:8023"],
         ):
             self.servers.append(subprocess.Popen(base + command, stdout=log, stderr=log))
         time.sleep(2)
@@ -138,22 +137,23 @@ class Tour:
                 server.kill()
         self.servers = []
 
-    def drain(self) -> None:
-        """rclone lets the first 4 MiB through at any speed. After this only what
-        [serve] was told is left, so do it right before the copy."""
-        url = "http://127.0.0.1:8023/drain.tmp"
-        for method, data in (("PUT", bytes(4400 * 1024)), ("DELETE", None)):
-            urllib.request.urlopen(urllib.request.Request(url, data, method=method),
-                                   timeout=60).close()
+    def slow(self, rate: str) -> None:
+        """From now on Home server gives its files at this speed, so that a copy
+        is still running in its picture. A slow place to copy TO does not do it:
+        photos this small are "100%" as soon as they are on their way."""
+        ask = urllib.request.Request("http://127.0.0.1:8024/core/bwlimit",
+                                     json.dumps({"rate": rate}).encode(),
+                                     {"Content-Type": "application/json"})
+        urllib.request.urlopen(ask, timeout=20).close()
 
     # -- the app --------------------------------------------------------------
 
     def start(self, look: str = "explorer", tabs: dict | None = None, dark: bool = False,
-              view: str = "large", slow: str | None = None, **more) -> None:
+              view: str = "large", **more) -> None:
         """The app with these settings, as it stores them itself."""
         subprocess.run(["xcrun", "simctl", "terminate", self.udid, BUNDLE], capture_output=True,
                        timeout=60)
-        self.serve(slow)
+        self.serve()
         grids = {"extraLarge": 168, "large": 128, "medium": 96, "small": 80}
         mode = {"gallery": "media"}.get(view, "grid" if view in grids else "list")
         explorer, pane = {}, {}
@@ -379,8 +379,7 @@ class Tour:
         self.shot("best")
 
     def p_transfer(self) -> None:
-        self.start(tabs=one(HOME_TRIP), view="details", slow="160k",
-                   pins=[ARCHIVE_TRIP, HOME_TRIP])
+        self.start(tabs=one(HOME_TRIP), view="details", pins=[ARCHIVE_TRIP, HOME_TRIP])
         self.quiet(pictures=6)
         self.tap("Dark cliffs", hold=True)
         for photo in ("Forest trail", "Golden grass", "Harbour at noon", "Low tide"):
@@ -388,11 +387,12 @@ class Tour:
         self.shot("picked")
         self.tap({"key": "compact copyTo"})
         self.shot("where")
-        self.drain()
+        self.slow("100k")
         self.tap("Photo archive/Summer trip", rest=0.5, still=False)
-        self.frames("copying", 3, 2)
-        self.tap({"key": "compact transfers"}, rest=0.5, still=False)
-        self.frames("transfers", 6, 2)
+        self.frames("copying", 5, 2)
+        self.tap({"key": "compact transfers"}, rest=1, still=False)
+        self.tap({"tip": "Show each item"}, rest=0.5, still=False)
+        self.frames("transfers", 9, 2)
 
     def p_sync(self) -> None:
         self.start(tabs=one(HOME_TRIP), view="details", pins=[ARCHIVE_TRIP, HOME_TRIP],
@@ -462,6 +462,9 @@ class Tour:
             self.quiet(pictures=8, seconds=20)
             self.tap(photo, rest=4)
             self.shot(name)
+        self.start(tabs=tabs, view="extraLarge")
+        self.quiet(pictures=8, seconds=20)
+        self.shot("extra")
         self.start(tabs=tabs, view="extraLarge", prefs={"explorer_nav": False})
         self.quiet(pictures=8, seconds=20)
         self.shot("extra-alone")
@@ -476,6 +479,9 @@ class Tour:
         self.shot("best")
         self.tap("Mountains at dusk", twice=True, rest=4)
         self.shot("photo")
+        self.start(tabs=one(BEST, HOME_TRIP), dark=True, view="extraLarge")
+        self.quiet(pictures=8)
+        self.shot("extra")
         self.start(tabs=one(BEST, HOME_TRIP), dark=True,
                    prefs={"explorer_preview": True, "explorer_nav_width": 200.0,
                           "explorer_details_width": 480.0})
@@ -491,6 +497,9 @@ class Tour:
             self.start(tabs=split(HOME_TRIP, ARCHIVE_TRIP), view=view)
             self.quiet(pictures=8 if view == "large" else 0)
             self.shot(view)
+        self.start(tabs=split(HOME_TRIP, ARCHIVE_TRIP), prefs={"explorer_nav": False})
+        self.quiet(pictures=8)
+        self.shot("no-nav")
 
     def t_linux(self) -> None:
         self.start("linux", tabs=one(HOME_TRIP, BEST))
@@ -509,17 +518,17 @@ class Tour:
         self.shot("home")
 
     def t_transfer(self) -> None:
-        self.start(tabs=split(HOME_TRIP, ARCHIVE_TRIP), slow="160k")
+        self.start(tabs=split(HOME_TRIP, ARCHIVE_TRIP))
         self.quiet(pictures=8)
         self.tap("Dark cliffs", hold=True)
         for photo in ("Forest trail", "Golden grass", "Harbour at noon", "Low tide"):
             self.tap(photo, rest=0.3)
         self.shot("picked")
-        self.drain()
+        self.slow("100k")
         self.tap({"key": "copyToOther"}, rest=0.5, still=False)
-        self.frames("copying", 6, 2)
-        self.tap("Show all and recent activity", rest=0.5, still=False)
-        self.frames("all", 2, 2)
+        self.frames("copying", 4, 2)
+        self.tap({"tip": "Show each item"}, rest=0.5, still=False)
+        self.frames("each", 8, 2)
 
     def t_sync(self) -> None:
         self.start(tabs=one(HOME_TRIP, ARCHIVE_TRIP), prefs={"advanced_mode": True})
