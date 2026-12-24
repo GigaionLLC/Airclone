@@ -186,6 +186,43 @@ is **rclone remotes browsed directly** — we copy the *explorer polish and inte
 distributed-data platform. Favorites/pins are lightweight local prefs; "feels instant" comes from
 sort-on-receipt + short-TTL listing cache + **optimistic in-memory edits on action success**.
 
+## 📌 Side Bar: Pins and Order
+
+One piece of logic for all four styles; a style brings names, colors and rows. What happens is in
+[`side_order.dart`](../../app/lib/src/ui/layout_kit/side_order.dart) (`KitSide`, pinning, menu rows, keys), the
+dragging in [`side_list.dart`](../../app/lib/src/ui/layout_kit/side_list.dart) (`KitSideList` around the list,
+`KitSideRow` around each row), what is kept in
+[`side_bar_order.dart`](../../app/lib/src/state/side_bar_order.dart). Each style has one small file:
+`explorer_side.dart`, `mac_side.dart`, `linux_side.dart`, `shell/sidebar_side.dart`.
+
+- **A wrong aim must never move files.** A quarter of a row at each edge (6 to 12 px) is the gap beside it: a line, and
+  "Pin to ...". The middle is the folder itself: "Copy to ..." or "Move to ...". Files that were at a gap stay meant for
+  it for 250 ms, whatever row comes next (another pin, a cloud, a disk), so a hand that slips while letting go pins and
+  does not copy. While the list scrolls by itself under files that are held still, it is asked again what is under them
+  (`OwnDrag.lookAgain`); where the system drags, a row they are not over any more takes nothing. A pin, a cloud or a heading on its way is a
+  `KitSideDrag`, which carries no files, so nothing that takes files can take it.
+- **A place is dragged as what it is.** A cloud that is a pin as well moves among the clouds there, and as a pin only over
+  the pins.
+- **A group can be longer than the window.** Where the line would be out of sight, the label says it: "Below “Quick
+  access”".
+- **Esc calls off** every drag the app makes by itself (`OwnDrag` in `native_drag.dart`), and does nothing else then.
+- **A damaged stored list** loses only the entries that cannot be read, and takes new ones (`stored_change.dart`).
+- **One order for all styles.** It is about the user's folders and not about how they are drawn. A style has its own order
+  until something is moved; then what was on screen is kept. So nobody's side bar changes by an update.
+- **A new pin goes last**, unless it was dropped at a spot. "Reset the order" is about groups and clouds: the pins have no
+  order to go back to.
+- **Groups without a heading** (Linux Style) are moved by the menu of a place. Home, Recent and All locations stay on top
+  there, and between the groups of remotes and disks there is no line when they are neighbours, as before.
+- **The start page keeps the order of its groups**: it is a page, not the side bar. The list of a phone that stands for the
+  side bar, and the rail of a television, follow it. A menu calls a group what the title on that page says. Places have one
+  order everywhere.
+- **Airclone's own design shows the pins too**, among its locations, with a pin as icon. Before, they were only on the
+  start page and in the command search.
+- **Mac App Store:** a dropped folder brings no lasting permission (`bookmarksRequired`), so it is refused, and the label
+  says what to do instead, with the words of that style (`KitSide.addFolder`). A folder shown in Airclone can be
+  pinned there, as its access is kept already.
+- **Not in the settings export**, because Airclone has none for preferences: only the rclone config is exported.
+
 ## 🗺️ Phased Plan
 
 Full detail in [dev/plans/explorer-redesign-plan.md](../../dev/plans/explorer-redesign-plan.md).

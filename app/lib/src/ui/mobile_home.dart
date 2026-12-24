@@ -10,11 +10,13 @@ import '../state/engine_controller.dart';
 import '../state/local_locations.dart';
 import '../state/pane_layout.dart';
 import '../state/remotes_provider.dart';
+import '../state/side_bar_order.dart';
 import '../state/transfers_list.dart';
 import 'browser_pane.dart';
 import 'engine_gate.dart';
 import 'jobs_dock.dart';
 import 'layout_kit/kit_tv_parts.dart' show kitTvLine;
+import 'layout_kit/places.dart';
 import 'layout_kit/transfers_open.dart';
 import 'layout_kit/transfers_strip.dart';
 import 'mobile_action_sheets.dart';
@@ -24,6 +26,8 @@ import 'pane_split.dart';
 import 'recent_activity_panel.dart';
 import 'selection_actions.dart';
 import 'settings_screen.dart';
+import 'shell/sidebar.dart' show sideRemotes;
+import 'shell/sidebar_side.dart';
 import 'tab_strip.dart';
 import 'theme/tokens.dart';
 import 'tv.dart';
@@ -275,15 +279,15 @@ class _MobileFiles extends ConsumerWidget {
 class _MobileLocations extends ConsumerWidget {
   const _MobileLocations();
 
-  void _open(WidgetRef ref, Remote r) =>
-      ref.read(paneProvider(0).notifier).open(r);
+  void _open(WidgetRef ref, KitPlace p) =>
+      ref.read(paneProvider(0).notifier).open(p.remote, path: p.path);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = AircloneTheme.of(context);
     final remotes = ref.watch(remotesProvider);
-    final locations = ref.watch(userLocationsProvider);
-    final drives = ref.watch(drivesProvider);
+    // In the order of the side bar, which this stands for.
+    final side = aircloneCompactSide;
     final needsAccess = ref.watch(needsFileAccessProvider);
 
     return ListView(
@@ -320,59 +324,90 @@ class _MobileLocations extends ConsumerWidget {
           ],
         ),
         if (needsAccess) const StorageAccessBanner(),
-        _header(
-          c,
-          localStorageSectionTitle(
-            isTelevision: androidIsTelevision,
-            phoneShell: true,
-          ),
-        ),
-        for (final d in drives) _tile(context, ref, d.remote, d.kind),
-        for (final l in locations) _tile(context, ref, l.remote, l.kind),
-        _header(
-          c,
-          'Cloud',
-          trailing: IconButton(
-            icon: Icon(Icons.add, size: 22, color: c.textMuted),
-            tooltip: 'Add, encrypt, or import a remote',
-            onPressed: () => showMobileAddRemoteSheet(context),
-          ),
-        ),
-        ...remotes.when(
-          data: (list) => [
-            if (list.isEmpty)
-              Padding(
-                padding: const EdgeInsets.all(Space.x3),
-                child: Text(
-                  'No cloud remotes yet — tap + to connect one.',
-                  style: TextStyle(color: c.textFaint, fontSize: 13),
-                ),
-              ),
-            for (final r in list)
-              _tile(context, ref, r, null, cloudActions: true),
-          ],
-          loading: () => const [
-            Padding(
-              padding: EdgeInsets.all(Space.x4),
-              child: Center(
-                child: SizedBox(
-                  height: 18,
-                  width: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-              ),
+        for (final g in side.watchGroups(ref))
+          ...switch ((g, side.groups[g]!)) {
+            (SideBarGroup.computer, final title) => _places(
+              context,
+              ref,
+              title,
+              ref.watch(drivePlacesProvider),
             ),
-          ],
-          error: (e, _) => [
-            Padding(
-              padding: const EdgeInsets.all(Space.x4),
-              child: Text('$e', style: TextStyle(color: c.error, fontSize: 12)),
+            (SideBarGroup.pins, final title) => _places(
+              context,
+              ref,
+              title,
+              side.watchPins(ref),
             ),
-          ],
-        ),
+            (SideBarGroup.clouds, final title) => _cloud(
+              context,
+              ref,
+              c,
+              title,
+              remotes,
+            ),
+          },
       ],
     );
   }
+
+  List<Widget> _places(
+    BuildContext context,
+    WidgetRef ref,
+    String title,
+    List<KitPlace> places,
+  ) => [
+    if (places.isNotEmpty) _header(AircloneTheme.of(context), title),
+    for (final p in places) _tile(context, ref, p),
+  ];
+
+  List<Widget> _cloud(
+    BuildContext context,
+    WidgetRef ref,
+    AircloneColors c,
+    String title,
+    AsyncValue<List<Remote>> remotes,
+  ) => [
+    _header(
+      c,
+      title,
+      trailing: IconButton(
+        icon: Icon(Icons.add, size: 22, color: c.textMuted),
+        tooltip: 'Add, encrypt, or import a remote',
+        onPressed: () => showMobileAddRemoteSheet(context),
+      ),
+    ),
+    ...remotes.when(
+      data: (list) => [
+        if (list.isEmpty)
+          Padding(
+            padding: const EdgeInsets.all(Space.x3),
+            child: Text(
+              'No cloud remotes yet — tap + to connect one.',
+              style: TextStyle(color: c.textFaint, fontSize: 13),
+            ),
+          ),
+        for (final p in sideRemotes(ref, list)) _tile(context, ref, p),
+      ],
+      loading: () => const [
+        Padding(
+          padding: EdgeInsets.all(Space.x4),
+          child: Center(
+            child: SizedBox(
+              height: 18,
+              width: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          ),
+        ),
+      ],
+      error: (e, _) => [
+        Padding(
+          padding: const EdgeInsets.all(Space.x4),
+          child: Text('$e', style: TextStyle(color: c.error, fontSize: 12)),
+        ),
+      ],
+    ),
+  ];
 
   Widget _header(AircloneColors c, String label, {Widget? trailing}) => Padding(
     padding: const EdgeInsets.only(top: Space.x4, bottom: Space.x1),
@@ -393,36 +428,36 @@ class _MobileLocations extends ConsumerWidget {
     ),
   );
 
-  Widget _tile(
-    BuildContext context,
-    WidgetRef ref,
-    Remote r,
-    LocalKind? kind, {
-    bool cloudActions = false,
-  }) {
+  Widget _tile(BuildContext context, WidgetRef ref, KitPlace p) {
     final c = AircloneTheme.of(context);
+    final cloud = p.kind == KitPlaceKind.remote;
+    final from = cloud ? p.remote.type : p.remote.name;
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: Space.x2),
       visualDensity: VisualDensity.compact,
-      leading: Icon(
-        kind != null ? _kindIcon(kind) : Icons.cloud_outlined,
-        color: c.primary,
-      ),
+      leading: Icon(switch (p.localKind) {
+        final kind? => _kindIcon(kind),
+        null when cloud => Icons.cloud_outlined,
+        null => Icons.push_pin_outlined,
+      }, color: c.primary),
       title: OverflowName(
-        r.name,
+        p.label,
         style: TextStyle(color: c.text, fontWeight: FontWeight.w500),
       ),
-      subtitle: r.isLocal
+      subtitle: p.remote.isLocal
           ? null
-          : Text(r.type, style: TextStyle(color: c.textFaint, fontSize: 12)),
-      trailing: cloudActions
-          ? IconButton(
-              icon: Icon(Icons.more_vert, size: 20, color: c.textFaint),
-              tooltip: 'Remote actions',
-              onPressed: () => showMobileRemoteSheet(context, ref, r),
-            )
-          : null,
-      onTap: () => _open(ref, r),
+          : OverflowName(
+              from,
+              style: TextStyle(color: c.textFaint, fontSize: 12),
+            ),
+      trailing: IconButton(
+        icon: Icon(Icons.more_vert, size: 20, color: c.textFaint),
+        tooltip: cloud ? 'Remote actions' : 'Actions',
+        onPressed: () => cloud
+            ? showMobileRemoteSheet(context, ref, p.remote)
+            : showMobilePlaceSheet(context, ref, p),
+      ),
+      onTap: () => _open(ref, p),
     );
   }
 

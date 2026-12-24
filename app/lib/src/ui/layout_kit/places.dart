@@ -7,6 +7,7 @@ import '../../state/browser_controller.dart';
 import '../../state/explorer_view.dart';
 import '../../state/local_locations.dart';
 import '../../state/remotes_provider.dart';
+import '../../state/side_bar_order.dart';
 import '../../state/window_tabs.dart';
 import '../pane_drag.dart';
 
@@ -79,11 +80,31 @@ String placeKey(Remote remote, String path) {
 bool placeIsWithin(String address, String folder) =>
     address == folder || address.startsWith('$folder/');
 
-/// The user's favorites, then their own local folders. A folder that is both
-/// shows once.
-final pinnedPlacesProvider = Provider<List<KitPlace>>((ref) {
-  final seen = <String>{};
-  return [
+/// The user's favorites and their own local folders, as they put them. A folder
+/// that is both shows once. Until something was moved the favorites come first.
+final pinnedPlacesProvider = Provider<List<KitPlace>>(
+  (ref) => _pinned(ref, locationsFirst: false),
+);
+
+/// The same, but until something was moved the local folders come first: so it
+/// was in the styles that keep the two apart.
+final locationsThenPinsProvider = Provider<List<KitPlace>>(
+  (ref) => _pinned(ref, locationsFirst: true),
+);
+
+/// The favorites alone, in that order.
+final orderedBookmarksProvider = Provider<List<Bookmark>>(
+  (ref) => ref
+      .watch(sideBarOrderProvider)
+      .sort(
+        SideBarList.pins,
+        ref.watch(bookmarksProvider),
+        (b) => placeKey(b.remote, b.path),
+      ),
+);
+
+List<KitPlace> _pinned(Ref ref, {required bool locationsFirst}) {
+  final pins = [
     for (final b in ref.watch(bookmarksProvider))
       KitPlace(
         kind: KitPlaceKind.favorite,
@@ -91,9 +112,25 @@ final pinnedPlacesProvider = Provider<List<KitPlace>>((ref) {
         path: b.path,
         label: b.path.isEmpty ? b.name : b.path.split('/').last,
       ),
-    ...ref.watch(locationPlacesProvider),
-  ].where((p) => seen.add(p.address)).toList();
-});
+  ];
+  final known = {for (final p in pins) p.address};
+  final locations = [
+    for (final p in ref.watch(locationPlacesProvider))
+      if (!known.contains(p.address)) p,
+  ];
+  final seen = <String>{};
+  return ref
+      .watch(sideBarOrderProvider)
+      .sort(
+        SideBarList.pins,
+        [
+          if (locationsFirst) ...locations,
+          ...pins,
+          if (!locationsFirst) ...locations,
+        ].where((p) => seen.add(p.address)).toList(),
+        (p) => p.address,
+      );
+}
 
 final locationPlacesProvider = Provider<List<KitPlace>>(
   (ref) => [
@@ -115,17 +152,18 @@ KitPlace _local(LocalLocation l, KitPlaceKind kind) => KitPlace(
   localKind: l.kind,
 );
 
-/// The remotes from the config. The app's list also has the home folder of this
-/// machine in it, which is among the drives and locations here.
+/// The remotes from the config, as the user put them. The app's list also has the
+/// home folder of this machine in it, which is among the drives and locations
+/// here.
 final remotePlacesProvider = Provider<AsyncValue<List<KitPlace>>>(
   (ref) => ref
       .watch(remotesProvider)
       .whenData(
-        (all) => [
+        (all) => ref.watch(sideBarOrderProvider).sort(SideBarList.clouds, [
           for (final r in all)
             if (!r.isLocal)
               KitPlace(kind: KitPlaceKind.remote, remote: r, label: r.name),
-        ],
+        ], (p) => p.address),
       ),
 );
 

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../rclone/models/remote.dart';
+import 'stored_change.dart';
 
 /// A pinned folder: enough to rebuild its [Remote] and navigate back into it.
 @immutable
@@ -52,10 +53,21 @@ class Bookmark {
   );
 }
 
-/// The user's pinned folders ("Favorites"), persisted across launches. Order is
-/// most-recently-pinned first.
+/// The user's pinned folders ("Favorites"), persisted across launches, the
+/// newest last. The order they are shown in is `side_bar_order.dart`.
 class BookmarksController extends Notifier<List<Bookmark>> {
   static const _key = 'bookmarks';
+
+  /// Something was changed before the stored ones came in.
+  bool _changed = false;
+  final _stored = StoredChanges<List<Bookmark>>(
+    _key,
+    read: _read,
+    write: (all) => jsonEncode([for (final b in all) b.toJson()]),
+  );
+
+  static List<Bookmark> _read(String raw) =>
+      readStoredList(raw, Bookmark.fromJson);
 
   @override
   List<Bookmark> build() {
@@ -67,59 +79,42 @@ class BookmarksController extends Notifier<List<Bookmark>> {
     try {
       final p = await SharedPreferences.getInstance();
       final raw = p.getString(_key);
-      if (raw == null) return;
-      final list = (jsonDecode(raw) as List)
-          .cast<Map<String, dynamic>>()
-          .map(Bookmark.fromJson)
-          .toList();
-      state = list;
+      // A change shows them all once it is stored.
+      if (raw != null && !_changed) state = _read(raw);
     } catch (_) {
       /* keep default */
     }
   }
 
-  Future<void> _persist() async {
-    try {
-      final p = await SharedPreferences.getInstance();
-      await p.setString(
-        _key,
-        jsonEncode(state.map((b) => b.toJson()).toList()),
-      );
-    } catch (_) {
-      /* best-effort */
-    }
+  void _change(List<Bookmark> Function(List<Bookmark> now) how) {
+    _changed = true;
+    final here = state;
+    state = how(here);
+    _stored
+        .change(how, here: here)
+        .then((next) => next == null ? null : state = next)
+        // Closed meanwhile.
+        .ignore();
   }
 
-  static String _keyFor(String fs, String path) => '$fs|$path';
+  bool isPinned(String fs, String path) => _has(state, '$fs|$path');
 
-  bool isPinned(String fs, String path) {
-    final k = _keyFor(fs, path);
-    return state.any((b) => b.key == k);
-  }
+  static bool _has(List<Bookmark> all, String key) =>
+      all.any((b) => b.key == key);
 
-  /// Pin a folder (no-op if already pinned). Newest first.
+  /// Pin a folder (no-op if already pinned), after the others.
   void add(Bookmark b) {
-    if (isPinned(b.fs, b.path)) return;
-    state = [b, ...state];
-    _persist();
+    if (_has(state, b.key)) return;
+    _change((now) => _has(now, b.key) ? now : [...now, b]);
   }
 
   /// Unpin whatever folder matches [fs]+[path].
-  void remove(String fs, String path) {
-    final k = _keyFor(fs, path);
-    state = state.where((b) => b.key != k).toList();
-    _persist();
-  }
-
-  /// Put the pin with this [Bookmark.key] at place [to] of the list.
-  void move(String key, int to) {
-    final from = state.indexWhere((b) => b.key == key);
-    if (from < 0 || from == to.clamp(0, state.length - 1)) return;
-    final all = [...state];
-    final pin = all.removeAt(from);
-    state = all..insert(to.clamp(0, all.length), pin);
-    _persist();
-  }
+  void remove(String fs, String path) => _change(
+    (now) => [
+      for (final b in now)
+        if (b.key != '$fs|$path') b,
+    ],
+  );
 }
 
 final bookmarksProvider = NotifierProvider<BookmarksController, List<Bookmark>>(

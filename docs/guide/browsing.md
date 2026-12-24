@@ -639,6 +639,47 @@ field you are in.
 
 In the three styles `F1` lists the keys of that style instead.
 
+## Pinned folders and the order of the side bar
+
+Every style has a list of places on the left. You decide which folders are in it, and what comes first.
+It is called the navigation pane in Windows Style and the side bar elsewhere. Pinned folders are
+`Quick access` in Windows Style, `Favorites` in macOS Style, `Bookmarks` in Linux Style, and they are in
+`Locations` in the Airclone design.
+
+**Pin a folder** in one of these ways:
+
+- Use `Pin to …` or `Add to …` in its menu. It goes to the end of your pins.
+- Drag it to the list: from the files, another tab or side, the start page, or from Windows Explorer, the
+  Finder or a file manager of Linux. A line shows where it will be. Several folders stay in their order.
+  With nothing pinned yet, drop it where it says `Drag a folder here`.
+
+**Between or on?** Between two pins, or on the upper or lower edge of one, the label says `Pin to Quick
+access` (or `Add to Favorites` ...) and nothing is copied. On the middle of a row it says `Copy to` or
+`Move to` with the name of that folder, and the files go into it. Files cannot be pinned, only folders.
+If your hand slips off the edge while you let go, the folder is still pinned and nothing is copied.
+
+**Move a pin** by dragging it to another spot. Or use `Move up` and `Move down` in its menu, or
+`Alt+Shift+↑` and `Alt+Shift+↓` while it has the keyboard. With a finger, hold it and then drag; on a phone
+and a television use the menu. `Esc` calls a drag off. Your clouds can be moved in the same way within their group. Disks stay as
+the system has them.
+
+**Move a whole group**, for example your pins below your clouds: drag its heading, or choose `Move the
+group …` in the menu of one of its places. Linux Style has no headings, so there it is only the menu.
+`Reset the order` puts groups and clouds back; your pins stay as they are. The page or place on top (Home,
+All locations) does not move.
+
+Airclone keeps this order on this device, and it is the same in every style. A pinned folder that is not
+there any more stays in the list until you remove it. In a browser you can drag folders of your clouds,
+but not of the computer in front of you. The Mac App Store version cannot pin a folder of your Mac by
+dropping it, because macOS gives it no lasting permission that way. Add it with this instead:
+
+| Style | Where |
+| --- | --- |
+| Windows | `New`, then `Add a folder to the navigation pane…` |
+| macOS | `Add a folder…` in the side bar, under `Favorites` |
+| Linux | the main menu, then `Add a folder to the sidebar…` |
+| Airclone | the `+` beside `LOCATIONS` |
+
 ## Windows Style
 
 Arranged like Windows Explorer. It is the one a new installation starts with, on every system.
@@ -663,8 +704,9 @@ Arranged like Windows Explorer. It is the one a new installation starts with, on
   and what failed. When you start one, its list opens by itself, without taking the keyboard; a click on
   the files closes it. The check box `Open this when a transfer starts` in that list turns this off, and so
   does **Settings → Transfers**. `Show all` in the list opens the full transfers panel.
-- **The navigation pane** on the left has your pinned folders, This PC and your remotes. A folder is
-  listed only when you open or expand it. Drag its edge to resize it.
+- **The navigation pane** on the left has your pinned folders under `Quick access`, This PC and your
+  remotes. A folder is listed only when you open or expand it. Drag its edge to resize it.
+  [What is in it and in which order](#pinned-folders-and-the-order-of-the-side-bar) is up to you.
 - **The preview pane** on the right shows the selected file itself: `Alt+P`, or **View → Show → Preview
   pane**. It takes the place of Details, needs a window at least 960 pixels wide, and is not there on a
   phone or a television. A file from a remote that is over 10 MB, or any file from one while you are on
@@ -731,7 +773,8 @@ the place of `Cmd`.
 - **Four views** are in the toolbar: icons, list, columns and gallery (`Cmd+1` to `Cmd+4`). In the **column view** a
   folder you click opens in a new column to the right, so you see where you are and what is beside it.
 - **Quick Look:** the space bar shows the selected file, and the arrow keys go on to the next one.
-- **The side bar** has your favorites, disks and clouds. In a window under 960 pixels wide it opens over the files.
+- **The side bar** has your favorites, clouds and disks, in
+  [the order you like](#pinned-folders-and-the-order-of-the-side-bar). In a window under 960 pixels wide it opens over the files.
 - **The path bar** at the bottom shows the folders above the one you are in. Click one to go there.
 - **`Cmd+I`** opens Get Info, and **`Cmd+Shift+G`** asks for a folder to go to.
 - **Hidden files**, whose names start with a dot, are shown paler. `Cmd+Shift+.` or **View → Show Hidden Files** hides
@@ -757,7 +800,8 @@ Arranged like Nautilus, the Files app of GNOME. You can have it on every system.
 - **Just start typing** to search the open folder.
 - **Two views:** a list (`Ctrl+1`) and icons (`Ctrl+2`). `Ctrl` with `+` and `-` makes them larger and smaller.
 - **All locations** lists your disks and clouds, and the side bar has your bookmarks. `Ctrl+D` adds the open
-  folder to them. It does not delete anything.
+  folder to them, and so does [dropping one there](#pinned-folders-and-the-order-of-the-side-bar). It does
+  not delete anything.
 - **Transfers** is at the bottom of the side bar while it is shown, otherwise in the top bar.
 - **Hidden files** are shown or not with `Ctrl+H`; on a Mac use the menu. The three styles share this choice.
 - **In a small window and on a phone** the path is at the top and the buttons are at the bottom. Hold a file to

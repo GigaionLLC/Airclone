@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
@@ -11,6 +10,7 @@ import '../../state/browser_controller.dart';
 import '../../state/host_platform.dart';
 import '../../state/local_locations.dart';
 import '../../state/mac_bookmarks.dart';
+import '../layout_kit/side_order.dart' show pinPaths;
 import '../pane_drag.dart';
 import '../paste_action.dart';
 
@@ -43,21 +43,7 @@ Future<void> addFolderViaPicker(WidgetRef ref, {String? startIn}) async {
   if (HostPlatform.isIOS) return;
   final dir = await getDirectoryPath();
   if (dir != null && dir.isNotEmpty) {
-    ref.read(userLocationsProvider.notifier).addFolder(dir);
-  }
-}
-
-/// Adds any dropped paths that are directories to Locations.
-void addDroppedFolders(WidgetRef ref, List<String> paths) {
-  // Drag-and-drop carries no grant a sandboxed build can bookmark: the drop
-  // plugin hands Dart a Uri, not an NSURL with a sandbox extension. Rather than
-  // add a Location that silently cannot be read, MAS takes the picker route
-  // only - addFolder refuses a bookmark-less add there anyway, so this is the
-  // honest early return rather than a second line of defence.
-  if (bookmarksRequired) return;
-  final notifier = ref.read(userLocationsProvider.notifier);
-  for (final p in paths) {
-    if (Directory(p).existsSync()) notifier.addFolder(p);
+    await pinPaths(ref, [dir]);
   }
 }
 

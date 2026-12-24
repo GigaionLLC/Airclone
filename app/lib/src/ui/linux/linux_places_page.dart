@@ -19,6 +19,7 @@ import '../format.dart';
 import '../layout_kit/address.dart';
 import '../layout_kit/home_pick.dart';
 import '../layout_kit/places.dart';
+import '../layout_kit/side_list.dart';
 import '../layout_kit/service_name.dart';
 import '../layout_kit/storage.dart';
 import '../layout_kit/text_size.dart';
@@ -30,6 +31,7 @@ import 'linux_item.dart';
 import 'linux_menus.dart';
 import 'linux_message.dart';
 import 'linux_remote_state.dart';
+import 'linux_side.dart';
 import 'linux_sidebar_drop.dart';
 import 'linux_sidebar_places.dart' show linuxIsMenuKey;
 import 'linux_style.dart';
@@ -128,7 +130,7 @@ class _LinuxPlacesPageState extends ConsumerState<LinuxPlacesPage> {
 
   void _menu(KitPlace p, Offset at) {
     _pick(p);
-    unawaited(showLinuxMenu(context, LinuxMenu.place, _scope(p), at: at));
+    showLinuxPlaceMenu(context, ref, p, pane: widget.pane, at: at);
   }
 
   // -- The keyboard -----------------------------------------------------------
@@ -256,17 +258,23 @@ class _LinuxPlacesPageState extends ConsumerState<LinuxPlacesPage> {
     List<MountInfo> mounts,
     KitPlace? at, {
     required bool tight,
-  }) => _Card(
+  }) => KitSideDraggable(
     key: ValueKey(p),
-    tight: tight,
     place: p,
-    mounts: mounts,
-    keys: _keys && _focus.hasPrimaryFocus && p == at,
-    onOpen: () => _open(p),
-    onNewTab: () => _openTab(p),
-    onMenu: (at) => _menu(p, at),
-    onHold: () => unawaited(
-      ref.read(paneProvider(widget.pane).notifier).goTo(p.remote, p.path),
+    name: p.label,
+    picture: linuxSidePicture,
+    onHold: LinuxScope.of(context).sheets ? null : (at) => _menu(p, at),
+    child: _Card(
+      tight: tight,
+      place: p,
+      mounts: mounts,
+      keys: _keys && _focus.hasPrimaryFocus && p == at,
+      onOpen: () => _open(p),
+      onNewTab: () => _openTab(p),
+      onMenu: (at) => _menu(p, at),
+      onHold: () => unawaited(
+        ref.read(paneProvider(widget.pane).notifier).goTo(p.remote, p.path),
+      ),
     ),
   );
 
@@ -471,7 +479,6 @@ class _Said extends StatelessWidget {
 /// click opens it.
 class _Card extends ConsumerWidget {
   const _Card({
-    super.key,
     required this.place,
     required this.mounts,
     required this.tight,

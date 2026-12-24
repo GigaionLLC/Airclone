@@ -13,6 +13,75 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-24 09:00] - 1.2.1: the parts joined, and what they needed together
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/local_locations.dart`, `mac_bookmarks.dart`, `app/lib/src/ui/mac/` (`mac_sidebar.dart`,
+`mac_sidebar_row.dart`, `mac_side.dart`, `mac_start_page.dart`), `app/lib/src/ui/icons/app_icon.dart` (new),
+`app/test/release_lanes_test.dart` (new) and other tests, `docs/guide/` (`config-and-devices.md`, `platforms.md`,
+`README.md`, `browsing.md`), `docs/store/apple/listing-en-US.md`, `wiki/core/05-app-structure.md`, `dev/releases/v1.2.1.md`, this
+changelog
+**Database/API Changes:** None
+**Summary:** The side bar in the user's order is joined with the Mac App Store version. A folder added again takes the new
+permission and keeps its place, also while the stored list is still being read, and restored tabs wait for that list.
+"Add a folder…" stays with the group of the pins, a folder dropped on it is pinned, and the sentence for a folder of the
+Mac that cannot be dropped names that row. The Mac App Store version shows its icon and name on top of the side bar, and
+the review notes have the steps for macOS Style. One test now checks the marks of every build in every lane, instead of
+two that each knew some. The guide said that a config on a computer always survives a reinstall. A config that the
+Microsoft Store version made does not: Windows deletes it with the app (seen on a real Windows), so the guide says to
+export it first. The notes of 1.2.1 are one text.
+
+## [2026-12-24] - Mac App Store version: repairs after two reviews
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/closed_folder.dart` (new), `browser_controller.dart`, `column_lister.dart`,
+`download_settings.dart`, `mac_bookmarks.dart`, `app/lib/src/webui/webui_server.dart`, `app/lib/src/ui/` (folder
+messages, `destination_picker.dart`, `licenses.dart`, `settings_screen.dart`), `.github/workflows/ci.yml`, tests, the
+guide, `dev/apple-handoff.md`, `dev/releases/v1.2.1.md`
+**Database/API Changes:** New setting `download_dir_bookmark`, only in the Mac App Store version. There the Web UI's
+server answers `operations/list` of a folder the app may not open with 403 and the reason, not with an empty list.
+**Summary:** A folder that macOS closed no longer looks empty: it says why and offers to add it again. The download
+folder works after a restart, and `Copy to…` can add a folder. The license page there compares no style with another
+program. CI runs the tests of the Mac App Store modes. Still open: a bookmark that macOS calls stale is not made anew,
+and nothing of this has run on a Mac.
+
+## [2026-12-24 03:10] - Side bar: move pins and groups, pin by dropping
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** new `app/lib/src/state/side_bar_order.dart` and `stored_change.dart`, new
+`app/lib/src/ui/layout_kit/side_order.dart` and `side_list.dart`, one small file for each style (`explorer_side.dart`,
+`mac_side.dart`, `linux_side.dart`, `shell/sidebar_side.dart`), `bookmarks_controller.dart`, `local_locations.dart`,
+`mac_bookmarks.dart`, the side bars, start pages, phone lists and TV rail of all styles, `layout_kit/drag.dart`,
+`finger_drag.dart`, `place_drop.dart`, `native_drag.dart`, tests (`side_order_test`, `side_styles_test`,
+`side_forms_test`, `side_pictures_test` and the ones they touch), `docs/guide/browsing.md`, `platforms.md`, wiki pages
+05, 07, 20, `feat-file-browser.md`, `components-index.md`, `dev/releases/v1.2.1.md`, this changelog
+**Database/API Changes:** New setting `side_bar_order_v1` (order of groups, pins and clouds). `bookmarks` keeps its form.
+**Summary:** Jake reported that a pinned folder could not be moved, and that dropping a folder on the side bar to pin it
+was lost. Windows Style could do neither. Now every style can, with one piece of logic. Pins, clouds and whole groups are
+moved by dragging, `Move up` / `Move down` in the menu (also phone and TV) or Alt+Shift with an arrow. A folder dropped
+between rows is pinned there; on the middle of a row it is copied or moved into it, and the label says which. A new pin
+goes last. The order is one for all styles, and nothing moves by the update. Airclone's own design shows the pins too.
+After a review: a slip from the pins onto a cloud or a disk copies nothing either, a pinned cloud can be moved among the
+clouds, a damaged list of pins takes new ones again, a group lands where the line or the label says, Esc calls a drag
+off, and a phone calls a group what its title says.
+Reasons: "Side Bar: Pins and Order" in `wiki/core/20-explorer-design.md`.
+
+## [2026-12-24] - Another rclone program: what a review found
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/` (`archive_service.dart`, `set_aside.dart`, `engine_use.dart`,
+`engine_controller.dart`), `app/lib/src/ui/settings_screen.dart`, `app/test/engine_program_test.dart`,
+`app/test/beta_engine_section_test.dart`, `.github/workflows/` (`ci.yml`, `macos-runner.yml`),
+`tool/test_release_engine.py`, `docs/guide/` (`getting-started.md`, `platforms.md`), `wiki/core/10-external-integrations.md`,
+`dev/README.md`, `dev/ci-triage-playbook.md`, this changelog
+**Database/API Changes:** None
+**Summary:** When the new program read another config, an archive job that ran meanwhile lost track of the old archive
+it had set aside, and said nothing. A new engine now deals with it only when it reads the same config and sees the
+file; otherwise the job names it. The same for what was being extracted. A Stop while the old archive was being deleted
+took the new one away as well; it comes too late now. The Mac App Store build no longer offers the path, and starts no
+program for it. The question before a restart leaves out archives, which go on. Dependabot's pull requests keep GitHub's
+Mac. CI runs the tests with a running archive job, which always skipped themselves.
+
 ## [2026-12-24] - Store page tools: repairs after a second reading
 
 **Agent:** Claude Code (Claude Opus 5.6)
@@ -39,6 +108,7 @@ website and privacy addresses, and a submit now also brings the screenshot sets 
 longer takes back a review that is under way. The start page of the guide has "Help and contact", which Apple asks of a
 support page. Nothing was sent to a store. Open: whether the service account may publish a store page (the last try, on
 2026-08-30, ended in a 403), and the privacy address in Play Console, which only a person can set.
+
 ## [2026-12-23] - The official website named where it belongs
 
 **Agent:** Claude Code (Claude Opus 5.6)
@@ -59,21 +129,6 @@ description of the project on GitHub is a repository setting that this change do
 Play is now marked when it is built (`AIRCLONE_PLAY`): before, it passed for a direct download when Android named no
 installer or an unknown one, and could then show these buttons and "Open release". The new TestFlight text goes to
 Apple with the next final release by itself (`ship.yml` runs `testflight-public.yml` with `mode=apply`).
-## [2026-12-24] - Another rclone program: what a review found
-
-**Agent:** Claude Code (Claude Opus 5.6)
-**Files Modified:** `app/lib/src/state/` (`archive_service.dart`, `set_aside.dart`, `engine_use.dart`,
-`engine_controller.dart`), `app/lib/src/ui/settings_screen.dart`, `app/test/engine_program_test.dart`,
-`app/test/beta_engine_section_test.dart`, `.github/workflows/` (`ci.yml`, `macos-runner.yml`),
-`tool/test_release_engine.py`, `docs/guide/` (`getting-started.md`, `platforms.md`), `wiki/core/10-external-integrations.md`,
-`dev/README.md`, `dev/ci-triage-playbook.md`, this changelog
-**Database/API Changes:** None
-**Summary:** When the new program read another config, an archive job that ran meanwhile lost track of the old archive
-it had set aside, and said nothing. A new engine now deals with it only when it reads the same config and sees the
-file; otherwise the job names it. The same for what was being extracted. A Stop while the old archive was being deleted
-took the new one away as well; it comes too late now. The Mac App Store build no longer offers the path, and starts no
-program for it. The question before a restart leaves out archives, which go on. Dependabot's pull requests keep GitHub's
-Mac. CI runs the tests with a running archive job, which always skipped themselves.
 
 ## [2026-12-23] - Another rclone program is used at once, by everything
 
@@ -116,6 +171,7 @@ from this repository now uses the Mac that `vars.MAC_RUNNER` names; one from a f
 (`AGENT.md` rule 19). `ios-verify.yml` has no such trigger and is changed in another pull request. `long output | grep
 -q` under `pipefail` says "not found" when it finds early: the checks for foreign DLLs and for libraries the AppImage
 cannot find could miss what they are for. They read the output whole first now.
+
 ## [2026-12-23] - Links on an SFTP server are not followed by what deletes
 
 **Agent:** Claude Code (Claude Opus 5.6)
@@ -131,6 +187,7 @@ on the server when rclone does that in one step: not with a filter in the engine
 cannot rename folders. A folder that may not be read no longer stops a sync, the search uses few connections, and the
 row of a transfer shows it (`job.dart`, `jobs_controller.dart` and the four transfer lists). The Web UI's check of a combine's settings could be
 got around with a comma in the name of a folder, which is closed.
+
 ## [2026-12-23] - Scheduled tasks of a removed Airclone end by themselves
 
 **Agent:** Claude Code (Claude Opus 5.6)
@@ -149,19 +206,6 @@ Windows deletes them after it. Tasks of the Store copy start the package's alias
 with every update. The uninstaller removes only the tasks of the copy it uninstalls. An entry the user disabled stays
 disabled, and `--run-due` runs only tasks that may run while Airclone is closed (phones too). Tried with a fake Task
 Scheduler only; what still needs a real Windows machine is in the backlog.
-## [2026-12-24] - Mac App Store version: repairs after two reviews
-
-**Agent:** Claude Code (Claude Opus 5.6)
-**Files Modified:** `app/lib/src/state/closed_folder.dart` (new), `browser_controller.dart`, `column_lister.dart`,
-`download_settings.dart`, `mac_bookmarks.dart`, `app/lib/src/webui/webui_server.dart`, `app/lib/src/ui/` (folder
-messages, `destination_picker.dart`, `licenses.dart`, `settings_screen.dart`), `.github/workflows/ci.yml`, tests, the
-guide, `dev/apple-handoff.md`, `dev/releases/v1.2.1.md`
-**Database/API Changes:** New setting `download_dir_bookmark`, only in the Mac App Store version. There the Web UI's
-server answers `operations/list` of a folder the app may not open with 403 and the reason, not with an empty list.
-**Summary:** A folder that macOS closed no longer looks empty: it says why and offers to add it again. The download
-folder works after a restart, and `Copy to…` can add a folder. The license page there compares no style with another
-program. CI runs the tests of the Mac App Store modes. Still open: a bookmark that macOS calls stale is not made anew,
-and nothing of this has run on a Mac.
 
 ## [2026-12-23] - macOS Style in the Mac App Store version
 

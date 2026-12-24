@@ -159,6 +159,7 @@ class MacSidebarTitle extends StatefulWidget {
     super.key,
     this.folded = false,
     this.onFold,
+    this.onMenu,
     this.focusNode,
   });
   final String text;
@@ -166,6 +167,7 @@ class MacSidebarTitle extends StatefulWidget {
 
   /// Null where it cannot be folded.
   final VoidCallback? onFold;
+  final void Function(Offset at)? onMenu;
   final FocusNode? focusNode;
 
   @override
@@ -199,6 +201,9 @@ class _MacSidebarTitleState extends State<MacSidebarTitle> {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: widget.onFold,
+          onSecondaryTapUp: widget.onMenu == null
+              ? null
+              : (d) => widget.onMenu!(d.globalPosition),
           child: Container(
             height: s.size.sidebarRow,
             // Nearer to the row below than to the one above.
@@ -229,6 +234,28 @@ class _MacSidebarTitleState extends State<MacSidebarTitle> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Says what can be in an empty section, in the place of its first row.
+class MacSidebarHint extends StatelessWidget {
+  const MacSidebarHint(this.text, {super.key});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = MacStyle.of(context);
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(
+        start: MacSizes.sectionText,
+        end: MacSizes.sidebarInset,
+      ),
+      child: OverflowName(
+        text,
+        rowHeight: s.size.sidebarRow,
+        style: s.text(12, color: s.sectionTitle),
       ),
     );
   }

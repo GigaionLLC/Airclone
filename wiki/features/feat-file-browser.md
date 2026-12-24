@@ -72,10 +72,11 @@ folder in a native explorer:
 | OS files → the pane body | Upload into the pane's current folder. One drop can carry paths from several source folders, so it is split into one checked transfer per source folder |
 | Row/tile → a folder row or tile | **Copy into that folder** (it highlights on hover). In-app drags only: a folder row registers no OS-file format, so dropping a file from Explorer *onto a folder row* is not an upload into that folder |
 | Row/tile → the other pane | **Copy** into that pane's folder |
-| Row/tile → a sidebar remote or location | **Copy into that remote's root** |
+| Row/tile → the middle of a sidebar row | **Copy into that place** |
 | Row/tile → the OS (Explorer/Finder) | Copies the file out — but only from a **local** location, and only the first item of a multi-selection carries a real file URI |
 | Multi-select + drag | Dragging a *selected* row carries the whole selection; dragging an unselected one carries just it |
-| OS folder → the sidebar's Locations section | Adds that folder to the sidebar. Not an upload |
+| Folder → beside a pin, or on the heading of the pins | Pinned at that spot; nothing is copied. A folder of the OS becomes a location. Several keep their order, files are refused |
+| Pin, cloud or heading of a group → another spot of the sidebar | Moves it there. It carries no files |
 
 Rules: **every drop is a copy.** The drag advertises `DropOperation.copy` and nothing else, so there
 is no drop-time Move or Sync — those are menu actions (cut/paste, "Move to…", or the marked source in

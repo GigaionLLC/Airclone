@@ -12,6 +12,7 @@ import 'package:airclone_rc/airclone_rc.dart' show RcloneFile;
 import 'package:flutter/material.dart';
 
 import '../../state/browser_controller.dart' show BrowserState;
+import '../../state/side_bar_order.dart';
 import '../overflow_name.dart';
 import '../theme/tokens.dart';
 import '../tv.dart' show TvOwnText;
@@ -20,6 +21,7 @@ import 'kit_tv_details.dart';
 import 'kit_tv_menus.dart';
 import 'kit_tv_views.dart';
 import 'places.dart';
+import 'side_order.dart';
 
 /// Every icon the form shows, apart from those of places, files and commands.
 enum KitTvIcon {
@@ -63,7 +65,14 @@ enum KitTvIcon {
 }
 
 /// The places there are, in groups.
-enum KitTvGroup { favorites, disks, remotes }
+enum KitTvGroup {
+  favorites(SideBarGroup.pins),
+  disks(SideBarGroup.computer),
+  remotes(SideBarGroup.clouds);
+
+  const KitTvGroup(this.inSide);
+  final SideBarGroup inSide;
+}
 
 /// Everything the form says itself. These are the words of Windows Style; what
 /// commands are called is up to [KitTvMenus].
@@ -276,6 +285,18 @@ abstract class KitTvStyle {
   /// The same for the rail. A group left out is on the start page only, and one
   /// without a name has a line above it.
   List<(KitTvGroup, String)> get railGroups;
+
+  /// The rail as a side bar, which it is here. The names are for a menu.
+  KitSide get side => KitSide(
+    groups: {
+      for (final (group, title) in railGroups)
+        group.inSide: title.isEmpty
+            ? homeGroups.firstWhere((g) => g.$1 == group).$2
+            : title,
+    },
+    pinTo: '',
+    emptyPins: false,
+  );
 
   /// Without [size] or [color] they come from the [IconTheme].
   Widget icon(KitTvIcon icon, {double? size, Color? color});

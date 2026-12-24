@@ -304,3 +304,20 @@ class LinuxSidebarLine extends StatelessWidget {
     color: LinuxStyle.of(context).color.groupLine,
   );
 }
+
+/// Says what can be in an empty group, in the place of its first row.
+class LinuxSidebarHint extends StatelessWidget {
+  const LinuxSidebarHint(this.text, {super.key});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = LinuxStyle.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: LinuxSizes.sidebarInset + LinuxSizes.radius,
+      ),
+      child: OverflowName(text, rowHeight: s.size.sidebarRow, style: s.second),
+    );
+  }
+}

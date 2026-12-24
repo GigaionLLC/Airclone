@@ -6,17 +6,33 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/browser_controller.dart';
 import '../../state/remotes_provider.dart';
+import '../../state/side_bar_order.dart';
 import '../commands/app_commands.dart';
 import '../layout_kit/places.dart';
+import '../layout_kit/side_order.dart';
 import '../overflow_name.dart';
 import '../theme/tokens.dart';
 import 'explorer_compact_commands.dart';
 import 'explorer_compact_sheet.dart';
 import 'explorer_form.dart';
 import 'explorer_nav_row_button.dart';
+import 'explorer_side.dart';
 import 'explorer_style.dart';
 import 'explorer_this_pc.dart' show ExplorerPcGroup;
 import 'explorer_this_pc_tile.dart';
+
+/// This page as a side bar, which it stands for on a phone. A group is called what
+/// its title says.
+final _side = KitSide(
+  groups: {
+    SideBarGroup.pins: ExplorerPcGroup.folders.title,
+    SideBarGroup.computer: ExplorerPcGroup.drives.title,
+    SideBarGroup.clouds: ExplorerPcGroup.cloud.title,
+  },
+  pinTo: explorerSide.pinTo,
+  emptyPins: false,
+  icons: explorerSide.icons,
+);
 
 /// This PC for fingers: the same tiles as `ExplorerThisPc`, opened with one
 /// press, each with a button for its menu, and nothing to select.
@@ -57,6 +73,9 @@ class _ExplorerCompactHomeState extends ConsumerState<ExplorerCompactHome> {
     final scale = max(1.0, MediaQuery.textScalerOf(context).scale(12) / 12);
     final s = ExplorerStyle.of(context);
 
+    void menu(KitPlace p) =>
+        showExplorerCompactPlaceMenu(context, ref, p, side: _side);
+
     Widget tile(KitPlace p) => Row(
       children: [
         Expanded(
@@ -71,7 +90,7 @@ class _ExplorerCompactHomeState extends ConsumerState<ExplorerCompactHome> {
             onOpen: () =>
                 ref.read(paneProvider(pane).notifier).goTo(p.remote, p.path),
             onNewTab: () => openPlaceInTab(ref, p),
-            onMenu: (_) => showExplorerCompactPlaceMenu(context, ref, p),
+            onMenu: (_) => menu(p),
             onDrop: null,
           ),
         ),
@@ -80,7 +99,7 @@ class _ExplorerCompactHomeState extends ConsumerState<ExplorerCompactHome> {
           tooltip: 'Menu of ${p.label}',
           iconSize: 20,
           muted: true,
-          onPressed: () => showExplorerCompactPlaceMenu(context, ref, p),
+          onPressed: () => menu(p),
         ),
       ],
     );
@@ -128,18 +147,29 @@ class _ExplorerCompactHomeState extends ConsumerState<ExplorerCompactHome> {
             ).sliver(tile),
           ],
         ];
+        // In the order of the navigation pane, which it stands for here.
         final slivers = [
-          ...group(ExplorerPcGroup.folders, ref.watch(pinnedPlacesProvider)),
-          ...group(ExplorerPcGroup.drives, ref.watch(drivePlacesProvider)),
-          ...group(ExplorerPcGroup.cloud, remotes.valueOrNull ?? const [], [
-            if (remotes.hasError && !remotes.isLoading)
-              ExplorerActionTile(
-                icon: FluentIcons.arrow_clockwise_24_regular,
-                label: 'Could not load the remotes. Retry',
-                onTap: () => ref.invalidate(remotesProvider),
+          for (final g in _side.watchGroups(ref))
+            ...switch (g) {
+              SideBarGroup.pins => group(
+                ExplorerPcGroup.folders,
+                _side.watchPins(ref),
               ),
-            ExplorerActionTile.add(onTap: () => _addRemote(context, ref)),
-          ]),
+              SideBarGroup.computer => group(
+                ExplorerPcGroup.drives,
+                ref.watch(drivePlacesProvider),
+              ),
+              SideBarGroup.clouds =>
+                group(ExplorerPcGroup.cloud, remotes.valueOrNull ?? const [], [
+                  if (remotes.hasError && !remotes.isLoading)
+                    ExplorerActionTile(
+                      icon: FluentIcons.arrow_clockwise_24_regular,
+                      label: 'Could not load the remotes. Retry',
+                      onTap: () => ref.invalidate(remotesProvider),
+                    ),
+                  ExplorerActionTile.add(onTap: () => _addRemote(context, ref)),
+                ]),
+            },
         ];
         _names.sweep();
         return RefreshIndicator(

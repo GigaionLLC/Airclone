@@ -37,6 +37,7 @@ import '../delete_action.dart';
 import '../destination_picker.dart';
 import '../file_op_dialogs.dart';
 import '../op_failure.dart';
+import '../layout_kit/side_order.dart' show pinFolders, unpinFolder;
 import '../pane_drag.dart';
 import '../paste_action.dart';
 import '../public_link_dialog.dart';
@@ -955,12 +956,10 @@ void findDuplicates(BuildContext context, WidgetRef ref, int index) {
 
 /// Pin [path] on [remote] to Favorites, or take it off.
 void toggleFavorite(WidgetRef ref, Remote remote, String path) {
-  final favorites = ref.read(bookmarksProvider.notifier);
-  if (favorites.isPinned(remote.fs, path)) {
-    favorites.remove(remote.fs, path);
-    return;
+  if (ref.read(bookmarksProvider.notifier).isPinned(remote.fs, path)) {
+    return unpinFolder(ref, remote, path);
   }
-  favorites.add(
+  pinFolders(ref, [
     Bookmark(
       name: remote.name,
       type: remote.type,
@@ -968,5 +967,5 @@ void toggleFavorite(WidgetRef ref, Remote remote, String path) {
       path: path,
       isLocal: remote.isLocal,
     ),
-  );
+  ]);
 }

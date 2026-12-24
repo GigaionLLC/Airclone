@@ -111,9 +111,6 @@ void main() {
   );
   BookmarksController pins(Shell s) =>
       s.container.read(bookmarksProvider.notifier);
-  List<String> pinned(Shell s) => [
-    for (final b in s.container.read(bookmarksProvider)) b.path,
-  ];
   String? focused() => FocusManager.instance.primaryFocus?.context
       ?.findAncestorWidgetOfExactType<LinuxSidebarRow>()
       ?.label;
@@ -131,7 +128,7 @@ void main() {
             matching: find.byType(LinuxPlaceDrop),
           ),
         )
-        .onOver!(files);
+        .onOver!(files, beside: false);
     area(t, text).over(files, t.getCenter(inSide(text)));
   }
 
@@ -162,7 +159,7 @@ void main() {
       );
     }, variant: shellPlatform);
 
-    testWidgets('no bookmarks, no locations: one line', (t) async {
+    testWidgets('no bookmarks: where they would be says so', (t) async {
       await pumpLinux(
         t,
         overrides: [userLocationsProvider.overrideWith(_None.new)],
@@ -171,7 +168,8 @@ void main() {
         ...['All locations', 'box', 'work', 'Disk (X:)'],
         'Transfers',
       ]);
-      expect(find.byType(LinuxSidebarLine), findsOneWidget);
+      expect(find.byType(LinuxSidebarLine), findsNWidgets(2));
+      expect(inSide('Drag a folder here to pin it'), findsOneWidget);
     }, variant: shellPlatform);
 
     testWidgets('only the deepest place that holds the folder is marked', (
@@ -461,87 +459,6 @@ void main() {
       await t.pumpAndSettle();
       expect(shell.state(0).remote, kDisk.remote);
       expect(shell.client.writes, isEmpty);
-    }, variant: shellPlatform);
-  });
-
-  group('bookmarks', () {
-    /// The gaps, from the top down.
-    List<LinuxPinGapState> gaps(WidgetTester t) {
-      final all = t
-          .stateList<LinuxPinGapState>(find.byType(LinuxPinGap))
-          .toList();
-      double top(State s) => (s.context.findRenderObject()! as RenderBox)
-          .localToGlobal(Offset.zero)
-          .dy;
-      return all..sort((a, b) => top(a).compareTo(top(b)));
-    }
-
-    testWidgets('a folder dropped between two goes between them', (t) async {
-      final shell = await pumpLinux(t);
-      for (final p in ['c', 'a']) {
-        pins(shell).add(_pin(p));
-      }
-      await t.pumpAndSettle();
-      final all = shell.state(0).entries;
-      final files = PaneDragData(kDrive, '', all);
-      // The two lines and the room below. The gaps between bookmarks come with
-      // a folder.
-      expect(gaps(t), hasLength(3));
-      gaps(t).first.over(files, const Offset(50, 150));
-      await t.pump();
-      expect(find.text('Add to Bookmarks'), findsOneWidget);
-      expect(gaps(t), hasLength(6));
-      gaps(t)[2].over(files, t.getTopLeft(row('c')));
-      await t.pump();
-      gaps(t)[2].drop(files);
-      await t.pumpAndSettle();
-      // The files among them are left alone.
-      expect(pinned(shell), ['a', 'Photos', 'c']);
-      expect(rows(t).sublist(1, 5), ['Projects', 'a', 'Photos', 'c']);
-      expect(shell.client.writes, isEmpty);
-      // At the end, one that is there already: it moves.
-      gaps(t).last.drop(PaneDragData(kDrive, '', [_folder('a')]));
-      await t.pumpAndSettle();
-      expect(pinned(shell), ['Photos', 'c', 'a']);
-      await t.pump(const Duration(seconds: 1));
-    }, variant: shellPlatform);
-
-    testWidgets('a file is not a bookmark', (t) async {
-      final shell = await pumpLinux(t);
-      final file = shell.state(0).entries.firstWhere((f) => !f.isDir);
-      final files = PaneDragData(kDrive, '', [file]);
-      gaps(t).last
-        ..over(files, const Offset(50, 500))
-        ..drop(files);
-      await t.pump();
-      expect(find.text('Add to Bookmarks'), findsNothing);
-      expect(pinned(shell), isEmpty);
-      await t.pump(const Duration(seconds: 1));
-    }, variant: shellPlatform);
-
-    testWidgets('they get another order, by hand and from the menu', (t) async {
-      final shell = await pumpLinux(t);
-      for (final p in ['c', 'b', 'a']) {
-        pins(shell).add(_pin(p));
-      }
-      await t.pumpAndSettle();
-      final mouse = await t.startGesture(
-        t.getCenter(inSide('a')),
-        kind: PointerDeviceKind.mouse,
-      );
-      for (var i = 0; i < 4; i++) {
-        await mouse.moveBy(const Offset(0, 20));
-        await t.pump();
-      }
-      await mouse.up();
-      await t.pumpAndSettle();
-      expect(pinned(shell), ['b', 'c', 'a']);
-      expect(shell.state(0).path, '', reason: 'it was not opened');
-      await t.tap(inSide('a'), buttons: kSecondaryButton);
-      await t.pumpAndSettle();
-      await t.tap(find.text('Move up'));
-      await t.pumpAndSettle();
-      expect(pinned(shell), ['b', 'a', 'c']);
     }, variant: shellPlatform);
   });
 

@@ -11,10 +11,14 @@ class SidebarSectionHeader extends ConsumerWidget {
     super.key,
     required this.label,
     required this.sectionKey,
+    this.onMenu,
     this.trailing,
   });
   final String label;
   final String sectionKey;
+
+  /// Right-click, at a point of the screen.
+  final ValueChanged<Offset>? onMenu;
   final Widget? trailing;
 
   @override
@@ -40,6 +44,9 @@ class SidebarSectionHeader extends ConsumerWidget {
               onTap: () => ref
                   .read(collapsedSectionsProvider.notifier)
                   .toggle(sectionKey),
+              onSecondaryTapUp: onMenu == null
+                  ? null
+                  : (d) => onMenu!(d.globalPosition),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 2),
                 child: Row(
