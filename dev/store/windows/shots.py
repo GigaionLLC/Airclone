@@ -288,8 +288,8 @@ class Lab:
         self.env = {k: v for k, v in os.environ.items() if not k.upper().startswith(("GITHUB_", "RUNNER_", "RCLONE"))}
         self.env.update(USERPROFILE=self.home, APPDATA=self.data, HOMEPATH=rf"\Users\{USER}", USERNAME=USER,
                         LOCALAPPDATA=os.path.join(self.home, "AppData", "Local"), COMPUTERNAME=PC)
-        # The app asks Windows for this folder, not the variable.
-        self.support = os.path.join(os.environ["APPDATA"], "Gigaion, LLC", "Airclone")
+        # Windows makes the path of this folder from the variables of the app.
+        self.support = os.path.join(self.data, "Gigaion, LLC", "Airclone")
         self.servers: list[subprocess.Popen] = []
         self.work = r"C:\demo"
 
@@ -343,6 +343,7 @@ class Lab:
         time.sleep(4)
         app.place()
         app.still(3, 60)
+        app.step("open")
         return app
 
     def keep(self, app: App, name: str) -> None:
