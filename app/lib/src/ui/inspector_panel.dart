@@ -14,6 +14,7 @@ import '../state/thumbnail_prefs.dart';
 import '../state/thumbnail_service.dart';
 import 'browser_pane.dart' show buildThumbRequest;
 import 'commands/file_actions.dart' show openInDefaultApp, revealInFiles;
+import 'explorer/explorer_file_area_details.dart' show explorerDate;
 import 'file_icon.dart';
 import 'format.dart';
 import 'pane_drag.dart';
@@ -231,7 +232,7 @@ class _InspectorPanelState extends ConsumerState<InspectorPanel> {
         _pills(c, state, f),
         const SizedBox(height: Space.x3),
         _card(c, [
-          _row(c, 'Modified', relativeTime(f.modTime)),
+          _row(c, 'Modified', explorerDate(context, f.modTime)),
           _row(c, 'Path', fullPath),
           _row(c, 'Remote', remote.name),
         ]),

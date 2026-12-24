@@ -247,7 +247,8 @@ listed when you come back.
 ## The details panel
 
 `Show details (Ctrl+I)` opens a 300-pixel panel on the right of the desktop shell, headed `DETAILS`.
-It follows the active pane and has two tabs, `Overview` and `More`. There is no details panel in the
+It follows the active pane and has two tabs, `Overview` and `More`. For one file it shows the date and time
+it was changed in full; the list has only a short form such as `3w`. There is no details panel in the
 phone shell.
 
 With one file selected, `Overview` shows a large thumbnail or type icon, the name, the kind and
