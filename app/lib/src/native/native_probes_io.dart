@@ -302,6 +302,36 @@ String? windowsFolderIdentity(String absolutePath) {
   }
 }
 
+/// What is in the disk at [root], such as `E:/`: the number its volume was given
+/// when it was formatted, null when that cannot be told, and whether Windows
+/// says that the disk is made to be taken out, like a card or a stick.
+///
+/// It waits for the disk: not for the main thread.
+({int? serial, bool removable}) windowsVolume(String root) {
+  var removable = false;
+  if (Platform.isWindows) {
+    Pointer<Utf16>? path;
+    try {
+      final driveType = DynamicLibrary.open('kernel32.dll')
+          .lookupFunction<
+            Uint32 Function(Pointer<Utf16>),
+            int Function(Pointer<Utf16>)
+          >('GetDriveTypeW');
+      path = root.replaceAll('/', r'\').toNativeUtf16();
+      removable = driveType(path) == 2; // DRIVE_REMOVABLE
+    } catch (_) {
+      // Then it is looked at less often, and nothing else.
+    } finally {
+      if (path != null) malloc.free(path);
+    }
+  }
+  final serial = int.tryParse(
+    windowsFolderIdentity(root)?.split(':').first ?? '',
+  );
+  // Some file systems have none, and say zero.
+  return (serial: serial == 0 ? null : serial, removable: removable);
+}
+
 /// The running ABI as rclone names architectures, e.g. `windows_x64`,
 /// `macos_arm64`. Used to pick the right engine download.
 String nativeAbiName() => Abi.current().toString();

@@ -97,10 +97,12 @@ tapping `Files` in the bottom bar when you are already on it.
 
 **Disks on Windows:** a USB stick or another disk you plug in shows up within a few seconds, and one you pull out
 goes. If it does not, press `F5`. A tab that is open on a disk you pulled out says that the disk is not connected,
-and shows the folder again when the disk is back.
+and shows the folder again when the disk is back. When you change the memory card in a card reader, an open tab
+shows the new card within a few seconds, with nothing selected.
 
 **Free space** is asked again after your own copies, moves and deletes there, when you press `F5`, and every few
-minutes while it is on screen. A cloud is asked at most twice a minute, so its number can lag a little behind.
+minutes while it is on screen. A cloud is asked at most twice a minute, so its number can lag a little behind. One that did not accept the user name,
+password or sign-in is not asked again until you press `F5` or correct it, so that it does not lock you out.
 
 Opening things:
 

@@ -19,7 +19,7 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
 **Files Modified:** `app/lib/src/state/{windows_disks (new),local_locations,remote_about,browser_controller,column_lister}.dart`,
 `native/native_probes_{io,web}.dart`, `ui/layout_kit/{storage,places,address,folder_failed,known_folders}.dart`,
 `ui/{app,home_screen,destination_picker,go_to_folder_dialog}.dart`, `ui/commands/{app_commands,entry_target,thumbnail_commands}.dart`,
-`ui/shell/status_bar.dart`, the address bars of the three styles, `ui/explorer/explorer_nav_{row,pane_tree}.dart`, five new
+`ui/shell/status_bar.dart`, `ui/folder_tools.dart`, the address bars of the three styles, `ui/explorer/explorer_nav_{row,pane_tree}.dart`, five new
 test files and two changed ones, `docs/guide/browsing.md`, wiki 07, 10 and 14
 **Database/API Changes:** None. `remoteAboutProvider` is gone: use `placeStorageProvider`.
 **Summary:** Four repairs for 1.2.1. On Windows a disk plugged in while Airclone runs shows up and a pulled one goes; no
@@ -27,7 +27,10 @@ disk is asked on the thread of the window any more, and a tab on a pulled disk s
 run, and a failure stayed for good; it is asked again now, a cloud at most every 30 seconds. Quotes and `~` in a typed
 path work in Windows Style, macOS Style and `Go to folder` as in Linux Style. Folder pickers and the preview from a
 search put "Season 2" before "Season 10".
-Not tried with a real USB stick or a network drive that is down.
+After review: a memory card changed in a reader that keeps its letter is noticed by its volume serial number, and the
+rows and the selection of the first one go at once; a missed disk is looked for every 6 s; a refused sign-in is not
+tried again by a timer; a place could wait for its free space for good when the engine started; `Empty trash` asks again.
+Not tried with a real USB stick, a card reader or a network drive that is down.
 
 ## [2026-12-23] - Notes of the final 1.2.0
 

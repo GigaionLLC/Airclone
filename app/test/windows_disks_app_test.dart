@@ -12,6 +12,7 @@ import 'package:airclone/src/state/device_form.dart';
 import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/local_locations.dart';
 import 'package:airclone/src/state/remotes_provider.dart';
+import 'package:airclone/src/state/windows_disks.dart';
 import 'package:airclone/src/state/windows_task_scheduler.dart';
 import 'package:airclone/src/ui/app.dart';
 import 'package:airclone/src/ui/destination_picker.dart';
@@ -92,6 +93,9 @@ void main() {
           overrides: [
             engineControllerProvider.overrideWith(_Engine.new),
             remotesProvider.overrideWith((_) => const <Remote>[kDrive]),
+            diskVolumeProvider.overrideWithValue(
+              (_) async => (serial: 1, removable: false),
+            ),
             userLocationsProvider.overrideWith(_NoLocations.new),
             appVersionProvider.overrideWith((_) => '9.9.9'),
             windowsTaskSchedulerProvider.overrideWithValue(

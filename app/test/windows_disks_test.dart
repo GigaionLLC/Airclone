@@ -34,6 +34,10 @@ class _Pc {
   final there = <String>{'C:/', 'D:/'};
   final notReady = <String>{};
   final silent = <String, Completer<bool>>{};
+
+  /// The number of the volume in each, and which are made to be taken out.
+  final volumes = <String, int>{};
+  final removable = <String>{};
   final asked = <String>[];
   int bits = 0xC;
 
@@ -51,6 +55,19 @@ class _Pc {
     }
     return Future.value(there.contains(root));
   }
+
+  Future<DiskVolume> volume(String root) async =>
+      (serial: volumes[root], removable: removable.contains(root));
+
+  /// A card in a reader, which has its letter with and without one.
+  void putIn(int card) {
+    bits |= _bit('E');
+    there.add('E:/');
+    removable.add('E:/');
+    volumes['E:/'] = card;
+  }
+
+  void takeOut() => there.remove('E:/');
 
   void plugIn(String letter) {
     there.add('$letter:/');
@@ -71,6 +88,7 @@ class _Client implements RcloneClient {
   final _Pc pc;
   final listed = <String>[];
   List<String> onStick = ['Trip', 'Notes'];
+  Completer<void>? hold;
 
   @override
   Future<Map<String, dynamic>> rpc(
@@ -83,6 +101,7 @@ class _Client implements RcloneClient {
     final path = '${params['remote']}';
     final disk = fs.contains('E:/');
     listed.add('${disk ? 'E:/' : fs}|$path');
+    if (hold case final wait?) await wait.future;
     if (disk && !pc.there.contains('E:/')) {
       throw RcloneException(method, 'directory not found');
     }
@@ -125,6 +144,7 @@ void main() {
       overrides: [
         diskStatProvider.overrideWithValue(pc.stat),
         diskBitsProvider.overrideWithValue(() => pc.bits),
+        diskVolumeProvider.overrideWithValue(pc.volume),
         engineControllerProvider.overrideWith(() => _Engine(_Client(pc))),
       ],
     );
@@ -236,6 +256,13 @@ void main() {
     expect(bits! & (1 << here), isNot(0));
   });
 
+  test('the volume in a disk has a number', () {
+    final volume = windowsVolume(Directory.current.path.substring(0, 2));
+    if (!Platform.isWindows) return expect(volume.serial, isNull);
+    expect(volume.serial, isNotNull);
+    expect(windowsVolume(r'\\?\nothing').serial, isNull);
+  });
+
   test('which remotes are on a disk with a letter', () {
     Remote at(String fs, {bool local = true}) =>
         Remote(name: 'x', type: 'local', fs: fs, isLocal: local);
@@ -331,6 +358,143 @@ void main() {
         [for (final e in c.read(browserAProvider).entries) e.name],
         ['Music'],
       );
+    });
+
+    void focus(WidgetTester t, List<AppLifecycleState> states) =>
+        states.forEach(t.binding.handleAppLifecycleStateChanged);
+
+    List<String> names(ProviderContainer c) => [
+      for (final e in c.read(browserAProvider).entries) e.name,
+    ];
+
+    /// A tab on a card with the folders DCIM and One, both selected.
+    Future<void> openCard(
+      WidgetTester t,
+      _Pc pc,
+      ProviderContainer c,
+      ViewMode mode,
+    ) async {
+      pc.putIn(1);
+      engine(c).onStick = ['DCIM', 'One'];
+      // Until a new letter is no longer a reason to look.
+      await t.pump(kDiskWatch * 5);
+      c.listen(browserAProvider, (_, _) {});
+      final pane = c.read(browserAProvider.notifier)..setViewMode(mode);
+      await pane.open(_stick);
+      await settle(t);
+      switch (mode) {
+        case ViewMode.tree:
+          pane.toggleTreeSelect('DCIM');
+          pane.toggleTreeSelect('One');
+        case ViewMode.columns:
+          pane.columnView!.selectAll();
+        default:
+          pane.selectAll();
+      }
+      expect(c.read(browserAProvider).hasSelection, isTrue);
+    }
+
+    for (final mode in [ViewMode.list, ViewMode.tree, ViewMode.columns]) {
+      // The letter is there all the time, with either card and with none.
+      pcTest('another card in the same reader (${mode.name})', (
+        t,
+        pc,
+        c,
+      ) async {
+        await openCard(t, pc, c, mode);
+        focus(t, [AppLifecycleState.inactive, AppLifecycleState.hidden]);
+        pc.takeOut();
+        await t.pump(const Duration(minutes: 1));
+        pc.putIn(2);
+        engine(c).onStick = ['DCIM', 'Two'];
+        final hold = engine(c).hold = Completer();
+        await t.pump(const Duration(minutes: 1));
+        focus(t, [AppLifecycleState.inactive, AppLifecycleState.resumed]);
+        await settle(t);
+        expect(names(c), isEmpty, reason: 'not even while the new one is read');
+        expect(c.read(browserAProvider).hasSelection, isFalse);
+        engine(c).hold = null;
+        hold.complete();
+        await settle(t);
+        expect(names(c), ['DCIM', 'Two']);
+        expect(c.read(browserAProvider).hasSelection, isFalse);
+        expect(c.read(browserAProvider).error, isNull);
+        expect(disks(c), 'CDE');
+      });
+    }
+
+    pcTest('another card while Airclone is in front', (t, pc, c) async {
+      await openCard(t, pc, c, ViewMode.list);
+      pc.putIn(2);
+      engine(c).onStick = ['DCIM', 'Two'];
+      await t.pump(kDiskRecheck);
+      await settle(t);
+      expect(names(c), ['DCIM', 'Two']);
+      expect(c.read(browserAProvider).hasSelection, isFalse);
+    });
+
+    pcTest('the same card is left alone', (t, pc, c) async {
+      await openCard(t, pc, c, ViewMode.list);
+      engine(c).listed.clear();
+      for (var i = 0; i < 3; i++) {
+        focus(t, [AppLifecycleState.inactive, AppLifecycleState.resumed]);
+        await t.pump(kDiskRecheck);
+      }
+      expect(engine(c).listed, isEmpty);
+      expect(c.read(browserAProvider).hasSelection, isTrue);
+    });
+
+    for (final card in [true, false]) {
+      pcTest('back with a letter that never went '
+          '(${card ? 'a card' : 'a network drive'})', (t, pc, c) async {
+        await openCard(t, pc, c, ViewMode.list);
+        if (!card) pc.removable.clear();
+        pc.takeOut();
+        focus(t, [AppLifecycleState.inactive, AppLifecycleState.resumed]);
+        await settle(t);
+        expect(
+          why(c.read(browserAProvider)),
+          contains('The disk "E:" is not connected.'),
+        );
+        await t.pump(const Duration(minutes: 5));
+        pc.putIn(1);
+        await t.pump(kDiskRecheck);
+        await settle(t);
+        expect(disks(c), 'CDE');
+        expect(names(c), ['DCIM', 'One']);
+      });
+    }
+
+    pcTest('a tab on a reader that was empty all along', (t, pc, c) async {
+      pc.bits |= 1 << 4;
+      await t.pump(const Duration(minutes: 1));
+      c.listen(browserAProvider, (_, _) {});
+      await c.read(browserAProvider.notifier).open(_stick);
+      await settle(t);
+      expect(why(c.read(browserAProvider)), contains('is not connected.'));
+      pc.putIn(1);
+      await t.pump(kDiskRecheck);
+      await settle(t);
+      expect(names(c), hasLength(2));
+    });
+
+    pcTest('looking again stays cheap', (t, pc, c) async {
+      await openCard(t, pc, c, ViewMode.list);
+      // Its server is gone: that question takes long, and is not asked twice.
+      pc.takeOut();
+      await t.pump(kDiskRecheck);
+      final dead = pc.silent['E:/'] = Completer();
+      pc.asked.clear();
+      await t.pump(const Duration(minutes: 5));
+      expect(pc.asked, ['E:/']);
+      pc.silent.clear();
+      dead.complete(false);
+      await t.pump();
+      expect(pc.asked, ['E:/']);
+      focus(t, [AppLifecycleState.inactive, AppLifecycleState.hidden]);
+      pc.asked.clear();
+      await t.pump(const Duration(minutes: 5));
+      expect(pc.asked, isEmpty, reason: 'nobody sees the window');
     });
 
     pcTest('a folder below its top says it too', (t, pc, c) async {

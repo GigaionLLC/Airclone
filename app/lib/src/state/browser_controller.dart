@@ -684,10 +684,25 @@ class BrowserController extends Notifier<BrowserState> {
       final s = ses.state;
       final letter = diskLetterOf(s.remote);
       final failed = s.error != null || s.tree.errors.isNotEmpty;
-      if (gone.contains(letter) || failed && there.contains(letter)) {
-        unawaited(_relist(ses));
+      if (gone.contains(letter)) {
+        _forgetRows(ses);
+      } else if (!failed || !there.contains(letter)) {
+        continue;
       }
+      unawaited(_relist(ses));
     }
+  }
+
+  /// Nothing [ses] shows is there any more, nor is what it was still asked for.
+  /// It stays in its folder, with the same folders open.
+  void _forgetRows(_Session ses) {
+    ses.leaveRemote();
+    final s = ses.state;
+    ses.state = s.copyWith(
+      entries: const [],
+      selected: const {},
+      tree: TreeState(expanded: s.tree.expanded),
+    );
   }
 
   /// Public snapshot: the active session's state + the tab metadata. Whatever
