@@ -307,6 +307,13 @@ void main() {
     await r.back();
     expect(r.at, 'Add a remote');
 
+    await r.goTo('Quick Connect');
+    await r.ok();
+    r.expectFocus('in Quick Connect');
+    await r.walk(_down, most: 12);
+    await r.back();
+    expect(r.at, 'Quick Connect');
+
     await _openWork(r);
     await r.goTo('Budget');
     await r.menu();

@@ -7,11 +7,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../state/android_native.dart' show needsFileAccessProvider;
 import '../../state/browser_controller.dart';
 import '../../state/pane_layout.dart' show singlePaneProvider;
+import '../../state/quick/quick_connections.dart';
 import '../../state/remotes_provider.dart';
 import '../add_remote_dialog.dart';
 import '../commands/split_commands.dart' show kChooseForSide;
 import '../engine_gate.dart' show StorageAccessBanner;
 import '../format.dart';
+import '../quick_connect_dialog.dart';
 import 'home_pick.dart';
 import 'places.dart';
 import 'service_name.dart';
@@ -46,6 +48,7 @@ class _KitTvHomeState extends ConsumerState<KitTvHome> {
 
   static const _add = 'add';
   static const _retry = 'retry';
+  static const _quick = 'quick';
   static const _gap = Space.x2;
 
   @override
@@ -127,7 +130,11 @@ class _KitTvHomeState extends ConsumerState<KitTvHome> {
     _shown = [
       for (final (group, _, places) in groups) ...[
         ...places,
-        if (group == KitTvGroup.remotes) ...[if (failed) _retry, _add],
+        if (group == KitTvGroup.remotes) ...[
+          if (failed) _retry,
+          _add,
+          if (ref.watch(quickConnectAllowedProvider)) _quick,
+        ],
       ],
     ];
     final needsAccess = ref.watch(needsFileAccessProvider);
@@ -199,6 +206,16 @@ class _KitTvHomeState extends ConsumerState<KitTvHome> {
                           top:
                               top && places.length + (failed ? 1 : 0) < columns,
                         ),
+                        if (ref.watch(quickConnectAllowedProvider))
+                          _action(
+                            _quick,
+                            KitTvIcon.quickConnect,
+                            tv.words.quickConnect,
+                            () => showQuickConnect(context),
+                            top:
+                                top &&
+                                places.length + (failed ? 2 : 1) < columns,
+                          ),
                       ],
                     ];
                     if (tiles.isEmpty) continue;

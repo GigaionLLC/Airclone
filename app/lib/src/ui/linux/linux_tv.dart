@@ -152,6 +152,7 @@ class LinuxTvStyle extends KitTvStyle {
       KitTvIcon.ticked => Glyph.successFilled,
       KitTvIcon.unticked => Glyph.unticked,
       KitTvIcon.addRemote => Glyph.addRemote,
+      KitTvIcon.quickConnect => Glyph.bolt,
       KitTvIcon.chosen => Glyph.check,
       KitTvIcon.submenu => Glyph.chevronRight,
       KitTvIcon.viewMenu => Glyph.viewIcons,

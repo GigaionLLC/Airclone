@@ -102,6 +102,7 @@ class ExplorerTvStyle extends KitTvStyle {
       KitTvIcon.ticked => FluentIcons.checkbox_checked_24_filled,
       KitTvIcon.unticked => FluentIcons.checkbox_unchecked_24_regular,
       KitTvIcon.addRemote => FluentIcons.add_circle_32_regular,
+      KitTvIcon.quickConnect => FluentIcons.flash_32_regular,
       KitTvIcon.chosen => FluentIcons.checkmark_24_filled,
       KitTvIcon.submenu => FluentIcons.chevron_right_20_regular,
       KitTvIcon.viewMenu => FluentIcons.grid_20_regular,

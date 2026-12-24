@@ -42,6 +42,7 @@ enum KitTvIcon {
   ticked,
   unticked,
   addRemote,
+  quickConnect,
 
   // In a menu.
   chosen,
@@ -91,6 +92,7 @@ class KitTvWords {
     this.actions = 'Actions',
     this.clear = 'Clear',
     this.addRemote = 'Add a remote',
+    this.quickConnect = 'Quick Connect',
     this.remotesFailed = 'Could not load. Retry',
     this.tryAgain = 'Try again',
     this.signInAgain = 'Sign in again',
@@ -123,6 +125,7 @@ class KitTvWords {
   final String actions;
   final String clear;
   final String addRemote;
+  final String quickConnect;
   final String remotesFailed;
   final String tryAgain;
   final String signInAgain;
