@@ -112,7 +112,7 @@ Nothing here happens because you tagged. Each is a button, and each says what it
 | Workflow | Backing script | What it does, and its limits |
 | :--- | :--- | :--- |
 | [`publish-play.yml`](../.github/workflows/publish-play.yml) | — (`r0adkll/upload-google-play`) | Downloads the exact `airclone-playstore.aab` already attached to a release tag — it never rebuilds — and uploads it to Play **open testing**, then asks Play whether that version code really landed (`tool/play_tracks.py --expect`). `mode: dry-run` \| `upload`. Was automatic on every tag until v0.8.3; see [What a tag does](#-what-a-tag-does-by-itself-and-what-needs-a-button). |
-| [`submit-msstore.yml`](../.github/workflows/submit-msstore.yml) | [`tool/store_submit.py`](../tool/store_submit.py) | Downloads the exact `airclone.msix` already attached to a release tag — it never rebuilds — and puts it in front of Microsoft. `mode: dry-run` \| **`stage`** \| `submit`; see the mode table below, and use `stage`. |
+| [`submit-msstore.yml`](../.github/workflows/submit-msstore.yml) | [`tool/store_submit.py`](../tool/store_submit.py) | Downloads the exact `airclone.msix` already attached to a release tag — it never rebuilds — and puts it in front of Microsoft. `mode: dry-run` \| **`stage`** \| `submit`; see the mode table below. |
 | [`promote-play.yml`](../.github/workflows/promote-play.yml) | [`tool/play_promote.py`](../tool/play_promote.py) | Promotes the version code **already in open testing** to production at a chosen rollout percent. A metadata edit on that version code, not a re-upload (Play rejects a version code twice). `dry_run` defaults to **true**. |
 | [`play-images.yml`](../.github/workflows/play-images.yml) | [`tool/play_images.py`](../tool/play_images.py) | Uploads listing **images** from `docs/store/play/` — phone, tablet, TV screenshots, TV banner, feature graphic, icon. Cannot change text, attach a build, or publish; Play holds the change as a draft. `replace: true` first, or Play appends and you get duplicates. |
 | [`asc-listing.yml`](../.github/workflows/asc-listing.yml) | [`tool/asc_listing.py`](../tool/asc_listing.py) (text) · [`tool/asc_screenshots.py`](../tool/asc_screenshots.py) (screenshots) | Pushes Apple listing copy from `docs/store/apple/listing-en-US.md` (macOS) / `listing-ios-en-US.md` (iOS), or uploads screenshots. Metadata only — cannot attach a build and cannot submit. `replace=true` on screenshots: Apple adds a second asset rather than overwriting by filename. |
@@ -221,7 +221,7 @@ of the three Apple rows above will do the next one for you.
 | :--- | :--- |
 | `dry-run` | authenticates, reports pricing, pending state and what would change in the store texts; changes nothing |
 | `stage` | the manual route: uploads the package and leaves an editable draft; a human then presses *Submit for certification* in Partner Center |
-| `submit` | ⛔ **refused for this product.** API commit publishes the app at **$0** — it did, on 2026-08-17. See AGENT.md rule 10 |
+| **`submit`** | **the normal route** — sends the price as an explicit tier and refuses unless it reads back. Without that, a commit published the app at $0 on 2026-08-17 (AGENT.md rule 10) |
 
 Set `delete_pending: true` to **supersede** a submission still in certification — but note that only
 works up to `PendingCommit`; once Microsoft has it in `Certification`, Partner Center's *Cancel
