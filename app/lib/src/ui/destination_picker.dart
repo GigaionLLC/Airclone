@@ -5,6 +5,7 @@ import 'package:airclone_rc/airclone_rc.dart';
 import '../rclone/models/remote.dart';
 import '../state/engine_controller.dart';
 import '../state/local_locations.dart';
+import '../state/name_order.dart';
 import '../state/remotes_provider.dart';
 import 'home_view.dart' show localKindIcon;
 import 'dialog_body.dart';
@@ -128,8 +129,7 @@ class _DestinationPickerDialogState
       final entries = await RcApi(
         client,
       ).operations.list(remote.listFs, path, opt: Remote.listOpt);
-      final dirs = entries.where((f) => f.isDir).toList()
-        ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+      final dirs = sortedByName(entries.where((f) => f.isDir), (f) => f.name);
       if (gone()) return;
       setState(() {
         _dirs = dirs;
