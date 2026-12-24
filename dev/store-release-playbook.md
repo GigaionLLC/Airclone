@@ -203,6 +203,10 @@ The tag push starts it. It creates the GitHub Release **as a pre-release** and a
 
 ### 6. Play open testing (Jake's OK)
 
+**First, if the store page changed** (texts or pictures in `docs/store/play`): `ship.yml` does not send it. Before the tag,
+run `gh workflow run play-listing.yml -f mode=report`, then `-f mode=validate`, then `-f mode=apply`. The release then
+takes it along in one review. How and why: [google-play-store.md](google-play-store.md), part C.
+
 Dry run first: `gh workflow run publish-play.yml -f tag={TAG} -f mode=dry-run`. Then the upload:
 `gh workflow run publish-play.yml -f tag={TAG} -f mode=upload`
 
@@ -279,7 +283,7 @@ the order. List it under "Left for Jake".
 Otherwise, for `MAC_OS` and then `IOS`:
 
 1. `gh workflow run asc-version.yml -f platform=<P> -f mode=create -f version={VERSION}`. This one has **no dry run**. It refuses if an editable version already exists.
-2. `gh workflow run asc-listing.yml -f platform=<P> -f version={VERSION} -f what=text -f mode=apply`. Do this every release, because `whatsNew` starts empty on each version. Screenshots only if they changed (see the [Apple runbook](apple-appstore-and-macos.md#the-order-that-works)).
+2. `gh workflow run asc-listing.yml -f platform=<P> -f version={VERSION} -f what=text -f mode=apply`. Do this every release, because `whatsNew` starts empty on each version. It also sends the support, website and privacy addresses. New screenshots go along by themselves in phase 13.
 3. `gh workflow run asc-version.yml -f platform=<P> -f mode=apply -f version={VERSION} -f build={BUILD} -f notes=true -f copyright=true -f manual_release=true`
 4. `gh workflow run asc-version.yml -f platform=<P> -f mode=audit -f version={VERSION}`
 
@@ -294,7 +298,7 @@ Per platform:
 After his OK:
 `gh workflow run asc-submit-review.yml -f platform=<P> -f mode=submit -f confirm_version={VERSION}`
 
-- **Success:** the run refreshes the listing, re-audits and submits. The log prints `state=… submittedDate=…` and `SUBMITTED. Releasing is still manual (releaseType MANUAL).`
+- **Success:** the run refreshes the listing and the screenshots that differ, re-audits and submits. The log prints `state=… submittedDate=…` and `SUBMITTED. Releasing is still manual (releaseType MANUAL).`
 - **Verify:** the `submittedDate` is set. If the log says `SUBMITTED. It publishes ITSELF at …`, the release type is wrong: report it to Jake at once.
 - **STOP if:** it refuses on an audit gap. Never run `mode=cancel`.
 - **Store-side object:** **yes**. Never retry it.

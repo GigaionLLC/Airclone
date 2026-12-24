@@ -505,7 +505,9 @@ lands and nothing breaks. Granting it also grants edit access to pricing and
 distribution, so weigh that against uploading by hand. The full grant list, and
 the rest of the credential, is `dev/play-ci-setup.md` §5.
 
-Send them from **Actions -> *Play Store listing images* -> Run workflow**:
+The TV screenshots also go along with the texts and the other sets in
+`play-listing.yml` (`dev/google-play-store.md` §C). To send only them, or the banner,
+use **Actions -> *Play Store listing images* -> Run workflow**:
 `type=tvScreenshots`, `dir=docs/store/play/tv`, `replace=true`, `mode=report`
 first, then re-run with `mode=apply`. Same again with `type=tvBanner`,
 `dir=docs/store/play/tv-banner`. `replace` is not optional: Play APPENDS an
