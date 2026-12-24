@@ -14,6 +14,7 @@ import 'jobs_controller.dart';
 import 'leftovers.dart';
 import 'name_conflict.dart';
 import 'same_place.dart';
+import 'server_links.dart';
 import 'set_aside.dart';
 import 'transfer_options.dart';
 
@@ -119,7 +120,14 @@ class TransferService {
         jobs.markDone(job.id, JobStatus.failed, error: one);
         return;
       }
-      if (isDir && isMove) await _lookAgain(client, srcRemote.fs, to);
+      if (isDir && isMove) {
+        await _lookAgain(client, srcRemote.fs, to);
+        final link = await _linkInTheWay(client, TransferMode.move, from, to);
+        if (link != null) {
+          jobs.markDone(job.id, JobStatus.failed, error: link);
+          return;
+        }
+      }
       final folders = BucketFolders(client);
       final keepsEmpty =
           isDir && (isMove || await folders.holdsEmpty(dstRemote.fs));
@@ -327,6 +335,58 @@ class TransferService {
         ? 'The destination is inside the folder itself, under another name. '
               'Nothing was changed.'
         : null;
+  }
+
+  /// Why a transfer that deletes cannot go on, or null when it can: a link to a
+  /// folder on a server is in a place where it deletes. The engine goes into it
+  /// and would empty the folder that it leads to, which may hold much more than
+  /// what is meant.
+  ///
+  /// A move that is one rename on the server takes the links along as they are.
+  Future<String?> _linkInTheWay(
+    RcloneClient client,
+    TransferMode mode,
+    Place from,
+    Place to, {
+    Object? filter,
+  }) async {
+    if (mode == TransferMode.copy) return null;
+    final links = ServerLinks(client);
+    final ops = RcApi(client).operations;
+    try {
+      if (mode == TransferMode.move) {
+        if (await links.isLink(from)) {
+          return 'This is a link to another folder on the server, and moving it '
+              'would empty that folder. Nothing was moved. Copy it, and then '
+              'delete the link.';
+        }
+        final link = await links.linkIn(from, filter: filter);
+        if (link == null) return null;
+        if (filter == null &&
+            '${(await ops.fsInfo(from.fs))['String']}'.startsWith('sftp://') &&
+            await _isOneRemote(client, _whole(from.fs), _whole(to.fs)) &&
+            await _namesAt(client, to) == null) {
+          return null;
+        }
+        return '"$link" is a link to another folder on the server, and moving '
+            'would empty that folder. Nothing was moved. Copy the folder, and '
+            'then delete the old one.';
+      }
+      for (final at in [to, if (mode == TransferMode.bisync) from]) {
+        final link = await links.linkIn(at, filter: filter);
+        if (link == null) continue;
+        final rule = link.replaceAllMapped(
+          RegExp(r'[*?\[\]{}\\]'),
+          (m) => '\\${m[0]}',
+        );
+        return '"$link" is a link to another folder on the server, and this '
+            'could delete files in that folder. Nothing was changed. The filter '
+            '"- /$rule/**" leaves it out.';
+      }
+      return null;
+    } on RcloneException catch (e) {
+      return e.message;
+    }
   }
 
   /// The transfers at work or waiting for another one, in the order in which
@@ -1286,6 +1346,21 @@ class TransferService {
           ...params,
           '_config': {...oneByOne(srcFs, dstFs), ...?params['_config'] as Map?},
         };
+      }
+      if (!options.dryRun) {
+        final link = await _linkInTheWay(
+          client,
+          options.mode,
+          from,
+          to,
+          filter: params['_filter'],
+        );
+        if (link != null) {
+          jobs.markDone(job.id, JobStatus.failed, error: link);
+          return;
+        }
+      }
+      if (moves) {
         if (replaces &&
             !options.keepReplaced &&
             await _movesByItself(client, _whole(srcFs), _whole(dstFs)) &&

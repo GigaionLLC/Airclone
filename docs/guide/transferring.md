@@ -199,6 +199,22 @@ the moment you save a task, and the `Dry run first` nudge would otherwise be bak
 into the saved task, turning every future scheduled run into a silent no-op. Saved
 and scheduled tasks have their own guards — see [scheduling](scheduling.md).
 
+## Links on an SFTP server
+
+A server can have links: names that lead to a folder somewhere else on it. rclone treats such a link as the folder
+itself. So a transfer that deletes could empty that other folder. Airclone looks for links first, and when there is
+one it does not begin:
+
+| Mode | Does not begin when |
+| --- | --- |
+| `Move` | What you move is a link, or has one in it. If the server can move the whole folder at once, to a new place on the same server, the links go along as they are. |
+| `Sync` | There is a link in the destination. |
+| `Two-way sync` | There is a link on either side. |
+
+The message names the link. Leave it out with a filter, such as `- /photos/**`, or copy instead of moving. `Copy`
+is not affected, and the destination of a `Sync` may be a link itself. This is also true of saved and scheduled
+tasks, and when the server is behind an alias, a crypt, a union or a combine.
+
 ## Two-way sync and its baseline
 
 The first run of a `Two-way sync` for a given pair of folders is not an ordinary sync. It establishes a
