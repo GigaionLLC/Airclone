@@ -7,8 +7,11 @@ TWO FOLDERS AT ONCE
 YOUR SIDE BAR
 • Drop a folder between your pinned folders to pin it too.
 • Pins, clouds and whole groups can be put in the order you like.
+• Sort your clouds into folders and subfolders. Each cloud shows the logo of its service.
+• "From Explorer" has the folders of your Quick access and of programs such as OneDrive.
 
 ALSO NEW
+• Quick Connect opens a server, such as SFTP, FTP or a Windows share, without saving it.
 • A Console button opens a console for many rclone commands below your files.
 • Open in Terminal opens a folder of your PC in Windows Terminal or PowerShell.
 • A USB stick shows up soon after you plug it in.

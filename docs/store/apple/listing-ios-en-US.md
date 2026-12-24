@@ -175,11 +175,13 @@ To try it without configuring a real cloud account: open "On My iPhone" on the h
 
 NEW IN 1.3.0
 - Split: the "Split" button shows two folders at once, side by side, or one above the other when the screen is narrow. On an iPhone it is in the bar at the bottom, on an iPad at the top.
-- Pinned folders and clouds can be put in another order with "Move up" and "Move down" in their menu.
+- Pinned folders and clouds can be moved with "Move up" and "Move down" in their menu.
+- Quick Connect, below "Add a remote", opens a server (such as SFTP) without saving it.
+- Clouds can be sorted into folders ("Move to folder").
 - The Console button runs a fixed list of rclone commands inside the app. It is no shell and starts no other program.
 - Each cloud shows the logo of its service, to tell them apart. iCloud Drive has our own icon.
 
-To try a cloud remote, tap "Add a remote" on the home page and pick any provider; the app walks through that provider's normal setup.
+To try a cloud remote, tap "Add a remote" on the home page and pick any provider.
 
 On code execution (guidelines 2.5.2 / 4.7): this build spawns no processes and downloads no code. The rclone engine is compiled into the app as a static library and runs in-process, which is why mounting a cloud as a drive and archive create/extract are absent on iOS.
 
@@ -189,7 +191,7 @@ WHAT THE APP DOES, AND FOR WHOM (guideline 2.1). Airclone browses, previews, tra
 
 EXTERNAL SERVICES. rclone (MIT licence) is the transfer engine, compiled INTO the app as a static library and run in-process; nothing is downloaded or executed at runtime. Airclone is an independent companion to rclone and is not affiliated with, sponsored by, or endorsed by the rclone project. The only other external parties are the storage providers the user chooses to configure, contacted directly from the device with the user's own credentials. There are no analytics, no telemetry, no crash reporting, no advertising SDKs, no authentication service, no payment processor and no AI services. The app makes no request to any server we operate, because we operate none.
 
-REGIONAL DIFFERENCES. Features and content are identical in every region. France is excluded from availability only because of its separate encryption declaration; the app is the same.
+REGIONAL DIFFERENCES. Features and content are identical in every region. France is left out only because of its encryption declaration.
 
 REGULATED INDUSTRY / THIRD-PARTY MATERIAL. The app operates in no regulated industry and provides no regulated service. The third-party material is the logos of cloud services, shown to identify the user's connections, and the rclone engine, used under its MIT licence, which permits binary redistribution; the licence and attribution ship in the app and the source is public at https://github.com/GigaionLLC/Airclone
 
