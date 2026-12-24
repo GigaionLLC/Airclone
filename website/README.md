@@ -42,7 +42,7 @@ the internet.
 the change in `pages/release.json`, then build.
 
 **After a picture of the guide changed:** take its line out of `special` in [tools/pictures.mjs](tools/pictures.mjs), if it has one
-(there stand the pictures of an older version, their note, and the part that is shown). Then `node website/tools/pictures.mjs` makes
+(there stand pictures with a note, or of which only a part is shown). Then `node website/tools/pictures.mjs` makes
 the small copies again (needs `ffmpeg`). Until then the build uses the original picture, which is larger but right.
 
 ## Put it online

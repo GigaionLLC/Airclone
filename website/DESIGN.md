@@ -150,14 +150,15 @@ There are four sources and no others: the logo gradient (`logo-from` to `logo-to
 | 1 First screen | Sky from `sky-top` to a peach horizon, blue hills | Stars, violet sky, an orange line, black hills | The working window |
 | 2 All your places | `land-top` to a yellow sun, orange hills | Moon, stars, brown hills | A laptop in the middle; house, phone, bucket, tower and three clouds, each with one way to it |
 | 3 Styles | Morning, noon, evening | The same three after dark | Three app pictures |
+| 3b Any browser | `page` | `page` | A browser window on a home network, and the same folder on a phone in front of it |
 | 4 Same name | `page` | `page` | Two large photos and the app's question |
 | 5 Copy, sync or encrypt | `page` | `page` | Two large folders to look into |
-| 6 Phone, tablet, TV, browser | `mist-top`, green hills in mist | Dark green | Two phones, a drawn TV and tablet |
+| 6 Phone, tablet, TV | `mist-top`, green hills in mist | Dark green | Two phones, a drawn TV and tablet |
 | 7 Backup | `night-top`, always night, because that is when it runs | The same | The app's backup box and the house |
 | 8 Downloads | `deep-1` to `deep-2` at 160 degrees | Darker pair | The logo |
 | 9 Questions | `page`, a strip of blue pines into the foot | The same | Only text |
 
-Paper and landscapes take turns, so that no two neighbours look alike. No layout is used twice: heading in the middle over a stage (2), panels (3), text left and picture right (4), a pair (5), picture left and text right (6), text on both sides of a box (7), the heading in the empty corner of the logo (8), a list (9).
+Paper and landscapes take turns, so that no two neighbours look alike. No layout is used twice: heading in the middle over a stage (2), panels (3), heading and words side by side over one wide picture (3b), text left and picture right (4), a pair (5), picture left and text right (6), text on both sides of a box (7), the heading in the empty corner of the logo (8), a list (9).
 
 ### Contrast, measured
 Minimum is 4.5 to 1 for text under 24px and 3 to 1 above. Numbers are WCAG 2 ratios.
@@ -388,8 +389,7 @@ On touch, a tap chooses a file and the button copies it. There is no dragging by
 ## Known Gaps
 
 - The demo imitates the app by hand. It is close, not identical: the side bar is shorter, and the phone forms are drawn after the app, not taken from it.
-- The pictures of the phones are light in dark mode too, because there are no dark ones yet. The TV and the tablet are drawings, and there is no picture of an iPhone or of the app in a browser. The pictures of the browser version in `docs/screenshots` show an old design and were left out for that reason.
-- Six pictures in the guide are from an older version of the app, and say so. The repair is new pictures in `docs/screenshots`.
+- The pictures of the phones are light in dark mode too, because there are no dark ones yet. The TV and the tablet are drawings, and there is no picture of an iPhone. The browser pictures (`any-browser-*`) are the real app; the plain browser and phone around it are drawn.
 - The page is about ten screens long on a desktop and sixteen on a phone. The first button, the button in the navigation and "Other systems" lead to the downloads from the top.
 - The address of the site is not decided. The canonical address and the address of the sharing picture come from the build (`site.json`), and are left out while it is empty.
 - Contrast and layout were measured in Chrome only. Firefox, Safari, a television and a screen reader were not tried.

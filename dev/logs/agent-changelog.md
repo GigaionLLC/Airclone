@@ -13,6 +13,17 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-24 13:00] - 1.2.1: everything in one branch
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/shell/` (`sidebar.dart`, `sidebar_remote_tile.dart`, `sidebar_side.dart`), `mobile_home.dart`,
+`mobile_action_sheets.dart`, `explorer/explorer_nav_pane_tree.dart`, `dev/releases/v1.2.1.md`, the guide, this changelog
+**Database/API Changes:** None
+**Summary:** The side bar in the user's order is joined with the Split button, the console, Open in Terminal, the names of
+devices and the repairs of disks and copying. A pinned folder in Airclone Style has `Open on the other side` and
+`Open in Terminal` too, for that folder and not for the top of its cloud. The first page of a phone opens a pin in the
+side in use, and names its groups after the device.
+
 ## [2026-12-24 12:30] - 1.2.1: repairs after two readers of the joined branch
 
 **Agent:** Claude Code (Claude Opus 5.6)
@@ -296,6 +307,26 @@ Out: links in the Apple texts, the direct download, "s3" and "rclone" as search 
 and iPhone and iPad can have a file of their own. **Before sending:** REMOVING AIRCLONE depends on the trial on a real
 Windows, which passed with a test program and is still to do with Airclone's own package; the Trash and remembered
 folders have to be tried once in the store build on a Mac; the pictures are still of 1.2.0. Do not send these texts with a version before 1.2.1.
+
+## [2026-12-24] - The company's full name, and a protected main
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `CONTRIBUTING.md`, `AGENT.md` (rules 21 and 22), `dev/coordinator-playbook.md`, `docker/Dockerfile`,
+`dev/linux/build-flatpak.sh` (a comment), two plans, this changelog
+**Database/API Changes:** None
+**Summary:** The terms for contributions name the company as `Gigaion, LLC` in every sentence, and so does everything else
+that named it short. `main` changes only through a pull request now: the ruleset `Protect main` on GitHub refuses a direct
+push, a force push and a deletion, and wants `analyze-test` and `docs` green.
+
+## [2026-12-24] - Contributing needs no signature any more
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `CONTRIBUTING.md`, `README.md`, `AGENT.md`, `.github/pull_request_template.md` (new), `ci.yml`, playbooks,
+`tool/check-docs.py`, `tool/carveout_paths.py`, system index; removed `CLA.md`, `CLA-CORPORATE.md`, `cla.yml`, `tool/cla_check.py`
+and its tests
+**Database/API Changes:** Rulesets "main: contributors have signed the CLA" and "cla-signatures" removed
+**Summary:** Jake found the agreement confusing for users. Contributing itself now transfers the copyright to Gigaion,
+with a permanent permission for any use behind it, and the author may go on using the work. Before, each author signed in a comment. Nobody had ever signed, and no outside pull request was ever merged, so nothing is lost.
 
 ## [2026-12-24] - Store page tools: repairs after a second reading
 

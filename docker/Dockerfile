@@ -19,7 +19,7 @@ LABEL org.opencontainers.image.title="Airclone" \
       org.opencontainers.image.url="https://airclone.app/" \
       org.opencontainers.image.documentation="https://airclone.app/guide/docker.html" \
       org.opencontainers.image.licenses="AGPL-3.0-only" \
-      org.opencontainers.image.vendor="Gigaion LLC" \
+      org.opencontainers.image.vendor="Gigaion, LLC" \
       org.opencontainers.image.version="${AIRCLONE_VERSION}"
 
 # OpenGL ES + EGL with Mesa's software renderer (libgles2, libegl1,

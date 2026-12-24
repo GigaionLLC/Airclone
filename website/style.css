@@ -277,6 +277,12 @@ h3 { font-size: 1.875rem; line-height: 1.15; font-weight: 600; letter-spacing: -
 .shot { margin-top: 26px; width: max(619px, 100% + 60px); border-radius: 10px 0 0 10px; overflow: hidden; flex: none; box-shadow: 0 16px 40px -6px rgb(20 8 40 / .45); } .shot img { width: 100%; }
 .note { padding: 22px var(--edge) 0; font-size: 1rem; color: var(--ink-2); } .styles .note { padding-block: 22px 0; }
 
+/* ---------- Airclone of one computer, in the browser of others ---------- */
+.anywhere { padding: 112px var(--edge) 0; display: grid; grid-template-columns: 5fr 7fr; gap: 20px 72px; align-items: start; }
+.anywhere p { color: var(--ink-2); } .anywhere p + p { margin-top: 14px; }
+.anywhere picture { grid-column: 1 / -1; margin-top: 36px; } .anywhere img { display: block; width: min(100%, 1180px); height: auto; margin-inline: auto; }
+@media (max-width: 860px) { .anywhere { grid-template-columns: 1fr; padding-top: 72px; } .anywhere picture { margin-top: 16px; } }
+
 /* ---------- One name, two photos ---------- */
 .same { padding: 112px var(--edge) 64px; display: grid; grid-template-columns: 5fr 7fr; gap: 72px; align-items: center; }
 .words > p { margin: 18px 0 32px; color: var(--ink-2); }

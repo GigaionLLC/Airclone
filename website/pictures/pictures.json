@@ -15,42 +15,39 @@
   ]
  },
  "conflict-guard.png": {
-  "sha256": "95df4cf8cd21acf2a860497dc33ac9abee7ff449f8b52b7f4df9ef5474dc40fa",
-  "width": 506,
-  "height": 258,
-  "note": "This picture is from an older version.",
-  "shown": 506,
-  "full": "conflict-guard-full.webp",
+  "sha256": "ad01b1adf7607fc21584f5e5f07c8abc775cc8aad2f675a5e1e76a2ae5d6edb2",
+  "width": 1920,
+  "height": 1140,
   "sizes": [
    {
-    "width": 506,
-    "file": "conflict-guard-506.webp"
+    "width": 640,
+    "file": "conflict-guard-640.webp"
+   },
+   {
+    "width": 1280,
+    "file": "conflict-guard-1280.webp"
    }
   ]
  },
  "sync-dry-run.png": {
-  "sha256": "5e64d8457c801ef97315d4fc2bc1a08c44ce89cb182a40fbefa308b847e10764",
-  "width": 718,
-  "height": 558,
-  "note": "This picture is from an older version.",
-  "shown": 560,
-  "full": "sync-dry-run-full.webp",
+  "sha256": "c41bf4e256ab6ea47249e0ec30f9fd63c393e621bdb6113bdd56e9d3179bb77d",
+  "width": 1920,
+  "height": 1140,
   "sizes": [
    {
-    "width": 560,
-    "file": "sync-dry-run-560.webp"
+    "width": 760,
+    "file": "sync-dry-run-760.webp"
    },
    {
-    "width": 718,
-    "file": "sync-dry-run-718.webp"
+    "width": 1520,
+    "file": "sync-dry-run-1520.webp"
    }
   ]
  },
  "thumbnails-grid.png": {
-  "sha256": "fd469440dc1b298f5bc729ed50c2586c93eaa3ff7f7b9cc87ba08413ac137730",
-  "width": 1586,
-  "height": 943,
-  "note": "This picture is from an older version.",
+  "sha256": "8f2c929b595e8b00ba16d8dedf9fd5b19cf79fd4c6a74f9aed30af4821ba1c51",
+  "width": 1920,
+  "height": 1140,
   "sizes": [
    {
     "width": 760,
@@ -63,10 +60,9 @@
   ]
  },
  "webui-desktop.png": {
-  "sha256": "b165eee0918b72b40d8736f75e13ff418554b479e914c6f86e591edbf813b25f",
-  "width": 2880,
-  "height": 1800,
-  "note": "This picture is from an older version.",
+  "sha256": "0979ed47c75f296795c0e1737572b038829a838119bf3423cac8a37be93fb536",
+  "width": 1920,
+  "height": 1140,
   "sizes": [
    {
     "width": 760,
@@ -79,10 +75,9 @@
   ]
  },
  "webui-login.png": {
-  "sha256": "6f1df9b81d41ed88bf31579b9284e46cd8ed69166aa80a3842e6250ef4e79fdb",
-  "width": 2200,
-  "height": 1520,
-  "note": "This picture is from an older version.",
+  "sha256": "efc1652dda87a8283ac55154fa241e0f721f5dbb3a7906cbd679c9de2e487e01",
+  "width": 1520,
+  "height": 1040,
   "sizes": [
    {
     "width": 560,
@@ -95,10 +90,9 @@
   ]
  },
  "webui-phone.png": {
-  "sha256": "da64200fa2207458578ca67d04ba87c44923c5620fdee998bc9154e067a63f6f",
+  "sha256": "389a306e539614e20b448699a23192a8c8f766511bdb8b6531fe64f84c415c27",
   "width": 780,
-  "height": 1688,
-  "note": "This picture is from an older version.",
+  "height": 1520,
   "sizes": [
    {
     "width": 260,

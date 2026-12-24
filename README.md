@@ -12,6 +12,7 @@
 <p align="center">
   <b><a href="#downloads-and-price">Download</a></b> for Windows, macOS, Linux, Android, iPhone and iPad
   &nbsp;·&nbsp; <a href="#first-steps">First steps</a>
+  &nbsp;·&nbsp; <a href="#use-it-from-any-browser-on-your-network">In a browser</a>
   &nbsp;·&nbsp; <a href="docs/guide/README.md">User guide</a>
 </p>
 
@@ -100,6 +101,25 @@ they are deleted for good, so there Airclone asks first. [More about deleting](d
 **It can work on a schedule.** On Windows and Android, that also works while Airclone is closed. On a Mac and on Linux
 Airclone has to be running, but it can do that [without a window](docs/guide/tray.md). [More about schedules](docs/guide/scheduling.md)
 
+## Use it from any browser on your network
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/any-browser-dark.png">
+    <img alt="Airclone of a home server, open in the browser of a laptop and of a phone" src="docs/screenshots/any-browser-light.png" width="860">
+  </picture>
+</p>
+
+Run Airclone on one computer or home server, and open it in the browser of your laptop, phone or tablet. From there
+you manage the files and clouds of that computer. The other devices need nothing but a browser.
+
+- **It is off until you turn it on**, in **Settings → Remote access**. To let other devices in, choose **Any network** there.
+- **It always asks for a password.** It is made for your own network at home or at work, not for the open internet.
+- **The computer does the work**, so a long copy goes on after you close the browser.
+- **No screen on your server?** Start it with `airclone --webui`, or [run it with Docker](docs/guide/docker.md).
+
+The [Web UI guide](docs/guide/web-ui.md) shows how, and explains the warning your browser gives the first time.
+
 ## On a phone, tablet or TV
 
 <p align="center">
@@ -112,14 +132,6 @@ The pictures show Windows Style. macOS Style and Linux Style have a form for sma
 
 Airclone runs on Android phones and tablets, iPhone, iPad and Android TV. On Android, transfers continue while you
 use other apps. An iPhone or iPad gives them about 30 seconds, then they wait until you come back.
-
-## In a browser
-
-A computer or home server that runs Airclone can show it in the browser of any other device. Turn this on in
-**Settings → Remote access**. It always asks for a password, and other devices can only reach it if you allow that.
-The computer does the work, so a long copy goes on after you close the browser. The fonts for Chinese, Arabic, Hindi
-and many other scripts are included; nothing is fetched from Google. See the [Web UI guide](docs/guide/web-ui.md), or
-[run it with Docker](docs/guide/docker.md).
 
 ## What works on each platform
 
@@ -186,8 +198,8 @@ to rclone built by AI, and **air + clone**, copying your files through the air f
 ## Contributing
 
 Bug reports help the most. Code is welcome too: please read [CONTRIBUTING.md](CONTRIBUTING.md) first.
-Everyone who contributes code signs the [Contributor Agreement](CLA.md) once. It transfers the copyright in the
-contribution to Gigaion, LLC, and gives you a license back to use your own work however you like.
+There is nothing to sign: your contribution becomes the property of Gigaion, LLC, which may publish it under any license, and you may
+go on using your own work however you like. [The exact terms](CONTRIBUTING.md#your-contribution-and-its-rights)
 
 For developers: [how the code is organized and built](wiki/core/04-directory-structure.md),
 [architecture](wiki/core/08-core-architecture.md), [all technical pages](wiki/core/00-system-index.md) and the

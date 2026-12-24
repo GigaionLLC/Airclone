@@ -69,6 +69,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          # The texts are those of the release, the pictures the newest ones: a picture of an older version is replaced
+          # here without waiting for the next release.
+          cp docs/screenshots/*.png release-texts/docs/screenshots/
           node website/tools/release.mjs
           node website/build.mjs --address=https://airclone.app/ --texts=release-texts
       - name: Keep it for the deploy job

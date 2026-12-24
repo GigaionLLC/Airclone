@@ -165,8 +165,8 @@ progress and the same speed figures as anything else you copy.
 The backup itself lives in **Saved tasks** (Settings → Automation → **Saved
 tasks**), named `Back up <folder>`, with its schedule, when it is next due, and
 how the last few runs went. From that row you can press **Run** to start it now,
-**Edit schedule**, or **Delete** it. Deleting the task does not delete any backed-
-up files.
+**Edit schedule**, or **Delete** it. Deleting the task does not delete any backed-up
+files.
 
 One shared safety behaviour is worth knowing: if a *different* scheduled task
 aborts because it would have deleted too much, Airclone stops **every** scheduled

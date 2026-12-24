@@ -10,14 +10,9 @@ import { fileURLToPath } from 'node:url';
 
 const site = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), repo = path.resolve(site, '..');
 const guide = path.join(repo, 'docs/guide'), to = path.join(site, 'pictures');
-// Pictures of an older version say so below them, until docs/screenshots has new ones. "crop" shows only the part that the
+// By file name. "note" is a sentence below the picture. "crop" shows only the part that the
 // text is about (x, y, width, height in the original) at the width "shown"; a click opens the whole picture.
-const OLD = 'This picture is from an older version.';
-const special = {
-  'sync-dry-run.png': { note: OLD, crop: [434, 208, 718, 558], shown: 560 },
-  'conflict-guard.png': { note: OLD, crop: [540, 358, 506, 258], shown: 506 },
-  'thumbnails-grid.png': { note: OLD }, 'webui-desktop.png': { note: OLD }, 'webui-login.png': { note: OLD }, 'webui-phone.png': { note: OLD },
-};
+const special = {};
 const wanted = new Map();
 for (const f of fs.readdirSync(guide).filter(f => f.endsWith('.md'))) {
   for (const [tag] of fs.readFileSync(path.join(guide, f), 'utf8').matchAll(/<img\b[^>]*>/g)) {

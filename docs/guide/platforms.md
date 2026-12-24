@@ -30,7 +30,7 @@ builds with different limits:
   difference between the two columns is how the app and its rclone engine are updated.
 - **macOS** is the signed download from GitHub. **macOS (App Store)** is the Mac App Store build,
   which runs inside Apple's App Sandbox and has real limits (see below).
-- **Linux** is the AppImage or the tar.gz. **Linux (Flatpak)** is the Flatpak, from Flathub or from
+- **Linux** is the AppImage or the tar.gz. **Linux (Flatpak)** is the Flatpak from
   the Releases page. Both columns cover **x86_64 and ARM64** (from v0.24.0): the ARM64 builds are
   the same app, built natively, and every row below applies to them unchanged.
 - **Android** is the same app whether it comes from **Google Play** or the **APK** on the Releases
@@ -222,7 +222,7 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 | Try a beta of rclone | ✅ | ❌ | ✅ | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Use an rclone program of your own | ✅ | ✅ | ✅ | ❌ | ✅ | ⚠️ | ❌ | ❌ | ❌ |
 | Choose the engine (separate process or in-app) | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
-| The app updates itself | ✅ | ✅ Store | ✅ | ✅ Store | ✅ | ⚠️ | ⚠️ Play only | ⚠️ Play only | ✅ Store |
+| The app updates itself | ⏳ | ✅ Store | ⏳ | ✅ Store | ⏳ | ⏳ | ⚠️ Play only | ⚠️ Play only | ✅ Store |
 | Buttons for this guide and the website, in Settings → About | ✅ | ❌ | ✅ | ❌ | ✅ | ✅ | ⚠️ APK only | ⚠️ APK only | ❌ |
 
 - **macOS (downloaded build)** looks for an rclone already on your Mac. If it finds none, it offers
@@ -236,11 +236,9 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 - **An rclone program of your own** can be named in Settings on a computer. The Mac App Store version may
   not start other programs, and a Flatpak only one that runs inside its sandbox. See
   [Using an rclone of your own](getting-started.md#using-an-rclone-of-your-own).
-- **App updates.** The Windows installer, the Windows portable zip, the macOS download, the Linux
-  AppImage and the tar.gz can replace themselves from inside the app. The Flatpak from the Releases
-  page and the Android APK tell you a new version is out, and you install it yourself. Flathub,
-  Google Play and the other store builds make no request to GitHub at all; their store delivers the
-  update.
+- **App updates.** A download tells you that a new version is out when you press `Check for updates`, and
+  you install it yourself. Google Play and the other store builds make no request to GitHub at all; their
+  store delivers the update.
 - **The guide and the website** open in your browser when you press a button in Settings → About. The
   website also offers downloads, and a store does not allow an app to point there, so the store builds
   and the iPhone and iPad app do not have these buttons. Neither does the Web UI.

@@ -18,7 +18,7 @@ reading their failures.
 | Read logs, rerun a failed job once when the log shows a network or runner fault | Agent |
 | Fix the cause in the PR branch and push again | Agent |
 | Change a test's expectation | Agent, only when the PR changed that behaviour on purpose, and the PR body says so |
-| Change, skip or weaken a check in `.github/workflows/` | Agent, in its own PR with the reason; never during a ship run. Price checks (`test_store_submit.py`, `test_msstore_price.py`) and the CLA check: **Jake** |
+| Change, skip or weaken a check in `.github/workflows/` | Agent, in its own PR with the reason; never during a ship run. Price checks (`test_store_submit.py`, `test_msstore_price.py`): **Jake** |
 | Rerun or retry a store lane (`ship.yml`, `submit-msstore.yml`, `asc-*`, `publish-play.yml`) | Only as the [store playbook](store-release-playbook.md) says. Never when the lane already created a store-side object |
 
 ## ⛔ NEVER
@@ -56,13 +56,12 @@ reading their failures.
 | `package-airclone-rc` ×3 (Linux, Windows, macOS) | in `packages/airclone_rc/`: format, `dart analyze --fatal-infos`, `dart test`, the spawned-engine test against the pinned real rclone, and "the package never imports the app" | Fails on one OS only | It's a real OS difference (paths, PIDs, line endings, process kill). Don't skip the OS. Read that leg's log |
 | | | `airclone_rc must not import the app` | Remove the `package:airclone/` import from the package. The package may import neither the app nor Flutter ([AGENT.md](../AGENT.md) §4) |
 | | | `could not read the rclone pin` / `checksum mismatch` | The pin in `release.yml` was edited badly, or upstream changed a published zip. A mismatch on an unchanged pin is a STOP: tell Jake (possible supply-chain problem) |
-| `docs` | `tool/check-docs.py`, `tool/check_names.py`, `compileall tool/`, the CLA, store-price and ship-lane tests, `tool/check-workflows.py` | `BROKEN` link | Fix the link (path relative to the file) |
+| `docs` | `tool/check-docs.py`, `tool/check_names.py`, `compileall tool/`, the store-price and ship-lane tests, `tool/check-workflows.py` | `BROKEN` link | Fix the link (path relative to the file) |
 | | | A test in `test_store_submit.py` or `test_msstore_price.py` | These guard the price customers pay. Find what your change broke; never edit these tests to pass. Not your change? STOP, tell Jake |
 | | | `tool/test_release_engine.py`: `no leg goes on without the library`, or our own Mac in a job that a fork or Dependabot can start | A workflow was changed. Never `continue-on-error` on that download, and never `vars.MAC_RUNNER` for a pull request without asking for its repository and that it is not Dependabot's |
 | | | `looks like the ... of a real ...` (`tool/check_names.py`) | Replace the name with an invented one ([AGENT.md](../AGENT.md) rule 21). Add to the lists in the script only a name that is invented |
 | | | `compileall` error | A tool script no longer parses. Often a non-ASCII character (rule 12) |
 | `rclone-pin` | compares the five rclone pin sites and the upstream version | **Never fails, only warns.** "pin drift": the five sites differ. "behind the latest upstream": a new rclone exists | Drift: fix in the same PR. Behind: that is the weekly bump ([rclone-bump playbook](rclone-bump-playbook.md)), not your PR |
-| `cla` / `Airclone CLA` | `cla.yml` (`pull_request_target`) checks every commit author against the ledger | Red on an outside PR: an author has not signed | Nothing to fix in code. The bot comment tells them how. Don't merge (coordinator playbook §5) |
 | | | Red on our own PR | The commit author isn't the expected account. Check `git log --format='%an %ae'`. STOP and tell Jake: don't rewrite the history of a pushed branch on your own |
 
 ## 🪤 Expected reds and known traps
