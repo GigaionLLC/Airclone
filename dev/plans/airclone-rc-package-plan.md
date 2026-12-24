@@ -127,8 +127,8 @@ only used by files that stay.
 * **Note on AGPLv3 (for the README and the #6 reply; not legal advice):** an app that uses
   the package must be distributed under AGPL-compatible terms, with its source offered to its
   users, including users who interact with it over a network. It does not oblige anyone to
-  send code to Gigaion. Third parties shipping AGPL code they do not hold copyright to on
-  Apple's App Store face a known licence conflict. Airclone does not, because Gigaion holds
+  send code to Gigaion, LLC. Third parties shipping AGPL code they do not hold copyright to on
+  Apple's App Store face a known licence conflict. Airclone does not, because Gigaion, LLC holds
   the copyright.
 
 ## 4️⃣ Phase 4: Detailed Execution Plan

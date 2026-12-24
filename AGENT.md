@@ -64,7 +64,7 @@ Store shapes, contexts, and data models.
 | Adding an input field, a console/CLI surface, or a destructive action | [Validation Standards](wiki/core/11-validation-standards.md) | [Security](wiki/core/15-security.md) |
 | Anything that reads file **content**, spawns a process, or polls | [Performance & Reliability Standards](wiki/core/14-performance-standards.md) | [External Integrations](wiki/core/10-external-integrations.md) |
 | Native / platform build work (Android jniLibs, librclone, FUSE, channels) | [External Integrations](wiki/core/10-external-integrations.md) | [dev hub](dev/README.md) → `dev/android/`, `dev/desktop/` |
-| Reviewing or merging an outside pull request | [CONTRIBUTING](CONTRIBUTING.md) | Contributing transfers the copyright to Gigaion, with a permission for any use behind it ([terms](CONTRIBUTING.md#your-contribution-and-its-rights)); nobody signs. Never merge one whose author objects to those terms, or that holds somebody else's code under a copyleft license (the App Store builds depend on it) |
+| Reviewing or merging an outside pull request | [CONTRIBUTING](CONTRIBUTING.md) | Contributing transfers the copyright to Gigaion, LLC, with a permission for any use behind it ([terms](CONTRIBUTING.md#your-contribution-and-its-rights)); nobody signs. Never merge one whose author objects to those terms, or that holds somebody else's code under a copyleft license (the App Store builds depend on it) |
 | Replying to a bug report on a GitHub issue | [Bug-report replies](dev/bug-reports.md) | Plain and short, and close the issue with it. The mechanism goes in the commit message, not the reply |
 | Cutting a release | [dev hub](dev/README.md) (Release checklist) · [Store release playbook](dev/store-release-playbook.md) (a final `vX.Y.Z` tag ships to every store via `ship.yml`) | [`dev/releases/`](dev/releases/) — notes must exist **before** the tag |
 | A beta of rclone: in Settings, or in a test release | [Beta engine](dev/beta-engine.md) | `tool/beta_pin.py`. Never in a final tag or a store |
@@ -248,11 +248,14 @@ Store shapes, contexts, and data models.
     - The git hooks in [`.githooks/`](.githooks/) can: they compare a commit and its message with a
       private list outside git. Turn them on once per clone:
       `git config core.hooksPath .githooks`.
-    - GitHub's squash merge writes the account's own email address into `main`, and refuses the
-      public one (`--author-email` ends in "Invalid email address"). While the account does not
-      hide its address (GitHub, Settings, Emails), put the branch straight on top of `main`, let
-      every check pass, and push that same commit: `git push origin <sha>:main`. That is no force
-      push, and the pull request then shows as merged.
+    - A merge on GitHub can write the account's email address into `main`. The account hides it since
+      2026-12-23. After a merge look once: `git log -1 --format='%ae %ce' origin/main`.
+
+22. **`main` changes only through a pull request.** The ruleset `Protect main` refuses a direct push, a force
+    push and a deletion, also from the owner, and wants `analyze-test` and `docs` green. The other
+    checks count too: it does not name them because some run only for certain files, and a Mac is not always
+    to be had. Merge with `gh pr merge <n> --rebase`. Nobody turns the ruleset off to get past it without
+    the owner's word.
 
 ## ✅ Mandatory Wrap-Up Protocol
 Whenever a task or feature is complete — including when the user says "wrap up", "we're done", "ship
