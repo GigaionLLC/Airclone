@@ -224,10 +224,17 @@ can test the path rather than guess at it.
 
 ### 7. Where to look on Windows
 
-Airclone's entries live in the **`Airclone` folder** in Task Scheduler. Only the
+Airclone's entries live in the **`Airclone` folder** in Task Scheduler, or in
+**`Airclone Store`** for the Microsoft Store version. Only the
 shared interval job carries a readable name there — **`Run due tasks`**. An
 exact-time task is registered under a generated identifier, so do not expect to
 find your task's friendly name in that list.
+
+No entry at all? Entries of the Store and the portable version have an end date. If
+Airclone could not run for five months or longer, because the PC was off, you did not sign
+in, or the drive with the portable version was not connected, they can run out. Open
+Airclone once and it puts them back:
+[why they have one](scheduling.md#what-happens-to-these-entries-when-you-remove-airclone).
 
 More on all of this in [scheduling](scheduling.md) and [backup](backup.md).
 

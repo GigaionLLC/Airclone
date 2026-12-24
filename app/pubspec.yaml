@@ -250,6 +250,10 @@ msix_config:
   msix_version: 0.6.7.0
   logo_path: ../docs/brand/airclone-icon-1024.png
   capabilities: internetClient
+  # %LOCALAPPDATA%\Microsoft\WindowsApps\<package family>\airclone.exe, which
+  # scheduled tasks start: the program's own path changes with every Store update.
+  # The name is also in app/lib/src/state/windows_task_scheduler.dart.
+  execution_alias: airclone
   # `dart run msix:create --store` (used in CI) produces an unsigned,
   # Partner-Center-ready package; omit --store locally to get a test-signed one.
   store: false

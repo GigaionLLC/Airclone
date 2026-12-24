@@ -131,6 +131,24 @@ on the server when rclone does that in one step: not with a filter in the engine
 cannot rename folders. A folder that may not be read no longer stops a sync, the search uses few connections, and the
 row of a transfer shows it (`job.dart`, `jobs_controller.dart` and the four transfer lists). The Web UI's check of a combine's settings could be
 got around with a comma in the name of a folder, which is closed.
+## [2026-12-23] - Scheduled tasks of a removed Airclone end by themselves
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/windows_task_scheduler.dart`, `app/lib/src/state/registration_policy.dart`,
+`app/lib/src/headless/headless_runner.dart`, `app/lib/src/headless/cli_info.dart`,
+`app/lib/src/ui/tasks_panel.dart`, `app/pubspec.yaml`,
+`app/windows/installer/airclone.iss`, `app/test/windows_task_lease_test.dart` (new), three other tests, the guide
+(`scheduling`, `troubleshooting`, `tray`), `wiki/features/feat-scheduling.md` and two index rows, the feature backlog,
+this changelog
+**Database/API Changes:** Windows Task Scheduler: entries of the Store and the portable copy have an end date; the Store
+copy uses the folder `Airclone Store`. Existing entries are rewritten by themselves. The Store package gets the execution
+alias `airclone.exe`.
+**Summary:** Nothing of ours runs when a Store package or a portable folder is removed, so its scheduled tasks stayed and
+failed for ever. They now carry an end date 180 days ahead, renewed when the app opens and by every background run, and
+Windows deletes them after it. Tasks of the Store copy start the package's alias, because the program's own path changes
+with every update. The uninstaller removes only the tasks of the copy it uninstalls. An entry the user disabled stays
+disabled, and `--run-due` runs only tasks that may run while Airclone is closed (phones too). Tried with a fake Task
+Scheduler only; what still needs a real Windows machine is in the backlog.
 
 ## [2026-12-23] - Notes of the final 1.2.0
 

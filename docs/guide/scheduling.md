@@ -131,10 +131,14 @@ What gets arranged depends on the kind of schedule:
 | `Daily`, `Weekly` | Its own entry in Windows Task Scheduler, firing at the exact time you chose |
 | `Interval` | One shared entry named **`Run due tasks`**, which wakes every 15 minutes and runs whatever is due |
 
-All of it lives in the **`Airclone` folder** in Task Scheduler, and that is where
-to look if a task stops firing. Only the shared job carries a name you will
+All of it lives in the **`Airclone` folder** in Task Scheduler (the Microsoft Store
+version uses a folder named **`Airclone Store`**), and that is where to look if a
+task stops firing. Only the shared job carries a name you will
 recognise; the per-task entries are named by an internal id, so do not expect to
 find your task's own name in that list.
+
+The shared entry runs only the tasks that have the box ticked. The others wait until
+Airclone is open.
 
 Those entries are set up to be trustworthy when nobody is watching: a run missed
 because the PC was off or asleep starts when the PC is available again, a laptop
@@ -143,6 +147,35 @@ run that stops making progress is stopped after an hour without any (see
 [A task never runs twice at once](#a-task-never-runs-twice-at-once)), and no
 single run goes on longer than 72 hours, so a first backup of a lot of data
 has time to finish.
+
+#### What happens to these entries when you remove Airclone
+
+| You remove | What happens to the entries |
+|---|---|
+| The installed version | Its uninstaller removes them at once. |
+| The Microsoft Store version | They stop working at once, and Windows deletes them when their end date has passed: at most six months later. |
+| The portable version (you delete its folder) | The same as the Store version. |
+
+Windows gives a Store app no chance to clean up after itself, and a deleted folder
+cannot either. That is why these entries have an end date. Airclone moves the date
+forward by itself, when you open it and also when a scheduled task runs. So as long as
+you use Airclone, or only its schedules, nothing runs out.
+
+If Airclone cannot run for **five months or longer**, because the PC is off, you do not
+sign in, or the drive with the portable version is not connected, the entries can run
+out. Open Airclone once and it puts them back.
+
+You can **disable** an entry in Task Scheduler, and Airclone leaves it disabled. Saving the
+task's schedule in Airclone switches a `Daily` or `Weekly` entry on again. Do not change
+anything else there: Airclone writes its entries again from time to time, and other changes
+are lost.
+
+To leave nothing behind, turn off "Also run while Airclone is closed" for your tasks,
+or delete the tasks, before you remove Airclone. Or delete the entries in Task
+Scheduler yourself. An empty folder can stay there; it does nothing.
+
+If you turn off Airclone in Windows' list of **app execution aliases**, scheduled tasks
+of the Store version stop after its next update, until you open Airclone again.
 
 ### On Android
 

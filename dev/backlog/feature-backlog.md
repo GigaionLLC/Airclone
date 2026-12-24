@@ -229,23 +229,32 @@ PREPARE_FOR_SUBMISSION):**
     the process is ours. `WindowsChildJob.adopt` and `ui/app.dart`'s `onExitRequested` are both present
     as described, and there is still **no** POSIX containment anywhere (no process group, no
     `PR_SET_PDEATHSIG`), so macOS and Linux depend entirely on the unsafe marker.
-- [ ] **Scheduled Tasks survive uninstall (Windows)** — `state/windows_task_scheduler.dart` registers
-  tasks as `Airclone\<id>`, which Windows stores as real files under
-  `C:\Windows\System32\Tasks\Airclone\`. Uninstalling removes neither them nor that folder, so any
-  schedule the user created is left behind pointing at a deleted `airclone.exe` and fails forever.
-  Residual state of exactly the kind Store policy **10.2.7** targets — the 2026-07-29 report did not
-  cite it (a reviewer who never creates a schedule cannot hit it), so it was deliberately left out of
-  the v0.5.5 fix rather than churn a release in flight. Fix: an `[UninstallRun]` entry running
-  `schtasks /Delete /TN "Airclone\*" /F` (tolerate a non-zero exit — the folder may not exist), and
-  drop the now-empty Task Scheduler folder, which needs `ITaskService` COM since `schtasks` cannot
-  remove folders.
-  - **Still open at v0.7.6, and now higher-stakes.** Re-verified: `taskName(id)` is still
-    `'Airclone\\$id'` and `app/windows/installer/airclone.iss` still has **no** `[UninstallRun]` and no
-    `schtasks` call — its uninstall work is `[UninstallDelete]` plus a `CurUninstallStepChanged` sweep
-    of `{app}` and the user-data dirs. The stakes rose because OS-level background scheduling is no
-    longer hypothetical: `ui/tasks_panel.dart` now offers "run while closed" on Windows, so ordinary
-    use creates exactly the registrations an uninstall leaves behind. Deleting a task in-app *does*
-    unregister it (`windowsTaskSchedulerProvider.unregister`), so only the uninstall path is unclean.
+- [x] **Scheduled Tasks survive uninstall (Windows)** — repaired for 1.2.1; how it works is in
+  [feat-scheduling](../../wiki/features/feat-scheduling.md) §4.1.
+  - **Installer:** already done since 2026-09-09 (`RemoveScheduledTasks` in `airclone.iss`), though
+    this entry said "no `schtasks` call" until 2026-12-23. New: it leaves the entries of a portable
+    copy alone.
+  - **Microsoft Store and portable:** entries have an end date that a used Airclone moves forward, and
+    Windows deletes them after it. A removed copy therefore leaves entries that fail for up to six
+    months, and an empty folder in Task Scheduler.
+  - [ ] **Not proven yet:** that Windows deletes the entry of an *uninstalled package* when its date
+    has passed, that a packaged Airclone can write entries from inside its package, that
+    `%LOCALAPPDATA%\Packages\<package family>` goes away with the package, and the uninstaller's new
+    check on a real installation (`airclone.iss` was not compiled either). Try them on a GitHub
+    Windows machine.
+- [ ] **The Store version's `rclone.conf` may go with the app** — Microsoft's "Understanding how packaged
+  desktop apps run on Windows" says new files under `AppData` go to a private folder of the package,
+  and that they are removed with it. So someone who set up their clouds in the Store version, with no
+  `rclone.conf` there before, would lose them on uninstall. Not tried with the real package. The store
+  listing must not promise that the file is never touched; the guide should say "export first".
+- [ ] **The uninstaller does not stop a running Airclone in a folder with an apostrophe** —
+  `TerminateProcessesInAppDir` puts the path between quotes, as `RemoveScheduledTasks` did. Its
+  `PowerShellText` would do here too. Read in the code, not tried.
+- [ ] **Two Windows users on one PC share the name `Run due tasks`** — Task Scheduler folders belong to
+  the machine, so the second user's shared job is probably refused, and `reconcileRegistrations` does
+  not show the error. Read in the code, not tried.
+- [ ] **The sign-in entry of a deleted portable copy stays** — `HKCU\…\Run` has no end date. Windows
+  skips an entry whose program is gone. The guide says to turn the switch off first.
 
 ### 💡 Recommended additions (proposed)
 - [x] **Type-to-navigate** (typeahead) — a20; **keyboard map** F2 · Del · Enter · Ctrl+A · Esc — a26.

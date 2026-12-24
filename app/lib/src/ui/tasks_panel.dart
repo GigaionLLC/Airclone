@@ -1671,6 +1671,9 @@ class _ScheduleDialogState extends ConsumerState<_ScheduleDialog> {
                         runWhileClosed: _canOsSchedule && _runWhileClosed,
                         pollMinutes: ref.watch(pollCadenceProvider),
                         taskName: widget.task.name,
+                        taskFolder: ref
+                            .watch(windowsTaskSchedulerProvider)
+                            .folder,
                       )
                     : schedulingSummary,
                 style: TextStyle(color: c.textFaint, fontSize: 11),
