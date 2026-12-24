@@ -13,6 +13,22 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-23 22:30] - Small repairs for 1.2.1
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/{settings_copy (new),settings_file,os_integration,listing_order,browser_controller,explorer_view}.dart`,
+`app/lib/src/ui/{settings_notice,inspector_panel,media_gallery,browser_pane,home_screen}.dart`,
+`ui/commands/{file_actions,app_commands,command}.dart`, `ui/explorer/explorer_{file_area_views,nav_row_address}.dart`,
+`ui/mac/mac_{facts,file_area_views}.dart`, `ui/linux/linux_preview.dart`; new tests `gallery_next`, `open_failed`,
+`inspector_date`, `explorer_sort_first`, `settings_copy`; the guide (browsing, troubleshooting), `wiki/core/{07,12}`
+**Database/API Changes:** New preference `settings_put_back`; on Windows and Linux a new file
+`shared_preferences-last-good.json` beside the settings.
+**Summary:** Next and Previous follow the media gallery; "Open with default app" and "Show in Explorer" say when they
+fail; "Show in file manager" on Linux works with a comma in the path; the old look has the full date in its details
+panel; Windows Style sorts by date and size from the newest and largest; a last good copy of the settings for when a
+power cut or a full disk damages the file. Open: try "Show in Explorer" on Windows with a comma or an `=` in the
+path (what to try is in `os_integration.dart`).
+
 ## [2026-12-23] - Notes of the final 1.2.0
 
 **Agent:** Claude Code (Claude Opus 5.6)
