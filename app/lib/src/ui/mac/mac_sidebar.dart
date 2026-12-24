@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/browser_controller.dart';
+import '../../state/build_flavor.dart' show kInMacAppStore;
 import '../../state/local_locations.dart' show foldersNeedGrantProvider;
 import '../../state/mount_controller.dart';
 import '../../state/remotes_provider.dart';
@@ -88,7 +89,16 @@ class MacSidebar extends ConsumerWidget {
                 children: [
                   SizedBox(
                     height: s.size.toolbar,
-                    child: floats ? null : const _Top(),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        if (!floats) const _Top(),
+                        // The Mac App Store version says here whose window it
+                        // is.
+                        if (kInMacAppStore)
+                          const IgnorePointer(child: MacSidebarBrand()),
+                      ],
+                    ),
                   ),
                   const Expanded(child: _Places()),
                 ],

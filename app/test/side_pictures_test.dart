@@ -6,16 +6,20 @@ library;
 import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/app_layout.dart';
 import 'package:airclone/src/state/bookmarks_controller.dart';
+import 'package:airclone/src/state/build_flavor.dart';
 import 'package:airclone/src/state/device_form.dart';
 import 'package:airclone/src/state/local_locations.dart';
 import 'package:airclone/src/state/mac_bookmarks.dart';
 import 'package:airclone/src/state/remotes_provider.dart';
 import 'package:airclone/src/state/side_bar_order.dart';
+import 'package:airclone/src/ui/commands/app_commands.dart';
+import 'package:airclone/src/ui/home_screen.dart';
 import 'package:airclone/src/ui/layout_kit/drag.dart';
 import 'package:airclone/src/ui/theme/tokens.dart';
 import 'package:airclone/src/ui/touch.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -47,6 +51,7 @@ Future<SideRig> _pump(
   DeviceForm form = DeviceForm.desktop,
   Size size = const Size(1100, 640),
   Remote? open = kDrive,
+  List<Override> overrides = const [],
 }) async {
   await loadLinuxFonts();
   await loadMacFonts();
@@ -71,6 +76,7 @@ Future<SideRig> _pump(
       layoutPreferencesProvider.overrideWithValue(loaded),
       deviceFormProvider.overrideWith(() => FakeDevice(form)),
       remotesProvider.overrideWith((_) => _clouds),
+      ...overrides,
     ],
   );
   final rig = SideRig(t, shell);
@@ -82,6 +88,52 @@ void main() {
   if (!tvShots) {
     test('pictures', () {}, skip: 'only with --dart-define=shots=true');
     return;
+  }
+
+  // With --dart-define=AIRCLONE_MAS=true as well: the version for the Mac App
+  // Store, with the app's name on top and no folder of the Mac yet.
+  for (final b in Brightness.values) {
+    if (!kInMacAppStore) break;
+    testWidgets('mac app store ${b.name}', (t) async {
+      Future<void> shot(String name) =>
+          explorerShot(t, 'side_store_${b.name}_$name', whole: true);
+      final rig = await _pump(
+        t,
+        AppLayout.mac,
+        b,
+        overrides: [
+          foldersNeedGrantProvider.overrideWithValue(true),
+          drivesProvider.overrideWithValue(const []),
+        ],
+      );
+      final c = rig.shell.container;
+      c.read(userLocationsProvider.notifier).remove('/p/');
+      for (final width in [160.0, 200.0, 460.0]) {
+        c.read(sidebarWidthProvider.notifier).state = width;
+        await t.pumpAndSettle();
+        await shot('${width.round()}');
+      }
+      c.read(sidebarWidthProvider.notifier).state = 200;
+      for (final p in _pins) {
+        c.read(bookmarksProvider.notifier).remove('work:', p);
+      }
+      await t.pumpAndSettle();
+      await shot('no_pins');
+      debugBookmarksRequired = true;
+      KitOutsideDrag.instance.hasFolders = true;
+      await rig.hold(null, rig.room.first);
+      await t.pump(const Duration(milliseconds: 300));
+      await shot('refused');
+      debugBookmarksRequired = null;
+      KitOutsideDrag.instance.hasFolders = null;
+      await rig.shell.resize(const Size(800, 640));
+      final home = t.element(find.byType(HomeScreen));
+      AppCommands.navPane.call(CommandScope(home, home as WidgetRef));
+      await t.pumpAndSettle();
+      await shot('drawer');
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 5));
+    }, variant: shellPlatform);
   }
 
   for (final layout in _layouts.keys) {

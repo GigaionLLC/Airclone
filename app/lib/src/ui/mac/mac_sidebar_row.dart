@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../icons/app_icon.dart';
 import '../overflow_name.dart';
 import 'mac_icons.dart';
 import 'mac_style.dart';
@@ -237,6 +238,39 @@ class _MacSidebarTitleState extends State<MacSidebarTitle> {
       ),
     );
   }
+}
+
+/// The icon and the name of the app, in line with the icons and the names of the
+/// rows below. Smaller where there is no room for the name, never cut.
+class MacSidebarBrand extends StatelessWidget {
+  const MacSidebarBrand({super.key});
+
+  static const double _icon = 22;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsetsDirectional.only(
+      start: MacSizes.sidebarIconCenter - _icon / 2,
+      end: MacSizes.sidebarInset,
+    ),
+    child: Row(
+      children: [
+        const AircloneIcon(size: _icon),
+        const SizedBox(
+          width: MacSizes.sidebarText - MacSizes.sidebarIconCenter - _icon / 2,
+        ),
+        Expanded(
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text('Airclone', style: MacStyle.of(context).titleText),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 /// Says what can be in an empty section, in the place of its first row.

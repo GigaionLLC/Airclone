@@ -25,7 +25,9 @@ import 'package:airclone/src/state/native_actions_policy.dart';
 import 'package:airclone/src/state/serve_policy.dart';
 import 'package:airclone/src/ui/commands/app_commands.dart';
 import 'package:airclone/src/ui/home_screen.dart';
+import 'package:airclone/src/ui/icons/app_icon.dart';
 import 'package:airclone/src/ui/layout_kit/address.dart';
+import 'package:airclone/src/ui/layout_kit/drag.dart';
 import 'package:airclone/src/ui/layout_kit/folder_failed.dart';
 import 'package:airclone/src/ui/layout_kit/menu.dart';
 import 'package:airclone/src/ui/licenses.dart';
@@ -34,7 +36,10 @@ import 'package:airclone/src/ui/mac/mac_compact_browse.dart';
 import 'package:airclone/src/ui/mac/mac_menus.dart';
 import 'package:airclone/src/ui/mac/mac_shell.dart';
 import 'package:airclone/src/ui/mac/mac_sidebar.dart';
+import 'package:airclone/src/ui/mac/mac_sidebar_sections.dart'
+    show kMacAddFolder;
 import 'package:airclone/src/ui/mac/mac_start_page.dart';
+import 'package:airclone/src/ui/mac/mac_style.dart';
 import 'package:airclone/src/ui/settings_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -44,6 +49,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/mac_rig.dart';
 import 'support/shell_harness.dart';
+import 'support/side_rig.dart';
 
 const _style = 'macOS Style';
 
@@ -376,6 +382,99 @@ void main() {
     await shell.resize(const Size(420, 800));
     expect(add(MacCompactBrowse), findsOneWidget);
     expect(t.takeException(), isNull);
+  }, variant: shellPlatform);
+
+  testWidgets('that row belongs to Favorites, wherever that group is', (
+    t,
+  ) async {
+    final rig = SideRig(t, await pumpMac(t, overrides: _sandbox));
+    final add = find.descendant(
+      of: rig.list,
+      matching: find.text(kMacAddFolder),
+    );
+    double y(Finder f) => t.getCenter(f).dy;
+    // A drop on it pins a folder, so nothing else says how to do that.
+    expect(find.text('Drag a folder here to pin it'), findsNothing);
+    await rig.drop(boxDrag(['a']), rig.room.first);
+    await rig.drop(boxDrag(['b']), rig.room.first);
+    expect(rig.pinned, ['a', 'b']);
+    expect(y(rig.row('b')), lessThan(y(add)));
+    expect(y(add), lessThan(y(rig.row('[clouds]'))));
+
+    await rig.drag(rig.row('[pins]'), rig.row('work'), At.bottom);
+    expect(rig.rows, ['[clouds]', 'box', 'work', '[pins]', 'a', 'b']);
+    expect(y(rig.row('b')), lessThan(y(add)));
+    // The keys go over it too.
+    await t.tap(find.descendant(of: rig.list, matching: find.text('Cloud')));
+    await t.pumpAndSettle();
+    expect(rig.rows, ['[clouds]', '[pins]', 'a', 'b']);
+    await t.tap(
+      find.descendant(of: rig.list, matching: find.text('Favorites')),
+    );
+    await t.pumpAndSettle();
+    expect(add, findsNothing);
+    expect(t.takeException(), isNull);
+  }, variant: shellPlatform);
+
+  testWidgets('a folder of the Mac cannot be pinned by a drop: what to use', (
+    t,
+  ) async {
+    debugBookmarksRequired = true;
+    addTearDown(() => debugBookmarksRequired = null);
+    final rig = SideRig(t, await pumpMac(t, overrides: _sandbox));
+    KitOutsideDrag.instance.hasFolders = true;
+    addTearDown(() => KitOutsideDrag.instance.hasFolders = null);
+    await rig.hold(null, rig.room.first);
+    final says = rig.said.single;
+    final named = RegExp('“(.+?)” under “(.+?)”').firstMatch(says)!;
+    for (final n in [1, 2]) {
+      expect(
+        find.descendant(of: rig.list, matching: find.text(named[n]!)),
+        findsOneWidget,
+        reason: says,
+      );
+    }
+    expect(rig.takes(rig.room.first), isFalse);
+  }, variant: shellPlatform);
+
+  testWidgets('the name and the icon of the app on top of the side bar', (
+    t,
+  ) async {
+    final shell = await pumpMac(t, overrides: _sandbox, textScale: 1);
+    final name = find.descendant(
+      of: find.byType(MacSidebar),
+      matching: find.text('Airclone'),
+    );
+    final here = kInMacAppStore ? findsOneWidget : findsNothing;
+    expect(name, here);
+    expect(find.byType(AircloneIcon), here);
+    if (!kInMacAppStore) return;
+    for (final width in [
+      MacSizes.sidebarMinWidth,
+      MacSizes.sidebarWidth,
+      MacSizes.sidebarMaxWidth,
+    ]) {
+      shell.container.read(sidebarWidthProvider.notifier).state = width;
+      for (final scale in [1.0, 3.0]) {
+        t.platformDispatcher.textScaleFactorTestValue = scale;
+        await t.pumpAndSettle();
+        final bar = t.getRect(find.byType(MacSidebar));
+        final icon = t.getRect(find.byType(AircloneIcon));
+        final text = t.getRect(name);
+        expect(icon.center.dx, bar.left + MacSizes.sidebarIconCenter);
+        expect(text.left, greaterThan(icon.right));
+        expect(text.right, lessThanOrEqualTo(bar.right), reason: '$width');
+        expect(text.center.dy, closeTo(icon.center.dy, 1));
+        expect(t.takeException(), isNull);
+      }
+    }
+    t.platformDispatcher.clearTextScaleFactorTestValue();
+    // Over the files, in a smaller window, as well.
+    await shell.resize(const Size(800, 700));
+    expect(name, findsNothing);
+    AppCommands.navPane.call(shell.scope());
+    await t.pumpAndSettle();
+    expect(name, findsOneWidget);
   }, variant: shellPlatform);
 
   testWidgets('elsewhere that row is not there', (t) async {
