@@ -130,7 +130,9 @@ trigger has an `EndBoundary` 180 days ahead (`kLeaseLength`) and the task has
 (`kLeaseRenewBelow`) the lease is renewed, by reconcile when the app opens **and** by every
 background run (`renewLease`, first thing in `_runHeadless`, before a pause, an empty due list or a
 failed engine can end the run). Only settings that cannot be read stop it. The date is not part of
-the `airclone-def` stamp. Entries of an installed copy have no end date: `RemoveScheduledTasks` in
+the `airclone-def` stamp. A renewal, a changed stamp and the Store copy's move all write an entry the
+user did not ask to change, so an entry (or its trigger) that was disabled in Task Scheduler is
+written disabled again (`keepSwitchedOff`); other changes made there are lost. Entries of an installed copy have no end date: `RemoveScheduledTasks` in
 `airclone.iss` removes those that start a program in its own folder.
 
 **The Store copy** starts its execution alias
@@ -139,7 +141,14 @@ the `airclone-def` stamp. Entries of an installed copy have no end date: `Remove
 update. It has a folder of its own, `Airclone Store`, since it can have its own task list and
 reconcile would delete the other copy's entries as leftovers. Its shared job wakes seven minutes
 later than the other copy's, for the case that both see the same tasks. Up to 1.2.0 all copies used
-`Airclone\`; the Store copy moves its own entries when it is opened.
+`Airclone\`; the Store copy moves its own entries when it is opened. The other copies leave them alone
+while that package is installed (`%LOCALAPPDATA%\Packages\<package family>` exists) and delete them
+once it is gone, because those entries have no end date.
+
+**`--run-due` runs only tasks with `runWhileClosed`**, on every platform that shows the box
+(`canRunWhileClosed`), so a phone's background wake too. The job can be there for another task, or
+belong to another copy that shares the task list; neither makes an unticked task run. macOS and Linux
+have no box, and there it runs everything that is due.
 
 One thing it refuses to do, on purpose: **an encrypted config with no stored password** blocks
 the checkbox. Every background fire would exit 2 unattended with no history entry, so Save stops

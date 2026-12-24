@@ -238,8 +238,18 @@ PREPARE_FOR_SUBMISSION):**
     Windows deletes them after it. A removed copy therefore leaves entries that fail for up to six
     months, and an empty folder in Task Scheduler.
   - [ ] **Not proven yet:** that Windows deletes the entry of an *uninstalled package* when its date
-    has passed, that a packaged Airclone can write entries from inside its package, and the
-    uninstaller's new check on a real installation. Try them on a GitHub Windows machine.
+    has passed, that a packaged Airclone can write entries from inside its package, that
+    `%LOCALAPPDATA%\Packages\<package family>` goes away with the package, and the uninstaller's new
+    check on a real installation (`airclone.iss` was not compiled either). Try them on a GitHub
+    Windows machine.
+- [ ] **The Store version's `rclone.conf` may go with the app** — Microsoft's "Understanding how packaged
+  desktop apps run on Windows" says new files under `AppData` go to a private folder of the package,
+  and that they are removed with it. So someone who set up their clouds in the Store version, with no
+  `rclone.conf` there before, would lose them on uninstall. Not tried with the real package. The store
+  listing must not promise that the file is never touched; the guide should say "export first".
+- [ ] **The uninstaller does not stop a running Airclone in a folder with an apostrophe** —
+  `TerminateProcessesInAppDir` puts the path between quotes, as `RemoveScheduledTasks` did. Its
+  `PowerShellText` would do here too. Read in the code, not tried.
 - [ ] **Two Windows users on one PC share the name `Run due tasks`** — Task Scheduler folders belong to
   the machine, so the second user's shared job is probably refused, and `reconcileRegistrations` does
   not show the error. Read in the code, not tried.

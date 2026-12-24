@@ -137,6 +137,9 @@ task stops firing. Only the shared job carries a name you will
 recognise; the per-task entries are named by an internal id, so do not expect to
 find your task's own name in that list.
 
+The shared entry runs only the tasks that have the box ticked. The others wait until
+Airclone is open.
+
 Those entries are set up to be trustworthy when nobody is watching: a run missed
 because the PC was off or asleep starts when the PC is available again, a laptop
 on battery still runs, and a slow run is not stacked on by the next slot. A
@@ -158,8 +161,14 @@ cannot either. That is why these entries have an end date. Airclone moves the da
 forward by itself, when you open it and also when a scheduled task runs. So as long as
 you use Airclone, or only its schedules, nothing runs out.
 
-The one case to know about: if the PC stays off for **five months or longer**, the
-entries can run out. Open Airclone once and it puts them back.
+If Airclone cannot run for **five months or longer**, because the PC is off, you do not
+sign in, or the drive with the portable version is not connected, the entries can run
+out. Open Airclone once and it puts them back.
+
+You can **disable** an entry in Task Scheduler, and Airclone leaves it disabled. Saving the
+task's schedule in Airclone switches a `Daily` or `Weekly` entry on again. Do not change
+anything else there: Airclone writes its entries again from time to time, and other changes
+are lost.
 
 To leave nothing behind, turn off "Also run while Airclone is closed" for your tasks,
 or delete the tasks, before you remove Airclone. Or delete the entries in Task

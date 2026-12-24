@@ -14,6 +14,7 @@ import '../state/poll_cadence.dart';
 import '../state/registration_policy.dart';
 import '../state/scheduler_controller.dart';
 import '../state/scheduler_pause.dart';
+import '../state/scheduling_policy.dart';
 import '../state/settings_controller.dart';
 import '../state/settings_file.dart';
 import '../state/task_kind.dart';
@@ -366,7 +367,14 @@ Future<int> _runHeadless(
   // empty due-set never spawns rcd for nothing.
   final List<TransferTask> selected;
   if (request.runDue) {
-    selected = dueTasks(tasks, DateTime.now());
+    // A task whose "Also run while Airclone is closed" is off is not ours to
+    // run, even when this job is here for another task, or belongs to another
+    // copy of Airclone with the same task list. Where no build shows that box
+    // (macOS, Linux), whoever calls this means every task.
+    selected = [
+      for (final t in dueTasks(tasks, DateTime.now()))
+        if (t.runWhileClosed || !canRunWhileClosed) t,
+    ];
     // Counts first, so a run that did nothing can be told apart from a run
     // that saw nothing: "0 saved" points at the store, "N saved, 0 due" at
     // the schedules.

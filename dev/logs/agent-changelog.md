@@ -17,8 +17,9 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
 
 **Agent:** Claude Code (Claude Opus 5.6)
 **Files Modified:** `app/lib/src/state/windows_task_scheduler.dart`, `app/lib/src/state/registration_policy.dart`,
-`app/lib/src/headless/headless_runner.dart`, `app/lib/src/ui/tasks_panel.dart`, `app/pubspec.yaml`,
-`app/windows/installer/airclone.iss`, `app/test/windows_task_lease_test.dart` (new), two other tests, the guide
+`app/lib/src/headless/headless_runner.dart`, `app/lib/src/headless/cli_info.dart`,
+`app/lib/src/ui/tasks_panel.dart`, `app/pubspec.yaml`,
+`app/windows/installer/airclone.iss`, `app/test/windows_task_lease_test.dart` (new), three other tests, the guide
 (`scheduling`, `troubleshooting`, `tray`), `wiki/features/feat-scheduling.md` and two index rows, the feature backlog,
 this changelog
 **Database/API Changes:** Windows Task Scheduler: entries of the Store and the portable copy have an end date; the Store
@@ -27,8 +28,9 @@ alias `airclone.exe`.
 **Summary:** Nothing of ours runs when a Store package or a portable folder is removed, so its scheduled tasks stayed and
 failed for ever. They now carry an end date 180 days ahead, renewed when the app opens and by every background run, and
 Windows deletes them after it. Tasks of the Store copy start the package's alias, because the program's own path changes
-with every update. The uninstaller removes only the tasks of the copy it uninstalls. Tried with a fake Task Scheduler
-only; what still needs a real Windows machine is in the backlog.
+with every update. The uninstaller removes only the tasks of the copy it uninstalls. An entry the user disabled stays
+disabled, and `--run-due` runs only tasks that may run while Airclone is closed (phones too). Tried with a fake Task
+Scheduler only; what still needs a real Windows machine is in the backlog.
 
 ## [2026-12-23] - Notes of the final 1.2.0
 

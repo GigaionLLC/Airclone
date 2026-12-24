@@ -98,11 +98,26 @@ WindowsTaskScheduler _scheduler(
   _FakeWindows windows,
   WindowsCopy copy, {
   DateTime? now,
+  bool storeInstalled = true,
 }) => WindowsTaskScheduler(
   runner: windows.run,
   copy: copy,
   now: () => now ?? _today,
+  packageInstalled: (family) => storeInstalled && family == _family,
 );
+
+/// What Windows stores when the user picks Disable, for the entry
+/// ("Settings") or for its trigger ("Triggers").
+String _switchedOff(String xml, {String section = 'Settings'}) =>
+    xml.replaceFirstMapped(
+      RegExp('<$section>.*?</$section>', dotAll: true),
+      (m) => m[0]!.replaceFirst('<Enabled>true<', '<Enabled>false<'),
+    );
+
+/// The two switches of an entry: its trigger's, then its own.
+List<String?> _switches(String xml) => [
+  for (final m in RegExp('<Enabled>(.*?)</Enabled>').allMatches(xml)) m[1],
+];
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -217,6 +232,25 @@ void main() {
           expect(portable.intersection(store), isEmpty, reason: '$a and $b');
         }
       }
+    });
+
+    test('the uninstaller never puts its folder between quotes', () {
+      // A quote in the folder's name, straight or curly, would end the string
+      // and the command would remove nothing.
+      final script = File(
+        'windows/installer/airclone.iss',
+      ).readAsStringSync().replaceAll('\r\n', '\n');
+      final body = script.substring(
+        script.indexOf('procedure RemoveScheduledTasks;'),
+        script.indexOf('procedure CurUninstallStepChanged'),
+      );
+      expect(
+        body,
+        contains(
+          ".StartsWith(' +\n    PowerShellText(ExpandConstant('{app}\\')) +",
+        ),
+      );
+      expect('{app}'.allMatches(body), hasLength(1));
     });
 
     test('the alias in the package has the name the code looks for', () {
@@ -359,6 +393,99 @@ void main() {
     );
   });
 
+  group('an entry the user disabled in Task Scheduler', () {
+    final tasks = [_task('nightly', _daily), _task('often', _interval)];
+    const nightly = r'Airclone\nightly';
+    const poller = 'Airclone\\$kDueRunnerTaskName';
+    final later = _today.add(const Duration(days: 40));
+
+    /// Both kinds of entry, written today and then switched off.
+    Future<_FakeWindows> disabled(String section) async {
+      final w = _FakeWindows();
+      await _scheduler(w, _portable).reconcile(tasks: tasks, pollMinutes: 15);
+      w.entries.updateAll((_, xml) => _switchedOff(xml, section: section));
+      w.writes.clear();
+      return w;
+    }
+
+    for (final (section, switches) in [
+      ('Settings', ['true', 'false']),
+      ('Triggers', ['false', 'true']),
+    ]) {
+      test('is renewed and stays off ($section)', () async {
+        final w = await disabled(section);
+        await _scheduler(
+          w,
+          _portable,
+          now: later,
+        ).reconcile(tasks: tasks, pollMinutes: 15);
+        expect(w.writes.toSet(), {nightly, poller});
+        for (final xml in w.entries.values) {
+          expect(_switches(xml), switches);
+          expect(leaseNeedsRenewal(xml, later), isFalse);
+        }
+      }, skip: notWindows);
+    }
+
+    test('stays off when a run started by hand renews it', () async {
+      final w = await disabled('Triggers');
+      await _scheduler(
+        w,
+        _portable,
+        now: later,
+      ).renewLease('nightly', tasks: tasks, pollMinutes: 15);
+      expect(w.writes, [nightly]);
+      expect(_switches(w.entries[nightly]!), ['false', 'true']);
+    }, skip: notWindows);
+
+    test('stays off when an update writes it differently', () async {
+      final w = _FakeWindows({
+        nightly: _switchedOff(
+          buildTaskXml(
+            schedule: _daily,
+            id: 'nightly',
+            exePath: _portable.command,
+          ),
+        ),
+      });
+      await _scheduler(
+        w,
+        _portable,
+      ).reconcile(tasks: [_task('nightly', _daily)], pollMinutes: 15);
+      expect(w.writes, [nightly]);
+      expect(_switches(w.entries[nightly]!), ['true', 'false']);
+    }, skip: notWindows);
+
+    test('stays off when the Store copy moves it to its own folder', () async {
+      final w = _FakeWindows({
+        nightly: _switchedOff(
+          buildTaskXml(schedule: _daily, id: 'nightly', exePath: _versioned),
+        ),
+        poller: _switchedOff(
+          buildDueRunnerXml(intervalMinutes: 15, exePath: _versioned),
+        ),
+      });
+      await _scheduler(w, _store).reconcile(tasks: tasks, pollMinutes: 15);
+      expect(w.entries.keys.toSet(), {
+        r'Airclone Store\nightly',
+        'Airclone Store\\$kDueRunnerTaskName',
+      });
+      for (final xml in w.entries.values) {
+        expect(_switches(xml), ['true', 'false']);
+      }
+    }, skip: notWindows);
+
+    test('is switched on again by saving its schedule in Airclone', () async {
+      final w = await disabled('Settings');
+      await _scheduler(
+        w,
+        _portable,
+      ).reconcile(tasks: tasks, pollMinutes: 15, refresh: {'nightly'});
+      expect(w.writes, [nightly]);
+      expect(_switches(w.entries[nightly]!), ['true', 'true']);
+    }, skip: notWindows);
+  });
+
   group('an update from 1.2.0', () {
     /// What 1.2.0 wrote: one folder for every copy, no end date.
     Map<String, String> old(String command) => {
@@ -472,18 +599,68 @@ void main() {
       expect(w.writes, hasLength(3), reason: 'and they do not take turns');
     }, skip: notWindows);
 
-    test('the portable copy leaves a Store copy that is still 1.2.0', () async {
+    test('a Store copy that is still 1.2.0 keeps its entries', () async {
       final entry = buildTaskXml(
         schedule: _daily,
         id: 's-daily',
         exePath: _versioned,
       );
-      final w = _FakeWindows({r'Airclone\s-daily': entry});
+      for (final copy in [_portable, _installed]) {
+        final w = _FakeWindows({r'Airclone\s-daily': entry});
+        await _scheduler(w, copy).reconcile(tasks: const [], pollMinutes: 15);
+        expect(w.entries, {r'Airclone\s-daily': entry});
+      }
+    }, skip: notWindows);
+
+    test('entries of a Store 1.2.0 that is gone are deleted', () async {
+      for (final copy in [_portable, _installed]) {
+        final w = _FakeWindows({
+          r'Airclone\s-daily': buildTaskXml(
+            schedule: _daily,
+            id: 's-daily',
+            exePath: _versioned,
+          ),
+        });
+        await _scheduler(
+          w,
+          copy,
+          storeInstalled: false,
+        ).reconcile(tasks: const [], pollMinutes: 15);
+        expect(w.entries, isEmpty);
+      }
+    }, skip: notWindows);
+
+    test('switched off in one copy, the other one\'s job skips it', () async {
+      final w = _FakeWindows();
+      Future<String> storeWakes({required bool closed}) async {
+        final tasks = [
+          _task('often', _interval, closed: closed),
+          _task('hourly', _interval, closed: closed),
+        ];
+        await _scheduler(w, _portable).reconcile(tasks: tasks, pollMinutes: 15);
+        SharedPreferences.setMockInitialValues({
+          'transfer_tasks': jsonEncode([for (final t in tasks) t.toJson()]),
+        });
+        final out = await runHeadlessInProcess(
+          ['--run-due'],
+          testContainer: ProviderContainer(
+            overrides: [
+              windowsTaskSchedulerProvider.overrideWithValue(
+                _scheduler(w, _store),
+              ),
+            ],
+          ),
+        );
+        return out.summary.join('\n');
+      }
+
       await _scheduler(
         w,
-        _portable,
-      ).reconcile(tasks: const [], pollMinutes: 15);
-      expect(w.entries, {r'Airclone\s-daily': entry});
+        _store,
+      ).reconcile(tasks: [_task('often', _interval)], pollMinutes: 15);
+      expect(await storeWakes(closed: true), contains('2 due'));
+      expect(await storeWakes(closed: false), contains('0 due'));
+      expect(w.entries.keys, ['Airclone Store\\$kDueRunnerTaskName']);
     }, skip: notWindows);
 
     test('the very same task runs once: the copy opened last has it', () async {

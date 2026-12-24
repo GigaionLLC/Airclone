@@ -316,6 +316,29 @@ bool leaseNeedsRenewal(String xml, DateTime now) {
   return end == null || end.difference(now) < kLeaseRenewBelow;
 }
 
+/// [want] with everything switched off that the user has switched off in the
+/// stored entry [have]: the entry itself, or its trigger.
+///
+/// For an entry that is written again without the user asking for it. Writing
+/// it as new would start a transfer they stopped on purpose.
+String keepSwitchedOff(String want, {required String have}) {
+  final stored = have.replaceAll('\u0000', '');
+  var out = want;
+  for (final name in const ['Triggers', 'Settings']) {
+    final section = RegExp('<$name>.*?</$name>', dotAll: true);
+    final text = section.stringMatch(stored) ?? '';
+    if (!text.contains(RegExp(r'<Enabled>\s*false\s*</Enabled>'))) continue;
+    out = out.replaceFirstMapped(
+      section,
+      (m) => m[0]!.replaceFirst(
+        '<Enabled>true</Enabled>',
+        '<Enabled>false</Enabled>',
+      ),
+    );
+  }
+  return out;
+}
+
 /// The package family (`Name_publisherhash`) of the Store copy the entry [xml]
 /// starts, or null when it starts an installed or portable one.
 ///
@@ -413,6 +436,15 @@ bool _existsUnfollowed(String path) {
   return attributes != null && attributes != 0xFFFFFFFF;
 }
 
+/// Whether the Store package [family] is installed for this Windows user.
+/// Windows keeps its data in this folder and deletes the folder with the
+/// package. "Cannot tell" counts as installed: its entries are then left alone.
+bool _packageInstalled(String family) {
+  final local = HostPlatform.environment['LOCALAPPDATA'] ?? '';
+  return local.isEmpty ||
+      native.windowsFileAttributes('$local\\Packages\\$family') != 0xFFFFFFFF;
+}
+
 /// Registers saved schedules as Windows Scheduled Tasks so they fire with the
 /// app CLOSED (the in-app scheduler only ticks while Airclone is open). Each task
 /// is named `Airclone\<TransferTask.id>`: the `Airclone\` folder groups them so
@@ -429,8 +461,10 @@ class WindowsTaskScheduler {
     ProcessRunner? runner,
     WindowsCopy? copy,
     DateTime Function()? now,
+    bool Function(String family)? packageInstalled,
   }) : _run = runner ?? _runForReal,
        _givenCopy = copy,
+       _isPackageInstalled = packageInstalled ?? _packageInstalled,
        _now = now ?? DateTime.now;
 
   /// Never under `flutter test`. Showing the main screen reconciles the OS
@@ -444,6 +478,7 @@ class WindowsTaskScheduler {
   final ProcessRunner _run;
   final WindowsCopy? _givenCopy;
   final DateTime Function() _now;
+  final bool Function(String family) _isPackageInstalled;
 
   late final WindowsCopy _copy = _givenCopy ?? WindowsCopy.current();
 
@@ -559,6 +594,10 @@ class WindowsTaskScheduler {
   ///
   /// The other exception is a lease that is running down ([kLeaseRenewBelow]).
   ///
+  /// In both cases an entry the user has disabled in Task Scheduler stays
+  /// disabled ([keepSwitchedOff]). Only [refresh], which is the user saving the
+  /// schedule in Airclone, switches it on again.
+  ///
   /// Deletes run before creates, so a shape change never leaves both forms
   /// registered at once. What this copy replaces in the OTHER copy's folder
   /// goes last, once the new entries are really there: its own entries from
@@ -595,11 +634,13 @@ class WindowsTaskScheduler {
     final deleted = <String>[];
     for (final name in plan.toDelete) {
       // A Store copy that has not been opened since 1.2.0 still has its
-      // entries here. Not ours, and it may well be in use.
-      if (_copy.packageFamily == null &&
-          packageFamilyOfEntry(await registeredDefinition(name) ?? '') !=
-              null) {
-        continue;
+      // entries here. They are not ours while it is installed. Once it is
+      // gone nothing else removes them: 1.2.0 wrote them without an end date.
+      if (_copy.packageFamily == null) {
+        final family = packageFamilyOfEntry(
+          await registeredDefinition(name) ?? '',
+        );
+        if (family != null && _isPackageInstalled(family)) continue;
       }
       await unregister(name);
       deleted.add(name);
@@ -625,6 +666,8 @@ class WindowsTaskScheduler {
       ...desired.exactTriggerIds,
       if (desired.needsPoller) kDueRunnerTaskName,
     ];
+    // What the entries written below replace, so that a disabled one stays so.
+    final before = <String, String>{};
     for (final name in wanted) {
       if (!existing.contains(name) || write.contains(name)) continue;
       final want = _definitionFor(name, tasks, pollMinutes);
@@ -634,28 +677,10 @@ class WindowsTaskScheduler {
       if (definitionFingerprint(have) != definitionFingerprint(want) ||
           (_copy.leased && leaseNeedsRenewal(have, _now()))) {
         write.add(name);
+        before[name] = have;
       }
     }
     write.sort();
-
-    final created = <String>[];
-    for (final name in write) {
-      // A wanted id with no task behind it cannot happen — the desired set is
-      // derived from these same tasks — but skipping beats writing a
-      // definition for something that does not exist.
-      final xml = _definitionFor(name, tasks, pollMinutes);
-      if (xml == null) continue;
-      final res = await _writeDefinition(name, xml);
-      if (!res.ok) {
-        return (
-          ok: false,
-          error: res.error,
-          created: created,
-          deleted: deleted,
-        );
-      }
-      created.add(name);
-    }
 
     final otherFolder = _copy.packageFamily == null
         ? kStoreTaskFolder
@@ -667,6 +692,35 @@ class WindowsTaskScheduler {
       ).intersection(desired.exactTriggerIds),
       ...await _leftInSharedFolder(csv),
     };
+    for (final name in replaced) {
+      if (existing.contains(name) || refresh.contains(name)) continue;
+      final have = await registeredDefinition(name, folder: otherFolder);
+      if (have != null) before[name] = have;
+    }
+
+    final created = <String>[];
+    for (final name in write) {
+      // A wanted id with no task behind it cannot happen — the desired set is
+      // derived from these same tasks — but skipping beats writing a
+      // definition for something that does not exist.
+      final xml = _definitionFor(name, tasks, pollMinutes);
+      if (xml == null) continue;
+      final have = before[name];
+      final res = await _writeDefinition(
+        name,
+        have == null ? xml : keepSwitchedOff(xml, have: have),
+      );
+      if (!res.ok) {
+        return (
+          ok: false,
+          error: res.error,
+          created: created,
+          deleted: deleted,
+        );
+      }
+      created.add(name);
+    }
+
     for (final name in replaced) {
       await _delete(name, otherFolder);
       deleted.add(name);
@@ -695,7 +749,8 @@ class WindowsTaskScheduler {
     final have = await registeredDefinition(name);
     if (have == null || !leaseNeedsRenewal(have, _now())) return;
     final xml = _definitionFor(name, tasks, pollMinutes);
-    if (xml != null) await _writeDefinition(name, xml);
+    if (xml == null) return;
+    await _writeDefinition(name, keepSwitchedOff(xml, have: have));
   }
 
   /// The definition this build wants under [name], or null when no task

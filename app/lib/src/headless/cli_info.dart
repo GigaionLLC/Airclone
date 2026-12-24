@@ -73,6 +73,8 @@ Options:
 
   --run-due               Run every scheduled task that is due, then exit. This
                           is what the OS scheduler invokes; it opens no window.
+                          On Windows, only tasks with "Also run while Airclone
+                          is closed" ticked.
   --run-task ID           Run one saved task by id, then exit.
 
   --update                Download, check and install a newer release, then

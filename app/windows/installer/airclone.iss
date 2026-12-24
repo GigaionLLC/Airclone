@@ -192,6 +192,22 @@ begin
   RemoveDir(ExpandConstant('{localappdata}\{#AppPublisher}'));
 end;
 
+// S as a PowerShell expression made of character codes. A path in quotes breaks
+// on a quote in it, and PowerShell takes curly ones for quotes too.
+function PowerShellText(const S: String): String;
+var
+  I: Integer;
+begin
+  Result := '';
+  for I := 1 to Length(S) do
+  begin
+    if I > 1 then
+      Result := Result + ',';
+    Result := Result + IntToStr(Ord(S[I]));
+  end;
+  Result := '(-join [char[]](' + Result + '))';
+end;
+
 // Remove the Windows Scheduled Tasks of THIS copy of Airclone.
 //
 // A schedule the user set up registers a task under the `Airclone\` folder
@@ -220,18 +236,16 @@ end;
 // cannot do.
 procedure RemoveScheduledTasks;
 var
-  AppDir, Params: String;
+  Params: String;
   ResultCode: Integer;
 begin
-  // Goes into a single-quoted PowerShell string, where a quote is doubled.
-  AppDir := ExpandConstant('{app}\');
-  StringChangeEx(AppDir, '''', '''''', True);
   Params :=
     '-NoProfile -NonInteractive -Command "' +
     '$ErrorActionPreference = ''SilentlyContinue''; ' +
     'Get-ScheduledTask -TaskPath ''\Airclone\'' | ' +
-    'Where-Object { ([string]$_.Actions[0].Execute).StartsWith(''' + AppDir +
-    ''', [StringComparison]::OrdinalIgnoreCase) } | ' +
+    'Where-Object { ([string]$_.Actions[0].Execute).StartsWith(' +
+    PowerShellText(ExpandConstant('{app}\')) +
+    ', [StringComparison]::OrdinalIgnoreCase) } | ' +
     'Unregister-ScheduledTask -Confirm:$false; ' +
     '$s = New-Object -ComObject Schedule.Service; $s.Connect(); ' +
     '$s.GetFolder(''\'').DeleteFolder(''Airclone'', 0)"';
