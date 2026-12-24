@@ -321,15 +321,20 @@ class KitTvHeader extends StatelessWidget {
     required this.title,
     this.detail,
     this.buttons = const [],
+    this.sides,
   });
   final String title;
   final String? detail;
   final List<Widget> buttons;
 
+  /// In a split, the row for its two sides. Beside the others there is no room
+  /// for the name of a folder.
+  final Widget? sides;
+
   @override
   Widget build(BuildContext context) {
     final s = KitTvLook.of(context);
-    return Padding(
+    final top = Padding(
       padding: const EdgeInsets.fromLTRB(Space.x3, 0, 0, Space.x2),
       child: LayoutBuilder(
         builder: (context, box) => Row(
@@ -368,6 +373,12 @@ class KitTvHeader extends StatelessWidget {
           ],
         ),
       ),
+    );
+    if (sides == null) return top;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [top, sides!],
     );
   }
 }

@@ -138,7 +138,7 @@ It is the same sign when the sides stand one above the other. `Icons.splitscreen
 | **macOS** | A capsule of its own in the toolbar, right after the views. Not in the row of tabs as well: that row is only there from two tabs on, just below | Sign and word in the bar of the folder, before the tabs button and `...`, and on Browse, before Settings. Split, there is still one bar, and each side has a slim head |
 | **Linux** | In the header, after the search | In the strip at the bottom, before the tabs button; in one row, after the search. With its word beside "New tab" in the tab overview |
 | **Airclone** | In the address row of a side, directly after `+`: sign and word. The icon in the top bar is gone | The sign in the header of the folder; with its word above the list of locations |
-| **Television** | `Split` in the header of the page, before `More`. When split that button is `Other side: Films`, with the name of what is open there, and `Close this side` follows it. The Airclone style has both names above the files, with an x | - |
+| **Television** | `Split` in the header of the page, before `More`. When split a row under the header has `Other side: Films`, with the name of what is open there, and `Close this side`. The Airclone style has both names above the files, with an x | - |
 
 The word goes before anything else does: before a tab gets narrower than 120 px, before the name of the folder, before any
 other button (on a macOS tablet, after two of the four views and the console, which `...` has too). Whether there is room is

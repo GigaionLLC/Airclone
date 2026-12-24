@@ -147,10 +147,11 @@ class _KitTvHomeState extends ConsumerState<KitTvHome> {
                 final side? => '$side  \u2022  $kChooseForSide',
                 null => null,
               },
+              sides: ref.watch(singlePaneProvider)
+                  ? null
+                  : KitTvSides(pane: widget.pane),
               buttons: [
-                const KitTvSplitButton(),
-                if (!ref.watch(singlePaneProvider))
-                  KitTvCloseSideButton(pane: widget.pane),
+                if (ref.watch(singlePaneProvider)) const KitTvSplitButton(),
                 KitTvButton(
                   icon: KitTvIcon.more,
                   label: tv.words.more,
