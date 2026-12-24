@@ -21,7 +21,7 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
 tests, the guide, `dev/releases/v1.2.1.md`
 **Database/API Changes:** None. Two new values in `layout_options_v1`: `explorerPlaces`, `explorerPlacesFolded`
 **Summary:** Windows Style on Windows has a group `From Explorer` (Jake 2026-12-24): what Explorer lists in Quick access, and the
-folders that sync programs register under `Desktop\\NameSpace` of the user. It is only read, off the main thread, at the start and
+folders that sync programs register under `Desktop\NameSpace` of the user. It is only read, off the main thread, at the start and
 when the window comes back. It can be folded, moved and hidden. Three faults of the joined branch are repaired as well: Go to
 Folder in the Mac App Store version says again that a folder has to be added first; the label beside the pointer in the side bar
 exists only during a drag, because an `OverlayPortal` around the rows broke Flutter's semantics after a dialog; and two tests
