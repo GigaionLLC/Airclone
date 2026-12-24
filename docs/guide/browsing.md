@@ -21,10 +21,10 @@ commands are the same everywhere, and `Ctrl+K` finds any command in every style.
 
 Which one you see depends on the **width of the window in logical pixels**, not on the operating system:
 
-- **700 pixels wide or more** — the desktop shell: sidebar, one or two panes, a details panel, a
+- **700 pixels wide or more** — the desktop shell: sidebar, the files on one side or two, a details panel, a
   transfers dock along the bottom.
-- **Narrower than 700** — the phone shell: a bottom `Files` / `Transfers` / `Settings` bar, one
-  pane at a time, bottom sheets instead of menus.
+- **Narrower than 700** — the phone shell: a bottom `Files` / `Transfers` / `Settings` bar, bottom
+  sheets instead of menus.
 
 So an Android tablet or an iPad gets the desktop layout, and a desktop window dragged narrow
 switches to the phone layout while you watch. An Android TV always gets the phone shell, with the
@@ -32,36 +32,56 @@ bottom tabs moved to a left-hand side rail.
 
 Everything below says which of the two it applies to when they differ.
 
-## Panes
+## Two folders at once: Split
 
-A **pane** is one file list. It has its own folder, its own selection, its own view mode and its own
-back/forward history.
+Press **`Split`** and the files take one half of the window, with a second side beside them. The new side
+starts with the list of your folders, disks and remotes and the line `Choose what to show on this side`.
+It is the side in use, so the next place you click in the side bar opens there too. The button is always
+in sight, with its word where there is room for it:
 
-**On the desktop**, Airclone opens with a single pane. The `Dual-pane view (commander)` button in
-the top bar splits the work area into two panes side by side; the same button, now reading
-`Single-pane view`, puts it back. Desktop panes are always left and right — there is no stacked
-option there.
+| Style | Where `Split` is | On a phone and in a narrow window |
+|---|---|---|
+| Windows Style | in the row of tabs, beside `+` for a new tab | in the bar at the bottom |
+| macOS Style | in the toolbar, beside the views | in the bar at the top |
+| Linux Style | in the header | in the bar at the bottom |
+| Airclone design | in the address row, beside `+` for a new tab | at the top of the folder |
+| Any style on a television | above the files, before `More` | - |
 
-Drag the divider between two panes to change how they share the width. The drag is clamped so
-neither pane can be squeezed below a fifth of the area, and the position is remembered across
-launches.
+`Ctrl+Shift+S` (`Cmd+Shift+S` on a Mac) does the same, also while you are typing. In a browser it has no
+key, because some browsers use that one themselves.
 
-Click anywhere in a pane to make it the **active** pane. The active pane is what the keyboard, the
-sidebar, the details panel and the status bar all follow. In the `Airclone` look the active
-pane is marked with a small coloured dot at the left of its address row.
+- **The side in use** has its name in bold with a colored line. Click or tap anywhere in a side to use it. The
+  keyboard, the side bar, the details and the status bar all follow the side in use.
+- **To close the split**, press the same button. The side in use stays. The small `x` beside the name of a side,
+  `Close this side`, closes that side and keeps the other one.
+- **To get a closed side back**, press `Split` again: beside the line at the top is, for example,
+  `Open "Reports" again`. Its folder, its history and what was selected are kept until you close the tab or Airclone. In
+  the Airclone design it is simply there again.
+- **`Open on the other side`** is in the menu of a folder and of a place: right-click it, or hold it on a touch
+  screen. It splits the window if it is not split yet.
+- **Drag the line between the sides** to give one of them more room. Airclone remembers it.
+- **`Copy to the other side`** and `Move to the other side` are among the commands while the window is split, and you can
+  drag files from one side to the other.
 
-**On the phone** the split is opt-in and off by default. Open `⋯` (`More actions`) in the pane
-header, and under `Layout` choose `Split view`. Once split you also get `Adaptive`, `Side by side`
-and `Stacked`:
+**Without room for two halves beside each other** the sides stand one above the other. That is how it is on a
+phone held upright; turn it on its side and they stand next to each other. When a window gets too small even
+for that, you see one side at a time, with both names above it to change. Where a split could not be used at
+all, the button is dimmed and says why when you press it, such as `Make the window wider to show two sides`.
+On a television one side fills the screen, and the button above the files then reads `Other side`.
+
+In the Windows, macOS and Linux Style the split belongs to its tab: another tab is split or not, as you left it.
+
+In the Airclone design on a phone, the `⋯` (`More actions`) sheet of a folder also has a choice for how the
+sides stand under `Layout`:
 
 | Choice | What it does |
 |---|---|
-| `Adaptive` | side by side when the area is at least 600px wide, stacked when it is narrower |
-| `Side by side` | always left and right |
-| `Stacked` | always top and bottom |
+| `Adaptive` | side by side where there is room for it, otherwise stacked |
+| `Side by side` | left and right |
+| `Stacked` | top and bottom |
 
-`Adaptive` is the default. The second pane's `⋯` sheet has `Close second pane`; the first pane's
-has `Close split view`.
+`Adaptive` is the default. This page calls a list of files a **pane**. Without a split there is one; with a
+split each side is one, with its own folder, selection, view and back/forward history.
 
 ## Tabs
 
@@ -79,7 +99,8 @@ commands in the folder you have open. It can also have a tab of its own, labelle
 ## The address bar and getting around
 
 The desktop address row, left to right: `Back (Alt+←)`, `Forward (Alt+→)`, `Up (Alt+↑)`, `Refresh`,
-`New tab (Ctrl+T)`, the breadcrumb path, the search box, and `Close pane (deselect remote)`.
+`New tab (Ctrl+T)`, the breadcrumb path, the search box, and `Home`, the list of places. `Split` is
+beside `New tab`.
 
 The breadcrumb shows the remote followed by each folder in the path. Click any crumb to jump
 straight there. When the trail is too long for the width, the middle collapses into a `…` chip whose
@@ -485,7 +506,8 @@ and on the platform, which is why the list is not identical everywhere:
 | `Download` | files on a cloud remote, everywhere except Android |
 | `Copy path`, `Checksums…` | always (Checksums for files) |
 | `Copy`, `Cut`, `Paste` | always (Paste when something is on the clipboard) |
-| `Copy to…`, `Move to…`, `Open in other pane` | always |
+| `Copy to…`, `Move to…` | always |
+| `Open on the other side` | folders |
 | `Set as sync source`, `Sync … into this folder…` | folders; the second once a source is set |
 | `Compress…` | builds allowed to start another program |
 | `Extract here`, `Extract to…`, `List contents…` | the same builds, and only on a recognised archive. Extracting also needs rclone 1.75.1 or newer, since older versions can write outside the destination folder; Settings says so when yours is older |
@@ -561,7 +583,7 @@ The desktop `Tools` menu, and the phone's `⋯` sheet, carry the things that act
 | Item | Desktop | Phone |
 |---|---|---|
 | `Copy / Move / Sync this folder…` | `Tools` menu | `⋯` → `ADVANCED` |
-| `Compare with other pane` | `Tools` menu | `⋯` → `ADVANCED` |
+| `Compare with the other side` | `Tools` menu | `⋯` → `ADVANCED` |
 | `Upload from URL…` | `Tools` menu | the `+` button → `Upload from URL` |
 | `Folder size` | `Tools` menu | `⋯` → `Tools` |
 | `Storage breakdown…` | `Tools` menu | `⋯` → `Tools` |
@@ -604,6 +626,7 @@ time to see the list in the app; this is the whole of it.
 | type… | Jump to a name |
 | `Ctrl + T` | New tab |
 | `Ctrl + W` | Close tab |
+| `Ctrl + Shift + S` | Split, or close the split |
 | `Ctrl + I` | Toggle details |
 | `Ctrl + A` | Select all |
 | `Esc` | Clear selection, then step out of the search |
@@ -624,8 +647,8 @@ Typing plain letters jumps to the first item whose name starts with what you typ
 only when that item is off screen; the buffer
 clears after about a second of not typing.
 
-None of these fire while you are typing in the search box or the address bar (except `Esc`, which
-steps out of the search there too). The keys belong to the
+None of these fire while you are typing in the search box or the address bar, except `Esc`, which
+steps out of the search there too, and `Ctrl + Shift + S`. The keys belong to the
 field you are in.
 
 In the three styles `F1` lists the keys of that style instead.
@@ -635,8 +658,8 @@ In the three styles `F1` lists the keys of that style instead.
 Arranged like Windows Explorer. It is the one a new installation starts with, on every system.
 [Getting started](getting-started.md#choosing-how-airclone-looks) says how to change it.
 
-- **Tabs** run along the top of the window, one row for everything. A tab shows one folder, or two side
-  by side with **View → Split view**. Drag tabs to reorder them; `Ctrl+Shift+T` brings back a closed one.
+- **Tabs** run along the top of the window, one row for everything. A tab shows one folder, or two with
+  [`Split`](#two-folders-at-once-split), the button beside `+`. Drag tabs to reorder them; `Ctrl+Shift+T` brings back a closed one.
   On Windows they stand in the title bar, and the empty part beside them moves the window. **Settings →
   Appearance → Use the Windows title bar** puts them below an ordinary one. In a narrow or very low
   window, and with a Windows contrast theme, the title bar is always the ordinary one.
@@ -647,7 +670,7 @@ Arranged like Windows Explorer. It is the one a new installation starts with, on
   of a remote is **This PC**, a page with your folders, disks and remotes, and it is a step like any
   other: Back returns from it. While a folder loads, refresh becomes a stop button, and `Esc` stops it too.
 - **The command bar** has `New`, the clipboard, `Rename`, `Share`, `Delete`, `Sort`, `View` and
-  `Transfer`. In split view it also has `Copy to` and `Move to` with the name of the other folder.
+  `Transfer`. While the tab is split it also has `Copy to` and `Move to` with the name of the other folder.
   Everything without a button is under `More` (`...`), and a button that cannot be used says why when you
   point at it.
 - **Console**, left of `Details`, opens [the command console](console.md) below the files.
@@ -663,8 +686,8 @@ Arranged like Windows Explorer. It is the one a new installation starts with, on
   mobile data, is only downloaded after you press **Show preview**. Sound and video wait for **Play**.
 - **The status bar** counts items and what is selected, and has the bandwidth limit and two views.
 - **In a smaller window**, under 960 pixels wide, the navigation pane opens over the files from the
-  button before Back, and Details opens over them too. Two panes need 840 pixels; a tab that is split
-  shows one side at a time below that, with both names above to switch. In a very low window all the
+  button before Back, and Details opens over them too. The two sides of a split stand
+  one above the other when there is no room for them side by side. In a very low window all the
   bars share one row, and the tabs are under the button with their number.
 - **On a tablet** everything to press is larger. A long press on a file starts picking files: each then
   has a circle, a tap picks one more or lets it go, and Back or `...` → `Select none` ends it. The menu
@@ -695,7 +718,7 @@ What works differently from the Airclone design:
   usual in your language.
 - Typing a name on This PC goes to that place. Files can be dropped on a folder in the address, too.
 - `Ctrl+K` finds every command of the menus, by the same name.
-- In split view, two folders of the same name also say which remote they are on.
+- In a split tab, two folders of the same name also say which remote they are on.
 - `F6` goes to the next part of the window (tabs, address, commands, navigation pane, files, status bar)
   and `Shift+F6` to the one before.
 - What you paste, drop or make is selected when it arrives. After a delete the next item is selected, and
@@ -733,6 +756,7 @@ Apple's stores or the `.ipa`. Keys are written for a Mac here; elsewhere `Ctrl` 
 - **The `...` button** has every command, sorted like the menu bar of a Mac: File, Edit, View, Go and Window.
 - **On a Mac `Cmd+Backspace` deletes**; elsewhere `Delete` does. As in the Finder there is no cut on a Mac: copy, then
   `Cmd+Option+V` moves the files here.
+- **`Split`** is in the toolbar, beside the views. Each side has a path bar of its own under its files.
 - **On a phone** one page is shown at a time, with **Browse**, **Recents** and **Transfers** at the bottom. Hold a file
   for its menu, or use **Select** to pick several.
 
@@ -745,6 +769,8 @@ Arranged like Nautilus, the Files app of GNOME. You can have it on every system.
 - **Two views:** a list (`Ctrl+1`) and icons (`Ctrl+2`). `Ctrl` with `+` and `-` makes them larger and smaller.
 - **All locations** lists your disks and clouds, and the side bar has your bookmarks. `Ctrl+D` adds the open
   folder to them. It does not delete anything.
+- **`Split`** is in the header, and in a small window in the bar at the bottom. In the menu of a folder
+  `Open on the other side` is under `Open`.
 - **Transfers** is at the bottom of the side bar while it is shown, otherwise in the top bar.
 - **Hidden files** are shown or not with `Ctrl+H`; on a Mac use the menu. The three styles share this choice.
 - **In a small window and on a phone** the path is at the top and the buttons are at the bottom. Hold a file to

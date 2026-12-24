@@ -101,6 +101,13 @@ is open, until you choose something else there.
 Airclone only asks by itself again when there is a new style for your device. If you start Airclone in the tray,
 it waits until you open the window. In the Web UI, each browser is asked once.
 
+## Two folders beside each other
+
+Press **`Split`** to see two folders at once and copy from one to the other. It is beside the `+` for a new tab in
+Windows Style, in the toolbar in macOS Style, in the header in Linux Style, and in the bar with the main buttons on a
+phone. The new side asks what to show, and the same button puts the window together again.
+[Browsing your files](browsing.md#two-folders-at-once-split) has the details.
+
 ## Large and small windows
 
 **The three styles** arrange themselves for the size of the window. In a small one, and on a phone, the list of
@@ -113,7 +120,7 @@ the operating system:
 
 - **Below 700 logical pixels wide** — the phone shell: three tabs along the bottom, `Files`,
   `Transfers` and `Settings`.
-- **700 or wider** — the desktop shell: a top bar, a sidebar on the left, one or two file panes, and
+- **700 or wider** — the desktop shell: a top bar, a sidebar on the left, the files, and
   a status bar.
 
 So an Android tablet and an iPad get the desktop layout, and a desktop window you drag narrow

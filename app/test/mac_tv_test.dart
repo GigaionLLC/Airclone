@@ -154,6 +154,8 @@ void main() {
       await r.goTo(tile);
     }
     await r.up();
+    expect(r.at, 'Split');
+    await r.right();
     expect(r.at, 'More');
   });
 

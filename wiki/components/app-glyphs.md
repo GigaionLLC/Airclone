@@ -54,6 +54,9 @@ AppArt(Art.document, size: 48, mark: 'pdf', tint: ...)
 
 ### Commands
 
+`splitView` and `openOtherPane` are drawn by us in every layout, also where the rest is an icon font: its two columns read
+as "columns" or "details".
+
 | Command | Fluent icon (Explorer layout) | Material icon (other layouts) | Glyph |
 | :--- | :--- | :--- | :--- |
 | `new` | `add_20_regular` | `add` | `add` |
@@ -78,7 +81,7 @@ AppArt(Art.document, size: 48, mark: 'pdf', tint: ...)
 | `openWith` | `open_20_regular` | `open_in_new_outlined` | `openWith` |
 | `openExternal` | `open_20_regular` | `open_in_new` | `openExternal` |
 | `openNewTab` | `tab_add_20_regular` | `tab` | `newTab` |
-| `openOtherPane` | `layout_column_two_20_regular` | `splitscreen_outlined` | `openInOtherPane` |
+| `openOtherPane` | `openInOtherPane` | `openInOtherPane` | `openInOtherPane` |
 | `showInFolder` | `folder_arrow_up_20_regular` | `drive_folder_upload_outlined` | `showInFolder` |
 | `reveal` | `folder_open_20_regular` | `folder_open_outlined` | `folderOpen` |
 | `copyPath` | `link_20_regular` | `content_copy_outlined` | `link` |
@@ -119,7 +122,7 @@ AppArt(Art.document, size: 48, mark: 'pdf', tint: ...)
 | `show` | `eye_20_regular` | `visibility_outlined` | `preview` |
 | `navPane` | `panel_left_20_regular` | `vertical_split_outlined` | `sidebar` |
 | `details` | `panel_right_20_regular` | `view_sidebar_outlined` | `detailsPane` |
-| `splitView` | `layout_column_two_20_regular` | `splitscreen_outlined` | `splitView` |
+| `splitView` | `splitView` | `splitView` | `splitView` |
 | `transfer` | `arrow_swap_20_regular` | `swap_horiz` | `transfer` |
 | `copyTo` | `copy_20_regular` | `copy_outlined` | `copyTo` |
 | `moveTo` | `folder_arrow_right_20_regular` | `drive_file_move_outline` | `moveTo` |
@@ -184,10 +187,10 @@ AppArt(Art.document, size: 48, mark: 'pdf', tint: ...)
 | `folder_20_filled` | A folder on a tab or in the path menu | `folderFilled` |
 | `folder_open_20_regular` | Search the folders below | `folderOpen` |
 | `folder_prohibited_20_regular` | No access to the folder | `folderBlocked` |
-| `folder_arrow_left_20_regular` | `moveToOther` when the other pane is on the left | `moveToLeft` |
+| `folder_arrow_left_20_regular` | `moveToOther` when the other side is on the left | `moveToLeft` |
+| `arrow_up_16_regular`, `arrow_down_16_regular` | The arrow on a button when the other side is above or below | `moveUp`, `moveDown` for `moveToOther` |
 | `hard_drive_20_regular` | A local disk | `drive` |
 | `image_20_regular` | Status bar: large icons | `viewLarge` |
-| `layout_column_two_20_regular` | Tab with two panes | `splitView` |
 | `more_horizontal_20_regular` | What did not fit | `more` |
 | `pause_20_regular` | Pause, paused | `pause` |
 | `play_20_regular` | Resume | `play` |
@@ -202,7 +205,6 @@ AppArt(Art.document, size: 48, mark: 'pdf', tint: ...)
 | Material icon | Glyph |
 | :--- | :--- |
 | `folder_open_outlined` | `folderOpen` |
-| `splitscreen_outlined` | `splitView` |
 | `push_pin_outlined` | `pin` |
 | `push_pin` | `unpin` |
 | `folder_outlined` | `folder` |

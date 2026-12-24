@@ -158,8 +158,8 @@ files.
 
 To get photos back, open that folder and copy out of it, the same as any other transfer —
 see [Copying, moving and syncing](transferring.md). Inside **Saved tasks** the backup's row
-also has a **Restore from this backup…** button, which opens the destination in the other
-pane so you can copy from it.
+also has a **Restore from this backup…** button, which opens the destination on the other
+side so you can copy from it.
 
 ## Wi-Fi, charging, and how background runs behave
 

@@ -13,6 +13,23 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-24] - The Split button
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/split_sides.dart`, `app/lib/src/ui/commands/split_commands.dart`,
+`app/lib/src/ui/layout_kit/` (`sides.dart`, `sides_fit.dart`, `kit_tv_split.dart`) and
+`app/lib/src/ui/shell/pane_sides.dart` (all new), `window_tabs.dart`, `pane_tabs.dart`, `pane_layout.dart`, the bars, menus
+and key tables of the four looks, phones and television, `backup_actions.dart`, `glyphs.dart`, their tests, nine guide pages,
+wiki core 05, 06, 07 and 20, `wiki/components/app-glyphs.md`, `dev/releases/v1.2.1.md`, this changelog.
+**Database/API Changes:** None. `mobileSplitProvider` and `resolveSplitAxis` are gone.
+**Summary:** Jake found that nobody could tell how to see two folders at once. There is now one button named `Split`, beside `+`
+for a new tab or where that style has its main buttons, in every style and at every size, with `Ctrl+Shift+S` (`Cmd+Shift+S`
+on a Mac). The new side starts with the list of places and says what to do. Each side has a name and an x that keeps the
+other one, and a closed side can be opened again until its tab closes. `Open on the other side` is in the menu of folders and
+places and splits if needed, and so does restoring a backup, which used to open on a side nobody saw. One pure function
+decides for all layouts how the sides stand. Splitting by dragging files to the edge is left out on purpose: the edge
+belongs to the list that takes the files.
+
 ## [2026-12-23] - The console below the files
 
 **Agent:** Claude Code (Claude Opus 5.6)

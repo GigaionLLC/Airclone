@@ -40,7 +40,7 @@ non-goals your change has to land inside.
   View menu carries the four icon-size presets and the **Thumbnails** toggle. A grid-gap control,
   Folders-First, Show-Size and a double-click-behaviour setting are wanted and unbuilt.
 - **P8 — Discoverability without clutter.** Keybind glyphs in menus/tooltips, a shortcuts sheet, and a
-  **priority-overflow top bar** that gracefully collapses controls on narrow / dual-pane layouts.
+  **priority-overflow top bar** that gracefully collapses controls in narrow windows and split ones.
 - **P9 — Virtualize everything, always.** Every view windows its items from day one — the difference
   between trustworthy and broken on a 50k-object bucket.
 
@@ -63,10 +63,10 @@ reflect the **active pane**. Path history, view mode, sort, scroll and selection
 **tab**, not to the pane — a pane is a stack of independent sessions, and `BrowserState.tabs` /
 `activeTab` overlay the active one onto the pane snapshot
 ([`browser_controller.dart`](../../app/lib/src/state/browser_controller.dart)). A thin active-pane
-accent indicator makes focus unambiguous; the inactive pane is a first-class drop target.
+accent line over its name makes focus unambiguous; the inactive pane is a first-class drop target.
 **Single-pane is the default** on desktop (`singlePaneProvider` in
-[`pane_layout.dart`](../../app/lib/src/state/pane_layout.dart)); dual-pane is the toggle beside it, and
-mobile stacks a single pane. How a person finds and uses two of them is under "Two Sides" below.
+[`pane_layout.dart`](../../app/lib/src/state/pane_layout.dart)); `Split` shows the second
+one, on phones too. How a person finds and uses two of them is under "Two Sides" below.
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────────────┐
@@ -91,8 +91,12 @@ It carries no inspector sidebar ([`quick_look.dart`](../../app/lib/src/ui/quick_
 
 ## ↔️ Two Sides: the Split Button
 
-> **Status: designed for 1.2.1, not built yet.** Until it is, splitting is a row named "Split view" in the
-> View menu, one icon among ten in the Airclone Style, and a row in a sheet on phones. Nobody finds it.
+> **Status: built for 1.2.1.** Before, splitting was a row named "Split view" in the View menu, one icon among ten
+> in the Airclone Style, and a row in a sheet on phones, and nobody found it. State:
+> [`split_sides.dart`](../../app/lib/src/state/split_sides.dart). Words, reasons and what the button does:
+> [`split_commands.dart`](../../app/lib/src/ui/commands/split_commands.dart). Room:
+> [`sides_fit.dart`](../../app/lib/src/ui/layout_kit/sides_fit.dart). Two sides on the screen, for every style:
+> [`sides.dart`](../../app/lib/src/ui/layout_kit/sides.dart).
 
 One idea, one word, one sign, in every style and at every size. On screen the word is **Split**, and
 each half is a **side** ("the other side"). "Dual-pane", "commander", "second pane" and "split view" are
@@ -130,10 +134,10 @@ It is the same sign when the sides stand one above the other. `Icons.splitscreen
 
 | Style | Wide and medium windows, tablets | Narrow windows and phones |
 | :--- | :--- | :--- |
-| **Windows** | In the row of tabs, directly after `+`: sign and word. In a very low window, which has no such row: the sign before the button with the number of tabs | The sign in the top bar, before the tabs button, where the name keeps 110 px (from about 406 px). Always with its word in the sheet of tabs, beside "New tab", and in `...` |
-| **macOS** | A capsule of its own in the toolbar, right after the views. Not in the row of tabs as well: that row is only there from two tabs on, just below | The sign in the bar of the folder, before the tabs button and `...`; on Browse before Settings |
-| **Linux** | In the header, after the search | The sign in the strip at the bottom, before the tabs button; in one row, before it as well. With its word beside "New tab" in the tab overview |
-| **Airclone** | In the address row of a side, directly after `+`: sign and word. The icon in the top bar goes | The sign in the header of the folder and of the list of locations |
+| **Windows** | In the row of tabs, directly after `+`: sign and word. In a very low window, which has no such row: the sign before the button with the number of tabs | On a phone and in a narrow window the row at the bottom has it with its word, between View and Settings. Not in the bar at the top: at 360 px it would cut the name of the folder. In a low window with one row: the sign, before the tabs button |
+| **macOS** | A capsule of its own in the toolbar, right after the views. Not in the row of tabs as well: that row is only there from two tabs on, just below | The sign in the bar of the folder, before the tabs button and `...`; with its word on Browse, before Settings. Split, there is still one bar, and each side has a slim head |
+| **Linux** | In the header, after the search | In the strip at the bottom, before the tabs button; in one row, before it as well. With its word beside "New tab" in the tab overview |
+| **Airclone** | In the address row of a side, directly after `+`: sign and word (from 560 px). The icon in the top bar is gone | The sign in the header of the folder; with its word above the list of locations |
 | **Television** | `Split` in the header of the page, before `More`. When split that button is `Other side`, and `More` has "Close this side" | - |
 
 The word goes before anything else does: before a tab gets narrower than 120 px, before the name of the folder, before any
@@ -155,7 +159,7 @@ One pure function decides for every style, from the room the files have, not fro
 
 | Device | Result | Why |
 | :--- | :--- | :--- |
-| Phone upright | stacked, from about 670 px high at normal text (an estimate, to be measured); below that "Turn the phone to show two sides" | copying from one to the other is the point, and it needs both in sight. Half the width would cut every name |
+| Phone upright | stacked, at normal text from 490 (Airclone), 570 (macOS), 610 (Windows) or 620 px (Linux) of window height; below that "Turn the phone to show two sides" | copying from one to the other is the point, and it needs both in sight. Half the width would cut every name |
 | Phone on its side | beside, from 600 px | too low to stack |
 | Tablet | beside, both ways up; stacked where a side bar leaves less than 600 px | |
 | Computer | beside; a narrow window stacks; a narrow and low one says "Make the window wider to show two sides" | |
@@ -173,7 +177,7 @@ One pure function decides for every style, from the room the files have, not fro
 - Files dragged from one side to the other are copied, as before. **Dragging to the edge of the window does not split**: the
   whole file area takes files, and a strip along its edge that means something else would turn a missed drop into the wrong action.
 - The left side stays the same widget when a split starts, ends or turns: it keeps its scroll position, the keyboard and a name
-  being typed. Windows Style has this today; the other three get it from the same shared widget.
+  being typed. All four styles get that from the same shared widget (`KitSides`).
 
 ## 🔲 View Modes
 

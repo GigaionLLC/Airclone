@@ -52,9 +52,9 @@ replaces the pane header, then open the destination and use the `+` button →
 **Copy to… / Move to…** In the right-click menu on any file or folder. Both open a
 destination picker rather than using the clipboard.
 
-**Copy to other pane / Move to other pane.** In the pane's command row once you
-have a selection, in the dual-pane (commander) layout. These are the two-pane
-equivalent of the above.
+**Copy to the other side / Move to the other side.** With two folders open beside each
+other ([`Split`](browsing.md#two-folders-at-once-split)), these are among the commands as
+soon as something is selected.
 
 **Drag and drop.** On Windows, macOS and Linux you can drag rows from one pane to
 the other, and drag local files in from — or out to — the operating system. An
@@ -88,8 +88,8 @@ Where to open it:
 | Phone shell (below 700px, and Android TV) | Pane header `⋯` → the collapsed `ADVANCED` group → `Copy / Move / Sync this folder…` |
 
 With nothing selected it transfers the **whole current folder**. With a selection it
-transfers **the selected items**. The destination is the other pane when one has a
-location open; otherwise you are asked to pick one.
+transfers **the selected items**. The destination is the other side of a split when it has a
+folder open; otherwise you are asked to pick one.
 
 ### Settings tab
 

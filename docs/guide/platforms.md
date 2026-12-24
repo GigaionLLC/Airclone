@@ -43,8 +43,8 @@ builds with different limits:
 
 **The layout follows the screen, not the device.** Windows, macOS and Linux Style each fit themselves to the size
 of the window. In the Airclone design from before, a window narrower than 700 pixels gets the phone
-layout, with three tabs along the bottom. A wider one gets the desktop layout, with a sidebar, two
-panes and a top bar. So an iPad or an Android tablet gets the desktop layout, and a desktop window
+layout, with three tabs along the bottom. A wider one gets the desktop layout, with a sidebar
+and a top bar. So an iPad or an Android tablet gets the desktop layout, and a desktop window
 dragged narrow gets the phone layout. The ⚠️ marks for tablets below are about this.
 
 ## Browsing and files
@@ -58,10 +58,11 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 | Choose your style, when you first start and in Settings | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Windows Style and Linux Style | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | macOS Style | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ |
-| Desktop layout of the Airclone design (sidebar, two panes, top bar) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ | ⚠️ | ⚠️ |
+| Two folders at once with `Split` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ one side at a time | ✅ |
+| Desktop layout of the Airclone design (sidebar and top bar) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ | ⚠️ | ⚠️ |
 | Interface size (80–250%, and `AIRCLONE_SCALE`) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | Tree view | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
-| Drag and drop (between panes and to or from the OS) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| Drag and drop (between the sides and to or from the OS) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | Keyboard shortcuts and the Ctrl+K command palette | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ | ⚠️ | ⚠️ |
 | Open a file in another app / share sheet | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ Quick Look |
 | Choose the audio track and subtitles; subtitle files beside a video | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |

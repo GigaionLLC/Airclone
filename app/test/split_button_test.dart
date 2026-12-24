@@ -6,15 +6,20 @@ library;
 import 'package:airclone/src/state/app_layout.dart';
 import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/device_form.dart';
-import 'package:airclone/src/state/pane_layout.dart';
 import 'package:airclone/src/state/remotes_provider.dart';
 import 'package:airclone/src/state/window_tabs.dart';
+import 'package:airclone/src/state/task_kind.dart';
+import 'package:airclone/src/state/tasks_controller.dart';
+import 'package:airclone/src/state/transfer_options.dart';
+import 'package:airclone/src/ui/backup_actions.dart';
 import 'package:airclone/src/ui/commands/side_panes.dart';
+import 'package:airclone/src/ui/home_screen.dart';
 import 'package:airclone/src/ui/commands/split_commands.dart';
 import 'package:airclone/src/ui/layout_kit/sides_fit.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -488,6 +493,28 @@ void main() {
         expect(shell.split, isTrue);
         expect(shell.state(0).path, 'Trips/2026');
         expect(shell.state(1).remote, kBox);
+      }, variant: shellPlatform);
+
+      testWidgets('$look: a backup to restore from', (t) async {
+        final shell = await pumpSplit(t, look);
+        const task = TransferTask(
+          id: '1',
+          name: 'Back up Docs',
+          srcFs: 'box:Docs',
+          srcLabel: 'box:Docs',
+          dstFs: 'work:Trips',
+          dstLabel: 'work:Trips',
+          options: TransferOptions(),
+          kind: TaskKind.backup,
+        );
+        final home = t.element(find.byType(HomeScreen));
+        final said = await openBackupForRestore(home as WidgetRef, task);
+        await t.pumpAndSettle();
+        expect(said, isNull);
+        expect(shell.split, isTrue);
+        expect(shell.state(0).path, 'Trips/2026');
+        expect(shell.state(1).remote, kDrive);
+        expect(shell.state(1).path, 'Trips');
       }, variant: shellPlatform);
     }
   });

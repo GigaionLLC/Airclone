@@ -131,7 +131,7 @@ is per-address, so somebody guessing at your front door cannot lock you out of y
 
 There is one address and one app. The layout follows the screen: a narrow window gets the phone
 interface, with the bottom bar and the touch-sized rows, and a wide one gets the desktop interface,
-with the sidebar and the two panes. Resizing the window switches between them.
+with the sidebar. Resizing the window switches between them.
 
 ## File names in other scripts
 

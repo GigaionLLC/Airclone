@@ -26,7 +26,7 @@ break.
 A **rebuilt file explorer purpose-built for rclone** — this in-app browser is the **primary, hero
 surface** of Airclone, not a fallback for the OS mount. It **opens single-pane**: one wide explorer,
 because that is the shape a file manager is expected to have (`singlePaneProvider` defaults to
-`true`). A top-bar toggle turns it into the **dual-pane commander** — *two browsable locations plus
+`true`). The `Split` button beside `+` for a new tab turns it into the **dual-pane commander** — *two browsable locations plus
 an action between them* — which is the mode the pane-to-pane mechanics below describe; all of them
 work single-pane too, they just aim at the pane you are in. Either way it opens **many remotes at
 once** (each pane has tabs; any tab targets any remote + path), lets you **add and configure remotes
@@ -46,12 +46,11 @@ folder row**, exactly like dragging into a folder in a native explorer.
 - **Global toolbar (top, 44px):** sidebar show/hide · the Airclone wordmark + version (quieted on the
   OS skins) · a **bandwidth-limit popup menu** — fixed presets (Unlimited / 1M / 5M / 10M / 50M /
   100M) plus "Schedule…", not a slider
-  ([bandwidth_control.dart](../../app/lib/src/ui/bandwidth_control.dart)) · the single-/dual-pane
-  toggle · the inspector toggle (Ctrl+I) · the transfers-dock toggle · then, **only in Advanced
+  ([bandwidth_control.dart](../../app/lib/src/ui/bandwidth_control.dart)) · the inspector toggle (Ctrl+I) · the transfers-dock toggle · then, **only in Advanced
   mode**, Saved tasks, Serve / Share on LAN and Mount as a drive — the last two also hidden outright
   where policy forbids them (the sandboxed Mac App Store build) · keyboard shortcuts (F1) · Settings,
   which is where the look and the theme live. The **file verbs are not here**, on purpose: they sit next to
-  the rows they act on. Add-remote is on the sidebar's CLOUD header; Copy / Move to other pane,
+  the rows they act on. `Split` is in the address row of a pane, after `+`. Add-remote is on the sidebar's CLOUD header; Copy / Move to the other side,
   "Copy / Move / Sync…" and Compare are on the pane's command bar and its row context menus.
   [top_bar.dart](../../app/lib/src/ui/shell/top_bar.dart).
 - **Left sidebar (240px default, collapsible *and* drag-resizable):** three labelled, collapsible
@@ -115,7 +114,7 @@ folder row**, exactly like dragging into a folder in a native explorer.
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────────────────────────┐
-│ ☰  ◉ Airclone v0.8.0                                            [bw ▾] [dual] [i] [⇅] [F1] [⚙] │
+│ ☰  ◉ Airclone v0.8.0                                                   [bw ▾] [i] [⇅] [F1] [⚙] │
 ├────────────────┬───────────────────────────────┬──────────────────────────┬────────────────────┤
 │ LOCATIONS    + │ ⊞gdrive ⊞dropbox >_console +  │ ⊞s3:backups ⊞gdrive   +  │ DETAILS          ✕ │
 │  📁 Projects   │ [gdrive ▾]  ⌂ › Work › Q1     │ [s3:backups ▾] ⌂ › 2026  │ ┌────────────────┐ │
@@ -152,7 +151,7 @@ folder row**, exactly like dragging into a folder in a native explorer.
 `dropMoves` in [drag.dart](../../app/lib/src/ui/layout_kit/drag.dart), and
 [same_disk.dart](../../app/lib/src/state/same_disk.dart) for two local places on one disk.) The drag session declares `DropOperation.copy` and nothing in the drop path
 reads a modifier key: there is no Shift-to-move and no Alt/right-drag menu, so a dropped row can
-never be the one that removed the original. Move is a named verb instead — "Move to other pane" on
+never be the one that removed the original. Move is a named verb instead — "Move to the other side" on
 the pane command bar, cut-then-paste, or "Copy / Move / Sync…" for the full options dialog. Drops are
 **target-aware**: hovering a folder row drops *into* that folder, hovering empty pane space drops at
 the pane path. Every drag produces a real `_async` job in the Job panel — never a silent operation —
@@ -214,7 +213,7 @@ file lists — **deletions first**, then overwrites, then copies, plus "already 
 ([sync_preview.dart](../../app/lib/src/state/sync_preview.dart),
 [sync_preview_dialog.dart](../../app/lib/src/ui/sync_preview_dialog.dart)). Going ahead from that
 preview runs the real thing — the preview *was* the dry run. The pane-to-pane Sync verb has not been
-moved onto it yet. Separately, **Compare with other pane** is its own tool over the same RC method
+moved onto it yet. Separately, **Compare with the other side** is its own tool over the same RC method
 ([folder_tools.dart](../../app/lib/src/ui/folder_tools.dart)); it reports differences and transfers
 nothing.
 
@@ -428,17 +427,15 @@ Touch-first, single-pane **by default** — and no FUSE mount. The shell is chos
 platform: `< 700px` (or a television) gets `MobileHomeScreen`, so an Android tablet in landscape runs
 the desktop shell — see [06-design-system.md](06-design-system.md) for the one real breakpoint.
 
-**The second pane is an opt-in, not an absence.** A split toggle on the primary pane's header (and in
-the `⋯` actions sheet) reveals `paneProvider(1)` beside `paneProvider(0)` in the same resizable
-`PaneSplit` the desktop uses, and the axis is **adaptive**: stacked on a narrow portrait phone,
-side-by-side once the area is wide, with a manual Adaptive / Side-by-side / Stacked cycle that
-overrides the width. Each pane keeps its own slim header so both stay independently navigable, and
-system-back walks the active pane up and then **collapses the split** rather than leaving the app.
-`mobileSplitProvider` + `paneSplitOrientationProvider` in
-[pane_layout.dart](../../app/lib/src/state/pane_layout.dart) ·
+**`Split` shows the second pane, on a phone too.** The sign is in the header of a folder, and with its word above the list of
+locations. It is the split the desktop shell has: `singlePaneProvider` decides, the same button, the same x on each side, and
+the same rule for the room (`sidesFit`). In the `⋯` actions sheet Adaptive / Side by side / Stacked can overrule how the
+sides stand. Each pane keeps its own slim header so both stay independently navigable. System-back walks the active pane up
+and then closes a side that shows the list of locations, before it leaves the app.
+`paneSplitOrientationProvider` in [pane_layout.dart](../../app/lib/src/state/pane_layout.dart) ·
 [mobile_home.dart](../../app/lib/src/ui/mobile_home.dart) (`_MobileBrowser`) ·
-[pane_split.dart](../../app/lib/src/ui/pane_split.dart). The button that takes the place of this toggle in 1.2.1, in every
-style and at every size, is designed in [20-explorer-design.md](20-explorer-design.md), "Two Sides".
+[pane_sides.dart](../../app/lib/src/ui/shell/pane_sides.dart). The design for every style and size is in
+[20-explorer-design.md](20-explorer-design.md), "Two Sides".
 
 The intended headline feature is **system integration**: remotes appearing in the phone's own Files
 app via an Android `DocumentsProvider` / iOS File Provider, toggled per remote. **Neither bridge is
@@ -456,7 +453,7 @@ to the browser once a location is open or a split is up. A television replaces t
 
 **The `+` FAB is not context-aware across tabs.** It renders only on the Files tab, only once a real
 folder is open in the pane it would target (never over a console tab, and in single-pane always pane
-0 — `activePane` can linger at 1 after an "open in other pane" and the FAB must not aim at a hidden
+0 — `activePane` can linger at 1 after "Open on the other side" and the FAB must not aim at a hidden
 pane). It opens the **create sheet**: New folder · Upload from URL · Paste here
 ([mobile_action_sheets.dart](../../app/lib/src/ui/mobile_action_sheets.dart),
 `showMobileCreateSheet`).
