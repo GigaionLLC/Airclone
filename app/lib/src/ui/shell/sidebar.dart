@@ -7,6 +7,7 @@ import '../../rclone/models/remote.dart';
 import '../../state/android_native.dart';
 import '../../state/browser_controller.dart';
 import '../../state/engine_controller.dart';
+import '../../state/explorer_places.dart';
 import '../../state/host_platform.dart';
 import '../../state/local_locations.dart';
 import '../../state/reconnect.dart';
@@ -284,6 +285,29 @@ class _ShellSidebarState extends ConsumerState<ShellSidebar> {
     ];
   }
 
+  // ── What the file manager of this computer has on its left side ─────────────
+  List<Widget> _fromExplorer(bool collapsed) {
+    final places = ref.watch(explorerPlacesOnceProvider);
+    if (places.isEmpty) return const [];
+    final active = ref.watch(activePaneProvider);
+    final open = ref.watch(paneProvider(active).select((s) => s.remote));
+    return [
+      _heading(
+        SideBarGroup.explorer,
+        explorerPlacesName.toUpperCase(),
+        'explorer',
+      ),
+      if (!collapsed)
+        for (final p in places)
+          _tile(
+            p,
+            SideBarGroup.explorer,
+            selected: open == p.remote,
+            onTap: () => openOrToggleRemote(ref, active, p.remote),
+          ),
+    ];
+  }
+
   // ── Cloud (rclone remotes) ─────────────────────────────────────────────────
   List<Widget> _cloud(AircloneColors c, bool collapsed) {
     final active = ref.watch(activePaneProvider);
@@ -439,7 +463,9 @@ class _ShellSidebarState extends ConsumerState<ShellSidebar> {
                         c,
                         collapsed.contains('locations'),
                       ),
-                      SideBarGroup.explorer => const <Widget>[],
+                      SideBarGroup.explorer => _fromExplorer(
+                        collapsed.contains('explorer'),
+                      ),
                       SideBarGroup.computer => _disks(
                         collapsed.contains('disks'),
                       ),

@@ -739,14 +739,27 @@ access` (or `Add to Favorites` ...) and nothing is copied. On the middle of a ro
 `Move to` with the name of that folder, and the files go into it. Files cannot be pinned, only folders.
 If your hand slips off the edge while you let go, the folder is still pinned and nothing is copied.
 
-**From Explorer** (Windows Style, on a Windows computer) is a group of its own below `Quick access`. It shows
+**Folders for your clouds.** With many clouds, sort them into folders and subfolders, such as `Work` with
+`Clients` in it. In the menu of a cloud choose `Move to folder` → `New folder…`, or pick a folder you have. You
+can also drag a cloud onto a folder, or right-click the heading of your clouds and choose `New folder…`. Click a
+folder to fold it. Its own menu has `Rename…`, `New folder inside…`, `Move to folder` and `Remove the folder`;
+removing it never removes a cloud, they only move one level up. All of this is only about the list: nothing
+changes in your clouds. The folders come along when you [export your remotes](config-and-devices.md#folders-for-your-clouds)
+to another device. A television shows the clouds without their folders.
+
+**From Explorer** (on a Windows computer) is a group of its own below your pins, in every style. It shows
 the Quick access of Windows Explorer, and the folders that OneDrive, Proton Drive, iCloud Drive and similar
 programs keep on your computer, in the same order as Explorer. Airclone only shows this list: pin or remove
 something in Explorer, and it changes here when you come back to the Airclone window. Click the heading to fold
-the group; it stays folded after a restart. To hide it, right-click the heading and choose `Hide "From
+the group. To hide it, right-click the heading, or one of its folders, and choose `Hide "From
 Explorer"`. The menu of every other heading brings it back, and so does **Settings → Appearance → Show "From
-Explorer" in the navigation pane**. These are ordinary folders on your computer. To keep one in Airclone's own
+Explorer" in the side bar**. These are ordinary folders on your computer. To keep one in Airclone's own
 `Quick access` too, choose `Pin to Quick access` in its menu.
+
+On a Mac the group is called **From Finder** and has the folders of iCloud Drive, OneDrive, Google Drive and
+similar programs. macOS does not let other apps read Finder's own favorites, so those are not in it. The Mac App
+Store version does not have the group. On Linux it is **From the file manager**: the bookmarks of Files, Nemo
+and Thunar, and the places you added to Dolphin. Linux Style shows them below its bookmarks, without a heading.
 
 **Move a pin** by dragging it to another spot. Or use `Move up` and `Move down` in its menu, or
 `Alt+Shift+↑` and `Alt+Shift+↓` while it has the keyboard. With a finger, hold it and then drag; on a phone

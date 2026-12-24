@@ -132,11 +132,11 @@ class MacCompactBrowse extends ConsumerWidget {
     final groups = [
       for (final g in macCompactSide.watchGroups(ref))
         (
-          macCompactSide.groups[g]!,
+          macCompactSide.nameOf(g)!,
           switch (g) {
             SideBarGroup.pins => macCompactSide.watchPins(ref),
             SideBarGroup.clouds => remotes.valueOrNull ?? const <KitPlace>[],
-            SideBarGroup.explorer => const <KitPlace>[],
+            SideBarGroup.explorer => ref.watch(explorerPlacesOnceProvider),
             SideBarGroup.computer => ref.watch(drivePlacesProvider),
           },
           g != SideBarGroup.computer,

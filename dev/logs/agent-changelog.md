@@ -13,6 +13,20 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-24 16:30] - Folders for clouds, and the file managers of Mac and Linux
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/cloud_folders.dart`, `app/lib/src/ui/layout_kit/cloud_tree.dart`, `cloud_folder_actions.dart`,
+`side_list.dart`, `side_order.dart`, `places.dart`, the side bar and the phone page of every style,
+`app/lib/src/native/file_manager_places*.dart`, `config_transfer_controller.dart`, tests, the guide, `dev/releases/v1.2.1.md`
+**Database/API Changes:** A new key in the sections of rclone.conf, `airclone_folder`, written with `config/update`. A new value
+`cloud_folders_v1` in the preferences (empty and folded folders of this device)
+**Summary:** Clouds can be sorted into folders and subfolders (Jake 2026-12-24). A key and not a comment, because rclone can carry a
+comment over to the next section and no call returns one. The key was tried with rclone 1.76.1: it is passed over, survives every
+write and is in `config/dump`. `all: true` keeps rclone from starting a sign-in when it is written. `From Explorer` is in every
+style now, and has a counterpart on a Mac (`~/Library/CloudStorage`, iCloud Drive) and on Linux (GTK bookmarks, Dolphin). An
+import no longer counts rclone's notice about the shared client ID of Google Drive as a failure.
+
 ## [2026-12-24 15:30] - Windows Explorer's Quick access in the navigation pane
 
 **Agent:** Claude Code (Claude Opus 5.6)

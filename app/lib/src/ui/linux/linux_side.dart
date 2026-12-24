@@ -24,6 +24,7 @@ import 'linux_style.dart';
 const linuxSide = KitSide(
   groups: {
     SideBarGroup.pins: 'Bookmarks',
+    SideBarGroup.explorer: 'From the file manager',
     SideBarGroup.clouds: 'Remotes',
     SideBarGroup.computer: 'Disks',
   },

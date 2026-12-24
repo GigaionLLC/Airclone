@@ -11,7 +11,6 @@ import 'package:airclone/src/ui/layout_kit/service_logo.dart';
 import 'package:airclone/src/ui/theme/tokens.dart';
 import 'package:airclone/src/native/explorer_places.dart';
 import 'package:airclone/src/state/explorer_places.dart';
-import 'package:airclone/src/ui/explorer/explorer_side.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
@@ -151,7 +150,7 @@ void main() {
         ],
       );
       await _loaded(t);
-      await t.tap(find.text(kExplorerPlaces), buttons: kSecondaryButton);
+      await t.tap(find.text(explorerPlacesName), buttons: kSecondaryButton);
       await _loaded(t);
       await explorerShot(t, 'logo_from_explorer_${b.name}', whole: true);
     }, variant: shellPlatform);

@@ -126,6 +126,22 @@ On a computer, `Export` asks where to save the file. A phone has no save dialog,
 the share sheet instead: on an iPhone or iPad pick **Save to Files**; on Android pick a files app,
 Drive, or wherever you want it.
 
+## Folders for your clouds
+
+The folders that sort your clouds in the side bar ([how to make them](browsing.md#pinned-folders-and-the-order-of-the-side-bar))
+are written into your rclone config, one line for each cloud:
+
+```ini
+[website]
+type = sftp
+host = files.example.com
+airclone_folder = Work/Clients
+```
+
+So they go along with every export, QR transfer and copy of the config file, and Airclone on the other device shows
+the same folders. rclone itself passes over this line. You can also type it by hand: `/` stands between a folder and
+the one inside it. Folders with nothing in them, the order, and what is folded stay on each device.
+
 ## Importing from a file
 
 **Settings → Config → Import & export → `Import File Config`** → `Choose a file…`. Available on every

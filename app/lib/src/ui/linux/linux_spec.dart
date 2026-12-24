@@ -4,6 +4,7 @@ library;
 import '../../state/app_layout.dart';
 import '../../state/device_form.dart';
 import '../commands/app_commands.dart';
+import '../layout_kit/explorer_places_row.dart';
 import '../layout_kit/text_size.dart';
 import '../layouts/layout_page.dart';
 import '../layouts/layout_session.dart';
@@ -42,7 +43,7 @@ final linuxSpec = LayoutSpec(
   },
   extras: MoreCommands.allIds,
   namesBin: true,
-  settings: const [TitleBarSettingsRow()],
+  settings: const [TitleBarSettingsRow(), ExplorerPlacesSettingsRow()],
   enter: (ref, {required keepTabs}) =>
       ref.read(layoutSessionProvider(AppLayout.linux).notifier).enter(),
   leave: (ref, {required keepTabs}) => ref

@@ -3,8 +3,7 @@ import 'package:airclone/src/state/explorer_places.dart';
 import 'package:airclone/src/state/layout_options.dart';
 import 'package:airclone/src/state/local_locations.dart';
 import 'package:airclone/src/ui/explorer/explorer_nav_pane_row.dart';
-import 'package:airclone/src/ui/explorer/explorer_places_row.dart';
-import 'package:airclone/src/ui/explorer/explorer_side.dart';
+import 'package:airclone/src/ui/layout_kit/explorer_places_row.dart';
 import 'package:airclone/src/ui/layout_kit/menu_panel.dart';
 import 'package:airclone/src/ui/layout_kit/places.dart';
 import 'package:airclone/src/ui/theme/tokens.dart';
@@ -137,7 +136,7 @@ void main() {
   ) async {
     await _pump(t);
     final rows = _rows(t);
-    final at = rows.indexOf(kExplorerPlaces);
+    final at = rows.indexOf(explorerPlacesName);
     expect(at, greaterThan(rows.indexOf('Quick access')));
     expect(at, lessThan(rows.indexOf('This PC')));
     expect(rows.sublist(at + 1, at + 1 + _folders.length), [
@@ -173,10 +172,10 @@ void main() {
     t,
   ) async {
     final shell = await _pump(t);
-    await _menuOf(t, kExplorerPlaces);
-    await t.tap(find.text('Hide “$kExplorerPlaces”'));
+    await _menuOf(t, explorerPlacesName);
+    await t.tap(find.text('Hide “$explorerPlacesName”'));
     await t.pumpAndSettle();
-    expect(_rows(t), isNot(contains(kExplorerPlaces)));
+    expect(_rows(t), isNot(contains(explorerPlacesName)));
     expect(shell.container.read(explorerSidePlacesProvider), isEmpty);
     expect(
       LayoutOptions.fromJson(
@@ -185,14 +184,14 @@ void main() {
       isFalse,
     );
     await _menuOf(t, 'This PC');
-    await t.tap(find.text('Show “$kExplorerPlaces”'));
+    await t.tap(find.text('Show “$explorerPlacesName”'));
     await t.pumpAndSettle();
-    expect(_rows(t), contains(kExplorerPlaces));
+    expect(_rows(t), contains(explorerPlacesName));
   }, variant: shellPlatform);
 
   testWidgets('folded, it is still folded after a restart', (t) async {
     final shell = await _pump(t);
-    await t.tap(_row(kExplorerPlaces));
+    await t.tap(_row(explorerPlacesName));
     await t.pumpAndSettle();
     expect(_rows(t), isNot(contains('Trips')));
     final options = shell.container.read(layoutOptionsProvider);
@@ -208,9 +207,9 @@ void main() {
       size: const Size(1100, 900),
       prefs: kExplorerPrefs,
     );
-    expect(_rows(t), isNot(contains(kExplorerPlaces)));
+    expect(_rows(t), isNot(contains(explorerPlacesName)));
     await _menuOf(t, 'This PC');
-    expect(find.textContaining(kExplorerPlaces), findsNothing);
+    expect(find.textContaining(explorerPlacesName), findsNothing);
     await t.pumpWidget(
       ProviderScope(
         key: UniqueKey(),

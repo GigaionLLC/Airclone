@@ -21,6 +21,7 @@ import 'mac_style.dart';
 
 const _groups = {
   SideBarGroup.pins: 'Favorites',
+  SideBarGroup.explorer: 'From Finder',
   SideBarGroup.clouds: 'Cloud',
   SideBarGroup.computer: 'Locations',
 };
@@ -95,6 +96,6 @@ void showMacGroupMenu(
     context,
     kitGroupRows(ref, side, group),
     at: at,
-    title: side.groups[group]!,
+    title: side.nameOf(group)!,
   ),
 );

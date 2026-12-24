@@ -427,11 +427,11 @@ class _PlacesState extends ConsumerState<_Places> {
       for (final g in macSide.watchGroups(ref))
         (
           g,
-          macSide.groups[g]!,
+          macSide.nameOf(g)!,
           switch (g) {
             SideBarGroup.pins => macSide.watchPins(ref),
             SideBarGroup.clouds => [for (final r in clouds) ?r.place],
-            SideBarGroup.explorer => const <KitPlace>[],
+            SideBarGroup.explorer => ref.watch(explorerPlacesOnceProvider),
             SideBarGroup.computer => ref.watch(drivePlacesProvider),
           },
         ),
@@ -451,7 +451,7 @@ class _PlacesState extends ConsumerState<_Places> {
       // Where a folder of this computer is only there once it was added, the
       // way to do that is on the page and not only in a menu.
       final addsFolder = pins && needsGrant;
-      if (places.isEmpty && group == SideBarGroup.computer) continue;
+      if (places.isEmpty && !pins && !cloud) continue;
       final closed = folded.contains(title);
       // The gaps between its places, which those of a disk have not.
       KitGap? gap(int at) => switch (group) {

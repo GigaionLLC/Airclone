@@ -14,6 +14,8 @@ import '../../state/app_layout.dart';
 import '../../state/arranged_layout.dart';
 import '../../state/bookmarks_controller.dart';
 import '../../state/cloud_folders.dart';
+import '../../state/explorer_places.dart';
+import '../../state/layout_options.dart';
 import '../../state/local_locations.dart';
 import '../../state/side_bar_order.dart';
 import '../pane_drag.dart';
@@ -37,7 +39,7 @@ class KitSide {
     this.icons,
   });
 
-  /// In the order of this style, with what menus call them.
+  /// In the order of this style, with what menus call them; see [nameOf].
   final Map<SideBarGroup, String> groups;
 
   /// What a label says that floats over a gap between the pins.
@@ -69,8 +71,16 @@ class KitSide {
     IconData folder,
     IconData rename,
     IconData remove,
+    IconData show,
+    IconData hide,
   })?
   icons;
+
+  /// What [group] is called; null when it is not in this style.
+  String? nameOf(SideBarGroup? group) =>
+      group == SideBarGroup.explorer && groups.containsKey(group)
+      ? explorerPlacesName
+      : groups[group];
 
   Provider<List<KitPlace>> get _pins =>
       locationsFirst ? locationsThenPinsProvider : pinnedPlacesProvider;
@@ -279,6 +289,7 @@ List<KitMenuEntry> kitGroupRows(
   final moved =
       order.of(SideBarList.groups).isNotEmpty ||
       order.of(SideBarList.clouds).isNotEmpty;
+  final hides = _explorerSwitch(ref, side);
   return [
     if (group == SideBarGroup.clouds) ...[
       KitMenuItem(
@@ -297,7 +308,25 @@ List<KitMenuEntry> kitGroupRows(
       tooltip: 'Of the groups and the clouds. The pins stay as they are.',
       onSelected: reset,
     ),
+    if (hides != null) ...[const KitMenuSeparator(), hides],
   ];
+}
+
+/// Hides the group from the file manager of this computer, or brings it back. Null
+/// where there is none.
+KitMenuItem? _explorerSwitch(WidgetRef ref, KitSide side) {
+  final name = side.nameOf(SideBarGroup.explorer);
+  if (name == null || ref.read(explorerPlacesReaderProvider) == null) {
+    return null;
+  }
+  final shown = ref.read(layoutOptionsProvider).explorerPlaces;
+  return KitMenuItem(
+    label: shown ? 'Hide “$name”' : 'Show “$name”',
+    icon: shown ? side.icons?.hide : side.icons?.show,
+    onSelected: () => ref
+        .read(layoutOptionsProvider.notifier)
+        .change((o) => o.copyWith(explorerPlaces: !shown)),
+  );
 }
 
 /// What the menu of [place] ends with. Without [withGroup] only the place
@@ -317,8 +346,14 @@ List<KitMenuEntry> kitPlaceMoveRows(
     KitPlaceKind.drive => SideBarGroup.computer,
     KitPlaceKind.folder => null,
   };
-  final name = withGroup ? side.groups[group] : null;
+  final name = withGroup ? side.nameOf(group) : null;
+  final hides =
+      place.kind == KitPlaceKind.folder &&
+          ref.read(explorerSidePlacesProvider).any((p) => identical(p, place))
+      ? _explorerSwitch(ref, side)
+      : null;
   final rows = <KitMenuEntry>[
+    ?hides,
     if (folders && place.kind == KitPlaceKind.remote && !place.remote.isLocal)
       cloudToFolder(ref, side, place.remote.name, spot?.folder ?? ''),
     if (spot != null) ..._steps(side, spot),

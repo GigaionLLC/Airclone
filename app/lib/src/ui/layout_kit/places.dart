@@ -151,7 +151,8 @@ final drivePlacesProvider = Provider<List<KitPlace>>(
   ],
 );
 
-/// What Windows Explorer has on its left side. They are changed there, so none of
+/// What the file manager of this computer has on its left side, such as Windows
+/// Explorer. They are changed there, so none of
 /// them can be moved or taken away here. Empty when the user hides them.
 final explorerSidePlacesProvider = Provider<List<KitPlace>>(
   (ref) => ref.watch(layoutOptionsProvider.select((o) => o.explorerPlaces))
@@ -161,6 +162,16 @@ final explorerSidePlacesProvider = Provider<List<KitPlace>>(
         ]
       : const [],
 );
+
+/// The same with each folder once. Explorer has one that a program keeps a second
+/// time when it is pinned as well.
+final explorerPlacesOnceProvider = Provider<List<KitPlace>>((ref) {
+  final seen = <String>{};
+  return [
+    for (final p in ref.watch(explorerSidePlacesProvider))
+      if (seen.add(p.address)) p,
+  ];
+});
 
 KitPlace _local(LocalLocation l, KitPlaceKind kind) => KitPlace(
   kind: kind,

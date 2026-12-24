@@ -22,6 +22,7 @@ const _pinTo = 'Pin to the sidebar';
 const aircloneSide = KitSide(
   groups: {
     SideBarGroup.pins: 'Locations',
+    SideBarGroup.explorer: 'From Explorer',
     SideBarGroup.computer: 'Disks',
     SideBarGroup.clouds: 'Cloud',
   },

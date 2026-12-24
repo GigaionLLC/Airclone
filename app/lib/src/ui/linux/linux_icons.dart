@@ -61,9 +61,12 @@ Glyph? linuxCommandGlyph(AppCommand c, CommandScope s) =>
 
 Glyph linuxPlaceGlyph(KitPlace place) => switch (place.kind) {
   KitPlaceKind.remote => Glyph.cloud,
-  KitPlaceKind.favorite ||
-  KitPlaceKind.folder => linuxFolderGlyph(place.remote, place.path),
-  KitPlaceKind.location || KitPlaceKind.drive => switch (place.localKind) {
+  KitPlaceKind.favorite => linuxFolderGlyph(place.remote, place.path),
+  KitPlaceKind.folder when place.localKind == null || place.path.isNotEmpty =>
+    linuxFolderGlyph(place.remote, place.path),
+  KitPlaceKind.location ||
+  KitPlaceKind.folder ||
+  KitPlaceKind.drive => switch (place.localKind) {
     LocalKind.home => Glyph.home,
     LocalKind.desktop => Glyph.desktop,
     LocalKind.documents => Glyph.document,

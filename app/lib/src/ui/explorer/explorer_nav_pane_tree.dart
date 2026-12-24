@@ -8,6 +8,7 @@ import '../../rclone/models/job.dart';
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
 import '../../state/engine_controller.dart';
+import '../../state/explorer_places.dart';
 import '../../state/hidden_files.dart';
 import '../../state/jobs_controller.dart';
 import '../../state/layout_options.dart';
@@ -19,7 +20,6 @@ import '../../state/windows_disks.dart';
 import '../layout_kit/cloud_tree.dart';
 import '../layout_kit/places.dart';
 import '../layout_kit/side_list.dart';
-import 'explorer_side.dart' show kExplorerPlaces;
 
 /// What is unfolded in the navigation pane, and the folders known so far.
 @immutable
@@ -655,7 +655,7 @@ List<ExplorerNavItem> explorerNavItems({
       ExplorerNavItem(
         kind: ExplorerNavKind.explorer,
         id: ExplorerNavTree.explorerHead,
-        label: kExplorerPlaces,
+        label: explorerPlacesName,
         canExpand: true,
         expanded: open,
         group: group,

@@ -411,7 +411,7 @@ class KitSideListState extends ConsumerState<KitSideList> {
     String? where(String way, SideBarGroup beside, double edge) =>
         beside == moving || _isSeen(edge)
         ? null
-        : '$way “${widget.side.groups[beside]}”';
+        : '$way “${widget.side.nameOf(beside)}”';
     for (final (g, r) in all) {
       // Of what is on screen of it.
       if (y < r.intersect(view).center.dy) {
@@ -775,7 +775,7 @@ class _KitSideRowState extends State<KitSideRow> {
         folder: folder,
         name:
             widget.place?.label ??
-            list.widget.side.groups[group] ??
+            list.widget.side.nameOf(group) ??
             cloudFolderName(folder ?? ''),
         picture: scope.look.picture,
         onHold: scope.fingers ? widget.onMenu : null,

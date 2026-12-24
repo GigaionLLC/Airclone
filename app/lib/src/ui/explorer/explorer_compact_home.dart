@@ -282,7 +282,7 @@ class ExplorerFolderTile extends StatelessWidget {
                             ? FluentIcons.chevron_right_16_regular
                             : FluentIcons.chevron_down_16_regular,
                         size: 16,
-                        color: row.empty ? s.c.textFaint : s.c.textMuted,
+                        color: row.empty ? Colors.transparent : s.c.textMuted,
                       ),
                       const SizedBox(width: Space.x2),
                       Icon(

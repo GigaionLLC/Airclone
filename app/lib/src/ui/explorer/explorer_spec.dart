@@ -11,7 +11,7 @@ import '../settings_screen.dart' show TitleBarSettingsRow;
 import 'explorer_form.dart';
 import 'explorer_keys.dart';
 import 'explorer_messages.dart';
-import 'explorer_places_row.dart';
+import '../layout_kit/explorer_places_row.dart';
 import 'explorer_session.dart';
 import 'explorer_shell.dart';
 import 'explorer_style.dart';

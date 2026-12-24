@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/explorer_places.dart';
+import '../../state/host_platform.dart';
 import '../../state/layout_options.dart';
 import '../theme/tokens.dart';
-import 'explorer_side.dart';
 
-/// The switch for the group [kExplorerPlaces], on Windows only.
+/// The switch for the group from the file manager of this computer.
 class ExplorerPlacesSettingsRow extends ConsumerWidget {
   const ExplorerPlacesSettingsRow({super.key});
 
@@ -26,13 +26,19 @@ class ExplorerPlacesSettingsRow extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Show “$kExplorerPlaces” in the navigation pane',
+                    'Show “$explorerPlacesName” in the side bar',
                     style: TextStyle(color: c.text, fontSize: 13),
                   ),
                   Text(
-                    'The Quick access of Windows Explorer, and the folders of '
-                    'OneDrive and other cloud programs. You change it in '
-                    'Explorer, and Airclone follows.',
+                    HostPlatform.isMacOS
+                        ? 'The folders of iCloud Drive, OneDrive and other cloud '
+                              'programs on this Mac.'
+                        : HostPlatform.isLinux
+                        ? 'The bookmarks of Files, Dolphin and similar programs. '
+                              'You change them there, and Airclone follows.'
+                        : 'The Quick access of Windows Explorer, and the folders '
+                              'of OneDrive and other cloud programs. You change it '
+                              'in Explorer, and Airclone follows.',
                     style: TextStyle(color: c.textFaint, fontSize: 11),
                   ),
                 ],

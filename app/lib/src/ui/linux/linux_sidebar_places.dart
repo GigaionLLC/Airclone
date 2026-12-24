@@ -296,7 +296,9 @@ class _LinuxSidebarPlacesState extends ConsumerState<LinuxSidebarPlaces> {
       tooltip: place == null ? null : addressOf(place.remote, place.path),
       state: state,
       icon: !waits
-          ? place == null || place.remote.isLocal || place.path.isNotEmpty
+          ? place == null ||
+                    place.remote.isLocal && place.remote.service == null ||
+                    place.path.isNotEmpty
                 ? null
                 : ServiceLogo(
                     place.remote,
@@ -360,6 +362,11 @@ class _LinuxSidebarPlacesState extends ConsumerState<LinuxSidebarPlaces> {
     ].where(_isHome).firstOrNull;
     // The own folders of this computer, and what was pinned.
     final pins = linuxSide.watchPins(ref);
+    // What the file manager of this computer has, which is there only once.
+    final own = [
+      for (final p in ref.watch(explorerPlacesOnceProvider))
+        if (!pins.any((q) => q.address == p.address)) p,
+    ];
     final clouds = ref.watch(cloudRowsProvider).valueOrNull ?? const [];
     final cloud = [for (final r in clouds) ?r.place];
     final disks = [
@@ -368,7 +375,7 @@ class _LinuxSidebarPlacesState extends ConsumerState<LinuxSidebarPlaces> {
     ];
     // The deepest place that holds the open folder.
     KitPlace? open;
-    for (final p in [?home, ...pins, ...cloud, ...disks]) {
+    for (final p in [?home, ...pins, ...own, ...cloud, ...disks]) {
       if (here == null || !placeIsWithin(here, p.address)) continue;
       if (p.address.length > (open?.address.length ?? 0)) open = p;
     }
@@ -499,7 +506,7 @@ class _LinuxSidebarPlacesState extends ConsumerState<LinuxSidebarPlaces> {
               ),
             ],
             SideBarGroup.pins => all(g, placeRowsOf(SideBarList.pins, pins)),
-            SideBarGroup.explorer => const <Widget>[],
+            SideBarGroup.explorer => [for (final p in own) row(p, group: g)],
             SideBarGroup.clouds => [
               ...all(g, clouds),
               if (remotes.hasError && clouds.isEmpty)

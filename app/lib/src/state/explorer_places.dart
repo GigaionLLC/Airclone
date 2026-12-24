@@ -1,6 +1,7 @@
-/// The left side of Windows Explorer, for people who come from there: its Quick
-/// access and the folders that OneDrive, Proton Drive and others keep on this
-/// computer. Airclone only shows it. It is changed in Explorer.
+/// The left side of the file manager of this computer, for people who come from
+/// there: the Quick access of Windows Explorer, the bookmarks of the file managers
+/// of Linux, and the folders that OneDrive, Proton Drive and others keep here.
+/// Airclone only shows it. It is changed there.
 library;
 
 import 'dart:async';
@@ -10,6 +11,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../native/explorer_places.dart';
+import '../native/file_manager_places.dart';
 import '../rclone/models/remote.dart';
 import 'host_platform.dart';
 import 'local_locations.dart';
@@ -17,19 +19,38 @@ import 'local_locations.dart';
 typedef ExplorerPlacesReader =
     Future<(List<ExplorerFolder>, Map<String, String>)> Function();
 
-/// Null where there is no Windows Explorer, and in a test, which must not show
+/// What the group is called: short, and it says that this is not Airclone's own
+/// list.
+String get explorerPlacesName => HostPlatform.isMacOS
+    ? 'From Finder'
+    : HostPlatform.isLinux
+    ? 'From the file manager'
+    : 'From Explorer';
+
+/// Null where there is no file manager to ask, and in a test, which must not show
 /// the folders of the computer it runs on.
-final explorerPlacesReaderProvider = Provider<ExplorerPlacesReader?>(
-  (_) =>
-      !kIsWeb &&
-          HostPlatform.isWindows &&
-          !HostPlatform.environment.containsKey('FLUTTER_TEST')
-      ? () async => (
-          await compute(windowsExplorerFolders, null),
-          await compute(windowsKnownFolders, null),
-        )
-      : null,
-);
+final explorerPlacesReaderProvider = Provider<ExplorerPlacesReader?>((ref) {
+  final env = HostPlatform.environment;
+  if (kIsWeb || env.containsKey('FLUTTER_TEST')) return null;
+  if (HostPlatform.isWindows) {
+    return () async => (
+      await compute(windowsExplorerFolders, null),
+      await compute(windowsKnownFolders, null),
+    );
+  }
+  final home = env['HOME'] ?? '';
+  // The version of the Mac App Store sees only folders that were added to it.
+  if (!home.startsWith('/') || ref.watch(foldersNeedGrantProvider)) return null;
+  if (HostPlatform.isMacOS) {
+    return () async =>
+        (await compute(macFinderFolders, home), homeFolders(home));
+  }
+  if (HostPlatform.isLinux) {
+    return () async =>
+        (await compute(linuxFileManagerFolders, {...env}), homeFolders(home));
+  }
+  return null;
+});
 
 /// What Explorer has there, from the top down. Empty until it has answered.
 final explorerPlacesProvider =
@@ -100,7 +121,10 @@ List<LocalLocation> explorerLocations(
   List<ExplorerFolder> folders,
   Map<String, String> known,
 ) {
-  String key(String path) => fsRoot(path).toLowerCase();
+  // Two folders of Linux can differ in nothing else.
+  String key(String path) => path.startsWith('/') && HostPlatform.isLinux
+      ? fsRoot(path)
+      : fsRoot(path).toLowerCase();
   final kinds = {
     for (final MapEntry(key: name, value: path) in known.entries)
       key(path): LocalKind.values.asNameMap()[name],
@@ -108,8 +132,8 @@ List<LocalLocation> explorerLocations(
   final seen = <String>{};
   return [
     for (final f in folders)
-      // Only what has a letter or a server, and each of them once.
-      if (RegExp(r'^([A-Za-z]:|\\\\)').hasMatch(f.path) &&
+      // Only what has a letter, a server or a path, and each of them once.
+      if (RegExp(r'^([A-Za-z]:|\\\\|/)').hasMatch(f.path) &&
           seen.add('${f.program != null} ${key(f.path)}'))
         LocalLocation(
           remote: Remote(
