@@ -287,7 +287,8 @@ the same way — see [Photo backup on Android](photos-android.md).
   iPad, iOS decides when. On Windows and Android, check that **Also run while Airclone is closed** is
   ticked on the task's schedule.
 - **Everything scheduled has stopped.** Look for the paused banner in **Saved
-  tasks** — one task tripping the delete guard stops them all until you resume.
+  tasks** — one task tripping the delete guard stops them all until you resume, and
+  so does going back to a copy of your settings.
 - **The backup folder keeps growing.** It is meant to. Deletions at the source are
   never copied forward, and versions are only removed when you ask. Use **Clean up
   old versions…**.

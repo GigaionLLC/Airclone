@@ -36,7 +36,6 @@ import '../state/jobs_controller.dart';
 import '../state/local_locations.dart';
 import '../state/open_external.dart';
 import '../state/native_actions_policy.dart';
-import '../state/os_integration.dart';
 import '../state/recent_locations.dart';
 import '../rclone/models/mount_options.dart';
 import '../state/mount_defaults.dart';
@@ -51,6 +50,7 @@ import '../state/tray_controller.dart';
 import '../state/title_bar.dart';
 import '../state/window_backdrop.dart';
 import 'beta_engine_section.dart';
+import 'commands/file_actions.dart' show revealInFiles;
 import 'config_encryption_dialog.dart';
 import 'config_export_dialog.dart';
 import 'format.dart';
@@ -759,7 +759,7 @@ class _ConfigSectionState extends ConsumerState<_ConfigSection> {
   Future<void> _openFolder() async {
     final p = _activePath;
     if (p == null) return;
-    await ref.read(osIntegrationProvider).revealInFileManager(p);
+    await revealInFiles(context, ref, p);
   }
 
   @override
@@ -3163,9 +3163,7 @@ class _InstallUpdateButton extends ConsumerWidget {
                   ),
                   if (ref.watch(revealEnabledProvider))
                     TextButton(
-                      onPressed: () => ref
-                          .read(osIntegrationProvider)
-                          .revealInFileManager(file.path),
+                      onPressed: () => revealInFiles(context, ref, file.path),
                       child: const Text('Show the file'),
                     ),
                 ],

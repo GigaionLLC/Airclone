@@ -435,7 +435,7 @@ void main() {
     await shell.choose('Size');
     expect(views.byTypeIn(shell.state(0)), isNull);
     expect(shell.state(0).sortKey, SortKey.size);
-    expect(shell.state(0).ascending, isFalse, reason: 'the direction stays');
+    expect(shell.state(0).ascending, isFalse, reason: 'the largest first');
   });
 
   _test('switching to Airclone and back keeps every place', (t) async {

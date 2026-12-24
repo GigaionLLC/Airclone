@@ -164,11 +164,11 @@ void main() {
     await r.choose('Sort');
     await explorerShot(t, 'commands_overflow_light');
     await r.choose('Size');
-    expect(r.state(0).sortKey, SortKey.size);
+    expect((r.state(0).sortKey, r.state(0).ascending), (SortKey.size, false));
     await r.resize(1280);
     await r.press('sort');
-    await r.choose('Descending');
-    expect((r.state(0).sortKey, r.state(0).ascending), (SortKey.size, false));
+    await r.choose('Ascending');
+    expect((r.state(0).sortKey, r.state(0).ascending), (SortKey.size, true));
   }, variant: shellPlatform);
 
   testWidgets('View shows what is on, on the button too', (t) async {

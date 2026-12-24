@@ -643,21 +643,51 @@ Future<void> checksumsOf(
 String? localOsPath(Remote? remote, String path) =>
     remote == null || !remote.isLocal ? null : '${remote.fs}$path';
 
-/// False when nothing opened, such as when the system has no app for [loc].
+/// False when nothing opened, such as when the system has no app for [loc]. For
+/// who has another way to show it then: [openInDefaultApp] says so.
 Future<bool> openLocal(WidgetRef ref, BrowserState state, EntryLoc loc) async {
   final p = localOsPath(state.remote, loc.path);
   return p != null &&
       await ref.read(osIntegrationProvider).openWithDefaultApp(p);
 }
 
-Future<void> revealLocal(
+/// "Open with default app" for the file at [osPath] on this computer.
+Future<void> openInDefaultApp(
+  BuildContext context,
   WidgetRef ref,
-  BrowserState state,
-  EntryLoc loc,
+  String osPath,
+) => _orSay(
+  context,
+  ref,
+  (os) => os.openWithDefaultApp(osPath),
+  'Could not open the file.',
+);
+
+/// "Show in Explorer", or what the file manager is called, for [osPath].
+Future<void> revealInFiles(
+  BuildContext context,
+  WidgetRef ref,
+  String osPath,
+) => _orSay(
+  context,
+  ref,
+  (os) => os.revealInFileManager(osPath),
+  'Could not open the file manager.',
+);
+
+/// A menu item that does nothing and says nothing looks broken.
+Future<void> _orSay(
+  BuildContext context,
+  WidgetRef ref,
+  Future<bool> Function(OsIntegration os) run,
+  String failed,
 ) async {
-  final p = localOsPath(state.remote, loc.path);
-  if (p == null) return;
-  await ref.read(osIntegrationProvider).revealInFileManager(p);
+  // The menu or panel it was picked in may be gone by then.
+  final w = windowOf(context, ref);
+  if (await run(ref.read(osIntegrationProvider)) || !w.context.mounted) return;
+  ScaffoldMessenger.maybeOf(
+    w.context,
+  )?.showSnackBar(SnackBar(content: Text(failed)));
 }
 
 /// Put [paths] on the system clipboard as text, one a line.

@@ -436,7 +436,11 @@ abstract final class AppCommands {
     icon: (_) => Icons.open_in_new_outlined,
     applies: (s) =>
         s.oneFile != null && s.remote!.isLocal && HostPlatform.isDesktop,
-    run: (s) => openLocal(s.ref, s.state, s.oneFile!),
+    run: (s) => openInDefaultApp(
+      s.context,
+      s.ref,
+      localOsPath(s.remote, s.oneFile!.path)!,
+    ),
   );
 
   static final openExternal = AppCommand(
@@ -521,7 +525,8 @@ abstract final class AppCommands {
         s.remote!.isLocal &&
         HostPlatform.isDesktop &&
         subprocessAllowedHere,
-    run: (s) => revealLocal(s.ref, s.state, s.one!),
+    run: (s) =>
+        revealInFiles(s.context, s.ref, localOsPath(s.remote, s.one!.path)!),
   );
 
   /// In the one folder that is meant.
@@ -806,17 +811,18 @@ abstract final class AppCommands {
             :final order,
           )) {
             if (_hitColumn(key) case final by?) {
-              s.controller.sortSearch(by, up: order?.up ?? true);
+              s.controller.sortSearch(
+                by,
+                up: s.spec.explorerViews && order?.by != by
+                    ? null
+                    : order?.up ?? true,
+              );
             }
             return;
           }
           if (_sortedBy(s) == key) return;
           if (s.spec.explorerViews) {
-            final up = _sortsUp(s);
-            final views = s.ref.read(explorerViewProvider.notifier);
-            views.sortBy(s.pane, key);
-            // Sorting by the same column again turns it round.
-            if (!up) views.sortBy(s.pane, key);
+            s.ref.read(explorerViewProvider.notifier).sortBy(s.pane, key);
             return;
           }
           s.controller.setSort(

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io' show ProcessResult;
 
 import 'package:airclone/src/state/advanced_mode.dart';
@@ -147,6 +148,32 @@ void main() {
 
       expect(container.read(schedulerPausedProvider), isNull);
       expect(find.text('Scheduling is paused'), findsNothing);
+    });
+
+    testWidgets('says so when the tasks came back with a copy', (t) async {
+      final pause = SchedulerPause.putBack(DateTime(2026, 1, 5, 14, 20));
+      SharedPreferences.setMockInitialValues({
+        kSchedulerPausedKey: jsonEncode(pause.toJson()),
+      });
+      final container = await pump(
+        t,
+        (ctx, ref) => TextButton(
+          onPressed: () => showTasksDialog(ctx),
+          child: const Text('open'),
+        ),
+        overrides: [
+          tasksProvider.overrideWith(() => _FixedTasks([_task()])),
+        ],
+      );
+      await t.tap(find.text('open'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('copy of 2026-01-05 14:20'), findsOneWidget);
+      expect(find.textContaining('more than its cap'), findsNothing);
+      await t.tap(find.text('Resume'));
+      await t.pumpAndSettle();
+      expect(container.read(schedulerPausedProvider), isNull);
+      final p = await SharedPreferences.getInstance();
+      expect(p.containsKey(kSchedulerPausedKey), isFalse);
     });
 
     testWidgets('is absent while the scheduler is running', (tester) async {

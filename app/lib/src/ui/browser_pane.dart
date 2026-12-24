@@ -447,7 +447,7 @@ class BrowserPane extends ConsumerWidget {
         parentPath: state.path,
         file: f,
         siblings: state.entries,
-        visibleSiblings: visible,
+        visibleSiblings: state.beside(f),
       );
 
       // Open the immersive Quick Look on [f], navigable across the listing.
@@ -750,9 +750,15 @@ class BrowserPane extends ConsumerWidget {
           );
         }
       case FileMenuAction.openWith:
-        await openLocal(ref, state, loc);
+        final path = localOsPath(state.remote, loc.path);
+        if (path != null && context.mounted) {
+          await openInDefaultApp(context, ref, path);
+        }
       case FileMenuAction.revealInFolder:
-        await revealLocal(ref, state, loc);
+        final path = localOsPath(state.remote, loc.path);
+        if (path != null && context.mounted) {
+          await revealInFiles(context, ref, path);
+        }
       case FileMenuAction.openTerminal:
         if (context.mounted) {
           await openTerminalAt(context, ref, (

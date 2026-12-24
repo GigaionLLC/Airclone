@@ -572,7 +572,8 @@ class _AutomationRow extends StatelessWidget {
   }
 }
 
-/// Shown while the delete-cap circuit breaker is tripped.
+/// Shown while the delete-cap circuit breaker is tripped, or while the tasks came
+/// back with a copy of the settings and nobody has looked at them.
 ///
 /// Nothing scheduled runs until Resume is pressed, so this states which task
 /// tripped it and quotes the engine verbatim — a user deciding whether it is
@@ -612,13 +613,19 @@ class _PausedBanner extends ConsumerWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '"${pause.taskName}" would have deleted more than its cap, '
-                  'so nothing scheduled has run since '
-                  '${_stamp(pause.at)}. Check that the source is where you '
-                  'expect it before resuming.',
+                  pause.copyFrom != null
+                      ? 'Your settings came back from a copy of '
+                            '${_stamp(pause.copyFrom!)}. A task that you '
+                            'changed or deleted after that may be back as it '
+                            'was. Look through your tasks before resuming: '
+                            'nothing scheduled runs until then.'
+                      : '"${pause.taskName}" would have deleted more than its '
+                            'cap, so nothing scheduled has run since '
+                            '${_stamp(pause.at)}. Check that the source is '
+                            'where you expect it before resuming.',
                   style: TextStyle(color: c.textMuted, fontSize: 11),
                 ),
-                if (pause.reason.isNotEmpty) ...[
+                if (pause.copyFrom == null && pause.reason.isNotEmpty) ...[
                   const SizedBox(height: 4),
                   Text(
                     pause.reason,

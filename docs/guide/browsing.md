@@ -167,7 +167,8 @@ open in Gallery while a documents remote opens as a list.
 
 The Gallery shows images and video and nothing else. Items are grouped by the day they were last
 modified, newest day first, under headers that stay pinned as you scroll; anything without a
-modification time is collected into a final `Unknown date` group.
+modification time is collected into a final `Unknown date` group. In the preview of a photo or video from
+here, Next and Previous go through them in that order; from a video they go to the next video.
 
 Because it filters, a folder of documents looks empty in this view. Rather than leave you at a dead
 end, the Gallery says `No photos or videos here`, tells you how many folders and files it is
@@ -271,7 +272,8 @@ listed when you come back.
 ## The details panel
 
 `Show details (Ctrl+I)` opens a 300-pixel panel on the right of the desktop shell, headed `DETAILS`.
-It follows the active pane and has two tabs, `Overview` and `More`. There is no details panel in the
+It follows the active pane and has two tabs, `Overview` and `More`. For one file it shows the date and time
+it was changed in full; the list has only a short form such as `3w`. There is no details panel in the
 phone shell.
 
 With one file selected, `Overview` shows a large thumbnail or type icon, the name, the kind and
@@ -746,6 +748,8 @@ What works differently from the Airclone design:
   such as `Ctrl+T`.
 - **Open** comes first in the menu of a file. A file on this computer opens in its own app, and `Preview`
   is the row below. A file on a remote opens in the preview.
+- **Sorting by `Date modified` or `Size`** starts with the newest or the largest. A second click on the
+  title turns it round.
 - **Right-click on a column title** fits that column or all of them to what is in them, and shows or hides
   `Date modified`, `Type` and `Size`. This and the widths are remembered, the same for every folder.
 - **View → Show** has `Compact view` and `Item check boxes` for a mouse, and `File name extensions` and

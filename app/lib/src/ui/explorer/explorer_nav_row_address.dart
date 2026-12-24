@@ -194,7 +194,7 @@ class _ExplorerAddressBarState extends ConsumerState<ExplorerAddressBar> {
         file: file,
         parentPath: folder,
         siblings: now.entries,
-        visibleSiblings: now.visibleEntries,
+        visibleSiblings: now.beside(file),
       ),
       ref: ref,
       index: widget.pane,
