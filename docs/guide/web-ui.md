@@ -199,9 +199,11 @@ the password accordingly, and keep the Web UI on `127.0.0.1` unless you need it 
 rclone run a program on the host: an SFTP remote's custom `ssh` command, a WebDAV bearer-token
 command, a password command, a metadata mapper, and remotes defined inline (`:sftp,...:` or
 `remote,option=value:`). Set those up in the Airclone app on that machine, then use the remote by
-name from the browser. A remote that already has one can still be used, and edited, from the
-browser, as long as that setting itself is left as it is. Importing a config that contains one
-imports every other remote and reports that one as failed.
+name from the browser. For the same reason, a remote that leads to a folder of the computer needs its
+whole path there, such as `/home/me/files`, and a path that contains something written like
+`:sftp,...:` or `remote,option=value:` cannot be opened. A remote that already has a custom command can
+still be used, and edited, from the browser, as long as that setting itself is left as it is. Importing a
+config that contains one imports every other remote and reports that one as failed.
 
 ## What it does not do
 

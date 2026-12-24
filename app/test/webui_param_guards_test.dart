@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:airclone/src/state/config_transfer_controller.dart';
@@ -802,6 +803,264 @@ void main() {
             'parameters': {'upstreams': 'a,skip_links=:sftp,ssh=id:'},
           }),
           isNotNull,
+        );
+      });
+
+      /// rclone joins what a remote leads to with the path behind the colon, and
+      /// reads the result again.
+      group('a remote inside another', () {
+        const program = ':sftp,ssh=id:';
+        String? saved(String type, Map<String, dynamic> parameters) =>
+            rcParamsViolation('config/create', {
+              'name': 'x',
+              'type': type,
+              'parameters': parameters,
+            });
+
+        for (final empty in [
+          '.',
+          './',
+          './.',
+          r'.\',
+          ' . ',
+          'x/..',
+          r'x\..',
+          'C:/..',
+          '*:/..',
+          'gdrive,ssh=id',
+          './:sftp:',
+        ]) {
+          test('may not be "$empty"', () {
+            final quoted = empty.replaceAll('"', '""');
+            for (final type in ['alias', 'crypt', 'chunker', 'hasher']) {
+              expect(saved(type, {'remote': empty}), isNotNull, reason: type);
+            }
+            expect(
+              rcParamsViolation('config/update', {
+                'name': 'x',
+                'parameters': '{"remote": ${jsonEncode(empty)}}',
+              }),
+              isNotNull,
+            );
+            expect(fsValueViolation('mine,remote="$quoted":a'), isNotNull);
+            for (final list in ['$empty gdrive:', 'gdrive: b=$empty']) {
+              expect(saved('union', {'upstreams': list}), isNotNull);
+              expect(saved('union', {'remotes': list}), isNotNull);
+            }
+          });
+        }
+
+        test('nor be that with the mode of a union behind it', () {
+          for (final list in ['./:ro gdrive:', 'x/..:nc gdrive:']) {
+            expect(saved('union', {'upstreams': list}), isNotNull);
+            expect(fsValueViolation('all,upstreams="$list":'), isNotNull);
+          }
+        });
+
+        for (final good in [
+          '/',
+          '/home/me/My Files',
+          r'\\nas\share',
+          'C:/',
+          r'C:\Users\me',
+          'gdrive:',
+          'gdrive:My Files/vault',
+          'docs',
+          'docs/2024, spring',
+        ]) {
+          test('may be "$good"', () {
+            expect(saved('crypt', {'remote': good}), isNull);
+            expect(fsValueViolation('mine,remote="$good":a'), isNull);
+            expect(
+              fsValueViolation('all,upstreams="""$good:ro"" ""b=$good""":a'),
+              isNull,
+            );
+          });
+        }
+
+        test('a list may have names with spaces', () {
+          expect(
+            saved('union', {'upstreams': '"gdrive:My Files" nas:b:ro'}),
+            isNull,
+          );
+          expect(
+            saved('combine', {'upstreams': '"a=gdrive:My Files" b=/srv'}),
+            isNull,
+          );
+        });
+
+        test('the old name of the list is checked too', () {
+          for (final key in ['remotes', 'Remotes', 'tmp_upload_path']) {
+            expect(saved('union', {key: program}), isNotNull, reason: key);
+          }
+          expect(saved('union', {'remotes': 'gdrive: nas:b'}), isNull);
+        });
+
+        /// A remote that was saved long ago, or by hand, can lead to nothing.
+        for (final path in [
+          program,
+          '/$program',
+          './$program',
+          'a/../$program',
+          'a/b/$program',
+          r'a\' + program,
+          'other:$program',
+          'nas,ssh=id:',
+          "nas,ssh='id -a':/x",
+          "nas,x='a/'b/../c':",
+          'nas,ssh:',
+          'nas,ffu=vq:',
+          ':alias:',
+        ]) {
+          test('the path "$path" is refused', () {
+            expect(fsValueViolation('mine:$path'), isNotNull);
+            expect(fsValueViolation('mine,skip_links=true:$path'), isNotNull);
+            expect(fsValueViolation('c,remote="mine:$path":'), isNotNull);
+            expect(saved('alias', {'remote': 'mine:$path'}), isNotNull);
+            expect(
+              rcParamsViolation('serve/start', {'fs': 'mine:$path'}),
+              isNotNull,
+            );
+          });
+        }
+
+        test('an ordinary path with odd names is not', () {
+          for (final path in [
+            'a,b:c',
+            '10:30/notes',
+            'a=b, c/x',
+            ':)/x',
+            'a:b:ro',
+            'C:/x',
+          ]) {
+            expect(fsValueViolation('gdrive:$path'), isNull, reason: path);
+          }
+        });
+      });
+
+      test('every option that is a remote is checked, however spelled', () {
+        const program = ':sftp,ssh=id:';
+        for (final key in [
+          'checkFileFs',
+          'backupdir1',
+          'backupDir1',
+          'backupDir2',
+          'backup_dir',
+          'compare_dest',
+          'copy_dest',
+        ]) {
+          expect(
+            rcParamsViolation('sync/sync', {key: program}),
+            isNotNull,
+            reason: key,
+          );
+        }
+        for (final config in <Map<String, Object>>[
+          {'BackupDir': program},
+          {'backupdir': program},
+          {'Bac\u212aupDir': program},
+          {'Name\u017FTransform': 'x'},
+          {
+            'CompareDest': ['gdrive:', program],
+          },
+          {
+            'CopyDest': [program],
+          },
+          {'CopyDest': '/x,"$program"'},
+        ]) {
+          for (final block in [config, jsonEncode(config)]) {
+            expect(
+              rcParamsViolation('sync/sync', {'_config': block}),
+              isNotNull,
+              reason: '$block',
+            );
+          }
+        }
+        // What the app sends when it puts replaced files aside.
+        for (final aside in ['gdrive:a/.old/', 'C:/a/.old/', '/a/.old/']) {
+          expect(
+            rcParamsViolation('sync/move', {
+              'srcFs': 'gdrive:b',
+              'dstFs': 'gdrive:a',
+              '_config': {'IgnoreTimes': true, 'BackupDir': aside},
+            }),
+            isNull,
+          );
+        }
+      });
+
+      test('a saved remote may not carry global options that do it', () {
+        for (final key in [
+          'global.metadata_mapper',
+          'override.metadata_mapper',
+          'override.password_command',
+          'Global.Metadata-Mapper',
+          'override.backup_dir',
+        ]) {
+          final body = {
+            'name': 'x',
+            'parameters': {key: 'id'},
+          };
+          expect(rcParamsViolation('config/update', body), isNotNull);
+          // Set on that machine, and sent again as it was.
+          expect(configCommandKeys(body), [key]);
+          expect(
+            rcParamsViolation(
+              'config/update',
+              body,
+              existingRemote: {key: 'id'},
+            ),
+            isNull,
+          );
+        }
+        expect(
+          rcParamsViolation('config/create', {
+            'name': 'x',
+            'type': 'sftp',
+            'parameters': {'global.name_transform': 'all,command=id'},
+          }),
+          isNotNull,
+        );
+        expect(
+          rcParamsViolation('config/create', {
+            'name': 'x',
+            'type': 'sftp',
+            'parameters': {'host': 'h', 'override.transfers': '2'},
+          }),
+          isNull,
+        );
+      });
+
+      test('nor what rclone reads differently from its own file', () {
+        for (final MapEntry(:key, :value) in {
+          'ssh ': 'id',
+          ' ssh': 'id',
+          'ssh = id': 'x',
+          'server_command': '"""-oProxyCommand=id"""',
+          'remote': ' """."""',
+        }.entries) {
+          expect(
+            rcParamsViolation('config/update', {
+              'name': 'x',
+              'parameters': {key: value},
+            }),
+            isNotNull,
+            reason: key,
+          );
+        }
+        expect(
+          rcParamsViolation('config/create', {
+            'name': 'x',
+            'type': 'sftp\nssh = id',
+          }),
+          isNotNull,
+        );
+        expect(
+          rcParamsViolation('config/create', {
+            'name': 'x',
+            'type': 'google cloud storage',
+          }),
+          isNull,
         );
       });
 
