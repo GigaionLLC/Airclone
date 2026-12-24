@@ -657,7 +657,7 @@ Arranged like Windows Explorer. It is the one a new installation starts with, on
   other: Back returns from it. The page has the name of the device you are on: **This Mac**, **This computer** on
   Linux, **This phone**, **This tablet**, **This TV**, **This iPhone**, **This iPad**, and **Host computer** in a
   browser. Typed into the address, each of these names and `This PC` leads there on every device. A folder at the top of a remote that really is called
-  `This PC` opens with `work:This PC`. While a folder loads, refresh becomes a stop button, and `Esc` stops it too.
+  `This PC` opens with `work:This PC`, and by its name alone while you are in that remote and Airclone has just listed it. While a folder loads, refresh becomes a stop button, and `Esc` stops it too.
   A path copied in Windows can be pasted with its quotes, and `~` is your own folder.
 - **The command bar** has `New`, the clipboard, `Rename`, `Share`, `Delete`, `Sort`, `View` and
   `Transfer`. In split view it also has `Copy to` and `Move to` with the name of the other folder.

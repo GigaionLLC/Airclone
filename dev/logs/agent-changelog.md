@@ -13,6 +13,19 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-24] - Join for 1.2.1: disks, copying, names of the device and the store pages
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `ui/layout_kit/places.dart` and the four address fields that use it, `app/test/typed_path_test.dart`,
+`docs/guide/browsing.md`, `dev/releases/v1.2.1.md`, the picture lists of Google and Apple, `docs/store/apple/listing-ios-en-US.md`,
+this changelog
+**Database/API Changes:** `readTyped` takes the pane it is typed in (`from:`) and also answers with the start page: neither
+a remote nor a problem, and the caller goes home.
+**Summary:** Four branches in one. Quotes, `~` and the names of the start page work together in every address field. Sentences
+of the store pages that spoke of menus closing on an iPad, of "This PC" on a phone or of a branch still to come are put right,
+and the release notes have the sentences of the disks and copying repairs. Split, moving pins, Console, Open in Terminal and
+macOS Style of the Mac App Store are promised by the store texts and are not in this join: they come with the others.
+
 ## [2026-12-24] - The device by its own name, and menus and details that stay usable
 
 **Agent:** Claude Code (Claude Opus 5.6)

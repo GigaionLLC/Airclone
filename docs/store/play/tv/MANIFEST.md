@@ -46,7 +46,8 @@ python tool/play_images.py --package com.gigaionllc.airclone \
 
 ## What is deliberately not here
 
-**The first page.** Its title is "This PC" in 1.2.0, which looks wrong on a TV.
+**The first page.** Its title is "This PC" in 1.2.0, which looks wrong on a TV. Since 1.2.1 it
+is "This TV", so the next set can have it.
 
 **Transfers and Settings.** Transfers is empty on a fresh device, and a page of
 settings says little about the app. Play needs at least one TV screenshot and allows

@@ -41,9 +41,8 @@ And some that are specific to iOS, the first one sharper than the Mac sandbox:
    somebody who buys the app for that is misled.
 9. **No link in the description.** The user guide is behind the support address.
 10. **These texts are for 1.2.1.** The Split button and moving pins are not in 1.2.0. The review
-   notes call the app's own folder "On My iPhone" and "On My iPad", as the branch
-   `fix/device-words-and-menus` does. Until 1.2.0 the app says "On My Device". Look at the start
-   page of the final build before you submit: if that branch is not in it, change the notes back.
+   notes call the app's own folder "On My iPhone" and "On My iPad", as the app does since 1.2.1;
+   until 1.2.0 it says "On My Device". Look at the start page of the final build before you submit.
 
 ---
 
