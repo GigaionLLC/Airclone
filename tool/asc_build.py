@@ -100,6 +100,8 @@ import urllib.request
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, utils as au
 
+import listing_fields
+
 for _s in (sys.stdout, sys.stderr):
     try:
         _s.reconfigure(encoding="utf-8", errors="replace")
@@ -555,9 +557,24 @@ def audit(ver):
                   "whatsNew"):
             v = a.get(f) or ""
             row(f, bool(v), "%d chars" % len(v) if v else "EMPTY")
+        # An address that is there can still be the old one. The listing doc says
+        # which it must be; asc_listing.py sends it.
+        with open(DOC, encoding="utf-8") as fh:
+            text = fh.read()
+        for f, heading in (("supportUrl", listing_fields.SUPPORT),
+                           ("marketingUrl", listing_fields.WEBSITE)):
+            try:
+                due = listing_fields.address(text, heading)
+            except listing_fields.ListingError as e:
+                row(f + " as in the doc", False, str(e))
+                continue
+            if due is not None:
+                have = a.get(f) or ""
+                row(f + " as in the doc", have == due,
+                    due if have == due else "%s, the doc says %s" % (have or "EMPTY", due))
         sets = call("GET",
                     "/v1/appStoreVersionLocalizations/%s/appScreenshotSets" % loc["id"])
-        found = []
+        found, whole = [], True
         for st in (sets or {}).get("data", []):
             dt = st["attributes"]["screenshotDisplayType"]
             shots = call("GET", "/v1/appScreenshotSets/%s/appScreenshots" % st["id"])
@@ -566,7 +583,9 @@ def audit(ver):
                        if (x["attributes"].get("assetDeliveryState") or {})
                        .get("state") == "COMPLETE")
             found.append("%s %d/%d complete" % (dt, done, n))
-        row("screenshot sets", bool(found), "; ".join(found) or "NONE")
+            # Empty or half processed is what a broken upload leaves behind.
+            whole = whole and 0 < n == done
+        row("screenshot sets", bool(found) and whole, "; ".join(found) or "NONE")
     else:
         row("en-US localization", False, "missing")
 
