@@ -107,6 +107,8 @@ Future<Object?> _answer(String what, Map<String, String> ask) async {
       final at = _find(ask);
       if (at == null) return {'found': false};
       await _press(at, hold: what == '/hold');
+      // A tablet opens a file with the second tap.
+      if (ask['twice'] == '1') await _press(at);
       return {'found': true, 'x': at.dx, 'y': at.dy};
     case '/at':
       await _press(Offset(_number(ask['x']), _number(ask['y'])));
@@ -230,6 +232,7 @@ Map<String, Object?> _state({required bool open}) {
 // -- A finger ----------------------------------------------------------------
 
 int _pointer = 9000;
+final _time = Stopwatch()..start();
 
 Future<void> _press(Offset at, {bool hold = false}) =>
     _finger(at, [at], hold ? 900 : 70);
@@ -240,12 +243,11 @@ Future<void> _drag(Offset from, Offset by) =>
 Future<void> _finger(Offset from, List<Offset> way, int each) async {
   final pointer = _pointer++;
   final view = WidgetsBinding.instance.platformDispatcher.implicitView!.viewId;
-  final time = Stopwatch()..start();
   void send(PointerEvent e) => GestureBinding.instance.handlePointerEvent(e);
   send(
     PointerDownEvent(
       viewId: view,
-      timeStamp: time.elapsed,
+      timeStamp: _time.elapsed,
       pointer: pointer,
       position: from,
     ),
@@ -257,7 +259,7 @@ Future<void> _finger(Offset from, List<Offset> way, int each) async {
       send(
         PointerMoveEvent(
           viewId: view,
-          timeStamp: time.elapsed,
+          timeStamp: _time.elapsed,
           pointer: pointer,
           position: to,
           delta: to - last,
@@ -269,7 +271,7 @@ Future<void> _finger(Offset from, List<Offset> way, int each) async {
   send(
     PointerUpEvent(
       viewId: view,
-      timeStamp: time.elapsed,
+      timeStamp: _time.elapsed,
       pointer: pointer,
       position: last,
     ),
