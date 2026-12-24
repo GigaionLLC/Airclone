@@ -38,6 +38,7 @@ Future<void> main() async {
     );
   }
   await _putInPlace();
+  WidgetsBinding.instance.addObserver(_Events());
   await _listen();
   await app.main(const []);
 }
@@ -214,6 +215,7 @@ Map<String, Object?> _state({required bool open}) {
     'height': size.height,
     'busy': busy,
     'pictures': pictures,
+    if (open) 'events': _Events.seen,
     'seen': [
       for (final s in all)
         [
@@ -227,6 +229,26 @@ Map<String, Object?> _state({required bool open}) {
         ],
     ],
   };
+}
+
+/// What the system tells the app about its window, for whoever wonders why a menu
+/// went away.
+class _Events with WidgetsBindingObserver {
+  static final seen = <String>[];
+
+  static void _add(String what) =>
+      seen.add('${_time.elapsedMilliseconds} $what');
+
+  @override
+  void didChangeMetrics() {
+    final v = WidgetsBinding.instance.platformDispatcher.implicitView!;
+    _add(
+      'metrics ${v.physicalSize} padding ${v.viewPadding} insets ${v.viewInsets}',
+    );
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) => _add(state.name);
 }
 
 // -- A finger ----------------------------------------------------------------

@@ -2,7 +2,7 @@
 """Walk through the app on iOS simulators and take the App Store pictures.
 
     python3 tool/ios_store_tour.py --app Runner.app --kit KIT --rclone RCLONE \\
-        --out DIR iphone=UDID [--only TEXT] [--minutes 20] [--record FILE.mp4]
+        --out DIR iphone=UDID [--only TEXT,TEXT] [--minutes 20] [--record FILE.mp4]
 
 Run by .github/workflows/ios-screenshots.yml. The app is the store build with
 app/integration_test/store_tour.dart as its start file: that puts in place what
@@ -138,6 +138,14 @@ class Tour:
                 server.kill()
         self.servers = []
 
+    def drain(self) -> None:
+        """rclone lets the first 4 MiB through at any speed. After this only what
+        [serve] was told is left, so do it right before the copy."""
+        url = "http://127.0.0.1:8023/drain.tmp"
+        for method, data in (("PUT", bytes(4400 * 1024)), ("DELETE", None)):
+            urllib.request.urlopen(urllib.request.Request(url, data, method=method),
+                                   timeout=60).close()
+
     # -- the app --------------------------------------------------------------
 
     def start(self, look: str = "explorer", tabs: dict | None = None, dark: bool = False,
@@ -175,8 +183,17 @@ class Tour:
             for photo in sorted((SEED / "kit/cloud-b/Best of summer").glob("*.jpg"))[:4]:
                 shutil.copy2(photo, device)
         self.try_simctl("ui", self.udid, "appearance", "dark" if dark else "light")
-        self.simctl("launch", self.udid, BUNDLE, timeout=90)
-        self.wait(lambda s: s["seen"], 90, "the app does not answer")
+        for last in (False, True):
+            self.simctl("launch", self.udid, BUNDLE, timeout=90)
+            try:
+                self.wait(lambda s: s["seen"], 60, "the app does not answer")
+                break
+            except Missing:
+                if last:
+                    raise
+                print("  (it is started once more)")
+                subprocess.run(["xcrun", "simctl", "terminate", self.udid, BUNDLE],
+                               capture_output=True, timeout=60)
         time.sleep(4)
         self.quiet()
 
@@ -218,7 +235,7 @@ class Tour:
         print("  (it did not come to rest)")
 
     def tap(self, *ways: dict | str, hold: bool = False, twice: bool = False,
-            rest: float = 1.2, within: float = 10) -> None:
+            rest: float = 1.2, within: float = 10, still: bool = True) -> None:
         """The first of [ways] that is there; a string is a text."""
         asks = [{"text": w} if isinstance(w, str) else w for w in ways]
         until = time.time() + within
@@ -227,11 +244,25 @@ class Tour:
                 if self.ask("hold" if hold else "tap", twice=int(twice), **query).get("found"):
                     print(f"  {'held' if hold else 'tapped'} {query}")
                     time.sleep(rest)
-                    self.quiet(seconds=12)
+                    if still:
+                        self.quiet(seconds=12)
                     return
             time.sleep(0.7)
         self.shot("missing")
         raise Missing(f"nothing to tap: {asks}")
+
+    def menu(self, button: dict, item: str) -> None:
+        """An item of the menu under a button. A menu goes away by itself when
+        anything about the window changes, so there is no waiting in between."""
+        for _ in range(5):
+            self.tap(button, rest=0.4, still=False)
+            if self.ask("tap", text=item).get("found"):
+                print(f"  chose {item!r}")
+                time.sleep(1)
+                self.quiet(seconds=12)
+                return
+        self.shot("missing")
+        raise Missing(f"not in the menu: {item}")
 
     def drag(self, x: float, y: float, dx: float, dy: float) -> None:
         self.ask("drag", x=x, y=y, dx=dx, dy=dy)
@@ -249,6 +280,7 @@ class Tour:
         lines = [f"{now['width']}x{now['height']} busy {now['busy']} pictures {now['pictures']}"]
         lines += [("  " if s[6] else "x ") + f"{s[0]:5} {s[2]},{s[3]} {s[4]}x{s[5]}  {s[1]!r}"
                   for s in now["seen"] if s[1].strip()]
+        lines += [f"  event {e}" for e in now.get("events", [])]
         file.with_suffix(".txt").write_text("\n".join(lines))
         print(f"  picture {file.name}")
 
@@ -274,7 +306,7 @@ class Tour:
             self.prepare()
             for scene in self.scenes():
                 self.scene, self.count = scene.__name__, 0
-                if self.args.only and self.args.only not in self.scene:
+                if not any(o in self.scene for o in self.args.only.split(",")):
                     continue
                 if time.time() > until:
                     failed.append(f"{self.scene}: no time left")
@@ -302,16 +334,22 @@ class Tour:
         self.shot("home")
         self.drag(200, 700, 0, -500)
         self.shot("home-end")
+        self.start(pins=[])
+        self.shot("clouds")
+        self.start(pins=[HOME_TRIP])
+        self.shot("one-pin")
 
     def p_photos(self) -> None:
-        self.start(tabs=one(HOME_TRIP))
-        self.quiet(pictures=8)
-        self.shot("large")
-        self.tap("Sunrise over the bay", rest=4)
-        self.shot("photo")
-        self.ask("at", x=220, y=480)
-        time.sleep(4)
-        self.shot("photo-tapped")
+        for photo in ("Sun on the water", "Path in the woods"):
+            self.start(tabs=one(HOME_TRIP))
+            self.quiet(pictures=8)
+            self.shot("large")
+            self.drag(200, 700, 0, -160)
+            self.tap(photo, rest=4)
+            self.shot("photo")
+            self.ask("at", x=220, y=480)
+            time.sleep(4)
+            self.shot("photo-tapped")
 
     def p_list(self) -> None:
         self.start(tabs=one(HOME_TRIP), view="details")
@@ -350,10 +388,11 @@ class Tour:
         self.shot("picked")
         self.tap({"key": "compact copyTo"})
         self.shot("where")
-        self.tap("Photo archive/Summer trip")
-        self.shot("copying")
-        self.tap({"key": "compact transfers"})
-        self.frames("transfers", 7, 3)
+        self.drain()
+        self.tap("Photo archive/Summer trip", rest=0.5, still=False)
+        self.frames("copying", 3, 2)
+        self.tap({"key": "compact transfers"}, rest=0.5, still=False)
+        self.frames("transfers", 6, 2)
 
     def p_sync(self) -> None:
         self.start(tabs=one(HOME_TRIP), view="details", pins=[ARCHIVE_TRIP, HOME_TRIP],
@@ -408,14 +447,21 @@ class Tour:
     # -- iPad -----------------------------------------------------------------
 
     def t_photos(self) -> None:
-        tabs = one(BEST, HOME_TRIP, place("Home server", "Documents"))
-        for name, view, nav in (("gallery", "gallery", {}), ("extra", "extraLarge", {}),
-                                ("extra-nav", "extraLarge", {"explorer_nav_width": 330.0}),
-                                ("extra-alone", "extraLarge", {"explorer_nav": False}),
-                                ("large", "large", {})):
-            self.start(tabs=tabs, view=view, prefs=nav)
+        pane = {"explorer_preview": True, "explorer_nav_width": 200.0}
+        tabs = one(BEST, HOME_TRIP)
+        for name, photo, more in (
+            ("wide", "Mountains at dusk", {**pane, "explorer_details_width": 480.0}),
+            ("middle", "Sun on the water", {**pane, "explorer_details_width": 380.0}),
+            ("no-nav", "Mountains at dusk", {**pane, "explorer_details_width": 480.0,
+                                             "explorer_nav": False}),
+        ):
+            self.start(tabs=tabs, prefs=more)
             self.quiet(pictures=8, seconds=20)
+            self.tap(photo, rest=4)
             self.shot(name)
+        self.start(tabs=tabs, view="extraLarge", prefs={"explorer_nav": False})
+        self.quiet(pictures=8, seconds=20)
+        self.shot("extra-alone")
         self.start(tabs=one(HOME_TRIP, BEST), prefs={"explorer_details": True})
         self.quiet(pictures=8)
         self.tap("Sunrise over the bay")
@@ -427,6 +473,12 @@ class Tour:
         self.shot("best")
         self.tap("Mountains at dusk", twice=True, rest=4)
         self.shot("photo")
+        self.start(tabs=one(BEST, HOME_TRIP), dark=True,
+                   prefs={"explorer_preview": True, "explorer_nav_width": 200.0,
+                          "explorer_details_width": 480.0})
+        self.quiet(pictures=8)
+        self.tap("Mountains at dusk", rest=4)
+        self.shot("preview")
         self.start(tabs=split(HOME_TRIP, ARCHIVE_TRIP), dark=True)
         self.quiet(pictures=8)
         self.shot("two")
@@ -457,22 +509,21 @@ class Tour:
         for photo in ("Forest trail", "Golden grass", "Harbour at noon", "Low tide"):
             self.tap(photo, rest=0.3)
         self.shot("picked")
-        self.tap({"key": "copyToOther"}, rest=0.2)
-        self.frames("copying", 8, 3)
-        self.tap("Show all and recent activity")
-        self.frames("all", 2, 3)
+        self.drain()
+        self.tap({"key": "copyToOther"}, rest=0.5, still=False)
+        self.frames("copying", 6, 2)
+        self.tap("Show all and recent activity", rest=0.5, still=False)
+        self.frames("all", 2, 2)
 
     def t_sync(self) -> None:
         self.start(tabs=one(HOME_TRIP, ARCHIVE_TRIP), prefs={"advanced_mode": True})
         self.quiet(pictures=8)
-        self.tap({"key": "transfer"})
+        self.tap({"key": "transfer"}, rest=0.1, still=False)
         self.shot("menu")
-        self.tap("Set as sync source")
+        self.menu({"key": "transfer"}, "Set as sync source")
         self.tap({"tip": "Photo archive:Summer trip"}, {"text": "Summer trip", "n": 1})
         self.shot("other")
-        self.tap({"key": "transfer"})
-        self.shot("menu-2")
-        self.tap("Sync ")
+        self.menu({"key": "transfer"}, "Sync Home server")
         self.shot("options")
         self.tap("Dry run", {"text": "Dry run", "n": 1})
         self.wait(lambda s: any(x[1].startswith("What this") for x in s["seen"]), 40, "no preview")
