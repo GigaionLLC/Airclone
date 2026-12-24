@@ -13,6 +13,7 @@ import '../state/remote_features.dart';
 import '../state/thumbnail_prefs.dart';
 import '../state/thumbnail_service.dart';
 import 'browser_pane.dart' show buildThumbRequest;
+import 'commands/file_actions.dart' show openInDefaultApp, revealInFiles;
 import 'file_icon.dart';
 import 'format.dart';
 import 'pane_drag.dart';
@@ -312,12 +313,17 @@ class _InspectorPanelState extends ConsumerState<InspectorPanel> {
         // Local files: open in the default app + reveal in the OS file manager.
         if (localPath != null) ...[
           if (!f.isDir)
-            _pill(c, Icons.open_in_new, 'Open', () => _openLocal(localPath)),
+            _pill(
+              c,
+              Icons.open_in_new,
+              'Open',
+              () => openInDefaultApp(context, ref, localPath),
+            ),
           _pill(
             c,
             Icons.folder_open,
             'Show in folder',
-            () => _revealLocal(localPath),
+            () => revealInFiles(context, ref, localPath),
           ),
         ] else
           _pill(
@@ -338,26 +344,6 @@ class _InspectorPanelState extends ConsumerState<InspectorPanel> {
           _pill(c, Icons.link, 'Copy link', () => _publicLink(state, f)),
       ],
     );
-  }
-
-  Future<void> _openLocal(String osPath) async {
-    final ok = await ref.read(osIntegrationProvider).openWithDefaultApp(osPath);
-    if (!ok && mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Could not open the file.')));
-    }
-  }
-
-  Future<void> _revealLocal(String osPath) async {
-    final ok = await ref
-        .read(osIntegrationProvider)
-        .revealInFileManager(osPath);
-    if (!ok && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open the file manager.')),
-      );
-    }
   }
 
   Future<void> _copyPath(String path) async {

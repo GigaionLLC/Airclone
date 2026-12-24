@@ -432,7 +432,11 @@ abstract final class AppCommands {
     icon: (_) => Icons.open_in_new_outlined,
     applies: (s) =>
         s.oneFile != null && s.remote!.isLocal && HostPlatform.isDesktop,
-    run: (s) => openLocal(s.ref, s.state, s.oneFile!),
+    run: (s) => openInDefaultApp(
+      s.context,
+      s.ref,
+      localOsPath(s.remote, s.oneFile!.path)!,
+    ),
   );
 
   static final openExternal = AppCommand(
@@ -515,7 +519,8 @@ abstract final class AppCommands {
         s.remote!.isLocal &&
         HostPlatform.isDesktop &&
         subprocessAllowedHere,
-    run: (s) => revealLocal(s.ref, s.state, s.one!),
+    run: (s) =>
+        revealInFiles(s.context, s.ref, localOsPath(s.remote, s.one!.path)!),
   );
 
   static final copyPath = AppCommand(

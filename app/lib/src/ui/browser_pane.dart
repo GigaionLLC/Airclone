@@ -723,9 +723,15 @@ class BrowserPane extends ConsumerWidget {
           );
         }
       case FileMenuAction.openWith:
-        await openLocal(ref, state, loc);
+        final path = localOsPath(state.remote, loc.path);
+        if (path != null && context.mounted) {
+          await openInDefaultApp(context, ref, path);
+        }
       case FileMenuAction.revealInFolder:
-        await revealLocal(ref, state, loc);
+        final path = localOsPath(state.remote, loc.path);
+        if (path != null && context.mounted) {
+          await revealInFiles(context, ref, path);
+        }
       case FileMenuAction.copyPath:
         await copyPaths(ref, state.remote!, [loc.path]);
       case FileMenuAction.showThumbnail:
