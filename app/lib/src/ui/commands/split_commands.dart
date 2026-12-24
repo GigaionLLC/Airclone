@@ -9,6 +9,7 @@ import '../../state/browser_controller.dart';
 import '../../state/device_form.dart';
 import '../../state/explorer_view.dart' show ExplorerFileAsk, askExplorerFiles;
 import '../../state/pane_layout.dart';
+import '../../state/shell_layout.dart' show jobsDockExpandedProvider;
 import '../../state/split_sides.dart';
 import '../../state/window_tabs.dart';
 import '../touch.dart' show textEditingHasFocus;
@@ -31,7 +32,7 @@ String? splitBlocked(CommandScope s) {
     if (s.ref.read(deviceFormProvider) == DeviceForm.tv) return null;
   }
   final panes = s.ref.read(sidePanesProvider);
-  if (s.split || panes.sides.splits) return null;
+  if (s.split || panes.sides.splits || panes.splitsFolded) return null;
   final device = s.ref.read(deviceFormProvider);
   return switch (device) {
     DeviceForm.desktop ||
@@ -54,8 +55,37 @@ void toggleSplit(CommandScope s) {
   if (s.clickedTab != null && s.tabs.enabled) {
     s.ref.read(windowTabsProvider.notifier).select(s.tabId);
   }
-  if (s.ref.read(splitSidesProvider).toggle()) _sayRunning(s.context);
+  if (_toggle(s.ref)) _sayRunning(s.context);
   _focusFiles(s.ref);
+}
+
+/// Splits for something that opens on the other side, or gives the reason why
+/// that is not possible. Does nothing when there are two sides already.
+String? splitFor(CommandScope s) {
+  if (!s.ref.read(singlePaneProvider)) return null;
+  if (splitBlocked(s) case final why?) return why;
+  _toggle(s.ref);
+  return null;
+}
+
+/// The transfers were closed to have room for two sides.
+final _closedForSplit = StateProvider<bool>((_) => false);
+
+bool _toggle(WidgetRef ref) {
+  if (ref.read(singlePaneProvider) &&
+      ref.read(sidePanesProvider).splitsFolded) {
+    ref.read(jobsDockExpandedProvider.notifier).state = false;
+    ref.read(_closedForSplit.notifier).state = true;
+  }
+  final running = ref.read(splitSidesProvider).toggle();
+  _bringTransfersBack(ref);
+  return running;
+}
+
+void _bringTransfersBack(WidgetRef ref) {
+  if (!ref.read(singlePaneProvider) || !ref.read(_closedForSplit)) return;
+  ref.read(_closedForSplit.notifier).state = false;
+  ref.read(jobsDockExpandedProvider.notifier).state = true;
 }
 
 /// Opens [path] of [remote] on the side beside [pane], splitting for it.
@@ -66,11 +96,8 @@ Future<void> openOnOtherSide(
   Remote remote,
   String path,
 ) async {
-  if (ref.read(singlePaneProvider)) {
-    if (splitBlocked(CommandScope(context, ref)) case final why?) {
-      return _say(context, '$why.');
-    }
-    ref.read(splitSidesProvider).toggle();
+  if (splitFor(CommandScope(context, ref)) case final why?) {
+    return _say(context, '$why.');
   }
   await openInOtherPane(ref, pane, remote, path);
 }
@@ -78,6 +105,7 @@ Future<void> openOnOtherSide(
 /// The x of side [side]: the other one stays.
 void closeSplitSide(BuildContext context, WidgetRef ref, int side) {
   final running = ref.read(splitSidesProvider).closeSide(side);
+  _bringTransfersBack(ref);
   if (running) _sayRunning(context);
   _focusFiles(ref);
 }
@@ -140,7 +168,11 @@ class SplitButtonLook {
   factory SplitButtonLook.watch(BuildContext context, WidgetRef ref) {
     ref
       ..watch(singlePaneProvider)
-      ..watch(sidePanesProvider.select((p) => (p.sides, p.splitsTurned)))
+      ..watch(
+        sidePanesProvider.select(
+          (p) => (p.sides, p.splitsTurned, p.splitsFolded),
+        ),
+      )
       ..watch(deviceFormProvider)
       ..watch(
         windowTabsProvider.select((w) {

@@ -5,9 +5,7 @@ import '../state/backup_prune.dart';
 import '../state/backup_restore.dart';
 import '../state/backup_retention.dart';
 import '../state/browser_controller.dart';
-import '../state/pane_layout.dart';
 import '../state/remotes_provider.dart';
-import '../state/split_sides.dart';
 import '../state/tasks_controller.dart';
 import 'commands/command.dart';
 import 'commands/file_actions.dart' show openInOtherPane;
@@ -44,12 +42,9 @@ Future<String?> openBackupForRestore(WidgetRef ref, TransferTask task) async {
   }
 
   final active = ref.read(activePaneProvider);
-  if (ref.read(singlePaneProvider)) {
-    if (!ref.context.mounted) return null;
-    if (splitBlocked(CommandScope(ref.context, ref)) case final why?) {
-      return 'The backup opens on a second side. $why.';
-    }
-    ref.read(splitSidesProvider).toggle();
+  if (!ref.context.mounted) return null;
+  if (splitFor(CommandScope(ref.context, ref)) case final why?) {
+    return 'The backup opens on a second side. $why.';
   }
 
   // The OTHER side, deliberately: restoring is copying from the backup into

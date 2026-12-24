@@ -12,6 +12,8 @@ import 'package:airclone/src/state/task_kind.dart';
 import 'package:airclone/src/state/tasks_controller.dart';
 import 'package:airclone/src/state/transfer_options.dart';
 import 'package:airclone/src/ui/backup_actions.dart';
+import 'package:airclone/src/ui/browser_pane.dart';
+import 'package:airclone/src/ui/path_bar.dart';
 import 'package:airclone/src/ui/commands/side_panes.dart';
 import 'package:airclone/src/ui/home_screen.dart';
 import 'package:airclone/src/ui/commands/split_commands.dart';
@@ -148,11 +150,10 @@ Future<void> _fits(
   final why = '$look, ${_name(device, size)}';
   expect(t.takeException(), isNull, reason: why);
   _expectButton(t, on: false, device: device, why: why);
-  final fit = shell.fit;
   final reason = splitButton.hitTestable().evaluate().first.widget as Tooltip;
   await shell.pressSplit();
   expect(t.takeException(), isNull, reason: '$why, split');
-  if (!fit.splits) {
+  if (reason.message!.contains('\n')) {
     // It says why, in the tooltip and to a finger.
     expect(shell.split, isFalse, reason: why);
     final said = reason.message!.split('\n').last;
@@ -608,6 +609,75 @@ void main() {
       await shell.press(closeSide(1));
       await shell.keySplit();
       expect(shell.split, isTrue);
+    }, variant: shellPlatform);
+
+    testWidgets('with the transfers open in a small window they give way, and '
+        'come back', (t) async {
+      final shell = await pumpSplit(t, 'airclone', size: const Size(800, 600));
+      expect(shell.container.read(jobsDockExpandedProvider), isTrue);
+      expect(shell.fit, SidesFit.no);
+      expect(
+        t.widget<Tooltip>(splitButton.first).message,
+        startsWith('Split: show two folders'),
+      );
+      await shell.pressSplit();
+      expect(shell.fit, SidesFit.stacked);
+      expect(chooseForSide.hitTestable(), findsOneWidget);
+      expect(closeSide(0).hitTestable(), findsOneWidget);
+      expect(closeSide(1).hitTestable(), findsOneWidget);
+      expect(shell.container.read(jobsDockExpandedProvider), isFalse);
+      await shell.press(closeSide(1));
+      expect(shell.container.read(jobsDockExpandedProvider), isTrue);
+      expect(shell.split, isFalse);
+    }, variant: shellPlatform);
+
+    testWidgets('the side in use has a bold name over a line of its color', (
+      t,
+    ) async {
+      final shell = await pumpSplit(t, 'airclone');
+      await shell.two();
+      FontWeight? weight(int pane, String name) => t
+          .widget<Text>(
+            find.descendant(
+              of: find.descendant(
+                of: find.byType(BrowserPane).at(pane),
+                matching: find.byType(PathBar),
+              ),
+              matching: find.text(name),
+            ),
+          )
+          .style!
+          .fontWeight;
+      expect(weight(1, 'work'), FontWeight.w600);
+      expect(weight(0, 'photos-cloud'), FontWeight.w400);
+      await shell.press(find.text('plan.txt'));
+      expect(weight(1, 'work'), FontWeight.w400);
+      expect(weight(0, 'photos-cloud'), FontWeight.w600);
+    }, variant: shellPlatform);
+
+    testWidgets('on a phone the name of a folder has room', (t) async {
+      for (final width in [320.0, 360.0, 412.0]) {
+        final shell = await pumpSplit(
+          t,
+          'airclone',
+          device: DeviceForm.phone,
+          size: Size(width, 800),
+        );
+        await shell.pane(0).navigateTo('Trips/2026/Mountains');
+        await shell.pressSplit();
+        final name = find.text('Mountains').hitTestable();
+        expect(name, findsOneWidget, reason: '$width');
+        expect(find.text('Pick a location'), findsNothing);
+        final home = find.widgetWithIcon(IconButton, Icons.home_outlined);
+        if (home.evaluate().isNotEmpty) {
+          await shell.press(home);
+        } else {
+          await shell.press(find.byTooltip('More actions'));
+          await shell.press(find.text('All locations'));
+        }
+        expect(shell.state(0).remote, isNull, reason: '$width');
+        await t.pumpWidget(const SizedBox());
+      }
     }, variant: shellPlatform);
   });
 

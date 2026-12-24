@@ -167,13 +167,13 @@ Future<void> showMobileCreateSheet(
 
 /// The flattened header-overflow sheet for pane [index]: refresh, sort, view
 /// mode, thumbnails, the split-view controls, and the folder tools — in ONE
-/// sheet. [compact] (a forced side-by-side narrow pane) also folds in Search,
-/// which the roomy header shows as a dedicated icon.
+/// sheet. [search] and [home] are for a header that has no room for those two.
 Future<void> showMobileActionsSheet(
   BuildContext context,
   WidgetRef ref,
   int index, {
-  required bool compact,
+  bool search = false,
+  bool home = false,
 }) => showModalBottomSheet<void>(
   context: context,
   showDragHandle: true,
@@ -233,7 +233,12 @@ Future<void> showMobileActionsSheet(
                   close();
                   refreshPane(ref, index);
                 }),
-                if (compact)
+                if (home)
+                  _tile(c, Icons.home_outlined, 'All locations', () {
+                    close();
+                    ctrl.clear();
+                  }),
+                if (search)
                   _tile(c, Icons.search, 'Search', () {
                     close();
                     ctrl.openSearchBox();

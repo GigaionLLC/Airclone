@@ -20,6 +20,7 @@ class SidePanesState {
     this.open,
     this.sides = SidesFit.beside,
     this.splitsTurned = false,
+    this.splitsFolded = false,
     this.previews = true,
   });
 
@@ -37,6 +38,9 @@ class SidePanesState {
   /// Whether two would fit after turning the phone or tablet.
   final bool splitsTurned;
 
+  /// Whether two would fit after closing the transfers below the files.
+  final bool splitsFolded;
+
   /// Whether there is room for the preview pane. Without it the pane is away
   /// and cannot be switched, but the choice stays.
   final bool previews;
@@ -48,6 +52,7 @@ class SidePanesState {
       other.open == open &&
       other.sides == sides &&
       other.splitsTurned == splitsTurned &&
+      other.splitsFolded == splitsFolded &&
       other.previews == previews;
 
   @override
@@ -56,6 +61,7 @@ class SidePanesState {
     open,
     sides,
     splitsTurned,
+    splitsFolded,
     previews,
   );
 }
@@ -86,17 +92,19 @@ class SidePanes extends Notifier<SidePanesState> {
       open: floating.contains(state.open) ? state.open : null,
       sides: state.sides,
       splitsTurned: state.splitsTurned,
+      splitsFolded: state.splitsFolded,
       previews: previews,
     );
   }
 
   /// How two sides fit now. Not during a build.
-  void fitSides(SidesFit sides, {required bool turned}) {
+  void fitSides(SidesFit sides, {required bool turned, bool folded = false}) {
     state = SidePanesState(
       floating: state.floating,
       open: state.open,
       sides: sides,
       splitsTurned: turned,
+      splitsFolded: folded,
       previews: state.previews,
     );
   }
@@ -122,6 +130,7 @@ class SidePanes extends Notifier<SidePanesState> {
         open: shown ? pane : null,
         sides: state.sides,
         splitsTurned: state.splitsTurned,
+        splitsFolded: state.splitsFolded,
         previews: state.previews,
       );
     }

@@ -172,6 +172,8 @@ class BrowserPane extends ConsumerWidget {
             // no on-screen affordance to switch back to (or add) a browser tab.
             if (showTabs && (state.tabs.length > 1 || isConsole))
               PaneTabStrip(index: index),
+            if (isConsole && paneHasClose(context))
+              _HeadLine(paneHeadLine(context, ref, index)),
             if (isConsole)
               Expanded(
                 // Key by console id so switching console tabs gets a fresh state
@@ -184,7 +186,7 @@ class BrowserPane extends ConsumerWidget {
             else ...[
               if (showToolbar) ...[
                 _PaneToolbar(index: index, active: active, state: state),
-                Divider(height: 1, color: c.border),
+                _HeadLine(paneHeadLine(context, ref, index)),
               ],
               Expanded(
                 child: WithConsole(
@@ -956,6 +958,17 @@ double _searchWidth(double avail, {required bool alwaysVisible}) =>
 /// the caller passes its own pane's [mode] + [onChanged] so it stays
 /// dual-pane-safe (no Riverpod reads inside). Grid icon-size stays in the
 /// "View" menu — tapping Icons just switches mode, preserving the saved size.
+class _HeadLine extends StatelessWidget {
+  const _HeadLine(this.line);
+  final BorderSide line;
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: line.color,
+    child: SizedBox(height: line.width),
+  );
+}
+
 class _ViewSegmented extends StatelessWidget {
   const _ViewSegmented({
     required this.mode,
@@ -1149,18 +1162,12 @@ class _PaneToolbar extends ConsumerWidget {
                   tooltip: 'New tab (Ctrl+T)',
                   visualDensity: VisualDensity.compact,
                 ),
-                if (paneHasSplitButton(context, ref, index))
-                  PaneSplitButton(
-                    word: cons.maxWidth >= 560 * textScaleOf(context),
-                  ),
-                const SizedBox(width: Space.x1),
                 Expanded(
-                  child: PathBar(
-                    remote: state.remote,
-                    path: state.path,
-                    onSegment: ctrl.goToSegment,
-                    onNavigate: ctrl.navigateTo,
-                    editRequestTick: ref.watch(pathEditRequestProvider(index)),
+                  child: _splitAndPath(
+                    context,
+                    ref,
+                    ctrl,
+                    home: state.remote != null && cons.maxWidth < _narrow,
                   ),
                 ),
                 if (state.remote != null && cons.maxWidth >= _narrow)
@@ -1168,13 +1175,9 @@ class _PaneToolbar extends ConsumerWidget {
                     width: searchW,
                     child: PaneSearchBox(index: index),
                   ),
-                if (state.remote != null)
-                  IconButton(
-                    tooltip: 'Home',
-                    onPressed: ctrl.clear,
-                    icon: const Icon(Icons.home_outlined, size: 16),
-                    visualDensity: VisualDensity.compact,
-                  ),
+                // Beside the search; without that it is beside the path.
+                if (state.remote != null && cons.maxWidth >= _narrow)
+                  _homeButton(ctrl),
                 if (paneHasClose(context)) PaneCloseButton(index: index),
               ],
             ),
@@ -1183,6 +1186,51 @@ class _PaneToolbar extends ConsumerWidget {
       ),
     );
   }
+
+  /// How wide the button for Home is, and the one for Split without its word.
+  static double get _button => isTouchPrimary ? 40 : 32;
+
+  Widget _homeButton(BrowserController ctrl) => IconButton(
+    tooltip: 'Home',
+    onPressed: ctrl.clear,
+    icon: const Icon(Icons.home_outlined, size: 16),
+    visualDensity: VisualDensity.compact,
+  );
+
+  /// Split and the path. For the name of the place to be there whole, the word
+  /// goes, and Home, which the menu has too. The pencil in the path goes before.
+  Widget _splitAndPath(
+    BuildContext context,
+    WidgetRef ref,
+    BrowserController ctrl, {
+    required bool home,
+  }) => LayoutBuilder(
+    builder: (context, box) {
+      final split = paneHasSplitButton(context, ref, index);
+      final least = PathBar.leastWidth(context, state.remote, state.path);
+      var room = box.maxWidth - Space.x1;
+      final word = PaneSplitButton.widthOf(context);
+      final named = split && room - word - (home ? _button : 0) >= least;
+      if (split) room -= named ? word : _button;
+      return Row(
+        children: [
+          if (split) PaneSplitButton(word: named),
+          const SizedBox(width: Space.x1),
+          Expanded(
+            child: PathBar(
+              remote: state.remote,
+              path: state.path,
+              onSegment: ctrl.goToSegment,
+              onNavigate: ctrl.navigateTo,
+              editRequestTick: ref.watch(pathEditRequestProvider(index)),
+              muted: paneInUse(context, ref, index) == false,
+            ),
+          ),
+          if (home && room - _button >= least) _homeButton(ctrl),
+        ],
+      );
+    },
+  );
 
   // ── Row 2: command bar (file verbs + Sort/View menus) ────────────────────
   Widget _commandRow(BuildContext context, WidgetRef ref, AircloneColors c) {
@@ -1574,6 +1622,8 @@ class _PaneToolbar extends ConsumerWidget {
     final toOther = hasSel && other.remote != null;
     return MenuAnchor(
       menuChildren: [
+        item(Icons.home_outlined, 'Home', hasRemote ? ctrl.clear : null),
+        const Divider(height: 8),
         item(
           Icons.create_new_folder_outlined,
           'New folder',

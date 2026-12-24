@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../state/pane_layout.dart';
 import '../../state/shell_layout.dart';
 import '../jobs_dock.dart';
+import '../layout_kit/sides.dart' show KitSidesFold;
 import '../pane_split.dart';
 
 /// [child] with the transfers dock below it while that is open.
@@ -17,7 +18,7 @@ class WithJobsDock extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (!ref.watch(jobsDockExpandedProvider)) return child;
+    final open = ref.watch(jobsDockExpandedProvider);
     // The dock is user-resizable (drag its top edge): a long transfer list or
     // the Recent-activity history is unreadable in a fixed 240px strip. The
     // height is persisted, and re-clamped against the live work-area height so
@@ -39,24 +40,29 @@ class WithJobsDock extends ConsumerWidget {
             .set(height >= tallest - 0.5 ? kDefaultJobsDockHeight : tallest);
         return Column(
           children: [
-            Expanded(child: child),
-            ResizeHandle(
-              axis: Axis.vertical,
-              tooltip: 'Drag to resize · double-click to expand',
-              onDoubleTap: toggleTall,
-              // Dragging UP (negative dy) makes the dock taller.
-              onDelta: (dy) => ref
-                  .read(jobsDockHeightProvider.notifier)
-                  .set(clampJobsDockHeight(height - dy, cons.maxHeight)),
+            // The same widget with the dock and without it.
+            Expanded(
+              child: KitSidesFold(height: cons.maxHeight, child: child),
             ),
-            SizedBox(
-              height: height,
-              child: JobsDock(
-                atMaxHeight: height >= tallest - 0.5,
-                onToggleHeight: toggleTall,
-                onClose: onClose,
+            if (open) ...[
+              ResizeHandle(
+                axis: Axis.vertical,
+                tooltip: 'Drag to resize · double-click to expand',
+                onDoubleTap: toggleTall,
+                // Dragging UP (negative dy) makes the dock taller.
+                onDelta: (dy) => ref
+                    .read(jobsDockHeightProvider.notifier)
+                    .set(clampJobsDockHeight(height - dy, cons.maxHeight)),
               ),
-            ),
+              SizedBox(
+                height: height,
+                child: JobsDock(
+                  atMaxHeight: height >= tallest - 0.5,
+                  onToggleHeight: toggleTall,
+                  onClose: onClose,
+                ),
+              ),
+            ],
           ],
         );
       },

@@ -70,6 +70,19 @@ class KitSidesRoom extends InheritedWidget {
   bool updateShouldNotify(KitSidesRoom old) => old.width != width;
 }
 
+/// Tells the [KitSides] below how high the files can get when the transfers
+/// under them are closed.
+class KitSidesFold extends InheritedWidget {
+  const KitSidesFold({super.key, required this.height, required super.child});
+  final double height;
+
+  static double? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<KitSidesFold>()?.height;
+
+  @override
+  bool updateShouldNotify(KitSidesFold old) => old.height != height;
+}
+
 /// The least the files need with two sides, for the panes beside them.
 double leastSplitWidth(BuildContext context, {required bool touch}) =>
     2 * leastSideWidth(touch: touch, textScale: textScaleOf(context)) +
@@ -251,7 +264,7 @@ mixin _Measures<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   KitSidesLook get look;
 
   SidesFit? _fit;
-  (SidesFit, bool)? _told;
+  (SidesFit, bool, bool)? _told;
 
   /// The keyboard on the screen leaves room for the side that is typed in, and
   /// not for the names of both.
@@ -294,16 +307,23 @@ mixin _Measures<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       window.height - (window.width - area.width),
       window.width - (window.height - area.height),
     );
-    _tell(now, !now.splits && fit(turned).splits);
+    final whole = max(area.height, KitSidesFold.maybeOf(context) ?? 0);
+    _tell(
+      now,
+      !now.splits && fit(turned).splits,
+      !now.splits && fit(Size(area.width, whole)).splits,
+    );
     return now;
   }
 
-  void _tell(SidesFit fit, bool turned) {
-    if (_told == (fit, turned)) return;
-    _told = (fit, turned);
+  void _tell(SidesFit fit, bool turned, bool folded) {
+    if (_told == (fit, turned, folded)) return;
+    _told = (fit, turned, folded);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _told == (fit, turned)) {
-        ref.read(sidePanesProvider.notifier).fitSides(fit, turned: turned);
+      if (mounted && _told == (fit, turned, folded)) {
+        ref
+            .read(sidePanesProvider.notifier)
+            .fitSides(fit, turned: turned, folded: folded);
       }
     });
   }

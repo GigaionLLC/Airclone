@@ -28,6 +28,22 @@ bool paneHasSplitButton(BuildContext context, WidgetRef ref, int index) =>
 bool paneHasClose(BuildContext context) =>
     KitSideScope.of(context)?.both ?? false;
 
+/// Whether pane [index] is the side in use, or null while no other side is on
+/// the screen beside it.
+bool? paneInUse(BuildContext context, WidgetRef ref, int index) =>
+    paneHasClose(context) ? ref.watch(activePaneProvider) == index : null;
+
+/// The line under the header of pane [index]: in the accent color for the side
+/// in use, so that it does not look like the line between the sides.
+BorderSide paneHeadLine(BuildContext context, WidgetRef ref, int index) {
+  final c = AircloneTheme.of(context);
+  return switch (paneInUse(context, ref, index)) {
+    null => BorderSide(color: c.border),
+    true => BorderSide(color: c.primary, width: PaneSides.line),
+    false => BorderSide(color: c.border, width: PaneSides.line),
+  };
+}
+
 /// Split, or close the split again: a sign and the word.
 class PaneSplitButton extends ConsumerStatefulWidget {
   const PaneSplitButton({super.key, this.word = true, this.touch = false});
@@ -163,13 +179,13 @@ String _nameOf(WidgetRef ref, int index) => ref.watch(
   ),
 );
 
-/// Two sides of [BrowserPane]s. The toolbar of a pane is its head, so all it
-/// gets on top is a line, in the accent color on the side in use.
+/// Two sides of [BrowserPane]s. The toolbar of a pane is its head, which shows
+/// whether it is the side in use, see [paneInUse].
 class PaneSides extends StatelessWidget {
   const PaneSides({
     super.key,
     required this.side,
-    this.bars = 78,
+    this.bars = 77 + line,
     this.orientation = PaneSplitOrientation.adaptive,
   });
   final Widget Function(int index) side;
@@ -185,7 +201,7 @@ class PaneSides extends StatelessWidget {
     return KitSides(
       look: KitSidesLook(
         heights: (
-          head: _line + bars,
+          head: bars,
           titles: touch ? 0 : scaledHeight(context, 28),
           row: AircloneTheme.rowHeightOf(context),
         ),
@@ -213,28 +229,14 @@ class PaneSides extends StatelessWidget {
       orientation: orientation,
       noted: false,
       head: (_, index, {onShow}) => onShow == null
-          ? _Line(index: index)
+          ? const SizedBox.shrink()
           : _Name(index: index, onShow: onShow),
       side: (_, index) => side(index),
     );
   }
 
-  static const double _line = 2;
-}
-
-class _Line extends ConsumerWidget {
-  const _Line({required this.index});
-  final int index;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final c = AircloneTheme.of(context);
-    final active = ref.watch(activePaneProvider) == index;
-    return Container(
-      height: PaneSides._line,
-      color: active ? c.primary : c.surface,
-    );
-  }
+  /// Under the header of a side, see [paneHeadLine].
+  static const double line = 2;
 }
 
 /// One of the two names where there is room for one side.
@@ -309,7 +311,7 @@ class PaneNote extends ConsumerWidget {
     return Container(
       width: double.infinity,
       color: c.surface,
-      padding: const EdgeInsets.fromLTRB(Space.x4, Space.x2, Space.x4, 0),
+      padding: const EdgeInsets.fromLTRB(Space.x5, Space.x2, Space.x5, 0),
       child: Text(
         kChooseForSide,
         style: TextStyle(fontSize: 13, color: c.text),
