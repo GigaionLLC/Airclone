@@ -13,6 +13,7 @@ import '../rclone/models/remote.dart';
 import 'app_layout.dart';
 import 'arranged_layout.dart';
 import 'device_form.dart';
+import 'device_words.dart';
 import 'engine_controller.dart';
 import 'look_preview.dart';
 import 'remotes_provider.dart';
@@ -167,7 +168,9 @@ class TabKeeper extends Notifier<void> {
     Object? place(({Remote remote, String path})? p) => p == null
         ? null
         : {
-            'name': p.remote.name,
+            'name': p.remote.isLocal
+                ? storedFolderName(p.remote.name)
+                : p.remote.name,
             'type': p.remote.type,
             'fs': p.remote.fs,
             'isLocal': p.remote.isLocal,
@@ -192,7 +195,9 @@ class TabKeeper extends Notifier<void> {
         ? null
         : (
             remote: Remote(
-              name: (p as Map)['name'] as String,
+              name: (p as Map)['isLocal'] == true
+                  ? shownFolderName(p['name'] as String)
+                  : p['name'] as String,
               type: p['type'] as String,
               fs: p['fs'] as String,
               isLocal: p['isLocal'] == true,

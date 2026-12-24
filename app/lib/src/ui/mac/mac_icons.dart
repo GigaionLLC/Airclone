@@ -74,6 +74,7 @@ Glyph _localGlyph(LocalKind? kind) => switch (kind) {
   LocalKind.music => Glyph.audio,
   LocalKind.drive => Glyph.drive,
   LocalKind.root => Glyph.computer,
+  LocalKind.device => Glyph.phone,
   LocalKind.folder || null => Glyph.folder,
 };
 

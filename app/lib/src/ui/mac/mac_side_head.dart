@@ -7,12 +7,12 @@ import '../layout_kit/sides.dart';
 import '../layout_kit/text_size.dart';
 import '../theme/tokens.dart';
 import 'mac_button.dart';
-import 'mac_compact_browse.dart' show MacCompactPage;
+import 'mac_compact_browse.dart' show MacCompactPage, macBrowse;
 import 'mac_icons.dart';
 import 'mac_item.dart';
 import 'mac_place_drop.dart' show MacDropLabel;
 import 'mac_style.dart';
-import 'mac_toolbar.dart' show macTitle;
+import 'mac_toolbar.dart' show macHomeName, macTitle;
 
 /// The name of the folder on one side of a split, in the middle as those of the
 /// tabs are and with the x where they have theirs. The side in use has a bold
@@ -34,6 +34,7 @@ class MacSideHead extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = MacStyle.of(context);
     final active = ref.watch(activePaneProvider) == pane;
+    final home = macHomeName(ref);
     final title = ref.watch(
       paneProvider(pane).select(
         // As the bar above it calls the start page.
@@ -41,8 +42,8 @@ class MacSideHead extends ConsumerWidget {
             MacScope.of(context).compact &&
                 p.remote == null &&
                 !p.activeIsConsole
-            ? 'Browse'
-            : macTitle(p),
+            ? macBrowse
+            : macTitle(p, home: home),
       ),
     );
     final touch = s.size.input == MacInput.touch;

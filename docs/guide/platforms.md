@@ -129,8 +129,8 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
   app shortly after you leave it: a transfer gets about 30 seconds to finish, then waits until you
   come back. Settings → Transfers → `Keep the screen on during transfers` (on by default) stops the
   phone locking itself while one runs.
-- **Download on iPhone and iPad** always saves into `Downloads` in **On My Device**, which the Files
-  app shows under On My iPhone → Airclone. iOS has no folder picker to choose another.
+- **Download on iPhone and iPad** always saves into `Downloads` in **On My iPhone** (**On My iPad** on
+  an iPad). In the Files app that is On My iPhone → Airclone. iOS has no folder picker to choose another.
 
 ## Backup and scheduling
 

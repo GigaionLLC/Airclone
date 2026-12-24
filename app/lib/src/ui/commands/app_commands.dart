@@ -663,7 +663,8 @@ abstract final class AppCommands {
     label: (_) => 'Refresh',
     icon: (_) => Icons.refresh,
     whileTyping: true,
-    blocked: _noFolder,
+    // The start page shows disks, which come and go.
+    blocked: (s) => s.state.activeIsConsole ? _noFolder(s) : null,
     run: (s) => refreshPane(s.ref, s.pane),
   );
 

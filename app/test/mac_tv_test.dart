@@ -116,9 +116,9 @@ void main() {
 
   _tv('every place on the rail is reached and opens', (r) async {
     await r.left();
-    expect(r.at, 'Computer');
+    expect(r.at, 'This TV');
     expect(await r.walk(_down), [
-      'Computer',
+      'This TV',
       'Projects',
       'box',
       'work',
@@ -269,8 +269,20 @@ void main() {
     r.expectFocus('with the line');
     await r.down();
     expect(r.at, startsWith('Holiday photos'));
+    const notice = 'Without the 1 link in it: inner.';
+    jobs.update(id, notice: notice);
     jobs.markDone(id, JobStatus.success);
-    await r.settle();
+    await r.settle(80);
+    expect(
+      find.descendant(of: line, matching: find.text(notice)),
+      findsOneWidget,
+    );
+    await r.left();
+    await r.goTo('Transfers');
+    await r.ok();
+    expect(find.text(notice), findsOneWidget);
+    expect(r.at, contains(notice));
+    await r.back();
   });
 
   _tv('a view that is not there becomes the nearest one', (r) async {

@@ -25,6 +25,7 @@ import 'icons/app_glyph.dart';
 import 'new_folder_action.dart';
 import 'paste_action.dart';
 import 'scan_from_desktop_sheet.dart';
+import 'shell/remote_actions.dart' show askDeleteRemote;
 import 'storage_breakdown.dart';
 import 'theme/tokens.dart';
 import 'overflow_name.dart';
@@ -586,29 +587,7 @@ Future<void> _deleteRemote(
   WidgetRef ref,
   Remote remote,
 ) async {
-  final c = AircloneTheme.of(context);
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (dctx) => AlertDialog(
-      title: Text('Delete "${remote.name}"?'),
-      content: const Text(
-        'This removes the remote from your rclone config. Files stored in the '
-        'cloud are not affected.',
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(dctx, false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: c.error),
-          onPressed: () => Navigator.pop(dctx, true),
-          child: const Text('Delete'),
-        ),
-      ],
-    ),
-  );
-  if (ok != true) return;
+  if (!await askDeleteRemote(context, remote)) return;
   // The caller (_MobileLocations) can unmount while the confirm dialog is up or
   // during the delete RPC — e.g. opening a remote swaps the locations list for
   // the browser — and its WidgetRef then throws a StateError if used. Guard every

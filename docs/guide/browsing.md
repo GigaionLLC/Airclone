@@ -120,6 +120,15 @@ a folder, `All locations` at a remote's root, and `Close console` on a console t
 **Home** button beside it (`All locations`) goes straight back to the list of locations, and so does
 tapping `Files` in the bottom bar when you are already on it.
 
+**Disks on Windows:** a USB stick or another disk you plug in shows up within a few seconds, and one you pull out
+goes. If it does not, press `F5`. A tab that is open on a disk you pulled out says that the disk is not connected,
+and shows the folder again when the disk is back. When you change the memory card in a card reader, an open tab
+shows the new card within a few seconds, with nothing selected.
+
+**Free space** is asked again after your own copies, moves and deletes there, when you press `F5`, and every few
+minutes while it is on screen. A cloud is asked at most twice a minute, so its number can lag a little behind. One that did not accept the user name,
+password or sign-in is not asked again until you press `F5` or correct it, so that it does not lock you out.
+
 Opening things:
 
 | Gesture | Desktop | Phone and tablet touch |
@@ -252,13 +261,15 @@ them. `Ctrl+A` selects everything currently displayed and `Esc` clears the selec
 shows the count and the total size, and the command row shows `N selected` with the actions that
 apply to it. Folders have no size in a listing, and some online documents have none either, so a
 selection with any of those reads `at least 12 MB`, or shows no size when none is known. To measure
-a folder, use `Folder size`.
+a folder, use `Folder size`. A big folder in a cloud can take minutes: `Stop`, or leaving the place,
+ends the counting.
 
 **On touch**, long-press an item and choose `Select` at the top of the menu. The pane drops into
 selection mode: a plain tap now toggles items instead of opening them, and the pane header turns
 into a selection bar with a close button, the live count, select-all, `Copy`, `Cut` and `Delete`.
 The system Back button clears a selection before it does anything else. In Windows Style, Back at
-the top of a tab goes to This PC, from there to the tab you used before, and only then out of the app.
+the top of a tab goes to the start page (**This phone** or **This tablet**, for example), from there to the tab you used
+before, and only then out of the app.
 Leaving with Back while files are on their way puts Airclone in the background: they go on, and are still
 listed when you come back.
 
@@ -419,7 +430,7 @@ Settings → `Thumbnails and previews` holds what counts everywhere:
 | Setting | What it does |
 |---|---|
 | `Always show icons, never thumbnails` | turns thumbnails off for all places. The choices of the places are kept for later. Also under `View` → `Show` in Windows Style. |
-| `Pictures on folders` | `On this computer` (the default), `Everywhere` or `Never`. A folder shows the first picture inside it. On a remote that takes a listing and a download for each folder on screen, so it is off there unless you choose `Everywhere`. |
+| `Pictures on folders` | `On this PC` (the default; on another device its own name), `Everywhere` or `Never`. A folder shows the first picture inside it. On a remote that takes a listing and a download for each folder on screen, so it is off there unless you choose `Everywhere`. |
 | `Save mobile data` | Android phones and tablets. On mobile data only pictures up to 1 MB load, and no videos. On by default. |
 | `Stored thumbnails` | how much is on disk, with `Clear`. At most 1 GB, or 250 MB on phones and televisions; those not looked at for the longest go first. Not in the Web UI, where a browser keeps none. |
 | `Keep in memory only` | never writes a thumbnail to disk. |
@@ -707,7 +718,11 @@ Arranged like Windows Explorer. It is the one a new installation starts with, on
   Airclone keeps no list of them.
 - **The address row** has back, forward, up, refresh, the path and the search box. Above the top folder
   of a remote is **This PC**, a page with your folders, disks and remotes, and it is a step like any
-  other: Back returns from it. While a folder loads, refresh becomes a stop button, and `Esc` stops it too.
+  other: Back returns from it. The page has the name of the device you are on: **This Mac**, **This computer** on
+  Linux, **This phone**, **This tablet**, **This TV**, **This iPhone**, **This iPad**, and **Host computer** in a
+  browser. Typed into the address, each of these names and `This PC` leads there on every device. A folder at the top of a remote that really is called
+  `This PC` opens with `work:This PC`, and by its name alone while you are in that remote and Airclone has just listed it. While a folder loads, refresh becomes a stop button, and `Esc` stops it too.
+  A path copied in Windows can be pasted with its quotes, and `~` is your own folder.
 - **The command bar** has `New`, the clipboard, `Rename`, `Share`, `Delete`, `Sort`, `View` and
   `Transfer`. While the tab is split it also has `Copy to` and `Move to` with the name of the other folder.
   Everything without a button is under `More` (`...`), and a button that cannot be used says why when you
@@ -725,8 +740,8 @@ Arranged like Windows Explorer. It is the one a new installation starts with, on
   mobile data, is only downloaded after you press **Show preview**. Sound and video wait for **Play**.
 - **The status bar** counts items and what is selected, and has the bandwidth limit and two views.
 - **In a smaller window**, under 960 pixels wide, the navigation pane opens over the files from the
-  button before Back, and Details opens over them too. The two sides of a split stand
-  one above the other when there is no room for them side by side. In a very low window all the
+  button before Back. Details stand beside the files down to 600 pixels, and below that they come up from the
+  bottom. The two sides of a split stand one above the other when there is no room for them side by side. In a very low window all the
   bars share one row, and the tabs are under the button with their number.
 - **On a tablet** everything to press is larger. A long press on a file starts picking files: each then
   has a circle, a tap picks one more or lets it go, and Back or `...` → `Select none` ends it. The menu
@@ -788,7 +803,7 @@ Apple's stores or the `.ipa`. Keys are written for a Mac here; elsewhere `Ctrl` 
 - **Quick Look:** the space bar shows the selected file, and the arrow keys go on to the next one.
 - **The side bar** has your favorites, disks and clouds. In a window under 960 pixels wide it opens over the files.
 - **The path bar** at the bottom shows the folders above the one you are in. Click one to go there.
-- **`Cmd+I`** opens Get Info, and **`Cmd+Shift+G`** asks for a folder to go to.
+- **`Cmd+I`** opens Get Info, and **`Cmd+Shift+G`** asks for a folder to go to. There `~` is your own folder.
 - **Hidden files**, whose names start with a dot, are shown paler. `Cmd+Shift+.` or **View → Show Hidden Files** hides
   them and brings them back. While they are hidden the status bar says how many there are, and nothing you do to
   all files touches them. Only a folder you copy, move or delete still takes everything that is in it.

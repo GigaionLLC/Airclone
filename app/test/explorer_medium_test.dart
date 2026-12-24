@@ -12,6 +12,7 @@ import 'package:airclone/src/state/shell_layout.dart';
 import 'package:airclone/src/state/window_tabs.dart';
 import 'package:airclone/src/ui/commands/side_panes.dart';
 import 'package:airclone/src/ui/explorer/explorer_content.dart';
+import 'package:airclone/src/ui/explorer/explorer_details_pane.dart';
 import 'package:airclone/src/ui/explorer/explorer_file_area.dart';
 import 'package:airclone/src/ui/explorer/explorer_medium_shell.dart';
 import 'package:airclone/src/ui/explorer/explorer_nav_pane.dart';
@@ -192,23 +193,65 @@ void main() {
     expect(shell.container.read(windowTabsProvider), before);
   });
 
-  _test('details come over the files, which stay in use', (t) async {
-    final shell = await _pump(t, size: const Size(1024, 768));
-    // Wide enough to dock the navigation pane, though.
-    expect(_nav, findsOneWidget);
-    final width = t.getSize(_files).width;
-    shell.container.read(sidePanesProvider.notifier).toggle(SidePane.details);
-    await t.pumpAndSettle();
-    expect(t.getSize(_files).width, width);
-    expect(find.byTooltip('Close details'), findsOneWidget);
-    await t.tap(_in(_files, 'file 102.txt'));
-    await t.pumpAndSettle();
-    expect(shell.state(0).selected, {'file 102.txt'});
-    expect(find.byTooltip('Close details'), findsOneWidget);
-    await t.tap(find.byTooltip('Close details'));
-    await t.pumpAndSettle();
-    expect(find.byTooltip('Close details'), findsNothing);
-  });
+  for (final size in const [
+    Size(640, 900),
+    Size(768, 1024),
+    Size(1024, 768),
+    Size(1387, 781),
+  ]) {
+    _test('the details stand beside the files at ${size.width}', (t) async {
+      final shell = await _pump(t, size: size);
+      final width = t.getSize(_files).width;
+      shell.container.read(sidePanesProvider.notifier).toggle(SidePane.details);
+      await t.pumpAndSettle();
+      final pane = t.getRect(find.byType(ExplorerDetailsPane));
+      expect(pane.right, size.width);
+      expect(pane.width, greaterThanOrEqualTo(ExplorerDetailsPane.minWidth));
+      for (final view in ViewMode.values) {
+        if (view == ViewMode.columns) continue;
+        shell.pane(0).setViewMode(view);
+        await t.pumpAndSettle();
+        expect(
+          t.getRect(_files).right,
+          lessThanOrEqualTo(pane.left),
+          reason: view.name,
+        );
+      }
+      shell.pane(0).setViewMode(ViewMode.list);
+      await t.pumpAndSettle();
+      await t.tap(_in(_files, 'file 102.txt'));
+      await t.pumpAndSettle();
+      expect(shell.state(0).selected, {'file 102.txt'});
+      await t.tap(find.byTooltip('Close details'));
+      await t.pumpAndSettle();
+      expect(find.byType(ExplorerDetailsPane), findsNothing);
+      expect(t.getSize(_files).width, width);
+    });
+  }
+
+  for (final (device, size) in const [
+    (DeviceForm.desktop, Size(1280, 800)),
+    (DeviceForm.tablet, Size(1024, 768)),
+    (DeviceForm.phone, Size(360, 740)),
+  ]) {
+    _test('the X is not on the picture, ${device.name}', (t) async {
+      final shell = await _pump(t, size: size, device: device);
+      shell.pane(0).selectOnly('file 102.txt');
+      shell.container.read(sidePanesProvider.notifier).toggle(SidePane.details);
+      await t.pumpAndSettle();
+      final pane = find.byType(ExplorerDetailsPane);
+      final x = t.getRect(find.byTooltip('Close details'));
+      expect(t.getRect(pane).contains(x.center), isTrue);
+      expect(
+        x.overlaps(
+          t.getRect(
+            find.descendant(of: pane, matching: find.byType(Scrollable)).first,
+          ),
+        ),
+        isFalse,
+      );
+    });
+  }
 
   _test('turning the tablet and attaching a mouse keep everything', (t) async {
     final shell = await _pump(t, size: const Size(1280, 800));

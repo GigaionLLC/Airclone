@@ -71,7 +71,7 @@ enum KitTvGroup { favorites, disks, remotes }
 @immutable
 class KitTvWords {
   const KitTvWords({
-    this.home = 'This PC',
+    this.home = 'This TV',
     this.transfers = 'Transfers',
     this.settings = 'Settings',
     this.more = 'More',

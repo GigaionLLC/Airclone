@@ -44,7 +44,12 @@ on:
         type: choice
         options: ['', 'MANUAL', 'AFTER_APPROVAL', 'SCHEDULED']
       refresh_listing:
-        description: 'Re-push the listing text from the repo docs before auditing'
+        description: 'Re-push the listing texts and addresses from the repo docs before auditing'
+        required: true
+        default: true
+        type: boolean
+      refresh_pictures:
+        description: 'Also make the screenshot sets hold exactly the pictures of the repo (a set that does already is left alone)'
         required: true
         default: true
         type: boolean
@@ -127,6 +132,34 @@ jobs:
           if [ -n "$CONFIRM" ]; then set -- --version "$CONFIRM"; fi
           if [ "${{ inputs.mode }}" = "submit" ]; then set -- "$@" --apply; fi
           python tool/asc_listing.py key.p8 "$KEY_ID" "$ISSUER" 6790176897             --platform ${{ inputs.platform }} "$@"
+
+      # Screenshots carry over from the version before, so new ones in the repo
+      # would silently stay behind: the audit only sees that there are some. A set
+      # that already holds these pictures costs two calls and sends nothing. The
+      # script fails when Apple refuses one or is not done, and then nothing is
+      # submitted; running this workflow again repairs it.
+      - name: Refresh the pictures from the repo
+        if: ${{ inputs.refresh_pictures && inputs.mode != 'cancel' }}
+        env:
+          P8: ${{ secrets.APPSTORE_API_PRIVATE_KEY }}
+          KEY_ID: ${{ vars.APPSTORE_API_KEY_ID }}
+          ISSUER: ${{ secrets.APPSTORE_ISSUER_ID }}
+          CONFIRM: ${{ inputs.confirm_version }}
+          PLATFORM: ${{ inputs.platform }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s' "$P8" > key.p8
+          set -- --replace
+          if [ -n "$CONFIRM" ]; then set -- "$@" --version "$CONFIRM"; fi
+          if [ "$MODE" = "submit" ]; then set -- "$@" --apply; fi
+          if [ "$PLATFORM" = "MAC_OS" ]; then devices="mac"; else devices="iphone ipad"; fi
+          # Look at every file before the first set is touched.
+          for d in $devices; do python tool/asc_screenshots.py --offline --device "$d"; done
+          for d in $devices; do
+            python tool/asc_screenshots.py key.p8 "$KEY_ID" "$ISSUER" 6790176897 --device "$d" "$@"
+          done
 
       - name: Cancel the in-flight submission
         if: ${{ inputs.mode == 'cancel' }}

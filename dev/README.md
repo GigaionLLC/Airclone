@@ -112,12 +112,13 @@ Nothing here happens because you tagged. Each is a button, and each says what it
 | Workflow | Backing script | What it does, and its limits |
 | :--- | :--- | :--- |
 | [`publish-play.yml`](../.github/workflows/publish-play.yml) | — (`r0adkll/upload-google-play`) | Downloads the exact `airclone-playstore.aab` already attached to a release tag — it never rebuilds — and uploads it to Play **open testing**, then asks Play whether that version code really landed (`tool/play_tracks.py --expect`). `mode: dry-run` \| `upload`. Was automatic on every tag until v0.8.3; see [What a tag does](#-what-a-tag-does-by-itself-and-what-needs-a-button). |
-| [`submit-msstore.yml`](../.github/workflows/submit-msstore.yml) | [`tool/store_submit.py`](../tool/store_submit.py) | Downloads the exact `airclone.msix` already attached to a release tag — it never rebuilds — and puts it in front of Microsoft. `mode: dry-run` \| **`stage`** \| `submit`; see the mode table below, and use `stage`. |
+| [`submit-msstore.yml`](../.github/workflows/submit-msstore.yml) | [`tool/store_submit.py`](../tool/store_submit.py) | Downloads the exact `airclone.msix` already attached to a release tag — it never rebuilds — and puts it in front of Microsoft. `mode: dry-run` \| **`stage`** \| `submit`; see the mode table below. |
 | [`promote-play.yml`](../.github/workflows/promote-play.yml) | [`tool/play_promote.py`](../tool/play_promote.py) | Promotes the version code **already in open testing** to production at a chosen rollout percent. A metadata edit on that version code, not a re-upload (Play rejects a version code twice). `dry_run` defaults to **true**. |
-| [`play-images.yml`](../.github/workflows/play-images.yml) | [`tool/play_images.py`](../tool/play_images.py) | Uploads listing **images** from `docs/store/play/` — phone, tablet, TV screenshots, TV banner, feature graphic, icon. Cannot change text, attach a build, or publish; Play holds the change as a draft. `replace: true` first, or Play appends and you get duplicates. |
-| [`asc-listing.yml`](../.github/workflows/asc-listing.yml) | [`tool/asc_listing.py`](../tool/asc_listing.py) (text) · [`tool/asc_screenshots.py`](../tool/asc_screenshots.py) (screenshots) | Pushes Apple listing copy from `docs/store/apple/listing-en-US.md` (macOS) / `listing-ios-en-US.md` (iOS), or uploads screenshots. Metadata only — cannot attach a build and cannot submit. `replace=true` on screenshots: Apple adds a second asset rather than overwriting by filename. |
+| [`play-images.yml`](../.github/workflows/play-images.yml) | [`tool/play_images.py`](../tool/play_images.py) | Uploads listing **images** from `docs/store/play/` — phone, tablet, TV screenshots, TV banner, feature graphic, icon. Cannot change text or attach a build. `apply` sends the images to Google's review. `replace: true` first, or Play appends and you get duplicates. |
+| [`play-listing.yml`](../.github/workflows/play-listing.yml) | [`tool/play_listing.py`](../tool/play_listing.py) | Sends the Play **store page** from `docs/store/play/listing-en-US.md`: name, short and full description, contact website, and the phone, 7 inch, 10 inch and TV screenshots, in one edit. `mode: report` \| `validate` \| `apply`. Refuses while another Play workflow runs or something is in review. |
+| [`asc-listing.yml`](../.github/workflows/asc-listing.yml) | [`tool/asc_listing.py`](../tool/asc_listing.py) (text) · [`tool/asc_screenshots.py`](../tool/asc_screenshots.py) (screenshots) | Pushes Apple listing copy and the support, website and privacy addresses from `docs/store/apple/listing-en-US.md` (macOS) / `listing-ios-en-US.md` (iOS), or uploads screenshots. Metadata only — cannot attach a build and cannot submit. `replace=true` on screenshots: Apple adds a second asset rather than overwriting by filename. |
 | [`asc-version.yml`](../.github/workflows/asc-version.yml) | [`tool/asc_build.py`](../tool/asc_build.py) | Everything between "a build finished uploading" and "submit": `create` the version record, `builds`/`report` (did the upload register? is it `VALID`?), `apply` (attach the build, App Review notes, copyright, MANUAL release type), `audit` (**is it submittable?**). Defaults to a dry run; nothing writes without `apply`. |
-| [`asc-submit-review.yml`](../.github/workflows/asc-submit-review.yml) | `asc_build.py` + `asc_listing.py` | The point of no return — optionally re-pushes the listing, audits, then **Add for Review**. `confirm_version` must be typed exactly, and it pins both the listing refresh and the submit to that same version. It does **not** release: by default `releaseType` stays MANUAL, so an approved version waits for a human (`ship.yml` passes `release_type=AFTER_APPROVAL`). Export compliance is not asked — it is declared by `ITSAppUsesNonExemptEncryption` in both `Info.plist` files. |
+| [`asc-submit-review.yml`](../.github/workflows/asc-submit-review.yml) | `asc_build.py` + `asc_listing.py` + `asc_screenshots.py` | The point of no return — re-pushes the listing texts, the addresses and the screenshots that differ (both can be switched off), audits, then **Add for Review**. `confirm_version` must be typed exactly, and it pins both the listing refresh and the submit to that same version. It does **not** release: by default `releaseType` stays MANUAL, so an approved version waits for a human (`ship.yml` passes `release_type=AFTER_APPROVAL`). Export compliance is not asked — it is declared by `ITSAppUsesNonExemptEncryption` in both `Info.plist` files. |
 | [`asc-release.yml`](../.github/workflows/asc-release.yml) | [`tool/asc_build.py`](../tool/asc_build.py) `--release` | **Publishes an APPROVED version.** The last step of the Apple lane and the only one that makes the app public. Refuses every state except `PENDING_DEVELOPER_RELEASE`, so it cannot submit, attach, edit metadata or rescue a rejection. `mode: dry-run` \| `release`, and `release` needs the version string typed exactly. No undo — pulling a release back means removing the version from sale. |
 | [`ios-release.yml`](../.github/workflows/ios-release.yml) | [`tool/asc_ios_signing.py`](../tool/asc_ios_signing.py) (`ephemeral` path only) | Builds the iOS App Store archive and uploads it as a TestFlight build; submits nothing. `mode: dry-run` (no secrets) \| `validate` \| `upload`. **`signing` defaults to `secrets`** — the stored distribution identity — and that is the path. `ephemeral` mints a certificate per run against Apple's per-team cap; `automatic` does not work at all. |
 | [`testflight-public.yml`](../.github/workflows/testflight-public.yml) | [`tool/asc_testflight.py`](../tool/asc_testflight.py) | The **public TestFlight beta** (iOS only; macOS is a free GitHub download). Creates/maintains the external group "Public beta", its public link and tester cap (`tester_limit`, default 1000, rerun to raise), the beta info, and adds the newest iOS build + submits it to Beta App Review. `mode: dry-run` \| `apply`. Rerun after each iOS upload so testers get the new build. |
@@ -149,13 +150,14 @@ Nothing here happens because you tagged. Each is a button, and each says what it
 as `--notes-file` when it exists and emits a `::warning::` + falls back to `--generate-notes` when it
 does not. Tags containing `alpha`, `beta`, or `rc` are marked pre-release. If the Release already exists
 the job leaves it alone. The store **"what's new"** is *not* that file: it is
-[`docs/store/store-release-notes.txt`](../docs/store/store-release-notes.txt), one generic line plus a
-link to the releases page, identical every release, copied verbatim to
+[`docs/store/store-release-notes.txt`](../docs/store/store-release-notes.txt), one short text without a
+link to the releases page (no store wants one), copied verbatim to
 `distribution/whatsnew/whatsnew-en-US` for Play and read by `tool/asc_listing.py` as Apple's `whatsNew`.
+`tool/store_submit.py` sends it to Microsoft too. When `store-release-notes-ios.txt`, `-mac.txt` or
+`-windows.txt` is beside it, that store gets it instead ([rules](../docs/store/store-release-notes.md)).
 It must stay under **500 bytes** — Play truncates silently past that, so `publish-play.yml` fails loudly
 instead. Per-tag distillation was removed on purpose: it shipped a mid-sentence fragment of notes
-written for a different audience to every store user. Microsoft is the exception — `tool/store_submit.py`
-clones the previous submission's field, so Microsoft's "what's new" is edited by hand in Partner Center.
+written for a different audience to every store user.
 
 **Gating — one list per workflow**, because they do not share a set:
 
@@ -163,7 +165,7 @@ clones the previous submission's field, so Microsoft's "what's new" is edited by
 | :--- | :--- | :--- |
 | `release.yml` | `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`; `APPLE_DEVELOPER_ID_APPLICATION_P12_BASE64`, `APPLE_DEVELOPER_ID_APPLICATION_P12_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`; `AIRCLONE_KEYSTORE_BASE64`, `AIRCLONE_KEYSTORE_PASSWORD`, `AIRCLONE_KEY_ALIAS`, `AIRCLONE_KEY_PASSWORD`; `PLAY_SERVICE_ACCOUNT_JSON` | `WINDOWS_SIGNING_ENABLED`, `AZURE_SIGNING_ENDPOINT`, `AZURE_SIGNING_ACCOUNT`, `AZURE_SIGNING_PROFILE`, `MSIX_IDENTITY_NAME`, `MSIX_PUBLISHER`, `MSIX_DISPLAY_NAME` |
 | `submit-msstore.yml` | `STORE_TENANT_ID`, `STORE_CLIENT_ID`, `STORE_CLIENT_SECRET` | `STORE_APP_ID`, `MSIX_IDENTITY_NAME`, `MSIX_PUBLISHER` |
-| Play (`play-images.yml`, `promote-play.yml`, `store-feedback.yml`) | `PLAY_SERVICE_ACCOUNT_JSON` | — |
+| Play (`play-listing.yml`, `play-images.yml`, `promote-play.yml`, `store-feedback.yml`) | `PLAY_SERVICE_ACCOUNT_JSON` | — |
 | Apple, every lane that talks to App Store Connect | `APPSTORE_ISSUER_ID` (a secret, not a variable — a variable is not masked, and this one appeared verbatim in a public log once), `APPSTORE_API_PRIVATE_KEY` (the `.p8` contents); plus `APPLE_REVIEW_CONTACT` on `asc-version.yml` and `asc-submit-review.yml` | `APPSTORE_API_KEY_ID` |
 | Apple build + upload, on top of that | `APPLE_TEAM_ID`; iOS: `APPLE_IOS_DIST_P12_BASE64`, `APPLE_IOS_P12_PASSWORD`, `APPLE_IOS_PROVISIONING_PROFILE_BASE64`. macOS: `APPLE_MAS_APP_P12_BASE64`, `APPLE_MAS_INSTALLER_P12_BASE64`, `APPLE_MAS_P12_PASSWORD`, `APPLE_MAS_PROVISIONING_PROFILE_BASE64` | `APPLE_IOS_PROFILE_NAME` |
 
@@ -215,13 +217,13 @@ with no further action.
 Note the shape of the Apple lanes: every step *is* a workflow, but none is a tag side-effect, and none
 of the three Apple rows above will do the next one for you.
 
-**The Microsoft Store workflow has three modes. Use `stage`.**
+**The Microsoft Store workflow has three modes. Use `submit`, after a `dry-run`.**
 
 | Mode | Does |
 | :--- | :--- |
-| `dry-run` | authenticates, reports pricing and pending state, changes nothing |
-| **`stage`** | **the supported route** — uploads the package and leaves an editable draft; a human then presses *Submit for certification* in Partner Center |
-| `submit` | ⛔ **refused for this product.** API commit publishes the app at **$0** — it did, on 2026-08-17. See AGENT.md rule 10 |
+| `dry-run` | authenticates, reports pricing, pending state and what would change in the store texts; changes nothing |
+| `stage` | the manual route: uploads the package and leaves an editable draft; a human then presses *Submit for certification* in Partner Center |
+| **`submit`** | **the normal route** — sends the price as an explicit tier and refuses unless it reads back. Without that, a commit published the app at $0 on 2026-08-17 (AGENT.md rule 10) |
 
 Set `delete_pending: true` to **supersede** a submission still in certification — but note that only
 works up to `PendingCommit`; once Microsoft has it in `Certification`, Partner Center's *Cancel
@@ -252,7 +254,8 @@ no one. Steps 1 to 4 below are what has to be true before the tag.
    notes and nothing else — the stores do not read it. Follow the house style: user-benefit prose, then
    a `## Notes` section naming signing status and known limitations. While you are here, *check* (do
    not rewrite) [`docs/store/store-release-notes.txt`](../docs/store/store-release-notes.txt) — the
-   generic line every store shows, under 500 bytes or `publish-play.yml` fails the Play upload.
+   short text of the stores, under 500 bytes or `publish-play.yml` fails the Play upload. Rewrite or
+   delete the files of single stores beside it: one about an older version is refused.
 3. **Green the local gates first:** `dart format --output=none --set-exit-if-changed .`,
    `flutter analyze` (CI fails on **any** info-level lint), `flutter test`. Run `dart format` with the
    SDK version CI pins — 3.47.0, the native SDK on the dev machine. The Docker image floats `stable`

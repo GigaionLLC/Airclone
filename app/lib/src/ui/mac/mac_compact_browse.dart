@@ -29,6 +29,9 @@ import 'mac_split_button.dart';
 import 'mac_style.dart';
 import 'mac_touch_select.dart' show MacCompactButton;
 
+/// What the start page is called on a phone.
+const macBrowse = 'Browse';
+
 /// Favorites, Cloud and Locations as grouped lists. An empty group is not there,
 /// except that a remote can always be added.
 class MacCompactBrowse extends ConsumerWidget {
@@ -91,7 +94,7 @@ class MacCompactBrowse extends ConsumerWidget {
       ('Locations', ref.watch(drivePlacesProvider), false),
     ];
     return MacCompactPage(
-      title: 'Browse',
+      title: macBrowse,
       bar: whole,
       buttons: [
         // The bar has nothing else to show there.
@@ -102,7 +105,7 @@ class MacCompactBrowse extends ConsumerWidget {
           words: false,
           onPressed: (_) => macSettingsPage.call(CommandScope(context, ref)),
         ),
-        const MacCompactMore(title: 'Browse'),
+        const MacCompactMore(title: macBrowse),
       ],
       onPull: () => ref.refresh(remotesProvider.future),
       children: [

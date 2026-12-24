@@ -212,6 +212,7 @@ Future<void> pumpApp(
   Size size = const Size(1280, 800),
   double textScale = 0.5,
   EnginePhase phase = EnginePhase.ready,
+  ShellClient? client,
   List<Override> overrides = const [],
 }) async {
   leaveDropTargetsUnanswered();
@@ -226,7 +227,7 @@ Future<void> pumpApp(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        ..._overrides(ShellClient(), phase),
+        ..._overrides(client ?? ShellClient(), phase),
         layoutPreferencesProvider.overrideWithValue(loaded),
         ...overrides,
       ],

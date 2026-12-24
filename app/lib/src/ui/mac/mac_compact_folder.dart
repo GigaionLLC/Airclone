@@ -120,8 +120,8 @@ mixin _Finds<T extends ConsumerStatefulWidget> on ConsumerState<T> {
           onSelected: () => go(-1),
         ),
         KitMenuItem(
-          label: 'Browse',
-          art: const MacIcon(Glyph.computer),
+          label: macBrowse,
+          art: const MacIcon(Glyph.phone),
           mark: CommandMark.radio,
           onSelected: () {
             if (identical(ctrl.currentTab, tab)) ctrl.goHome();
@@ -507,7 +507,7 @@ class _Bar extends ConsumerWidget {
     final parent = console || remote == null
         ? 'Back'
         : above == null
-        ? (around == null ? 'Browse' : macFolderName(around.$1, around.$2))
+        ? (around == null ? macBrowse : macFolderName(around.$1, around.$2))
         : macFolderName(remote, above);
     final style = s.text(14, color: s.accent);
     final tabs = ref.watch(windowTabsProvider.select((t) => t.tabs.length > 1));

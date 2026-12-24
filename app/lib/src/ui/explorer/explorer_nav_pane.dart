@@ -16,6 +16,7 @@ import '../layout_kit/text_size.dart';
 import '../overflow_name.dart';
 import '../theme/tokens.dart';
 import 'explorer_form.dart';
+import 'explorer_home.dart';
 import 'explorer_menu_commands.dart';
 import 'explorer_nav_pane_row.dart';
 import 'explorer_nav_pane_tree.dart';
@@ -452,6 +453,7 @@ class _NavListState extends ConsumerState<_NavList> {
       pins: ref.watch(pinnedPlacesProvider),
       drives: ref.watch(drivePlacesProvider),
       remotes: ref.watch(remotePlacesProvider),
+      home: explorerHomeName(ref),
     );
     _actions = {for (final i in _items) i.id: _action(i)};
     _current = explorerNavCurrent(_items, remote, path);

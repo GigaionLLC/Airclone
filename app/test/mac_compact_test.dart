@@ -410,7 +410,7 @@ void main() {
     await _tap(t, find.text('work').last);
     expect(shell.state(0).remote, kDrive);
     await _tap(t, _button('2 tabs'));
-    await _tap(t, _button('Close Computer'));
+    await _tap(t, _button('Close Browse'));
     expect(shell.container.read(windowTabsProvider).tabs, hasLength(1));
   }, variant: shellPlatform);
 

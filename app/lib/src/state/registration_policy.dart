@@ -178,14 +178,14 @@ String registrationExplanation({
   // Android the wake is WorkManager's and there is nothing for a user to open,
   // so naming a place to look would send them hunting for one that is not there.
   if (operatingSystem == 'ios') {
-    return 'iOS decides when background work runs, usually while the phone is '
+    return 'iOS decides when background work runs, usually while the device is '
         'charging on Wi-Fi, often overnight. A run iOS does not get to starts '
         'the next time you open Airclone.';
   }
   if (operatingSystem == 'android') {
     return 'Android wakes Airclone about every $pollMinutes minutes and runs '
         'this when it is due, so it can start late — and later still if the '
-        'phone is asleep, on battery saver, or off Wi-Fi.';
+        'device is asleep, on battery saver, or off Wi-Fi.';
   }
   return switch (shape) {
     RegistrationShape.exactTrigger =>

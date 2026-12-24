@@ -2,15 +2,17 @@ import '../../rclone/models/remote.dart';
 import '../layout_kit/address.dart';
 import '../layout_kit/service_name.dart';
 
-/// What the Explorer layout calls Home, the page of a tab without a folder.
-const String kExplorerHome = 'This PC';
-
 /// What to call a folder beside [other], which may have the same name: then it
 /// also says which remote it is on, or in the same one, where; and a remote, what
-/// it is. Each is a remote and a path.
-String explorerNameBeside((Remote?, String) folder, (Remote?, String) other) {
+/// it is. Each is a remote and a path, and [home] is what the start page is
+/// called.
+String explorerNameBeside(
+  (Remote?, String) folder,
+  (Remote?, String) other, {
+  required String home,
+}) {
   String nameOf((Remote?, String) f) => f.$1 == null
-      ? kExplorerHome
+      ? home
       : f.$2.isEmpty
       ? f.$1!.name
       : f.$2.split('/').last;
@@ -29,7 +31,7 @@ String explorerNameBeside((Remote?, String) folder, (Remote?, String) other) {
     if (remote == otherRemote) return name;
     if (!remote.isLocal) return '$name (${serviceName(remote.type)})';
     // The user's own folders, such as Music, are places of their own.
-    if (!otherRemote.isLocal) return '$name ($kExplorerHome)';
+    if (!otherRemote.isLocal) return '$name ($home)';
     final where = above(remote.fs.replaceFirst(RegExp(r'/+$'), ''));
     return where.isEmpty ? name : '$name ($where)';
   }
@@ -46,6 +48,6 @@ String explorerNameBeside((Remote?, String) folder, (Remote?, String) other) {
 /// The address is larger than the rest of the bars.
 const double explorerAddressText = 14;
 
-/// [addressOf], or Home when there is no [remote].
-String explorerAddress(Remote? remote, String path) =>
-    remote == null ? kExplorerHome : addressOf(remote, path);
+/// [addressOf], or [home] when there is no [remote].
+String explorerAddress(Remote? remote, String path, {required String home}) =>
+    remote == null ? home : addressOf(remote, path);

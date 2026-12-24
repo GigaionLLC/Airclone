@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
+import '../../state/device_form.dart';
 import '../../state/pane_layout.dart' show singlePaneProvider;
 import '../commands/app_commands.dart';
 import '../layout_kit/menu.dart';
@@ -24,19 +25,33 @@ import 'mac_style.dart';
 import 'mac_transfers.dart';
 
 /// What the window, a tab and the path bar call the open folder of [s]: the
-/// name of the remote at its top, and [macHome] on the start page.
-String macTitle(BrowserState s) => s.activeIsConsole
+/// name of the remote at its top, and [home] on the start page.
+String macTitle(BrowserState s, {String home = macHome}) => s.activeIsConsole
     ? 'Console'
-    : macFolderName(s.remote, s.remote == null ? '' : s.openFolder);
+    : macFolderName(s.remote, s.remote == null ? '' : s.openFolder, home: home);
 
-String macFolderName(Remote? remote, String path) => remote == null
-    ? macHome
+String macFolderName(Remote? remote, String path, {String home = macHome}) =>
+    remote == null
+    ? home
     : path.isEmpty
     ? remote.name
     : path.split('/').last;
 
-/// What the start page is called here, whatever the computer is.
+/// What the start page is called on a computer, as in the Finder of a Mac.
 const macHome = 'Computer';
+
+/// The same on [device]: a phone or a television is no computer. Files on it are
+/// also said to be stored there.
+String macHomeOn(DeviceForm device) =>
+    device == DeviceForm.desktop ? macHome : device.thisOneTitle;
+
+String macHomeName(WidgetRef ref) => macHomeOn(ref.watch(deviceFormProvider));
+
+/// The picture for it.
+Glyph macHomeGlyph(DeviceForm device) => switch (device) {
+  DeviceForm.phone || DeviceForm.tablet => Glyph.phone,
+  _ => Glyph.computer,
+};
 
 /// Whether it is a remote's name, which is not cut.
 bool macTitleIsRemote(BrowserState s) => s.openFolder.isEmpty;
@@ -47,13 +62,16 @@ bool macTitleIsRemote(BrowserState s) => s.openFolder.isEmpty;
 double macTitleRoom(
   WidgetRef ref,
   int pane,
+  String home,
   double Function(String title, bool remote) of,
 ) {
   final sides = ref.watch(singlePaneProvider) ? [pane] : const [0, 1];
-  var room = of(macHome, true);
+  var room = of(home, true);
   for (final side in sides) {
     final (title, remote) = ref.watch(
-      paneProvider(side).select((p) => (macTitle(p), macTitleIsRemote(p))),
+      paneProvider(
+        side,
+      ).select((p) => (macTitle(p, home: home), macTitleIsRemote(p))),
     );
     room = max(room, of(title, remote));
   }
@@ -134,7 +152,10 @@ class MacToolbar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = MacStyle.of(context);
     final pane = ref.watch(activePaneProvider);
-    final title = ref.watch(paneProvider(pane).select(macTitle));
+    final home = macHomeName(ref);
+    final title = ref.watch(
+      paneProvider(pane).select((p) => macTitle(p, home: home)),
+    );
     final searches = ref.watch(paneProvider(pane).select(macSearching));
     final focus = ref.watch(paneFilterFocusProvider(pane));
     final besides = besidesSidebar && ref.watch(macSideMovesWindowProvider);
@@ -145,6 +166,7 @@ class MacToolbar extends ConsumerWidget {
     final titleWidth = macTitleRoom(
       ref,
       pane,
+      home,
       (title, remote) => (macTextWidth(context, title, s.titleText) + 32).clamp(
         72.0,
         (remote ? 400 : 220) * textScaleOf(context),
@@ -291,13 +313,18 @@ void showMacHistory(
   final tab = ctrl.currentTab;
   final places = ctrl.places;
   final now = ctrl.placeIndex;
+  final device = ref.read(deviceFormProvider);
   showMacMenuRows(context, [
     for (var i = min(places.length - 1, now + 12); i >= max(0, now - 12); i--)
       KitMenuItem(
-        label: macFolderName(places[i].remote, places[i].path),
+        label: macFolderName(
+          places[i].remote,
+          places[i].path,
+          home: macHomeOn(device),
+        ),
         art: MacIcon(
           places[i].remote == null
-              ? Glyph.computer
+              ? macHomeGlyph(device)
               : macFolderGlyph(places[i].remote!, places[i].path),
         ),
         mark: CommandMark.radio,

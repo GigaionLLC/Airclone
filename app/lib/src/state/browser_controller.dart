@@ -25,9 +25,11 @@ import 'linux_options.dart';
 import 'listing_error.dart';
 import 'listing_order.dart';
 import 'pane_search.dart';
+import 'remote_about.dart';
 import 'tree_state.dart';
 import 'undecryptable_names.dart';
 import 'view_memory.dart';
+import 'windows_disks.dart';
 
 export 'hidden_files.dart' show HiddenItems, HiddenMode;
 export 'pane_search.dart';
@@ -669,6 +671,13 @@ class BrowserController extends Notifier<BrowserState> {
       }
       _publish();
     });
+    ref.listen(windowsDisksProvider, (was, now) {
+      final before = was ?? '';
+      _disksChanged(
+        gone: disksLost(before, now),
+        there: disksLost(now, before),
+      );
+    });
     ref.onDispose(() {
       for (final ses in _sessions) {
         ses.jobTimer?.cancel();
@@ -696,6 +705,37 @@ class BrowserController extends Notifier<BrowserState> {
       ses.dropLoads();
       unawaited(refresh(tab: ses));
     }
+  }
+
+  /// List again the tabs on a disk that is [gone], and those on one that is
+  /// [there] now and could not be shown before. The rows of a disk that was
+  /// pulled out must not stay: another one can get its letter, and Delete goes by
+  /// the names on screen.
+  void _disksChanged({required Set<String> gone, required Set<String> there}) {
+    for (final ses in [..._sessions]) {
+      if (ses.waiting) continue;
+      final s = ses.state;
+      final letter = diskLetterOf(s.remote);
+      final failed = s.error != null || s.tree.errors.isNotEmpty;
+      if (gone.contains(letter)) {
+        _forgetRows(ses);
+      } else if (!failed || !there.contains(letter)) {
+        continue;
+      }
+      unawaited(_relist(ses));
+    }
+  }
+
+  /// Nothing [ses] shows is there any more, nor is what it was still asked for.
+  /// It stays in its folder, with the same folders open.
+  void _forgetRows(_Session ses) {
+    ses.leaveRemote();
+    final s = ses.state;
+    ses.state = s.copyWith(
+      entries: const [],
+      selected: const {},
+      tree: TreeState(expanded: s.tree.expanded),
+    );
   }
 
   /// Public snapshot: the active session's state + the tab metadata. Whatever
@@ -1226,10 +1266,24 @@ class BrowserController extends Notifier<BrowserState> {
     final ses = tab is _Session ? tab : _s;
     if (!_isOpen(ses) || ses.state.remote == null) return;
     if (tab == null && _jobsFinished()) return _refreshForJobs(ses);
+    _storageChanged(ses);
+    await _refreshNow(ses);
+  }
+
+  Future<void> _refreshNow(_Session ses) async {
     // The first listing of a tab, such as the new side of a split, says nothing
     // about the others.
     if (ses.listedAt != null) ref.read(_changesProvider.notifier).state++;
     await _relist(ses);
+  }
+
+  /// Files may have come or gone where [ses] is, or the user wants to know how it
+  /// is now. Jobs say for themselves where they were.
+  void _storageChanged(_Session ses) {
+    // Without anybody who shows how full it is there is nothing to tell.
+    if (ref.exists(storageBookProvider)) {
+      ref.read(storageBookProvider.notifier).changed(ses.state.remote);
+    }
   }
 
   /// List the tab in front again if a delete, a rename, a transfer or a refresh
@@ -1321,7 +1375,7 @@ class BrowserController extends Notifier<BrowserState> {
       ses.jobAgain = false;
       if (_isOpen(ses)) unawaited(_refreshForJobs(ses));
     });
-    await refresh(tab: ses);
+    if (_isOpen(ses) && ses.state.remote != null) await _refreshNow(ses);
   }
 
   /// Re-list the [folders] an operation touched. The flat views hold one
@@ -1331,6 +1385,7 @@ class BrowserController extends Notifier<BrowserState> {
     final ses = tab is _Session ? tab : _s;
     if (!ses.state.viewMode.byPath) return refresh(tab: ses);
     if (!_isOpen(ses)) return;
+    _storageChanged(ses);
     _searchAgain(ses);
     if (_inColumns(ses)) return _reloadColumns(ses, folders);
     // Other tabs may show one of them.
@@ -2019,12 +2074,13 @@ class BrowserController extends Notifier<BrowserState> {
       );
     } catch (e) {
       if (superseded()) return;
-      final missing = looksLikeMissingFolder('$e');
+      final message = listingFailure(ref, remote, e);
+      final missing = looksLikeMissingFolder(message);
       _setTree(
         ses,
         (t) => (missing ? withoutGone(t, folder, const {}) : t).copyWith(
           children: missing ? ({...t.children}..remove(folder)) : null,
-          errors: {...t.errors, folder: '$e'},
+          errors: {...t.errors, folder: message},
           loading: {...t.loading}..remove(folder),
         ),
       );
@@ -2119,7 +2175,7 @@ class BrowserController extends Notifier<BrowserState> {
       // Keep a listing that is on screen until the newer request has answered.
       if (gen < ses.loadGen && ses.state.entries.isNotEmpty) return;
       ses.loadShown = gen;
-      fail('$e');
+      fail(listingFailure(ref, remote, e));
     }
   }
 }

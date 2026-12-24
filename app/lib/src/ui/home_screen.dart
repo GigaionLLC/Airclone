@@ -27,11 +27,13 @@ import '../state/look_preview.dart';
 import '../state/mount_policy.dart';
 import '../state/pane_layout.dart';
 import '../state/recent_locations.dart';
+import '../state/remote_about.dart';
 import '../state/remotes_provider.dart';
 import '../state/scheduler_controller.dart';
 import '../state/serve_policy.dart';
 import '../state/settings_file.dart';
 import '../state/window_tabs.dart';
+import '../state/windows_disks.dart';
 import 'add_remote_dialog.dart';
 import 'beta_engine_section.dart' show betaGivenUpText;
 import 'command_palette.dart';
@@ -47,6 +49,7 @@ import 'file_op_dialogs.dart';
 import 'icons/glyphs.dart' show Glyph;
 import 'inspector_panel.dart';
 import 'keys_on_top.dart';
+import 'layout_kit/service_name.dart';
 import 'layouts/layout_session.dart';
 import 'layouts/layout_spec.dart';
 import 'mobile_home.dart';
@@ -423,7 +426,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   /// captured immediately; ignores selection/loading-only state changes.
   void _recordNav(BrowserState? prev, BrowserState next) {
     final r = next.remote;
-    if (r == null) return;
+    if (r == null) {
+      // Back on the page with the disks.
+      if (prev?.remote != null) {
+        unawaited(ref.read(windowsDisksProvider.notifier).look());
+      }
+      return;
+    }
     final changed =
         prev == null || prev.remote?.fs != r.fs || prev.path != next.path;
     if (!changed) return;
@@ -614,8 +623,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         PaletteAction(
           label: 'Go to ${r.name}',
           icon: r.isLocal ? Icons.computer : Icons.cloud_outlined,
-          hint: r.type,
-          keywords: 'open browse remote location ${r.type}',
+          hint: serviceName(r.type),
+          keywords:
+              'open browse remote location ${r.type} ${serviceName(r.type)}',
           isPlace: true,
           run: () => go(r, ''),
         ),
@@ -652,8 +662,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ref.listen(browserBProvider, _recordNav);
     ref.listen(jobsControllerProvider, (prev, next) {
       final was = {for (final j in (prev ?? const [])) j.id: j.status};
-      final justDone = next.any((j) => j.isFinished && was[j.id] != j.status);
-      if (justDone) {
+      final justDone = [
+        for (final j in next)
+          if (j.isFinished && was[j.id] != j.status) j,
+      ];
+      if (justDone.isNotEmpty) {
+        ref.read(storageBookProvider.notifier).jobsEnded(justDone);
         ref.read(browserAProvider.notifier).refresh();
         ref.read(browserBProvider.notifier).refresh();
       }

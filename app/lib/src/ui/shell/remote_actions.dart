@@ -11,35 +11,41 @@ import '../../state/remotes_provider.dart';
 import '../connection_test_dialog.dart';
 import '../theme/tokens.dart';
 
+/// Asks before [remote] is removed from `rclone.conf`.
+Future<bool> askDeleteRemote(BuildContext context, Remote remote) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (dctx) => AlertDialog(
+        scrollable: true,
+        title: Text('Delete "${remote.name}"?'),
+        content: const Text(
+          'This removes the remote from your rclone config. Files stored in '
+          'the cloud are not affected.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AircloneTheme.of(dctx).error,
+            ),
+            onPressed: () => Navigator.pop(dctx, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    ) ??
+    false;
+
 /// Confirms then removes a remote from `rclone.conf` (cloud files are untouched).
 Future<void> confirmDeleteRemote(
   BuildContext context,
   WidgetRef ref,
   Remote remote,
 ) async {
-  final c = AircloneTheme.of(context);
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (dctx) => AlertDialog(
-      title: Text('Delete "${remote.name}"?'),
-      content: const Text(
-        'This removes the remote from your rclone config. Files stored in the '
-        'cloud are not affected.',
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(dctx, false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: c.error),
-          onPressed: () => Navigator.pop(dctx, true),
-          child: const Text('Delete'),
-        ),
-      ],
-    ),
-  );
-  if (ok != true) return;
+  if (!await askDeleteRemote(context, remote)) return;
   final client = ref.read(engineControllerProvider).client;
   if (client == null) return;
   try {

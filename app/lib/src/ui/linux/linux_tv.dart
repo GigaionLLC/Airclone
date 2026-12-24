@@ -186,6 +186,7 @@ class LinuxTvStyle extends KitTvStyle {
       LocalKind.videos => Glyph.video,
       LocalKind.music => Glyph.audio,
       LocalKind.root => Glyph.computer,
+      LocalKind.device => Glyph.phone,
       LocalKind.folder => Glyph.folder,
       LocalKind.drive || null => Glyph.drive,
     },

@@ -66,6 +66,17 @@ context menu.
 A folder takes its empty subfolders along, copied or moved. Object storage such as B2,
 and Google Photos, cannot hold an empty folder: there a copy leaves them out.
 
+A **link** on this computer that you copy by itself, or a folder like `Desktop` when OneDrive
+looks after it, arrives as a copy of what it leads to. It is not copied into the folder that it leads to.
+Moved, the link itself goes, and what it leads to stays where it is. That works only within one disk, and
+not for a folder that OneDrive looks after: Airclone then says so and leaves it where it is. Copy it instead.
+
+**Links inside a folder are not copied with it**, nor moved to another disk or a cloud: the transfers list
+then says how many were left out, and which. Something held together by links, such as a Mac app or a
+`node_modules` folder, can be broken in the copy. The Web UI cannot see those links, and nor can Airclone
+when a filter is set or for a folder that OneDrive looks after: there a copy says nothing about them. Nor
+does it mention the hidden ones that Windows itself keeps in `Documents` for old programs, such as `My Music`.
+
 All of these run through the same conflict check described in
 [When a name already exists](#when-a-name-already-exists).
 
@@ -245,7 +256,7 @@ nothing. Your choices:
 | `Skip these` | The colliding names are dropped; everything else transfers. |
 | `Replace` | The existing files are overwritten. |
 | `Merge` (in place of `Replace` when what exists is a folder) | Both folders are put together: files with the same name are overwritten, and everything else in the folder stays. With files and folders at once the button says `Replace and merge`. |
-| `Keep both` | The incoming files are renamed — `report.pdf` becomes `report (2).pdf`. |
+| `Keep both` | The incoming files are renamed — `report.pdf` becomes `report (2).pdf`, `backup.tar.gz` becomes `backup (2).tar.gz`, and the folder `Project v1.2` becomes `Project v1.2 (2)`. |
 
 A file and a folder cannot replace each other. When one has the name of the other
 there is no `Replace` or `Merge`: skip it, or keep both. Pasted together with files that

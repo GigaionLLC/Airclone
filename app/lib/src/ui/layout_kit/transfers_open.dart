@@ -75,7 +75,8 @@ mixin KitTransfersAnchor<T extends ConsumerStatefulWidget> on ConsumerState<T> {
 }
 
 /// Around the list. When it opened by itself it goes [after] all is done, unless
-/// something failed, the pointer rests on it or it was used.
+/// something failed or has something to say, the pointer rests on it or it was
+/// used.
 class KitTransfersLeave extends ConsumerStatefulWidget {
   const KitTransfersLeave({super.key, this.onUse, required this.child});
 
@@ -119,7 +120,13 @@ class _KitTransfersLeaveState extends ConsumerState<KitTransfersLeave> {
         ref.watch(transfersListProvider) == TransfersShown.byItself;
     final well = ref.watch(
       jobsControllerProvider.select(
-        (jobs) => !jobs.any((j) => j.isActive || j.status == JobStatus.failed),
+        (jobs) => !jobs.any(
+          (j) =>
+              j.isActive ||
+              j.status == JobStatus.failed ||
+              // A task says the same after every run.
+              j.notice != null && !j.inBackground,
+        ),
       ),
     );
     _wait(byItself && well && !_over && !_used);

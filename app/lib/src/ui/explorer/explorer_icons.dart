@@ -166,6 +166,7 @@ class ExplorerPlaceIcon extends StatelessWidget {
       LocalKind.music => (_Art.audio, _blue),
       LocalKind.drive || LocalKind.root => (_Art.drive, _blue),
       LocalKind.folder => (_Art.folder, _blue),
+      LocalKind.device => (_Art.device, _blue),
       null when remote.isLocal || remote.type == 'local' => (
         _Art.folder,
         _blue,
@@ -236,6 +237,9 @@ enum _Art {
   downloads,
   home,
   desktop,
+
+  /// A phone or a tablet.
+  device,
 }
 
 Paint _fill(Color c) => Paint()..color = c;
@@ -450,6 +454,13 @@ class _ArtPainter extends CustomPainter {
         );
         c.drawRect(const Rect.fromLTRB(7, 12, 9, 14), _fill(_edge));
         c.drawRect(const Rect.fromLTRB(4, 14, 12, 15), _fill(_edge));
+      case _Art.device:
+        c.drawRRect(_rr(3, 1, 13, 15, 2), _fill(tint));
+        c.drawRect(
+          const Rect.fromLTRB(4, 3, 12, 12),
+          _fill(const Color(0xFFBFE0FA)),
+        );
+        c.drawRect(const Rect.fromLTRB(7, 13, 9, 14), _fill(_paper));
     }
   }
 
@@ -625,6 +636,14 @@ class _ArtPainter extends CustomPainter {
         );
         c.drawRect(const Rect.fromLTRB(41, 68, 55, 80), _fill(_edge));
         c.drawRRect(_rr(26, 79, 70, 85, 3), _fill(_edge));
+      case _Art.device:
+        const screen = Rect.fromLTRB(26, 16, 70, 76);
+        c.drawRRect(_rr(20, 6, 76, 90, 9), _fill(_shade(tint, -.15)));
+        c.drawRect(
+          screen,
+          _down(screen, const Color(0xFFD3ECFC), const Color(0xFF8CC5F2)),
+        );
+        c.drawCircle(const Offset(48, 83), 3.5, _fill(_paper));
     }
   }
 

@@ -218,7 +218,7 @@ jobs:
           TAG: ${{ needs.gate.outputs.tag }}
         run: |
           python tool/ship_lane.py dispatch submit-msstore.yml -f "tag=$TAG" -f mode=submit \
-            -f delete_pending=false --timeout-min 75
+            -f delete_pending=false -f update_listing=true --timeout-min 75
 
   ms-verify:
     needs: [gate, ms-submit]

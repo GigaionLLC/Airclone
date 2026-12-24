@@ -181,7 +181,8 @@ article blockquote > :last-child { margin-bottom: 0; }
 .d-inner .d-pick ul { display: flex; flex-wrap: wrap; gap: 6px 30px; padding: 26px 0 0; }
 .d-pick a { display: block; padding: 8px 0; font-weight: 500; }
 .d-help { display: grid; grid-template-columns: 5fr 12fr; gap: 20px 48px; padding: 44px 0; border-top: 1px solid var(--line); }
-.d-device + .d-help { margin-top: 72px; }
+.d-device + .d-help, .d-asks + .d-help { margin-top: 72px; }
+.d-start .d-help { scroll-margin-top: 24px; border-bottom: 1px solid var(--line); }
 .d-device { --in: 44px; padding-top: 36px; font-size: 17px; }
 .d-device h2, .d-help h2 { font-size: 30px; line-height: 1.15; letter-spacing: -.015em; }
 .d-who p { margin-top: 6px; color: var(--ink-2); font-size: 16px; line-height: 1.45; }

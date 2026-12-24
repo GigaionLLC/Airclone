@@ -308,7 +308,7 @@ It takes one of four **forms** from the device, the window and the input
 | Form | When | Shell |
 |---|---|---|
 | wide | a mouse, 960 px and wider | `ExplorerWideShell`, drawn below |
-| medium | a mouse from 600 px; tablets by finger | `ExplorerMediumShell`: side panes over the files, navigation docked from 960 |
+| medium | a mouse from 600 px; tablets by finger | `ExplorerMediumShell`: navigation over the files and docked from 960, details beside them |
 | compact | narrower than 600 px; every phone | `ExplorerCompactShell` |
 | tv | televisions | `ExplorerTvShell`: the shared form `KitTvShell` (`ui/layout_kit/kit_tv_*.dart`) in the look of `ExplorerTvStyle`. macOS Style shows the same form with `MacTvStyle` |
 
@@ -316,7 +316,7 @@ It takes one of four **forms** from the device, the window and the input
 tab strip                                   ExplorerTabStrip        windowTabsProvider
 back forward up refresh | address | search  ExplorerNavRow          the active pane
 New | clipboard | Sort View | Transfer ...  ExplorerCommandBar      ui/commands/
-navigation | This PC, files or a console,   ExplorerNavPane, ExplorerThisPc,
+navigation | start page, files, console,    ExplorerNavPane, ExplorerThisPc,
 pane       | one pane or two with captions  ExplorerFileArea, ConsolePane    | InspectorPanel
            | JobsDock, opened from the bar
 counts, transfers, bandwidth, engine        ExplorerStatusBar
@@ -341,12 +341,21 @@ counts, transfers, bandwidth, engine        ExplorerStatusBar
 - [`ExplorerSession`](../../app/lib/src/ui/explorer/explorer_session.dart) is the switch between the two.
   Window tabs are on exactly while this layout is shown, so `windowTabsProvider.enabled` is how a shared
   command knows to use this layout's views, orders and history (`goTo`, `goHome`, `upOrHome`).
+- **What the device is called is decided in one place**, [`state/device_words.dart`](../../app/lib/src/state/device_words.dart):
+  `DeviceForm.thisOne` ("this PC", "this iPad") and `thisOneTitle`, for every layout. It is shown and never
+  stored: saved tabs, pins and views keep `On My Device` for the folder that an iPhone shows as "On My iPhone"
+  (`storedFolderName`). `readAddress` takes the name of every device for the start page (`namesStartPage`).
+  macOS Style keeps "Computer" on a computer, Linux Style has "All locations". Tests run as `windows`
+  (`test/flutter_test_config.dart`); set `debugDeviceSystem` for another one.
+- **The details pane stands beside the files** wherever the window has the room (600 px in Windows Style, 700 px for
+  fingers in macOS Style). Over them it hid the files at the edge. Where it has to float it covers the whole
+  width or dims the files, and a press beside it closes it.
 - An action goes into [`ui/commands/`](../../app/lib/src/ui/commands/) and a menu, never into a region.
   [explorer_shell_test.dart](../../app/test/explorer_shell_test.dart) walks every surface of the classic
   shell and fails when one has no place here.
 - **What another layout can use is in [`ui/layout_kit/`](../../app/lib/src/ui/layout_kit/)**: menus, places and drops on
   them, addresses, item geometry, the selection box, drags, the rename field, transfers, facts and the "could not
-  open this folder" card. The kit imports no layout (`layout_kit_test.dart` checks it): colors, icons and words like "This PC" are
+  open this folder" card. The kit imports no layout (`layout_kit_test.dart` checks it): colors, icons and words like the name of the start page are
   passed in, as `explorer_menu.dart` does. `ExplorerFileArea` is not shared; it is one class in six files.
 - **The name of a remote is never cut**, in any layout: "Names of remotes" in [DESIGN.md](../../DESIGN.md).
 
@@ -458,7 +467,7 @@ pane). It opens the **create sheet**: New folder · Upload from URL · Paste her
 ([mobile_action_sheets.dart](../../app/lib/src/ui/mobile_action_sheets.dart),
 `showMobileCreateSheet`).
 
-**The locations list** is headed *This phone* (auto-detected drives, then the folders the user added)
+**The locations list** is headed with the name of the device (`thisOneTitle`: *This phone*, *This iPhone*; auto-detected drives, then the folders the user added)
 and *Cloud* (the rclone remotes, with a `+` for add / encrypt / import). A row is a compact tile —
 icon, name, the remote type as a subtitle, and a `⋮` opening the remote sheet — not a card with a
 connection dot and a storage bar.

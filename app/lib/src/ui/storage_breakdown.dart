@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -38,11 +40,21 @@ class _StorageBreakdownDialogState
     extends ConsumerState<_StorageBreakdownDialog> {
   List<_Row>? _rows;
   String? _error;
+  final _job = CompareJob();
+
+  /// How many folders are gone through at once. Each is a whole tree.
+  static const _atOnce = 8;
 
   @override
   void initState() {
     super.initState();
     _run();
+  }
+
+  @override
+  void dispose() {
+    unawaited(_job.cancel());
+    super.dispose();
   }
 
   Future<void> _run() async {
@@ -59,23 +71,29 @@ class _StorageBreakdownDialogState
     ];
     final ops = ref.read(fileOpsProvider);
     try {
-      final sizes = await Future.wait(
-        dirs.map((d) {
-          final sub = state.path.isEmpty ? d.name : '${state.path}/${d.name}';
-          return ops.folderSize('${remote.fs}$sub');
-        }),
-      );
-      final rows = <_Row>[
-        for (var i = 0; i < dirs.length; i++)
-          _Row(
-            dirs[i].name,
-            sizes[i].$2,
-            sizes[i].$1,
-            SizeTotal.measured(sizes[i].$2, sizeless: sizes[i].sizeless),
-          ),
-      ]..sort((a, b) => b.bytes.compareTo(a.bytes));
+      final rows = <_Row>[];
+      final left = dirs.iterator;
+      Future<void> next() async {
+        while (left.moveNext()) {
+          final name = left.current.name;
+          final sub = state.path.isEmpty ? name : '${state.path}/$name';
+          final (count, bytes, :sizeless) = await ops.folderSize(
+            '${remote.fs}$sub',
+            job: _job,
+          );
+          final size = SizeTotal.measured(bytes, sizeless: sizeless);
+          rows.add(_Row(name, bytes, count, size));
+        }
+      }
+
+      await Future.wait([
+        for (var i = 0; i < _atOnce; i++) next(),
+      ], eagerError: true);
+      rows.sort((a, b) => b.bytes.compareTo(a.bytes));
       if (mounted) setState(() => _rows = rows);
     } catch (e) {
+      // There is no answer without this one, so the others are not needed.
+      unawaited(_job.cancel());
       if (mounted) setState(() => _error = '$e');
     }
   }

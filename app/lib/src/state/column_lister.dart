@@ -12,6 +12,7 @@ import 'engine_controller.dart';
 import 'folder_preview.dart';
 import 'hidden_files.dart';
 import 'undecryptable_names.dart';
+import 'windows_disks.dart';
 
 /// The stats group of every column listing. rclone makes a group for each
 /// background job without one and keeps only the newest thousand, so browsing
@@ -124,6 +125,7 @@ class ColumnLister {
     this.maxRows = 50000,
     this.onListed,
     this.flagsOf,
+    this.failure,
   });
 
   final RcloneClient? Function() _client;
@@ -142,6 +144,9 @@ class ColumnLister {
   /// Asks which names Windows hides in a folder, along with its listing. Null
   /// when there is nothing to ask.
   final Future<Set<String>?>? Function(Remote remote, String folder)? flagsOf;
+
+  /// What to say of a listing that failed. Without it, what the engine said.
+  final String Function(Remote remote, Object error)? failure;
 
   final _waiting = <ListTicket>[];
 
@@ -284,7 +289,7 @@ class ColumnLister {
       // Both, or a hidden file is on screen for a moment and can be selected.
       if (files != null) ticket.flagged = await flags;
     } catch (e) {
-      error = '$e';
+      error = failure?.call(ticket.remote, e) ?? '$e';
       if (!run.stopped) unawaited(_stopJob(run));
     }
     run.grace?.cancel();
@@ -446,6 +451,7 @@ final columnListerProvider = Provider<ColumnLister>((ref) {
         : readHiddenFlags(ref.read(hiddenFlagsProvider), remote, [
             folder,
           ])?.then((found) => found[folder]),
+    failure: (remote, error) => listingFailure(ref, remote, error),
   );
   ref.onDispose(lister.dispose);
   return lister;

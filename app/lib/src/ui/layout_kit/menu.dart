@@ -4,6 +4,7 @@ library;
 
 import 'dart:async';
 import 'dart:math';
+import 'dart:ui' show FlutterView;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -183,8 +184,45 @@ class _MenuHostState extends State<_MenuHost> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  /// The window the menu was placed in, and the keyboard over its lower edge.
+  FlutterView? _view;
+  Size _size = Size.zero;
+  double _ratio = 1;
+  double _keyboard = 0;
+
   @override
-  void didChangeMetrics() => widget.close();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_view != null) return;
+    final view = _view = View.of(context);
+    _size = view.physicalSize;
+    _ratio = view.devicePixelRatio;
+    _keyboard = view.viewInsets.bottom;
+  }
+
+  /// The place of the menu is only right for the window it opened in. A tablet
+  /// also tells of things that leave the window alone, some right after a tap:
+  /// the bars of the system, the edges to keep free, a keyboard that goes away.
+  @override
+  void didChangeMetrics() {
+    final view = _view!;
+    if (view.physicalSize != _size || view.devicePixelRatio != _ratio) {
+      return widget.close();
+    }
+    final before = _keyboard;
+    _keyboard = view.viewInsets.bottom;
+    if (_keyboard > before && _isBehindKeyboard()) widget.close();
+  }
+
+  bool _isBehindKeyboard() {
+    final top = (_size.height - _keyboard) / _ratio;
+    return _levels.any((level) {
+      final box = level.panelKey.currentContext?.findRenderObject();
+      return box is RenderBox &&
+          box.hasSize &&
+          box.localToGlobal(Offset(0, box.size.height)).dy > top;
+    });
+  }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {

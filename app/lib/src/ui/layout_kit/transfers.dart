@@ -58,6 +58,23 @@ class KitTransfer {
           ];
   }
 
+  /// What the user has to know about what went well (see [Job.notice]), or null.
+  String? get notice {
+    final all = [
+      for (final j in _with(JobStatus.success))
+        if (j.notice != null) j,
+    ];
+    if (isActive || all.isEmpty) return null;
+    final first = all.first;
+    if (jobs.length == 1) return first.notice;
+    return [
+      all.length == 1
+          ? '1 of them is not complete.'
+          : '${all.length} of them are not complete. The first:',
+      '${nameOfPlace(first.source)}. ${first.notice}',
+    ].join(' ');
+  }
+
   double? get progress => transferProgress(jobs);
 
   /// Bytes per second over all its running jobs; 0 when not known.

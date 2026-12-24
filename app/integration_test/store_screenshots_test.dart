@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:airclone/src/state/device_words.dart';
 import 'package:airclone/main.dart' as app;
 import 'package:airclone/src/state/look_intro.dart' show kLookSeenKey;
 
@@ -138,12 +139,13 @@ void main() {
       missed.add('Demo Cloud remote');
     }
 
+    final onDevice = shownFolderName(kOnMyDevice);
     // Back out to the sidebar first. On the phone shell the browser replaces it,
-    // so "On My Device" is simply not on screen after opening a remote - which is
+    // so "On My iPhone" is simply not on screen after opening a remote - which is
     // why iPad captured this shot and iPhone reported it missing. iPad keeps the
     // sidebar visible, so the back tap is a harmless no-op there.
     for (var i = 0; i < 3; i++) {
-      if (find.text('On My Device').evaluate().isNotEmpty) break;
+      if (find.text(onDevice).evaluate().isNotEmpty) break;
       if (!await tapIfPresent(
         find.byIcon(Icons.arrow_back),
         settleSeconds: 2,
@@ -154,10 +156,10 @@ void main() {
 
     // The local side: the app's own Documents folder, which is the whole of
     // "local" on iOS and worth showing because it is what Files exposes.
-    if (await tapIfPresent(find.text('On My Device'), settleSeconds: 4)) {
+    if (await tapIfPresent(find.text(onDevice), settleSeconds: 4)) {
       await shot('04-on-my-device');
     } else {
-      missed.add('On My Device location');
+      missed.add('$onDevice location');
     }
 
     if (missed.isNotEmpty) {

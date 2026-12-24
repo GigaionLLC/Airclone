@@ -12,11 +12,11 @@ import '../layout_kit/known_folders.dart';
 import '../layout_kit/text_size.dart';
 import '../theme/tokens.dart';
 import 'explorer_form.dart';
+import 'explorer_home.dart';
 import 'explorer_nav_row_address.dart';
 import 'explorer_nav_row_button.dart';
 import 'explorer_nav_row_crumbs.dart';
 import 'explorer_nav_row_menu.dart';
-import 'explorer_nav_row_path.dart';
 import 'explorer_nav_row_search.dart';
 import 'explorer_style.dart';
 
@@ -70,8 +70,9 @@ class ExplorerNavRow extends ConsumerWidget {
 
     final remote = at.remote;
     final open = remote != null && !at.isConsole;
+    final home = explorerHomeName(ref);
     String nameOf(Remote? remote, String path) =>
-        path.isEmpty ? remote?.name ?? kExplorerHome : path.split('/').last;
+        path.isEmpty ? remote?.name ?? home : path.split('/').last;
     final title = at.isConsole ? 'Console' : nameOf(remote, at.path);
 
     Widget step({required bool back}) {
@@ -120,7 +121,7 @@ class ExplorerNavRow extends ConsumerWidget {
         if (n.isNotEmpty) n,
     ];
     final above = names.isEmpty
-        ? kExplorerHome
+        ? home
         : nameOf(remote, pathAtCrumb(names, names.length - 2));
     final focus = ref.watch(paneFilterFocusProvider(index));
     return LayoutBuilder(
@@ -189,9 +190,9 @@ class ExplorerNavRow extends ConsumerWidget {
                       : ExplorerChromeButton(
                           icon: FluentIcons.arrow_clockwise_20_regular,
                           tooltip: 'Refresh $title',
-                          onPressed: open
-                              ? () => unawaited(refreshPane(ref, index))
-                              : null,
+                          onPressed: at.isConsole
+                              ? null
+                              : () => unawaited(refreshPane(ref, index)),
                         ),
                 if (!searching) ...[
                   const SizedBox(width: Space.x2),

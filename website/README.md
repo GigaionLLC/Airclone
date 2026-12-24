@@ -25,7 +25,7 @@ the internet.
 | :--- | :--- |
 | `index.html` | [index.html](index.html), [style.css](style.css), [demo.js](demo.js), [assets](assets) |
 | `guide/*.html` | [docs/guide](../docs/guide) of this checkout. **Never edit the text here**: change the guide and build again |
-| `guide/index.html` | The table in [docs/guide/README.md](../docs/guide/README.md), and the questions in [pages/questions.json](pages/questions.json) |
+| `guide/index.html` | The table in [docs/guide/README.md](../docs/guide/README.md), the questions in [pages/questions.json](pages/questions.json), and "Help and contact" in [pages/help.html](pages/help.html). The App Store sends people to this page for support, so that part has to stay |
 | `downloads.html` | The table under "Downloads and price" in [README.md](../README.md), what each file is for in [pages/downloads.json](pages/downloads.json), sizes and checksums in [pages/release.json](pages/release.json) |
 | `privacy.html` | [PRIVACY.md](../PRIVACY.md) |
 | `404.html` | [404.html](404.html) |

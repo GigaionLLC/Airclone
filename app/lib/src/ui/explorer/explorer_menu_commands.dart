@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/browser_controller.dart';
+import '../../state/device_form.dart';
 import '../commands/app_commands.dart';
 import '../commands/command_menus.dart';
 import '../commands/entry_target.dart';
@@ -29,6 +30,7 @@ String explorerCommandLabel(AppCommand c, CommandScope s) {
   final all = explorerNameBeside(
     (remote, s.other.openFolder),
     (s.remote, s.state.openFolder),
+    home: s.ref.read(deviceFormProvider).thisOneTitle,
   ).characters;
   // The middle goes: folders often differ only at the end.
   final name = all.length <= 24

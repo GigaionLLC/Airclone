@@ -19,7 +19,7 @@ import 'mac_menus.dart';
 import 'mac_place_drop.dart';
 import 'mac_region.dart';
 import 'mac_style.dart';
-import 'mac_toolbar.dart' show macHome;
+import 'mac_toolbar.dart' show macHomeName;
 
 /// The tabs of the window, all equally wide. Nothing while there is only one.
 class MacTabs extends ConsumerStatefulWidget {
@@ -291,7 +291,8 @@ class _TabState extends ConsumerState<_Tab> {
     final s = MacStyle.of(context);
     final tab = widget.tab;
     final front = widget.front;
-    final label = tab.front.isHome ? macHome : tab.label;
+    final home = macHomeName(ref);
+    final label = tab.front.isHome ? home : tab.label;
     final touch = s.size.input != MacInput.mouse;
     final close = s.size.tabPill - 4;
     final closes = _hover || _ring || touch && front;
@@ -377,7 +378,7 @@ class _TabState extends ConsumerState<_Tab> {
                 child: Tooltip(
                   message: [
                     for (final side in tab.sides)
-                      side.isHome ? macHome : side.location,
+                      side.isHome ? home : side.location,
                   ].join('\n'),
                   excludeFromSemantics: true,
                   waitDuration: const Duration(milliseconds: 700),

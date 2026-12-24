@@ -148,6 +148,142 @@ installation. After a review: scheduled tasks that came back with the copy are p
 copy from before an older Airclone started with defaults is kept; the arrow keys work in Quick Look over the photos by
 date in macOS Style; two buttons in Settings say when the file manager does not open. Open: try "Show in Explorer" on Windows with a comma or an `=` in the
 path (what to try is in `os_integration.dart`).
+## [2026-12-24] - Join for 1.2.1: disks, copying, names of the device and the store pages
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `ui/layout_kit/places.dart` and the four address fields that use it, `app/test/typed_path_test.dart`,
+`docs/guide/browsing.md`, `dev/releases/v1.2.1.md`, the picture lists of Google and Apple, `docs/store/apple/listing-ios-en-US.md`,
+this changelog
+**Database/API Changes:** `readTyped` takes the pane it is typed in (`from:`) and also answers with the start page: neither
+a remote nor a problem, and the caller goes home.
+**Summary:** Four branches in one. Quotes, `~` and the names of the start page work together in every address field. Sentences
+of the store pages that spoke of menus closing on an iPad, of "This PC" on a phone or of a branch still to come are put right, the
+iPhone and iPad page says which schedules run in the background,
+and the release notes have the sentences of the disks and copying repairs. Split, moving pins, Console, Open in Terminal and
+macOS Style of the Mac App Store are promised by the store texts and are not in this join: they come with the others.
+
+## [2026-12-24] - The device by its own name, and menus and details that stay usable
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/device_words.dart` (new), `device_form.dart`, `local_locations.dart`, `window_tabs.dart`,
+`restore_tabs.dart`, `bookmarks_controller.dart`, `view_memory.dart`, `explorer_view.dart`, `scheduling_policy.dart`,
+`ui/layout_kit/menu.dart`, `address.dart`, `service_name.dart`, `ui/explorer/explorer_home.dart` (new) and the bars, shells
+and details pane there, the bars and shells in `ui/mac/`, `ui/disclosure.dart`, the dialogs that delete or replace,
+`app/test/flutter_test_config.dart` (new) and tests, the guide, the design pages, `dev/releases/v1.2.1.md`, this changelog
+**Database/API Changes:** None. Saved tabs, pins and views keep the names they had. `LocalKind.device` is new; a place
+stored as `documents` with the name `On My Device` becomes one when it is read.
+**Summary:** The start page is called This PC only on Windows and has its own name on every other device. A menu closes
+when the window changes, no longer when an iPad moves its bars. The details stand beside the files on tablets, and their X
+is in a row of its own. Sentences about deleting and replacing wrap, on a small phone with large text too. The text under a
+schedule follows the box above it. Every cloud has its proper name. The folder of an iPhone has the picture of a phone.
+After a review: the X closes the details of macOS Style also where they lie over the files, more questions about deleting
+scroll instead of losing their end (one shared question for a remote), `Transfer options` fits a low screen, a typed name
+of the start page yields to a folder known to be there, and the photo backup says tablet or TV on those.
+
+## [2026-12-24] - Store texts for 1.2.1: repairs after a second reading
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `tool/store_notes.py` (new), `tool/asc_listing.py`, `tool/store_submit.py`, `tool/test_store_pages.py`,
+`tool/test_store_submit.py`, `docs/store/store-release-notes-mac.txt` and `-windows.txt` (new), the Microsoft and Apple
+listings, `dev/windows-signing-and-store.md` (D2), `dev/store-release-playbook.md`, the store runbooks, this changelog
+**Database/API Changes:** None
+**Summary:** The Mac App Store and the Microsoft Store have a "What's new" of their own: macOS Style, and "open Airclone once"
+for people with scheduled tasks. A "What's new" that names another version than the one it would go to is refused, and CI
+refuses one older than `app/pubspec.yaml`. The price code of `store_submit.py` is unchanged. The notes for Microsoft's testers
+are written anew for the design of 1.2.1, from the code; somebody has to walk them once in the real package. Apple's review
+notes name what is new in 1.2.1. A pin is made by dropping *between* pins; on one, the files are copied or moved. The conditions
+before 1.2.1 goes to a store are a list in the release playbook. Nothing was sent.
+
+## [2026-12-24] - Store texts for 1.2.1: Microsoft, Mac, iPhone and iPad
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `docs/store/windows/listing-en-US.md`, `docs/store/windows/screenshot-captions.txt`,
+`docs/store/apple/listing-en-US.md`, `docs/store/apple/listing-ios-en-US.md`, `docs/store/store-release-notes.txt`,
+`docs/store/store-release-notes-ios.txt` (new), `docs/store/store-release-notes.md`, `tool/asc_listing.py`,
+`tool/test_store_pages.py`, the store runbooks, this changelog
+**Database/API Changes:** None
+**Summary:** The three texts name what 1.2.1 brings (Split, moving pins; Console and Open in Terminal only for Microsoft;
+macOS Style now for the Mac too) and say what was missing: the Google Drive change of April 2027, no photo library on
+iPhone and iPad, WinFsp for drives, only one older version in a backup, and that some clouds have a trash of their own.
+Out: links in the Apple texts, the direct download, "s3" and "rclone" as search words. "What's new" has no link any more,
+and iPhone and iPad can have a file of their own. **Before sending:** REMOVING AIRCLONE depends on the trial on a real
+Windows, which passed with a test program and is still to do with Airclone's own package; the Trash and remembered
+folders have to be tried once in the store build on a Mac; the pictures are still of 1.2.0. Do not send these texts with a version before 1.2.1.
+
+## [2026-12-24] - Store page tools: repairs after a second reading
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `tool/picture_alpha.py` (new), `tool/listing_fields.py`, `tool/play_edit.py`, `tool/play_images.py`,
+`tool/play_listing.py`, `tool/asc_listing.py`, `tool/asc_screenshots.py`, `tool/asc_build.py`, `tool/test_store_pages.py`,
+`play-images.yml`, `dev/google-play-store.md`, `dev/apple-appstore-and-macos.md`, this changelog
+**Database/API Changes:** None
+**Summary:** A lost or misspelled address heading is refused instead of leaving the old address in the store. Lost line
+breaks and a wrong picture order stop a Play run before the commit. See-through screenshots are refused before the old set
+is deleted. Apple's keywords are counted in bytes, and a new picture that is not in Apple's list yet is waited for. A lost
+connection to Google is a plain sentence. A single picture can be added to a set again. Nothing was sent to a store.
+
+## [2026-12-23] - The Play store page and all addresses are sent from the repo
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `tool/play_listing.py`, `tool/play_edit.py`, `tool/listing_fields.py`, `tool/asc_api.py`,
+`tool/test_store_pages.py`, `.github/workflows/play-listing.yml`, `website/pages/help.html` (all new), `tool/play_images.py`,
+`tool/asc_listing.py`, `tool/asc_screenshots.py`, `tool/asc_build.py`, `asc-listing.yml`, `asc-submit-review.yml`,
+`play-images.yml`, `ci.yml`, `website/build.mjs`, `website/docs.css`, the store runbooks, this changelog
+**Database/API Changes:** None in the app. New calls to Google Play (`edits.listings`, `edits.details`) and Apple
+(`supportUrl`, `marketingUrl`, the order of screenshots)
+**Summary:** `play-listing.yml` sends the Play texts, website and four screenshot sets in one edit. Apple gets the support,
+website and privacy addresses, and a submit now also brings the screenshot sets up to date. A picture upload to Play no
+longer takes back a review that is under way. The start page of the guide has "Help and contact", which Apple asks of a
+support page. Nothing was sent to a store. Open: whether the service account may publish a store page (the last try, on
+2026-08-30, ended in a 403), and the privacy address in Play Console, which only a person can set.
+
+## [2026-12-23] - Disks that come and go, free space, typed paths, order in pickers
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/{windows_disks (new),local_locations,remote_about,browser_controller,column_lister}.dart`,
+`native/native_probes_{io,web}.dart`, `ui/layout_kit/{storage,places,address,folder_failed,known_folders}.dart`,
+`ui/{app,home_screen,destination_picker,go_to_folder_dialog}.dart`, `ui/commands/{app_commands,entry_target,thumbnail_commands}.dart`,
+`ui/shell/status_bar.dart`, `ui/folder_tools.dart`, the address bars of the three styles, `ui/explorer/explorer_nav_{row,pane_tree}.dart`, five new
+test files and two changed ones, `docs/guide/browsing.md`, wiki 07, 10 and 14
+**Database/API Changes:** None. `remoteAboutProvider` is gone: use `placeStorageProvider`.
+**Summary:** Four repairs for 1.2.1. On Windows a disk plugged in while Airclone runs shows up and a pulled one goes; no
+disk is asked on the thread of the window any more, and a tab on a pulled disk says so. Free space was asked once per
+run, and a failure stayed for good; it is asked again now, a cloud at most every 30 seconds. Quotes and `~` in a typed
+path work in Windows Style, macOS Style and `Go to folder` as in Linux Style. Folder pickers and the preview from a
+search put "Season 2" before "Season 10".
+After review: a memory card changed in a reader that keeps its letter is noticed by its volume serial number, and the
+rows and the selection of the first one go at once; a missed disk is looked for every 6 s; a refused sign-in is not
+tried again by a timer; a place could wait for its free space for good when the engine started; `Empty trash` asks again.
+Not tried with a real USB stick, a card reader or a network drive that is down.
+
+## [2026-12-23] - Copying: links, folder sizes and numbered names
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/` (`transfer_service.dart`, `file_ops.dart`, `name_conflict.dart`,
+`disk_identity.dart`, `same_place.dart`, `jobs_controller.dart`), `app/lib/src/rclone/models/job.dart`, the lists of
+transfers and the folder sizes of every look in `app/lib/src/ui/`, their tests, `docs/guide/transferring.md`,
+`docs/guide/browsing.md`, `wiki/`, this changelog
+**Database/API Changes:** None
+**Summary:** Four repairs for 1.2.1. A linked folder or file can be copied by itself. A copy of a folder says which
+links it left out, and a move which stayed behind. The size of a big folder is a job that is waited for and can be
+stopped. "Keep both" puts its number after the whole name of a folder and before all of `.tar.gz`. After a review: Stop
+while the end of a job is looked into no longer hides that files were left behind, closing the window that counts before
+a sync cancels that sync however it is closed, and a linked folder is not copied into itself through another remote. Still
+open: taking links along with a folder, an ordinary folder that goes into itself through another remote where the folders
+on the way are empty or a link, and a test with a real OneDrive folder and on macOS and Linux.
+
+## [2026-12-23] - The Microsoft Store listing is sent with every submission
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `tool/store_submit.py`, `tool/msstore_listing.py` (new), their tests,
+`docs/store/windows/screenshot-captions.txt` (new), `.github/workflows/submit-msstore.yml`, `ship.yml`, `ci.yml`,
+the store docs, this changelog
+**Database/API Changes:** None
+**Summary:** A submission now also sets the English texts, search terms and screenshots from `docs/store/windows/`.
+Price and listing are read back after the update and once more right before the commit, and a run that fails deletes
+its own draft. The read-back covers every language, half-merged files are refused, and an older pending submission is
+only removed after all checks that can refuse. Not possible through the API: the website, support and privacy policy addresses (Partner Center →
+Properties, by hand). Tested against a fake Store only; nothing was sent.
 
 ## [2026-12-23] - Notes of the final 1.2.0
 

@@ -187,10 +187,13 @@ void main() {
 
       await open();
       expect(find.byType(ExplorerMenuPanel), findsOneWidget);
+      var before = t.view.physicalSize;
       await _drag(t, 'a menu', () async {
         final panel = find.byType(ExplorerMenuPanel);
-        // Resizing closes it.
-        expect(panel, findsNothing);
+        // Resizing closes it. On the way back one size comes twice.
+        final same = t.view.physicalSize == before;
+        before = t.view.physicalSize;
+        expect(panel, same ? findsOneWidget : findsNothing);
         await open();
         final level = t.widget<ExplorerMenuPanel>(panel).level;
         final at = t.getRect(find.byKey(level.panelKey));

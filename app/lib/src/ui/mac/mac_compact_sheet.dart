@@ -20,7 +20,7 @@ import 'mac_icons.dart';
 import 'mac_info.dart';
 import 'mac_menus.dart';
 import 'mac_style.dart';
-import 'mac_toolbar.dart' show macHome;
+import 'mac_compact_browse.dart' show macBrowse;
 import 'mac_touch_form.dart';
 import 'mac_touch_select.dart' show MacBarWord;
 
@@ -372,7 +372,7 @@ class _TabRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = MacStyle.of(context);
     final side = tab.front;
-    final label = side.isHome ? macHome : tab.label;
+    final label = side.isHome ? macBrowse : tab.label;
     return Row(
       children: [
         Expanded(
@@ -400,7 +400,7 @@ class _TabRow extends StatelessWidget {
                             tab.kind == PaneKind.console
                                 ? Glyph.console
                                 : side.isHome
-                                ? Glyph.computer
+                                ? Glyph.phone
                                 : Glyph.folder,
                             size: 21,
                             color: front ? s.accent : s.detail,

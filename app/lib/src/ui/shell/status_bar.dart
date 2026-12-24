@@ -4,8 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../rclone/rclone_version.dart';
 import '../../state/browser_controller.dart';
 import '../../state/engine_controller.dart';
-import '../../state/remote_about.dart';
 import '../format.dart';
+import '../layout_kit/storage.dart';
 import '../size_total.dart';
 import '../theme/tokens.dart';
 import '../thumbnail_load_status.dart';
@@ -40,7 +40,7 @@ class ShellStatusBar extends ConsumerWidget {
     final selSize = SizeTotal.ofFiles(sel).label;
     final about = remote == null
         ? null
-        : ref.watch(remoteAboutProvider(remote.fs)).valueOrNull;
+        : ref.watch(placeStorageProvider(remote)).valueOrNull;
 
     final parts = <String>[
       if (remote != null)

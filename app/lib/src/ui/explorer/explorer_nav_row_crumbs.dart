@@ -15,6 +15,7 @@ import '../layout_kit/text_size.dart';
 import '../pane_drag.dart' show joinPath;
 import '../theme/tokens.dart';
 import 'explorer_form.dart';
+import 'explorer_home.dart';
 import 'explorer_nav_pane_label.dart';
 import 'explorer_nav_row_button.dart';
 import 'explorer_nav_row_menu.dart';
@@ -100,7 +101,7 @@ class ExplorerCrumbs extends ConsumerWidget {
       final more = max(_more, sizing.touch ? sizing.button : 0.0);
       final height = sizing.touch ? sizing.field : scaledHeight(context, 26);
       final titles = [
-        kExplorerHome,
+        explorerHomeName(ref),
         if (remote != null) ...[remote.name, ...names],
       ];
       // Crumb 0 is This PC, 1 the remote, 2 the first folder.
@@ -164,7 +165,7 @@ class ExplorerCrumbs extends ConsumerWidget {
         final width = max(0.0, widths[i] - chevron);
         final crumb = ExplorerChromeButton(
           key: ValueKey('crumb-$i'),
-          tooltip: explorerAddress(i == 0 ? null : remote, pathOf(i)),
+          tooltip: i == 0 ? titles.first : addressOf(remote!, pathOf(i)),
           width: width,
           height: height,
           onPressed: () => go(i),
@@ -346,7 +347,7 @@ class _ChevronState extends ConsumerState<_Chevron> {
 }
 
 /// The trail with its icon, and room after it that starts typing.
-class ExplorerTrail extends StatelessWidget {
+class ExplorerTrail extends ConsumerWidget {
   const ExplorerTrail({
     super.key,
     required this.pane,
@@ -360,8 +361,10 @@ class ExplorerTrail extends StatelessWidget {
   final VoidCallback onEdit;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    label: 'Address: ${explorerAddress(remote, path)}',
+  Widget build(BuildContext context, WidgetRef ref) => Semantics(
+    label:
+        'Address: '
+        '${explorerAddress(remote, path, home: explorerHomeName(ref))}',
     child: GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onEdit,

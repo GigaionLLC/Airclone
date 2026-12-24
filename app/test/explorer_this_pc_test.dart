@@ -358,6 +358,6 @@ void main() {
     expect(explorerServiceName('sftp'), 'SFTP');
     // Many services speak S3, so it is not called Amazon's.
     expect(explorerServiceName('s3'), 'S3 storage');
-    expect(explorerServiceName('someday'), 'someday');
+    expect(explorerServiceName('someday'), 'Someday');
   });
 }
