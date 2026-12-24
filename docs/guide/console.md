@@ -1,7 +1,7 @@
 # The command console
 
-The command console is a tab inside Airclone that runs rclone commands and shows their output.
-It exists for the times when the file panes are the long way round: checking a remote's quota,
+The command console runs rclone commands inside Airclone and shows their output, below the files of a
+pane or in a tab of its own. It exists for the times when the file panes are the long way round: checking a remote's quota,
 counting what is in a folder, comparing two remotes, or copying with a flag the transfer dialog does
 not offer.
 
@@ -15,24 +15,77 @@ refuses everything else. The refusals are listed below, with the reason for each
 If you only want to copy, move or sync files, use the transfer dialogs described in
 [Transferring files](transferring.md). The console is for the things those dialogs do not cover.
 
-## Opening a console tab
+## Opening the console
 
-A console is a tab in a pane, alongside browser tabs. Its tab is labelled `Console`.
+### Below the files
 
-| Where | Control | Available on |
-|---|---|---|
-| The pane's address row | Terminal icon, tooltip `New console tab (run rclone commands)` | Windows, macOS, Linux |
-| The command palette (`Ctrl + K`) | `New console tab (run rclone commands)` | The desktop shell |
-| The pane's tab strip | Terminal icon, tooltip `New console tab` | Any platform, whenever the strip is showing |
-| The phone's `Files` tab | Terminal icon in the `Airclone` header, tooltip `Open console` | The phone shell |
+The `Console` button opens the console below the files, so you see both. It looks pressed while the
+console is open, and pressing it again puts the console away.
 
-The tab strip only appears when a pane has more than one tab (or when its only tab is a console), so
-on a fresh single-tab pane the address-row button is the one you will find first. A narrow pane leaves
-that button out to keep room for the path; use the command palette there.
+| Style | Where the `Console` button is |
+|---|---|
+| Windows Style | The command bar, left of `Details` |
+| macOS Style | The toolbar, beside `Share` |
+| Linux Style | The header bar, beside the view button |
+| Airclone Style | The top bar, right of the details button |
 
-To close a console: the `✕` on its tab on desktop, or the header button on a phone, whose tooltip
-reads `Close console`. On the phone, the system Back button closes a console tab too. Closing a
-console stops any command still running in it and discards its output.
+`Ctrl + J` does the same from the keyboard (`⌘J` on a Mac in Windows, macOS and Linux Style). The
+command palette (`Ctrl + K`) has it as `Console`. In a window that is too narrow for the button it is
+in the menu with the other commands. A window under about 640 pixels, 680 in Linux Style, is as narrow as
+a phone's: there `Console` in the menu opens a tab.
+
+- **Two panes:** the button is about the pane you are working in, and each pane can have a console.
+- **Tabs:** the console belongs to its tab. Another tab has its own, or none.
+- **Height:** drag the line above the console. Airclone remembers it. A double click makes the console
+  as tall as it can be, and back.
+- **Keys:** opening it puts the cursor into the input. While the cursor is there, no key reaches the
+  files: `Delete` or `Ctrl + A` is about your text. Click the files to use the keys for them again.
+- **Putting it away** with the button, the `✕` or the key keeps its output. A command that is running
+  goes on, and Airclone says so. Closing the *tab* stops the command and discards the output. So does
+  closing the second pane.
+
+### In a tab of its own
+
+| Where | Control |
+|---|---|
+| Windows Style | `Console in a new tab` in the menu |
+| Linux Style | `Console in a new tab` in the main menu. In a window too narrow for the `Console` button, the menu has `Console` instead. |
+| macOS Style | `(…)` → `Airclone` → `Console in New Tab` |
+| Airclone Style | The terminal icon in a pane's tab strip, which shows when the pane has more than one tab |
+| The command palette (`Ctrl + K`) | `Console in a new tab` |
+| The console below the files | The button `Move to a tab of its own`. Its output and a running command go along. |
+| Phones, TVs and narrow windows | `Console` in the menu. There is no room for it below the files. |
+| Airclone Style on a phone | The terminal icon in the `Airclone` header, tooltip `Console` |
+
+The tab is labelled `Console`. To close it use the `✕` on the tab, or on a phone the header button
+`Close console` or the system Back button. That stops a command still running in it and discards its
+output.
+
+## The open folder
+
+The console below the files knows the folder that is open above it. Its title shows it, for example
+`in photos-cloud:Trips/2026`, and follows when you go somewhere else.
+
+**Commands that only read use that folder when you type no path.** These are `ls`, `lsd`, `lsl`,
+`lsf`, `lsjson`, `size`, `tree`, `about`, `md5sum`, `sha1sum` and `hashsum` with the name of a hash.
+Typing `lsd` runs `rclone lsd photos-cloud:Trips/2026`, and the line above the input shows exactly that
+before you press Enter. They also take the name of something in the folder: `ls Coast`, or `ls .` for
+the folder itself. `cat plan.txt` works too.
+
+**Commands that change something never get the folder by themselves.** `delete`, `purge`, `copy`,
+`mkdir` and all the others need their whole path. Without one they do not run, and the console offers to
+write the open folder into the line. `Tab` or a click does that. Nothing runs yet: you see the whole
+line, and Enter runs it, after the usual question where it can delete something.
+
+- The folder that counts is the one open when you press Enter. Going to another folder changes nothing
+  in a command that runs, or that you are being asked about.
+- If a name is also the name of a remote, the console asks you to type the whole path.
+- Names with a `:` or a `\`, names that start with `-`, and `..` need a whole path.
+- A name with spaces needs quotes around it: `ls "old photos"`.
+- With a flag the console does not know, no folder is filled in.
+- On the start page no folder is open, and the title says so.
+
+A console in a tab of its own has no folder. Type whole paths there.
 
 ## Running a command
 
@@ -49,8 +102,9 @@ a badge saying what the console makes of it:
 | `runs` | Read-only or additive. It runs as soon as you press Enter. |
 | `destructive` | It can delete or overwrite data. A confirmation appears first. |
 | `blocked` | The console will not run it. Pressing Enter prints the reason. |
+| `needs a path` | A whole path is missing. The reason is beside it, and often an offer to insert the open folder. |
 
-While a command is running the input is disabled, the hint reads `running…`, and the `Run` button is
+While a command is running you cannot type, the hint reads `running…`, and the `Run` button is
 replaced by `Stop`. Every console command also appears in the transfers list while it runs, so you can
 stop it from there as well.
 
@@ -67,20 +121,21 @@ Start typing and a suggestion list appears above the input.
 - On the first word you get rclone subcommands, with a one-line description. Commands the console
   blocks are not offered at all.
 - On a word starting with `-` you get common flags.
-- Anywhere else you get your remotes, as `name:`.
+- Anywhere else you get your remotes, as `name:`. Below the files you also get the open folder and what
+  is listed in it. The console never lists a folder just to suggest something.
 
 `Tab` accepts the highlighted suggestion. `↑` and `↓` move through the list. `Esc` hides it until you
-type again. Destructive entries are shown in the error colour. Where rclone has a documentation page
+type again. With the list closed, `Tab` inserts the open folder where the console offers that. Destructive entries are shown in the error colour. Where rclone has a documentation page
 for a suggestion, a `docs ↗` link on the row opens it in your browser.
 
 ## History recall
 
-Each console tab keeps the commands you ran in it, in memory, for the life of that tab. With the
+Each console keeps the commands you ran in it, in memory, for the life of its tab. With the
 suggestion list closed (press `Esc`, or start from an empty prompt), `↑` walks back through them and
 `↓` walks forward. Stepping forward past the newest restores whatever you had half-typed.
 
 A command that was refused is still recorded, so you can press `↑`, fix the part that was wrong, and
-run it again. Repeating the same command twice in a row only stores it once. The history is never
+run it again. One that only lacks its path stays in the input. Repeating the same command twice in a row only stores it once. The history is never
 written to disk, and it is not shared between tabs.
 
 ## Commands worth knowing
@@ -206,8 +261,10 @@ command-line tool would print it.
 translates what you typed into a structured call instead, and renders the result itself. A banner
 across the top of the console says so:
 
-> In-process engine — structured RC-method console. Text-output commands (cat, tree, raw streams) run
-> only on the desktop binary engine.
+> This version of Airclone runs only a part of the commands. cat and tree are among those that do not
+> work here.
+
+The tooltip of the `Console` button says it as well.
 
 What that means in practice:
 
@@ -225,8 +282,8 @@ What that means in practice:
   would otherwise be silently dropped — and silently dropping a `--max-delete` or a
   `--delete-excluded` changes what the command does to your files. Refusing the line is the safe
   failure.
-- Paths need to be a remote in `name:path` form. A bare local path has no remote to attach to and is
-  refused for the commands that need one.
+- Listing commands take a remote as `name:path` or a whole path on this computer. The other commands need
+  `name:path`.
 
 Autocomplete offers the same flag list on both engines, so on the in-process engine it can suggest a
 flag the translator then refuses. If that happens, the refusal message names the flag.
@@ -250,7 +307,7 @@ while it runs.
   them. This is part of why the interactive commands are blocked.
 - It will not change your rclone config. Adding, editing, encrypting, importing and exporting remotes
   all happen in the app's own screens — see [Config and devices](config-and-devices.md).
-- It will not survive the tab. Output and history go when the tab closes, and nothing is written to
+- It will not survive its tab. Output and history go when the tab closes, and nothing is written to
   disk.
 
 ## See also

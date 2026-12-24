@@ -72,8 +72,9 @@ only tab is a console.
 A tab is labelled with the folder name, or the remote name at a remote's root, or `New tab` before
 you pick anything. The last tab in a pane cannot be closed.
 
-A pane can also hold a **console tab**, labelled `Console`, which runs rclone commands instead of
-showing files. That is covered in [the command console](console.md).
+The `Console` button, or `Ctrl+J`, opens a **console** below the files of the tab, which runs rclone
+commands in the folder you have open. It can also have a tab of its own, labelled `Console`. See
+[the command console](console.md).
 
 ## The address bar and getting around
 
@@ -594,6 +595,7 @@ time to see the list in the app; this is the whole of it.
 | Keys | Does |
 |---|---|
 | `Ctrl + K` | Command palette |
+| `Ctrl + J` | Open or close the console below the files |
 | `Ctrl + Shift + F` | Search here and in subfolders |
 | `Alt + ←` | Back |
 | `Alt + →` | Forward |
@@ -648,7 +650,8 @@ Arranged like Windows Explorer. It is the one a new installation starts with, on
   `Transfer`. In split view it also has `Copy to` and `Move to` with the name of the other folder.
   Everything without a button is under `More` (`...`), and a button that cannot be used says why when you
   point at it.
-- **Transfers** is a button of its own at the right, beside `Details`. It shows how far your transfers are
+- **Console**, left of `Details`, opens [the command console](console.md) below the files.
+- **Transfers** is a button of its own at the right, beside `Console`. It shows how far your transfers are
   and what failed. When you start one, its list opens by itself, without taking the keyboard; a click on
   the files closes it. The check box `Open this when a transfer starts` in that list turns this off, and so
   does **Settings → Transfers**. `Show all` in the list opens the full transfers panel.

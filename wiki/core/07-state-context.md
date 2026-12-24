@@ -241,7 +241,7 @@ failing must never take the Settings screen down with it.
 | :--- | :--- | :--- | :--- |
 | `addRemoteControllerProvider` | [state/add_remote_controller.dart:290](../../app/lib/src/state/add_remote_controller.dart) | `NotifierProvider<AddRemoteController, AddRemoteState>` | The `config/create`+`config/update` interactive/OAuth state machine (`AddPhase`). Refuses a name already in the config (via `existingRemoteNames`) before creating, and fails closed when the config cannot be read. |
 | `encryptRemoteControllerProvider` | [state/encrypt_remote_controller.dart:255](../../app/lib/src/state/encrypt_remote_controller.dart) | `NotifierProvider<…, EncryptRemoteState>` | Wrap-an-existing-remote-in-`crypt` wizard (`EncryptPhase`). Same name guard — recreating a `crypt` remote with a different password or salt orphans everything already stored under it. |
-| `consoleControllerProvider` | [state/console/console_controller.dart:571](../../app/lib/src/state/console/console_controller.dart) | `NotifierProvider.family<ConsoleController, ConsoleState, String>` | Keyed by a stable console id minted per console tab. **Not autoDispose** — `BrowserController.closeTab` must `stop()` + `invalidate()` it (see Traps). |
+| `consoleControllerProvider` | [state/console/console_controller.dart:571](../../app/lib/src/state/console/console_controller.dart) | `NotifierProvider.family<ConsoleController, ConsoleState, String>` | Keyed by a stable console id minted per console tab, and per browser tab that has a console below its files. **Not autoDispose** — `BrowserController.closeTab` must `stop()` + `invalidate()` it (see Traps). |
 | `osIntegrationProvider` | [state/os_integration.dart:142](../../app/lib/src/state/os_integration.dart) | `Provider<OsIntegration>` | Reveal-in-file-manager, open-with-default-app (`url_launcher`), copy path. |
 | `downloadDirProvider` | [state/download_settings.dart:39](../../app/lib/src/state/download_settings.dart) | `NotifierProvider<DownloadDir, String?>` | Remembered download folder; clearing removes the key. |
 | `downloadAlwaysPromptProvider` | [state/download_settings.dart:73](../../app/lib/src/state/download_settings.dart) | `NotifierProvider<DownloadAlwaysPrompt, bool>` | |
@@ -290,7 +290,8 @@ plus the console helpers in [state/console/](../../app/lib/src/state/console/).
 
 - A controller holds a **private `List<_Session>`** of tabs. Each `_Session` carries its own
   `BrowserState`, its own back/forward `history` + `idx`, a `PaneKind` (`browser` or `console`), and
-  a `consoleId`.
+  a `consoleId`. A browser session can also have a console below its files: `panelId`, empty until it was
+  first opened, and `panelOpen`. Hiding it keeps the id, so its output and a running command stay.
 - The public `state` is an **overlay**: the active session's `BrowserState`, `copyWith`-ed to carry
   `tabs` (a `List<TabInfo>`) and `activeTab`. Call sites and the tab strip therefore see one coherent
   snapshot; they never reach into a session.
@@ -314,7 +315,7 @@ there; it lives in `tree.selected` as full paths and the only correct source for
 `selectedTreeRows`, whose rows each carry their own `parentPath`. Use `hasSelection` /
 `selectionCount` for "is anything selected", since those answer for whichever view is showing.
 
-Mutators: `newTab` / `newConsoleTab` / `switchTab` / `closeTab`; `open(remote)`, `enterDir`,
+Mutators: `newTab` / `newConsoleTab` / `toggleConsole` / `consoleToTab` / `switchTab` / `closeTab`; `open(remote)`, `enterDir`,
 `goToSegment`, `up`, `navigateTo`, `back`, `forward`, `refresh`, `clear`; `setFilter`,
 `toggleSelect`, `clearSelection`, `selectOnly`, `selectAll`; `setViewMode`, `setGridSize`, `setSort`;
 and for the tree `expandNode`, `collapseNode`, `toggleExpand`, `reloadTreeFolder`, `toggleTreeSelect`,
@@ -350,6 +351,7 @@ Three backing stores, plus rclone's own config which this layer does **not** own
 | `external_backup_mode` | `externalBackupProvider` | enum name (`off`/`encrypted`/`plaintext`) |
 | `external_backup_digest` | `externalBackupProvider` | string — SHA-256 of the last config written, so an unchanged config is not re-sealed |
 | `jobs_dock_height` | `jobsDockHeightProvider` | double — stored unclamped; the widget clamps against the live layout |
+| `console_height` | `consoleHeightProvider` | double — the console below the files, one for all tabs of a layout. Stored as it was dragged; `clampConsoleHeight` where it is drawn |
 | `media_repeat` | `repeatPlaybackProvider` | bool |
 | `mount_letters_v1` | `mountLettersProvider` | JSON string — fs → mount point |
 | `mount_options_defaults` | `mountDefaultsProvider` | JSON string — tolerant decode; a wrong type, a removed key **or an unknown cache mode** falls back to the shipped default rather than throwing |
@@ -460,7 +462,7 @@ tasks and the Wi-Fi/charging settings; a no-op elsewhere) and
    The same applies to `rememberConfigPasswordProvider`, `biometricUnlockOptInProvider` and
    `closeToTrayProvider` (the first close after a launch).
 3. **`consoleControllerProvider` is a non-autoDispose family keyed by a monotonic id.** Dropping a
-   console tab without `ref.read(p.notifier).stop()` + `ref.invalidate(p)` leaks the subscription and
+   tab with a console (`consoleId` or `panelId`) without `ref.read(p.notifier).stop()` + `ref.invalidate(p)` leaks the subscription and
    its scrollback for the app's lifetime and orphans a running command. `BrowserController.closeTab`
    already does this; anything else that discards a console id must too.
 4. **A stale entry list breaks path building.** Pane operations build paths as

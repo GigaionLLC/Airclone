@@ -71,7 +71,9 @@ folder row**, exactly like dragging into a folder in a native explorer.
 - **Browser (center stage):** one pane, or two independent ones side by side over a draggable,
   persisted divider. Each has **tabs**, and a tab has a *kind* — a **browser** tab (a remote + path)
   or a **console** tab running the rclone command console, opened from the `+`-adjacent terminal
-  button on the tab strip (`PaneKind` in
+  button on the tab strip. A browser tab can have a console **below its files** as well, from the
+  `Console` button or `Ctrl+J`: [with_console.dart](../../app/lib/src/ui/with_console.dart), in every
+  look (`PaneKind` in
   [browser_controller.dart](../../app/lib/src/state/browser_controller.dart),
   [tab_strip.dart](../../app/lib/src/ui/tab_strip.dart)). A browser tab carries its own provider
   switcher + editable path bar + breadcrumb, sortable columns (Name / Size / Modified / Status), and
@@ -109,7 +111,7 @@ folder row**, exactly like dragging into a folder in a native explorer.
   item count · selection count and size · free-of-total space — and, on the skins that ask for it,
   the Details / Large-thumbnails view switcher for that pane. It carries **no** Mount or CLI button
   and **no** aggregate speed/jobs/ETA readout: mount moved to the top bar (Advanced + policy), the
-  console is a pane tab, and live transfer figures belong to the dock above it.
+  console has its button in the top bar, and live transfer figures belong to the dock above it.
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────────────────────────┐
