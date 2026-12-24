@@ -1,0 +1,10 @@
+{
+  "cloud": ["remote"], "clouds": ["remotes"], "account": ["remote", "sign"],
+  "login": ["sign in"], "log": ["sign"], "signin": ["sign in"], "logout": ["sign out"],
+  "trash": ["recycle bin", "bin"], "undelete": ["restore", "bin"], "undo": ["restore"], "recover": ["restore"],
+  "erase": ["delete"], "remove": ["delete"], "dark": ["theme"], "night": ["theme"], "mode": ["theme"], "look": ["style"], "design": ["style"],
+  "ios": ["iphone"], "apple": ["mac", "iphone"], "osx": ["macos"], "nas": ["server", "docker"], "pictures": ["photos"], "images": ["photos", "pictures"],
+  "zip": ["archive"], "unzip": ["extract"], "share": ["public link"], "drive letter": ["mount"], "movie": ["video"], "film": ["video"], "music": ["audio"],
+  "slow": ["speed", "limit"], "speed": ["bandwidth"], "crash": ["fatal", "problem report"], "error": ["failed"], "broken": ["failed", "problem"],
+  "phone": ["android", "iphone"], "browser": ["web ui"], "automatic": ["schedule"], "automatically": ["schedule"], "update": ["version"], "price": ["fee"], "cost": ["fee"]
+}

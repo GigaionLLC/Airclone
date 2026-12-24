@@ -1,0 +1,19 @@
+# Suggested headers for the web server. Not used by the build. tools/serve.mjs sends them, so the site is tested with them.
+# This is the form that Netlify and Cloudflare Pages read (there the file is called _headers). For other servers see README.md.
+
+# script-src and connect-src let Cloudflare's visitor statistics through, which Cloudflare adds when it is switched on there.
+# The site itself loads nothing from another server.
+
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin
+
+/assets/*
+  Cache-Control: public, max-age=604800
+
+# When the site is online with https, and will stay that way, add this too. It can't be taken back quickly:
+#   Strict-Transport-Security: max-age=31536000

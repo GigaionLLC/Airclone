@@ -1,0 +1,113 @@
+{
+ "android-backup-wizard.png": {
+  "sha256": "a621831513d584cf1910638624c63b06f7b1120706e4c96fac3011b42fe82445",
+  "width": 540,
+  "height": 1200,
+  "sizes": [
+   {
+    "width": 280,
+    "file": "android-backup-wizard-280.webp"
+   },
+   {
+    "width": 540,
+    "file": "android-backup-wizard-540.webp"
+   }
+  ]
+ },
+ "conflict-guard.png": {
+  "sha256": "95df4cf8cd21acf2a860497dc33ac9abee7ff449f8b52b7f4df9ef5474dc40fa",
+  "width": 506,
+  "height": 258,
+  "note": "This picture is from an older version.",
+  "shown": 506,
+  "full": "conflict-guard-full.webp",
+  "sizes": [
+   {
+    "width": 506,
+    "file": "conflict-guard-506.webp"
+   }
+  ]
+ },
+ "sync-dry-run.png": {
+  "sha256": "5e64d8457c801ef97315d4fc2bc1a08c44ce89cb182a40fbefa308b847e10764",
+  "width": 718,
+  "height": 558,
+  "note": "This picture is from an older version.",
+  "shown": 560,
+  "full": "sync-dry-run-full.webp",
+  "sizes": [
+   {
+    "width": 560,
+    "file": "sync-dry-run-560.webp"
+   },
+   {
+    "width": 718,
+    "file": "sync-dry-run-718.webp"
+   }
+  ]
+ },
+ "thumbnails-grid.png": {
+  "sha256": "fd469440dc1b298f5bc729ed50c2586c93eaa3ff7f7b9cc87ba08413ac137730",
+  "width": 1586,
+  "height": 943,
+  "note": "This picture is from an older version.",
+  "sizes": [
+   {
+    "width": 760,
+    "file": "thumbnails-grid-760.webp"
+   },
+   {
+    "width": 1520,
+    "file": "thumbnails-grid-1520.webp"
+   }
+  ]
+ },
+ "webui-desktop.png": {
+  "sha256": "b165eee0918b72b40d8736f75e13ff418554b479e914c6f86e591edbf813b25f",
+  "width": 2880,
+  "height": 1800,
+  "note": "This picture is from an older version.",
+  "sizes": [
+   {
+    "width": 760,
+    "file": "webui-desktop-760.webp"
+   },
+   {
+    "width": 1520,
+    "file": "webui-desktop-1520.webp"
+   }
+  ]
+ },
+ "webui-login.png": {
+  "sha256": "6f1df9b81d41ed88bf31579b9284e46cd8ed69166aa80a3842e6250ef4e79fdb",
+  "width": 2200,
+  "height": 1520,
+  "note": "This picture is from an older version.",
+  "sizes": [
+   {
+    "width": 560,
+    "file": "webui-login-560.webp"
+   },
+   {
+    "width": 1120,
+    "file": "webui-login-1120.webp"
+   }
+  ]
+ },
+ "webui-phone.png": {
+  "sha256": "da64200fa2207458578ca67d04ba87c44923c5620fdee998bc9154e067a63f6f",
+  "width": 780,
+  "height": 1688,
+  "note": "This picture is from an older version.",
+  "sizes": [
+   {
+    "width": 260,
+    "file": "webui-phone-260.webp"
+   },
+   {
+    "width": 520,
+    "file": "webui-phone-520.webp"
+   }
+  ]
+ }
+}

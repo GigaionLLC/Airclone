@@ -1,0 +1,30 @@
+[
+  { "title": "I am new here", "ask": [
+    ["Which file do I download?", "installing.md#store-or-direct-download"],
+    ["How do I add my first cloud?", "getting-started.md#adding-your-first-remote"],
+    ["How do I change the way it looks?", "getting-started.md#choosing-how-airclone-looks"],
+    ["What works on my device?", "platforms.md"],
+    ["Why does Google Drive get slow?", "google-drive.md"]
+  ] },
+  { "title": "I want to do something with my files", "ask": [
+    ["Copy from one cloud to another", "transferring.md#the-quick-ways-to-move-files"],
+    ["Find a file", "browsing.md#searching"],
+    ["Delete a file, and know where it goes", "browsing.md#the-item-menu"],
+    ["Make a link that others can open", "mount-and-share.md#public-links"],
+    ["Use a cloud like a drive", "mount-and-share.md#mounting-a-remote"]
+  ] },
+  { "title": "I want to keep my files safe", "ask": [
+    ["Back up a folder", "backup.md#the-three-questions"],
+    ["Get a file back from a backup", "backup.md#restoring"],
+    ["Save the photos of my Android phone", "photos-android.md#set-it-up"],
+    ["Do it by itself every day", "scheduling.md#giving-a-task-a-schedule"],
+    ["What sync does, and why it can delete", "transferring.md#the-four-modes"]
+  ] },
+  { "title": "Something is wrong", "ask": [
+    ["A cloud stopped working", "troubleshooting.md#a-cloud-stopped-working-token-invalid_grant-or-401"],
+    ["A copy does not start", "troubleshooting.md#a-transfer-will-not-start"],
+    ["A folder looks empty", "browsing.md#when-a-folder-looks-empty"],
+    ["A backup did not run", "troubleshooting.md#a-scheduled-task-did-not-run"],
+    ["Everything is too small or too big", "troubleshooting.md#everything-is-too-small-or-too-big-for-example-on-a-4k-linux-screen"]
+  ] }
+]

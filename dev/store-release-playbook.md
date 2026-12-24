@@ -197,6 +197,9 @@ The tag push starts it. It creates the GitHub Release **as a pre-release** and a
 - **Success:** the log has `{TAG} is now the Latest release.` and `:latest and :X.Y now point at {VERSION}.`
 - **Verify:** `gh release view --json tagName,isPrerelease` (no tag given means Latest) prints `{TAG}` and `false`.
 - **Store-side object:** none. But the app's update check now offers this version to everyone.
+- **Website:** `airclone.app` takes its guide and downloads from the newest release, so the workflow `Website (airclone.app)`
+  runs by itself after this. If it did not: `gh workflow run website.yml`. What the home page says about new features is in
+  `website/index.html` and changes with the release, not before it.
 
 ### 6. Play open testing (Jake's OK)
 

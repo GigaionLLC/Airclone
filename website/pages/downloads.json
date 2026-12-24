@@ -1,0 +1,38 @@
+{
+  "Windows": { "id": "windows", "needs": "Windows 10 or 11", "button": "Download the installer", "links": {
+    "airclone-setup-x64.exe": "It installs Airclone like any other program.",
+    "airclone-windows-x64.zip": "Runs from any folder without being installed.",
+    "airclone.msix": "The package that the Microsoft Store uses.",
+    "apps.microsoft.com": "The same app. The store installs new versions for you."
+  } },
+  "Mac": { "id": "mac", "needs": "macOS 12 or newer, Apple or Intel processor", "button": "Download the .dmg", "links": {
+    "airclone-macos.dmg": "When you first open it, it may ask to fetch rclone, the program that does the copying: press <b>Download rclone engine</b>.",
+    "airclone-macos.zip": "The same app in a .zip file.",
+    "apps.apple.com": "One purchase for Mac, iPhone and iPad. This version can’t use a cloud as a drive, can’t pack or unpack archives, and has no macOS Style."
+  } },
+  "Linux": { "id": "linux", "needs": "Most PCs (x86_64). Ubuntu 24.04, or another system that is as new", "button": "Download the AppImage", "links": {
+    "Airclone-x86_64.AppImage": "One file with everything in it. Allow it to run (<code>chmod +x</code>), then open it.",
+    "airclone.flatpak": "Appears in your software center, and is the one to try on older systems. It does not update itself, and needs <a href=\"guide/mount-and-share.html#where-mounting-works\">an extra permission</a> to use a cloud like a drive.",
+    "airclone-linux-x64.tar.gz": "The plain files, to put where you want. Needs a system as new as Ubuntu 24.04, and a few libraries that must be there already."
+  } },
+  "Linux on ARM": { "id": "linux-arm", "needs": "64-bit systems on ARM processors, such as the Raspberry Pi 4 or 5", "button": "Download the AppImage", "links": {
+    "Airclone-aarch64.AppImage": "One file with everything in it. Allow it to run (<code>chmod +x</code>), then open it. On a system older than Raspberry Pi OS Trixie or Ubuntu 24.04, try the Flatpak.",
+    "airclone-aarch64.flatpak": "Appears in your software center, and is the one to try on older systems. It does not update itself, and needs <a href=\"guide/mount-and-share.html#where-mounting-works\">an extra permission</a> to use a cloud like a drive.",
+    "airclone-linux-arm64.tar.gz": "The plain files, to put where you want. Needs a system as new as Ubuntu 24.04, and a few libraries that must be there already."
+  } },
+  "Android": { "id": "android", "needs": "Phone, tablet or TV with Android 8 or newer", "button": "Download the .apk", "links": {
+    "airclone-android-universal.apk": "Runs on every Android phone, tablet and TV.",
+    "airclone-android-arm64-v8a.apk": "",
+    "airclone-android-armeabi-v7a.apk": "",
+    "airclone-android-x86_64.apk": "",
+    "play.google.com": "The same app. The store installs new versions for you."
+  }, "few": { "name": "Smaller files", "about": "Each for one kind of processor. If you don’t know yours, take the big button.", "files": ["airclone-android-arm64-v8a.apk", "airclone-android-armeabi-v7a.apk", "airclone-android-x86_64.apk"] } },
+  "iPhone and iPad": { "id": "iphone", "needs": "iOS or iPadOS 15 or newer", "button": "Open the App Store", "main": "apps.apple.com", "links": {
+    "testflight.apple.com": "A free test version, through Apple’s app TestFlight.",
+    "/releases": "For people who install apps without the store, with tools such as AltStore, SideStore or Sideloadly. They sign it with your own Apple ID.",
+    "apps.apple.com": "One purchase for iPhone, iPad and Mac. The store installs new versions for you."
+  }, "file": "airclone-ios-unsigned.ipa", "note": "The versions for iPhone and iPad have no macOS Style. When you leave the app, a transfer goes on for about 30 seconds, then it waits until you come back." },
+  "Server": { "id": "server", "needs": "A home server, or any computer with Docker", "button": "How to run it with Docker", "links": {
+    "docker.md": "Shows Airclone in the browser of your other devices. For x86_64 and ARM64."
+  } }
+}
