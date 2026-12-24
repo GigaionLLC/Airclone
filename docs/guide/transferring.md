@@ -245,7 +245,7 @@ nothing. Your choices:
 | `Skip these` | The colliding names are dropped; everything else transfers. |
 | `Replace` | The existing files are overwritten. |
 | `Merge` (in place of `Replace` when what exists is a folder) | Both folders are put together: files with the same name are overwritten, and everything else in the folder stays. With files and folders at once the button says `Replace and merge`. |
-| `Keep both` | The incoming files are renamed — `report.pdf` becomes `report (2).pdf`. |
+| `Keep both` | The incoming files are renamed — `report.pdf` becomes `report (2).pdf`, `backup.tar.gz` becomes `backup (2).tar.gz`, and the folder `Project v1.2` becomes `Project v1.2 (2)`. |
 
 A file and a folder cannot replace each other. When one has the name of the other
 there is no `Replace` or `Merge`: skip it, or keep both. Pasted together with files that

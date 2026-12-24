@@ -64,6 +64,8 @@ List<String> collidingNames(
 /// [ours] are names that other files of the same transfer will have there. One of
 /// [names] that is among them gets a name of its own whatever the choice, which
 /// was about what is in the folder: nothing may replace a file just moved in.
+///
+/// [folders] are those of [names] that are folders, for [numberedName].
 List<PastePlan> planPaste(
   List<String> names,
   Set<String> destNames,
@@ -71,6 +73,7 @@ List<PastePlan> planPaste(
   bool ignoreCase = false,
   Set<String> unlike = const {},
   Set<String> ours = const {},
+  Set<String> folders = const {},
 }) {
   if (choice == ConflictChoice.cancel) return const [];
   final key = ignoreCase ? _folded : _exact;
@@ -84,12 +87,12 @@ List<PastePlan> planPaste(
     final twice = !incoming.add(key(name));
     var dst = name;
     if (coming.contains(key(name))) {
-      dst = _free(name, used);
+      dst = _free(name, used, folders.contains(name));
       used.add(_folded(dst));
     } else if (inFolder || twice) {
       if (choice == ConflictChoice.skip) continue;
       if (twice || choice == ConflictChoice.keepBoth || unlike.contains(name)) {
-        dst = _free(name, used);
+        dst = _free(name, used, folders.contains(name));
         used.add(_folded(dst));
       }
     }
@@ -98,24 +101,33 @@ List<PastePlan> planPaste(
   return out;
 }
 
+/// [name] with a number, for one of its kind beside another: `report.pdf` →
+/// `report (2).pdf`. Whatever is kept beside another one gets its name here.
+///
+/// The number goes before the ending, and before the whole of a double one such
+/// as `.tar.gz`. A folder has no ending, whatever dots are in its name, and
+/// neither has a dotfile (`.gitignore`).
+String numberedName(String name, int number, {bool isFolder = false}) {
+  final at = isFolder ? 0 : name.indexOf(_ending);
+  final end = at > 0 ? at : name.length;
+  return '${name.substring(0, end)} ($number)${name.substring(end)}';
+}
+
+final _ending = RegExp(r'(\.tar)?\.[^.]*$', caseSensitive: false);
+
 /// Returns [name] if free, else the first `name (2)`, `name (3)`… not in
-/// [existing]. The numeric suffix goes before the extension (the last `.`),
-/// matching how desktop file managers de-duplicate: `report.pdf` →
-/// `report (2).pdf`. Dotfiles (`.gitignore`) and extension-less names get the
-/// suffix at the end.
+/// [existing] (see [numberedName]).
 ///
 /// The new name differs from every one in [existing] by more than its case, so
 /// it is free on every remote.
-String uniqueName(String name, Set<String> existing) =>
-    existing.contains(name) ? _free(name, existing.map(_folded).toSet()) : name;
+String uniqueName(String name, Set<String> existing, {bool isFolder = false}) =>
+    existing.contains(name)
+    ? _free(name, existing.map(_folded).toSet(), isFolder)
+    : name;
 
-String _free(String name, Set<String> folded) {
-  final dot = name.lastIndexOf('.');
-  final hasExt = dot > 0; // dot == 0 → dotfile, treat as no extension
-  final base = hasExt ? name.substring(0, dot) : name;
-  final ext = hasExt ? name.substring(dot) : '';
+String _free(String name, Set<String> folded, bool isFolder) {
   for (var i = 2; ; i++) {
-    final candidate = '$base ($i)$ext';
+    final candidate = numberedName(name, i, isFolder: isFolder);
     if (!folded.contains(_folded(candidate))) return candidate;
   }
 }

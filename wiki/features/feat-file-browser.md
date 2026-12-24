@@ -147,7 +147,7 @@ running transfers are about to write there, compare them with the incoming names
 collides, ask — *"N of M already exist here"*, with the colliding names listed, and four answers:
 **Cancel · Skip these · Replace · Keep both**. "Keep both" renames through `uniqueName`, which puts
 the counter before the extension the way desktop file managers do (`report.pdf` → `report (2).pdf`;
-a dotfile or an extension-less name gets it at the end) and counts up against names it has already
+before the whole of `.tar.gz`; a folder, a dotfile or an extension-less name gets it at the end) and counts up against names it has already
 assigned in the same batch, so a plan never collides with itself. Names that differ only in case are
 one name unless the remote says that it tells them apart. Files a browser uploads go through the same
 question (`uploadNamesIntoFolder`). Nothing is moved onto itself, a copy beside the original keeps both
