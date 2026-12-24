@@ -51,6 +51,10 @@ And one that is specific to Apple:
    Sandbox makes OS mount, archive create/extract and "Show in Finder" impossible.
    The copy must not promise them. A screenshot showing them would be a
    straightforward rejection.
+5. **macOS Style is not in this build** (`kMacLayoutInBuild` in
+   `app/lib/src/state/build_flavor.dart`): Apple does not take apps that could be
+   confused with its own. Do not name it, show it, or compare Airclone with Finder.
+   Schedules run only while Airclone is open or in the menu bar.
 
 ---
 
@@ -65,43 +69,58 @@ Every cloud, one file manager
 Editable without a new version, unlike the description — use it for what is new.
 
 ```
-Browse, move and sync files across 70+ cloud services from one Mac app. Photo and video thumbnails, background transfers, and a dry-run preview before anything changes.
+New in 1.2: choose how Airclone looks. All your clouds in one file manager on your Mac: copy from one to another, look at photos and videos, and back up your folders.
 ```
 
 ## Description (4,000 max)
 
 ```
-Airclone is a modern, easy-to-use file manager for the clouds you already use.
+Airclone puts all your clouds in one file manager, next to the folders of your Mac. Open Google Drive, OneDrive, Dropbox, Amazon S3, Backblaze B2, your own server and many others, more than 70 storage services in all, and copy files from one to another. It works the way you expect from a file manager, with folders, tabs, and copy and paste, and it runs on your own Mac.
 
-It is built on rclone, the open-source engine that can move and sync files across 70+ storage services — Google Drive, Dropbox, OneDrive, Amazon S3, Backblaze B2, SFTP, WebDAV and many more. Airclone gives it a clean, fast Mac interface, so you can manage all of your storage from one window without ever touching a command line.
+CHOOSE HOW IT LOOKS
+You pick a style the first time you open Airclone. You can change it any time in Settings.
+• Windows Style: tabs at the top, a row of buttons below them, and your folders and clouds on the left.
+• Linux Style: one slim bar with the path in the middle, and little else in the way.
+Both have a light and a dark version.
 
 WHAT YOU CAN DO
-• Browse every cloud like a local folder. Your Mac's folders and all of your cloud remotes sit side by side, with familiar rows, previews and right-click actions.
-• Move and copy between clouds directly. Send a file from one cloud to another — the transfer runs as a background job you can watch or cancel, and you can pause the queue so nothing new starts.
-• Sync and back up folders. Mirror, copy, move or two-way sync, with a dry-run preview that shows exactly what will change before anything happens.
-• Back up a folder. Three answers — what, where, how often — and it copies only, never syncing or moving. A file the backup replaces is kept beside the new one, so restoring an earlier version is a copy back out of the backup folder. Scheduled tasks run while Airclone is open, and a run missed while it was closed starts once on next launch.
-• See your photos and videos. Image and video thumbnails load right in the app for any remote, cached on your Mac.
-• Open a folder as a tree. A pane can switch to an expandable hierarchy, loaded one folder at a time, so a deep structure is one window instead of ten.
-• Stay in control. Nothing is overwritten silently — every collision asks first: skip, replace, or keep both.
+• Copy from one cloud to another. Drag files across, or copy and paste them. Two folders fit side by side in one window.
+• See what is happening. The list of transfers shows progress, speed and time left, and you can stop a copy there.
+• Look before you download. Pictures, PDFs, videos and music open inside Airclone, and photos and videos show as small pictures in the list.
+• Back up a folder. Choose what, where and how often. A backup only copies, and when a file has changed, the older version is kept too.
+• Keep two folders the same. This is called sync. It also deletes what the other folder doesn't have, so Airclone warns you first and offers a trial run that changes nothing.
+• Encrypt files and their names before they are uploaded, so that they can't be read without your password.
+• Open your Airclone in the browser of another device. This is off until you turn it on, and it always asks for a password.
+
+Backups and syncs can run on a schedule while Airclone is open. It can also stay in the menu bar without a window. A run that was missed starts once, the next time you open Airclone.
+
+CAREFUL WITH YOUR FILES
+When you paste or drop a file and one with that name is already there, you choose: skip it, replace it, or keep both. Files you delete on your Mac go to the Trash. In a cloud they are deleted for good, so there Airclone asks first.
 
 YOUR FILES STAY YOURS
-Airclone runs entirely on your Mac. There are no accounts to create, no tracking and no telemetry. Your files and your cloud credentials never pass through our servers, because we do not have any.
+There is no Airclone account, no advertising and no tracking. Your files go directly between your Mac and the clouds you use, never through us, and your sign-ins stay on your Mac.
 
-Airclone asks for access to a folder the first time you add it, using the standard macOS panel, and remembers that choice. It can only ever read the folders you have chosen.
+Airclone can only open the folders you choose. You add a folder once, in the standard macOS panel, and Airclone remembers it.
 
 BUILT ON RCLONE
-The rclone engine is built into the app, so there is nothing else to install and no command line to learn. Airclone is an independent companion to rclone and is not affiliated with, sponsored by, or endorsed by the rclone project.
+The copying is done by rclone, a well-known open-source program that is normally used by typing commands. It is built into the app, so there is nothing else to install, and you don't need to know any commands. Airclone is an independent companion to rclone and is not affiliated with, sponsored by, or endorsed by the rclone project.
 
 ABOUT THIS VERSION
-This is the Mac App Store edition, which runs inside Apple's App Sandbox. Mounting a cloud as a disk, and creating or extracting archives, are not available here — those need access the sandbox does not permit. A direct-download edition with those features is available from the Airclone website.
+This is the Mac App Store edition, which runs inside Apple's App Sandbox. Using a cloud as a disk, and packing or unpacking archives such as .zip, are not available here, because the sandbox does not allow what they need. A direct-download edition with those features is available from the Airclone website.
+
+HELP
+The user guide is on our website: https://airclone.app/guide/
+
+Airclone is made by Gigaion, LLC. It is not made by, or connected with, Microsoft.
 ```
 
 ## Keywords (100 max, comma-separated)
 
-**Use this one** (78 characters):
+**Use this one** (96 characters). It leaves out "cloud", "file" and "manager", which the
+subtitle already has, to make room for other words:
 
 ```
-cloud storage,file manager,sync,backup,file transfer,s3,webdav,sftp,remote files
+storage,sync,backup,transfer,copy,photos,server,nas,s3,webdav,sftp,ftp,smb,remote,folder,encrypt
 ```
 
 Rejected alternative, kept for the record (90 characters). `dropbox`, `onedrive`
@@ -127,10 +146,26 @@ modest-looking number. The record is created by `tool/asc_build.py --create-vers
 X.Y.Z` (releaseType MANUAL) and pinned at submit time by `asc-submit-review.yml`'s
 `confirm_version`.
 
-| Field | Value |
-| :--- | :--- |
-| Support URL | `https://github.com/GigaionLLC/Airclone` |
-| Marketing URL | *(optional — leave blank unless there is a product page)* |
+The website, support and privacy addresses are the blocks below. Support has to lead to a page with a real way to
+contact us, which the guide's start page has.
+
+## Website address
+
+```
+https://airclone.app/
+```
+
+## Support address
+
+```
+https://airclone.app/guide/
+```
+
+## Privacy policy address
+
+```
+https://airclone.app/privacy.html
+```
 
 ## Copyright
 
