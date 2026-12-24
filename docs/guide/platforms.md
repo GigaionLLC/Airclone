@@ -212,6 +212,7 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 | Try a beta of rclone | ✅ | ❌ | ✅ | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Choose the engine (separate process or in-app) | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | The app updates itself | ✅ | ✅ Store | ✅ | ✅ Store | ✅ | ⚠️ | ⚠️ Play only | ⚠️ Play only | ✅ Store |
+| Buttons for this guide and the website, in Settings → About | ✅ | ❌ | ✅ | ❌ | ✅ | ✅ | ⚠️ APK only | ⚠️ APK only | ❌ |
 
 - **macOS (downloaded build)** looks for an rclone already on your Mac. If it finds none, it offers
   a **Download rclone engine** button on first launch.
@@ -226,6 +227,9 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
   page and the Android APK tell you a new version is out, and you install it yourself. Flathub,
   Google Play and the other store builds make no request to GitHub at all; their store delivers the
   update.
+- **The guide and the website** open in your browser when you press a button in Settings → About. The
+  website also offers downloads, and a store does not allow an app to point there, so the store builds
+  and the iPhone and iPad app do not have these buttons. Neither does the Web UI.
 
 ## Why some features are missing
 
