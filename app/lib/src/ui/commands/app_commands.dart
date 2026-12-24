@@ -61,6 +61,7 @@ import '../touch.dart' show textEditingHasFocus;
 import '../layout_kit/places.dart' show placeKey;
 import 'archive_actions.dart';
 import 'command.dart';
+import 'console_commands.dart';
 import 'entry_target.dart';
 import 'home_folder.dart';
 import 'file_actions.dart';
@@ -1411,11 +1412,27 @@ abstract final class AppCommands {
     run: (s) => showNetworkStreamDialog(s.context),
   );
 
+  /// The console below the files. A television has no room for it there.
   static final console = AppCommand(
     id: 'console',
-    label: (_) => 'New console tab',
+    label: (_) => 'Console',
     icon: (_) => Icons.terminal,
-    applies: (s) => s.advanced && HostPlatform.isDesktop,
+    whileTyping: true,
+    mark: CommandMark.check,
+    applies: (s) =>
+        s.advanced && s.ref.read(deviceFormProvider) != DeviceForm.tv,
+    isOn: (s) => s.state.consolePanel != null,
+    blocked: (s) => s.state.activeIsConsole ? 'This tab is a console' : null,
+    detail: consoleDetail,
+    run: toggleConsole,
+  );
+
+  /// The console with a tab to itself.
+  static final consoleTab = AppCommand(
+    id: 'consoleTab',
+    label: (_) => 'Console in a new tab',
+    icon: (_) => Icons.terminal,
+    applies: (s) => s.advanced,
     run: (s) => s.controller.newConsoleTab(),
   );
 
@@ -1631,7 +1648,8 @@ abstract final class AppCommands {
     ...[sync, setSyncSource, syncToHere, compare, download],
     ...[compress, extractHere, extractTo, listArchive],
     ...[folderSize, storageBreakdown, findDuplicates, emptyTrash],
-    ...[networkStream, console, mount, serve, savedTasks, backupWizard],
+    ...[networkStream, console, consoleTab],
+    ...[mount, serve, savedTasks, backupWizard],
     ...[bandwidth, showTransfers, transfersPanel],
     ...[palette, keyboardHelp, settings],
     ...[newTab, duplicateTab, closeTab, closeOtherTabs, closeTabsRight],

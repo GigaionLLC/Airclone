@@ -13,6 +13,7 @@ import '../engine_gate.dart';
 import '../inspector_panel.dart';
 import '../layouts/layout_session.dart';
 import '../pane_split.dart';
+import '../with_console.dart';
 import '../shell/with_jobs_dock.dart';
 import 'linux_file_area.dart';
 import 'linux_header.dart' show linuxTitle;
@@ -218,35 +219,38 @@ class _Pane extends ConsumerWidget {
     return Listener(
       behavior: HitTestBehavior.translucent,
       onPointerDown: (_) => activate(),
-      child: LinuxRegion(
-        onFocusChange: (has) => has ? activate() : null,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (titled)
-              Container(
-                height: s.size.listHeader,
-                color: s.color.content,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: LinuxSizes.pathText,
+      child: WithConsole(
+        pane: pane,
+        files: LinuxRegion(
+          onFocusChange: (has) => has ? activate() : null,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (titled)
+                Container(
+                  height: s.size.listHeader,
+                  color: s.color.content,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: LinuxSizes.pathText,
+                  ),
+                  alignment: AlignmentDirectional.centerStart,
+                  child: LinuxName(
+                    title,
+                    style: ref.watch(activePaneProvider) == pane
+                        ? s.text(size: LinuxStyle.smallSize, bold: true)
+                        : s.caption,
+                  ),
                 ),
-                alignment: AlignmentDirectional.centerStart,
-                child: LinuxName(
-                  title,
-                  style: ref.watch(activePaneProvider) == pane
-                      ? s.text(size: LinuxStyle.smallSize, bold: true)
-                      : s.caption,
-                ),
+              StorageAccessHint(pane: pane),
+              Expanded(
+                child: console != null
+                    ? ConsolePane(key: ValueKey(console), consoleId: console)
+                    : home
+                    ? LinuxPlacesPage(pane: pane)
+                    : LinuxFileArea(pane: pane),
               ),
-            StorageAccessHint(pane: pane),
-            Expanded(
-              child: console != null
-                  ? ConsolePane(key: ValueKey(console), consoleId: console)
-                  : home
-                  ? LinuxPlacesPage(pane: pane)
-                  : LinuxFileArea(pane: pane),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

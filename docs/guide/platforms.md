@@ -194,8 +194,10 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 | Recent locations list | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 
 - **The console on iPhone, iPad and the Mac App Store build** runs a translated subset of commands,
-  not the full rclone command line, because those builds run rclone inside the app. See
-  [The command console](console.md#two-engines-two-consoles).
+  not the full rclone command line, because those builds run rclone inside the app. The `Console` button
+  and the console say so. See [The command console](console.md#two-engines-two-consoles).
+- **The console below the files** is there on computers and on tablets, in windows wide enough for it.
+  Phones and TVs open the console in a tab of its own.
 - **"Image"** means that Windows and Linux have no camera scanner, but can read the QR code from a
   picture file you pick instead.
 - **The uninstall-proof backup** is not needed on a computer (—), because a desktop config already

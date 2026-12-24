@@ -116,6 +116,7 @@ const Map<String, Glyph> kCommandGlyphs = {
   // The app.
   'networkStream': Glyph.stream,
   'console': Glyph.console,
+  'consoleTab': Glyph.console,
   'mount': Glyph.mount,
   'serve': Glyph.serve,
   'savedTasks': Glyph.tasks,

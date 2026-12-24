@@ -54,6 +54,7 @@ import 'tab_strip.dart';
 import 'theme/tokens.dart';
 import 'touch.dart';
 import 'tree_view.dart';
+import 'with_console.dart';
 
 export 'commands/file_actions.dart' show runAdvancedTransfer;
 
@@ -185,61 +186,66 @@ class BrowserPane extends ConsumerWidget {
                 Divider(height: 1, color: c.border),
               ],
               Expanded(
-                child: state.remote == null
-                    ? _empty(context, ref, c)
-                    : NativePaneDropRegion(
-                        // In-app drag → copy into this pane (its listing is
-                        // loaded, so collisions are detected without a re-list).
-                        onDrop: (data) => dropOnto(
-                          context,
-                          ref,
-                          index,
-                          data,
-                          state.remote!,
-                          state.path,
-                          knownNames: state.knownNames,
-                        ),
-                        // OS files dragged in from Explorer/Finder → upload.
-                        onOsDrop: () => (
-                          paths: (paths) => uploadLocal(
+                child: WithConsole(
+                  pane: index,
+                  files: state.remote == null
+                      ? _empty(context, ref, c)
+                      : NativePaneDropRegion(
+                          // In-app drag → copy into this pane (its listing is
+                          // loaded, so collisions are detected without a re-list).
+                          onDrop: (data) => dropOnto(
                             context,
                             ref,
-                            paths,
+                            index,
+                            data,
                             state.remote!,
                             state.path,
+                            knownNames: state.knownNames,
                           ),
-                          // A browser drop carries bytes and never a path, and
-                          // used to vanish after showing a copy badge.
-                          data: (file) => uploadDroppedBytes(
-                            context,
-                            ref,
-                            file,
-                            state.remote!,
-                            state.path,
+                          // OS files dragged in from Explorer/Finder → upload.
+                          onOsDrop: () => (
+                            paths: (paths) => uploadLocal(
+                              context,
+                              ref,
+                              paths,
+                              state.remote!,
+                              state.path,
+                            ),
+                            // A browser drop carries bytes and never a path, and
+                            // used to vanish after showing a copy badge.
+                            data: (file) => uploadDroppedBytes(
+                              context,
+                              ref,
+                              file,
+                              state.remote!,
+                              state.path,
+                            ),
+                          ),
+                          // Auto-scroll the list while dragging near its edges.
+                          scrollController: ref.watch(
+                            paneScrollProvider(index),
+                          ),
+                          highlightColor: c.primary,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.translucent,
+                            onSecondaryTapUp: (d) => _showEmptyMenu(
+                              context,
+                              ref,
+                              state,
+                              d.globalPosition,
+                            ),
+                            // Touch: long-press on empty space = the folder menu
+                            // (rows win the gesture arena with their own handler).
+                            onLongPressStart: (d) => _showEmptyMenu(
+                              context,
+                              ref,
+                              state,
+                              d.globalPosition,
+                            ),
+                            child: _body(context, ref, state, highlight: false),
                           ),
                         ),
-                        // Auto-scroll the list while dragging near its edges.
-                        scrollController: ref.watch(paneScrollProvider(index)),
-                        highlightColor: c.primary,
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.translucent,
-                          onSecondaryTapUp: (d) => _showEmptyMenu(
-                            context,
-                            ref,
-                            state,
-                            d.globalPosition,
-                          ),
-                          // Touch: long-press on empty space = the folder menu
-                          // (rows win the gesture arena with their own handler).
-                          onLongPressStart: (d) => _showEmptyMenu(
-                            context,
-                            ref,
-                            state,
-                            d.globalPosition,
-                          ),
-                          child: _body(context, ref, state, highlight: false),
-                        ),
-                      ),
+                ),
               ),
             ],
           ],
@@ -1125,21 +1131,6 @@ class _PaneToolbar extends ConsumerWidget {
                   tooltip: 'New tab (Ctrl+T)',
                   visualDensity: VisualDensity.compact,
                 ),
-                // Advanced, desktop-only: open the rclone command console. Also
-                // reachable from the tab strip + Ctrl+K, but the strip is hidden
-                // with a single tab — so surface it here where it's discoverable.
-                // A narrow pane needs the room for its path.
-                if (cons.maxWidth >= 500 &&
-                    (HostPlatform.isWindows ||
-                        HostPlatform.isMacOS ||
-                        HostPlatform.isLinux) &&
-                    ref.watch(advancedModeProvider))
-                  IconButton(
-                    onPressed: ctrl.newConsoleTab,
-                    icon: const Icon(Icons.terminal, size: 15),
-                    tooltip: 'New console tab (run rclone commands)',
-                    visualDensity: VisualDensity.compact,
-                  ),
                 const SizedBox(width: Space.x1),
                 Expanded(
                   child: PathBar(

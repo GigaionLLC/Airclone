@@ -2,7 +2,6 @@ import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/advanced_mode.dart';
 import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/clipboard_controller.dart';
-import 'package:airclone/src/state/host_platform.dart';
 import 'package:airclone/src/state/remote_features.dart';
 import 'package:airclone/src/state/window_tabs.dart';
 import 'package:airclone/src/ui/column_header.dart';
@@ -52,7 +51,7 @@ const _surfaces = <String, List<String>>{
   'mount': ['mount'],
   'serve on the network': ['serve'],
   'public link': ['share', 'publicLink'],
-  'console tab': ['console'],
+  'console': ['console', 'consoleTab'],
   'settings (config, security, tray, updates ...)': ['settings'],
   'checksums, archives, paths, other pane': [
     'checksums',
@@ -205,6 +204,7 @@ void main() {
       'savedTasks',
       'setSyncSource',
       'console',
+      'consoleTab',
     };
     Set<String> shown(Shell shell) {
       final s = shell.scope(background: true);
@@ -215,8 +215,7 @@ void main() {
     }
 
     void all(Shell shell) {
-      expect(shown(shell), containsAll(advanced.difference({'console'})));
-      expect(shown(shell).contains('console'), HostPlatform.isDesktop);
+      expect(shown(shell), containsAll(advanced));
     }
 
     all(await pumpShell(tester));

@@ -458,7 +458,7 @@ void main() {
     r.expectFocus('with the engine back');
     await r.goTo('More');
     await r.ok();
-    await r.goTo('New Console Tab');
+    await r.goTo('Console');
     await r.ok();
     expect(find.byType(ConsolePane), findsOneWidget);
     expect(await r.back(), isTrue);
@@ -562,6 +562,7 @@ void main() {
       AppCommands.newMenu: 'Add, and New Folder beside it',
       AppCommands.show: 'its parts are not here',
       AppCommands.details: 'Get Info',
+      AppCommands.consoleTab: 'Console, which is a tab here',
       AppCommands.properties: 'Get Info',
       AppCommands.previewPane: 'the preview fills the screen here',
       AppCommands.pathBar: 'under the title',

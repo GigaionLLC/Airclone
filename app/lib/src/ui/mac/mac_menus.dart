@@ -9,6 +9,7 @@ import '../../state/browser_controller.dart' show ViewMode;
 import '../../state/host_platform.dart';
 import '../commands/app_commands.dart';
 import '../commands/thumbnail_commands.dart';
+import '../commands/touch_commands.dart';
 import '../layout_kit/menu.dart';
 import '../layout_kit/places.dart';
 import '../../state/tree_state.dart' show leafOf;
@@ -138,6 +139,7 @@ final _view = [
   [AppCommands.pathBar, AppCommands.statusBar, MoreCommands.hiddenItems],
   [
     AppCommands.splitView,
+    AppCommands.console,
     AppCommands.showTransfers,
     AppCommands.transfersPanel,
   ],
@@ -155,7 +157,7 @@ final _more = [
         AppCommands.mount,
         AppCommands.serve,
         AppCommands.networkStream,
-        AppCommands.console,
+        AppCommands.consoleTab,
       ],
       [AppCommands.emptyTrash],
     ]),
@@ -352,6 +354,8 @@ List<KitMenuEntry> macMenuRows(CommandScope s, List<List<AppCommand>> groups) {
                 !(narrow && _wideViews.contains(c)))
               compact && c == AppCommands.settings
                   ? macSettingsPage
+                  : compact && c == AppCommands.consoleTab
+                  ? TouchCommands.console
                   : touch
                   ? MacTouchCommands.of(c)
                   : c,
@@ -376,6 +380,7 @@ final _wideOnly = {
   AppCommands.pathBar,
   AppCommands.statusBar,
   AppCommands.transfersPanel,
+  AppCommands.console,
   AppCommands.nextRegion,
   AppCommands.previousRegion,
 };
@@ -445,6 +450,7 @@ String macCommandLabel(AppCommand c, CommandScope s) {
   if (c == AppCommands.openNewTab) {
     return s.folders.length > 1 ? 'Open in New Tabs' : 'Open in New Tab';
   }
+  if (c == TouchCommands.console) return c.label(s);
   if (c == AppCommands.sort) return 'Sort By';
   if (c == MoreCommands.hiddenItems) {
     return c.label(s).replaceFirst('hidden files', 'Hidden Files');
@@ -517,7 +523,7 @@ final _labels = {
   'findDuplicates': 'Find Duplicate Files\u2026',
   'emptyTrash': 'Empty Trash\u2026',
   'networkStream': 'Open Network Stream\u2026',
-  'console': 'New Console Tab',
+  'consoleTab': 'Console in New Tab',
   'mount': 'Mount as Drive\u2026',
   'serve': 'Serve on Network\u2026',
   'savedTasks': 'Saved Tasks\u2026',

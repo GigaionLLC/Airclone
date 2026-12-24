@@ -29,6 +29,7 @@ const _groups = <(String, List<(String, String)>)>[
       ('Ctrl + T', 'New tab'),
       ('Ctrl + W', 'Close tab'),
       ('Ctrl + I', 'Toggle details'),
+      ('Ctrl + J', 'Console'),
     ],
   ),
   (
@@ -135,6 +136,7 @@ final _commandGroups = <(String, List<_Line>)>[
       _of(AppCommands.details),
       _of(AppCommands.navPane),
       _of(AppCommands.previewPane),
+      _of(AppCommands.console),
       _of(AppCommands.pathBar),
       _of(AppCommands.statusBar),
       _of(AppCommands.properties),

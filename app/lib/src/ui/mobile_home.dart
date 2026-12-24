@@ -314,7 +314,7 @@ class _MobileLocations extends ConsumerWidget {
                 onPressed: () =>
                     ref.read(paneProvider(0).notifier).newConsoleTab(),
                 icon: Icon(Icons.terminal, size: 20, color: c.textMuted),
-                tooltip: 'Open console',
+                tooltip: 'Console',
                 visualDensity: VisualDensity.compact,
               ),
           ],

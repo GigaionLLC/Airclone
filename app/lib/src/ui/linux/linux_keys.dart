@@ -67,6 +67,7 @@ final linuxKeys = LayoutKeys({
   'search': [const CommandKey(_K.keyF, primary: true)],
   'searchSubfolders': [const CommandKey(_K.keyF, primary: true, shift: true)],
   'palette': [const CommandKey(_K.keyK, primary: true)],
+  'console': [const CommandKey(_K.keyJ, primary: true)],
   'folderMenu': [const CommandKey(_K.f10)],
   'refresh': [
     const CommandKey(_K.f5),

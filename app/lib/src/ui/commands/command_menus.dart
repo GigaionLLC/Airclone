@@ -38,6 +38,7 @@ abstract final class CommandMenus {
     [
       AppCommands.networkStream,
       AppCommands.console,
+      AppCommands.consoleTab,
       AppCommands.mount,
       AppCommands.serve,
     ],

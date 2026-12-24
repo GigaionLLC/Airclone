@@ -29,6 +29,7 @@ import '../../state/window_tabs.dart';
 import '../inspector_panel.dart' show inspectorVisibleProvider;
 import '../layouts/layout_spec.dart';
 import '../pane_drag.dart' show joinPath;
+import 'console_commands.dart' show watchConsoles;
 import 'entry_target.dart';
 import 'side_panes.dart';
 import 'window_scope.dart';
@@ -216,6 +217,7 @@ const _mostBinFolders = 8;
 
 /// Rebuild the calling widget when anything the commands look at changes.
 void watchCommands(WidgetRef ref) {
+  watchConsoles(ref);
   for (final pane in const [0, 1]) {
     final state = ref.watch(paneProvider(pane));
     final remote = state.remote;

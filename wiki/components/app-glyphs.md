@@ -139,7 +139,7 @@ AppArt(Art.document, size: 48, mark: 'pdf', tint: ...)
 | `findDuplicates` | `document_multiple_20_regular` | `content_copy_outlined` | `findDuplicates` |
 | `emptyTrash` | `bin_recycle_20_regular` | `delete_sweep_outlined` | `emptyTrash` |
 | `networkStream` | `live_20_regular` | `sensors` | `stream` |
-| `console` | `window_console_20_regular` | `terminal` | `console` |
+| `console`, `consoleTab` | `window_console_20_regular` | `terminal` | `console` |
 | `mount` | `hard_drive_20_regular` | `usb` | `mount` |
 | `serve` | `cast_20_regular` | `cast_connected` | `serve` |
 | `savedTasks` | `clipboard_task_20_regular` | `checklist_rounded` | `tasks` |
@@ -195,7 +195,7 @@ AppArt(Art.document, size: 48, mark: 'pdf', tint: ...)
 | `search_20_regular` | Search box | `search` |
 | `warning_16_regular` | A note in the navigation pane | `warning` |
 | `warning_20_filled` | Failed transfers | `warningFilled` |
-| `window_console_20_regular` | A console tab, a command in the address bar | `console` |
+| `window_console_20_regular` | The console, a console tab, a command in the address bar | `console` |
 
 ### Places under Copy to and Move to, and the pin
 

@@ -104,10 +104,10 @@ void main() {
     await r.goTo('More');
     await r.ok();
     // Past the rows that open more of them.
-    for (var i = 0; i < 30 && r.at != 'New console tab'; i++) {
+    for (var i = 0; i < 30 && r.at != 'Console'; i++) {
       await r.down();
     }
-    expect(r.at, 'New console tab');
+    expect(r.at, 'Console');
     await r.ok();
     expect(find.byType(ConsolePane), findsOneWidget);
     final reached = <String>{};

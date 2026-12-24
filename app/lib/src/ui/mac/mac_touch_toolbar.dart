@@ -123,6 +123,7 @@ class _Normal extends ConsumerWidget {
           final selects = fits(select + MacSizes.toolbarGap);
           final wide = !ref.watch(narrowViewsProvider);
           final views = fits(group(wide ? 4 : 2));
+          final console = fits(group(1));
           final double search = searching
               ? 200 + max(0.0, left)
               : left > 120
@@ -178,6 +179,10 @@ class _Normal extends ConsumerWidget {
                 ),
               ],
               if (selects) ...[gap, _Select(pane: pane, width: select)],
+              if (console) ...[
+                gap,
+                MacCapsule(children: [MacCommandButton(AppCommands.console)]),
+              ],
               gap,
               MacTransfersButton(
                 key: const ValueKey('transfers'),
@@ -198,6 +203,7 @@ class _Normal extends ConsumerWidget {
                 selects: selects,
                 views: views,
                 transfers: transfers,
+                console: console,
               ),
             ],
           );
@@ -235,9 +241,11 @@ class _More extends ConsumerWidget {
     required this.selects,
     required this.views,
     required this.transfers,
+    required this.console,
   });
   final bool selects;
   final bool views;
+  final bool console;
   final bool transfers;
 
   @override
@@ -273,7 +281,11 @@ class _More extends ConsumerWidget {
                       AppCommands.viewColumns,
                       AppCommands.viewOneLarge,
                     ],
-                  [AppCommands.sort, if (!transfers) AppCommands.showTransfers],
+                  [
+                    AppCommands.sort,
+                    if (!console) AppCommands.console,
+                    if (!transfers) AppCommands.showTransfers,
+                  ],
                   ...macMenuGroups(MacMenu.more),
                   [AppCommands.settings],
                 ]),

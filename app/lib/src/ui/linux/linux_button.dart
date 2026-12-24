@@ -40,6 +40,7 @@ class LinuxButton extends StatefulWidget {
     String? tooltip,
     this.width,
     this.on = false,
+    this.toggled,
     this.iconSize = LinuxSizes.stripIcon,
     required this.onPressed,
     this.onMenu,
@@ -54,6 +55,9 @@ class LinuxButton extends StatefulWidget {
 
   /// Its menu or what it switches is open.
   final bool on;
+
+  /// The same for a screen reader, on a button that switches something.
+  final bool? toggled;
   final double iconSize;
   final VoidCallback? onPressed;
 
@@ -82,6 +86,7 @@ class _LinuxButtonState extends State<LinuxButton> {
         container: true,
         button: true,
         enabled: !off,
+        toggled: widget.toggled,
         label: widget.label,
         hint: widget.tooltip == widget.label ? null : widget.tooltip,
         excludeSemantics: true,
@@ -151,9 +156,15 @@ class LinuxCommandButton extends ConsumerWidget {
     return LinuxButton(
       glyph: linuxCommandGlyph(command, scope) ?? Glyph.more,
       label: name,
-      tooltip: why ?? (keys == null ? name : '$name ($keys)'),
+      tooltip:
+          why ??
+          [
+            keys == null ? name : '$name ($keys)',
+            ?command.detail?.call(scope),
+          ].join('\n'),
       width: width,
       on: command.isOn?.call(scope) ?? false,
+      toggled: command.isOn?.call(scope),
       onPressed: why == null
           ? () => command.call(CommandScope(context, ref))
           : null,

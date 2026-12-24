@@ -512,7 +512,7 @@ void main() {
     final shell = await _pump(t);
     await shell.settle();
     await shell.click(_button('more'));
-    await shell.choose('New console tab');
+    await shell.choose('Console in a new tab');
     expect(find.byType(ConsolePane), findsOneWidget);
     expect(shell.labels, ['work', 'Console']);
     await shell.key(LogicalKeyboardKey.digit1, ctrl: true);
@@ -758,7 +758,7 @@ void main() {
       'Find duplicate files',
       'Empty trash',
       'Open network stream',
-      'New console tab',
+      'Console in a new tab',
       'Mount as drive',
       'Serve on network',
       'Saved tasks',

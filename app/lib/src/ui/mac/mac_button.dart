@@ -82,7 +82,12 @@ class MacCommandButton extends ConsumerWidget {
     return MacToolbarButton(
       glyph: glyph ?? macCommandGlyph(command, scope) ?? Glyph.more,
       label: name,
-      tooltip: why ?? (keys == null ? name : '$name ($keys)'),
+      tooltip:
+          why ??
+          [
+            keys == null ? name : '$name ($keys)',
+            ?command.detail?.call(scope),
+          ].join('\n'),
       on: marks ? command.isOn?.call(scope) : null,
       onPressed: why == null
           ? () => command.call(CommandScope(context, ref))

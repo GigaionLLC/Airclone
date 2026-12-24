@@ -122,7 +122,7 @@ class PaneTabStrip extends ConsumerWidget {
             IconButton(
               onPressed: ctrl.newConsoleTab,
               icon: Icon(Icons.terminal, size: addSize),
-              tooltip: 'New console tab',
+              tooltip: 'Console in a new tab',
               visualDensity: VisualDensity.compact,
             ),
         ],

@@ -112,6 +112,7 @@ const Map<String, IconData> kExplorerCommandIcons = {
   // The app.
   'networkStream': FluentIcons.live_20_regular,
   'console': FluentIcons.window_console_20_regular,
+  'consoleTab': FluentIcons.window_console_20_regular,
   'mount': FluentIcons.hard_drive_20_regular,
   'serve': FluentIcons.cast_20_regular,
   'savedTasks': FluentIcons.clipboard_task_20_regular,

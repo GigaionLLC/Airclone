@@ -16,6 +16,7 @@ import '../layout_kit/places.dart';
 import '../layout_kit/text_size.dart';
 import '../pane_drag.dart';
 import '../shell/with_jobs_dock.dart';
+import '../with_console.dart';
 import 'explorer_file_area.dart';
 import 'explorer_form.dart';
 import 'explorer_menu_commands.dart';
@@ -234,34 +235,37 @@ class _Pane extends ConsumerWidget {
     return Listener(
       behavior: HitTestBehavior.translucent,
       onPointerDown: (_) => activate(),
-      child: ExplorerRegion(
-        onFocusChange: (has) => has ? activate() : null,
-        child: _AtLeast(
-          // The titles and a row, also between a low window and the transfers.
-          height: 3 * scaledHeight(context, 32),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (caption) ExplorerPaneCaption(pane: pane),
-              StorageAccessHint(pane: pane),
-              Expanded(
-                // Keeps the view, and with it the keyboard, when a split starts.
-                key: const ValueKey('content'),
-                child: console != null
-                    ? ConsolePane(key: ValueKey(console), consoleId: console)
-                    : home
-                    ? ExplorerThisPc(
-                        pane: pane,
-                        onMenu: menus.place,
-                        onDrop: menus.drop,
-                      )
-                    : ExplorerFileArea(
-                        pane: pane,
-                        onItemMenu: (item, at) => menus.item(pane, item, at),
-                        onFolderMenu: (at) => menus.folder(pane, at),
-                      ),
-              ),
-            ],
+      child: WithConsole(
+        pane: pane,
+        files: ExplorerRegion(
+          onFocusChange: (has) => has ? activate() : null,
+          child: _AtLeast(
+            // The titles and a row, also between a low window and the transfers.
+            height: 3 * scaledHeight(context, 32),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (caption) ExplorerPaneCaption(pane: pane),
+                StorageAccessHint(pane: pane),
+                Expanded(
+                  // Keeps the view, and with it the keyboard, when a split starts.
+                  key: const ValueKey('content'),
+                  child: console != null
+                      ? ConsolePane(key: ValueKey(console), consoleId: console)
+                      : home
+                      ? ExplorerThisPc(
+                          pane: pane,
+                          onMenu: menus.place,
+                          onDrop: menus.drop,
+                        )
+                      : ExplorerFileArea(
+                          pane: pane,
+                          onItemMenu: (item, at) => menus.item(pane, item, at),
+                          onFolderMenu: (at) => menus.folder(pane, at),
+                        ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

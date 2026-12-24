@@ -310,7 +310,7 @@ them in Settings; now everybody has them, whatever that switch was set to:
 | **Saved tasks** | Desktop top-bar button, and Settings → Automation on every platform. See [scheduling](scheduling.md). |
 | **Serve / Share on LAN** | Desktop top-bar button, on computers. See [mount and share](mount-and-share.md). |
 | **Mount as a drive** | Desktop top-bar button, on computers. See [mount and share](mount-and-share.md). |
-| **The command console** | Tab strip, the desktop pane's address row, and the phone's `Airclone` header. See [console](console.md). |
+| **The command console** | The `Console` button beside the details button, `Ctrl + J`, or the menu. On a phone, the `Airclone` header or the menu. See [console](console.md). |
 | **Two-way sync** | The fourth mode in the Copy / Move / Sync dialog. See [transferring](transferring.md#two-way-sync-and-its-baseline). |
 | **Set as sync source** and **Sync … into this folder…** | The file list's right-click menu. |
 | **Transfer concurrency**, **Engine flags**, **Remember recent folders** | Settings. |

@@ -9,6 +9,19 @@ import 'app_commands.dart';
 /// Shared commands for a form where items are first picked with a finger, and
 /// then something is done with them: that ends the selection.
 abstract final class TouchCommands {
+  /// The console where there is no room for it below the files: under the same
+  /// name it gets a tab to itself.
+  static final console = consoleWhen((_) => true);
+
+  static AppCommand consoleWhen(bool Function(CommandScope s) when) =>
+      AppCommand(
+        id: AppCommands.consoleTab.id,
+        label: AppCommands.console.label,
+        icon: AppCommands.consoleTab.icon,
+        applies: (s) => when(s) && AppCommands.consoleTab.applies(s),
+        run: AppCommands.consoleTab.run,
+      );
+
   /// Ends the selection, which has done its work, and says what comes next:
   /// there is no paste button in sight. [next] tells where it is.
   static AppCommand staging(AppCommand base, String did, String next) =>

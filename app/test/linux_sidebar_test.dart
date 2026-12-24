@@ -566,7 +566,8 @@ void main() {
     final order = [
       for (final l in [
         'Encrypt',
-        'console',
+        'Console',
+        'Console in a new tab',
         'Saved tasks',
         'Split',
         'Settings',

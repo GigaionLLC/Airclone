@@ -44,7 +44,8 @@ extension type PaneTab._(_Session _ses) {
   }
 
   /// A new tab in the same place with the same view, sort and history. It gets
-  /// its own listing when first shown. A console gives a new, empty console.
+  /// its own listing when first shown. A console gives a new, empty console, and
+  /// one below the files stays where it is.
   PaneTab duplicate() {
     if (kind == PaneKind.console) {
       return PaneTab._(
@@ -111,7 +112,8 @@ extension type PaneTab._(_Session _ses) {
   String get consoleId => _ses.consoleId;
 
   /// On Home: closing this tab loses nothing.
-  bool get isHome => kind == PaneKind.browser && view.remote == null;
+  bool get isHome =>
+      kind == PaneKind.browser && view.remote == null && _ses.panelId.isEmpty;
 
   /// Opened in the background and not listed yet.
   bool get isWaiting => _ses.waiting;

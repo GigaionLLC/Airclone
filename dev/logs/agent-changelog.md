@@ -13,6 +13,22 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-23] - The console below the files
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/console/` (`console_folder.dart` new), `browser_controller.dart`,
+`pane_layout.dart`, `pane_tabs.dart`, `app/lib/src/ui/with_console.dart`, `console_folder_name.dart` and
+`commands/console_commands.dart` (new), `console_pane.dart`, `touch.dart`, `home_screen.dart`, the toolbars,
+menus and key tables of the four looks, their tests, `docs/guide/console.md` and four other guide pages, seven wiki
+pages, this changelog.
+**Database/API Changes:** New preference `console_height` (per layout)
+**Summary:** Jake asked for a `Console` button, a console seen together with the files, and one that starts in the open
+folder. The button and `Ctrl+J` (`Cmd+J` on a Mac) open it below the files of the active pane; it belongs to the
+tab. Commands that only read get the open folder when no path is typed. A command that can change something never
+does: it is refused without a whole path, with an offer to insert the folder. `ConsoleController.run` checks the
+same, so `delete` without a path is now refused in a console tab too. On phones, TVs and narrow windows `Console`
+in the menu opens a tab as before.
+
 ## [2026-12-23] - Notes of the final 1.2.0
 
 **Agent:** Claude Code (Claude Opus 5.6)

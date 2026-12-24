@@ -53,7 +53,7 @@ dual-pane model.
 | :--- | :--- |
 | **Top bar** (~48px, floating, blurred) | *Left:* sidebar toggle, back/forward, **morphing PathBar**. *Right:* expandable search, view-mode picker, view-settings (sliders), sort, inspector toggle. Priority-overflow collapses low-priority controls when width is tight. |
 | **Sidebar** (~220px, collapsible) | Remotes (each with its backend icon), pinned/favorite paths, recents, a transfers entry. Active item gets accent fill. Remotes are the "devices" analogue. |
-| **Tab strip** (per pane) | One chip per open tab, `✕` to close, `+` to open another — [`PaneTabStrip`](../../app/lib/src/ui/tab_strip.dart), rendered by both the desktop pane header and the phone browser, with `Ctrl+T` / `Ctrl+W`. A tab is a browser, or the rclone command console (`PaneKind.console`). |
+| **Tab strip** (per pane) | One chip per open tab, `✕` to close, `+` to open another — [`PaneTabStrip`](../../app/lib/src/ui/tab_strip.dart), rendered by both the desktop pane header and the phone browser, with `Ctrl+T` / `Ctrl+W`. A tab is a browser, or the rclone command console (`PaneKind.console`). The console is also a panel below the files, from the `Console` button left of `Details`. |
 | **Main view** | The active view (list / grid / media / columns) for the focused pane — virtualized. Two sit side-by-side in dual-pane. |
 | **Inspector** (~284px, toggleable) | Tabbed details for the selection: Overview (large thumb, name/kind, quick-action pills, media card) and More (hashes/MIME, full path, rclone remote/backend metadata). Multi-select + empty states. `Ctrl+I`. |
 | **Status bar** (~24px) | Item count, selection count + aggregate size, current sort, transfer mini-indicator, free/used where the backend exposes it. |
