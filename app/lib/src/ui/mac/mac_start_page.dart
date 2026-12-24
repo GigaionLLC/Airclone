@@ -17,6 +17,7 @@ import '../commands/primary_key.dart';
 import '../format.dart';
 import '../layout_kit/home_pick.dart';
 import '../layout_kit/places.dart';
+import '../layout_kit/side_list.dart';
 import '../layout_kit/service_name.dart';
 import '../layout_kit/storage.dart';
 import '../layout_kit/text_size.dart';
@@ -25,8 +26,8 @@ import '../theme/tokens.dart';
 import '../touch.dart' show textEditingHasFocus;
 import 'mac_button.dart' show macIsMenuKey;
 import 'mac_icons.dart';
-import 'mac_menus.dart';
 import 'mac_place_drop.dart';
+import 'mac_side.dart';
 import 'mac_style.dart';
 
 /// How much of [about] is free, or null where the remote does not say.
@@ -100,14 +101,8 @@ class _MacStartPageState extends ConsumerState<MacStartPage> {
     _pick(p);
   }
 
-  void _menu(KitPlace p, Offset at) => unawaited(
-    showMacMenu(
-      context,
-      MacMenu.place,
-      CommandScope(context, ref, pane: widget.pane, place: macPlace(p)),
-      at: at,
-    ),
-  );
+  void _menu(KitPlace p, Offset at) =>
+      showMacPlaceMenu(context, ref, p, pane: widget.pane, at: at);
 
   KeyEventResult _key(FocusNode _, KeyEvent e) {
     if (e is KeyUpEvent || _rows.isEmpty) return KeyEventResult.ignored;
@@ -239,14 +234,20 @@ class _MacStartPageState extends ConsumerState<MacStartPage> {
                               SizedBox(
                                 key: _keys.putIfAbsent(p, GlobalKey.new),
                                 width: wide,
-                                child: _Place(
+                                child: KitSideDraggable(
                                   place: p,
-                                  picked: p == picked,
-                                  focused: _has,
-                                  onPress: () => _press(p),
-                                  onOpen: () => _open(p),
-                                  onMenu: (at) => _menu(p, at),
-                                  onNewTab: () => openPlaceInTab(ref, p),
+                                  name: p.label,
+                                  picture: macSidePicture,
+                                  onHold: (at) => _menu(p, at),
+                                  child: _Place(
+                                    place: p,
+                                    picked: p == picked,
+                                    focused: _has,
+                                    onPress: () => _press(p),
+                                    onOpen: () => _open(p),
+                                    onMenu: (at) => _menu(p, at),
+                                    onNewTab: () => openPlaceInTab(ref, p),
+                                  ),
                                 ),
                               ),
                           ],

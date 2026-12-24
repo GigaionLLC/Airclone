@@ -215,6 +215,7 @@ void main() {
   testWidgets('shows pins, disks and remotes and lists nothing', (t) async {
     final (_, client) = await _pump(t);
     expect(_labels(t), [
+      'Quick access',
       '2026',
       'Documents',
       'Pictures',
@@ -232,7 +233,7 @@ void main() {
     final (_, client) = await _pump(t);
     await _fold(t, 'work');
     await t.pumpAndSettle();
-    expect(_labels(t).skip(8), [
+    expect(_labels(t).skip(9), [
       'Invoices',
       'Photos',
       'Report 2',

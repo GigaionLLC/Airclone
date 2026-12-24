@@ -11,7 +11,7 @@ import 'touch.dart';
 ///
 /// Until the finger has moved, nothing is dragged: letting go drops nothing,
 /// wherever the rows may be by then.
-class KitFingerDraggable extends StatefulWidget {
+class KitFingerDraggable extends StatelessWidget {
   const KitFingerDraggable({
     super.key,
     required this.enabled,
@@ -35,14 +35,53 @@ class KitFingerDraggable extends StatefulWidget {
   final Widget child;
 
   @override
-  State<KitFingerDraggable> createState() => _FingerDraggableState();
+  Widget build(BuildContext context) =>
+      KitHoldDraggable<InAppDrag, PaneDragData>(
+        enabled: enabled,
+        drag: InAppDrag.new,
+        fill: (drag, files) => drag.files = files,
+        onHold: onHold,
+        onDrag: onDrag,
+        picture: picture,
+        child: child,
+      );
 }
 
-class _FingerDraggableState extends State<KitFingerDraggable> {
-  /// Without files until the finger has moved.
-  final _drag = InAppDrag();
+/// The same for whatever can be dragged. The payload is a [D] from the start, and
+/// gets its [T] by [fill] when the finger moves; until then no target may take it.
+class KitHoldDraggable<D extends Object, T extends Object>
+    extends StatefulWidget {
+  const KitHoldDraggable({
+    super.key,
+    required this.enabled,
+    required this.drag,
+    required this.fill,
+    this.delay = kLongPressTimeout,
+    required this.onHold,
+    required this.onDrag,
+    required this.picture,
+    required this.child,
+  });
+
+  final bool enabled;
+  final D Function() drag;
+  final void Function(D drag, T? held) fill;
+  final Duration delay;
+  final T? Function(Offset global) onHold;
+  final VoidCallback onDrag;
+  final Widget Function(T held) picture;
+  final Widget child;
+
+  @override
+  State<KitHoldDraggable<D, T>> createState() => _HoldDraggableState<D, T>();
+}
+
+class _HoldDraggableState<D extends Object, T extends Object>
+    extends State<KitHoldDraggable<D, T>> {
+  /// Without anything in it until the finger has moved.
+  late final _drag = widget.drag();
   final _moved = ValueNotifier(false);
-  PaneDragData? _held;
+  T? _held;
   Offset _from = Offset.zero;
 
   @override
@@ -52,7 +91,7 @@ class _FingerDraggableState extends State<KitFingerDraggable> {
   }
 
   bool _hold(Offset at) {
-    _drag.files = null;
+    widget.fill(_drag, null);
     _moved.value = false;
     _from = at;
     _held = widget.onHold(at);
@@ -62,14 +101,15 @@ class _FingerDraggableState extends State<KitFingerDraggable> {
   void _move(DragUpdateDetails d) {
     if (_moved.value) return;
     if ((d.globalPosition - _from).distance <= fingerSlop(context)) return;
-    _drag.files = _held;
+    widget.fill(_drag, _held);
     _moved.value = true;
     widget.onDrag();
   }
 
   @override
-  Widget build(BuildContext context) => _FingerDraggable(
-    drag: _drag,
+  Widget build(BuildContext context) => _FingerDraggable<D>(
+    data: _drag,
+    delay: widget.delay,
     // The recognizer is made once, and outlives the widget of today.
     enabled: () => widget.enabled,
     hold: _hold,
@@ -88,21 +128,22 @@ class _FingerDraggableState extends State<KitFingerDraggable> {
   );
 }
 
-class _FingerDraggable extends Draggable<InAppDrag> {
+class _FingerDraggable<D extends Object> extends Draggable<D> {
   const _FingerDraggable({
-    required InAppDrag drag,
+    required D super.data,
+    required this.delay,
     required this.enabled,
     required this.hold,
     required super.onDragUpdate,
     required super.feedback,
     required super.child,
   }) : super(
-         data: drag,
          maxSimultaneousDrags: 1,
          rootOverlay: true,
          dragAnchorStrategy: pointerDragAnchorStrategy,
        );
 
+  final Duration delay;
   final bool Function() enabled;
   final bool Function(Offset at) hold;
 
@@ -110,11 +151,13 @@ class _FingerDraggable extends Draggable<InAppDrag> {
   MultiDragGestureRecognizer createRecognizer(
     GestureMultiDragStartCallback onStart,
   ) =>
-      _HoldRecognizer(enabled)..onStart = (at) => hold(at) ? onStart(at) : null;
+      _HoldRecognizer(enabled, delay)
+        ..onStart = (at) => hold(at) ? onStart(at) : null;
 }
 
 class _HoldRecognizer extends DelayedMultiDragGestureRecognizer {
-  _HoldRecognizer(this.enabled) : super(supportedDevices: touchDevices);
+  _HoldRecognizer(this.enabled, Duration delay)
+    : super(delay: delay, supportedDevices: touchDevices);
   final bool Function() enabled;
 
   @override

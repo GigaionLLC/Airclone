@@ -114,7 +114,7 @@ class _KitTvHomeState extends ConsumerState<KitTvHome> {
           group,
           title,
           switch (group) {
-            KitTvGroup.favorites => ref.watch(pinnedPlacesProvider),
+            KitTvGroup.favorites => tv.side.watchPins(ref),
             KitTvGroup.disks => ref.watch(drivePlacesProvider),
             KitTvGroup.remotes => remotes.valueOrNull ?? const <KitPlace>[],
           },

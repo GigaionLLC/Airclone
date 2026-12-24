@@ -2,29 +2,28 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:airclone_rc/airclone_rc.dart' show MountInfo;
-import 'package:flutter/gestures.dart';
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../state/bookmarks_controller.dart';
 import '../../state/browser_controller.dart';
 import '../../state/mount_controller.dart';
 import '../../state/remotes_provider.dart';
 import '../../state/shell_layout.dart';
+import '../../state/side_bar_order.dart';
 import '../../state/title_bar.dart';
 import '../commands/app_commands.dart';
 import '../commands/primary_key.dart';
 import '../commands/side_panes.dart';
-import '../layout_kit/menu.dart';
 import '../layout_kit/places.dart';
+import '../layout_kit/side_list.dart';
 import '../overflow_name.dart';
 import 'mac_button.dart';
 import 'mac_icons.dart';
-import 'mac_menu.dart';
-import 'mac_menus.dart';
 import 'mac_place_drop.dart';
 import 'mac_region.dart';
+import 'mac_side.dart';
 import 'mac_sidebar_row.dart';
 import 'mac_sidebar_sections.dart';
 import 'mac_style.dart';
@@ -54,8 +53,8 @@ double macSidebarWidth(BuildContext context, WidgetRef ref) {
 }
 
 /// The places on the left, over the whole height of the window: Favorites, Cloud
-/// and Locations. An empty section is not there, except that a remote can always
-/// be added.
+/// and Locations, in the order the user gave them. Without a disk there are no
+/// Locations; the others say how something gets there.
 ///
 /// `MacShell` looks for this widget to know that the keyboard is on a place, and
 /// then keeps the keys that are for files away from them.
@@ -207,49 +206,6 @@ class _EdgeState extends ConsumerState<_Edge> {
   );
 }
 
-/// The menu of a place. Favorites can also be moved in it, for who has no mouse.
-void showMacPlaceMenu(
-  BuildContext context,
-  WidgetRef ref,
-  KitPlace place, {
-  required Offset at,
-}) {
-  final scope = CommandScope(context, ref, place: macPlace(place));
-  final pins = ref.read(bookmarksProvider);
-  final n = place.kind != KitPlaceKind.favorite
-      ? -1
-      : pins.indexWhere((b) => b.key == _pinKey(place));
-  if (n < 0 || pins.length < 2) {
-    unawaited(showMacMenu(context, MacMenu.place, scope, at: at));
-    return;
-  }
-  void move(int to) =>
-      ref.read(bookmarksProvider.notifier).move(_pinKey(place), to);
-  unawaited(
-    showMacMenuRows(
-      context,
-      [
-        ...macMenuRows(scope, macMenuGroups(MacMenu.place)),
-        const KitMenuSeparator(),
-        KitMenuItem(
-          label: 'Move up',
-          blocked: n == 0 ? 'It is the first one' : null,
-          onSelected: () => move(n - 1),
-        ),
-        KitMenuItem(
-          label: 'Move down',
-          blocked: n == pins.length - 1 ? 'It is the last one' : null,
-          onSelected: () => move(n + 1),
-        ),
-      ],
-      at: at,
-      title: place.label,
-    ),
-  );
-}
-
-String _pinKey(KitPlace p) => '${p.remote.fs}|${p.path}';
-
 /// The mount manager is where a mount is made, and only from then on does
 /// anything ask for them. It is a dialog, and closing one builds this again.
 List<MountInfo> macMountsOf(BuildContext context, WidgetRef ref) {
@@ -260,7 +216,12 @@ List<MountInfo> macMountsOf(BuildContext context, WidgetRef ref) {
 }
 
 /// One line that the arrow keys go to.
-typedef _Line = ({String id, String section, KitPlace? place, Widget row});
+typedef _Line = ({
+  String id,
+  String section,
+  SideBarGroup group,
+  KitPlace? place,
+});
 
 class _Places extends ConsumerStatefulWidget {
   const _Places();
@@ -276,11 +237,6 @@ class _PlacesState extends ConsumerState<_Places> {
 
   /// The line the keyboard was on last.
   String? _cursor;
-
-  /// A favorite that is dragged, by the key of its pin, and the gap it is over.
-  String? _moving;
-  int _gap = 0;
-  final _pinRows = <String, GlobalKey>{};
 
   @override
   void dispose() {
@@ -374,8 +330,12 @@ class _PlacesState extends ConsumerState<_Places> {
     }
     if (macIsMenuKey(e)) {
       final box = _nodes[id]!.context!.findRenderObject()! as RenderBox;
-      if (line.place case final place? when e is KeyDownEvent) {
-        _menu(place, box.localToGlobal(Offset(24, box.size.height)));
+      final under = box.localToGlobal(Offset(24, box.size.height));
+      if (e is! KeyDownEvent) return KeyEventResult.handled;
+      if (title) {
+        showMacGroupMenu(context, ref, line.group, at: under);
+      } else if (line.place case final place?) {
+        _menu(place, under);
       }
       return KeyEventResult.handled;
     }
@@ -407,88 +367,6 @@ class _PlacesState extends ConsumerState<_Places> {
     return KeyEventResult.handled;
   }
 
-  // -- Another order for the favorites ----------------------------------------
-
-  /// To the gap nearest to the pointer. Rows with a long name are higher.
-  void _movePin(Offset global, List<KitPlace> pins) {
-    var gap = 0;
-    for (final p in pins) {
-      final row = _pinRows[_pinKey(p)]?.currentContext?.findRenderObject();
-      if (row is! RenderBox) return;
-      if (row.globalToLocal(global).dy > row.size.height / 2) gap++;
-    }
-    setState(() => _gap = gap);
-  }
-
-  void _dropPin(List<KitPlace> pins) {
-    final key = _moving;
-    if (key == null) return;
-    setState(() => _moving = null);
-    final from = pins.indexWhere((p) => _pinKey(p) == key);
-    final to = _gap > from ? _gap - 1 : _gap;
-    if (from < 0 || to == from) return;
-    // A pin can be hidden behind another for the same folder, so the place is
-    // that of the pin that is there now.
-    final all = ref.read(bookmarksProvider);
-    ref
-        .read(bookmarksProvider.notifier)
-        .move(key, all.indexWhere((b) => b.key == _pinKey(pins[to])));
-  }
-
-  Widget _movable(KitPlace place, List<KitPlace> pins, int n, Widget row) {
-    final s = MacStyle.of(context);
-    Widget line(bool on) => on
-        ? Container(
-            height: 2,
-            margin: const EdgeInsets.symmetric(
-              horizontal: MacSizes.sidebarInset,
-            ),
-            color: s.accent,
-          )
-        : const SizedBox.shrink();
-    final moves = _moving != null;
-    return RawGestureDetector(
-      key: _pinRows.putIfAbsent(_pinKey(place), GlobalKey.new),
-      gestures: {
-        // Only for a mouse: a finger scrolls.
-        VerticalDragGestureRecognizer:
-            GestureRecognizerFactoryWithHandlers<VerticalDragGestureRecognizer>(
-              () => VerticalDragGestureRecognizer(
-                supportedDevices: const {PointerDeviceKind.mouse},
-              ),
-              (r) => r
-                ..onStart = (d) {
-                  _moving = _pinKey(place);
-                  _movePin(d.globalPosition, pins);
-                }
-                ..onUpdate = ((d) => _movePin(d.globalPosition, pins))
-                ..onEnd = ((_) => _dropPin(pins))
-                ..onCancel = () {
-                  if (_moving != null) setState(() => _moving = null);
-                },
-            ),
-      },
-      child: Stack(
-        children: [
-          Opacity(opacity: _moving == _pinKey(place) ? .5 : 1, child: row),
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: line(moves && _gap == n),
-          ),
-          if (n == pins.length - 1)
-            Positioned(
-              bottom: 0,
-              left: 0,
-              right: 0,
-              child: line(moves && _gap == n + 1),
-            ),
-        ],
-      ),
-    );
-  }
-
   // -- What is shown ----------------------------------------------------------
 
   @override
@@ -503,43 +381,102 @@ class _PlacesState extends ConsumerState<_Places> {
     final folded = ref.watch(macFoldedProvider);
     final mounts = macMountsOf(context, ref);
     final sections = [
-      ('Favorites', ref.watch(pinnedPlacesProvider), true),
-      ('Cloud', remotes.valueOrNull ?? const <KitPlace>[], true),
-      ('Locations', ref.watch(drivePlacesProvider), false),
+      for (final g in macSide.watchGroups(ref))
+        (
+          g,
+          macSide.groups[g]!,
+          switch (g) {
+            SideBarGroup.pins => macSide.watchPins(ref),
+            SideBarGroup.clouds => remotes.valueOrNull ?? const <KitPlace>[],
+            SideBarGroup.computer => ref.watch(drivePlacesProvider),
+          },
+        ),
     ];
     // The deepest place that holds the open folder.
     KitPlace? current;
-    for (final p in [for (final (_, places, _) in sections) ...places]) {
+    for (final p in [for (final (_, _, places) in sections) ...places]) {
       if (here == null || !placeIsWithin(here, p.address)) continue;
       if (p.address.length > (current?.address.length ?? 0)) current = p;
     }
 
     final lines = <_Line>[];
-    void add(String id, String section, Widget row, [KitPlace? place]) =>
-        lines.add((id: id, section: section, place: place, row: row));
-    for (final (title, places, accent) in sections) {
-      final cloud = title == 'Cloud';
-      if (places.isEmpty && !cloud) continue;
+    final rows = <Widget>[];
+    for (final (group, title, places) in sections) {
+      final cloud = group == SideBarGroup.clouds;
+      final pins = group == SideBarGroup.pins;
+      if (places.isEmpty && group == SideBarGroup.computer) continue;
       final closed = folded.contains(title);
-      Widget head = MacSidebarTitle(
-        title,
-        folded: closed,
-        onFold: () => _fold(title, !closed),
-        focusNode: _node('title $title'),
+      // The gaps between its places, which those of a disk have not.
+      KitGap? gap(int at) => switch (group) {
+        SideBarGroup.pins => kitGapAt(SideBarList.pins, places, at),
+        SideBarGroup.clouds => kitGapAt(SideBarList.clouds, places, at),
+        SideBarGroup.computer => null,
+      };
+      final last = gap(places.length);
+      void add(
+        String id,
+        Widget row, {
+        KitPlace? place,
+        bool heading = false,
+        KitGap? above,
+        KitGap? below,
+        KitGap? whole,
+        void Function(Offset at)? onMenu,
+      }) {
+        lines.add((id: id, section: title, group: group, place: place));
+        rows.add(
+          KitSideRow(
+            key: ValueKey(id),
+            place: place,
+            heading: heading,
+            group: group,
+            above: above,
+            below: below,
+            whole: whole,
+            onMenu: onMenu,
+            child: row,
+          ),
+        );
+      }
+
+      void groupMenu(Offset at) =>
+          showMacGroupMenu(context, ref, group, at: at);
+      add(
+        'title $title',
+        MacSidebarTitle(
+          title,
+          folded: closed,
+          onFold: () => _fold(title, !closed),
+          onMenu: groupMenu,
+          focusNode: _node('title $title'),
+        ),
+        heading: true,
+        whole: !pins
+            ? null
+            : closed
+            ? last
+            : gap(0),
+        below: pins && closed ? last : null,
+        onMenu: groupMenu,
       );
-      if (title == 'Favorites') head = MacPinDropArea(child: head);
-      add('title $title', title, head);
       if (closed) continue;
-      final pins = [
-        for (final p in places)
-          if (p.kind == KitPlaceKind.favorite) p,
-      ];
-      for (final p in places) {
+      if (pins && places.isEmpty) {
+        rows.add(
+          KitSideRow(
+            key: const ValueKey('no favorites'),
+            group: group,
+            whole: last,
+            below: last,
+            child: const MacSidebarHint('Drag a folder here to pin it'),
+          ),
+        );
+      }
+      for (final (n, p) in places.indexed) {
         final mount = !p.remote.isLocal && p.path.isEmpty
             ? mounts.where((m) => m.fs == p.remote.fs).firstOrNull
             : null;
         final id = '$title ${p.address}';
-        Widget row = MacPlaceDropArea(
+        final row = MacPlaceDropArea(
           place: p,
           borderRadius: BorderRadius.circular(MacSizes.sidebarRadius),
           child: MacSidebarRow(
@@ -547,7 +484,7 @@ class _PlacesState extends ConsumerState<_Places> {
             label: p.label,
             // Only one of them, where a favorite and a remote are the same.
             selected: identical(p, current),
-            accent: accent,
+            accent: group != SideBarGroup.computer,
             focusNode: _node(id),
             tooltip: p.path.isEmpty || p.remote.isLocal
                 ? null
@@ -574,15 +511,19 @@ class _PlacesState extends ConsumerState<_Places> {
                   ),
           ),
         );
-        final n = pins.indexOf(p);
-        if (n >= 0 && pins.length > 1) row = _movable(p, pins, n, row);
-        add(id, title, row, p);
+        add(
+          id,
+          row,
+          place: p,
+          above: gap(n),
+          below: gap(n + 1),
+          onMenu: (at) => _menu(p, at),
+        );
       }
       if (!cloud) continue;
       if (remotes.hasError && places.isEmpty) {
         add(
           'retry',
-          title,
           MacSidebarRow(
             glyph: Glyph.warning,
             label: 'Not loaded. Try again',
@@ -594,7 +535,6 @@ class _PlacesState extends ConsumerState<_Places> {
       }
       add(
         'add',
-        title,
         MacSidebarRow(
           glyph: Glyph.add,
           label: 'Add a remote\u2026',
@@ -622,30 +562,33 @@ class _PlacesState extends ConsumerState<_Places> {
         canRequestFocus: false,
         skipTraversal: true,
         onKeyEvent: _key,
-        child: CustomScrollView(
-          controller: _scroll,
-          primary: false,
-          slivers: [
-            SliverToBoxAdapter(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final l in lines)
-                    KeyedSubtree(key: ValueKey(l.id), child: l.row),
-                ],
-              ),
-            ),
-            // Below the last row, also while there are no favorites yet.
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: MacPinDropArea(
-                child: SizedBox(
-                  width: double.infinity,
-                  height: 2 * s.size.sidebarRow,
+        child: KitSideList(
+          side: macSide,
+          look: macSideLook(context),
+          scroll: _scroll,
+          child: CustomScrollView(
+            controller: _scroll,
+            primary: false,
+            slivers: [
+              SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: rows,
                 ),
               ),
-            ),
-          ],
+              // Folders dropped below the last row are pinned too.
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: KitSideRow(
+                  whole: (list: SideBarList.pins, before: null),
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: 2 * s.size.sidebarRow,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/browser_controller.dart';
 import '../../state/remotes_provider.dart';
+import '../../state/side_bar_order.dart';
 import '../commands/app_commands.dart';
 import '../layout_kit/places.dart';
 import '../overflow_name.dart';
@@ -14,6 +15,7 @@ import 'explorer_compact_commands.dart';
 import 'explorer_compact_sheet.dart';
 import 'explorer_form.dart';
 import 'explorer_nav_row_button.dart';
+import 'explorer_side.dart';
 import 'explorer_style.dart';
 import 'explorer_this_pc.dart' show ExplorerPcGroup;
 import 'explorer_this_pc_tile.dart';
@@ -128,18 +130,29 @@ class _ExplorerCompactHomeState extends ConsumerState<ExplorerCompactHome> {
             ).sliver(tile),
           ],
         ];
+        // In the order of the navigation pane, which it stands for here.
         final slivers = [
-          ...group(ExplorerPcGroup.folders, ref.watch(pinnedPlacesProvider)),
-          ...group(ExplorerPcGroup.drives, ref.watch(drivePlacesProvider)),
-          ...group(ExplorerPcGroup.cloud, remotes.valueOrNull ?? const [], [
-            if (remotes.hasError && !remotes.isLoading)
-              ExplorerActionTile(
-                icon: FluentIcons.arrow_clockwise_24_regular,
-                label: 'Could not load the remotes. Retry',
-                onTap: () => ref.invalidate(remotesProvider),
+          for (final g in explorerSide.watchGroups(ref))
+            ...switch (g) {
+              SideBarGroup.pins => group(
+                ExplorerPcGroup.folders,
+                explorerSide.watchPins(ref),
               ),
-            ExplorerActionTile.add(onTap: () => _addRemote(context, ref)),
-          ]),
+              SideBarGroup.computer => group(
+                ExplorerPcGroup.drives,
+                ref.watch(drivePlacesProvider),
+              ),
+              SideBarGroup.clouds =>
+                group(ExplorerPcGroup.cloud, remotes.valueOrNull ?? const [], [
+                  if (remotes.hasError && !remotes.isLoading)
+                    ExplorerActionTile(
+                      icon: FluentIcons.arrow_clockwise_24_regular,
+                      label: 'Could not load the remotes. Retry',
+                      onTap: () => ref.invalidate(remotesProvider),
+                    ),
+                  ExplorerActionTile.add(onTap: () => _addRemote(context, ref)),
+                ]),
+            },
         ];
         _names.sweep();
         return RefreshIndicator(

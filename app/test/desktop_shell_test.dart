@@ -394,8 +394,8 @@ void main() {
           ...tile('box', 'dropbox'),
           ...tile('work', 'drive'),
         ]);
-        // A disk is detected, not added, so it has nothing to act on.
-        expect(all.where((s) => s == 'Actions'), hasLength(3));
+        // A disk too: its group can be moved.
+        expect(all.where((s) => s == 'Actions'), hasLength(4));
 
         Finder tileOf(String name) => find
             .ancestor(

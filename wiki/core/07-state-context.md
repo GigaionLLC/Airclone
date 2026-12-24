@@ -141,7 +141,8 @@ Paths are relative to `app/lib/src/`. Line numbers are the declaration site at t
 | `drivesProvider` | [state/local_locations.dart:224](../../app/lib/src/state/local_locations.dart) | `Provider<List<LocalLocation>>` | Auto-detected local disks — synchronous, no engine needed. |
 | `userLocationsProvider` | [state/local_locations.dart:374](../../app/lib/src/state/local_locations.dart) | `NotifierProvider<UserLocations, List<LocalLocation>>` | Persisted, seeded with defaults on first run. |
 | `collapsedSectionsProvider` | [state/local_locations.dart:418](../../app/lib/src/state/local_locations.dart) | `NotifierProvider<CollapsedSections, Set<String>>` | Persisted sidebar section collapse. |
-| `bookmarksProvider` | [state/bookmarks_controller.dart:115](../../app/lib/src/state/bookmarks_controller.dart) | `NotifierProvider<BookmarksController, List<Bookmark>>` | Persisted "Favorites", most-recently-pinned first. |
+| `bookmarksProvider` | [state/bookmarks_controller.dart:115](../../app/lib/src/state/bookmarks_controller.dart) | `NotifierProvider<BookmarksController, List<Bookmark>>` | Persisted pinned folders, the newest last. A change is made to what is stored then ([stored_change.dart](../../app/lib/src/state/stored_change.dart)), so two windows do not lose each other's pins. |
+| `sideBarOrderProvider` | [state/side_bar_order.dart](../../app/lib/src/state/side_bar_order.dart) | `NotifierProvider<SideBarOrderController, SideBarOrder>` | The order of groups, pins and clouds in the side bar, for all layouts. An empty list means it was never changed, and the layout's own order counts. |
 | `allFilesAccessProvider` | [state/android_native.dart:49](../../app/lib/src/state/android_native.dart) | `FutureProvider<bool>` | Android all-files-access permission state. |
 
 ### Mount, serve & policy kill-switches
@@ -328,7 +329,7 @@ Explorer-level design intent for these panes lives in [20-explorer-design.md](20
 
 Three backing stores, plus rclone's own config which this layer does **not** own.
 
-### SharedPreferences (38 keys)
+### SharedPreferences (39 keys)
 
 | Key | Provider | Encoding |
 | :--- | :--- | :--- |
@@ -361,6 +362,7 @@ Three backing stores, plus rclone's own config which this layer does **not** own
 | `scheduler_paused` | `schedulerPausedProvider` | JSON string — the tripped circuit breaker, persisted so a restart does not quietly resume it |
 | `scheduler_poll_minutes` | `pollCadenceProvider` | int — clamped, because the OS registration built from it outlives the process |
 | `settings_damaged_copy` | `settingsStartProvider` | string - where a damaged settings file was kept, until the user has been told |
+| `side_bar_order_v1` | `sideBarOrderProvider` | JSON string: `groups` by name, `pins` and `clouds` by address |
 | `skin` | `savedSkinProvider` | enum name |
 | `themeMode` | `settingsControllerProvider` | enum name |
 | `thumb_disabled` | `thumbnailPrefsProvider` | JSON string (list of places that are off; older versions read it too) |

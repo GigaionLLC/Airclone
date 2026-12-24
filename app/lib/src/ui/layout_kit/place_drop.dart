@@ -66,6 +66,8 @@ Future<void> dropOnPlace(
 /// Takes files dropped on something that stands for a folder: a row of the side
 /// bar, an item on the start page, a tab. It says what a drop would do, by
 /// the same rule and with the same label as the file area.
+///
+/// Inside of a [KitBesideScope] files can also be meant for beside the place.
 class KitPlaceDropArea extends ConsumerStatefulWidget {
   const KitPlaceDropArea({
     super.key,
@@ -76,6 +78,10 @@ class KitPlaceDropArea extends ConsumerStatefulWidget {
     this.borderRadius,
     this.highlight,
     this.changesComing,
+    this.alwaysCopies = false,
+    this.fromOutside = true,
+    this.onOver,
+    this.onLeft,
     required this.label,
     required this.child,
   });
@@ -95,6 +101,17 @@ class KitPlaceDropArea extends ConsumerStatefulWidget {
   final Color? highlight;
   final KitChangesComing? changesComing;
 
+  /// Whatever the keys and the disks say.
+  final bool alwaysCopies;
+
+  /// Takes files from other apps too. Without it those can only go beside it.
+  final bool fromOutside;
+
+  /// Told what is held over it, null for files from another app, and whether
+  /// that is meant for beside it.
+  final void Function(PaneDragData? files, {required bool beside})? onOver;
+  final VoidCallback? onLeft;
+
   /// What floats at the pointer; see [KitDropLabel].
   final Widget Function(KitDropTarget target) label;
   final Widget child;
@@ -103,6 +120,50 @@ class KitPlaceDropArea extends ConsumerStatefulWidget {
 
   @override
   ConsumerState<KitPlaceDropArea> createState() => KitPlaceDropAreaState();
+}
+
+/// What becomes of files that are let go of beside a place and not on it.
+typedef KitBeside = ({
+  void Function(WindowScope w, PaneDragData files) files,
+  void Function(WindowScope w, List<String> paths) paths,
+
+  /// Not when it only says why nothing can be put there.
+  bool takes,
+});
+
+/// Around a row that files can also be let go of beside: above it, below it, or
+/// anywhere on it when it is not a place itself.
+class KitBesideScope extends InheritedWidget {
+  const KitBesideScope({
+    super.key,
+    required this.takesFiles,
+    required this.over,
+    required this.left,
+    required super.child,
+  });
+
+  final bool takesFiles;
+
+  /// Asked by [owner] first whenever files move over it; null when they are meant
+  /// for the place. With [only] the place cannot take them. [again] is to be
+  /// called when the answer can have changed though nothing moved.
+  final KitBeside? Function(
+    Object owner,
+    PaneDragData? files,
+    Offset at, {
+    required bool only,
+    required VoidCallback again,
+  })
+  over;
+
+  /// The files left [owner], and may be over the next one already.
+  final void Function(Object owner) left;
+
+  static KitBesideScope? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType();
+
+  @override
+  bool updateShouldNotify(KitBesideScope old) => true;
 }
 
 class KitPlaceDropAreaState extends ConsumerState<KitPlaceDropArea> {
@@ -123,6 +184,13 @@ class KitPlaceDropAreaState extends ConsumerState<KitPlaceDropArea> {
   /// What is held over this now, and where.
   (PaneDragData?, Offset)? _over;
 
+  /// Meant for beside the place, as [KitBesideScope] said last. It holds for a
+  /// drop, which is told after the pointer left.
+  KitBeside? _beside;
+
+  /// Nothing would come of a drop.
+  bool _refused = false;
+
   /// Holding files here may have opened the place they can go to. They can be
   /// let go without having moved since. A place that a label names already stays
   /// the target until they move.
@@ -140,8 +208,23 @@ class KitPlaceDropAreaState extends ConsumerState<KitPlaceDropArea> {
   void dispose() {
     _hold?.cancel();
     _said.forget();
+    _scope?.left(this);
     super.dispose();
   }
+
+  KitBesideScope? _scope;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _scope = KitBesideScope.maybeOf(context);
+  }
+
+  /// What the label says, or null when a drop would do nothing here.
+  @visibleForTesting
+  String? get target => _target?.label;
+
+  bool _isFor(PaneDragData? files) => files != null || widget.fromOutside;
 
   /// A drag of [files], or of files from another app when null, is at [at] on
   /// the screen.
@@ -149,17 +232,49 @@ class KitPlaceDropAreaState extends ConsumerState<KitPlaceDropArea> {
   void over(PaneDragData? files, Offset at) {
     _over = (files, at);
     _window = windowOf(context, ref);
+    final place = _isFor(files) ? widget.place : null;
+    final beside = _scope?.over(
+      this,
+      files,
+      at,
+      only: place == null,
+      again: () {
+        if (!mounted) return;
+        if (_over case (final files, final at)) over(files, at);
+      },
+    );
+    _beside = beside;
+    if (beside != null) {
+      _hold?.cancel();
+      _hold = null;
+      _refused = !beside.takes;
+      _said.forget();
+      _last = null;
+      _show(null, at);
+      widget.onOver?.call(files, beside: true);
+      return;
+    }
     if (widget.onHold != null) {
       _hold ??= Timer(widget.holdFor, () {
         if (mounted) widget.onHold?.call();
       });
     }
-    _aim(files, at, widget.place);
+    _aim(files, at, place);
+    _refused = _scope != null && _target == null;
+    widget.onOver?.call(files, beside: false);
   }
 
   void _aim(PaneDragData? files, Offset at, KitPlace? place) {
     final target = place == null
         ? null
+        : widget.alwaysCopies
+        ? files != null && !canDropOn(files, place)
+              ? null
+              : KitDropTarget(
+                  remote: place.remote,
+                  path: place.path,
+                  moves: false,
+                )
         : dropTargetFor(
             files,
             place,
@@ -168,6 +283,10 @@ class KitPlaceDropAreaState extends ConsumerState<KitPlaceDropArea> {
           );
     _last = (place: place);
     _said.say(target);
+    _show(target, at);
+  }
+
+  void _show(KitDropTarget? target, Offset at) {
     if (target == _target && at == _at) return;
     setState(() {
       _target = target;
@@ -178,6 +297,9 @@ class KitPlaceDropAreaState extends ConsumerState<KitPlaceDropArea> {
 
   void _left() {
     _over = null;
+    _refused = false;
+    _scope?.left(this);
+    widget.onLeft?.call();
     _said.left();
     _hold?.cancel();
     _hold = null;
@@ -190,9 +312,15 @@ class KitPlaceDropAreaState extends ConsumerState<KitPlaceDropArea> {
     // Nothing is held here any more, and nothing may open now.
     _hold?.cancel();
     _hold = null;
+    _over = null;
+    if (_beside case final beside?) {
+      _beside = null;
+      _scope?.left(this);
+      return beside.files(windowOf(context, ref), files);
+    }
     final last = _last;
     final said = _said.take();
-    _last = _over = null;
+    _last = null;
     final place = last == null ? widget.place : last.place;
     if (place == null || (last != null && said == null)) return;
     // What the label said is what happens, also when this stands for another
@@ -249,12 +377,22 @@ class KitPlaceDropAreaState extends ConsumerState<KitPlaceDropArea> {
       }
     });
     // Asked only when files come over this, which may be before there is a place.
-    final takes = widget.place != null || widget.onHold != null;
+    final takes =
+        widget.place != null ||
+        widget.onHold != null ||
+        (_scope?.takesFiles ?? false);
     return NativePaneDropRegion(
       onDrop: takes ? _dropped : null,
+      accepts: () => !_refused,
       onOsDrop: !takes
           ? null
           : () {
+              if (_beside case final beside?) {
+                _beside = null;
+                final w = _window ??= windowOf(context, ref);
+                return (paths: (paths) => beside.paths(w, paths), data: null);
+              }
+              if (!widget.fromOutside) return (paths: null, data: null);
               // One folder for all files of a drop: the last can come in minutes
               // after the first.
               final place = _shown(widget.place);

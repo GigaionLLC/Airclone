@@ -1,7 +1,11 @@
+import 'dart:convert';
+
 import 'package:airclone/src/state/bookmarks_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+// ignore: depend_on_referenced_packages
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
 const _b = Bookmark(
   name: 'gdrive',
@@ -53,13 +57,53 @@ void main() {
     expect(ctrl.isPinned(_b.fs, _b.path), isFalse);
   });
 
-  test('newest pin is first', () async {
+  test('newest pin is last', () async {
     final c = ProviderContainer();
     addTearDown(c.dispose);
     final ctrl = c.read(bookmarksProvider.notifier);
     ctrl.add(_b);
     ctrl.add(const Bookmark(name: 's3', type: 's3', fs: 's3:', path: 'backup'));
-    expect(c.read(bookmarksProvider).first.name, 's3');
+    expect(c.read(bookmarksProvider).last.name, 's3');
+  });
+
+  test('a change of another window is not lost', () async {
+    Future<void> elsewhere(List<Bookmark> all) =>
+        SharedPreferencesStorePlatform.instance.setValue(
+          'String',
+          'flutter.bookmarks',
+          jsonEncode([for (final b in all) b.toJson()]),
+        );
+    Bookmark pin(String path) =>
+        Bookmark(name: 'work', type: 'drive', fs: 'work:', path: path);
+    final c = ProviderContainer();
+    addTearDown(c.dispose);
+    final ctrl = c.read(bookmarksProvider.notifier);
+    ctrl.add(pin('a'));
+    await pumpEventQueue();
+    await elsewhere([pin('a'), pin('b')]);
+    ctrl
+      ..add(pin('c'))
+      ..remove('work:', 'a');
+    await pumpEventQueue();
+    expect(c.read(bookmarksProvider).map((b) => b.path), ['b', 'c']);
+    final again = ProviderContainer();
+    addTearDown(again.dispose);
+    again.read(bookmarksProvider);
+    await pumpEventQueue();
+    expect(again.read(bookmarksProvider).map((b) => b.path), ['b', 'c']);
+  });
+
+  test('a pin made while the stored ones are read adds to them', () async {
+    SharedPreferences.setMockInitialValues({
+      'bookmarks': jsonEncode([_b.toJson()]),
+    });
+    final c = ProviderContainer();
+    addTearDown(c.dispose);
+    c
+        .read(bookmarksProvider.notifier)
+        .add(const Bookmark(name: 's3', type: 's3', fs: 's3:', path: 'x'));
+    await pumpEventQueue();
+    expect(c.read(bookmarksProvider).map((b) => b.name), ['gdrive', 's3']);
   });
 
   test('survives across containers (persisted)', () async {

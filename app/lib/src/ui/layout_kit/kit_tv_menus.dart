@@ -27,6 +27,7 @@ import 'kit_tv_look.dart';
 import 'kit_tv_menu.dart';
 import 'menu_panel.dart';
 import 'places.dart';
+import 'side_order.dart';
 
 const _line = KitMenuSeparator();
 
@@ -360,15 +361,23 @@ Future<void> showKitTvItemMenu(
   );
 }
 
-/// Opens the menu of a tile of the start page or a place on the rail.
+/// Opens the menu of a tile of the start page or a place on the [rail]. There its
+/// group can be moved as well.
 Future<void> showKitTvPlaceMenu(
   BuildContext context,
   WidgetRef ref,
-  KitPlace place,
-) => showKitTvMenu(
-  context,
-  title: place.label,
-  rows: KitTvTheme.read(
+  KitPlace place, {
+  bool rail = false,
+}) {
+  final style = KitTvTheme.read(context);
+  return showKitTvMenu(
     context,
-  ).menus.place(CommandScope(context, ref, place: kitTvPlace(place))),
-);
+    title: place.label,
+    rows: [
+      ...style.menus.place(
+        CommandScope(context, ref, place: kitTvPlace(place)),
+      ),
+      ...kitPlaceMoveRows(ref, style.side, place, withGroup: rail),
+    ],
+  );
+}

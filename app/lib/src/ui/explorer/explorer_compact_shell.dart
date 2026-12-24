@@ -25,6 +25,7 @@ import 'explorer_compact_transfers.dart';
 import 'explorer_details_pane.dart';
 import 'explorer_form.dart';
 import 'explorer_nav_pane.dart';
+import 'explorer_side.dart';
 import 'explorer_pane_caption.dart';
 import 'explorer_session.dart';
 import 'explorer_style.dart';
@@ -210,6 +211,12 @@ class _SidePanes extends ConsumerWidget {
                               ref,
                               place,
                             ),
+                            onGroupMenu: (group, _) =>
+                                showExplorerCompactGroupMenu(
+                                  context,
+                                  ref,
+                                  group,
+                                ),
                             onOpened: panes.close,
                           ),
                         ),

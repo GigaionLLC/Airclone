@@ -596,8 +596,8 @@ class _Walk {
   /// The folder and remote the label at the pointer tells of.
   String? get _label => [
     for (final e in find.byType(KitDropLabel).evaluate())
-      '${(e.widget as KitDropLabel).target.remote.fs}'
-          '${(e.widget as KitDropLabel).target.path}',
+      if ((e.widget as KitDropLabel).target case final to?)
+        '${to.remote.fs}${to.path}',
   ].firstOrNull;
 
   Future<void> drop() async {

@@ -8,10 +8,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../state/browser_controller.dart';
 import '../../state/engine_controller.dart';
 import '../../state/remotes_provider.dart';
+import '../../state/side_bar_order.dart';
 import '../add_remote_dialog.dart';
 import '../commands/app_commands.dart';
 import '../commands/primary_key.dart';
 import '../layout_kit/places.dart';
+import '../layout_kit/side_list.dart';
+import '../layout_kit/side_order.dart';
 import '../layout_kit/text_size.dart';
 import '../overflow_name.dart';
 import '../theme/tokens.dart';
@@ -19,6 +22,7 @@ import 'explorer_form.dart';
 import 'explorer_menu_commands.dart';
 import 'explorer_nav_pane_row.dart';
 import 'explorer_nav_pane_tree.dart';
+import 'explorer_side.dart';
 import 'explorer_style.dart';
 
 /// The width the user dragged the navigation pane to, for this run of the app.
@@ -26,11 +30,12 @@ final explorerNavWidthProvider = StateProvider<double>(
   (_) => ExplorerNavPane.defaultWidth,
 );
 
-/// Pins, This PC and Cloud.
+/// Quick access, This PC and Cloud, in the order the user gave them.
 class ExplorerNavPane extends ConsumerWidget {
   const ExplorerNavPane({
     super.key,
     this.onMenu,
+    this.onGroupMenu,
     this.onAddRemote,
     this.onDrop,
     this.onOpened,
@@ -40,6 +45,9 @@ class ExplorerNavPane extends ConsumerWidget {
 
   /// Right-click on a place, or the menu key.
   final KitPlaceMenu? onMenu;
+
+  /// The same for a heading. Null opens it at the pointer.
+  final void Function(SideBarGroup group, Offset at)? onGroupMenu;
 
   /// Null shows the app's own dialog.
   final VoidCallback? onAddRemote;
@@ -106,6 +114,7 @@ class ExplorerNavPane extends ConsumerWidget {
             Expanded(
               child: _NavList(
                 onMenu: onMenu,
+                onGroupMenu: onGroupMenu,
                 onAddRemote: onAddRemote,
                 onDrop: onDrop,
                 onOpened: onOpened,
@@ -122,9 +131,16 @@ class ExplorerNavPane extends ConsumerWidget {
 }
 
 class _NavList extends ConsumerStatefulWidget {
-  const _NavList({this.onMenu, this.onAddRemote, this.onDrop, this.onOpened});
+  const _NavList({
+    this.onMenu,
+    this.onGroupMenu,
+    this.onAddRemote,
+    this.onDrop,
+    this.onOpened,
+  });
   final VoidCallback? onOpened;
   final KitPlaceMenu? onMenu;
+  final void Function(SideBarGroup group, Offset at)? onGroupMenu;
   final VoidCallback? onAddRemote;
   final KitPlaceDrop? onDrop;
 
@@ -209,7 +225,7 @@ class _NavListState extends ConsumerState<_NavList> {
     for (var i = from + way; i >= 0 && i < _items.length; i += way) {
       left -= _extent(i);
       if (left < 0 && rows > 0) break;
-      if (!_items[i].isDivider) rows++;
+      if (_items[i].isStop) rows++;
     }
     return max(1, rows) * way;
   }
@@ -225,8 +241,8 @@ class _NavListState extends ConsumerState<_NavList> {
       openPlace(ref, item.place);
       widget.onOpened?.call();
     },
-    // Cloud has no page of its own, so its row only folds.
-    ExplorerNavKind.cloud => () => _toggle(item),
+    // They have no page of their own, so their rows only fold.
+    ExplorerNavKind.pins || ExplorerNavKind.cloud => () => _toggle(item),
     ExplorerNavKind.problem when item.place == null => () => ref.invalidate(
       remotesProvider,
     ),
@@ -234,7 +250,9 @@ class _NavListState extends ConsumerState<_NavList> {
     ExplorerNavKind.addRemote
         when ref.watch(engineControllerProvider.select((e) => e.isReady)) =>
       widget.onAddRemote ?? () => showAddRemoteDialog(context),
-    ExplorerNavKind.addRemote || ExplorerNavKind.divider => null,
+    ExplorerNavKind.addRemote ||
+    ExplorerNavKind.hint ||
+    ExplorerNavKind.divider => null,
   };
 
   void _openInTab(ExplorerNavItem item) {
@@ -256,8 +274,40 @@ class _NavListState extends ConsumerState<_NavList> {
       _setOpen(item, !item.expanded && !item.loading);
 
   void _menu(ExplorerNavItem item, Offset at) {
+    if (item.isHeading) {
+      final open = widget.onGroupMenu;
+      return open == null
+          ? showExplorerGroupMenu(
+              context,
+              ref,
+              group: item.group!,
+              at: at,
+            ).ignore()
+          : open(item.group!, at);
+    }
     final place = item.kind == ExplorerNavKind.place ? item.place : null;
     if (place != null) widget.onMenu?.call(place, at);
+  }
+
+  /// Moves a pin, a cloud or a group, and keeps the keyboard on it.
+  void _move(ExplorerNavItem item, int by) {
+    final spot = item.isHeading
+        ? KitSideSpot.ofGroup(ref, explorerSide, item.group!)
+        // Not the same folder further down in the tree.
+        : item.above == null || item.place == null
+        ? null
+        : KitSideSpot.ofPlace(ref, explorerSide, item.place!);
+    if (spot == null) return;
+    setState(() {
+      _cursor = item.id;
+      _keyboard = true;
+    });
+    spot.step(by);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final at = _items.indexWhere((e) => e.id == item.id);
+      if (at >= 0) _moveTo(at);
+    });
   }
 
   void _moveTo(int i) {
@@ -290,7 +340,7 @@ class _NavListState extends ConsumerState<_NavList> {
       i >= 0 && i < _items.length && left > 0;
       i += way
     ) {
-      if (_items[i].isDivider) continue;
+      if (!_items[i].isStop) continue;
       at = i;
       left--;
     }
@@ -299,6 +349,10 @@ class _NavListState extends ConsumerState<_NavList> {
 
   KeyEventResult _onKey(FocusNode node, KeyEvent e) {
     final keys = HardwareKeyboard.instance;
+    if (kitMoveKey(e) case final by?) {
+      _move(_items[_cursorIndex], by);
+      return KeyEventResult.handled;
+    }
     if (e is KeyUpEvent ||
         keys.isAltPressed ||
         keys.isMetaPressed && !isAppleKeys) {
@@ -406,17 +460,30 @@ class _NavListState extends ConsumerState<_NavList> {
 
   Widget _row(BuildContext context, int i) {
     final item = _items[i];
-    if (item.isDivider) {
-      return Center(
-        child: Divider(
-          height: 1,
-          thickness: 1,
-          indent: Space.x2,
-          endIndent: Space.x2,
-          color: AircloneTheme.of(context).border,
-        ),
-      );
-    }
+    return KitSideRow(
+      key: ValueKey('side:${item.id}'),
+      place: item.kind == ExplorerNavKind.place ? item.place : null,
+      heading: item.isHeading,
+      group: item.group,
+      above: item.above,
+      below: item.below,
+      whole: item.between,
+      onMenu: (at) => _menu(item, at),
+      child: item.isDivider
+          ? Center(
+              child: Divider(
+                height: 1,
+                thickness: 1,
+                indent: Space.x2,
+                endIndent: Space.x2,
+                color: AircloneTheme.of(context).border,
+              ),
+            )
+          : _place(item, i),
+    );
+  }
+
+  Widget _place(ExplorerNavItem item, int i) {
     final action = _actions[item.id];
     return ExplorerNavPaneRow(
       key: ValueKey(item.id),
@@ -447,9 +514,15 @@ class _NavListState extends ConsumerState<_NavList> {
         ref.watch(activePaneProvider),
       ).select((s) => (s.remote, s.path, s.activeIsConsole)),
     );
+    // On a phone nothing is dragged: the menu of a folder pins it.
+    final drags = ExplorerFormScope.of(context).form != ExplorerForm.compact;
     _items = explorerNavItems(
       tree: ref.watch(explorerNavTreeProvider),
-      pins: ref.watch(pinnedPlacesProvider),
+      groups: explorerSide.watchGroups(ref),
+      hint: drags
+          ? 'Drag a folder here to pin it'
+          : 'Folders you pin will be here',
+      pins: explorerSide.watchPins(ref),
       drives: ref.watch(drivePlacesProvider),
       remotes: ref.watch(remotePlacesProvider),
     );
@@ -474,18 +547,38 @@ class _NavListState extends ConsumerState<_NavList> {
           child: LayoutBuilder(
             builder: (context, box) {
               _measure(context, box.maxWidth - Space.x1);
-              return ListView.builder(
-                controller: _scroll,
-                padding: const EdgeInsets.fromLTRB(
-                  Space.x1,
-                  _padding,
-                  0,
-                  _padding,
+              return KitSideList(
+                side: explorerSide,
+                look: explorerSideLook(context),
+                scroll: _scroll,
+                fingers: drags,
+                child: CustomScrollView(
+                  controller: _scroll,
+                  slivers: [
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(
+                        Space.x1,
+                        _padding,
+                        0,
+                        _padding,
+                      ),
+                      sliver: SliverVariedExtentList.builder(
+                        itemCount: _items.length,
+                        itemExtentBuilder: (i, _) =>
+                            i < _items.length ? _extent(i) : null,
+                        itemBuilder: _row,
+                      ),
+                    ),
+                    // The empty room below is for pins as well.
+                    const SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: KitSideRow(
+                        whole: (list: SideBarList.pins, before: null),
+                        child: SizedBox.expand(),
+                      ),
+                    ),
+                  ],
                 ),
-                itemCount: _items.length,
-                itemExtentBuilder: (i, _) =>
-                    i < _items.length ? _extent(i) : null,
-                itemBuilder: _row,
               );
             },
           ),

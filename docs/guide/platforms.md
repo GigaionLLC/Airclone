@@ -248,7 +248,8 @@ transfer only runs while Airclone is on screen.
 signed with it, may only open the folders you choose for it, and cannot load a filesystem driver.
 So that build runs rclone inside the app, like iOS, and cannot mount, show a file in Finder, work
 with archives, take engine flags, or download a newer engine. Serving to your network is turned off in that build to
-keep Apple's review simple; the sandbox would allow it. **If you need these on a Mac, use the signed
+keep Apple's review simple; the sandbox would allow it. A folder of your Mac cannot be
+[pinned by dropping it](browsing.md#pinned-folders-and-the-order-of-the-side-bar) there: use `Add a folder`. **If you need these on a Mac, use the signed
 download from the Releases page.** It is the same app without the sandbox.
 
 **The Microsoft Store build is a packaged (MSIX) app.** Windows checks that a packaged app's files

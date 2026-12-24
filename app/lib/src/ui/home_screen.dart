@@ -44,6 +44,7 @@ import 'external_backup_dialogs.dart';
 import 'file_op_dialogs.dart';
 import 'inspector_panel.dart';
 import 'keys_on_top.dart';
+import 'layout_kit/places.dart' show orderedBookmarksProvider;
 import 'layouts/layout_session.dart';
 import 'layouts/layout_spec.dart';
 import 'mobile_home.dart';
@@ -437,7 +438,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final remotes = ref.read(remotesProvider).valueOrNull ?? const [];
     final active = ref.read(paneProvider(idx));
     final activeRemote = active.remote;
-    final bookmarks = ref.read(bookmarksProvider);
+    final bookmarks = ref.read(orderedBookmarksProvider);
     final pinned =
         activeRemote != null &&
         ref

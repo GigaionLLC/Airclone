@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../rclone/models/remote.dart';
-import '../state/bookmarks_controller.dart';
 import '../state/browser_controller.dart';
 import '../state/local_locations.dart';
 import '../state/recent_locations.dart';
 import '../state/remotes_provider.dart';
 import 'add_remote_dialog.dart';
+import 'layout_kit/places.dart' show orderedBookmarksProvider;
 import 'overflow_name.dart';
 import 'theme/tokens.dart';
 
@@ -87,7 +87,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
   Widget build(BuildContext context) {
     final c = AircloneTheme.of(context);
     final chrome = AircloneTheme.chromeOf(context);
-    final bookmarks = ref.watch(bookmarksProvider);
+    final bookmarks = ref.watch(orderedBookmarksProvider);
     final recents = ref.watch(recentLocationsProvider);
     final drives = ref.watch(drivesProvider);
     final locations = ref.watch(userLocationsProvider);

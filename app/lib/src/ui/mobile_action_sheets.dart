@@ -18,9 +18,13 @@ import 'commands/thumbnail_commands.dart' show loadAllThumbnails, refreshPane;
 import 'connection_test_dialog.dart';
 import 'encrypt_remote_dialog.dart';
 import 'folder_tools.dart';
+import 'layout_kit/menu_panel.dart';
+import 'layout_kit/places.dart';
+import 'layout_kit/side_order.dart';
 import 'new_folder_action.dart';
 import 'paste_action.dart';
 import 'scan_from_desktop_sheet.dart';
+import 'shell/sidebar_side.dart';
 import 'storage_breakdown.dart';
 import 'theme/tokens.dart';
 import 'overflow_name.dart';
@@ -540,9 +544,89 @@ Future<void> showMobileRemoteSheet(
         close();
         _deleteRemote(context, ref, remote);
       }, tint: c.error),
+      ..._moves(
+        c,
+        ref,
+        KitPlace(kind: KitPlaceKind.remote, remote: remote, label: remote.name),
+        close,
+      ),
     ],
   );
 });
+
+/// What can be done with a folder or the storage of the first page: taking a
+/// folder off it, and another place on it.
+Future<void> showMobilePlaceSheet(
+  BuildContext context,
+  WidgetRef ref,
+  KitPlace place,
+) => _sheet<void>(context, (sheetCtx) {
+  final c = AircloneTheme.of(sheetCtx);
+  void close() => Navigator.pop(sheetCtx);
+  return Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(Space.x4, 0, Space.x4, Space.x2),
+        child: OverflowName(
+          place.label,
+          style: TextStyle(
+            color: c.text,
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+      const Divider(height: 1),
+      if (place.kind == KitPlaceKind.favorite)
+        _tile(c, Icons.push_pin, 'Unpin', () {
+          close();
+          unpinFolder(ref, place.remote, place.path);
+        }),
+      if (place.kind == KitPlaceKind.location)
+        _tile(c, Icons.playlist_remove, 'Remove from this list', () {
+          close();
+          removeLocation(ref, place.remote.fs);
+        }),
+      ..._moves(c, ref, place, close),
+    ],
+  );
+});
+
+/// The rows that move [place], and below their name those of its group.
+List<Widget> _moves(
+  AircloneColors c,
+  WidgetRef ref,
+  KitPlace place,
+  VoidCallback close,
+) {
+  Widget row(KitMenuItem item, IconData icon) => _tile(
+    c,
+    icon,
+    item.label,
+    !item.enabled
+        ? null
+        : () {
+            close();
+            item.onSelected?.call();
+          },
+  );
+  const icons = {
+    'Move up': Icons.arrow_upward,
+    'Move down': Icons.arrow_downward,
+  };
+  return [
+    for (final e in kitPlaceMoveRows(ref, aircloneCompactSide, place))
+      if (e is KitMenuItem)
+        if (e.children case final children?) ...[
+          _sectionLabel(c, e.label),
+          for (final g in children().whereType<KitMenuItem>())
+            row(g, icons[g.label] ?? Icons.undo),
+        ] else
+          row(e, icons[e.label] ?? Icons.undo),
+  ];
+}
 
 /// Confirms then removes a remote from the rclone config (cloud files are
 /// untouched). Ported from the old inline location-list menu.

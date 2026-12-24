@@ -11,7 +11,7 @@ import 'package:airclone/src/ui/linux/linux_jobs_bubble.dart';
 import 'package:airclone/src/ui/linux/linux_places_page.dart';
 import 'package:airclone/src/ui/linux/linux_preview.dart';
 import 'package:airclone/src/ui/linux/linux_sidebar.dart';
-import 'package:airclone/src/ui/linux/linux_sidebar_drop.dart';
+import 'package:airclone/src/ui/layout_kit/side_order.dart';
 import 'package:airclone/src/ui/linux/linux_sidebar_row.dart';
 import 'package:airclone/src/ui/native_drag.dart';
 import 'package:airclone/src/ui/pane_drag.dart';
@@ -112,7 +112,7 @@ void main() {
     expect(find.text('2'), findsOneWidget);
   }, variant: shellPlatform);
 
-  test('folders of several folders all become bookmarks', () {
+  test('folders of several folders can all be bookmarks', () {
     final files = PaneDragData(
       kDrive,
       'a',
@@ -121,7 +121,7 @@ void main() {
         (parentPath: 'b', files: [entry('b/two', dir: true)]),
       ],
     );
-    expect([for (final p in linuxPinsOf(files)) p.path], ['a/one', 'b/two']);
+    expect([for (final p in pinsAmong(files)) p.path], ['a/one', 'b/two']);
   });
 
   testWidgets('what was cut is pale in every folder', (t) async {

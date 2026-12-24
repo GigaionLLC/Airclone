@@ -11,16 +11,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../rclone/models/job.dart';
 import '../../rclone/models/remote.dart';
 import '../../state/app_layout.dart' show layoutPreferencesProvider;
-import '../../state/bookmarks_controller.dart';
 import '../../state/engine_controller.dart';
 import '../../state/jobs_controller.dart';
 import '../../state/mount_controller.dart';
 import '../commands/window_scope.dart';
-import '../layout_kit/drag.dart';
 import '../layout_kit/transfers.dart';
-import '../native_drag.dart';
-import '../pane_drag.dart';
-import 'mac_place_drop.dart';
 import 'mac_style.dart';
 
 /// The titles of the sections that are folded.
@@ -155,78 +150,4 @@ Future<void> macEject(BuildContext context, WidgetRef ref, MountInfo m) async {
         ),
       ),
     );
-}
-
-/// Folders dropped here become favorites. Nothing is copied.
-class MacPinDropArea extends ConsumerStatefulWidget {
-  const MacPinDropArea({super.key, required this.child});
-  final Widget child;
-
-  @override
-  ConsumerState<MacPinDropArea> createState() => MacPinDropAreaState();
-}
-
-class MacPinDropAreaState extends ConsumerState<MacPinDropArea> {
-  final _label = OverlayPortalController();
-  Offset _at = Offset.zero;
-
-  List<Bookmark> _pinsOf(PaneDragData? files) => [
-    for (final g in files?.folders ?? const <DragFolder>[])
-      for (final f in g.files)
-        if (f.isDir)
-          Bookmark(
-            name: files!.remote.name,
-            type: files.remote.type,
-            fs: files.remote.fs,
-            path: joinPath(g.parentPath, f.name),
-            isLocal: files.remote.isLocal,
-          ),
-  ];
-
-  /// A drag of [files], or of files from another app when null, is at [at] on
-  /// the screen.
-  @visibleForTesting
-  void over(PaneDragData? files, Offset at) {
-    if (_pinsOf(files).isEmpty) return _left();
-    setState(() => _at = at);
-    _label.show();
-  }
-
-  void _left() {
-    if (_label.isShowing) _label.hide();
-  }
-
-  /// In the order they had in their folder.
-  @visibleForTesting
-  void drop(PaneDragData files) {
-    for (final pin in _pinsOf(files).reversed) {
-      ref.read(bookmarksProvider.notifier).add(pin);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => NativePaneDropRegion(
-    onDrop: drop,
-    highlightColor: Colors.transparent,
-    child: KitDragWatch(
-      onOver: (files, _, at) => over(files, at),
-      onLeft: _left,
-      child: OverlayPortal(
-        controller: _label,
-        overlayChildBuilder: (context) {
-          final window = Overlay.of(context).context.findRenderObject();
-          if (window is! RenderBox) return const SizedBox();
-          return Positioned.fill(
-            child: IgnorePointer(
-              child: CustomSingleChildLayout(
-                delegate: KitNearPointer(window.globalToLocal(_at)),
-                child: const MacDropLabel.saying('Add to Favorites'),
-              ),
-            ),
-          );
-        },
-        child: widget.child,
-      ),
-    ),
-  );
 }

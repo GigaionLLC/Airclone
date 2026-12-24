@@ -12,6 +12,7 @@ import '../../state/android_native.dart';
 import '../../state/browser_controller.dart';
 import '../../state/recent_locations.dart';
 import '../../state/remotes_provider.dart';
+import '../../state/side_bar_order.dart';
 import '../../state/window_tabs.dart';
 import '../commands/app_commands.dart';
 import '../engine_gate.dart' show StorageAccessBanner;
@@ -23,7 +24,8 @@ import 'mac_button.dart';
 import 'mac_compact_menus.dart';
 import 'mac_compact_sheet.dart';
 import 'mac_icons.dart';
-import 'mac_sidebar.dart' show macMountsOf, showMacPlaceMenu;
+import 'mac_side.dart';
+import 'mac_sidebar.dart' show macMountsOf;
 import 'mac_sidebar_sections.dart';
 import 'mac_style.dart';
 import 'mac_touch_select.dart' show MacCompactButton;
@@ -62,7 +64,8 @@ class MacCompactBrowse extends ConsumerWidget {
             : null,
         accent: accent,
         onTap: () => open(p),
-        onMenu: (at) => showMacPlaceMenu(context, ref, p, at: at),
+        onMenu: (at) =>
+            showMacPlaceMenu(context, ref, p, side: macCompactSide, at: at),
         trailing: p.path.isNotEmpty
             ? null
             : Row(
@@ -81,9 +84,16 @@ class MacCompactBrowse extends ConsumerWidget {
     }
 
     final groups = [
-      ('Favorites', ref.watch(pinnedPlacesProvider), true),
-      ('Cloud', remotes.valueOrNull ?? const <KitPlace>[], true),
-      ('Locations', ref.watch(drivePlacesProvider), false),
+      for (final g in macCompactSide.watchGroups(ref))
+        (
+          macCompactSide.groups[g]!,
+          switch (g) {
+            SideBarGroup.pins => macCompactSide.watchPins(ref),
+            SideBarGroup.clouds => remotes.valueOrNull ?? const <KitPlace>[],
+            SideBarGroup.computer => ref.watch(drivePlacesProvider),
+          },
+          g != SideBarGroup.computer,
+        ),
     ];
     return MacCompactPage(
       title: 'Browse',

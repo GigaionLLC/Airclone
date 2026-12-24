@@ -13,6 +13,24 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-24 03:10] - Side bar: move pins and groups, pin by dropping
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** new `app/lib/src/state/side_bar_order.dart` and `stored_change.dart`, new
+`app/lib/src/ui/layout_kit/side_order.dart` and `side_list.dart`, one small file for each style (`explorer_side.dart`,
+`mac_side.dart`, `linux_side.dart`, `shell/sidebar_side.dart`), `bookmarks_controller.dart`, `local_locations.dart`,
+`mac_bookmarks.dart`, the side bars, start pages, phone lists and TV rail of all styles, `layout_kit/drag.dart`,
+`finger_drag.dart`, `place_drop.dart`, `native_drag.dart`, tests (`side_order_test`, `side_styles_test`,
+`side_forms_test`, `side_pictures_test` and the ones they touch), `docs/guide/browsing.md`, `platforms.md`, wiki pages
+05, 07, 20, `feat-file-browser.md`, `components-index.md`, `dev/releases/v1.2.1.md`, this changelog
+**Database/API Changes:** New setting `side_bar_order_v1` (order of groups, pins and clouds). `bookmarks` keeps its form.
+**Summary:** Jake reported that a pinned folder could not be moved, and that dropping a folder on the side bar to pin it
+was lost. Windows Style could do neither. Now every style can, with one piece of logic. Pins, clouds and whole groups are
+moved by dragging, `Move up` / `Move down` in the menu (also phone and TV) or Alt+Shift with an arrow. A folder dropped
+between rows is pinned there; on the middle of a row it is copied or moved into it, and the label says which. A new pin
+goes last. The order is one for all styles, and nothing moves by the update. Airclone's own design shows the pins too.
+Reasons: "Side Bar: Pins and Order" in `wiki/core/20-explorer-design.md`.
+
 ## [2026-12-23] - Notes of the final 1.2.0
 
 **Agent:** Claude Code (Claude Opus 5.6)

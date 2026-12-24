@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../rclone/models/remote.dart';
 import 'host_platform.dart';
 import 'mac_bookmarks.dart';
+import 'stored_change.dart';
 
 /// What a [LocalLocation] represents — drives the sidebar icon. [folder] is a
 /// user-added custom location.
@@ -353,6 +354,19 @@ final drivesProvider = Provider<List<LocalLocation>>((ref) {
 class UserLocations extends Notifier<List<LocalLocation>> {
   static const _key = 'user_locations';
 
+  /// Something was changed before the stored ones came in.
+  bool _changed = false;
+  final _stored = StoredChanges<List<LocalLocation>>(
+    _key,
+    read: _read,
+    write: (all) => jsonEncode([for (final l in all) l.toJson()]),
+  );
+
+  static List<LocalLocation> _read(String raw) => (jsonDecode(raw) as List)
+      .cast<Map<String, dynamic>>()
+      .map(LocalLocation.fromJson)
+      .toList();
+
   @override
   List<LocalLocation> build() {
     _load();
@@ -372,9 +386,9 @@ class UserLocations extends Notifier<List<LocalLocation>> {
   /// deleting somebody's folder list because macOS invalidated a token would be
   /// far worse than showing an entry that needs re-granting. A stale bookmark
   /// still works and is re-created here so the staleness does not compound.
-  Future<void> _reacquireGrants() async {
+  Future<void> _reacquireGrants(List<LocalLocation> all) async {
     if (!bookmarksRequired) return;
-    for (final loc in state) {
+    for (final loc in all) {
       final b = loc.bookmark;
       if (b == null || b.isEmpty) continue;
       final resolved = await resolveBookmark(b);
@@ -388,27 +402,23 @@ class UserLocations extends Notifier<List<LocalLocation>> {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(_key);
       if (raw == null) return; // first run — keep the seeded defaults
-      final list = (jsonDecode(raw) as List)
-          .cast<Map<String, dynamic>>()
-          .map(LocalLocation.fromJson)
-          .toList();
-      state = list;
-      await _reacquireGrants();
+      final list = _read(raw);
+      if (!_changed) state = list;
+      await _reacquireGrants(list);
     } catch (_) {
       // leave the defaults in place on any failure
     }
   }
 
-  Future<void> _persist() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(
-        _key,
-        jsonEncode(state.map((e) => e.toJson()).toList()),
-      );
-    } catch (_) {
-      // best-effort
-    }
+  void _change(List<LocalLocation> Function(List<LocalLocation> now) how) {
+    _changed = true;
+    final here = state;
+    state = how(here);
+    _stored
+        .change(how, here: here)
+        .then((next) => next == null ? null : state = next)
+        // Closed meanwhile.
+        .ignore();
   }
 
   /// Add a folder by absolute path (no-op if it doesn't exist or is already present).
@@ -423,27 +433,29 @@ class UserLocations extends Notifier<List<LocalLocation>> {
     if (bookmark == null && !_dirExists(path)) return;
     if (bookmarksRequired && bookmark == null) return;
     final fs = fsRoot(path);
-    if (state.any((l) => l.remote.fs == fs)) return;
-    state = [
-      ...state,
-      LocalLocation(
-        remote: Remote(
-          name: _basename(path),
-          type: 'local',
-          fs: fs,
-          isLocal: true,
-        ),
-        kind: LocalKind.folder,
-        bookmark: bookmark,
+    bool has(List<LocalLocation> all) => all.any((l) => l.remote.fs == fs);
+    if (has(state)) return;
+    final added = LocalLocation(
+      remote: Remote(
+        name: _basename(path),
+        type: 'local',
+        fs: fs,
+        isLocal: true,
       ),
-    ];
-    _persist();
+      kind: LocalKind.folder,
+      bookmark: bookmark,
+    );
+    _change((now) => has(now) ? now : [...now, added]);
   }
 
   /// Remove the location with this `fs` from the sidebar.
   void remove(String fs) {
-    state = state.where((l) => l.remote.fs != fs).toList();
-    _persist();
+    _change(
+      (now) => [
+        for (final l in now)
+          if (l.remote.fs != fs) l,
+      ],
+    );
   }
 }
 

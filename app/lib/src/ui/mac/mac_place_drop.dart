@@ -24,7 +24,7 @@ class MacDropLabel extends StatelessWidget {
     : text = target.label,
       glyph = target.moves ? Glyph.arrowRight : Glyph.add;
 
-  const MacDropLabel.saying(this.text, {super.key}) : glyph = Glyph.pin;
+  const MacDropLabel.saying(this.text, {super.key, this.glyph = Glyph.pin});
 
   final String text;
   final Glyph glyph;

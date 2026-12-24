@@ -58,7 +58,8 @@ import '../sync_here_action.dart';
 import '../tasks_panel.dart';
 import '../theme/tokens.dart';
 import '../touch.dart' show textEditingHasFocus;
-import '../layout_kit/places.dart' show placeKey;
+import '../layout_kit/places.dart' show orderedBookmarksProvider, placeKey;
+import '../layout_kit/side_order.dart' as side_order show removeLocation;
 import 'archive_actions.dart';
 import 'command.dart';
 import 'entry_target.dart';
@@ -747,8 +748,7 @@ abstract final class AppCommands {
     label: (s) => 'Remove from ${s.spec.sidebarName.toLowerCase()}',
     icon: (_) => Icons.playlist_remove,
     applies: (s) => s.place?.kind == PlaceKind.location,
-    run: (s) =>
-        s.ref.read(userLocationsProvider.notifier).remove(s.place!.remote.fs),
+    run: (s) => side_order.removeLocation(s.ref, s.place!.remote.fs),
   );
 
   // -- Sort and view ----------------------------------------------------------
@@ -1921,7 +1921,7 @@ List<List<AppCommand>> _destinations(CommandScope s, {required bool move}) {
         ),
     ],
     [
-      for (final b in s.ref.read(bookmarksProvider))
+      for (final b in s.ref.read(orderedBookmarksProvider))
         ?to(b.label, Icons.push_pin_outlined, b.remote, b.path),
     ],
     [

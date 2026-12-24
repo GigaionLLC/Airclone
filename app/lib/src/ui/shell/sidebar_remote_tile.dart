@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../rclone/models/remote.dart';
+import '../layout_kit/menu_panel.dart';
 import '../overflow_name.dart';
 import '../theme/tokens.dart';
+import 'sidebar_side.dart';
 
 /// One sidebar row: a location, a disk or a cloud remote, with its menu.
 class SidebarRemoteTile extends StatelessWidget {
@@ -11,34 +13,26 @@ class SidebarRemoteTile extends StatelessWidget {
     required this.remote,
     required this.selected,
     required this.onTap,
-    this.onDelete,
-    this.onEdit,
-    this.onDuplicate,
-    this.onReconnect,
-    this.onTest,
+    this.label,
+    this.rows,
     this.leadingIcon,
     this.leadingIconColor,
-    this.deleteLabel = 'Delete remote',
   });
   final Remote remote;
   final bool selected;
   final VoidCallback onTap;
-  final VoidCallback? onDelete;
-  final VoidCallback? onEdit;
-  final VoidCallback? onDuplicate;
 
-  /// "Sign in again" — set only for a remote whose backend uses a sign-in.
-  final VoidCallback? onReconnect;
-  final VoidCallback? onTest;
+  /// Of a folder in it; null is the name of [remote].
+  final String? label;
+
+  /// Its menu, at a button and with a right click. Asked for when it opens.
+  final List<KitMenuEntry> Function()? rows;
 
   /// Overrides the default cloud/computer icon (used for local locations).
   final IconData? leadingIcon;
 
   /// Tints the icon (Explorer/Finder coloured known-folder icons).
   final Color? leadingIconColor;
-
-  /// Label for the tile's delete/remove menu item.
-  final String deleteLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -56,6 +50,9 @@ class SidebarRemoteTile extends StatelessWidget {
 
     return InkWell(
       onTap: onTap,
+      onSecondaryTapUp: rows == null
+          ? null
+          : (d) => showSideMenu(context, rows!(), d.globalPosition),
       borderRadius: BorderRadius.circular(Radii.md),
       child: Container(
         padding: EdgeInsets.only(
@@ -97,7 +94,7 @@ class SidebarRemoteTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   OverflowName(
-                    remote.name,
+                    label ?? remote.name,
                     style: TextStyle(
                       color: fg,
                       fontSize: 13,
@@ -111,56 +108,29 @@ class SidebarRemoteTile extends StatelessWidget {
                   ),
                   if (chrome.tileShowsSubtitle)
                     Text(
-                      remote.type,
+                      label == null || label == remote.name
+                          ? remote.type
+                          : remote.name,
                       style: TextStyle(color: subFg, fontSize: 11),
                     ),
                 ],
               ),
             ),
-            if (onDelete != null ||
-                onEdit != null ||
-                onDuplicate != null ||
-                onTest != null)
-              PopupMenuButton<String>(
-                icon: Icon(Icons.more_vert, size: 16, color: c.textFaint),
-                tooltip: 'Actions',
-                padding: EdgeInsets.zero,
-                itemBuilder: (_) => [
-                  if (onTest != null)
-                    const PopupMenuItem(
-                      value: 'test',
-                      child: Text('Test connection'),
+            if (rows case final rows?)
+              Builder(
+                builder: (context) => PopupMenuButton<KitMenuItem>(
+                  icon: Icon(Icons.more_vert, size: 16, color: c.textFaint),
+                  tooltip: 'Actions',
+                  padding: EdgeInsets.zero,
+                  itemBuilder: (_) => sideMenuItems(rows()),
+                  onSelected: (item) => runSideMenuItem(
+                    context,
+                    item,
+                    (context.findRenderObject()! as RenderBox).localToGlobal(
+                      Offset.zero,
                     ),
-                  if (onEdit != null)
-                    const PopupMenuItem(
-                      value: 'edit',
-                      child: Text('Edit remote…'),
-                    ),
-                  if (onReconnect != null)
-                    const PopupMenuItem(
-                      value: 'reconnect',
-                      child: Text('Sign in again…'),
-                    ),
-                  if (onDuplicate != null)
-                    const PopupMenuItem(
-                      value: 'duplicate',
-                      child: Text('Duplicate remote…'),
-                    ),
-                  if ((onEdit != null ||
-                          onDuplicate != null ||
-                          onTest != null) &&
-                      onDelete != null)
-                    const PopupMenuDivider(),
-                  if (onDelete != null)
-                    PopupMenuItem(value: 'delete', child: Text(deleteLabel)),
-                ],
-                onSelected: (v) {
-                  if (v == 'test') onTest?.call();
-                  if (v == 'edit') onEdit?.call();
-                  if (v == 'reconnect') onReconnect?.call();
-                  if (v == 'duplicate') onDuplicate?.call();
-                  if (v == 'delete') onDelete?.call();
-                },
+                  ),
+                ),
               )
             else
               const SizedBox(width: Space.x2),

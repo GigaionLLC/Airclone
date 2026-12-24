@@ -16,9 +16,11 @@ import '../layout_kit/home_pick.dart';
 import '../layout_kit/menu.dart';
 import '../layout_kit/menu_panel.dart';
 import '../layout_kit/places.dart';
+import '../layout_kit/side_order.dart';
 import 'explorer_command_icons.dart';
 import 'explorer_menu.dart';
 import 'explorer_nav_row_path.dart' show explorerNameBeside;
+import 'explorer_side.dart';
 
 /// What [c] is called here. The two that send across name the folder they send
 /// to, since there is room for it and "other pane" makes one look for it.
@@ -162,7 +164,10 @@ Future<void> showExplorerPlaceMenu(
   required Offset at,
 }) {
   final s = CommandScope(context, ref, place: explorerCommandPlace(place));
-  return showExplorerMenu(context, at, explorerMenuRows(s, CommandMenus.place));
+  return showExplorerMenu(context, at, [
+    ...explorerMenuRows(s, CommandMenus.place),
+    ...kitPlaceMoveRows(ref, explorerSide, place),
+  ]);
 }
 
 /// Right-click on the window tab with this id.

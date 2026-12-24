@@ -55,14 +55,14 @@ folder row**, exactly like dragging into a folder in a native explorer.
   "Copy / Move / Sync…" and Compare are on the pane's command bar and its row context menus.
   [top_bar.dart](../../app/lib/src/ui/shell/top_bar.dart).
 - **Left sidebar (240px default, collapsible *and* drag-resizable):** three labelled, collapsible
-  sections, in this order — **LOCATIONS** (folders the user added, with its own `+` picker and an
-  OS-folder drop target; no `+` on iOS, which has no filesystem to pick from), **DISKS**
+  sections, in this order until the user drags them to another — **LOCATIONS** (folders the user added and
+  pinned folders, with its own `+` picker; dropped folders are pinned where the line is; no `+` on iOS, which has no filesystem to pick from), **DISKS**
   (auto-detected, and the header is rendered only when the list is non-empty — a heading over nothing
   is worse than no heading), then **CLOUD** (the rclone remotes, with a `+` popup offering *Add a
   remote…* / *Encrypt a remote…*). Local locations sit **above** the cloud remotes, under their own
   header, not below a divider. A row is an icon + the name + (on skins that ask for it) the remote
-  type, and a `⋮` menu offering **Test connection · Edit remote… · Duplicate remote… ·
-  Remove** — mount, serve and browse are reached elsewhere. A name too long for its row is **not** ellipsised:
+  type, and a `⋮` menu (also on a right click) offering **Test connection · Edit remote… · Duplicate remote… ·
+  Remove · Move up · Move down · Move the group** — mount, serve and browse are reached elsewhere. A name too long for its row is **not** ellipsised:
   line one stays at full size and the overflow continues on a second line in smaller text
   (`OverflowName`), because remotes whose names differ only in the last two characters otherwise
   render as identical rows. A name that fits is untouched — nearly every row. Removing every remote
@@ -145,6 +145,7 @@ folder row**, exactly like dragging into a folder in a native explorer.
 | Pane row → a folder row (same or other pane) | **Copy into that folder** (server-side within a remote; streamed across remotes) |
 | Pane A → Pane B (empty area) | **Copy** to the other pane's path |
 | Multi-select + drag | Batch copy (onto a folder or pane) |
+| Folders → between two pins of the side bar | Pinned there, nothing is copied; see [20-explorer-design.md](20-explorer-design.md) |
 
 **Every drag is a copy in the Airclone layout.** (The layouts built on `ui/layout_kit/` also move: see
 `dropMoves` in [drag.dart](../../app/lib/src/ui/layout_kit/drag.dart), and
@@ -287,6 +288,8 @@ as `CommandScope.spec`.
   them since 2026-12-23. To take one back on one kind of device, set that line of `AppLayout.status` to `experimental`:
   it is then offered there only with **Show experimental layouts**, which Settings shows while there is such a layout.
   Without Windows Style on a device nobody is asked there and the Airclone design is the default again.
+- What is in the side bar and in which order is shared by all layouts: "Side Bar: Pins and Order" in
+  [20-explorer-design.md](20-explorer-design.md).
 - In `mac` the side bar stands beside the files from 960 px and is a drawer below
   ([mac_drawer.dart](../../app/lib/src/ui/mac/mac_drawer.dart)), through the same `sidePanesProvider` as
   Explorer's. What leaves a narrow toolbar is on top of its (...) menu, the list of transfers included.
@@ -344,7 +347,7 @@ counts, transfers, bandwidth, engine        ExplorerStatusBar
   [explorer_shell_test.dart](../../app/test/explorer_shell_test.dart) walks every surface of the classic
   shell and fails when one has no place here.
 - **What another layout can use is in [`ui/layout_kit/`](../../app/lib/src/ui/layout_kit/)**: menus, places and drops on
-  them, addresses, item geometry, the selection box, drags, the rename field, transfers, facts and the "could not
+  them, the order of the side bar and pinning by dropping, addresses, item geometry, the selection box, drags, the rename field, transfers, facts and the "could not
   open this folder" card. The kit imports no layout (`layout_kit_test.dart` checks it): colors, icons and words like "This PC" are
   passed in, as `explorer_menu.dart` does. `ExplorerFileArea` is not shared; it is one class in six files.
 - **The name of a remote is never cut**, in any layout: "Names of remotes" in [DESIGN.md](../../DESIGN.md).
@@ -364,6 +367,8 @@ at the bottom, the side bar over the files, sheets for a finger). A tablet has t
   result is selected by itself; when the search ends that one is let go of, and one the user picked stays selected.
 - **The selection is the pane's**, never a copy in the view. A row (`LinuxRow`) knows the folder it was listed in, and
   delete, rename, drag and Properties use that one: in results and open folders it is not the open folder.
+- **The side bar has no headings**, so a group (bookmarks, remotes, disks) is moved by the menu of one of its places. A line is
+  on both sides of the bookmarks only, and takes folders for them.
 - **Transfers** (`linux_jobs_row.dart`) is always in sight: at the bottom of the side bar, or in the header or the strip while
   that is hidden. The list hangs from it and opens by itself without the keyboard; a narrow window has the shared strip.
 - **A press is about what is drawn**: between a change of the pane and the next picture the file area takes presses and

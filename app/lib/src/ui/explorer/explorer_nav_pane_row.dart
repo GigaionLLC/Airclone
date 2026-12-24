@@ -108,6 +108,7 @@ class _ExplorerNavPaneRowState extends State<ExplorerNavPaneRow> {
         FluentIcons.desktop_16_regular,
         s.c.primary,
       ),
+      ExplorerNavKind.pins => glyph(FluentIcons.pin_16_regular, s.c.primary),
       ExplorerNavKind.cloud => glyph(FluentIcons.cloud_16_regular, s.c.primary),
       ExplorerNavKind.addRemote => glyph(
         FluentIcons.add_16_regular,
@@ -152,6 +153,7 @@ class _ExplorerNavPaneRowState extends State<ExplorerNavPaneRow> {
   Widget build(BuildContext context) {
     final s = ExplorerStyle.of(context);
     final item = widget.item;
+    if (item.kind == ExplorerNavKind.hint) return _hint(context, s, item);
     final enabled = widget.onOpen != null;
     final row = Semantics(
       button: true,
@@ -166,7 +168,8 @@ class _ExplorerNavPaneRowState extends State<ExplorerNavPaneRow> {
           onTap: widget.onOpen,
           onTertiaryTapUp: (_) => widget.onNewTab(),
           onSecondaryTapUp: (d) => widget.onMenu(d.globalPosition),
-          onLongPressStart: item.kind != ExplorerNavKind.place
+          onLongPressStart:
+              item.kind != ExplorerNavKind.place && !item.isHeading
               ? null
               : (d) => widget.onMenu(d.globalPosition),
           child: AnimatedContainer(
@@ -224,6 +227,25 @@ class _ExplorerNavPaneRowState extends State<ExplorerNavPaneRow> {
             child: row,
           );
   }
+
+  /// Says what can be here, and does nothing.
+  Widget _hint(BuildContext context, ExplorerStyle s, ExplorerNavItem item) =>
+      Padding(
+        padding: EdgeInsets.only(
+          left: Space.x4 + ExplorerNavPaneRow._arrow(context),
+          right: Space.x1,
+        ),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: OverflowName(
+            item.label,
+            style: TextStyle(
+              fontSize: ExplorerNavPaneRow.nameSize,
+              color: s.c.textMuted,
+            ),
+          ),
+        ),
+      );
 
   Widget _content(ExplorerStyle s, ExplorerNavItem item, bool enabled) {
     final problem = item.kind == ExplorerNavKind.problem;

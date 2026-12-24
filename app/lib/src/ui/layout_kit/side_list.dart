@@ -1,0 +1,756 @@
+/// Dragging in a side bar: pins, clouds and groups to another spot, and folders
+/// in between the pins. The same for every style; what it does is in
+/// `side_order.dart`.
+///
+/// Around the whole list goes a [KitSideList], and around each row a
+/// [KitSideRow], which says what is above and below it. A row in which a drop
+/// means "copy into this folder" keeps its `KitPlaceDropArea`: its middle is for
+/// that, and its upper and lower edge are for the gap beside it.
+library;
+
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/gestures.dart' show kLongPressTimeout;
+import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../state/mac_bookmarks.dart';
+import '../../state/side_bar_order.dart';
+import '../commands/window_scope.dart';
+import '../native_drag.dart' show MouseDraggable;
+import '../pane_drag.dart';
+import 'back.dart' show KitFloats;
+import 'drag.dart';
+import 'finger_drag.dart';
+import 'place_drop.dart';
+import 'places.dart';
+import 'side_order.dart';
+
+/// In front of what: a pin or a cloud by its address, a group by its name. Null
+/// is after the last one.
+typedef KitGap = ({SideBarList list, String? before});
+
+/// The gap in front of [places] number [at], for the rows of one list.
+KitGap kitGapAt(SideBarList list, List<KitPlace> places, int at) =>
+    (list: list, before: at < places.length ? places[at].address : null);
+
+/// Something of the side bar, or a place of a start page, on its way. Never
+/// files: it can be pinned and put somewhere else, and nothing can be copied or
+/// moved by it.
+class KitSideDrag {
+  /// Both null as long as a finger only rests on it.
+  KitPlace? place;
+  SideBarGroup? group;
+}
+
+/// How a style shows what is going on.
+@immutable
+class KitSideLook {
+  const KitSideLook({
+    required this.line,
+    required this.label,
+    required this.picture,
+    this.inset = const EdgeInsets.symmetric(horizontal: 8),
+  });
+
+  /// The color of the line that shows where something will land.
+  final Color line;
+
+  /// How far the line stays away from the edges of the list.
+  final EdgeInsets inset;
+
+  /// Floats beside the pointer. [no]: it says why something cannot be.
+  final Widget Function(String text, {required bool no}) label;
+
+  /// Goes along with the pointer: a place of the side bar, or null for a group
+  /// with that name.
+  final Widget Function(KitPlace? place, String name) picture;
+}
+
+class KitSideList extends ConsumerStatefulWidget {
+  const KitSideList({
+    super.key,
+    required this.side,
+    required this.look,
+    this.scroll,
+    this.fingers = true,
+    required this.child,
+  });
+
+  final KitSide side;
+  final KitSideLook look;
+
+  /// Goes on by itself while something is dragged near an edge.
+  final ScrollController? scroll;
+
+  /// Whether a finger can drag what it rested on. On a phone it only gets the
+  /// menu, which covers the list.
+  final bool fingers;
+  final Widget child;
+
+  @override
+  ConsumerState<KitSideList> createState() => KitSideListState();
+}
+
+class KitSideListState extends ConsumerState<KitSideList> {
+  static const _edgeOfList = 28.0;
+
+  /// How long files that were at the edge of a row stay meant for the gap. A hand
+  /// that lets go slips a little, and must not copy or move anything by that.
+  static const settle = Duration(milliseconds: 250);
+
+  final _rows = <_KitSideRowState>{};
+  final _label = OverlayPortalController();
+
+  /// Tells the line to be painted again.
+  final _painted = ValueNotifier(0);
+
+  KitGap? _gap;
+  String? _says;
+  bool _no = false;
+  Offset _at = Offset.zero;
+  Object? _owner;
+
+  KitGap? _edge;
+  Timer? _settling;
+  VoidCallback? _again;
+
+  Timer? _scrolling;
+  double _scrollBy = 0;
+  VoidCallback? _moved;
+
+  /// Where a drop would go now.
+  @visibleForTesting
+  KitGap? get aim => _gap;
+
+  @visibleForTesting
+  String? get says => _says;
+
+  @override
+  void dispose() {
+    _settling?.cancel();
+    _scrolling?.cancel();
+    _painted.dispose();
+    super.dispose();
+  }
+
+  // -- What is aimed at -------------------------------------------------------
+
+  void _aim(
+    Object owner,
+    KitGap? gap,
+    String? says,
+    Offset at, {
+    bool no = false,
+  }) {
+    _owner = owner;
+    _painted.value++;
+    if (gap == _gap && says == _says && at == _at && no == _no) return;
+    setState(() {
+      _gap = gap;
+      _says = says;
+      _no = no;
+      _at = at;
+    });
+    says == null ? _label.hide() : _label.show();
+  }
+
+  void _clear(Object owner) {
+    if (!identical(owner, _owner)) return;
+    _owner = null;
+    _scrollNear(null);
+    if (_gap == null && _says == null) return;
+    if (!mounted) return;
+    // A row can be told so while it goes away.
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      _gap = _says = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _owner != null) return;
+        _label.hide();
+        setState(() {});
+      });
+      return;
+    }
+    _label.hide();
+    setState(() => _gap = _says = null);
+  }
+
+  KitBeside? _filesOver(
+    _KitSideRowState row,
+    Object owner,
+    PaneDragData? files,
+    Offset at, {
+    required bool only,
+    required VoidCallback again,
+  }) {
+    _owner = owner;
+    // Whatever they are: a place further down may take them.
+    _scrollNear(at);
+    final pins = files == null ? null : pinsAmong(files);
+    final folders = pins == null
+        // Not known yet counts as yes: it is looked at again when dropped.
+        ? KitOutsideDrag.instance.hasFolders ?? true
+        : pins.isNotEmpty;
+    final gap = folders ? _gapFor(row, at, only: only) : null;
+    if (gap == null) {
+      if (_gap != null || _says != null) _aim(owner, null, null, at);
+      return null;
+    }
+    _again = again;
+    final side = widget.side;
+    if (pins == null && bookmarksRequired) {
+      _aim(owner, null, kitNoPinByDrop, at, no: true);
+      return (files: (_, _) {}, paths: (_, _) {}, takes: false);
+    }
+    final many = pins != null && pins.length > 1 ? ' (${pins.length})' : '';
+    _aim(owner, gap, '${side.pinTo}$many', at);
+    return (
+      files: (w, files) =>
+          pinFolders(w.ref, pinsAmong(files), side: side, before: gap.before),
+      paths: (w, paths) => _pinPaths(w, paths, side, gap.before),
+      takes: true,
+    );
+  }
+
+  static Future<void> _pinPaths(
+    WindowScope w,
+    List<String> paths,
+    KitSide side,
+    String? before,
+  ) async {
+    if (await pinPaths(w.ref, paths, side: side, before: before)) return;
+    if (!w.context.mounted) return;
+    ScaffoldMessenger.maybeOf(w.context)?.showSnackBar(
+      const SnackBar(content: Text('Only folders can be pinned.')),
+    );
+  }
+
+  /// The gap between the pins that files at [at] over [row] are meant for.
+  KitGap? _gapFor(_KitSideRowState row, Offset at, {required bool only}) {
+    final w = row.widget;
+    bool pins(KitGap? gap) => gap?.list == SideBarList.pins;
+    if (w.whole case final gap?) return _edged(gap);
+    final above = pins(w.above) ? w.above : null;
+    final below = pins(w.below) ? w.below : null;
+    final box = row.box;
+    if (box == null || above == null && below == null) {
+      _edge = null;
+      return null;
+    }
+    final y = box.globalToLocal(at).dy;
+    final h = box.size.height;
+    final zone = only ? h / 2 : (h / 4).clamp(6.0, 12.0);
+    if (above != null && y < zone) return _edged(above);
+    if (below != null && y >= h - zone) return _edged(below);
+    if (_edge != null && (_edge == above || _edge == below)) {
+      _settling ??= Timer(settle, () {
+        _settling = null;
+        _edge = null;
+        _again?.call();
+      });
+      return _edge;
+    }
+    _edge = null;
+    return null;
+  }
+
+  KitGap _edged(KitGap gap) {
+    _settling?.cancel();
+    _settling = null;
+    return _edge = gap;
+  }
+
+  void _filesLeft(Object owner) {
+    if (!identical(owner, _owner)) return;
+    // The next row may take over within the same movement.
+    if (_edge != null) {
+      _settling ??= Timer(settle, () {
+        _settling = null;
+        _edge = null;
+      });
+    }
+    _again = null;
+    _clear(owner);
+  }
+
+  // -- Places and groups on their way -----------------------------------------
+
+  void _over(KitSideDrag drag, Offset at) {
+    _scrollNear(at, () => _over(drag, at));
+    final (gap, says) = switch (drag) {
+      KitSideDrag(group: final group?) => (_groupGap(group, at.dy), null),
+      KitSideDrag(place: final place?) => _placeGap(place, at.dy),
+      _ => (null, null),
+    };
+    _aim(this, gap, says, at);
+  }
+
+  (KitGap?, String?) _placeGap(KitPlace place, double y) {
+    final own = KitSideSpot.ofPlace(ref, widget.side, _pinnedAs(place))?.list;
+    if (own == SideBarList.pins) return (_nearest(SideBarList.pins, y), null);
+    final pins = _around(
+      (r) =>
+          r.widget.group == SideBarGroup.pins ||
+          r.widget.whole?.list == SideBarList.pins,
+      near: y,
+    );
+    if (pins != null && y >= pins.top && y < pins.bottom) {
+      return (_nearest(SideBarList.pins, y), widget.side.pinTo);
+    }
+    return own == null ? (null, null) : (_nearest(own, y), null);
+  }
+
+  /// [place], or the pin of the same folder: a page can show it as something else.
+  KitPlace _pinnedAs(KitPlace place) =>
+      widget.side
+          .readPins(ref)
+          .where((p) => p.address == place.address)
+          .firstOrNull ??
+      place;
+
+  /// The gap of [list] that is nearest to [y].
+  KitGap? _nearest(SideBarList list, double y) {
+    KitGap? nearest;
+    var least = double.infinity;
+    for (final row in _rows) {
+      final r = row.rect;
+      if (r == null) continue;
+      for (final (gap, edge) in [
+        (row.widget.above, r.top),
+        (row.widget.below, r.bottom),
+      ]) {
+        if (gap?.list != list || (y - edge).abs() >= least) continue;
+        least = (y - edge).abs();
+        nearest = gap;
+      }
+    }
+    return nearest;
+  }
+
+  /// All rows that [which] says, as one. With [near] only the stretch of them
+  /// that is around it: a room below the list is not next to the pins.
+  Rect? _around(bool Function(_KitSideRowState) which, {double? near}) {
+    Rect? all;
+    for (final row in _rows) {
+      if (!which(row)) continue;
+      final r = row.rect;
+      if (r == null) continue;
+      if (near != null && row.widget.group == null) {
+        if (near >= r.top && near < r.bottom) return r;
+        continue;
+      }
+      all = all?.expandToInclude(r) ?? r;
+    }
+    return all;
+  }
+
+  /// The groups on screen, from the top down.
+  List<(SideBarGroup, Rect)> _groups() => [
+    for (final g in widget.side.groups.keys)
+      if (_around((r) => r.widget.group == g) case final r?) (g, r),
+  ]..sort((a, b) => a.$2.top.compareTo(b.$2.top));
+
+  KitGap? _groupGap(SideBarGroup moving, double y) {
+    final all = _groups();
+    if (all.length < 2) return null;
+    for (final (g, r) in all) {
+      if (y < r.center.dy) return (list: SideBarList.groups, before: g.name);
+    }
+    return (list: SideBarList.groups, before: null);
+  }
+
+  void _dropped(KitSideDrag drag) {
+    final gap = _gap;
+    _clear(this);
+    if (gap == null) return;
+    final side = widget.side;
+    if (drag.group case final group?) {
+      KitSideSpot.ofGroup(ref, side, group).moveBefore(gap.before);
+    } else if (drag.place case final place?) {
+      final spot = KitSideSpot.ofPlace(ref, side, _pinnedAs(place));
+      spot != null && spot.list == gap.list
+          ? spot.moveBefore(gap.before)
+          : pinFolders(ref, [pinOf(place)], side: side, before: gap.before);
+    }
+  }
+
+  // -- The list ---------------------------------------------------------------
+
+  /// Null: nothing is dragged here any more. [moved] is told when there is
+  /// something else at the same spot.
+  void _scrollNear(Offset? at, [VoidCallback? moved]) {
+    _moved = moved;
+    final scroll = widget.scroll;
+    _scrollBy = 0;
+    // Nothing to look for when it stops, which can be because this goes away.
+    final box = at == null ? null : context.findRenderObject();
+    if (at != null && scroll != null && box is RenderBox && box.hasSize) {
+      final y = box.globalToLocal(at).dy;
+      _scrollBy = y < _edgeOfList
+          ? -5
+          : y > box.size.height - _edgeOfList
+          ? 5
+          : 0;
+    }
+    if (_scrollBy == 0) {
+      _scrolling?.cancel();
+      _scrolling = null;
+      return;
+    }
+    _scrolling ??= Timer.periodic(const Duration(milliseconds: 16), (_) {
+      if (scroll == null || !scroll.hasClients) return;
+      final next = (scroll.offset + _scrollBy).clamp(
+        0.0,
+        scroll.position.maxScrollExtent,
+      );
+      if (next == scroll.offset) return;
+      scroll.jumpTo(next);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _painted.value++;
+        _moved?.call();
+      });
+    });
+  }
+
+  /// Where the line is, down from the top of this.
+  double? _lineAt() {
+    final gap = _gap;
+    final box = context.findRenderObject();
+    if (gap == null || box is! RenderBox || !box.hasSize) return null;
+    double? y;
+    if (gap.list == SideBarList.groups) {
+      final all = _groups();
+      y =
+          all.where((g) => g.$1.name == gap.before).firstOrNull?.$2.top ??
+          all.lastOrNull?.$2.bottom;
+    } else {
+      for (final row in _rows) {
+        final r = row.rect;
+        if (r == null) continue;
+        if (row.widget.above == gap) {
+          y = r.top;
+          break;
+        }
+        if (row.widget.below == gap) y = r.bottom;
+      }
+    }
+    if (y == null) return null;
+    return box
+        .globalToLocal(Offset(0, y))
+        .dy
+        .clamp(2.0, math.max(2.0, box.size.height - 2));
+  }
+
+  @override
+  Widget build(BuildContext context) => _ListScope(
+    list: this,
+    look: widget.look,
+    fingers: widget.fingers,
+    child: DragTarget<KitSideDrag>(
+      onMove: (d) => _over(d.data, d.offset),
+      onLeave: (_) => _clear(this),
+      onAcceptWithDetails: (d) => _dropped(d.data),
+      builder: (_, _, _) => OverlayPortal(
+        controller: _label,
+        overlayChildBuilder: (context) {
+          final says = _says;
+          final window = Overlay.of(context).context.findRenderObject();
+          if (says == null || window is! RenderBox) return const SizedBox();
+          return Positioned.fill(
+            child: IgnorePointer(
+              child: CustomSingleChildLayout(
+                delegate: KitNearPointer(window.globalToLocal(_at)),
+                child: widget.look.label(says, no: _no),
+              ),
+            ),
+          );
+        },
+        child: Stack(
+          fit: StackFit.passthrough,
+          children: [
+            // The rows are passed over, not looked at.
+            TooltipVisibility(
+              visible: _gap == null && _says == null,
+              child: widget.child,
+            ),
+            if (_gap != null)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: CustomPaint(painter: _Line(this, widget.look)),
+                ),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// What to say where a folder from another program cannot be pinned by a drop:
+/// the system gives the app no lasting permission with it.
+const kitNoPinByDrop =
+    'To pin a folder of this Mac, use “Add a folder…”: '
+    'dropping one gives no lasting permission.';
+
+class _Line extends CustomPainter {
+  _Line(this.list, this.look) : super(repaint: list._painted);
+  final KitSideListState list;
+  final KitSideLook look;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final y = list._lineAt();
+    if (y == null) return;
+    final paint = Paint()
+      ..color = look.line
+      ..strokeWidth = 2
+      ..style = PaintingStyle.stroke;
+    // A ring at its beginning, so that it is not taken for a line of the list.
+    const r = 3.0;
+    final from = look.inset.left + r;
+    canvas
+      ..drawCircle(Offset(from, y), r, paint)
+      ..drawLine(
+        Offset(from + r, y),
+        Offset(size.width - look.inset.right, y),
+        paint,
+      );
+  }
+
+  @override
+  bool shouldRepaint(_Line old) => true;
+}
+
+class _ListScope extends InheritedWidget {
+  const _ListScope({
+    required this.list,
+    required this.look,
+    required this.fingers,
+    required super.child,
+  });
+  final KitSideListState list;
+  final KitSideLook look;
+  final bool fingers;
+
+  @override
+  bool updateShouldNotify(_ListScope old) =>
+      old.look != look || old.fingers != fingers || old.list != list;
+}
+
+/// A row of a [KitSideList]. Without one around it, it is only its [child].
+class KitSideRow extends StatefulWidget {
+  const KitSideRow({
+    super.key,
+    this.place,
+    this.heading = false,
+    this.group,
+    this.above,
+    this.below,
+    this.whole,
+    this.onMenu,
+    required this.child,
+  });
+
+  /// What is dragged by it, and moved by the keys, when it has an order.
+  final KitPlace? place;
+
+  /// Stands for its [group] in the same way.
+  final bool heading;
+
+  /// The group it belongs to; null for what is not part of one.
+  final SideBarGroup? group;
+
+  /// What is at its upper and its lower edge.
+  final KitGap? above;
+  final KitGap? below;
+
+  /// Not a place: folders dropped anywhere on it are for this gap.
+  final KitGap? whole;
+
+  /// Opens its menu when a finger rests on it, unless the row does so itself.
+  final void Function(Offset at)? onMenu;
+  final Widget child;
+
+  @override
+  State<KitSideRow> createState() => _KitSideRowState();
+}
+
+class _KitSideRowState extends State<KitSideRow> {
+  KitSideListState? _list;
+
+  RenderBox? get box {
+    final box = mounted ? context.findRenderObject() : null;
+    return box is RenderBox && box.attached && box.hasSize ? box : null;
+  }
+
+  Rect? get rect => switch (box) {
+    final box? => box.localToGlobal(Offset.zero) & box.size,
+    null => null,
+  };
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final list = context.dependOnInheritedWidgetOfExactType<_ListScope>()?.list;
+    if (identical(list, _list)) return;
+    _list?._rows.remove(this);
+    (_list = list)?._rows.add(this);
+  }
+
+  // Not only when it is gone for good: until the frame is done it has no place on
+  // the screen any more, and the line is painted by then.
+  @override
+  void deactivate() {
+    _list?._rows.remove(this);
+    super.deactivate();
+  }
+
+  @override
+  void activate() {
+    super.activate();
+    _list?._rows.add(this);
+  }
+
+  KeyEventResult _onKey(FocusNode _, KeyEvent e) {
+    final by = kitMoveKey(e);
+    final list = _list;
+    if (by == null || list == null) return KeyEventResult.ignored;
+    final side = list.widget.side;
+    final spot = widget.heading
+        ? KitSideSpot.ofGroup(list.ref, side, widget.group!)
+        : widget.place == null
+        ? null
+        : KitSideSpot.ofPlace(list.ref, side, widget.place!);
+    if (spot == null) return KeyEventResult.ignored;
+    spot.step(by);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      for (final p in [
+        ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+      ]) {
+        Scrollable.ensureVisible(context, alignmentPolicy: p);
+      }
+    });
+    return KeyEventResult.handled;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final list = _list;
+    if (list == null) return widget.child;
+    final scope = context.dependOnInheritedWidgetOfExactType<_ListScope>()!;
+    bool pins(KitGap? gap) => gap?.list == SideBarList.pins;
+    Widget child = widget.child;
+    if (widget.whole != null) {
+      child = KitPlaceDropArea(
+        place: null,
+        label: (_) => const SizedBox(),
+        child: child,
+      );
+    }
+    child = KitBesideScope(
+      takesFiles:
+          pins(widget.whole) || pins(widget.above) || pins(widget.below),
+      over: (owner, files, at, {required only, required again}) =>
+          list._filesOver(this, owner, files, at, only: only, again: again),
+      left: list._filesLeft,
+      child: child,
+    );
+    final group = widget.heading ? widget.group : null;
+    if (widget.place == null && group == null) return child;
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      includeSemantics: false,
+      onKeyEvent: _onKey,
+      child: KitSideDraggable(
+        place: widget.place,
+        group: group,
+        name: widget.place?.label ?? list.widget.side.groups[group] ?? '',
+        picture: scope.look.picture,
+        onHold: scope.fingers ? widget.onMenu : null,
+        child: child,
+      ),
+    );
+  }
+}
+
+/// Lets a place of a page, or a row of the side bar, be dragged to a spot in the
+/// side bar: with a mouse at once, with a finger that rested on it when there is
+/// an [onHold], which opens the menu that resting is for.
+class KitSideDraggable extends StatefulWidget {
+  const KitSideDraggable({
+    super.key,
+    this.place,
+    this.group,
+    required this.name,
+    required this.picture,
+    this.onHold,
+    required this.child,
+  });
+
+  final KitPlace? place;
+  final SideBarGroup? group;
+  final String name;
+  final Widget Function(KitPlace? place, String name) picture;
+  final void Function(Offset at)? onHold;
+  final Widget child;
+
+  @override
+  State<KitSideDraggable> createState() => _SideDraggableState();
+}
+
+class _SideDraggableState extends State<KitSideDraggable> {
+  final _drag = KitSideDrag();
+
+  /// It floats over the window, where nothing says how texts look.
+  Widget _picture() => DefaultTextStyle(
+    style: _text,
+    child: widget.picture(widget.place, widget.name),
+  );
+  TextStyle _text = const TextStyle();
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _text = DefaultTextStyle.of(context).style;
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      KitHoldDraggable<KitSideDrag, KitSideDraggable>(
+        enabled: widget.onHold != null,
+        // A little before the row itself would open the menu: only one may.
+        delay: kLongPressTimeout - const Duration(milliseconds: 60),
+        drag: KitSideDrag.new,
+        fill: (drag, held) => drag
+          ..place = held?.place
+          ..group = held?.group,
+        onHold: (at) {
+          widget.onHold?.call(at);
+          return widget;
+        },
+        onDrag: KitFloats.instance.closeLast,
+        picture: (_) => _picture(),
+        child: MouseDraggable<KitSideDrag>(
+          data: _drag,
+          canStart: () => true,
+          start: () {
+            _drag
+              ..place = widget.place
+              ..group = widget.group;
+            return true;
+          },
+          feedback: Transform.translate(
+            offset: const Offset(12, 12),
+            child: Builder(builder: (_) => _picture()),
+          ),
+          child: widget.child,
+        ),
+      );
+}
