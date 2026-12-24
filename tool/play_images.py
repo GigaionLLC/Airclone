@@ -20,6 +20,11 @@ featureGraphic.
 overwriting it, so running this twice without --replace leaves duplicates in the
 listing - the same trap the App Store screenshot tool has.
 
+To send the texts and the four screenshot sets together, use tool/play_listing.py.
+
+--apply SENDS the change to Google's review, it doesn't leave a draft. While
+something else of the app is in review it refuses (tool/play_edit.py says why).
+
 Credentials come from GOOGLE_APPLICATION_CREDENTIALS (a service-account JSON
 with access to the app), same as tool/play_tracks.py.
 """
@@ -38,12 +43,8 @@ for _s in (sys.stdout, sys.stderr):
     except (AttributeError, ValueError):
         pass
 
-import google.auth
-from google.auth.transport.requests import AuthorizedSession
-
-API = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications"
-UPLOAD = "https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications"
-SCOPE = "https://www.googleapis.com/auth/androidpublisher"
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import play_edit  # noqa: E402
 
 TYPES = (
     "phoneScreenshots",
@@ -57,22 +58,38 @@ TYPES = (
 )
 
 # What Play will reject, checked here so the failure names the file rather than
-# arriving as an opaque 400 halfway through a batch.
+# arriving as an opaque 400 halfway through a batch:
+# shape, then the shortest and the longest a side may be, width and height apart.
+LANDSCAPE, EITHER = "16:9", "16:9 or 9:16"
 RULES = {
-    "tvScreenshots": ("16:9", 1280, 720, 3840, 2160),
-    "tvBanner": ("16:9", 1280, 720, 1280, 720),
+    "phoneScreenshots": (EITHER, 320, 320, 3840, 3840),
+    "sevenInchScreenshots": (EITHER, 320, 320, 3840, 3840),
+    "tenInchScreenshots": (EITHER, 1080, 1080, 3840, 3840),
+    "tvScreenshots": (LANDSCAPE, 1280, 720, 3840, 2160),
+    "tvBanner": (LANDSCAPE, 1280, 720, 1280, 720),
 }
+
+# How many pictures a slot takes, least and most. From "Add preview assets to
+# showcase your app" in Play Console Help (read 2026-12-23): 2 to 8 for phones, at
+# least 4 for tablets, at least 1 for TV, at most 8 for each kind of device.
+COUNTS = {
+    "phoneScreenshots": (2, 8),
+    "sevenInchScreenshots": (4, 8),
+    "tenInchScreenshots": (4, 8),
+    "tvScreenshots": (1, 8),
+    "wearScreenshots": (1, 8),
+    "tvBanner": (1, 1),
+    "icon": (1, 1),
+    "featureGraphic": (1, 1),
+}
+
+# 8 MB for a screenshot, in the same help page.
+MAX_BYTES = 8 * 1000 * 1000
 
 
 def fail(msg: str) -> None:
     print(f"error: {msg}", file=sys.stderr)
     raise SystemExit(1)
-
-
-def check(resp, what: str) -> dict:
-    if not resp.ok:
-        fail(f"{what} failed [{resp.status_code}]\n{resp.text}")
-    return resp.json() if resp.text else {}
 
 
 def image_size(path: pathlib.Path) -> tuple[int, int]:
@@ -105,13 +122,54 @@ def verify(path: pathlib.Path, image_type: str) -> str:
         return note
     ratio, min_w, min_h, max_w, max_h = rule
     # 16:9 to within a pixel of rounding.
-    if abs(w * 9 - h * 16) > 16:
+    if abs(w * 9 - h * 16) > 16 and (ratio == LANDSCAPE or abs(h * 9 - w * 16) > 16):
         fail(f"{path.name} is {w}x{h}; {image_type} must be {ratio}")
     if w < min_w or h < min_h:
         fail(f"{path.name} is {w}x{h}; {image_type} minimum is {min_w}x{min_h}")
     if w > max_w or h > max_h:
         fail(f"{path.name} is {w}x{h}; {image_type} maximum is {max_w}x{max_h}")
     return note
+
+
+def pictures(folder: pathlib.Path, image_type: str) -> list[pathlib.Path]:
+    """The pictures of one slot in the order they are shown, all checked."""
+    if not folder.is_dir():
+        fail(f"{image_type}: there is no folder {folder}")
+    files = sorted((p for p in folder.iterdir() if p.suffix.lower() in (".png", ".jpg", ".jpeg")),
+                   key=lambda p: p.name)
+    least, most = COUNTS[image_type]
+    if not least <= len(files) <= most:
+        fail(f"{folder} has {len(files)} picture(s); {image_type} needs "
+             + (f"exactly {least}" if least == most else f"{least} to {most}"))
+    for p in files:
+        verify(p, image_type)
+        if image_type.endswith("Screenshots") and p.stat().st_size > MAX_BYTES:
+            fail(f"{p.name} has {p.stat().st_size} bytes; Google takes at most {MAX_BYTES}")
+    return files
+
+
+def replace_set(edit: play_edit.Edit, language: str, image_type: str,
+                files: list[pathlib.Path], clear: bool = True) -> None:
+    """Put `files` into the slot, in order. `clear` empties it first."""
+    path = f"/listings/{language}/{image_type}"
+    if clear:
+        edit.delete(path, "images.deleteall")
+        print("  cleared the existing set")
+    sent = []
+    for p in files:
+        mime = "image/png" if p.suffix.lower() == ".png" else "image/jpeg"
+        sent.append(edit.upload(path, p.read_bytes(), mime, f"images.upload {p.name}")
+                    .get("image", {}).get("id"))
+        print(f"  uploaded {p.name}")
+    if clear:
+        # Ask what is really in the slot now, instead of trusting the answers.
+        there = [i.get("id") for i in edit.get(path, "images.list").get("images", [])]
+        if sorted(map(str, there)) != sorted(map(str, sent)):
+            raise play_edit.PlayError(
+                f"{image_type}: sent {len(sent)} picture(s), but the slot holds {len(there)}")
+        if there != sent:
+            print(f"  warning: Google lists the {image_type} in another order than they were"
+                  " sent. Look at the order in Play Console.")
 
 
 def main() -> int:
@@ -123,64 +181,37 @@ def main() -> int:
     ap.add_argument("--replace", action="store_true", help="clear the set first")
     ap.add_argument("--apply", action="store_true", help="without this, dry run")
     ap.add_argument("--report", action="store_true", help="list what is live")
+    ap.add_argument("--in-review", choices=sorted(play_edit.IN_REVIEW), default="refuse",
+                    help="what to do when other changes are in review now")
     args = ap.parse_args()
 
     if not args.report and not (args.image_type and args.dir):
         fail("need --type and --dir (or --report)")
 
-    creds, _ = google.auth.default(scopes=[SCOPE])
-    http = AuthorizedSession(creds)
-    app = f"{API}/{args.package}"
-
-    edit = check(http.post(f"{app}/edits"), "edits.insert")["id"]
-    try:
-        if args.report:
-            for t in TYPES:
-                r = http.get(f"{app}/edits/{edit}/listings/{args.language}/{t}")
-                n = len(r.json().get("images", [])) if r.ok else 0
-                print(f"  {t:22} {n}")
-            return 0
-
-        files = sorted(p for p in pathlib.Path(args.dir).iterdir()
-                       if p.suffix.lower() in (".png", ".jpg", ".jpeg"))
-        if not files:
-            fail(f"no images in {args.dir}")
-
+    # Everything that can be wrong on this side is found before Google is asked.
+    files = [] if args.report else pictures(pathlib.Path(args.dir), args.image_type)
+    if files:
         print(f"{args.image_type} <- {args.dir}")
         for p in files:
             print(f"  {p.name:34} {verify(p, args.image_type)}")
-
         if not args.apply:
             print(f"\ndry run - {len(files)} image(s) would be uploaded"
                   f"{' after clearing the set' if args.replace else ''}."
                   " Pass --apply to send.")
             return 0
 
-        base = f"{app}/edits/{edit}/listings/{args.language}/{args.image_type}"
-        if args.replace:
-            check(http.delete(base), "images.deleteall")
-            print("  cleared the existing set")
-
-        for p in files:
-            mime = "image/png" if p.suffix.lower() == ".png" else "image/jpeg"
-            check(
-                http.post(
-                    f"{UPLOAD}/{args.package}/edits/{edit}/listings/"
-                    f"{args.language}/{args.image_type}?uploadType=media",
-                    data=p.read_bytes(),
-                    headers={"Content-Type": mime},
-                ),
-                f"images.upload {p.name}",
-            )
-            print(f"  uploaded {p.name}")
-
-        check(http.post(f"{app}/edits/{edit}:commit"), "edits.commit")
-        print("committed")
-        edit = None
-        return 0
-    finally:
-        if edit:
-            http.delete(f"{app}/edits/{edit}")
+    try:
+        with play_edit.opened(play_edit.session(), args.package) as edit:
+            if args.report:
+                for t in TYPES:
+                    found = edit.get(f"/listings/{args.language}/{t}", "images.list")
+                    print(f"  {t:22} {len(found.get('images', []))}")
+                return 0
+            replace_set(edit, args.language, args.image_type, files, clear=args.replace)
+            edit.commit(args.in_review)
+            print("committed: Google has it for review")
+    except play_edit.PlayError as e:
+        fail(str(e))
     return 0
 
 
