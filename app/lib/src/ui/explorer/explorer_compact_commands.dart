@@ -154,6 +154,7 @@ abstract final class ExplorerCompactCommands {
           AppCommands.paste,
           AppCommands.pin,
           AppCommands.copyPath,
+          AppCommands.openTerminalHere,
         ],
         [
           AppCommands.sync,

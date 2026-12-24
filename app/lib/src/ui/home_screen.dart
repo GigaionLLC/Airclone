@@ -35,6 +35,7 @@ import '../state/window_tabs.dart';
 import 'add_remote_dialog.dart';
 import 'beta_engine_section.dart' show betaGivenUpText;
 import 'command_palette.dart';
+import 'commands/app_commands.dart' show AppCommands;
 import 'commands/command.dart' show CommandScope, paletteRequestProvider;
 import 'commands/file_actions.dart' show findDuplicates, toggleFavorite;
 import 'commands/palette_commands.dart';
@@ -453,7 +454,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         .where((l) => l.key != currentKey && !pinnedKeys.contains(l.key))
         .take(8);
 
+    final scope = CommandScope(context, ref);
+    final terminal = AppCommands.openTerminalHere;
     final actions = [
+      if (terminal.applies(scope) && terminal.blocked(scope) == null)
+        PaletteAction(
+          label: terminal.label(scope),
+          icon: Icons.terminal,
+          keywords: 'command prompt powershell shell console',
+          run: () => terminal.call(scope),
+        ),
       // Advanced: open the rclone command console in a new tab of the active
       // pane (a text console instead of the folder view).
       if (advanced)
@@ -599,7 +609,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           run: () => go(r, ''),
         ),
     ];
-    final scope = CommandScope(context, ref);
     return scope.spec.shell == null
         ? actions
         : [...paletteCommands(scope), ...actions.where((a) => a.isPlace)];

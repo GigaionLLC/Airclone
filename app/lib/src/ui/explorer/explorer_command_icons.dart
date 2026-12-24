@@ -36,6 +36,8 @@ const Map<String, IconData> kExplorerCommandIcons = {
   'openOtherPane': FluentIcons.layout_column_two_20_regular,
   'showInFolder': FluentIcons.folder_arrow_up_20_regular,
   'reveal': FluentIcons.folder_open_20_regular,
+  'openTerminal': FluentIcons.window_console_20_regular,
+  'openTerminalHere': FluentIcons.window_console_20_regular,
   'copyPath': FluentIcons.link_20_regular,
   'publicLink': FluentIcons.globe_arrow_up_20_regular,
   'checksums': FluentIcons.number_symbol_20_regular,

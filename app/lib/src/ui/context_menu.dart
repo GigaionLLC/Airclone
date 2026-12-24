@@ -17,6 +17,7 @@ enum FileMenuAction {
   share,
   openWith,
   revealInFolder,
+  openTerminal,
   copyPath,
   checksums,
   showThumbnail,
@@ -46,6 +47,7 @@ enum EmptyMenuAction {
   newFolder,
   refresh,
   selectAll,
+  openTerminal,
 }
 
 /// A source label short enough for a menu row. The tail is the part that
@@ -90,6 +92,7 @@ Future<FileMenuAction?> showFileContextMenu(
   bool canPublicLink = false,
   bool isLocal = false,
   bool isArchive = false,
+  bool canOpenTerminal = false,
   String? showThumbnailLabel,
   bool canSelect = false,
   bool showInFolder = false,
@@ -158,6 +161,8 @@ Future<FileMenuAction?> showFileContextMenu(
       // local backend can't write to — phones download via Copy → Paste into
       // a local folder instead.
       _item(FileMenuAction.download, Icons.download_outlined, 'Download'),
+    if (canOpenTerminal)
+      _item(FileMenuAction.openTerminal, Icons.terminal, 'Open in Terminal'),
     _item(FileMenuAction.copyPath, Icons.content_copy_outlined, 'Copy path'),
     if (!isDir)
       _item(FileMenuAction.checksums, Icons.tag_outlined, 'Checksums…'),
@@ -252,6 +257,7 @@ Future<EmptyMenuAction?> showEmptyContextMenu(
   BuildContext context,
   Offset globalPosition, {
   required bool canPaste,
+  bool canOpenTerminal = false,
   bool advanced = false,
   String syncSourceLabel = '',
 }) {
@@ -284,6 +290,10 @@ Future<EmptyMenuAction?> showEmptyContextMenu(
     ),
     _item(EmptyMenuAction.refresh, Icons.refresh_outlined, 'Refresh'),
     _item(EmptyMenuAction.selectAll, Icons.select_all_outlined, 'Select all'),
+    if (canOpenTerminal) ...[
+      const _Entry.divider(),
+      _item(EmptyMenuAction.openTerminal, Icons.terminal, 'Open in Terminal'),
+    ],
   ];
   return _show<EmptyMenuAction>(context, globalPosition, entries);
 }
