@@ -13,6 +13,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-24] - The company's full name, and a protected main
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `CONTRIBUTING.md`, `AGENT.md` (rules 21 and 22), `dev/coordinator-playbook.md`, `docker/Dockerfile`,
+`dev/linux/build-flatpak.sh` (a comment), two plans, this changelog
+**Database/API Changes:** None
+**Summary:** The terms for contributions name the company as `Gigaion, LLC` in every sentence, and so does everything else
+that named it short. `main` changes only through a pull request now: the ruleset `Protect main` on GitHub refuses a direct
+push, a force push and a deletion, and wants `analyze-test` and `docs` green.
+
 ## [2026-12-24] - Contributing needs no signature any more
 
 **Agent:** Claude Code (Claude Opus 5.6)
