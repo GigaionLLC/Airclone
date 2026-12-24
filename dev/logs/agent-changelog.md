@@ -90,6 +90,13 @@ same, so `delete` without a path is now refused in a console tab too. On phones,
 in the menu opens a tab as before. The Transfers button of Windows Style no longer runs 1 px over its room with
 a note at large text (it left out the element for screen readers).
 
+## [2026-12-24] - Open in Terminal: not with the old PowerShell in a folder with brackets
+**Changes Made:** Tried with real terminals on Windows Server 2025, macOS 27, Ubuntu 24.04 and Arch Linux, with
+up to 26 odd names. All opened in their folder, except Windows PowerShell 5.1 with `[` or `]` in the path: it
+begins in its own folder. For such a folder Airclone now goes on to the Command Prompt. The guide says it.
+**Files Modified:** `app/lib/src/state/open_terminal.dart`, `app/test/open_terminal_test.dart`, `docs/guide/browsing.md`
+**Database/API Changes:** None.
+
 ## [2026-12-23] - Open in Terminal
 
 **Agent:** Claude Code (Claude Opus 5.6)
