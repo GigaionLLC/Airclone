@@ -456,8 +456,8 @@ else
   echo "download an engine on first run instead of using the bundled one." >&2
   exit 1
 fi
-# librclone.so is the in-process engine and is genuinely optional: the binary
-# above is the fallback, so note its absence rather than failing the build.
+# librclone.so is the in-process engine. A local build may leave it out, as the
+# binary above is the fallback; release.yml refuses to.
 if [ -s "$APPDIR/usr/bin/librclone.so" ]; then
   echo "  librclone.so is beside the executable (in-process engine available)"
 else

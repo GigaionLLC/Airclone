@@ -249,6 +249,12 @@ jobs:
         # merge on CI alone (security, signing, prices). Its worst failure is
         # silent: a change to the rc allowlist reads "none" and merges.
         run: python tool/test_carveout_paths.py
+      - name: Test the engine check of a release
+        working-directory: .
+        # tool/release_engine.py looks for rclone in the files of a release. The
+        # test also reads the workflows: no release job may go on without its
+        # library, and a fork never gets our own Mac.
+        run: python tool/test_release_engine.py
       - name: Check the workflow files
         working-directory: .
         # GitHub's parser is the only authority on a workflow file and it has no

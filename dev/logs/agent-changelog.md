@@ -13,6 +13,19 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-23] - A release without the rclone library stops
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `.github/workflows/` (`release.yml`, `promote-release.yml`, `ci.yml`),
+`tool/release_engine.py` and `tool/test_release_engine.py` (new), `dev/linux/build-appimage.sh` (comment), `dev/README.md`,
+`dev/windows-signing-and-store.md`, `dev/ci-triage-playbook.md`, this changelog
+**Database/API Changes:** None
+**Summary:** When the job that builds the rclone library got no Mac, the `macos` job made an Airclone without it all the
+same, with a warning. A Mac download has no other engine. Windows and Linux had the same hole. Each of the three now
+ends with a clear error when its library is missing; the other platforms go on, and Re-run failed jobs does the rest.
+`tool/release_engine.py` opens the finished zip, MSIX, tar.gz, APKs and AAB and looks for the engines, in `release.yml`
+and again in `promote-release.yml`, which asked only for names and sizes. It passes on the files of v1.2.0.
+
 ## [2026-12-23] - Mac jobs of our own pull requests; searches that missed what they found
 
 **Agent:** Claude Code (Claude Opus 5.6)

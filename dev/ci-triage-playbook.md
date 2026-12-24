@@ -58,6 +58,7 @@ reading their failures.
 | | | `could not read the rclone pin` / `checksum mismatch` | The pin in `release.yml` was edited badly, or upstream changed a published zip. A mismatch on an unchanged pin is a STOP: tell Jake (possible supply-chain problem) |
 | `docs` | `tool/check-docs.py`, `tool/check_names.py`, `compileall tool/`, the CLA, store-price and ship-lane tests, `tool/check-workflows.py` | `BROKEN` link | Fix the link (path relative to the file) |
 | | | A test in `test_store_submit.py` or `test_msstore_price.py` | These guard the price customers pay. Find what your change broke; never edit these tests to pass. Not your change? STOP, tell Jake |
+| | | `tool/test_release_engine.py`: `no leg goes on without the library`, or our own Mac in a job that a fork can start | A workflow was changed. Never `continue-on-error` on that download, and never `vars.MAC_RUNNER` for a pull request without asking for its repository |
 | | | `looks like the ... of a real ...` (`tool/check_names.py`) | Replace the name with an invented one ([AGENT.md](../AGENT.md) rule 21). Add to the lists in the script only a name that is invented |
 | | | `compileall` error | A tool script no longer parses. Often a non-ASCII character (rule 12) |
 | `rclone-pin` | compares the five rclone pin sites and the upstream version | **Never fails, only warns.** "pin drift": the five sites differ. "behind the latest upstream": a new rclone exists | Drift: fix in the same PR. Behind: that is the weekly bump ([rclone-bump playbook](rclone-bump-playbook.md)), not your PR |

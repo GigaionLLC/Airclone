@@ -482,10 +482,8 @@ the listing, the tester notes and the capability justification true for the buil
 3. Then open the MSIX itself — as a zip, or `makeappx unpack` (§2c) — and confirm what the
    submission is about to promise a reviewer: `AppxManifest.xml` carries the reserved identity and
    not `PLACEHOLDER.*` (the workflow checks this too, but seconds beat days), `rclone.exe` and the
-   three MSVC DLLs are inside the package, and **whether `librclone.dll` is there**. The in-process
-   engine arrives from a `continue-on-error` artifact download and its absence is only a
-   `::warning::` in the release log, so a build genuinely can ship binary-engine-only — and step D2
-   names those files to the reviewer.
+   three MSVC DLLs are inside the package, and `librclone.dll` too: step D2 names those files to
+   the reviewer. Since 1.2.1 the workflow makes no package without both engines.
 
 There is no B or C here. They belonged to the EXE product — self-hosting the installer at a direct
 URL, and its Package details — and are kept in the collapsed 2026-07-23 block above; a packaged

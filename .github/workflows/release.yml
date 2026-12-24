@@ -231,9 +231,11 @@ jobs:
   # build, and hand it to the platform jobs as an artifact. Keeping the Go
   # toolchain + heavy cgo build OUT of the flutter-build environment is
   # deliberate: a gcc left on PATH would hijack the Windows MSVC/CMake build, and
-  # the rclone build cache is multi-GB. A leg that fails just means that platform
-  # ships binary-engine-only (the download below is non-fatal). librclone.yml is
-  # the standalone hard gate that also FFI-tests each lib.
+  # the rclone build cache is multi-GB. A leg that fails, or gets no runner, ends
+  # the job of its platform too, at the download below. The other platforms go on:
+  # that is why their `if:` does not ask for the result of this job, which is one
+  # for all legs. "Re-run failed jobs" builds the library and then the platform.
+  # librclone.yml is the standalone hard gate that also FFI-tests each lib.
   librclone:
     needs: release
     if: ${{ !cancelled() && (needs.release.result == 'success' || github.event_name == 'workflow_dispatch') }}
@@ -290,15 +292,18 @@ jobs:
       - run: flutter config --enable-windows-desktop
       - run: flutter pub get
       # Pull in the prebuilt in-process engine (from the `librclone` job) so the
-      # Windows CMake install bundles it next to airclone.exe. Non-fatal: a
-      # missing artifact -> binary-engine-only build (CMake EXISTS-guards it). NO
-      # Go/mingw in this job, so nothing pollutes the MSVC build.
+      # Windows CMake install bundles it next to airclone.exe. Without it this job
+      # ends here: CMake would leave it out without an error. NO Go/mingw in this
+      # job, so nothing pollutes the MSVC build.
       - name: Download prebuilt librclone
-        continue-on-error: true
+        id: library
         uses: actions/download-artifact@v8
         with:
           name: librclone-windows
           path: app/windows/librclone
+      - name: Say why there is no Windows build
+        if: failure() && steps.library.outcome == 'failure'
+        run: echo "::error::The rclone library for Windows was not built (see the job librclone (windows-latest)), so nothing is made for Windows. Re-run the failed jobs."
       - name: Ensure a NuGet package source (local_auth_windows WIL restore)
         shell: pwsh
         run: |
@@ -383,14 +388,6 @@ jobs:
             }
           }
           Get-ChildItem $rel -Filter '*140*.dll' | ForEach-Object { Write-Output "bundled MSVC runtime: $($_.Name) ($($_.Length) bytes)" }
-      - name: Note whether librclone bundled
-        shell: pwsh
-        run: |
-          if (Test-Path build/windows/x64/runner/Release/librclone.dll) {
-            Write-Output "in-process engine bundled OK"
-          } else {
-            Write-Output "::warning::librclone.dll not bundled - this build ships the binary engine only."
-          }
       # Bundle a SHA256-verified rclone.exe into EVERY Windows artifact (portable
       # zip, Inno installer, AND the Store MSIX). Done HERE — before signing and
       # packaging — so (a) the Trusted Signing step below also signs rclone.exe,
@@ -454,6 +451,10 @@ jobs:
       - name: Package (portable zip)
         shell: pwsh
         run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath airclone-windows-x64.zip
+      # The installer and the MSIX are made from the same folder.
+      - name: Both engines are in the package
+        shell: bash
+        run: python ../tool/release_engine.py airclone-windows-x64.zip
       - name: Build installer (Inno Setup)
         shell: pwsh
         run: |
@@ -552,6 +553,11 @@ jobs:
             Write-Output "MSIX identity supplied from repo variables (name + publisher + display name)."
           }
           dart run msix:create --store --version "$ver.0" --build-windows false --output-path . --output-name airclone @identity
+          python ../tool/release_engine.py airclone.msix
+          if ($LASTEXITCODE -ne 0) {
+            Remove-Item airclone.msix -ErrorAction SilentlyContinue
+            throw "The MSIX was not made, or has no engine, so there is none."
+          }
       # Also publish the MSIX as a run artifact, so a workflow_dispatch run can
       # produce a corrected Store package (e.g. after an identity fix) WITHOUT
       # minting a new tag/release. The release upload below is tag-only.
@@ -646,15 +652,18 @@ jobs:
       - run: flutter config --enable-linux-desktop
       - run: flutter pub get
       # Pull in the prebuilt in-process engine (from the `librclone` job) so the
-      # Linux CMake install bundles it next to the executable. Non-fatal (see the
-      # Windows job). NO Go build here, so the rclone build cache never competes
-      # with `flutter build` for the runner's disk.
+      # Linux CMake install bundles it next to the executable. Without it this job
+      # ends here (see the Windows job). NO Go build here, so the rclone build cache
+      # never competes with `flutter build` for the runner's disk.
       - name: Download prebuilt librclone
-        continue-on-error: true
+        id: library
         uses: actions/download-artifact@v8
         with:
           name: ${{ matrix.librclone }}
           path: app/linux/librclone
+      - name: Say why there is no Linux ${{ matrix.arch }} build
+        if: failure() && steps.library.outcome == 'failure'
+        run: echo "::error::The rclone library for Linux ${{ matrix.arch }} was not built (see the job librclone, ${{ matrix.librclone }}), so nothing is made for Linux ${{ matrix.arch }}. Re-run the failed jobs."
       - run: flutter build linux --release
       # Bundle the rclone BINARY, the way the Windows and Android jobs do.
       #
@@ -744,15 +753,11 @@ jobs:
           done
           dart tool/web_fonts.dart check "$dest"
           echo "Web UI bundled OK ($(du -sh "$dest" | cut -f1))"
-      - name: Note whether librclone bundled
-        run: |
-          if [ -f $BUNDLE/librclone.so ]; then
-            echo "in-process engine bundled OK"
-          else
-            echo "::warning::librclone.so not bundled - this build ships the binary engine only."
-          fi
       - name: Package
         run: tar -czf ${{ matrix.tarball }} -C $BUNDLE .
+      # The AppImage, the Flatpak and the Docker image are made from the same folder.
+      - name: Both engines are in the package
+        run: python3 ../tool/release_engine.py ${{ matrix.tarball }}
       # The tarball is the raw bundle and links against libraries a desktop may
       # not have — on a stock Ubuntu 24.04 it fails to start, missing
       # libsecret-1, libmpv and libasound. The AppImage carries those with it and
@@ -1093,13 +1098,17 @@ jobs:
       # macOS bundling is a manual copy (Xcode, not CMake): the next step drops it
       # into Contents/Frameworks AFTER the app build but BEFORE codesign, so the
       # inside-out codesign pass (which walks Frameworks) seals it and it passes
-      # notarization. Non-fatal (see the Windows job).
+      # notarization. Without it this job ends here (see the Windows job): it is the
+      # only engine a Mac download has.
       - name: Download prebuilt librclone
-        continue-on-error: true
+        id: library
         uses: actions/download-artifact@v8
         with:
           name: librclone-macos
           path: app/macos/librclone
+      - name: Say why there is no macOS build
+        if: failure() && steps.library.outcome == 'failure'
+        run: echo "::error::The rclone library for macOS was not built (see the job librclone (macos-latest)), so nothing is made for macOS. Re-run the failed jobs."
       - run: flutter build macos --release
       # The Web UI's interface files, for `airclone --webui` and
       # Settings -> Remote access. Built here rather than shipped as a Flutter
@@ -1147,20 +1156,16 @@ jobs:
           dart tool/web_fonts.dart check "$dest"
           echo "Web UI bundled OK ($(du -sh "$dest" | cut -f1))"
       - name: Bundle librclone into the app (Frameworks)
-        # Tolerant of a missing dylib (a failed/ skipped librclone build): the app
-        # then ships binary-engine-only rather than failing the release. Runs
-        # BEFORE codesign so the inside-out pass seals the dylib (notarization-safe).
+        # BEFORE codesign, so the inside-out pass seals the dylib (notarization-safe).
         run: |
           set -euo pipefail
           APP="build/macos/Build/Products/Release/Airclone.app"
-          if [ -f macos/librclone/librclone.dylib ]; then
-            mkdir -p "$APP/Contents/Frameworks"
-            cp macos/librclone/librclone.dylib "$APP/Contents/Frameworks/librclone.dylib"
-            lipo -info "$APP/Contents/Frameworks/librclone.dylib"  # must be universal
-            echo "in-process engine bundled OK"
-          else
-            echo "::warning::librclone.dylib not built - this build ships the binary engine only."
-          fi
+          lib="$APP/Contents/Frameworks/librclone.dylib"
+          mkdir -p "$APP/Contents/Frameworks"
+          cp macos/librclone/librclone.dylib "$lib"
+          lipo -info "$lib"
+          lipo "$lib" -verify_arch arm64 x86_64 \
+            || { echo "::error::librclone.dylib is not for both kinds of Mac"; exit 1; }
       - name: Import Developer ID certificate
         if: env.HAS_SIGNING_CERT == 'true'
         env:
@@ -1213,6 +1218,8 @@ jobs:
       - name: Package (zip)
         # ditto (not zip) preserves symlinks/metadata the way notarization expects.
         run: ditto -c -k --keepParent build/macos/Build/Products/Release/Airclone.app airclone-macos.zip
+      - name: The engine is in the package
+        run: python3 ../tool/release_engine.py airclone-macos.zip
       - uses: actions/upload-artifact@v7
         with:
           name: airclone-macos
@@ -1449,6 +1456,10 @@ jobs:
         with:
           name: airclone-playstore-aab
           path: app/build/app/outputs/bundle/release/app-release.aab
+      - name: The engine is in every one of them
+        run: |
+          ln -s app-release.aab build/app/outputs/bundle/release/airclone-playstore.aab
+          python3 ../tool/release_engine.py build/app/outputs/flutter-apk/airclone-android-*.apk build/app/outputs/bundle/release/airclone-playstore.aab
       # Publishing to Google Play is NOT automatic, and deliberately so.
       #
       # Until v0.8.3 this job uploaded the AAB to open testing on every `v*`
