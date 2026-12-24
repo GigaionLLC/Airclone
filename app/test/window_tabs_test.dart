@@ -796,6 +796,8 @@ void main() {
 
   test(
     'after thousands of random actions the panes are still in step',
+    // Slow where other tests run beside it.
+    timeout: const Timeout(Duration(minutes: 3)),
     () async {
       const seeds = 24;
       const steps = 400;

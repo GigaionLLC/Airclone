@@ -224,6 +224,8 @@ void main() {
     };
     // Each needs something that is not set up in this test.
     final notNow = {
+      AppCommands.saveQuick,
+      AppCommands.disconnectQuick,
       AppCommands.forward,
       AppCommands.reopenTab,
       AppCommands.closeTabsRight,

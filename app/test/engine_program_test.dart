@@ -9,6 +9,7 @@ import 'dart:io';
 
 import 'package:airclone/src/rclone/beta_engine.dart';
 import 'package:airclone/src/rclone/models/job.dart';
+import 'package:airclone/src/state/quick/quick_client.dart';
 import 'package:airclone/src/state/archive_command.dart';
 import 'package:airclone/src/state/archive_service.dart';
 import 'package:airclone/src/state/build_flavor.dart';
@@ -134,7 +135,7 @@ void main() {
   EngineController engine() => c.read(engineControllerProvider.notifier);
   EngineUi now() => c.read(engineControllerProvider);
   String own() => c.read(settingsControllerProvider).rclonePathOverride;
-  String running() => (now().client! as _Client).path;
+  String running() => (engineBehind(now().client!) as _Client).path;
   Future<bool> use(String path, {bool agree = true}) =>
       engine().useProgram(path, mayRestart: () async => agree);
 
