@@ -91,7 +91,7 @@ void main() {
       );
       expect(readQuickAddress('ftp.example.com:21')!.kind, QuickKind.ftp);
       expect(readQuickAddress('files.example.com'), isNull);
-      expect(readQuickAddress('C:/Users/anna'), isNull);
+      expect(readQuickAddress('C:/Pictures'), isNull);
       expect(readQuickAddress(''), isNull);
     });
 

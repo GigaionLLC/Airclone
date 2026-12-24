@@ -341,7 +341,7 @@ than a read of the copy.
       the build still bundles it; and the **10.2.7 removal check is run against the artifact that
       ships**. For the Store that is the **`.msix`**: install it on a clean VM with no VC++
       Redistributable, run it, **create a schedule**, then uninstall from Settings → Apps and confirm
-      nothing Airclone made still fires. From 1.2.1 the entries of the Store version are in the folder
+      nothing Airclone made still fires. From 1.3.0 the entries of the Store version are in the folder
       `Airclone Store` and have an end date; they no longer start anything, and Windows deletes them
       after that date. Look with `Get-ScheduledTask -TaskPath '\Airclone Store\'`,
       and check that nothing is left in `%LOCALAPPDATA%\Packages\<identity>`. Windows

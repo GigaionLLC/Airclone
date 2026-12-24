@@ -25,7 +25,7 @@ The text lives in `store-release-notes.txt`, and three pipelines read it:
 
 When it is there, it is sent instead of the common text:
 
-| File | Store | For 1.2.1 because |
+| File | Store | For 1.3.0 because |
 |---|---|---|
 | `store-release-notes-ios.txt` | App Store, iPhone and iPad | the sides of Split stand one above the other |
 | `store-release-notes-mac.txt` | Mac App Store | macOS Style is new there, and Apple wants the big changes in this text (guideline 2.3.12) |

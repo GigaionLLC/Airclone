@@ -229,7 +229,7 @@ PREPARE_FOR_SUBMISSION):**
     the process is ours. `WindowsChildJob.adopt` and `ui/app.dart`'s `onExitRequested` are both present
     as described, and there is still **no** POSIX containment anywhere (no process group, no
     `PR_SET_PDEATHSIG`), so macOS and Linux depend entirely on the unsafe marker.
-- [x] **Scheduled Tasks survive uninstall (Windows)** — repaired for 1.2.1; how it works is in
+- [x] **Scheduled Tasks survive uninstall (Windows)** — repaired for 1.3.0; how it works is in
   [feat-scheduling](../../wiki/features/feat-scheduling.md) §4.1.
   - **Installer:** already done since 2026-09-09 (`RemoveScheduledTasks` in `airclone.iss`), though
     this entry said "no `schtasks` call" until 2026-12-23. New: it leaves the entries of a portable

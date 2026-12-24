@@ -1,5 +1,14 @@
 import 'package:flutter/foundation.dart';
 
+/// At the end of the name of every remote that Quick Connect opened. It is not
+/// seen, and rclone allows it in no name: so such a remote is never mixed up with
+/// one of the config, whatever that is called and whenever it is added.
+const kTemporaryMark = '\u200b';
+
+/// Whether [fs], or the name of a remote, is one that is gone when Airclone closes.
+/// Nothing about it may be written down.
+bool isTemporaryFs(String fs) => fs.split(':').first.endsWith(kTemporaryMark);
+
 /// A browsable location: a configured rclone remote, or a synthetic local-disk peer.
 ///
 /// [fs] is the rclone "filesystem" prefix passed to RC calls:

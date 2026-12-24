@@ -22,9 +22,6 @@ class QuickTable {
   /// the login, and stays when a server is gone: the list of copies still has it.
   final _short = <String, String>{};
 
-  /// Every name there was, for what is written down later.
-  final _names = <String>{};
-
   bool get isEmpty => _specs.isEmpty;
   bool has(String name) => _specs.containsKey(name);
 
@@ -35,19 +32,11 @@ class QuickTable {
     Map<String, String> settings, {
     Iterable<String> secrets = const [],
   }) {
-    _names.add(name);
     _specs[name] = connectionString(type, settings);
     _secrets.addAll(secrets.where((s) => s.length > 3));
   }
 
   void remove(String name) => _specs.remove(name);
-
-  /// Whether [key], a name or what a remote starts with, is one that must not be
-  /// remembered after Airclone closes.
-  bool isPassing(String key) => _names.contains(key.split(':').first);
-
-  /// [name] is in the config now.
-  void isSaved(String name) => _names.remove(name);
 
   void learn(String short, String name) => _short[short] = name;
 

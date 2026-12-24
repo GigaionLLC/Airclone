@@ -484,7 +484,7 @@ the listing, the tester notes and the capability justification true for the buil
    submission is about to promise a reviewer: `AppxManifest.xml` carries the reserved identity and
    not `PLACEHOLDER.*` (the workflow checks this too, but seconds beat days), `rclone.exe` and the
    three MSVC DLLs are inside the package, and `librclone.dll` too: step D2 names those files to
-   the reviewer. Since 1.2.1 the workflow makes no package without both engines.
+   the reviewer. Since 1.3.0 the workflow makes no package without both engines.
 
 There is no B or C here. They belonged to the EXE product — self-hosting the installer at a direct
 URL, and its Package details — and are kept in the collapsed 2026-07-23 block above; a packaged
@@ -517,10 +517,10 @@ Center → *Properties*, because the API ignores them: website `https://airclone
 > hint instead of a dead end. Treat **every** sentence in this field as a promise about the build
 > being submitted — the file list at the end included, which is what step A3 checks it against.
 >
-> ⚠️ **Before the submission of 1.2.1: walk these steps once in the real 1.2.1 package, then paste
+> ⚠️ **Before the submission of 1.3.0: walk these steps once in the real 1.3.0 package, then paste
 > them into Partner Center by hand.** No tool sends this field: a new submission copies the old
 > notes, which describe the look before 1.2.0. The steps were written anew on 2026-12-24 from the code
-> of the 1.2.1 branches (the first page, `Split`, `Quick access`, `Console`), not from a running package.
+> of the 1.3.0 branches (the first page, `Split`, `Quick access`, `Console`), not from a running package.
 
 ```
 Airclone is a file manager for clouds and local disks, built on rclone. No account,

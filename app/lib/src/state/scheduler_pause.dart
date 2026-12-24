@@ -29,7 +29,7 @@ class SchedulerPause {
 
   /// The settings came back from a copy that was made at [from]. A task in it can
   /// have been changed or deleted since, and a one-way Sync that is gone would
-  /// delete files again. An Airclone older than 1.2.1 shows the name and the
+  /// delete files again. An Airclone older than 1.3.0 shows the name and the
   /// reason only.
   SchedulerPause.putBack(DateTime from)
     : this(

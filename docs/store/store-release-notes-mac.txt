@@ -1,4 +1,4 @@
-Airclone 1.2.1
+Airclone 1.3.0
 
 • New: macOS Style, with a side bar and folders side by side in columns. Choose it in Settings under Appearance.
 • New: the Split button shows two folders side by side in one window.

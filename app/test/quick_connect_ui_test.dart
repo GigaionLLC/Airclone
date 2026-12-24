@@ -134,7 +134,7 @@ void main() {
         await t.tap(find.text('Yes, connect'));
         await _settle(t);
         expect(find.byType(QuickConnectDialog), findsNothing);
-        expect(shell.state(0).remote!.name, 'anna@files.example.com');
+        expect(shell.state(0).remote!.name, startsWith('anna@files.example'));
         expect(shell.state(0).path, 'Photos');
         expect(find.textContaining('Temporary connection.'), findsOneWidget);
         await shot(t, '${at}_open');

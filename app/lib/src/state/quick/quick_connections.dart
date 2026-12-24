@@ -330,18 +330,20 @@ class QuickConnections {
     }
   }
 
+  /// Only for the eye it matters whether a saved cloud looks the same: with the
+  /// mark at its end this name can be nobody else's.
   String _freeName(String wanted) {
     final taken = {
-      for (final r in ref.read(remotesProvider).valueOrNull ?? const <Remote>[])
+      for (final r in savedOnly(ref.read(remotesProvider).valueOrNull))
         r.name.toLowerCase(),
     };
-    bool free(String n) => !taken.contains(n.toLowerCase()) && !_table.has(n);
-    if (free(wanted)) return wanted;
-    var i = 2;
-    while (!free('$wanted $i')) {
-      i++;
+    bool free(String n) =>
+        !taken.contains(n.toLowerCase()) && !_table.has('$n$kTemporaryMark');
+    var name = wanted;
+    for (var i = 2; !free(name); i++) {
+      name = '$wanted $i';
     }
-    return '$wanted $i';
+    return '$name$kTemporaryMark';
   }
 
   /// How many copies and the like are running with [c].
@@ -404,9 +406,6 @@ class QuickConnections {
     }
     final now = await existingRemoteNames(client);
     if (now == null || !now.contains(name)) return 'rclone did not write it.';
-    _table.isSaved(name);
-    // From now on the config says what that name is.
-    if (name == c.name) _table.remove(name);
     ref.invalidate(remotesProvider);
     List<Remote> all;
     try {

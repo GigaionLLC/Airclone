@@ -56,7 +56,7 @@ enum SettingsTrouble {
   /// It was damaged and is kept under another name, and there was no copy.
   setAside,
 
-  /// The same, but an Airclone older than 1.2.1 found it, which does not know the
+  /// The same, but an Airclone older than 1.3.0 found it, which does not know the
   /// copy. That is kept under another name.
   earlierCopy,
 

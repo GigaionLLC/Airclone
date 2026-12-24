@@ -115,8 +115,8 @@ The AppImage and the tar.gz need glibc 2.38 or newer, which means Ubuntu 24.04 o
 Airclone has been stable since 1.0, which followed more than 70 beta releases. Version numbers follow
 [semantic versioning](https://semver.org/):
 
-- **1.2.1 after 1.2.0** only fixes things.
-- **1.3.0 after 1.2.1** adds features.
+- **1.2.1 after 1.2.0** would only fix things.
+- **1.3.0 after 1.2.0** adds features.
 - **2.0.0** would be for a change to how your saved remotes, tasks or settings work. The release notes
   would say so.
 

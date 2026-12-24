@@ -30,7 +30,7 @@ edit to reverse):
 - The `ABOUT THIS VERSION` paragraph **stays**. Someone paying $1.49 and then
   discovering the sandboxed build has no mount or archive is a bad review we would
   have earned, and a listing that matches the binary reads well to a reviewer. Since
-  1.2.1 it does not name the direct download any more: a store page does not send
+  1.3.0 it does not name the direct download any more: a store page does not send
   people out of the store.
 - Keywords use the **conservative set**, without third-party marks. A rejection
   costs a review cycle on a first submission; the marginal discovery does not.
@@ -53,7 +53,7 @@ And some that are specific to Apple:
    Sandbox makes OS mount, archive create/extract and "Show in Finder" impossible.
    The copy must not promise them. A screenshot showing them would be a
    straightforward rejection.
-5. **macOS Style is in this build from 1.2.1 on, and so are these texts.** Do not send
+5. **macOS Style is in this build from 1.3.0 on, and so are these texts.** Do not send
    them with an older version. Name it only "macOS Style" and never compare it, or
    Airclone, with Finder or anything else Apple makes: guideline 5.2.5 is about apps
    that could be confused with Apple's own. The review notes say openly what it is. If
@@ -211,7 +211,7 @@ To try it without configuring a real cloud account: no folder of the Mac is list
 
 To try a cloud remote, open the "New" menu and choose "Add a remote…" (in macOS Style: "Add a remote…" in the side bar, under Cloud), then pick any provider; the app walks through that provider's normal setup.
 
-NEW IN 1.2.1
+NEW IN 1.3.0
 - Split: the "Split" button shows two folders at once, side by side. It is in the row of tabs in Windows Style, in the toolbar in macOS Style and in the header in Linux Style. Files can be dragged from one side to the other.
 - Side bar: pinned folders and clouds can be put in another order, by dragging or with "Move up" and "Move down" in their menu.
 - The Console button runs a fixed list of rclone commands inside the app. It is no shell and starts no other program.
@@ -223,11 +223,11 @@ On code execution (guidelines 2.5.2 / 4.7): this build spawns no processes and d
 On the com.apple.security.network.server entitlement (guideline 2.4.5): it is used for an internal loopback bridge, for signing in to a cloud, and for one optional feature. The bridge: the embedded rclone library exposes a JSON-RPC interface and cannot hand raw file bytes to the app, so image previews, thumbnails, video and audio playback and the PDF viewer stream through a small HTTP endpoint inside the app's own process. It binds InternetAddress.loopbackIPv4 on an ephemeral port, is bound to 127.0.0.1 only, and each request carries a per-session Authorization token. App Sandbox requires this entitlement to call listen() at all, loopback included; without it the build has no previews, thumbnails, media playback or PDF viewer. rclone's own "serve" feature, which does expose a real network server, is deliberately disabled in this build and unreachable by the user. Signing in: while the user signs in to a provider in the browser, the engine listens on 127.0.0.1:53682 for the provider's redirect, and stops afterwards. The optional feature is the Web UI (Settings, Remote access): off by default, it lets the user open their own Airclone in a browser, with a password. It listens on this Mac only unless the user chooses to allow other devices on their network.
 ```
 
-**NEW IN 1.2.1 is there because guideline 2.3.1(a) asks for it:** every new feature, by name, in
+**NEW IN 1.3.0 is there because guideline 2.3.1(a) asks for it:** every new feature, by name, in
 these notes. Write that paragraph anew for each version, or take it out; `tool/test_store_pages.py`
 refuses an old one. `asc-version.yml` with `notes` sends these notes.
 
-⚠️ **The console:** 1.2.1 gives it a button that a reviewer sees, and 2.3.1(a) asks for new
+⚠️ **The console:** 1.3.0 gives it a button that a reviewer sees, and 2.3.1(a) asks for new
 features to be named, so the notes say what it is in one fixed sentence. Never give a command to
 try, and never show it in a screenshot. `tool/asc_build.py` lets that sentence through
 (`CONSOLE_NOTE` in `tool/listing_fields.py`) and refuses every other word about the console.

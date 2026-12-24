@@ -32,7 +32,7 @@ And some that are specific to iOS, the first one sharper than the Mac sandbox:
    folder, which the Files app shows as *On My iPhone → Airclone*. There is no
    folder picker, no browsing the device, no mount, and no archive. Cloud remotes
    are the full experience; the local side is a shared drop-box.
-6. **macOS Style is not in this build**; the Mac App Store has it from 1.2.1 on. Do not
+6. **macOS Style is not in this build**; the Mac App Store has it from 1.3.0 on. Do not
    name or show it here, and do not name another phone platform.
 7. **No "background transfers".** iOS gives a transfer about 30 seconds after the user
    leaves the app. Schedules run in the background only where "Also run while Airclone is
@@ -41,8 +41,8 @@ And some that are specific to iOS, the first one sharper than the Mac sandbox:
    for no such permission. The description says so, and "photos" is not a keyword, because
    somebody who buys the app for that is misled.
 9. **No link in the description.** The user guide is behind the support address.
-10. **These texts are for 1.2.1.** The Split button and moving pins are not in 1.2.0. The review
-   notes call the app's own folder "On My iPhone" and "On My iPad", as the app does since 1.2.1;
+10. **These texts are for 1.3.0.** The Split button and moving pins are not in 1.2.0. The review
+   notes call the app's own folder "On My iPhone" and "On My iPad", as the app does since 1.3.0;
    until 1.2.0 it says "On My Device". Look at the start page of the final build before you submit.
 
 ---
@@ -173,7 +173,7 @@ The first time it opens, the app asks which look to use. Press "Use this look"; 
 
 To try it without configuring a real cloud account: open "On My iPhone" on the home page with one tap, or on an iPad "On My iPad" with a double tap. That is the app's own Documents folder. The Files app shows it under the same name, as Airclone. Files can be added there from Files and then copied or moved within the app, which exercises the same transfer engine used for cloud remotes.
 
-NEW IN 1.2.1
+NEW IN 1.3.0
 - Split: the "Split" button shows two folders at once, side by side, or one above the other when the screen is narrow. On an iPhone it is in the bar at the bottom, on an iPad at the top.
 - Pinned folders and clouds can be put in another order with "Move up" and "Move down" in their menu.
 - The Console button runs a fixed list of rclone commands inside the app. It is no shell and starts no other program.
@@ -196,7 +196,7 @@ REGULATED INDUSTRY / THIRD-PARTY MATERIAL. The app operates in no regulated indu
 ACCOUNTS AND PURCHASES. There is no account registration, login or account deletion, no in-app purchase or subscription, and no user-generated content or social features.
 ```
 
-**NEW IN 1.2.1 is there because guideline 2.3.1(a) asks for it:** every new feature, by name, in
+**NEW IN 1.3.0 is there because guideline 2.3.1(a) asks for it:** every new feature, by name, in
 these notes. Write that paragraph anew for each version, or take it out; `tool/test_store_pages.py`
 refuses an old one. `asc-version.yml` with `notes` sends these notes.
 

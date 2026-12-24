@@ -54,11 +54,11 @@ python dev/store/frame.py --device ipad --check docs/store/apple/ios/ipad/*.png
   slowed down for it.
 - **One picture is hard to reach by hand in 1.2.0.** `ipad/05-sync-preview` comes from the
   Transfer menu, and on the iPad simulator the drop-down menus of 1.2.0 close by themselves
-  after about half a second. Since 1.2.1 they stay open until the size of the window really
+  after about half a second. Since 1.3.0 they stay open until the size of the window really
   changes (`app/lib/src/ui/layout_kit/menu.dart`). That was tested with simulated changes of
   the window only: open that menu once on an iPad, or leave the picture out.
-- **The start page has another name since 1.2.1:** "This iPhone" or "This iPad". Pictures that
-  say "This PC" or "On My Device" are of 1.2.0 and must not go out with 1.2.1.
+- **The start page has another name since 1.3.0:** "This iPhone" or "This iPad". Pictures that
+  say "This PC" or "On My Device" are of 1.2.0 and must not go out with 1.3.0.
 
 ## How to take them again
 

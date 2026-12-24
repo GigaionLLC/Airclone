@@ -105,12 +105,12 @@ because of it. The Docker build is pinned too. Every other job uses `*-latest` a
 
 ---
 
-### Only for 1.2.1: before the stores get it
+### Only for 1.3.0: before the stores get it
 
-Take this list out when 1.2.1 is in every store.
+Take this list out when 1.3.0 is in every store.
 
 - [ ] **Microsoft, notes for the testers:** walk the steps of
-  [D2](windows-signing-and-store.md) once in the real 1.2.1 package, then paste them into Partner Center by
+  [D2](windows-signing-and-store.md) once in the real 1.3.0 package, then paste them into Partner Center by
   hand. No tool sends them, and the old ones describe the look before 1.2.0. Wrong steps there have failed
   a certification before.
 - [ ] **Microsoft, REMOVING AIRCLONE:** install the real package on a Windows that is not somebody's own PC, make a
@@ -120,7 +120,7 @@ Take this list out when 1.2.1 is in every store.
 - [ ] **Apple, questions for the owner:** an e-mail address for support on the start page of the guide, and the
   sentence about the Console button in the review notes. Both are in
   [the Mac listing](../docs/store/apple/listing-en-US.md).
-- [ ] **Pictures** of 1.2.1 are in. `07-folder-backup.png` of the Microsoft set says that tasks run with Airclone
+- [ ] **Pictures** of 1.3.0 are in. `07-folder-backup.png` of the Microsoft set says that tasks run with Airclone
   closed: delete it if the new set is not ready.
 
 ## 🤖 Automatic path (`ship.yml`)

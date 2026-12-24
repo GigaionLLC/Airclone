@@ -457,7 +457,7 @@ void main() {
     });
   });
 
-  // An Airclone older than 1.2.1 does not know the copy.
+  // An Airclone older than 1.3.0 does not know the copy.
   group('when an older Airclone went on with default settings', () {
     final from = DateTime.utc(2026, 1, 5, 8);
     final before = jsonEncode({

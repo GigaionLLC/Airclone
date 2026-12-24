@@ -90,7 +90,7 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
   [Windows Style](browsing.md#windows-style), [macOS Style](browsing.md#macos-style) and
   [Linux Style](browsing.md#linux-style).
 - **macOS Style** (❌) is not in the iPhone and iPad version, from the App Store or as the `.ipa`. The Mac App Store
-  version and its Web UI have it since 1.2.1.
+  version and its Web UI have it since 1.3.0.
 - **The Airclone design** from before is only there for people who had it.
 - **Open in another app** on a desktop opens a file straight from a drive you have already mounted
   for that remote, with no download first. Without a mount, and on phones, it downloads a copy
@@ -282,7 +282,7 @@ and needs the same permission. The Flathub build also does not download
 engines, because Flathub reviews and delivers what runs.
 
 **macOS Style is not in the iPhone and iPad version.** The `.ipa` is made the same way as the App Store version, so
-it is without it too. Everywhere else you can choose it, in the Mac App Store version since 1.2.1.
+it is without it too. Everywhere else you can choose it, in the Mac App Store version since 1.3.0.
 
 **Android TV has no camera, and usually no file picker.** QR scanning and the camera-roll backup
 have nothing to work with on a television. A stock Android TV also has no file picker, so

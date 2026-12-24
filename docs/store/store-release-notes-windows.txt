@@ -1,4 +1,4 @@
-Airclone 1.2.1
+Airclone 1.3.0
 
 TWO FOLDERS AT ONCE
 • The new Split button shows two folders side by side in one window, in every style.

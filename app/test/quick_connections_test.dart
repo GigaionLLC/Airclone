@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/quick/quick_client.dart';
 import 'package:airclone/src/state/quick/quick_connections.dart';
@@ -108,7 +109,7 @@ void main() {
     final c = await open(kQuickLogin, first);
     expect(first.questions, [QuickQuestion.newServer]);
     expect(first.prints, [kHostKey.fingerprint]);
-    expect(c.name, 'anna@files.example.com');
+    expect(c.name, 'anna@files.example.com$kTemporaryMark');
     expect(c.remote.temporary, isTrue);
     expect(
       engine.listed.last,
@@ -120,7 +121,7 @@ void main() {
     final again = Asked();
     final second = await open(kQuickLogin, again);
     expect(again.questions, isEmpty);
-    expect(second.name, 'anna@files.example.com 2');
+    expect(second.name, 'anna@files.example.com 2$kTemporaryMark');
 
     checks.key = hostKey('ssh-rsa', 'two');
     final other = Asked(false);
@@ -195,7 +196,10 @@ void main() {
     final c = await open(
       const QuickLogin(server: 'a.example', user: 'a', folder: '/srv/pics/'),
     );
-    expect((c.remote.fs, c.folder), ('a@a.example:/', 'srv/pics'));
+    expect(
+      (c.remote.fs, c.folder),
+      ('a@a.example$kTemporaryMark:/', 'srv/pics'),
+    );
     expect(engine.listed.last, endsWith(':/|srv/pics'));
 
     engine.refuse = (_, folder) =>
@@ -203,7 +207,7 @@ void main() {
     final gone = await open(
       const QuickLogin(server: 'b.example', user: 'a', folder: '/gone'),
     );
-    expect((gone.remote.fs, gone.folder), ('a@b.example:', ''));
+    expect((gone.remote.fs, gone.folder), ('a@b.example$kTemporaryMark:', ''));
   });
 
   group('what went wrong', () {
@@ -236,7 +240,7 @@ void main() {
         }
         expect(why!.title, title);
         expect(why.wrongLogin, login);
-        expect(why.details, contains('anna@files.example.com:'));
+        expect(why.details, contains('anna@files.example.com$kTemporaryMark:'));
         expect('${why.details}$why', isNot(contains('OBSCURED')));
         expect(box.read(quickConnectionsProvider), isEmpty);
         expect(box.read(quickTableProvider).isEmpty, isTrue);
@@ -295,15 +299,21 @@ void main() {
     expect(names, [('photos', false), ('work', false)]);
   });
 
-  test(
-    'saved under the name it had, the config decides from then on',
-    () async {
-      final c = await open();
-      expect(await all().save(c, c.name), isNull);
-      expect(box.read(quickTableProvider).swapped('${c.name}:'), '${c.name}:');
-      expect(box.read(quickTableProvider).isPassing('${c.name}:'), isFalse);
-    },
-  );
+  test('it is never mistaken for a cloud with the same name', () async {
+    final c = await open();
+    expect(await all().save(c, 'anna@files.example.com'), isNull);
+    final again = await open();
+    expect(again.name, isNot('anna@files.example.com'));
+    // A name that was given to a cloud while a server with that name is open.
+    final table = box.read(quickTableProvider);
+    expect(
+      table.swapped('anna@files.example.com:Photos'),
+      'anna@files.example.com:Photos',
+    );
+    expect(table.swapped('${again.name}:'), startsWith(':sftp,'));
+    expect(isTemporaryFs('${again.name}:Photos'), isTrue);
+    expect(isTemporaryFs('anna@files.example.com:Photos'), isFalse);
+  });
 
   test(
     'disconnected, the panes leave it and rclone does not know it',

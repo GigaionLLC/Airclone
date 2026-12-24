@@ -29,11 +29,11 @@ Also by hand: "Developed by", the system requirements and the two store logos.
 > ([D2](../../../dev/windows-signing-and-store.md)). No other block may praise the feature
 > without naming WinFsp.
 >
-> ⚠️ **These texts are for 1.2.1.** Do not send them with an older version: Split, moving
+> ⚠️ **These texts are for 1.3.0.** Do not send them with an older version: Split, moving
 > pins, the Console button and Open in Terminal are not in 1.2.0.
 >
 > ⚠️ **REMOVING AIRCLONE depends on the trial on a real Windows, see the release list**
-> (policy **10.2.7**). The Store package never runs an uninstaller of ours. From 1.2.1 its
+> (policy **10.2.7**). The Store package never runs an uninstaller of ours. From 1.3.0 its
 > scheduled tasks have an end date, and Windows deletes them after it, at most six months
 > after the app is gone. A trial with a small test program in a package passed on a GitHub
 > Windows machine on 2026-12-24 (run 51580254860): the task was gone after its end date, and a
@@ -42,7 +42,7 @@ Also by hand: "Developed by", the system requirements and the two store logos.
 > so the text says "may". Airclone's own package has not been tried: install it, make a
 > task, uninstall it, before you submit this paragraph.
 >
-> ⚠️ **Schedules are promised with Airclone in the tray only.** 1.2.1 starts its tasks in a
+> ⚠️ **Schedules are promised with Airclone in the tray only.** 1.3.0 starts its tasks in a
 > way that also works after an update. The test program of that trial could write such a task and
 > was started by it; the packaged Airclone has not been seen doing it while closed. Say more
 > only after that was seen.

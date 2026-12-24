@@ -391,7 +391,7 @@ compile-time `AIRCLONE_MAS` flag; policy providers gate the features; the config
 lives in app-private storage. The listing's `ABOUT THIS VERSION` paragraph says so
 plainly — deliberate, so a buyer is not surprised.
 
-**macOS Style is in it from 1.2.1**, under that name only; the iPhone and iPad build is without it. The switch is
+**macOS Style is in it from 1.3.0**, under that name only; the iPhone and iPad build is without it. The switch is
 `kMacStyleInMacAppStore` in `state/build_flavor.dart`. With `false`, also take its paragraph out of the review notes.
 
 **A folder that macOS keeps closed looks empty to rclone**: its local backend leaves out what it may not open and

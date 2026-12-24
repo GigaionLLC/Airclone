@@ -73,7 +73,7 @@ changes as you try them:
 
 Every style works on every system: on a computer, in the browser, on phones and tablets, and on a television
 with its remote control. Only the iPhone and iPad version, from the App Store or as the `.ipa`, is without
-macOS Style. The Mac App Store version has it since 1.2.1.
+macOS Style. The Mac App Store version has it since 1.3.0.
 
 **Windows Style** is already selected. Pick another one if you like it better, and press **Use this look**.
 On a new installation, closing the page without choosing gives you Windows Style.
@@ -230,6 +230,41 @@ A failure shows **Couldn't create the remote** with the engine's own error messa
 **Start over** button. The message is rclone's, not ours — a wrong password, an unreachable host or
 a rejected sign-in reads the way rclone would report it on the command line. Nothing is saved when
 this happens.
+
+## Quick Connect: a server without saving it
+
+To look at a server once, you need not add a remote. Press **Quick Connect** below **Add a remote** in the side bar or on
+the start page. In Linux Style it is on **All locations**, and in the Airclone design in the **+** menu of `CLOUD`.
+
+1. Type the **server**, or paste a whole address, such as `sftp://anna@files.example.com:2222/photos` or `\\nas\photos`.
+   Airclone puts the parts of it into their boxes.
+2. Choose the kind: **SFTP**, **FTP**, **WebDAV** (Nextcloud and many others), **Windows share**, or **S3** for storage with
+   access keys.
+3. Type the user name and the password. For SFTP you can choose **Use a key file instead**.
+4. Press **Connect**.
+
+The server is then at the top of your clouds with a lightning bolt, and works like any other: open, copy, move, preview. A
+line above its files says that it is temporary. **Save this connection** keeps it as a remote, and asks for a name.
+**Disconnect** takes it away. Closing Airclone does too.
+
+**What Airclone keeps:** nothing on your disk, unless you save the connection. Until you close Airclone, the button
+**Recent** in the window has the servers you opened, without their passwords. A temporary server can't be pinned, mounted as
+a drive, served, used in a saved task or exported. The Web UI and the `Console` don't have it either. Save it first.
+
+One exception is up to you: engine flags in Settings such as `-vv` with `--log-file` make rclone write down much of what it
+does. Leave them out if a server must stay out of every log.
+
+### What it asks before your password is sent
+
+- **Is this the right server?** An SFTP server that you open for the first time since you started Airclone. If you were given
+  a fingerprint, compare it. For the next time Airclone remembers the server until you close it, and warns you if another one
+  answers.
+- **This connection is not private.** An FTP server that can't encrypt, or a web address with `http://`. Others on the same
+  network could read your password. Airclone uses encryption by itself where the FTP server has it.
+- **It could not prove who it is.** The server encrypts with a certificate that it made itself. That is common for a NAS at
+  home. Anywhere else, don't go on.
+
+Quick Connect is not in the [Web UI](web-ui.md).
 
 ## Testing a connection
 

@@ -15,7 +15,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'quick/quick_client.dart';
+import '../rclone/models/remote.dart';
 import '../ui/column_header.dart' show SortKey;
 import 'browser_controller.dart';
 import 'device_words.dart';
@@ -206,8 +206,7 @@ class ExplorerViews extends Notifier<Map<String, ExplorerPref>> {
         _key,
         jsonEncode({
           for (final e in state.entries)
-            if (!ref.read(quickTableProvider).isPassing(e.key))
-              storedViewKey(e.key): e.value.toJson(),
+            if (!isTemporaryFs(e.key)) storedViewKey(e.key): e.value.toJson(),
         }),
       );
     } catch (_) {

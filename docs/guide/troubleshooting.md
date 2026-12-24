@@ -115,7 +115,7 @@ a password in the engine flags, so do not send them to anybody. To start afresh 
 Airclone and remove both the settings file and the copy. On Windows both go with the rest when you let the
 uninstaller remove Airclone's own settings.
 
-An Airclone older than 1.2.1 does not know the copy: if it is the one that finds the file damaged, it starts
+An Airclone older than 1.3.0 does not know the copy: if it is the one that finds the file damaged, it starts
 with default settings. The next start of a newer one keeps the copy from before under another name, with its
 date, and tells you where it is, unless you had already closed the older one's message about the damaged
 file: then the copy is renewed as always. To go back to it, quit Airclone and put it in the place of
@@ -430,8 +430,8 @@ Two things this is **not**, if a folder is still missing after updating:
 
 ## Files copied to "This device" in the Mac App Store version
 
-Before 1.2.1 that version offered **This device** as a place to copy to. It is a folder of the app itself, not your
-home folder, so 1.2.1 does not list it any more. The files are still there:
+Before 1.3.0 that version offered **This device** as a place to copy to. It is a folder of the app itself, not your
+home folder, so 1.3.0 does not list it any more. The files are still there:
 
 1. In the Finder, choose **Go → Go to Folder…** and enter `~/Library/Containers/com.gigaionllc.airclone/Data`.
 2. Move your files where you want them. Leave the folders `Library` and `tmp` alone.

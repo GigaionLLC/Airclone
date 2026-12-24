@@ -875,7 +875,7 @@ question.
 ## macOS Style
 
 A side bar, round buttons, and folders side by side in columns. You can have it in every version but the one for
-iPhone and iPad, in the Mac App Store version since 1.2.1. Keys are written for a Mac here; elsewhere `Ctrl` takes
+iPhone and iPad, in the Mac App Store version since 1.3.0. Keys are written for a Mac here; elsewhere `Ctrl` takes
 the place of `Cmd`.
 
 - **`Enter` renames** the selected file. To open it, double-click or press `Cmd+↓`. If you would rather

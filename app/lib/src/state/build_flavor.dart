@@ -54,7 +54,7 @@ const bool kMacAppStoreWebUi = bool.fromEnvironment('AIRCLONE_MAS_WEB');
 /// the app itself, or its Web UI.
 const bool kInMacAppStore = kMacAppStoreBuild || kMacAppStoreWebUi;
 
-/// Whether the Mac App Store app has the macOS Style layout, from 1.2.1. It is
+/// Whether the Mac App Store app has the macOS Style layout, from 1.3.0. It is
 /// called "macOS Style" there and nothing else ([kInMacAppStore] in
 /// `look_intro.dart`), and the review notes say that it is there.
 ///

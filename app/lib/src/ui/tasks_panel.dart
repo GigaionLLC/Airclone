@@ -239,10 +239,11 @@ class _TasksDialog extends ConsumerWidget {
     final dstPane = ref.read(paneProvider(active == 0 ? 1 : 0));
     final picked = await showFromToPicker(
       context,
-      src: srcPane.remote == null
+      // A task is still there tomorrow, and a server of Quick Connect is not.
+      src: srcPane.remote?.temporary ?? true
           ? null
           : (remote: srcPane.remote!, path: srcPane.openFolder),
-      dst: dstPane.remote == null
+      dst: dstPane.remote?.temporary ?? true
           ? null
           : (remote: dstPane.remote!, path: dstPane.openFolder),
     );

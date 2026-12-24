@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'quick/quick_client.dart';
+import '../rclone/models/remote.dart';
 import 'app_layout.dart' show layoutPreferencesProvider;
 import 'device_words.dart';
 
@@ -116,8 +116,7 @@ class ViewMemory extends Notifier<Map<String, ViewPref>> {
         _key,
         jsonEncode({
           for (final e in state.entries)
-            if (!ref.read(quickTableProvider).isPassing(e.key))
-              storedViewKey(e.key): e.value.toJson(),
+            if (!isTemporaryFs(e.key)) storedViewKey(e.key): e.value.toJson(),
         }),
       );
     } catch (_) {

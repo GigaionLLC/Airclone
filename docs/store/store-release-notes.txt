@@ -1,4 +1,4 @@
-Airclone 1.2.1
+Airclone 1.3.0
 
 • New: the Split button opens two folders at once.
 • Put your pinned folders and your clouds in the order you like.
