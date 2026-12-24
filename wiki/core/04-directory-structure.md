@@ -56,8 +56,8 @@ Airclone/
 │  │        ├─ icons/                     # our own icon set, drawn in code: AppGlyph and AppArt
 │  │        └─ theme/                     # design tokens + AppTheme / the OS skins
 │  ├─ test/                 # unit tests (run in the Linux container / CI)
-│  ├─ integration_test/ + test_driver/    # the `flutter drive` store-screenshot
-│  │                        #   harness, driven by the *-screenshots workflows
+│  ├─ integration_test/                  # tests in the real app, and the start
+│  │                        #   file of the App Store pictures (ios-screenshots.yml)
 │  ├─ windows/ macos/ linux/ android/ ios/   # platform runners + the native handlers
 │  └─ pubspec.yaml          # name: airclone · version: <semver>+<build>
 ├─ wiki/                    # architecture knowledge (source of truth)

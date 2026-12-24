@@ -103,7 +103,9 @@ dev/vault/notes/
 __pycache__/
 *.pyc
 
-# integration_test screenshot output (ios-screenshots.yml collects them into
-# artifacts; the store-ready ones are committed under docs/store/apple/ios/).
-app/screenshots/
+# What ios-screenshots.yml makes; the store-ready pictures are committed under
+# docs/store/apple/ios/.
+/artifacts/
+/ios-tour/
+/kit/
 docker/bundle/
