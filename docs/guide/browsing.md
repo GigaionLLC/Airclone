@@ -557,6 +557,9 @@ folder here counts as a remote.
 
 - **The window is yours.** It stays open when you quit Airclone. Airclone does not give it the password of your
   rclone config or of the Web UI, and does not run anything in it.
+- **In a mounted remote, close the terminal** (or leave the drive in it with `cd ~`) before you unmount or quit
+  Airclone. On macOS and Linux a drive that a terminal stands in is busy and may not come off; see
+  [Closing Airclone with a drive still mounted](mount-and-share.md#closing-airclone-with-a-drive-still-mounted).
 - **The Flatpak** may not start other apps until you allow it, so there the command is greyed out. The
   permission is the one that [mounting](mount-and-share.md#mounting-from-the-flatpak-needs-one-permission) needs.
 - **Windows** opens no terminal in a folder whose path is longer than 258 characters, or with a dot or a space

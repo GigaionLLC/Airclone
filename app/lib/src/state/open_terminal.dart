@@ -50,8 +50,12 @@ class TerminalLaunch {
 
 /// Why no terminal opened, as a sentence for the user.
 class TerminalFailed implements Exception {
-  const TerminalFailed(this.message);
+  const TerminalFailed(this.message, {String? forLog})
+    : forLog = forLog ?? message;
   final String message;
+
+  /// The same without names of the user: the log can be sent to others.
+  final String forLog;
   @override
   String toString() => message;
 }
@@ -66,7 +70,10 @@ abstract interface class TerminalSystem {
   /// The path on the disk of [path] below [fs], as the engine lists it. Throws
   /// what `exactPath` throws.
   Future<String> exactFolder(String fs, String path);
-  Future<bool> isFolder(String path);
+
+  /// Throws a [TerminalFailed] when there is no answer. One that is [mounted]
+  /// gets more time, because its cloud may have to be asked first.
+  Future<bool> isFolder(String path, {bool mounted = false});
 
   /// Whether [path] is a file that may be started.
   Future<bool> isProgram(String path);
@@ -88,7 +95,8 @@ abstract interface class TerminalSystem {
   /// shell programs, when it opens folders too.
   Future<String?> macDefaultTerminal();
 
-  /// Starts it apart from us, so that it stays when Airclone quits. Throws a
+  /// Starts it apart from us, so that it stays when Airclone quits. It has to
+  /// pass [checkFixedArguments] first. Throws a
   /// [ProcessException] when the system does not start it.
   /// [TerminalFailed] when this build may not start programs at all.
   Future<void> start(TerminalLaunch launch);
@@ -127,12 +135,13 @@ String? terminalBlockedReason({
 }
 
 /// Opens a terminal in the folder [path] of the disk [fs], both as the engine
-/// has them. Throws [TerminalFailed].
+/// has them. With [mounted] it is in a mount of ours. Throws [TerminalFailed].
 Future<void> openTerminalIn(
   TerminalSystem system,
   String fs,
-  String path,
-) async {
+  String path, {
+  bool mounted = false,
+}) async {
   final String exact;
   try {
     exact = await system.exactFolder(fs, path);
@@ -143,7 +152,7 @@ Future<void> openTerminalIn(
   }
   final windows = system.os == TargetPlatform.windows;
   final folder = windows ? windowsWorkingFolder(exact) : exact;
-  if (!await system.isFolder(folder)) {
+  if (!await system.isFolder(folder, mounted: mounted)) {
     throw const TerminalFailed(
       'The folder is not there any more, or it cannot be opened.',
     );
@@ -168,7 +177,40 @@ Future<void> openTerminalIn(
   );
 }
 
+/// Throws an [ArgumentError] for a [launch] that this file does not know, so that
+/// the name of a folder cannot get into the arguments by a later change either.
+/// Whole lists are compared, not single words.
+void checkFixedArguments(TerminalLaunch launch) {
+  var TerminalLaunch(:exe, :args) = launch;
+  if (exe == _flatpakSpawn) {
+    final at = args.length < 2 ? -1 : args[1].lastIndexOf('/');
+    if (at < 0 ||
+        args.first != '--host' ||
+        !_programFolders.contains(args[1].substring(0, at))) {
+      throw ArgumentError('Not a program of the system.');
+    }
+    args = args.sublist(2);
+  }
+  final known = exe == _macOpen
+      ? args.length == 3 &&
+            args[0] == '-b' &&
+            _bundleId.hasMatch(args[1]) &&
+            args[2] == '.'
+      : [
+          const <String>[],
+          _wtArgs,
+          _exoArgs,
+          ...linuxTerminalArgs.values,
+        ].any((fixed) => listEquals(fixed, args));
+  if (!known) {
+    throw ArgumentError('Only fixed arguments are passed to a terminal.');
+  }
+}
+
 // ---- Windows ----
+
+/// Not the folder: a ";" in it would begin a second command.
+const _wtArgs = ['-d', '.'];
 
 /// [exact], which has the `\\?\` form, as a folder that a program can work in.
 /// That is Windows' own limit, whatever the settings for long paths are.
@@ -205,8 +247,7 @@ Future<List<TerminalLaunch>> windowsTerminals(
   final own = system.systemFolder;
   return [
     if (_drivePath.hasMatch(user) && await system.isStoreAlias(wt))
-      // Not the folder: a ";" in it would begin a second command.
-      TerminalLaunch(wt, const ['-d', '.'], folder: folder, environment: env),
+      TerminalLaunch(wt, _wtArgs, folder: folder, environment: env),
     if (own != null)
       for (final exe in [
         '$own\\WindowsPowerShell\\v1.0\\powershell.exe',
@@ -222,6 +263,7 @@ final _drivePath = RegExp(r'^[A-Za-z]:\\');
 
 // ---- macOS ----
 
+const _macOpen = '/usr/bin/open';
 const _appleTerminal = 'com.apple.Terminal';
 
 Future<List<TerminalLaunch>> macTerminals(
@@ -236,7 +278,7 @@ Future<List<TerminalLaunch>> macTerminals(
       _appleTerminal,
     })
       TerminalLaunch(
-        '/usr/bin/open',
+        _macOpen,
         ['-b', id, '.'],
         folder: folder,
         environment: env,
@@ -271,7 +313,8 @@ const linuxTerminalArgs = <String, List<String>>{
   'mate-terminal': [],
   'qterminal': [],
   'lxterminal': [],
-  'io.elementary.terminal': [],
+  // Without them it only shows the window that is there, or its last tabs.
+  'io.elementary.terminal': ['--new-window', '--new-tab'],
   'cosmic-term': [],
   'deepin-terminal': [],
   'ghostty': ['--gtk-single-instance=false', '--working-directory=inherit'],
@@ -397,7 +440,7 @@ Future<List<TerminalLaunch>> linuxTerminals(
     }
     if (d == 'xfce') {
       if (await find('exo-open') case final exo?) {
-        add(exo, const ['--launch', 'TerminalEmulator']);
+        add(exo, _exoArgs);
       }
     }
   }
@@ -419,6 +462,7 @@ Future<List<TerminalLaunch>> linuxTerminals(
   return launches;
 }
 
+const _exoArgs = ['--launch', 'TerminalEmulator'];
 const _flatpakSpawn = '/usr/bin/flatpak-spawn';
 
 /// The program that a setting names, or null when it is more than a name: a

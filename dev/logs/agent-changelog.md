@@ -29,6 +29,10 @@ system. The environment goes without `RCLONE_*` and `AIRCLONE_*`: the in-process
 that of the app itself. Windows needs `CreateProcessW`, because Dart starts a program without a console or with a hidden
 one. The Mac App Store build does not have it: it may not start programs. The tests use a computer that only notes
 what it was asked to start; no terminal has been opened on a real system yet.
+After review: a mount is matched to its remote by the exact name, because `Work:` and `work:` are two remotes to
+rclone (this was wrong for "Open in another app" too); the terminal of elementary OS gets `--new-window --new-tab`;
+a mounted folder has 15 seconds to answer and is not called missing when it does not; `checkFixedArguments` refuses
+any start with other arguments than the known ones; the name of a remote stays out of the log.
 
 ## [2026-12-23] - Notes of the final 1.2.0
 

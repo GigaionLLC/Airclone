@@ -56,16 +56,20 @@ Future<void> openTerminalAt(
               .catchError((_) => const <MountInfo>[]);
     final path = _onMount(mounts, folder);
     if (path == null) {
-      throw TerminalFailed('${folder.remote.name} is not mounted any more.');
+      throw TerminalFailed(
+        '${folder.remote.name} is not mounted any more.',
+        forLog: 'The remote is not mounted any more.',
+      );
     }
-    await openTerminalIn(system, path, '');
+    await openTerminalIn(system, path, '', mounted: true);
   } catch (e) {
-    // Without the folder: this log can be sent to others.
+    // Without the names of the folder and the remote: this log can be sent to
+    // others.
     logDiagnostic(
       DiagLevel.error,
       'open-terminal',
       'No terminal opened',
-      detail: e is TerminalFailed ? e : e.runtimeType,
+      detail: e is TerminalFailed ? e.forLog : e.runtimeType,
     );
     if (!w.context.mounted) return;
     ScaffoldMessenger.maybeOf(w.context)?.showSnackBar(

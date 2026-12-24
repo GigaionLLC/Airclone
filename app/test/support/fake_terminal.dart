@@ -18,6 +18,7 @@ class FakeTerminalSystem implements TerminalSystem {
     this.links = const {},
     this.broken = const {},
     this.missing = const {},
+    this.silent = const {},
     this.macDefault,
     this.inFlatpak = false,
     this.systemFolder = r'C:\Windows\System32',
@@ -45,6 +46,9 @@ class FakeTerminalSystem implements TerminalSystem {
 
   /// Folders that are gone.
   final Set<String> missing;
+
+  /// Folders that do not answer in time, unless they are asked for as mounted.
+  final Set<String> silent;
   final String? macDefault;
 
   final started = <TerminalLaunch>[];
@@ -66,7 +70,13 @@ class FakeTerminalSystem implements TerminalSystem {
   }
 
   @override
-  Future<bool> isFolder(String path) async => !missing.contains(path);
+  Future<bool> isFolder(String path, {bool mounted = false}) async {
+    if (silent.contains(path) && !mounted) {
+      throw const TerminalFailed('The folder does not answer.');
+    }
+    return !missing.contains(path);
+  }
+
   @override
   Future<bool> isProgram(String path) async {
     looked.add(path);
@@ -95,6 +105,7 @@ class FakeTerminalSystem implements TerminalSystem {
 
   @override
   Future<void> start(TerminalLaunch launch) async {
+    checkFixedArguments(launch);
     tried.add(launch.exe);
     if (broken.contains(launch.exe) ||
         broken.any((b) => launch.args.contains(b))) {

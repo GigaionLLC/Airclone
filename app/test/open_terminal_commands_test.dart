@@ -6,6 +6,7 @@ library;
 import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/app_layout.dart';
 import 'package:airclone/src/state/browser_controller.dart';
+import 'package:airclone/src/state/diagnostics.dart';
 import 'package:airclone/src/state/host_platform.dart';
 import 'package:airclone/src/state/mount_controller.dart';
 import 'package:airclone/src/state/open_terminal.dart';
@@ -396,11 +397,60 @@ void main() {
       expect(AppCommands.openTerminal.applies(other), isFalse);
 
       // Gone since the menu was opened.
+      attachGlobalDiagnostics(
+        shell.container.read(diagnosticsProvider.notifier),
+      );
       client.mounted.clear();
       AppCommands.openTerminalHere.call(s);
       await t.pumpAndSettle();
       expect(system.started, hasLength(1));
-      expect(find.textContaining('not mounted any more'), findsOneWidget);
+      expect(find.textContaining('work is not mounted'), findsOneWidget);
+      // The log can be sent to others, so it has no name in it.
+      final logged = shell.container
+          .read(diagnosticsProvider)
+          .singleWhere((e) => e.area == 'open-terminal');
+      expect(logged.detail, 'The remote is not mounted any more.');
+      expect(logged.message, isNot(contains('work')));
+    }, variant: shellPlatform);
+
+    testWidgets('a remote with the same name in capitals is not on it', (
+      t,
+    ) async {
+      final client = _Mounted()..mounted[point] = 'work:';
+      const other = Remote(name: 'Work', type: 'drive', fs: 'Work:');
+      final shell = await _pump(
+        t,
+        AppLayout.explorer,
+        open: other,
+        client: client,
+        system: FakeTerminalSystem(programs: {_powerShell}),
+      );
+      shell.container.read(mountControllerProvider);
+      await t.pump(const Duration(seconds: 3));
+      expect(shell.container.read(mountControllerProvider), hasLength(1));
+      expect(AppCommands.openTerminalHere.applies(shell.scope()), isFalse);
+    }, variant: shellPlatform);
+
+    testWidgets('a folder there gets the time that its cloud needs', (t) async {
+      final slow = FakeTerminalSystem(
+        os: system.os,
+        programs: system.programs,
+        silent: {photos},
+      );
+      final client = _Mounted()..mounted[point] = 'work:';
+      final shell = await _pump(
+        t,
+        AppLayout.explorer,
+        open: kDrive,
+        client: client,
+        system: slow,
+      );
+      await shell.pane(0).navigateTo('Photos');
+      shell.container.read(mountControllerProvider);
+      await t.pump(const Duration(seconds: 3));
+      AppCommands.openTerminalHere.call(shell.scope());
+      await t.pumpAndSettle();
+      expect(slow.started.single.folder, photos);
     }, variant: shellPlatform);
 
     testWidgets('an alias to a folder of this computer counts as a cloud', (

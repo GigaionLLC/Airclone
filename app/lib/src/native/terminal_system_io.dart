@@ -25,6 +25,13 @@ class HostTerminalSystem implements TerminalSystem {
   /// A folder of the network can take for ever to answer.
   static const _patience = Duration(seconds: 3);
 
+  /// Each level of a mounted folder can be a question to its cloud.
+  static const _mountPatience = Duration(seconds: 15);
+
+  static Never _noAnswer() => throw const TerminalFailed(
+    'The folder does not answer. Is its disk or network connected?',
+  );
+
   @override
   TargetPlatform get os => Platform.isWindows
       ? TargetPlatform.windows
@@ -39,18 +46,15 @@ class HostTerminalSystem implements TerminalSystem {
   Map<String, String> get environment => Platform.environment;
 
   @override
-  Future<String> exactFolder(String fs, String path) =>
-      Isolate.run(() => _exactFolder(fs, path)).timeout(
-        _patience,
-        onTimeout: () => throw const TerminalFailed(
-          'The folder does not answer. Is its disk or network connected?',
-        ),
-      );
+  Future<String> exactFolder(String fs, String path) => Isolate.run(
+    () => _exactFolder(fs, path),
+  ).timeout(_patience, onTimeout: _noAnswer);
 
   @override
-  Future<bool> isFolder(String path) => FileSystemEntity.isDirectory(
-    path,
-  ).timeout(_patience, onTimeout: () => false);
+  Future<bool> isFolder(String path, {bool mounted = false}) =>
+      FileSystemEntity.isDirectory(
+        path,
+      ).timeout(mounted ? _mountPatience : _patience, onTimeout: _noAnswer);
 
   @override
   Future<bool> isProgram(String path) async {
@@ -120,6 +124,7 @@ class HostTerminalSystem implements TerminalSystem {
 
   @override
   Future<void> start(TerminalLaunch launch) async {
+    checkFixedArguments(launch);
     // The menus hide it there. This is for a caller that forgets to ask.
     if (!subprocessAllowedHere) {
       throw const TerminalFailed('This version may not start other apps.');

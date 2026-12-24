@@ -2,6 +2,7 @@
 /// become a command.
 library;
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:airclone/src/native/terminal_system_io.dart';
@@ -293,6 +294,25 @@ void main() {
       expect(early.asked, isEmpty);
     });
 
+    test('the one of Pantheon is told to open a window of its own', () async {
+      const exe = '/usr/bin/io.elementary.terminal';
+      const xte = '/usr/bin/xdg-terminal-exec';
+      for (final s in [
+        _linux({exe, '/usr/bin/xterm'}, desktop: 'Pantheon'),
+        _linux(
+          {exe, xte},
+          desktop: 'Pantheon',
+          texts: {xte: '--print-id'},
+          answers: {'$xte --print-id': 'io.elementary.terminal.desktop'},
+        ),
+      ]) {
+        final got = await _open(s, '/home/me', 'a b');
+        expect(got.exe, exe);
+        expect(got.args, ['--new-window', '--new-tab']);
+        expect(got.folder, '/home/me/a b');
+      }
+    });
+
     test('then the setting of the desktop', () async {
       const all = {
         '/usr/bin/gsettings',
@@ -518,6 +538,12 @@ void main() {
       expect(path('work:', 'Films/../x', deep, false), isNull);
       expect(path('work:', r'a\..\b', [on('work:', 'M:')], true), isNull);
       expect(path('work:', 'Films', [], false), isNull);
+      // Another cloud, as rclone sees it.
+      expect(path('Work:', 'Films', [on('work:', 'M:')], true), isNull);
+      expect(
+        path('Work:', '', [on('work:', 'M:'), on('Work:', 'N:')], true),
+        'N:\\',
+      );
     });
   });
 
@@ -538,6 +564,61 @@ void main() {
         expect(FileSystemEntity.identicalSync(folder, made.path), isTrue);
       }
       expect(await host.isFolder('$fs/none'), isFalse);
+    });
+
+    testWidgets('a folder that does not answer is not called missing', (
+      t,
+    ) async {
+      final slow = Completer<FileSystemEntityType>();
+      Future<Object> ask({required bool mounted}) => IOOverrides.runZoned(
+        () => const HostTerminalSystem()
+            .isFolder('/mnt/work/a', mounted: mounted)
+            .then<Object>((v) => v, onError: (Object e) => e),
+        fseGetType: (_, _) => slow.future,
+      );
+      Object? disk, mount;
+      unawaited(ask(mounted: false).then((v) => disk = v));
+      unawaited(ask(mounted: true).then((v) => mount = v));
+      await t.pump(const Duration(seconds: 4));
+      expect('$disk', contains('does not answer'));
+      expect(mount, isNull, reason: 'a cloud has more time');
+      await t.pump(const Duration(seconds: 12));
+      expect('$mount', contains('does not answer'));
+
+      // One that is slow and there.
+      unawaited(ask(mounted: true).then((v) => mount = v));
+      await t.pump(const Duration(seconds: 8));
+      slow.complete(FileSystemEntityType.directory);
+      await t.pump();
+      expect(mount, isTrue);
+    });
+
+    test('the folder as an argument is refused, on every system', () async {
+      TerminalLaunch launch(String exe, List<String> args) =>
+          TerminalLaunch(exe, args, folder: temp.path, environment: const {});
+      const spawn = '/usr/bin/flatpak-spawn';
+      for (final name in ['Films', 'a;b', '-e', r'$(calc)', temp.path]) {
+        for (final bad in [
+          launch(_wt, ['-d', name]),
+          launch(_wt, ['-d', '.', name]),
+          launch(_powerShell, [name]),
+          launch(_powerShell, ['-NoExit', '-Command', 'cd $name']),
+          launch('/usr/bin/open', ['-b', 'com.apple.Terminal', name]),
+          launch('/usr/bin/open', ['-a', name, '.']),
+          launch('/usr/bin/kgx', ['--working-directory=$name']),
+          launch('/usr/bin/konsole', ['--separate', '--workdir', name]),
+          launch(spawn, ['--host', '/usr/bin/kgx', name]),
+          launch(spawn, ['--host', name]),
+          launch(spawn, ['--host', '$name/kgx']),
+          launch(spawn, ['--directory=$name', '/usr/bin/kgx']),
+        ]) {
+          await expectLater(
+            const HostTerminalSystem().start(bad),
+            throwsArgumentError,
+            reason: '$bad',
+          );
+        }
+      }
     });
 
     test('the system says when it starts nothing', () async {
@@ -573,7 +654,9 @@ void main() {
     });
   });
 
-  test('no shell is used, and the folder is written into nothing', () {
+  // This reads the code for the plain cases. What is really started is checked by
+  // [checkFixedArguments], which has its own test above.
+  test('no shell is used, and no text is made of the folder', () {
     final code = [
       for (final f in const [
         'lib/src/state/open_terminal.dart',

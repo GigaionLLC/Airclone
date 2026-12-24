@@ -319,7 +319,8 @@ String? mountedOsPath({
     final v = value.trim();
     final colon = v.indexOf(':');
     if (colon <= 0) return null;
-    final name = v.substring(0, colon).toLowerCase();
+    // Exactly: rclone can have `Work:` and `work:`, two different clouds.
+    final name = v.substring(0, colon);
     final root = v
         .substring(colon + 1)
         .split('/')
