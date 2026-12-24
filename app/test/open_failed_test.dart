@@ -6,6 +6,7 @@ import 'package:airclone/src/state/os_integration.dart';
 import 'package:airclone/src/ui/commands/app_commands.dart';
 import 'package:airclone/src/ui/home_screen.dart';
 import 'package:airclone/src/ui/inspector_panel.dart';
+import 'package:airclone/src/ui/settings_screen.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -92,6 +93,20 @@ void main() {
       expect(os.asked, hasLength(2));
     }, variant: shellPlatform);
   }
+
+  testWidgets('the folder of the config file, in Settings', (t) async {
+    final os = _Os(works: false);
+    await start(t, 'explorer', os);
+    showSettingsDialog(t.element(find.byType(HomeScreen))).ignore();
+    await t.pumpAndSettle();
+    final button = find.byTooltip('Open containing folder');
+    await t.ensureVisible(button);
+    await t.pumpAndSettle();
+    await t.tap(button);
+    await t.pumpAndSettle();
+    expect(os.asked.single, startsWith('show '));
+    expect(find.text(_notShown), findsOneWidget);
+  }, variant: shellPlatform);
 
   testWidgets('the details panel of the old look', (t) async {
     final shell = await start(t, 'airclone', _Os(works: false));
