@@ -534,7 +534,7 @@ jobs:
           star_ok=no; letter_ok=no; dir_ok=no
           grep -q '"error"' "$RUNNER_TEMP/star.json" || star_ok=yes
           grep -q '"error"' "$RUNNER_TEMP/letter.json" || letter_ok=yes
-          mount | grep -qF "$RUNNER_TEMP/mnt" && dir_ok=yes
+          [[ "$(mount)" == *"$RUNNER_TEMP/mnt"* ]] && dir_ok=yes
           echo "'*' mounted:        $star_ok"
           echo "'D:' mounted:       $letter_ok"
           echo "directory mounted:  $dir_ok"

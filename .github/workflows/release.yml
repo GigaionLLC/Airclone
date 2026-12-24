@@ -783,7 +783,7 @@ jobs:
           # the artifact. Running it here proves nothing about this: the runner
           # installed all of them to build, so the app would start either way.
           for lib in libmpv.so.2 libsecret-1.so.0 libjack.so.0 libayatana-appindicator3.so.1; do
-            find squashfs-root -name "$lib" -print -quit | grep -q . \
+            [ -n "$(find squashfs-root -name "$lib" -print -quit)" ] \
               || { echo "::error::$lib is not bundled in the AppImage"; exit 1; }
           done
           echo "libmpv, libsecret, libjack and libayatana-appindicator3 are all bundled"
@@ -799,7 +799,7 @@ jobs:
           # to it writes THROUGH it and clobbers the binary. Assert the binary is
           # still a binary: every other check here passed while it was a shell
           # script, because they only asked whether files existed.
-          file -b squashfs-root/usr/bin/airclone | grep -q 'ELF 64-bit' \
+          grep -q 'ELF 64-bit' <<<"$(file -b squashfs-root/usr/bin/airclone)" \
             || { echo "::error::usr/bin/airclone is not an ELF executable:
                  $(file -b squashfs-root/usr/bin/airclone)"; exit 1; }
           echo "ALSA staged as a fallback only, AppRun knows about it, binary intact"
@@ -1199,7 +1199,7 @@ jobs:
           # or exec-bit would miss an oddly-named nested Mach-O, which notarization
           # then rejects as an unsigned binary.
           while IFS= read -r -d '' f; do
-            if file -b "$f" | grep -q 'Mach-O'; then
+            if [[ "$(file -b "$f")" == *Mach-O* ]]; then
               codesign --force --timestamp --options runtime --sign "$CODESIGN_IDENTITY" "$f"
             fi
           done < <(find "$APP/Contents/Frameworks" -type f -print0)

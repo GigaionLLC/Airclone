@@ -80,7 +80,12 @@ jobs:
     # and the spawned engine is a child process with pipes. A pure-Dart package
     # tested only on Linux says nothing about any of that, and Airclone ships
     # on all three.
-    runs-on: ${{ matrix.os == 'macos-latest' && github.event_name != 'pull_request' && vars.MAC_RUNNER || matrix.os }}
+    #
+    # The Mac is ours when MAC_RUNNER names it, also for a pull request from this
+    # repository: GitHub often has none, and cancels the job after 15 minutes. A
+    # pull request from a fork always gets GitHub's. AGENT.md rule 19: code from
+    # outside does not run on our machines.
+    runs-on: ${{ matrix.os == 'macos-latest' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.MAC_RUNNER || matrix.os }}
     strategy:
       fail-fast: false
       matrix:

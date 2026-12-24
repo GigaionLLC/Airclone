@@ -13,6 +13,19 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-23] - Mac jobs of our own pull requests; searches that missed what they found
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `.github/workflows/` (`ci.yml`, `macos-runner.yml`, `librclone.yml`, `mas-verify.yml`,
+`ios-release.yml`, `linux-runner.yml`, `publish-airclone-rc.yml`, `release.yml`), `dev/linux/build-appimage.sh`, this
+changelog
+**Database/API Changes:** None
+**Summary:** A pull request always asked GitHub for its Mac, often got none, and was cancelled after 15 minutes. One
+from this repository now uses the Mac that `vars.MAC_RUNNER` names; one from a fork, also a deleted one, never does
+(`AGENT.md` rule 19). `ios-verify.yml` has no such trigger and is changed in another pull request. `long output | grep
+-q` under `pipefail` says "not found" when it finds early: the checks for foreign DLLs and for libraries the AppImage
+cannot find could miss what they are for. They read the output whole first now.
+
 ## [2026-12-23] - Notes of the final 1.2.0
 
 **Agent:** Claude Code (Claude Opus 5.6)

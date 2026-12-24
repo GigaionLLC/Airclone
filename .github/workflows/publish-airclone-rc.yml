@@ -69,7 +69,7 @@ jobs:
           set -euo pipefail
           out="$(dart doc --output "$(mktemp -d)" 2>&1)"
           echo "$out"
-          echo "$out" | grep -q "Found 0 warnings" || {
+          grep -q "Found 0 warnings" <<<"$out" || {
             echo "::error::dartdoc reported warnings; they would ship to pub.dev"; exit 1; }
 
       - name: The tag and the pubspec must agree
