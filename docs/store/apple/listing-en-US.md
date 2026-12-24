@@ -61,7 +61,7 @@ And some that are specific to Apple:
    [App structure](../../../wiki/core/05-app-structure.md); then take it out here too.
 6. **Schedules run only while Airclone is open or in the menu bar**, never when it is closed.
 7. **No link in the description**, no word about other places to get the app, and the
-   review notes and pictures say nothing about the console. The user guide is behind the
+   review notes give nobody a command to try. The console is in no picture. The user guide is behind the
    support address.
 
 **Try once in the store build on a Mac before this text goes out:** add a folder, quit,
@@ -205,15 +205,17 @@ Airclone is a file manager for cloud storage that the user already owns. There i
 
 The first time it opens, the app asks which look to use. Press "Use this look"; it can be changed later in Settings under Appearance.
 
-On guideline 5.2.5: one of the looks to choose from is called "macOS Style". It has a side bar and shows folders side by side in columns. The window keeps its normal title bar with the name Airclone, and the app's icon and name are also at the top of the side bar. It is not the default; the user has to choose it. None of its icons or artwork are Apple's: they are our own, apart from a few open source ones. The app's own name and icon stay in the menu bar and the Dock, and the app does not claim to be made by, or connected with, Apple.
+On guideline 5.2.5: one of the looks to choose from is called "macOS Style". It has a side bar and shows folders side by side in columns. The window keeps its normal title bar with the name Airclone, and the app's icon and name are also at the top of the side bar. It is not the default; the user has to choose it. None of its icons or artwork are Apple's: they are our own, apart from a few open source ones and the logos of cloud services. The app's own name and icon stay in the menu bar and the Dock, and the app does not claim to be made by, or connected with, Apple.
 
 To try it without configuring a real cloud account: no folder of the Mac is listed at first, which is deliberate — a sandboxed build seeds no folders of its own, because under the sandbox the home directory is redirected into the app's container and a seeded entry would point somewhere that is not the user's folder. To grant access to any folder through the standard macOS panel, open the "New" menu and choose "Add a folder to the navigation pane…" (in macOS Style, which has no "New" menu: choose "Add a folder…" in the side bar, under Favorites). Then browse, copy and move files within it — this exercises the same transfer engine used for cloud remotes.
 
 To try a cloud remote, open the "New" menu and choose "Add a remote…" (in macOS Style: "Add a remote…" in the side bar, under Cloud), then pick any provider; the app walks through that provider's normal setup.
 
 NEW IN 1.2.1
-- Split: the "Split" button shows two folders at once, side by side. It is in the row of tabs in Windows Style, in the toolbar in macOS Style and in the header in Linux Style. The new side asks what to show, and files can be dragged from one side to the other.
+- Split: the "Split" button shows two folders at once, side by side. It is in the row of tabs in Windows Style, in the toolbar in macOS Style and in the header in Linux Style. Files can be dragged from one side to the other.
 - Side bar: pinned folders and clouds can be put in another order, by dragging or with "Move up" and "Move down" in their menu.
+- The Console button runs a fixed list of rclone commands inside the app. It is no shell and starts no other program.
+- Each cloud shows the logo of its service, to tell them apart. iCloud Drive has our own icon.
 - macOS Style is new in this edition.
 
 On code execution (guidelines 2.5.2 / 4.7): this build spawns no processes and downloads no code. The rclone engine is statically bundled and runs in-process, which is why mounting a cloud as a disk and archive create/extract are absent from this edition.
@@ -225,12 +227,10 @@ On the com.apple.security.network.server entitlement (guideline 2.4.5): it is us
 these notes. Write that paragraph anew for each version, or take it out; `tool/test_store_pages.py`
 refuses an old one. `asc-version.yml` with `notes` sends these notes.
 
-⚠️ Do **not** mention the command console in these notes, and do not include it in a
-screenshot. **Open question for the owner:** 1.2.1 gives the console a button that a reviewer
-sees, and 2.3.1(a) asks for new features to be named. A sentence that gives nobody a command to
-try: "The Console button runs a fixed list of rclone commands inside the app. It is not a shell
-and starts no other program." `tool/asc_build.py` refuses notes with the word "console", so
-that check has to change with it.
+⚠️ **The console:** 1.2.1 gives it a button that a reviewer sees, and 2.3.1(a) asks for new
+features to be named, so the notes say what it is in one fixed sentence. Never give a command to
+try, and never show it in a screenshot. `tool/asc_build.py` lets that sentence through
+(`CONSOLE_NOTE` in `tool/listing_fields.py`) and refuses every other word about the console.
 
 ## Screenshots — Mac, 1280×800 / 1440×900 / 2560×1600 / 2880×1800
 

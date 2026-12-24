@@ -174,8 +174,10 @@ The first time it opens, the app asks which look to use. Press "Use this look"; 
 To try it without configuring a real cloud account: open "On My iPhone" on the home page with one tap, or on an iPad "On My iPad" with a double tap. That is the app's own Documents folder. The Files app shows it under the same name, as Airclone. Files can be added there from Files and then copied or moved within the app, which exercises the same transfer engine used for cloud remotes.
 
 NEW IN 1.2.1
-- Split: the "Split" button shows two folders at once, side by side, or one above the other when the screen is narrow. On an iPhone it is in the bar at the bottom. On an iPad it is in the row of tabs in Windows Style and in the header in Linux Style. The new side asks what to show.
+- Split: the "Split" button shows two folders at once, side by side, or one above the other when the screen is narrow. On an iPhone it is in the bar at the bottom, on an iPad at the top.
 - Pinned folders and clouds can be put in another order with "Move up" and "Move down" in their menu.
+- The Console button runs a fixed list of rclone commands inside the app. It is no shell and starts no other program.
+- Each cloud shows the logo of its service, to tell them apart. iCloud Drive has our own icon.
 
 To try a cloud remote, tap "Add a remote" on the home page and pick any provider; the app walks through that provider's normal setup.
 
@@ -187,9 +189,9 @@ WHAT THE APP DOES, AND FOR WHOM (guideline 2.1). Airclone browses, previews, tra
 
 EXTERNAL SERVICES. rclone (MIT licence) is the transfer engine, compiled INTO the app as a static library and run in-process; nothing is downloaded or executed at runtime. Airclone is an independent companion to rclone and is not affiliated with, sponsored by, or endorsed by the rclone project. The only other external parties are the storage providers the user chooses to configure, contacted directly from the device with the user's own credentials. There are no analytics, no telemetry, no crash reporting, no advertising SDKs, no authentication service, no payment processor and no AI services. The app makes no request to any server we operate, because we operate none.
 
-REGIONAL DIFFERENCES. Features and content are identical in every region. France is excluded from availability purely for export-compliance administrative reasons (its separate encryption declaration) and this reflects no difference in the app.
+REGIONAL DIFFERENCES. Features and content are identical in every region. France is excluded from availability only because of its separate encryption declaration; the app is the same.
 
-REGULATED INDUSTRY / THIRD-PARTY MATERIAL. The app operates in no regulated industry and provides no regulated service. The only third-party material is the rclone engine, used under its MIT licence, which permits binary redistribution; the licence and attribution ship in the app and the source is public at https://github.com/GigaionLLC/Airclone
+REGULATED INDUSTRY / THIRD-PARTY MATERIAL. The app operates in no regulated industry and provides no regulated service. The third-party material is the logos of cloud services, shown to identify the user's connections, and the rclone engine, used under its MIT licence, which permits binary redistribution; the licence and attribution ship in the app and the source is public at https://github.com/GigaionLLC/Airclone
 
 ACCOUNTS AND PURCHASES. There is no account registration, login or account deletion, no in-app purchase or subscription, and no user-generated content or social features.
 ```
@@ -198,8 +200,7 @@ ACCOUNTS AND PURCHASES. There is no account registration, login or account delet
 these notes. Write that paragraph anew for each version, or take it out; `tool/test_store_pages.py`
 refuses an old one. `asc-version.yml` with `notes` sends these notes.
 
-⚠️ Do **not** mention the command console in these notes, and do not show it in a
-screenshot. The open question about its new button is in
+⚠️ **The console** is named in one fixed sentence and in no picture. Why is in
 [the Mac listing](listing-en-US.md#app-review-information).
 
 ## Related

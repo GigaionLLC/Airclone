@@ -273,7 +273,8 @@ class RepoDocumentsTest(unittest.TestCase):
                 # That tool looks for these words, wherever they come first.
                 self.assertEqual(doc.count("Notes (4,000 max):"), 1)
                 notes = lf.field(doc, "App Review Information", 4000)
-                self.assertNotRegex(notes, r"(?i)\bconsole\b|\bfree\b")
+                self.assertEqual(notes.count(lf.CONSOLE_NOTE), 1)
+                self.assertNotRegex(notes.replace(lf.CONSOLE_NOTE, ""), r"(?i)console|\bfree\b")
                 for named in re.findall(r"NEW IN (\d+(?:\.\d+)+)", notes):
                     self.assertGreaterEqual(tuple(map(int, named.split("."))), self.app_version())
 

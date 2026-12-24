@@ -6,7 +6,8 @@ Airclone shows a logo only to say which service a connection leads to. None of t
 recommends Airclone.
 
 - **Where they come from:** from the owner's own website, on 2026-12-24. The address is in the table.
-- **What we changed:** nothing but the size. A few came as an icon file (`.ico`) and were saved as PNG. In a dark
+- **What we changed:** nothing but the size. A few came as an icon file (`.ico`) and were saved as PNG, and
+  `premiumize.svg` lost the notes of a drawing program, which are not part of the picture. In a dark
   window some stand on a white square, because they are hard to see without it.
 - **SVG** wherever the owner offers a sign without the name as SVG, else the owner's largest picture. We never draw one ourselves.
 
