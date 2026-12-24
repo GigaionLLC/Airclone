@@ -115,8 +115,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (start.trouble == null) return;
     // Before the question how Airclone should look, which waits for this to be
     // closed: without the news it would seem to be a new installation.
-    await showSettingsNotice(context, start);
+    final look = await showSettingsNotice(context, start);
     await settingsTroubleTold();
+    if (look && mounted) await showTasksDialog(context);
   }
 
   /// Airclone stopped using a beta of rclone by itself, now or in a run that

@@ -19,6 +19,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -30,6 +31,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
 import 'host_platform.dart';
+import 'scheduler_pause.dart';
 import 'settings_copy.dart';
 
 /// Where the copy of a damaged file is, until the user has been told.
@@ -38,6 +40,10 @@ const kDamagedSettingsKey = 'settings_damaged_copy';
 /// The same when the last good copy was put in its place: when that was made,
 /// a `|`, and where the damaged file is.
 const kPutBackSettingsKey = 'settings_put_back';
+
+/// When an older Airclone started with default settings although there was a good
+/// copy: from when that was, a `|`, and where it is kept.
+const kEarlierSettingsKey = 'settings_earlier_copy';
 
 enum SettingsTrouble {
   /// The file was damaged and is kept under another name. The last good copy
@@ -50,6 +56,10 @@ enum SettingsTrouble {
   /// It was damaged and is kept under another name, and there was no copy.
   setAside,
 
+  /// The same, but an Airclone older than 1.2.1 found it, which does not know the
+  /// copy. That is kept under another name.
+  earlierCopy,
+
   /// It is damaged and could not be renamed.
   damaged,
 
@@ -60,24 +70,34 @@ enum SettingsTrouble {
 /// How the settings were opened.
 @immutable
 class SettingsStart {
-  const SettingsStart({this.trouble, this.path, this.copyFrom});
+  const SettingsStart({
+    this.trouble,
+    this.path,
+    this.copyFrom,
+    this.tasksWait = false,
+  });
 
   /// What the user has to be told, if anything.
   final SettingsTrouble? trouble;
 
-  /// The damaged or locked file, or the copy that was not put in its place. Null
+  /// The damaged or locked file, or the copy when that is not in its place. Null
   /// when the system does not say.
   final String? path;
 
-  /// From when the copy is that was put back.
+  /// From when the copy is.
   final DateTime? copyFrom;
+
+  /// Whether nothing scheduled runs until the user has looked at the tasks that
+  /// came back with the copy.
+  final bool tasksWait;
 
   /// False when this run started from defaults although other settings are
   /// stored. Nothing outside the app may then be changed to match them.
   bool get stored =>
       trouble == null ||
       trouble == SettingsTrouble.putBack ||
-      trouble == SettingsTrouble.setAside;
+      trouble == SettingsTrouble.setAside ||
+      trouble == SettingsTrouble.earlierCopy;
 }
 
 /// [openSettings]'s answer, from `main()`.
@@ -159,6 +179,33 @@ Future<String?> _setAside(File file) async {
   }
 }
 
+/// What is stored in [settings] before they go on in the place of a damaged file,
+/// which is kept as [aside]: that the user has to be told, and that nothing
+/// scheduled runs before somebody has looked at the tasks. Together with them,
+/// so that neither can get lost.
+void _asPutBack(Map<String, dynamic> settings, DateTime from, String aside) {
+  settings
+    ..remove('flutter.$kDamagedSettingsKey')
+    ..['flutter.$kPutBackSettingsKey'] =
+        '${from.toUtc().toIso8601String()}|$aside';
+  const paused = 'flutter.$kSchedulerPausedKey';
+  // A reason that is there already says more.
+  if (_anyScheduled(settings['flutter.transfer_tasks']) &&
+      SchedulerPause.decode(settings[paused]) == null) {
+    settings[paused] = jsonEncode(SchedulerPause.putBack(from).toJson());
+  }
+}
+
+bool _anyScheduled(Object? tasks) {
+  if (tasks == null) return false;
+  try {
+    final list = jsonDecode(tasks as String) as List;
+    return list.any((t) => (t as Map)['schedule'] != null);
+  } catch (_) {
+    return true; // To be on the safe side.
+  }
+}
+
 /// Puts the last good copy in the place of the damaged file. Null when there is
 /// none, and otherwise whether the file is good now.
 Future<bool?> _putBack(
@@ -176,11 +223,7 @@ Future<bool?> _putBack(
       final aside = await _asideOf(settings.file);
       final done = await settings.putBack(
         aside,
-        note: {
-          'flutter.$kPutBackSettingsKey':
-              '${from.toUtc().toIso8601String()}|$aside',
-        },
-        without: {'flutter.$kDamagedSettingsKey'},
+        (it) => _asPutBack(it, from, aside),
       );
       if (done) return true;
     } catch (_) {
@@ -198,16 +241,57 @@ Future<DateTime?> _from(File copy) async {
   }
 }
 
+/// Keeps the copy under another name when an older Airclone has found the damage:
+/// it is from before that, and the next one would replace it. It is never put
+/// back unasked, as the user may have set up everything again. False when that did
+/// not work and the copy has to stay as it is.
+Future<bool> _keepEarlier(
+  SettingsCopy settings,
+  SharedPreferences prefs,
+  ReadFile read,
+  Duration pause,
+) async {
+  final damaged = prefs.get(kDamagedSettingsKey);
+  if (damaged is! String || prefs.containsKey(kEarlierSettingsKey)) return true;
+  try {
+    final (state, any) = await _check(settings.copy, read, pause);
+    if (state == _State.unreadable) return false;
+    if (state == _State.damaged || !any) return true;
+    // One that was made since then knows of the same damage.
+    final now = settingsIn(await settings.copy.readAsBytes())!;
+    if (now['flutter.$kDamagedSettingsKey'] == damaged) return true;
+    final from = (await settings.copy.lastModified()).toUtc();
+    final stamp = from.toIso8601String().substring(0, 19).replaceAll(':', '-');
+    final path =
+        '${settings.copy.path.replaceFirst(RegExp(r'\.json$'), '')}-$stamp.json';
+    // Whoever puts it in place by hand is told the same as when Airclone does.
+    await settings.keepAs(path, (it) => _asPutBack(it, from, damaged));
+    return await prefs.setString(
+      kEarlierSettingsKey,
+      '${from.toIso8601String()}|$path',
+    );
+  } catch (_) {
+    return false;
+  }
+}
+
 /// What the user has still to be told about a damaged file.
 SettingsStart _toTell(SharedPreferences prefs) {
-  if (prefs.get(kPutBackSettingsKey) case final String said
-      when said.contains('|')) {
-    final end = said.indexOf('|');
-    return SettingsStart(
-      trouble: SettingsTrouble.putBack,
-      path: said.substring(end + 1),
-      copyFrom: DateTime.tryParse(said.substring(0, end)),
-    );
+  for (final (key, trouble) in [
+    (kPutBackSettingsKey, SettingsTrouble.putBack),
+    (kEarlierSettingsKey, SettingsTrouble.earlierCopy),
+  ]) {
+    if (prefs.get(key) case final String said when said.contains('|')) {
+      final end = said.indexOf('|');
+      return SettingsStart(
+        trouble: trouble,
+        path: said.substring(end + 1),
+        copyFrom: DateTime.tryParse(said.substring(0, end)),
+        tasksWait:
+            trouble == SettingsTrouble.putBack &&
+            SchedulerPause.decode(prefs.get(kSchedulerPausedKey)) != null,
+      );
+    }
   }
   return switch (prefs.get(kDamagedSettingsKey)) {
     final String path => SettingsStart(
@@ -254,7 +338,13 @@ Future<SettingsStart> openSettings({
       // Another Airclone emptied the file to write it again, just before the
       // plugin read it. The first change here would then replace everything.
       if (any && prefs.getKeys().isEmpty) throw StateError('being written');
-      if (copy != null) await prefs.setString(kDamagedSettingsKey, copy);
+      if (copy != null) {
+        await prefs.setString(kDamagedSettingsKey, copy);
+      } else if (settings != null &&
+          !await _keepEarlier(settings, prefs, read, pause)) {
+        // Tried again, and told, at the next start.
+        return const SettingsStart();
+      }
       final start = _toTell(prefs);
       if (settings != null) {
         SharedPreferencesStorePlatform.instance = WatchedStore(
@@ -293,7 +383,11 @@ void _storeInMemory() => SharedPreferencesStorePlatform.instance =
 Future<void> settingsTroubleTold() async {
   try {
     final prefs = await SharedPreferences.getInstance();
-    for (final key in [kDamagedSettingsKey, kPutBackSettingsKey]) {
+    for (final key in [
+      kDamagedSettingsKey,
+      kPutBackSettingsKey,
+      kEarlierSettingsKey,
+    ]) {
       if (prefs.containsKey(key)) await prefs.remove(key);
     }
   } catch (_) {
@@ -321,7 +415,8 @@ Future<String?> settingsProblemUnattended({
       // made, and nobody would hear of that before the task runs.
       final way = kept == _State.fine && whole
           ? 'Open Airclone once to go on with its last good copy, or put that '
-                'in its place yourself: ${copy.path}.'
+                'in its place yourself: ${copy.path}. A scheduled task that was '
+                'changed or deleted after it was made is in it as it was.'
           : 'Open Airclone once, or rename that file, to go on with default '
                 'settings.';
       return 'the settings file is damaged and was left as it is: '

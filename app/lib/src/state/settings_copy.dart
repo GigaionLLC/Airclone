@@ -126,21 +126,39 @@ class SettingsCopy {
     }
   }
 
-  /// Puts the copy, and [note] with it, in the place of the file, which is
-  /// damaged and is kept as [aside]. Not when that has become good meanwhile:
-  /// another Airclone was faster. Returns whether the file is good now. If it is
-  /// not, nothing has changed.
+  /// A new file with what is in the copy, after [change].
+  Future<File> _changed(void Function(Map<String, dynamic>) change) async {
+    final settings = settingsIn(await copy.readAsBytes())!;
+    change(settings);
+    return _write(utf8.encode(jsonEncode(settings)));
+  }
+
+  /// Keeps what is in the copy as [path] too, after [change]. Throws when that
+  /// does not work.
+  Future<void> keepAs(
+    String path,
+    void Function(Map<String, dynamic>) change,
+  ) async {
+    final next = await _changed(change);
+    try {
+      await next.rename(path);
+    } catch (_) {
+      await _delete(next);
+      rethrow;
+    }
+  }
+
+  /// Puts the copy, after [change], in the place of the file, which is damaged
+  /// and is kept as [aside]. Not when that has become good meanwhile: another
+  /// Airclone was faster. Returns whether the file is good now. If it is not,
+  /// nothing has changed.
   Future<bool> putBack(
-    String aside, {
-    required Map<String, String> note,
-    Set<String> without = const {},
-  }) async {
+    String aside,
+    void Function(Map<String, dynamic>) change,
+  ) async {
     File? next, kept;
     try {
-      final settings = settingsIn(await copy.readAsBytes())!
-        ..removeWhere((key, _) => without.contains(key))
-        ..addAll(note);
-      next = await _write(utf8.encode(jsonEncode(settings)));
+      next = await _changed(change);
       // A copy, not a new name: an Airclone that starts while there is no file
       // takes that for a new installation. The rename below leaves none for a
       // moment on Windows, which is why [openSettings] looks twice.

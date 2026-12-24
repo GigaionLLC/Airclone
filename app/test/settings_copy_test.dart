@@ -8,11 +8,23 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:airclone/src/headless/headless_runner.dart';
+import 'package:airclone/src/state/engine_controller.dart' as engine;
+import 'package:airclone/src/state/scheduler_controller.dart';
+import 'package:airclone/src/state/scheduler_pause.dart';
 import 'package:airclone/src/state/settings_copy.dart';
 import 'package:airclone/src/state/settings_file.dart';
+import 'package:airclone/src/state/task_run_gate.dart';
+import 'package:airclone/src/state/task_schedule.dart';
+import 'package:airclone/src/state/tasks_controller.dart';
+import 'package:airclone/src/state/transfer_options.dart';
+import 'package:airclone/src/state/transfer_service.dart';
+import 'package:airclone/src/state/windows_task_scheduler.dart';
 import 'package:airclone/src/ui/settings_notice.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
+import 'package:airclone_rc/airclone_rc.dart' show RcloneClient;
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 // ignore: depend_on_referenced_packages
 import 'package:path_provider_linux/path_provider_linux.dart';
@@ -28,6 +40,63 @@ class _Folder extends PathProviderLinux {
   @override
   Future<String?> getApplicationSupportPath() async => path;
 }
+
+/// An engine that is ready, with something in the source of every task.
+class _Client implements RcloneClient {
+  @override
+  Future<Map<String, dynamic>> rpc(
+    String method, [
+    Map<String, dynamic>? params,
+  ]) async => {
+    'list': [
+      {'Name': 'a.jpg', 'Path': 'a.jpg', 'IsDir': false, 'Size': 1},
+    ],
+  };
+  @override
+  noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+class _Engine extends engine.EngineController {
+  @override
+  engine.EngineUi build() =>
+      engine.EngineUi(phase: engine.EnginePhase.ready, client: _Client());
+}
+
+/// Notes what is started instead of starting it.
+class _Transfers implements TransferService {
+  final started = <String>[];
+  @override
+  Future<int> transferAdvancedRaw({
+    required String srcFs,
+    required String dstFs,
+    required String srcLabel,
+    required String dstLabel,
+    required TransferOptions options,
+    bool forceResync = false,
+    bool inBackground = false,
+  }) async {
+    started.add('${options.mode.name} $srcFs -> $dstFs');
+    return started.length;
+  }
+
+  @override
+  noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+/// An hourly one-way sync, which is due.
+final _sync = TransferTask(
+  id: 'nightly',
+  name: 'nightly',
+  srcFs: 'photos:',
+  srcLabel: 'photos:',
+  dstFs: 'backup:',
+  dstLabel: 'backup:',
+  options: const TransferOptions(mode: TransferMode.sync),
+  schedule: const TaskSchedule(
+    kind: ScheduleKind.interval,
+    intervalMinutes: 60,
+  ),
+);
 
 const _secret = 'hunter2-not-for-logs';
 
@@ -255,7 +324,7 @@ void main() {
       const now = '{"flutter.themeMode":"light"}';
       file.writeAsStringSync(now);
       expect(
-        await settings.putBack('${folder.path}/aside.json', note: const {}),
+        await settings.putBack('${folder.path}/aside.json', (_) {}),
         isTrue,
       );
       expect(file.readAsStringSync(), now);
@@ -277,6 +346,186 @@ void main() {
       final start = await open();
       expect(start.trouble, SettingsTrouble.setAside);
       expect(File(start.path!).lengthSync(), 0);
+    });
+  });
+
+  group('scheduled tasks wait after that', () {
+    final before = jsonEncode({
+      ..._mine,
+      'flutter.transfer_tasks': jsonEncode([_sync.toJson()]),
+    });
+
+    /// What the scheduler of the opened app starts now.
+    Future<(ProviderContainer, List<String>)> tick() async {
+      final transfers = _Transfers();
+      final c = ProviderContainer(
+        overrides: [
+          engine.engineControllerProvider.overrideWith(_Engine.new),
+          transferServiceProvider.overrideWithValue(transfers),
+          taskRunLocksProvider.overrideWithValue(
+            TaskRunLocks(baseDir: () async => folder, useNameServer: false),
+          ),
+          windowsTaskSchedulerProvider.overrideWithValue(
+            WindowsTaskScheduler(
+              runner: (_, _) async => ProcessResult(0, 1, '', ''),
+            ),
+          ),
+        ],
+      );
+      addTearDown(c.dispose);
+      c.read(schedulerPausedProvider);
+      await c.read(tasksProvider.notifier).ready;
+      c.read(schedulerProvider.notifier).tick();
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      return (c, transfers.started);
+    }
+
+    test('until somebody has looked: one can have been deleted', () async {
+      file.writeAsStringSync(before);
+      await open();
+      // Deleted, and the power is gone before the copy is renewed.
+      await (await SharedPreferences.getInstance()).setString(
+        'transfer_tasks',
+        '[]',
+      );
+      file.writeAsBytesSync(List.filled(200, 0));
+
+      restart();
+      final start = await open();
+      expect(start.trouble, SettingsTrouble.putBack);
+      expect(start.tasksWait, isTrue);
+      expect((await tick()).$2, isEmpty);
+      final alone = await runHeadlessInProcess(['--run-due']);
+      expect(alone.summary.join(), contains('settings put back from a copy'));
+
+      // Closing the message is not yet looking at the tasks.
+      await settingsTroubleTold();
+      restart();
+      expect((await open()).trouble, isNull);
+      final (c, started) = await tick();
+      expect(started, isEmpty);
+      expect(
+        c.read(schedulerPausedProvider)!.copyFrom,
+        start.copyFrom!.toLocal(),
+      );
+    });
+
+    test('and run again after Resume', () async {
+      settings.copy.writeAsStringSync(before);
+      file.writeAsStringSync('');
+      await open();
+      final (c, started) = await tick();
+      expect(started, isEmpty);
+      await c.read(schedulerPausedProvider.notifier).resume();
+      c.read(schedulerProvider.notifier).tick();
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(started, ['sync photos: -> backup:']);
+    });
+
+    test('with the reason they already had, if they did', () async {
+      final cap = SchedulerPause(
+        at: DateTime(2026, 1, 4),
+        taskId: 'nightly',
+        taskName: 'photos: -> backup:',
+        reason: 'too many deletes',
+      );
+      for (final (stored, name) in [
+        (jsonEncode(cap.toJson()), cap.taskName),
+        ('not json', 'settings put back from a copy'),
+      ]) {
+        settings.copy.writeAsStringSync(
+          jsonEncode({
+            ...jsonDecode(before) as Map<String, dynamic>,
+            'flutter.scheduler_paused': stored,
+          }),
+        );
+        file.writeAsStringSync('');
+        restart();
+        expect((await open()).tasksWait, isTrue);
+        final (c, started) = await tick();
+        expect(started, isEmpty);
+        expect(c.read(schedulerPausedProvider)!.taskName, name);
+      }
+    });
+
+    test('but with nothing scheduled there is nothing to wait for', () async {
+      settings.copy.writeAsStringSync(_healthy);
+      file.writeAsStringSync('');
+      expect((await open()).tasksWait, isFalse);
+      final p = await SharedPreferences.getInstance();
+      expect(p.containsKey(kSchedulerPausedKey), isFalse);
+    });
+  });
+
+  // An Airclone older than 1.2.1 does not know the copy.
+  group('when an older Airclone went on with default settings', () {
+    final from = DateTime.utc(2026, 1, 5, 8);
+    final before = jsonEncode({
+      ..._mine,
+      'flutter.transfer_tasks': jsonEncode([_sync.toJson()]),
+    });
+    final defaults = jsonEncode({
+      'flutter.$kDamagedSettingsKey': '/data/damaged.json',
+      'flutter.themeMode': 'light',
+    });
+    setUp(() {
+      settings.copy.writeAsStringSync(before);
+      settings.copy.setLastModifiedSync(from);
+      file.writeAsStringSync(defaults);
+    });
+    List<String> earlier() => [
+      for (final n in names())
+        if (n.startsWith('shared_preferences-last-good-')) n,
+    ];
+
+    test('the copy from before is kept, and named until it is read', () async {
+      var start = await open();
+      for (var i = 0; i < 2; i++) {
+        expect(start.trouble, SettingsTrouble.earlierCopy);
+        expect(start.stored, isTrue);
+        expect(start.copyFrom, from);
+        expect(start.path, endsWith(earlier().single));
+        // Nothing is put back unasked, and the copy goes on as always.
+        final p = await SharedPreferences.getInstance();
+        expect(p.getString('themeMode'), 'light');
+        expect(p.getString('transfer_tasks'), isNull);
+        expect(settings.copy.readAsBytesSync(), file.readAsBytesSync());
+        restart();
+        start = await open();
+      }
+      await settingsTroubleTold();
+      restart();
+      expect((await open()).trouble, isNull);
+      expect(earlier(), hasLength(1));
+    });
+
+    test('and put in place by hand it is like one put back', () async {
+      File((await open()).path!).renameSync(file.path);
+      restart();
+      final start = await open();
+      expect(start.trouble, SettingsTrouble.putBack);
+      expect((start.copyFrom, start.path), (from, '/data/damaged.json'));
+      expect(start.tasksWait, isTrue);
+      final p = await SharedPreferences.getInstance();
+      expect(p.getString('themeMode'), 'dark');
+    });
+
+    test('and is not lost when that does not work', () async {
+      final full = block();
+      expect((await open()).trouble, isNull);
+      final p = await SharedPreferences.getInstance();
+      await p.setString('themeMode', 'dark');
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      expect(settings.copy.readAsStringSync(), before);
+      full.parent.deleteSync(recursive: true);
+      restart();
+      expect((await open()).trouble, SettingsTrouble.earlierCopy);
+    });
+
+    test('but one made since then is not from before', () async {
+      settings.copy.writeAsStringSync(defaults);
+      expect((await open()).trouble, SettingsTrouble.setAside);
+      expect(earlier(), isEmpty);
     });
   });
 
@@ -396,6 +645,7 @@ void main() {
   for (final (trouble, title) in [
     (SettingsTrouble.putBack, 'Your settings are back from a copy'),
     (SettingsTrouble.notPutBack, 'Your settings file is damaged'),
+    (SettingsTrouble.earlierCopy, 'Airclone started with default settings'),
   ]) {
     testWidgets('the user hears of it: ${trouble.name}', (t) async {
       await t.pumpWidget(

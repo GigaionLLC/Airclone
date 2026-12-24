@@ -15,6 +15,7 @@ import 'package:airclone/src/state/look_intro.dart';
 import 'package:airclone/src/state/scheduler_registration.dart';
 import 'package:airclone/src/state/settings_controller.dart';
 import 'package:airclone/src/state/settings_copy.dart';
+import 'package:airclone/src/state/scheduler_pause.dart';
 import 'package:airclone/src/state/settings_file.dart';
 import 'package:airclone/src/state/tasks_controller.dart';
 import 'package:airclone/src/state/windows_task_scheduler.dart';
@@ -434,6 +435,45 @@ void main() {
       await tester.pumpAndSettle();
       expect(p.containsKey(kDamagedSettingsKey), isFalse);
     }, variant: shellPlatform);
+
+    for (final look in [true, false]) {
+      testWidgets('can go from there to the paused tasks: $look', (t) async {
+        final from = DateTime(2026, 1, 5, 14, 20);
+        await pumpApp(
+          t,
+          prefs: {
+            kPutBackSettingsKey: '${from.toIso8601String()}|/data/x.json',
+            kSchedulerPausedKey: jsonEncode(
+              SchedulerPause.putBack(from).toJson(),
+            ),
+          },
+          overrides: [
+            settingsStartProvider.overrideWithValue(
+              SettingsStart(
+                trouble: SettingsTrouble.putBack,
+                path: '/data/x.json',
+                copyFrom: from,
+                tasksWait: true,
+              ),
+            ),
+          ],
+        );
+        await t.pumpAndSettle();
+        expect(
+          find.textContaining('scheduled tasks are paused'),
+          findsOneWidget,
+        );
+        await t.tap(find.text(look ? 'Show my tasks' : 'Later'));
+        await t.pumpAndSettle();
+        expect(
+          find.text('Scheduling is paused'),
+          look ? findsOneWidget : findsNothing,
+        );
+        final p = await SharedPreferences.getInstance();
+        expect(p.containsKey(kPutBackSettingsKey), isFalse);
+        expect(p.containsKey(kSchedulerPausedKey), isTrue);
+      }, variant: shellPlatform);
+    }
 
     testWidgets('is told before the look page, which comes after it', (
       tester,

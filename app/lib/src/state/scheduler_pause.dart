@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+const kSchedulerPausedKey = 'scheduler_paused';
+
 /// Why the scheduler stopped, or null while it is running.
 ///
 /// A scheduled one-way Sync deletes whatever the source no longer has. When that
@@ -22,7 +24,23 @@ class SchedulerPause {
     required this.taskId,
     required this.taskName,
     required this.reason,
+    this.copyFrom,
   });
+
+  /// The settings came back from a copy that was made at [from]. A task in it can
+  /// have been changed or deleted since, and a one-way Sync that is gone would
+  /// delete files again. An Airclone older than 1.2.1 shows the name and the
+  /// reason only.
+  SchedulerPause.putBack(DateTime from)
+    : this(
+        at: DateTime.now(),
+        taskId: '',
+        taskName: 'settings put back from a copy',
+        reason:
+            'The settings came back from a copy. A task that was changed or '
+            'deleted after it was made may be back as it was.',
+        copyFrom: from,
+      );
 
   /// When the run that tripped it finished.
   final DateTime at;
@@ -35,12 +53,26 @@ class SchedulerPause {
   /// of an error is one more thing that can be wrong.
   final String reason;
 
+  /// Only for [SchedulerPause.putBack].
+  final DateTime? copyFrom;
+
   Map<String, dynamic> toJson() => {
     'at': at.toIso8601String(),
     'taskId': taskId,
     'taskName': taskName,
     'reason': reason,
+    if (copyFrom case final from?) 'copyFrom': from.toUtc().toIso8601String(),
   };
+
+  /// What is stored; null when that cannot be read.
+  static SchedulerPause? decode(Object? stored) {
+    try {
+      final j = jsonDecode(stored as String);
+      return fromJson((j as Map).cast<String, dynamic>());
+    } catch (_) {
+      return null;
+    }
+  }
 
   static SchedulerPause? fromJson(Map<String, dynamic> j) {
     final at = DateTime.tryParse((j['at'] ?? '').toString());
@@ -50,6 +82,7 @@ class SchedulerPause {
       taskId: (j['taskId'] ?? '').toString(),
       taskName: (j['taskName'] ?? '').toString(),
       reason: (j['reason'] ?? '').toString(),
+      copyFrom: DateTime.tryParse('${j['copyFrom']}')?.toLocal(),
     );
   }
 }
@@ -57,7 +90,7 @@ class SchedulerPause {
 /// Persisted, because a pause that forgets itself on restart is not a pause. The
 /// whole point is that a human looks before anything runs again.
 class SchedulerPaused extends Notifier<SchedulerPause?> {
-  static const _key = 'scheduler_paused';
+  static const _key = kSchedulerPausedKey;
 
   @override
   SchedulerPause? build() {

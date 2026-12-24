@@ -6,13 +6,14 @@ import 'explorer/explorer_file_area_details.dart' show explorerDate;
 import 'theme/tokens.dart';
 
 /// Tells the user that Airclone started without their settings, and where the
-/// file is. Completes when they have closed it, or at once with nothing to tell.
-Future<void> showSettingsNotice(
+/// file is. Completes when they have closed it, or at once with nothing to tell:
+/// true when they want to see their scheduled tasks.
+Future<bool> showSettingsNotice(
   BuildContext context,
   SettingsStart start,
 ) async {
   final trouble = start.trouble;
-  if (trouble == null) return;
+  if (trouble == null) return false;
   const untouched =
       'Your files, and the cloud connections rclone has saved, were not '
       'changed.';
@@ -20,13 +21,18 @@ Future<void> showSettingsNotice(
     '' => '',
     final date => ' from $date',
   };
+  final wait = start.tasksWait
+      ? '\n\nYour scheduled tasks are paused, because one that you changed or '
+            'deleted after that may be back as it was. Look through them, then '
+            'press Resume above the list.'
+      : '';
   final (title, text) = switch (trouble) {
     SettingsTrouble.putBack => (
       'Your settings are back from a copy',
       'The file with your settings was damaged, so Airclone goes on with its '
           'copy$from. If you changed anything after that, such as a scheduled '
-          'task or a favorite, please do it again. $untouched\n\nThe damaged '
-          'file is kept here:',
+          'task or a favorite, please do it again. $untouched$wait\n\nThe '
+          'damaged file is kept here:',
     ),
     SettingsTrouble.notPutBack => (
       'Your settings file is damaged',
@@ -42,6 +48,14 @@ Future<void> showSettingsNotice(
       'The file with your settings was damaged and could not be read. Your '
           'scheduled tasks, favorites and other choices were in it, so please '
           'set them up again. $untouched\n\nThe damaged file is kept here:',
+    ),
+    SettingsTrouble.earlierCopy => (
+      'Airclone started with default settings',
+      'The file with your settings was damaged, and an older Airclone went on '
+          'without them. A copy of your settings$from is still there. '
+          '$untouched\n\nTo go back to it, quit Airclone and put the copy in '
+          'the place of shared_preferences.json, in the same folder. What you '
+          'have set since then is lost in that case. The copy is kept here:',
     ),
     SettingsTrouble.damaged => (
       'Your settings file is damaged',
@@ -59,7 +73,7 @@ Future<void> showSettingsNotice(
           'again to try once more.',
     ),
   };
-  await showDialog<void>(
+  final look = await showDialog<bool>(
     context: context,
     // It is said only once, so a stray click must not close it unread.
     barrierDismissible: false,
@@ -82,13 +96,19 @@ Future<void> showSettingsNotice(
           ],
         ),
         actions: [
+          if (start.tasksWait)
+            TextButton(
+              onPressed: () => Navigator.pop(dctx),
+              child: const Text('Later'),
+            ),
           FilledButton(
             autofocus: true,
-            onPressed: () => Navigator.pop(dctx),
-            child: const Text('OK'),
+            onPressed: () => Navigator.pop(dctx, start.tasksWait),
+            child: Text(start.tasksWait ? 'Show my tasks' : 'OK'),
           ),
         ],
       ),
     ),
   );
+  return look ?? false;
 }

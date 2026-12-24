@@ -270,6 +270,11 @@ timeout and no automatic recovery — the whole point is that a person looks fir
 The pause survives closing and reopening Airclone, and a background run on
 Windows or Android checks it too and refuses to run anything while it stands.
 
+The same banner appears when Airclone had to go back to a
+[copy of your settings](troubleshooting.md#your-settings-came-back-from-a-copy-or-airclone-started-with-default-settings):
+a task that you changed or deleted after the copy was made may be back as it was. Look through the list,
+then press `Resume`.
+
 ### The refusal that the cap cannot cover
 
 A cap of 100 files still allows a destination holding 80 to be wiped. So a
