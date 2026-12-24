@@ -108,6 +108,10 @@ along as the in-app marker, which is how a drop region tells our own drag from a
      **server-side** copy; across two remotes the same call streams.
    - A directory → `sync/copy` / `sync/move`. A `stat` that *failed* also takes this branch — the
      directory-safe fallback, because treating a folder as a file is the worse mistake.
+   - A link on a disk that is **copied** by itself → what it leads to (asked with `listFs`), unless the
+     destination is in there. A **move** takes the link, so it never empties what is behind it.
+   - After a folder from a disk, `TransferService._linksIn` lists the links that rclone left out, which it
+     only logs. They become `Job.notice` of a job that went well, shown in every transfers list.
    - OS → remote is the same call with a `local` fs on one side; a download is its mirror.
 3. **Run async** with `_async:true` + a `_group`; a **single shared ~1 Hz poller** reads
    `core/stats {group}` + `job/status` and feeds per-file + aggregate progress/ETA into the Job panel.

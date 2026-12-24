@@ -8,6 +8,7 @@ import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/disk_identity.dart';
 import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/jobs_controller.dart';
+import 'package:airclone/src/state/transfer_options.dart';
 import 'package:airclone/src/state/transfer_service.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -186,6 +187,7 @@ void main() {
       }
       final config = File('$root/r.conf')
         ..writeAsStringSync(
+          '[here]\ntype = local\ncopy_links = true\n'
           '[far]\ntype = combine\nupstreams = up=$root/other\n'
           '[hidden]\ntype = crypt\nremote = $root/other\n'
           'filename_encryption = off\npassword = '
@@ -238,11 +240,12 @@ void main() {
       String target, {
       bool move = false,
       bool replaces = false,
+      Remote? from,
     }) async {
       await c
           .read(transferServiceProvider)
           .transfer(
-            srcRemote: disk,
+            srcRemote: from ?? disk,
             srcPath: path,
             dstRemote: to,
             dstPath: target,
@@ -331,6 +334,114 @@ void main() {
       expect(far.status, JobStatus.failed);
       expect(tree('disk/target'), whole);
       expect(tree('other'), {'kept.txt'});
+    });
+
+    /// Two links, a file that only looks like one, and files.
+    void mixed() {
+      File('$root/disk/mixed/sub/a.txt').createSync(recursive: true);
+      File('$root/disk/mixed/real.txt.rclonelink').createSync();
+      link('disk/mixed/inner', '$root/disk/target');
+      link('disk/mixed/sub/up', '$root/disk/mixed');
+    }
+
+    const files = {'sub', 'sub/a.txt', 'real.txt.rclonelink'};
+
+    test('a copy of a folder says which links it left out', () async {
+      mixed();
+      link('disk/linked', '$root/disk/mixed');
+      for (final (path, to, target, at) in [
+        ('mixed', disk, 'new', 'disk/new'),
+        ('mixed', other, 'up/new', 'other/new'),
+        // A second time, when everything is there.
+        ('mixed', disk, 'new', 'disk/new'),
+        ('linked', disk, 'more', 'disk/more'),
+      ]) {
+        final job = await send(path, to, target);
+        expect((job.status, job.error), (JobStatus.success, null));
+        expect(job.notice, contains('2 links'), reason: '$path $target');
+        expect(job.notice, contains('inner, sub/up.'));
+        expect(tree(at), files);
+      }
+      final none = await send('target', disk, 'without');
+      expect((none.status, none.notice), (JobStatus.success, null));
+      // Only what looks like one.
+      File('$root/disk/target/b.rclonelink').createSync();
+      final still = await send('target', disk, 'without');
+      expect((still.status, still.notice), (JobStatus.success, null));
+    });
+
+    test('an engine that was told to follow links leaves none out', () async {
+      link('disk/target/out', '$root/other');
+      final follows = Remote(name: 'here', type: 'local', fs: 'here:$root/');
+      final job = await send('disk/target', disk, 'new', from: follows);
+      expect((job.status, job.notice), (JobStatus.success, null));
+      expect(tree('disk/new'), {...whole, 'out', 'out/kept.txt'});
+    });
+
+    test('a move says which links stayed, and does not guess', () async {
+      mixed();
+      final job = await send('mixed', other, 'up/new', move: true);
+      expect(job.status, JobStatus.failed);
+      expect(job.error, contains('2 links are still in the old folder'));
+      expect(job.error, contains('inner, sub/up.'));
+      expect(job.error, isNot(contains('same name')));
+      expect(job.error, isNot(contains('gain')));
+      expect(tree('other/new'), files);
+      expect(tree('disk/mixed'), {'sub', 'inner@', 'sub/up@'});
+      // Something else is left as well.
+      File('$root/disk/mixed/sub/a.txt').writeAsStringSync('another');
+      final both = await send('mixed', other, 'up/new', move: true);
+      expect(both.status, JobStatus.failed);
+      expect(both.error, contains('may have a file with the same name'));
+      expect(both.error, contains('2 links are still in the old folder'));
+      expect(tree('disk/mixed'), contains('sub/a.txt'));
+    });
+
+    // An encrypted remote shows neither a link nor a file that is not encrypted.
+    test('a move does not guess about what cannot be seen', () async {
+      File('$root/other/box/a.txt').createSync(recursive: true);
+      link('other/box/inner', '$root/disk/target');
+      const hidden = Remote(name: 'hidden', type: 'crypt', fs: 'hidden:');
+      for (final replaces in [false, true]) {
+        final job = await send(
+          'box',
+          disk,
+          'new',
+          from: hidden,
+          move: true,
+          replaces: replaces,
+        );
+        expect(job.status, JobStatus.failed);
+        expect(job.error, contains('sees no more files in the old folder'));
+        expect(job.error, contains('before you delete it'));
+        expect(job.error, isNot(contains('same name')));
+        expect(job.error, isNot(contains('gain')));
+        expect(tree('other/box'), {'a.txt', 'inner@'});
+      }
+    });
+
+    test('the transfer dialog and a task say it too', () async {
+      mixed();
+      Future<Job> run(TransferOptions options, String to) async {
+        await c
+            .read(transferServiceProvider)
+            .transferAdvanced(
+              srcRemote: disk,
+              srcPath: 'mixed',
+              dstRemote: disk,
+              dstPath: to,
+              options: options,
+            );
+        return ended();
+      }
+
+      const copy = TransferOptions();
+      expect((await run(copy, 'new')).notice, contains('2 links'));
+      final dry = await run(copy.copyWith(dryRun: true), 'dry');
+      expect((dry.status, dry.notice), (JobStatus.success, null));
+      final moved = await run(copy.copyWith(mode: TransferMode.move), 'new');
+      expect(moved.status, JobStatus.success);
+      expect(moved.notice, contains('2 links are still in the old folder'));
     });
 
     test('a link to a file is copied as the file', () async {

@@ -13,6 +13,19 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-23] - Copying: links, folder sizes and numbered names
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/` (`transfer_service.dart`, `file_ops.dart`, `name_conflict.dart`,
+`disk_identity.dart`, `same_place.dart`, `jobs_controller.dart`), `app/lib/src/rclone/models/job.dart`, the lists of
+transfers and the folder sizes of every look in `app/lib/src/ui/`, their tests, `docs/guide/transferring.md`,
+`docs/guide/browsing.md`, `wiki/`, this changelog
+**Database/API Changes:** None
+**Summary:** Four repairs for 1.2.1. A linked folder or file can be copied by itself. A copy of a folder says which
+links it left out, and a move which stayed behind. The size of a big folder is a job that is waited for and can be
+stopped. "Keep both" puts its number after the whole name of a folder and before all of `.tar.gz`. Still open: taking
+links along with a folder, and a test with a real OneDrive folder and on macOS and Linux.
+
 ## [2026-12-23] - Notes of the final 1.2.0
 
 **Agent:** Claude Code (Claude Opus 5.6)

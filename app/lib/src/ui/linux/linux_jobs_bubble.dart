@@ -307,6 +307,17 @@ class _Entry extends ConsumerWidget {
                         style: bad,
                       ),
                     ),
+                  if (t.notice case final notice?)
+                    Tooltip(
+                      message: notice,
+                      excludeFromSemantics: true,
+                      child: Text(
+                        notice,
+                        maxLines: 4,
+                        overflow: TextOverflow.ellipsis,
+                        style: s.text(size: LinuxStyle.smallSize),
+                      ),
+                    ),
                   if (failed.length > _failures)
                     Text(
                       '${failed.length - _failures} more failed',

@@ -63,6 +63,13 @@ class KitTvTransferLine extends ConsumerWidget {
               const SizedBox(height: Space.x2),
               TransferLine(value: part, color: failed ? s.error : s.accent),
             ],
+            if (newest.notice case final notice?)
+              Text(
+                notice,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: s.font(s.small),
+              ),
             const SizedBox(height: Space.x1),
             Text(
               'Go left to Transfers to see more or to stop it',
@@ -302,7 +309,7 @@ class _KitTvTransfersState extends ConsumerState<KitTvTransfers> {
           ? 'The engine gave no reason.'
           : failureReason(why);
     }
-    if (!t.isActive) return t.route ?? '';
+    if (!t.isActive) return t.notice ?? t.route ?? '';
     final left = t.timeLeft;
     return [
       if (t.speed > 0) '${humanSize(t.speed.round())}/s',
@@ -362,7 +369,14 @@ class _KitTvTransfersState extends ConsumerState<KitTvTransfers> {
                     color: t.isRunning ? s.accent : s.warning,
                   ),
                 ),
-              if (note.isNotEmpty)
+              if (t.notice case final notice?)
+                Text(
+                  notice,
+                  maxLines: 4,
+                  overflow: TextOverflow.ellipsis,
+                  style: s.font(s.small),
+                )
+              else if (note.isNotEmpty)
                 KitTvName(note, look: s, style: s.font(s.small, muted: true)),
             ],
           ),

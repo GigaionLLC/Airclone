@@ -28,6 +28,7 @@ class Job {
     this.total = 0,
     this.speedBps = 0,
     this.error,
+    this.notice,
     this.jobid,
     this.rcMethod,
     this.rcParams,
@@ -65,6 +66,10 @@ class Job {
   /// after a [note] what that means for the files.
   final String? error;
   static const note = '\n\n';
+
+  /// What the user has to know about a job that went well: something that it
+  /// could not take along.
+  final String? notice;
 
   /// rclone async job id (from the `{jobid}` response). Null until assigned.
   final int? jobid;
@@ -165,6 +170,7 @@ class Job {
     int? total,
     double? speedBps,
     String? error,
+    String? notice,
     int? jobid,
     String? rcMethod,
     Map<String, dynamic>? rcParams,
@@ -183,6 +189,7 @@ class Job {
     total: total ?? this.total,
     speedBps: speedBps ?? this.speedBps,
     error: error ?? this.error,
+    notice: notice ?? this.notice,
     jobid: jobid ?? this.jobid,
     rcMethod: rcMethod ?? this.rcMethod,
     rcParams: rcParams ?? this.rcParams,

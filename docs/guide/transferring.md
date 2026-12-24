@@ -70,6 +70,11 @@ A **link** on this computer that you copy by itself, or a folder like `Desktop` 
 looks after it, arrives as a copy of what it leads to. Moved, the link itself goes, and what it leads to
 stays where it is. A linked folder is not copied into the folder that it leads to.
 
+**Links inside a folder are not copied with it**, nor moved to another disk or a cloud: the transfers list
+then says how many were left out, and which. Something held together by links, such as a Mac app or a
+`node_modules` folder, can be broken in the copy. The Web UI cannot see those links, and nor can Airclone
+when a filter is set or for a folder that OneDrive looks after: there a copy says nothing about them.
+
 All of these run through the same conflict check described in
 [When a name already exists](#when-a-name-already-exists).
 

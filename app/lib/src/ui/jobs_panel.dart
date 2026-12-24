@@ -415,6 +415,20 @@ class _JobRowState extends ConsumerState<_JobRow> {
                       ),
                     ),
                 ],
+                if (job.status == JobStatus.success)
+                  if (job.notice case final notice?) ...[
+                    const SizedBox(height: Space.x1),
+                    Tooltip(
+                      message: notice,
+                      excludeFromSemantics: true,
+                      child: Text(
+                        notice,
+                        maxLines: 4,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: colors.text, fontSize: 11),
+                      ),
+                    ),
+                  ],
                 if ((failed || job.status == JobStatus.canceled) &&
                     job.error != null) ...[
                   const SizedBox(height: Space.x1),
