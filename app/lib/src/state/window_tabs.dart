@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../rclone/models/remote.dart';
 import 'arranged_layout.dart';
 import 'browser_controller.dart';
+import 'console/console_controller.dart';
 import 'engine_controller.dart';
 import 'pane_layout.dart';
 import 'remotes_provider.dart';
@@ -36,6 +37,10 @@ import 'view_memory.dart';
 ///  * opening something in the empty pane B splits the window tab;
 ///  * the dual-pane switch is the split switch.
 ///
+/// **A side that is closed is put aside** ([_Win.aside]), whole, for as long as
+/// its window tab is open. It is in neither pane then. [bringBack] shows it
+/// again.
+///
 /// Until [enter] and after [leave] this class listens to nothing and changes
 /// nothing. Do not call any of it while widgets are building.
 class WindowTabs extends Notifier<WindowTabsState> {
@@ -62,6 +67,10 @@ class WindowTabs extends Notifier<WindowTabsState> {
   /// The tab of pane B that was the other side of a tab of pane A when window
   /// tabs were last left, and which side was active.
   final Expando<({PaneTab b, int side})> _splitOf = Expando();
+
+  /// The side that was put aside in a tab of pane A when window tabs were last
+  /// left. Meanwhile it is a tab of pane B.
+  final Expando<({PaneTab tab})> _asideOf = Expando();
 
   BrowserController get _a => ref.read(browserAProvider.notifier);
   BrowserController get _b => ref.read(browserBProvider.notifier);
@@ -121,6 +130,17 @@ class WindowTabs extends Notifier<WindowTabsState> {
         continue;
       }
       final inUse = shown && side == 1;
+      final putBy = inUse
+          ? null
+          : _wins
+                .where(
+                  (w) => w.aside == null && _asideOf[w.a as Object]?.tab == t,
+                )
+                .firstOrNull;
+      if (putBy != null) {
+        putBy.aside = t..putAside();
+        continue;
+      }
       if (t.isHome && !inUse) continue;
       final w = _Win(t, _home());
       _wins.add(w);
@@ -145,7 +165,7 @@ class WindowTabs extends Notifier<WindowTabsState> {
   }
 
   /// Give the panes their own tabs back: every window tab is a tab of pane A,
-  /// every split a tab of pane B. Nothing is closed or listed again.
+  /// every split and every side put aside a tab of pane B. Nothing is closed.
   void leave() {
     if (_busy) {
       _wantOn = false;
@@ -161,23 +181,27 @@ class WindowTabs extends Notifier<WindowTabsState> {
       pane.onBackgroundTab = null;
     }
     final at = _wins.indexOf(_current);
-    final splits = [
-      for (final w in _wins)
-        if (w.split) w.b,
+    final others = <PaneTab>[
+      for (final w in _wins) ...[if (w.split) w.b, ?w.aside],
     ];
-    // The current split, or else the nearest one before the current tab.
-    final before = _wins.take(at + 1).where((w) => w.split).length - 1;
+    // The other side of the current tab, or else of the nearest one before it.
+    PaneTab? near = _current.split ? _current.b : _current.aside;
+    for (var i = at - 1; near == null && i >= 0; i--) {
+      if (_wins[i].split) near = _wins[i].b;
+    }
+    if (near == null) others.insert(0, _current.b);
     for (final w in _wins) {
       _idOf[w.a as Object] = w.id;
       _splitOf[w.a as Object] = w.split ? (b: w.b, side: w.side) : null;
+      _asideOf[w.a as Object] = switch (w.aside) {
+        final t? => (tab: t),
+        null => null,
+      };
     }
     _busy = true;
     try {
       _a.setTabs([for (final w in _wins) w.a], at);
-      _b.setTabs(
-        splits.isEmpty ? [_current.b] : splits,
-        before < 0 ? 0 : before,
-      );
+      _b.setTabs(others, near == null ? 0 : others.indexOf(near));
     } finally {
       _busy = false;
     }
@@ -232,7 +256,8 @@ class WindowTabs extends Notifier<WindowTabsState> {
     _current = w;
   });
 
-  /// A second window tab right after [id], in the same place on both sides.
+  /// A second window tab right after [id], in the same place on both sides. What
+  /// was put aside in the first stays there.
   void duplicate(int id) => _edit(() {
     final w = _byId(id);
     if (w == null) return;
@@ -280,8 +305,8 @@ class WindowTabs extends Notifier<WindowTabsState> {
     _wins.insert(to.clamp(0, _wins.length), w);
   });
 
-  /// Bring back the tab closed last, both sides, where it was. Only places are
-  /// remembered, so it is listed again. A place on a remote that is no longer
+  /// Bring back the tab closed last, both sides and the one put aside, where it
+  /// was. Only places are remembered, so it is listed again. A place on a remote that is no longer
   /// set up cannot come back: a split then returns with the other side only,
   /// and a tab with nothing left is passed over for the one closed before it.
   /// [ReopenResult.missing] names those remotes, to tell the user. Asked for
@@ -301,8 +326,13 @@ class WindowTabs extends Notifier<WindowTabsState> {
 
       while (_closed.isNotEmpty && !reopened) {
         final c = _closed.removeLast();
-        final a = open(c.a);
+        var a = open(c.a);
         final b = open(c.b);
+        var aside = open(c.aside);
+        if (a == null && b == null) {
+          a = aside;
+          aside = null;
+        }
         if (a == null && b == null) continue;
         final lostSide =
             (c.a != null && a == null) || (c.b != null && b == null);
@@ -315,6 +345,7 @@ class WindowTabs extends Notifier<WindowTabsState> {
                 id: c.id,
               )
             : _Win(a ?? b!, _home(), id: c.id);
+        w.aside = aside;
         final left = c.left.map(_byId).nonNulls.firstOrNull;
         _wins.insert(left == null ? 0 : _wins.indexOf(left) + 1, w);
         _current = w;
@@ -378,10 +409,27 @@ class WindowTabs extends Notifier<WindowTabsState> {
     _current = front;
   });
 
-  /// Show the current tab as two panes, or as one. Two starts with the same
-  /// place on both sides, or with what the second side showed when it was last
-  /// put away. One keeps the active side. A console is never split.
+  /// Show the current tab as two sides, or as one. The second starts on Home
+  /// and is the active one. Going back to one keeps the active side, unless that
+  /// is still on Home and the other is not: so on and off changes nothing. A
+  /// console is never split.
   void setSplit(bool split) => _edit(() => _setSplit(split));
+
+  /// Close side [side] of the current split and keep the other. It is put aside.
+  void closeSide(int side) => _edit(() => _closeSide(side));
+
+  /// Show the side that was put aside again, in the side that is still on Home.
+  /// Does nothing without such a side, or when its remote is gone.
+  void bringBack() => _edit(() {
+    final w = _current;
+    final side = w.emptySide;
+    final aside = w.aside;
+    if (side == null || aside == null || !_canComeBack(aside)) return;
+    side == 0 ? w.a = aside : w.b = aside;
+    w
+      ..aside = null
+      ..side = side;
+  });
 
   /// Make a side of the current split the active one: 0 left, 1 right.
   void setSide(int side) => _edit(() => _setSide(side));
@@ -404,6 +452,7 @@ class WindowTabs extends Notifier<WindowTabsState> {
     _a
       ..releaseTab(w.a)
       ..releaseTab(w.b);
+    if (w.aside case final aside?) _a.releaseTab(aside);
     // Made while the closed tab is still there to take the view from.
     if (_wins.length == 1) _wins.add(_Win(_home(), _home()));
     final at = _wins.indexOf(w);
@@ -419,19 +468,49 @@ class WindowTabs extends Notifier<WindowTabsState> {
     final w = _current;
     if (split == w.split || w.isConsole) return;
     if (split) {
-      final place = w.putAway;
-      final remote = place == null ? null : _stillThere(place.remote);
       w
-        ..b = remote == null ? w.a.duplicate() : _tabAt(remote, place!.path)
-        ..putAway = null
-        ..split = true;
+        ..b = _home()
+        ..split = true
+        ..side = 1;
       return;
     }
-    final keep = w.shown;
-    final drop = w.side == 0 ? w.b : w.a;
-    _a.releaseTab(drop);
+    final other = 1 - w.side;
+    final keepsOther = w.shown.isHome && !w.at(other).isHome;
+    _closeSide(keepsOther ? w.side : other);
+  }
+
+  void _closeSide(int side) {
+    final w = _current;
+    if (!w.split || side != 0 && side != 1) return;
+    final keep = w.at(1 - side);
+    final drop = w.at(side);
+    // A command that is running goes on where it can be seen.
+    if (drop.panelId.isNotEmpty &&
+        ref.read(consoleControllerProvider(drop.panelId)).running) {
+      _wins.insert(_wins.indexOf(w) + 1, _Win(drop.takeConsole(), _home()));
+    }
+    if (drop.isHome) {
+      _a.releaseTab(drop);
+    } else {
+      // Only one can be put aside. The one before it goes the way of a closed tab.
+      if (w.aside case final older?) {
+        if (_placeOf(older) case final place?) {
+          _addClosed(
+            _Closed(
+              id: _Win._ids++,
+              left: [w.id, ..._leftOf(w)],
+              a: place,
+              b: null,
+              split: false,
+              side: 0,
+            ),
+          );
+        }
+        _a.releaseTab(older);
+      }
+      w.aside = drop..putAside();
+    }
     w
-      ..putAway = _placeOf(drop)
       ..a = keep
       ..b = _home()
       ..split = false
@@ -512,6 +591,7 @@ class WindowTabs extends Notifier<WindowTabsState> {
       _remember(w);
       if (hasA) _a.releaseTab(w.a);
       if (hasB) _b.releaseTab(w.b);
+      if (w.aside case final aside?) _a.releaseTab(aside);
       openA.remove(w.a);
       openB.remove(w.b);
       _wins.remove(w);
@@ -589,19 +669,32 @@ class WindowTabs extends Notifier<WindowTabsState> {
   void _remember(_Win w) {
     final a = _placeOf(w.a);
     final b = _placeOf(w.b);
-    if (a == null && b == null) return;
-    _closed.add(
+    final aside = switch (w.aside) {
+      final t? => _placeOf(t),
+      null => null,
+    };
+    if (a == null && b == null && aside == null) return;
+    _addClosed(
       _Closed(
         id: w.id,
-        left: [for (final l in _wins.take(_wins.indexOf(w))) l.id].reversed,
+        left: _leftOf(w),
         a: a,
         b: b,
+        aside: aside,
         split: w.split,
         side: w.side,
       ),
     );
+  }
+
+  void _addClosed(_Closed c) {
+    _closed.add(c);
     if (_closed.length > kMaxClosedTabs) _closed.removeAt(0);
   }
+
+  /// The ids of the tabs left of [w], nearest first.
+  List<int> _leftOf(_Win w) =>
+      _wins.take(_wins.indexOf(w)).map((l) => l.id).toList().reversed.toList();
 
   static _Place? _placeOf(PaneTab t) {
     final remote = t.view.remote;
@@ -622,13 +715,26 @@ class WindowTabs extends Notifier<WindowTabsState> {
     return known.requireValue.where((r) => r.name == remote.name).firstOrNull;
   }
 
+  bool _canComeBack(PaneTab aside) {
+    final remote = aside.view.remote;
+    return remote == null || _stillThere(remote) != null;
+  }
+
   // ── for the UI ─────────────────────────────────────────────────────────────
 
   void _publish() {
     if (!_on || _busy) return;
     final next = WindowTabsState(
       enabled: true,
-      tabs: [for (final w in _wins) w.info],
+      tabs: [
+        for (final w in _wins)
+          w.info(
+            withAside: switch (w.aside) {
+              final t? => w.emptySide != null && _canComeBack(t),
+              null => false,
+            },
+          ),
+      ],
       current: _wins.indexOf(_current),
       canReopen: _closed.isNotEmpty,
     );
@@ -699,6 +805,7 @@ class WindowTab {
     this.side = 0,
     this.kind = PaneKind.browser,
     this.consoleId = '',
+    this.aside,
   });
 
   /// Stays the same for as long as the tab is open, wherever it moves.
@@ -713,6 +820,10 @@ class WindowTab {
 
   /// For `consoleControllerProvider`; empty on a browser tab.
   final String consoleId;
+
+  /// The side that was closed before and can be shown again, while a side is on
+  /// Home, where it would go. See [WindowTabs.bringBack].
+  final WindowTabSide? aside;
 
   bool get split => sides.length == 2;
 
@@ -733,11 +844,12 @@ class WindowTab {
       listEquals(other.sides, sides) &&
       other.side == side &&
       other.kind == kind &&
-      other.consoleId == consoleId;
+      other.consoleId == consoleId &&
+      other.aside == aside;
 
   @override
   int get hashCode =>
-      Object.hash(id, Object.hashAll(sides), side, kind, consoleId);
+      Object.hash(id, Object.hashAll(sides), side, kind, consoleId, aside);
 }
 
 @immutable
@@ -793,18 +905,30 @@ class _Win {
   bool split;
   int side;
 
-  /// What the side that was put away showed, for splitting again.
-  _Place? putAway;
+  /// The side that was closed last, whole. It is in neither pane.
+  PaneTab? aside;
 
   bool get isConsole => a.kind == PaneKind.console;
-  PaneTab get shown => side == 0 ? a : b;
+  PaneTab at(int side) => side == 0 ? a : b;
+  PaneTab get shown => at(side);
 
-  WindowTab get info => WindowTab(
+  /// The side of a split that has nothing open yet, or null. The active one
+  /// first.
+  int? get emptySide => !split
+      ? null
+      : shown.isHome
+      ? side
+      : at(1 - side).isHome
+      ? 1 - side
+      : null;
+
+  WindowTab info({required bool withAside}) => WindowTab(
     id: id,
     sides: [_side(a), if (split) _side(b)],
     side: side,
     kind: a.kind,
     consoleId: a.consoleId,
+    aside: withAside ? _side(aside!) : null,
   );
 
   static WindowTabSide _side(PaneTab t) {
@@ -850,6 +974,7 @@ class _Closed {
     required this.b,
     required this.split,
     required this.side,
+    this.aside,
   });
 
   /// The window tab's [_Win.id], which it gets back, so that tabs closed after
@@ -862,6 +987,7 @@ class _Closed {
   final Iterable<int> left;
   final _Place? a;
   final _Place? b;
+  final _Place? aside;
   final bool split;
   final int side;
 }

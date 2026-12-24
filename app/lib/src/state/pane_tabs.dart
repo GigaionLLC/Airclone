@@ -117,6 +117,31 @@ extension type PaneTab._(_Session _ses) {
 
   /// Opened in the background and not listed yet.
   bool get isWaiting => _ses.waiting;
+
+  /// The id of the console below its files, in sight or not. Empty without one.
+  String get panelId => _ses.panelId;
+
+  /// Takes the console from below the files and gives it a tab of its own, with
+  /// its output and whatever it is running.
+  PaneTab takeConsole() {
+    final own = _Session()
+      ..kind = PaneKind.console
+      ..consoleId = _ses.panelId;
+    _ses
+      ..panelId = ''
+      ..panelOpen = false;
+    return PaneTab._(own);
+  }
+
+  /// Out of sight, but not closed: it keeps everything it shows and asks for
+  /// nothing. Once it is in front again it is listed again, as much can have
+  /// happened meanwhile.
+  void putAside() {
+    _ses
+      ..cancelScan()
+      ..columns?.inFront = false
+      ..waiting = view.remote != null;
+  }
 }
 
 /// A pane's tab list as a whole, for `WindowTabs`, which keeps two of them in
