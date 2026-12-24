@@ -258,6 +258,26 @@ void main() {
     expect(r.tab.aside?.label, 'Plans');
   });
 
+  test('its console is not lost with it', () async {
+    final r = _Rig();
+    await r.two();
+    r.sides.toggle();
+    r.sides.toggle();
+    r.ctrl(1).toggleConsole();
+    final id = r.pane(1).consolePanel!;
+    r.c.read(consoleControllerProvider(id).notifier).setDraft('size box:');
+    r.sides
+      ..closeSide(1)
+      ..toggle();
+    expect(r.tab.aside, isNotNull);
+    await r.ctrl(1).open(_work);
+    r.sides.closeSide(1);
+    expect(r.ui.tabs, hasLength(2));
+    expect(r.ui.current, 0);
+    expect(r.ui.tabs[1].consoleId, id);
+    expect(r.c.read(consoleControllerProvider(id)).draft, 'size box:');
+  });
+
   test('closing a tab remembers the side that was put aside', () async {
     final r = _Rig();
     await r.two();

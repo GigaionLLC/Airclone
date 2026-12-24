@@ -485,15 +485,18 @@ class WindowTabs extends Notifier<WindowTabsState> {
     final keep = w.at(1 - side);
     final drop = w.at(side);
     // A command that is running goes on where it can be seen.
-    if (drop.panelId.isNotEmpty &&
-        ref.read(consoleControllerProvider(drop.panelId)).running) {
-      _wins.insert(_wins.indexOf(w) + 1, _Win(drop.takeConsole(), _home()));
-    }
+    if (_consoleOf(drop)?.running ?? false) _ownTabForConsole(drop, w);
     if (drop.isHome) {
       _a.releaseTab(drop);
     } else {
-      // Only one can be put aside. The one before it goes the way of a closed tab.
+      // Only one can be put aside. The one before it goes the way of a closed
+      // tab, which does not bring a console back.
       if (w.aside case final older?) {
+        final console = _consoleOf(older);
+        if (console != null &&
+            (console.draft.trim().isNotEmpty || console.log.isNotEmpty)) {
+          _ownTabForConsole(older, w);
+        }
         if (_placeOf(older) case final place?) {
           _addClosed(
             _Closed(
@@ -516,6 +519,14 @@ class WindowTabs extends Notifier<WindowTabsState> {
       ..split = false
       ..side = 0;
   }
+
+  /// The console below the files of [t], in sight or not.
+  ConsoleState? _consoleOf(PaneTab t) =>
+      t.panelId.isEmpty ? null : ref.read(consoleControllerProvider(t.panelId));
+
+  /// Moves the console of [t] to a tab of its own, behind [w].
+  void _ownTabForConsole(PaneTab t, _Win w) =>
+      _wins.insert(_wins.indexOf(w) + 1, _Win(t.takeConsole(), _home()));
 
   void _onPane() {
     if (!_on || _busy) return;

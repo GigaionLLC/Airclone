@@ -62,7 +62,6 @@ const _table = {
   'searchSubfolders': (['Ctrl+Shift+F'], ['Cmd+Shift+F']),
   'refresh': (['Ctrl+R', 'F5'], ['Cmd+R', 'F5']),
   'palette': (['Ctrl+K'], ['Cmd+K']),
-  'console': (['Ctrl+J'], ['Cmd+J']),
   'nextRegion': (['F6'], ['F6']),
   'previousRegion': (['Shift+F6'], ['Shift+F6']),
   'keyboardHelp': (['F1'], ['F1']),

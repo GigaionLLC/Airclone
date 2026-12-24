@@ -577,6 +577,9 @@ Future<void> pasteInto(
 }
 
 /// Open [path] on [remote] in the pane beside [index] and make it active.
+/// Opens [path] of [remote] in the pane beside [index] and makes that the one in
+/// use. What was open there is a step back, or the tab before: the pane may have
+/// been out of sight until now.
 Future<void> openInOtherPane(
   WidgetRef ref,
   int index,
@@ -585,11 +588,14 @@ Future<void> openInOtherPane(
 ) async {
   final other = index == 0 ? 1 : 0;
   final otherCtrl = ref.read(paneProvider(other).notifier);
+  // A console tab shows no folder.
+  if (ref.read(paneProvider(other)).activeIsConsole) otherCtrl.newTab();
   // At once, not when the folder is in: by then the user may be back in this
   // pane with a file selected, and Delete would act on the other one.
   ref.read(activePaneProvider.notifier).state = other;
-  // Where This PC is a step of the history, Back returns to it.
-  await (ref.read(windowTabsProvider).enabled
+  // Only where This PC is a step of the history, Back returns to that as well.
+  await (ref.read(windowTabsProvider).enabled ||
+          ref.read(paneProvider(other)).remote != null
       ? otherCtrl.goTo(remote, path)
       : otherCtrl.open(remote, path: path));
 }

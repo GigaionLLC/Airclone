@@ -27,8 +27,10 @@ class SplitSides {
       _tabs.setSplit(true);
       return false;
     }
-    // The one that comes is the one to go on with.
+    // The one that comes is the one to go on with. What was selected in it is
+    // forgotten by now, so the next Delete must not mean that.
     final shown = _ref.read(activePaneProvider);
+    _ref.read(paneProvider(1 - shown).notifier).clearSelection();
     _ref.read(singlePaneProvider.notifier).state = false;
     _ref.read(activePaneProvider.notifier).state = 1 - shown;
     return false;

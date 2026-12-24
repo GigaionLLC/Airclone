@@ -10,6 +10,7 @@ import '../state/remotes_provider.dart';
 import '../state/split_sides.dart';
 import '../state/tasks_controller.dart';
 import 'commands/command.dart';
+import 'commands/file_actions.dart' show openInOtherPane;
 import 'commands/split_commands.dart';
 import 'dialog_body.dart';
 import 'size_total.dart';
@@ -54,9 +55,7 @@ Future<String?> openBackupForRestore(WidgetRef ref, TransferTask task) async {
   // The OTHER side, deliberately: restoring is copying from the backup into
   // wherever the user already is, and putting the backup where they were
   // standing would take away the destination.
-  final target = active == 0 ? 1 : 0;
-  ref.read(activePaneProvider.notifier).state = target;
-  await ref.read(paneProvider(target).notifier).open(remote, path: split.path);
+  await openInOtherPane(ref, active, remote, split.path);
   return null;
 }
 

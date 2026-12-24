@@ -11,6 +11,7 @@ import '../../state/explorer_view.dart' show ExplorerFileAsk, askExplorerFiles;
 import '../../state/pane_layout.dart';
 import '../../state/split_sides.dart';
 import '../../state/window_tabs.dart';
+import '../touch.dart' show textEditingHasFocus;
 import 'app_commands.dart';
 import 'file_actions.dart' show openInOtherPane;
 import 'side_panes.dart';
@@ -87,10 +88,31 @@ void bringSideBack(WidgetRef ref) {
   _focusFiles(ref);
 }
 
+/// Has the keyboard in the Airclone layout, where the files leave it with the
+/// whole window.
+final classicKeysProvider = Provider<FocusNode>((ref) {
+  final node = FocusNode(debugLabel: 'classic keys');
+  ref.onDispose(node.dispose);
+  return node;
+});
+
 /// The keyboard goes to the side in use, once that is on the screen.
 void _focusFiles(WidgetRef ref) {
-  // In the Airclone layout the files leave it with the window.
-  if (!ref.read(windowTabsProvider).enabled) return;
+  if (!ref.read(windowTabsProvider).enabled) {
+    final keys = ref.read(classicKeysProvider);
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        if (keys.context?.mounted != true) return;
+        final now = FocusManager.instance.primaryFocus;
+        // It was in a side that is gone, or in a text field of the other one. On
+        // a button it stays.
+        if (now == null || now is FocusScopeNode || textEditingHasFocus()) {
+          keys.requestFocus();
+        }
+      })
+      ..ensureVisualUpdate();
+    return;
+  }
   final asked = ref.read(activePaneProvider);
   WidgetsBinding.instance
     ..addPostFrameCallback((_) {

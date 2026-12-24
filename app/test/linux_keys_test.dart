@@ -50,7 +50,6 @@ const _table = <String, (List<String>, List<String>?)>{
   'search': (['Ctrl+F'], null),
   'searchSubfolders': (['Ctrl+Shift+F'], null),
   'palette': (['Ctrl+K'], null),
-  'console': (['Ctrl+J'], null),
   'folderMenu': (['F10'], null),
   'refresh': (['F5', 'Ctrl+R'], null),
   'view.folders': (['Ctrl+1'], null),

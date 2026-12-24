@@ -39,7 +39,7 @@ import 'commands/app_commands.dart';
 import 'commands/file_actions.dart' show findDuplicates, toggleFavorite;
 import 'commands/palette_commands.dart';
 import 'commands/side_panes.dart';
-import 'commands/split_commands.dart' show toggleSplit;
+import 'commands/split_commands.dart';
 import 'commands/thumbnail_commands.dart' show refreshPane;
 import 'external_backup_dialogs.dart';
 import 'file_op_dialogs.dart';
@@ -712,7 +712,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             control: true,
             shift: true,
           ): () =>
-              AppCommands.splitView.call(CommandScope(context, ref)),
+              toggleSplit(CommandScope(context, ref)),
           const SingleActivator(LogicalKeyboardKey.keyT, control: true): () =>
               activePane().newTab(),
           const SingleActivator(LogicalKeyboardKey.keyW, control: true): () {
@@ -748,6 +748,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               _editActivePath,
         },
         child: Focus(
+          focusNode: ref.watch(classicKeysProvider),
           autofocus: true,
           onKeyEvent: _onKey,
           // This shell also runs on ANDROID TABLETS (anything ≥700px wide),

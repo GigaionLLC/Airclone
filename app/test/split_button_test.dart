@@ -33,6 +33,17 @@ const _looks = ['airclone', 'explorer', 'mac', 'linux'];
 /// Those with tabs for the whole window.
 const _windowed = ['explorer', 'mac', 'linux'];
 
+const _backup = TransferTask(
+  id: '1',
+  name: 'Back up Docs',
+  srcFs: 'box:Docs',
+  srcLabel: 'box:Docs',
+  dstFs: 'work:Trips',
+  dstLabel: 'work:Trips',
+  options: TransferOptions(),
+  kind: TaskKind.backup,
+);
+
 const _screens = [
   (DeviceForm.desktop, Size(1280, 800)),
   (DeviceForm.desktop, Size(960, 640)),
@@ -177,6 +188,8 @@ Future<void> _fits(
   expect(t.takeException(), isNull, reason: '$why, closed');
   handle.dispose();
 }
+
+final _wider = find.text('Make the window wider to show two sides.');
 
 void main() {
   group('the button', () {
@@ -447,16 +460,23 @@ void main() {
         expect(shell.state(0).filter, 'lake');
       }, variant: shellPlatform);
 
+      if (look == 'airclone') {
+        testWidgets('$look: the key says why as well', (t) async {
+          final shell = await pumpSplit(t, look, size: const Size(720, 400));
+          expect(shell.fit, SidesFit.no);
+          await shell.keySplit();
+          expect(shell.split, isFalse);
+          expect(_wider, findsOneWidget);
+        }, variant: shellPlatform);
+      }
+
       testWidgets('$look: without room it says why', (t) async {
         final shell = await pumpSplit(t, look, size: const Size(440, 330));
         expect(shell.fit, SidesFit.no);
         // So narrow, the Airclone layout is its phone page, without keys.
         await (look == 'airclone' ? shell.pressSplit() : shell.keySplit());
         expect(shell.split, isFalse);
-        expect(
-          find.text('Make the window wider to show two sides.'),
-          findsOneWidget,
-        );
+        expect(_wider, findsOneWidget);
       }, variant: shellPlatform);
     }
   });
@@ -498,18 +518,8 @@ void main() {
 
       testWidgets('$look: a backup to restore from', (t) async {
         final shell = await pumpSplit(t, look);
-        const task = TransferTask(
-          id: '1',
-          name: 'Back up Docs',
-          srcFs: 'box:Docs',
-          srcLabel: 'box:Docs',
-          dstFs: 'work:Trips',
-          dstLabel: 'work:Trips',
-          options: TransferOptions(),
-          kind: TaskKind.backup,
-        );
         final home = t.element(find.byType(HomeScreen));
-        final said = await openBackupForRestore(home as WidgetRef, task);
+        final said = await openBackupForRestore(home as WidgetRef, _backup);
         await t.pumpAndSettle();
         expect(said, isNull);
         expect(shell.split, isTrue);
@@ -518,6 +528,87 @@ void main() {
         expect(shell.state(1).path, 'Trips');
       }, variant: shellPlatform);
     }
+  });
+
+  group('the Airclone layout, whose sides keep tabs of their own', () {
+    /// `work:Family` on the right, closed again.
+    Future<Shell> hidden(WidgetTester t, {bool console = false}) async {
+      final shell = await pumpSplit(t, 'airclone');
+      await shell.pressSplit();
+      await shell.pane(1).open(kDrive);
+      await shell.pane(1).navigateTo('Family');
+      shell.pane(1).selectOnly('garden.jpg');
+      if (console) shell.pane(1).newConsoleTab();
+      await t.pumpAndSettle();
+      await shell.press(closeSide(1));
+      expect(shell.split, isFalse);
+      return shell;
+    }
+
+    testWidgets('a side comes back with nothing selected', (t) async {
+      final shell = await hidden(t);
+      shell.pane(0).selectOnly('plan.txt');
+      await t.pumpAndSettle();
+      await shell.keySplit();
+      expect(shell.state(1).path, 'Family');
+      expect(shell.state(1).hasSelection, isFalse);
+      await t.sendKeyEvent(LogicalKeyboardKey.delete);
+      await t.pumpAndSettle();
+      expect(find.textContaining('garden.jpg'), findsOneWidget);
+      expect(find.byType(AlertDialog), findsNothing);
+    }, variant: shellPlatform);
+
+    testWidgets('a folder is not opened behind a console', (t) async {
+      final shell = await hidden(t, console: true);
+      await t.tapAt(
+        t.getCenter(find.text('Coast').first),
+        buttons: kSecondaryButton,
+      );
+      await t.pumpAndSettle();
+      await shell.press(find.textContaining('Open on the other side'));
+      expect(shell.state(1).activeIsConsole, isFalse);
+      expect(find.text('dune.jpg').hitTestable(), findsOneWidget);
+      expect(shell.state(1).tabs, hasLength(3));
+    }, variant: shellPlatform);
+
+    testWidgets('nor is a backup', (t) async {
+      final shell = await hidden(t, console: true);
+      final home = t.element(find.byType(HomeScreen));
+      expect(await openBackupForRestore(home as WidgetRef, _backup), isNull);
+      await t.pumpAndSettle();
+      expect(shell.state(1).activeIsConsole, isFalse);
+      expect(shell.state(1).path, 'Trips');
+      expect(find.text('2025').hitTestable(), findsOneWidget);
+    }, variant: shellPlatform);
+
+    testWidgets('Back returns to what the other side had open', (t) async {
+      final shell = await hidden(t);
+      await t.tapAt(
+        t.getCenter(find.text('Coast').first),
+        buttons: kSecondaryButton,
+      );
+      await t.pumpAndSettle();
+      await shell.press(find.textContaining('Open on the other side'));
+      expect(shell.state(1).path, 'Trips/2026/Coast');
+      shell.pane(1).back();
+      await t.pumpAndSettle();
+      expect(shell.state(1).remote, kDrive);
+      expect(shell.state(1).path, 'Family');
+    }, variant: shellPlatform);
+
+    testWidgets('the keys work after a side with the keyboard is closed', (
+      t,
+    ) async {
+      final shell = await pumpSplit(t, 'airclone');
+      await shell.two();
+      await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await t.sendKeyEvent(LogicalKeyboardKey.keyF);
+      await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await t.pumpAndSettle();
+      await shell.press(closeSide(1));
+      await shell.keySplit();
+      expect(shell.split, isTrue);
+    }, variant: shellPlatform);
   });
 
   group('the console', () {
