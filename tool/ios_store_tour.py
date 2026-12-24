@@ -86,14 +86,21 @@ class Tour:
             return False
 
     def prepare(self) -> None:
+        if self.form == "tablet":
+            # An app fills the whole screen, without the corner to resize it.
+            for key in ("SBChamoisWindowingEnabled", "SBMedusaMultitaskingEnabled",
+                        "SBFlexibleWindowingEnabled"):
+                self.try_simctl("spawn", self.udid, "defaults", "write", "com.apple.springboard",
+                                key, "-bool", "false")
+            print(self.simctl("spawn", self.udid, "defaults", "read", "com.apple.springboard")[:3000])
+            self.simctl("shutdown", self.udid, timeout=120)
+            self.simctl("boot", self.udid, timeout=300)
+            self.simctl("bootstatus", self.udid, "-b", timeout=300)
         self.simctl("install", self.udid, self.args.app, timeout=300)
         bar = ["--dataNetwork", "wifi", "--wifiMode", "active", "--wifiBars", "3",
                "--cellularMode", "active", "--cellularBars", "4", "--operatorName", "",
                "--batteryState", "discharging", "--batteryLevel", "100"]
-        # With a date the iPad shows that one and not today's.
-        for clock in ("2026-09-09T09:41:00.000-07:00", "2026-09-09T09:41:00", "9:41"):
-            if self.try_simctl("status_bar", self.udid, "override", "--time", clock, *bar):
-                break
+        self.simctl("status_bar", self.udid, "override", "--time", "9:41", *bar)
 
     # -- the clouds -----------------------------------------------------------
 
@@ -210,14 +217,14 @@ class Tour:
             time.sleep(0.6)
         print("  (it did not come to rest)")
 
-    def tap(self, *ways: dict | str, hold: bool = False, rest: float = 1.2,
-            within: float = 10) -> None:
+    def tap(self, *ways: dict | str, hold: bool = False, twice: bool = False,
+            rest: float = 1.2, within: float = 10) -> None:
         """The first of [ways] that is there; a string is a text."""
         asks = [{"text": w} if isinstance(w, str) else w for w in ways]
         until = time.time() + within
         while time.time() < until:
             for query in asks:
-                if self.ask("hold" if hold else "tap", **query).get("found"):
+                if self.ask("hold" if hold else "tap", twice=int(twice), **query).get("found"):
                     print(f"  {'held' if hold else 'tapped'} {query}")
                     time.sleep(rest)
                     self.quiet(seconds=12)
@@ -300,8 +307,7 @@ class Tour:
         self.start(tabs=one(HOME_TRIP))
         self.quiet(pictures=8)
         self.shot("large")
-        self.tap("Sunrise over the bay")
-        self.quiet(pictures=1)
+        self.tap("Sunrise over the bay", rest=4)
         self.shot("photo")
         self.ask("at", x=220, y=480)
         time.sleep(4)
@@ -402,20 +408,24 @@ class Tour:
     # -- iPad -----------------------------------------------------------------
 
     def t_photos(self) -> None:
-        tabs = one(HOME_TRIP, BEST, place("Home server", "Documents"))
-        self.start(tabs=tabs)
-        self.quiet(pictures=12)
-        self.shot("large")
-        self.start(tabs=tabs, view="extraLarge")
-        self.quiet(pictures=12)
-        self.shot("extra-large")
+        tabs = one(BEST, HOME_TRIP, place("Home server", "Documents"))
+        for name, view, nav in (("gallery", "gallery", {}), ("extra", "extraLarge", {}),
+                                ("extra-nav", "extraLarge", {"explorer_nav_width": 330.0}),
+                                ("extra-alone", "extraLarge", {"explorer_nav": False}),
+                                ("large", "large", {})):
+            self.start(tabs=tabs, view=view, prefs=nav)
+            self.quiet(pictures=8, seconds=20)
+            self.shot(name)
+        self.start(tabs=one(HOME_TRIP, BEST), prefs={"explorer_details": True})
+        self.quiet(pictures=8)
+        self.tap("Sunrise over the bay")
+        self.shot("details")
 
     def t_dark(self) -> None:
-        self.start(tabs=one(BEST, HOME_TRIP), view="extraLarge", dark=True)
-        self.quiet(pictures=12)
+        self.start(tabs=one(BEST, HOME_TRIP), dark=True)
+        self.quiet(pictures=8)
         self.shot("best")
-        self.tap("Mountains at dusk")
-        self.quiet(pictures=1)
+        self.tap("Mountains at dusk", twice=True, rest=4)
         self.shot("photo")
         self.start(tabs=split(HOME_TRIP, ARCHIVE_TRIP), dark=True)
         self.quiet(pictures=8)
@@ -424,7 +434,7 @@ class Tour:
     def t_two(self) -> None:
         for view in ("large", "details"):
             self.start(tabs=split(HOME_TRIP, ARCHIVE_TRIP), view=view)
-            self.quiet(pictures=8)
+            self.quiet(pictures=8 if view == "large" else 0)
             self.shot(view)
 
     def t_linux(self) -> None:
@@ -447,24 +457,20 @@ class Tour:
         for photo in ("Forest trail", "Golden grass", "Harbour at noon", "Low tide"):
             self.tap(photo, rest=0.3)
         self.shot("picked")
-        self.tap({"tip": "Copy to other pane"}, {"label": "Copy to other pane"},
-                 "Copy to other pane")
-        self.shot("copying")
-        self.tap("Transfers", {"tip": "Transfers"}, {"label": "Transfers"})
-        self.frames("transfers", 7, 3)
+        self.tap({"key": "copyToOther"}, rest=0.2)
+        self.frames("copying", 8, 3)
+        self.tap("Show all and recent activity")
+        self.frames("all", 2, 3)
 
     def t_sync(self) -> None:
-        self.start(tabs=split(HOME_TRIP, ARCHIVE_TRIP), prefs={"advanced_mode": True})
+        self.start(tabs=one(HOME_TRIP, ARCHIVE_TRIP), prefs={"advanced_mode": True})
         self.quiet(pictures=8)
-        self.tap("Transfer", {"tip": "Transfer"}, {"label": "Transfer"})
+        self.tap({"key": "transfer"})
         self.shot("menu")
         self.tap("Set as sync source")
-        self.shot("marked")
-        # The archive, by its first photo: held, it is the pane in use.
-        self.tap({"text": "At the pier", "n": 1}, hold=True)
-        self.tap({"text": "At the pier", "n": 1})
+        self.tap({"tip": "Photo archive:Summer trip"}, {"text": "Summer trip", "n": 1})
         self.shot("other")
-        self.tap("Transfer", {"tip": "Transfer"}, {"label": "Transfer"})
+        self.tap({"key": "transfer"})
         self.shot("menu-2")
         self.tap("Sync ")
         self.shot("options")
@@ -483,12 +489,11 @@ class Tour:
 
     def t_photo(self) -> None:
         self.start(tabs=one(HOME_TRIP))
-        self.quiet(pictures=12)
-        self.tap("Sunrise over the bay")
-        self.quiet(pictures=1)
+        self.quiet(pictures=8)
+        self.tap("Sunrise over the bay", twice=True, rest=4)
         self.shot("photo")
 
-    TABLET = [t_photos, t_two, t_linux, t_transfer, t_sync, t_dark, t_home, t_photo]
+    TABLET = [t_photos, t_transfer, t_sync, t_photo, t_two, t_linux, t_dark, t_home]
 
     # -- a film for App Review ------------------------------------------------
 
