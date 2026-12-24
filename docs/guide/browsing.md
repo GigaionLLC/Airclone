@@ -739,6 +739,15 @@ access` (or `Add to Favorites` ...) and nothing is copied. On the middle of a ro
 `Move to` with the name of that folder, and the files go into it. Files cannot be pinned, only folders.
 If your hand slips off the edge while you let go, the folder is still pinned and nothing is copied.
 
+**From Explorer** (Windows Style, on a Windows computer) is a group of its own below `Quick access`. It shows
+the Quick access of Windows Explorer, and the folders that OneDrive, Proton Drive, iCloud Drive and similar
+programs keep on your computer, in the same order as Explorer. Airclone only shows this list: pin or remove
+something in Explorer, and it changes here when you come back to the Airclone window. Click the heading to fold
+the group; it stays folded after a restart. To hide it, right-click the heading and choose `Hide "From
+Explorer"`. The menu of every other heading brings it back, and so does **Settings → Appearance → Show "From
+Explorer" in the navigation pane**. These are ordinary folders on your computer. To keep one in Airclone's own
+`Quick access` too, choose `Pin to Quick access` in its menu.
+
 **Move a pin** by dragging it to another spot. Or use `Move up` and `Move down` in its menu, or
 `Alt+Shift+↑` and `Alt+Shift+↓` while it has the keyboard. With a finger, hold it and then drag; on a phone
 and a television use the menu. `Esc` calls a drag off. Your clouds can be moved in the same way within their group. Disks stay as

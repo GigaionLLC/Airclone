@@ -447,6 +447,7 @@ class _LinuxSidebarPlacesState extends ConsumerState<LinuxSidebarPlaces> {
               ),
             ],
             SideBarGroup.pins => all(g, SideBarList.pins, pins),
+            SideBarGroup.explorer => const <Widget>[],
             SideBarGroup.clouds => [
               ...all(g, SideBarList.clouds, cloud),
               if (remotes.hasError && cloud.isEmpty)

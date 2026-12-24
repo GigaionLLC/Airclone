@@ -13,6 +13,20 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-24 15:30] - Windows Explorer's Quick access in the navigation pane
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/native/explorer_places*.dart`, `app/lib/src/state/explorer_places.dart`, `layout_options.dart`,
+`side_bar_order.dart`, `explorer_nav_pane*.dart`, `explorer_side.dart`, `explorer_places_row.dart`, `side_list.dart`, `places.dart`,
+tests, the guide, `dev/releases/v1.2.1.md`
+**Database/API Changes:** None. Two new values in `layout_options_v1`: `explorerPlaces`, `explorerPlacesFolded`
+**Summary:** Windows Style on Windows has a group `From Explorer` (Jake 2026-12-24): what Explorer lists in Quick access, and the
+folders that sync programs register under `Desktop\\NameSpace` of the user. It is only read, off the main thread, at the start and
+when the window comes back. It can be folded, moved and hidden. Three faults of the joined branch are repaired as well: Go to
+Folder in the Mac App Store version says again that a folder has to be added first; the label beside the pointer in the side bar
+exists only during a drag, because an `OverlayPortal` around the rows broke Flutter's semantics after a dialog; and two tests
+expected older names of the device.
+
 ## [2026-12-24 14:30] - The logos of the cloud services
 
 **Agent:** Claude Code (Claude Opus 5.6)

@@ -170,6 +170,9 @@ class _NavListState extends ConsumerState<_NavList> {
   int _current = 0;
   bool _lit = true;
 
+  /// The row that was used last, for a folder that is on several.
+  String? _opened;
+
   /// The row the keyboard is on. The ring shows only after keyboard use.
   String? _cursor;
   bool _keyboard = false;
@@ -240,11 +243,14 @@ class _NavListState extends ConsumerState<_NavList> {
   /// What a click on [item] does, or null when that is nothing now.
   VoidCallback? _action(ExplorerNavItem item) => switch (item.kind) {
     ExplorerNavKind.thisPc || ExplorerNavKind.place => () {
+      _opened = item.id;
       openPlace(ref, item.place);
       widget.onOpened?.call();
     },
     // They have no page of their own, so their rows only fold.
-    ExplorerNavKind.pins || ExplorerNavKind.cloud => () => _toggle(item),
+    ExplorerNavKind.pins ||
+    ExplorerNavKind.explorer ||
+    ExplorerNavKind.cloud => () => _toggle(item),
     ExplorerNavKind.problem when item.place == null => () => ref.invalidate(
       remotesProvider,
     ),
@@ -529,12 +535,13 @@ class _NavListState extends ConsumerState<_NavList> {
           ? 'Drag a folder here to pin it'
           : 'Folders you pin will be here',
       pins: explorerSide.watchPins(ref),
+      explorer: ref.watch(explorerSidePlacesProvider),
       drives: ref.watch(drivePlacesProvider),
       remotes: ref.watch(remotePlacesProvider),
       home: explorerHomeName(ref),
     );
     _actions = {for (final i in _items) i.id: _action(i)};
-    _current = explorerNavCurrent(_items, remote, path);
+    _current = explorerNavCurrent(_items, remote, path, from: _opened);
     _lit = !console;
     return Semantics(
       container: true,

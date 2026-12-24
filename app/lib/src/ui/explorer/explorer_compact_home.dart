@@ -155,6 +155,7 @@ class _ExplorerCompactHomeState extends ConsumerState<ExplorerCompactHome> {
                 ExplorerPcGroup.folders,
                 _side.watchPins(ref),
               ),
+              SideBarGroup.explorer => const <Widget>[],
               SideBarGroup.computer => group(
                 ExplorerPcGroup.drives,
                 ref.watch(drivePlacesProvider),

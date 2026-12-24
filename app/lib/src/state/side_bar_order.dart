@@ -21,6 +21,9 @@ enum SideBarGroup {
   /// Quick access, Favorites, Bookmarks, Locations.
   pins,
 
+  /// What Windows Explorer has on its left side, in Windows Style on Windows.
+  explorer,
+
   /// This PC, Locations, Disks.
   computer,
   clouds,

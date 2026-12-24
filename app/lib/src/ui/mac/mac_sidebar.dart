@@ -400,6 +400,7 @@ class _PlacesState extends ConsumerState<_Places> {
           switch (g) {
             SideBarGroup.pins => macSide.watchPins(ref),
             SideBarGroup.clouds => remotes.valueOrNull ?? const <KitPlace>[],
+            SideBarGroup.explorer => const <KitPlace>[],
             SideBarGroup.computer => ref.watch(drivePlacesProvider),
           },
         ),
@@ -425,7 +426,7 @@ class _PlacesState extends ConsumerState<_Places> {
       KitGap? gap(int at) => switch (group) {
         SideBarGroup.pins => kitGapAt(SideBarList.pins, places, at),
         SideBarGroup.clouds => kitGapAt(SideBarList.clouds, places, at),
-        SideBarGroup.computer => null,
+        SideBarGroup.explorer || SideBarGroup.computer => null,
       };
       final last = gap(places.length);
       void add(

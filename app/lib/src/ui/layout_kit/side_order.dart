@@ -137,6 +137,7 @@ class KitSideSpot {
         side.emptyPins ||
             side.addsFolders && ref.read(foldersNeedGrantProvider) ||
             side._shown(ref.read(side._pins)).isNotEmpty,
+      SideBarGroup.explorer => ref.read(explorerSidePlacesProvider).isNotEmpty,
       SideBarGroup.computer => side._shown(drives).isNotEmpty,
       SideBarGroup.clouds => true,
     };

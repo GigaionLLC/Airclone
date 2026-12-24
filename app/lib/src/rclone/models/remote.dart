@@ -34,7 +34,8 @@ class Remote {
   final bool sharesGoogleSignIn;
 
   /// The service it leads to (`serviceIdOf`), for its logo. Known only of a remote
-  /// from `remotesProvider`, and no part of what makes two of them equal.
+  /// from `remotesProvider` and of a folder that a program such as OneDrive keeps
+  /// on this computer, and no part of what makes two of them equal.
   final String? service;
 
   /// The `fs` to LIST this remote with, which is not always [fs] — see

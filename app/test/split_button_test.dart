@@ -824,7 +824,7 @@ void main() {
 
   // In Windows Style it is in line with the arrows before them.
   for (final (look, heading) in [
-    ('airclone', 'THIS COMPUTER'),
+    ('airclone', 'THIS PC'),
     ('linux', 'Remotes'),
   ]) {
     testWidgets('$look: the sentence is in line with the headings', (t) async {

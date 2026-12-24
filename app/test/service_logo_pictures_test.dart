@@ -9,6 +9,10 @@ import 'package:airclone/src/state/device_form.dart';
 import 'package:airclone/src/state/remotes_provider.dart';
 import 'package:airclone/src/ui/layout_kit/service_logo.dart';
 import 'package:airclone/src/ui/theme/tokens.dart';
+import 'package:airclone/src/native/explorer_places.dart';
+import 'package:airclone/src/state/explorer_places.dart';
+import 'package:airclone/src/ui/explorer/explorer_side.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -106,6 +110,51 @@ void main() {
       await _loaded(t);
       await explorerShot(t, 'logo_all_${b.name}', whole: true);
     });
+  }
+
+  for (final b in Brightness.values) {
+    testWidgets('from Explorer ${b.name}', (t) async {
+      await loadLinuxFonts();
+      await loadMacFonts();
+      final prefs = <String, Object>{'layout_desktop': 'explorer'};
+      SharedPreferences.setMockInitialValues(prefs);
+      final loaded = await loadLayoutPreferences();
+      ExplorerFolder folder(String name, [String? program]) =>
+          (name: name, path: 'C:\\Users\\me\\$name', program: program);
+      await pumpShell(
+        t,
+        skin: Skin.windows,
+        brightness: b,
+        size: const Size(1100, 900),
+        open: null,
+        textScale: 1,
+        prefs: prefs,
+        overrides: [
+          layoutPreferencesProvider.overrideWithValue(loaded),
+          deviceFormProvider.overrideWith(() => FakeDevice(DeviceForm.desktop)),
+          remotesProvider.overrideWith((_) => _clouds),
+          explorerPlacesReaderProvider.overrideWithValue(
+            () async => (
+              [
+                folder('Me - Personal', 'OneDrive - Personal'),
+                for (final n in ['Desktop', 'Downloads', 'Pictures']) folder(n),
+                folder('Trips'),
+                folder('iCloud Drive', 'iCloud Drive'),
+                folder('Proton Drive', 'Proton Drive'),
+              ],
+              {
+                for (final n in ['Desktop', 'Downloads', 'Pictures'])
+                  n.toLowerCase(): 'C:\\Users\\me\\$n',
+              },
+            ),
+          ),
+        ],
+      );
+      await _loaded(t);
+      await t.tap(find.text(kExplorerPlaces), buttons: kSecondaryButton);
+      await _loaded(t);
+      await explorerShot(t, 'logo_from_explorer_${b.name}', whole: true);
+    }, variant: shellPlatform);
   }
 
   for (final MapEntry(key: layout, value: skin) in _layouts.entries) {

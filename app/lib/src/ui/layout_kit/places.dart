@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../rclone/models/remote.dart';
 import '../../state/bookmarks_controller.dart';
 import '../../state/browser_controller.dart';
+import '../../state/explorer_places.dart';
 import '../../state/explorer_view.dart';
+import '../../state/layout_options.dart';
 import '../../state/local_locations.dart';
 import '../../state/remotes_provider.dart';
 import '../../state/side_bar_order.dart';
@@ -147,6 +149,17 @@ final drivePlacesProvider = Provider<List<KitPlace>>(
   ],
 );
 
+/// What Windows Explorer has on its left side. They are changed there, so none of
+/// them can be moved or taken away here. Empty when the user hides them.
+final explorerSidePlacesProvider = Provider<List<KitPlace>>(
+  (ref) => ref.watch(layoutOptionsProvider.select((o) => o.explorerPlaces))
+      ? [
+          for (final l in ref.watch(explorerPlacesProvider))
+            _local(l, KitPlaceKind.folder),
+        ]
+      : const [],
+);
+
 KitPlace _local(LocalLocation l, KitPlaceKind kind) => KitPlace(
   kind: kind,
   remote: l.remote,
@@ -244,5 +257,6 @@ TypedAddress readTyped(
   cleanTyped(typed, home: homePlace(ref)),
   current: from.remote,
   places: allPlaces(ref),
+  onlyAdded: ref.read(foldersNeedGrantProvider),
   topFolders: ref.read(knownFoldersProvider).atTop(from),
 );

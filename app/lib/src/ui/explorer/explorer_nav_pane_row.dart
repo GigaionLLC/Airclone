@@ -109,6 +109,10 @@ class _ExplorerNavPaneRowState extends State<ExplorerNavPaneRow> {
         size: ExplorerNavPaneRow._iconSize,
       ),
       ExplorerNavKind.pins => glyph(FluentIcons.pin_16_regular, s.c.primary),
+      ExplorerNavKind.explorer => glyph(
+        FluentIcons.folder_16_regular,
+        s.c.primary,
+      ),
       ExplorerNavKind.cloud => glyph(FluentIcons.cloud_16_regular, s.c.primary),
       ExplorerNavKind.addRemote => glyph(
         FluentIcons.add_16_regular,

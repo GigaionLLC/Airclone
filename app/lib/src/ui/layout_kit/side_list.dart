@@ -103,7 +103,7 @@ class KitSideListState extends ConsumerState<KitSideList> {
   static const settle = Duration(milliseconds: 250);
 
   final _rows = <_KitSideRowState>{};
-  final _label = OverlayPortalController();
+  final _label = OverlayPortalController()..show();
 
   /// Tells the line to be painted again.
   final _painted = ValueNotifier(0);
@@ -155,7 +155,6 @@ class KitSideListState extends ConsumerState<KitSideList> {
       _no = no;
       _at = at;
     });
-    says == null ? _label.hide() : _label.show();
   }
 
   void _clear(Object owner) {
@@ -170,12 +169,10 @@ class KitSideListState extends ConsumerState<KitSideList> {
       _gap = _says = null;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || _owner != null) return;
-        _label.hide();
         setState(() {});
       });
       return;
     }
-    _label.hide();
     setState(() => _gap = _says = null);
   }
 
@@ -484,42 +481,53 @@ class KitSideListState extends ConsumerState<KitSideList> {
       onMove: (d) => _over(d.data, d.offset),
       onLeave: (_) => _clear(this),
       onAcceptWithDetails: (d) => _dropped(d.data),
-      builder: (_, _, _) => OverlayPortal(
-        controller: _label,
-        overlayChildBuilder: (context) {
-          final says = _says;
-          final window = Overlay.of(context).context.findRenderObject();
-          if (says == null || window is! RenderBox) return const SizedBox();
-          return Positioned.fill(
-            child: IgnorePointer(
-              child: CustomSingleChildLayout(
-                delegate: KitNearPointer(window.globalToLocal(_at)),
-                child: _gap?.list == SideBarList.groups
-                    ? widget.look.picture(null, says)
-                    : widget.look.label(says, no: _no),
+      builder: (_, _, _) => Stack(
+        fit: StackFit.passthrough,
+        children: [
+          // The rows are passed over, not looked at.
+          TooltipVisibility(
+            visible: _gap == null && _says == null,
+            child: widget.child,
+          ),
+          if (_gap != null)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: CustomPaint(painter: _Line(this, widget.look)),
               ),
             ),
-          );
-        },
-        child: Stack(
-          fit: StackFit.passthrough,
-          children: [
-            // The rows are passed over, not looked at.
-            TooltipVisibility(
-              visible: _gap == null && _says == null,
-              child: widget.child,
-            ),
-            if (_gap != null)
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: CustomPaint(painter: _Line(this, widget.look)),
-                ),
+          // Only while it says something, and not around the rows: Flutter
+          // loses track of what a screen reader reads below one of these when
+          // a dialog closes.
+          if (_says != null)
+            Positioned(
+              left: 0,
+              top: 0,
+              child: OverlayPortal(
+                controller: _label,
+                overlayChildBuilder: _pointerLabel,
+                child: const SizedBox.shrink(),
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     ),
   );
+
+  Widget _pointerLabel(BuildContext context) {
+    final says = _says;
+    final window = Overlay.of(context).context.findRenderObject();
+    if (says == null || window is! RenderBox) return const SizedBox();
+    return Positioned.fill(
+      child: IgnorePointer(
+        child: CustomSingleChildLayout(
+          delegate: KitNearPointer(window.globalToLocal(_at)),
+          child: _gap?.list == SideBarList.groups
+              ? widget.look.picture(null, says)
+              : widget.look.label(says, no: _no),
+        ),
+      ),
+    );
+  }
 }
 
 /// What to say where a folder from another program cannot be pinned by a drop:

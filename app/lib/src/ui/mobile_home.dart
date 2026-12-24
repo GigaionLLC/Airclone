@@ -350,6 +350,7 @@ class _MobileLocations extends ConsumerWidget {
               title,
               ref.watch(drivePlacesProvider),
             ),
+            (SideBarGroup.explorer, _) => const <Widget>[],
             (SideBarGroup.pins, final title) => _places(
               context,
               ref,

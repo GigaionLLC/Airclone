@@ -185,7 +185,7 @@ class ExplorerPlaceIcon extends StatelessWidget {
         system: kind == LocalKind.root || remote.fs.toUpperCase() == 'C:/',
       ),
     );
-    return kind == null ? ServiceLogo(remote, child: own) : own;
+    return ServiceLogo(remote, child: own);
   }
 
   /// A machine someone runs, rather than a service.

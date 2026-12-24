@@ -99,7 +99,9 @@ class ServiceLogo extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final remote = this.remote;
-    if (remote == null || remote.isLocal || path.isNotEmpty) return child;
+    if (remote == null || path.isNotEmpty) return child;
+    // The folder that OneDrive and others keep on this computer has a logo too.
+    if (remote.isLocal) return ServiceLogoOf(remote.service, child: child);
     // One from a pin or a saved tab knows its type only.
     final service =
         remote.service ??

@@ -338,12 +338,14 @@ void main() {
       ],
     );
     await t.pumpWidget(
-      RepaintBoundary(
-        child: MaterialApp(
-          debugShowCheckedModeBanner: false,
-          theme: AppTheme.build(Skin.windows, Brightness.light),
-          home: Scaffold(
-            body: Column(children: [icons(16), icons(24), icons(48)]),
+      ProviderScope(
+        child: RepaintBoundary(
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.build(Skin.windows, Brightness.light),
+            home: Scaffold(
+              body: Column(children: [icons(16), icons(24), icons(48)]),
+            ),
           ),
         ),
       ),

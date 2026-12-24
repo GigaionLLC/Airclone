@@ -395,6 +395,7 @@ class _ShellSidebarState extends ConsumerState<ShellSidebar> {
                         c,
                         collapsed.contains('locations'),
                       ),
+                      SideBarGroup.explorer => const <Widget>[],
                       SideBarGroup.computer => _disks(
                         collapsed.contains('disks'),
                       ),

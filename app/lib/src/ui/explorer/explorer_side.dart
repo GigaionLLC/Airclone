@@ -6,8 +6,11 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/explorer_places.dart';
+import '../../state/layout_options.dart';
 import '../../state/side_bar_order.dart';
 import '../layout_kit/drag.dart';
+import '../layout_kit/menu_panel.dart';
 import '../layout_kit/places.dart';
 import '../layout_kit/side_list.dart';
 import '../layout_kit/side_order.dart';
@@ -17,9 +20,13 @@ import 'explorer_menu.dart';
 import 'explorer_nav_pane_row.dart' show explorerIconOf;
 import 'explorer_style.dart';
 
+/// Short, and it says that this is not Airclone's own Quick access.
+const kExplorerPlaces = 'From Explorer';
+
 const explorerSide = KitSide(
   groups: {
     SideBarGroup.pins: 'Quick access',
+    SideBarGroup.explorer: kExplorerPlaces,
     SideBarGroup.computer: 'This PC',
     SideBarGroup.clouds: 'Cloud',
   },
@@ -82,7 +89,28 @@ Future<void> showExplorerGroupMenu(
   WidgetRef ref, {
   required SideBarGroup group,
   required Offset at,
-}) => showExplorerMenu(context, at, kitGroupRows(ref, explorerSide, group));
+}) => showExplorerMenu(context, at, _groupRows(ref, group));
+
+/// Where there is a Windows Explorer, each heading can bring its group back.
+List<KitMenuEntry> _groupRows(WidgetRef ref, SideBarGroup group) {
+  final shown = ref.read(layoutOptionsProvider).explorerPlaces;
+  return [
+    ...kitGroupRows(ref, explorerSide, group),
+    if (ref.read(explorerPlacesReaderProvider) != null) ...[
+      const KitMenuSeparator(),
+      KitMenuItem(
+        label: shown ? 'Hide “$kExplorerPlaces”' : 'Show “$kExplorerPlaces”',
+        icon: shown
+            ? FluentIcons.eye_off_16_regular
+            : FluentIcons.eye_16_regular,
+        tooltip: 'What Windows Explorer has on its left side',
+        onSelected: () => ref
+            .read(layoutOptionsProvider.notifier)
+            .change((o) => o.copyWith(explorerPlaces: !shown)),
+      ),
+    ],
+  ];
+}
 
 /// The same from the bottom of a phone.
 Future<void> showExplorerCompactGroupMenu(
@@ -93,5 +121,5 @@ Future<void> showExplorerCompactGroupMenu(
   context,
   ref,
   title: explorerSide.groups[group]!,
-  rows: (w) => kitGroupRows(w.ref, explorerSide, group),
+  rows: (w) => _groupRows(w.ref, group),
 );

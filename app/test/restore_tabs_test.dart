@@ -152,7 +152,9 @@ void main() {
     final grants = Completer<void>();
     final r = _Run(grants: grants.future);
     await _settle();
-    expect(r.tabs, ['This PC']);
+    // What the start page is called depends on the kind of device.
+    expect(r.tabs, hasLength(1));
+    expect(r.tabs, isNot(before));
     expect(r.listed, isEmpty);
     expect((await SharedPreferences.getInstance()).getString(_key), stored);
     grants.complete();

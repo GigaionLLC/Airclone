@@ -10,6 +10,7 @@ import '../../state/browser_controller.dart';
 import '../../state/engine_controller.dart';
 import '../../state/hidden_files.dart';
 import '../../state/jobs_controller.dart';
+import '../../state/layout_options.dart';
 import '../../state/listing_error.dart';
 import '../../state/name_order.dart';
 import '../../state/remotes_provider.dart';
@@ -17,12 +18,13 @@ import '../../state/side_bar_order.dart';
 import '../../state/windows_disks.dart';
 import '../layout_kit/places.dart';
 import '../layout_kit/side_list.dart';
+import 'explorer_side.dart' show kExplorerPlaces;
 
 /// What is unfolded in the navigation pane, and the folders known so far.
 @immutable
 class ExplorerNavTree {
   const ExplorerNavTree({
-    this.open = const {pinsHead, pcHead, cloudHead},
+    this.open = const {pinsHead, explorerHead, pcHead, cloudHead},
     this.folders = const {},
     this.hidden = const {},
     this.leavesOut = false,
@@ -31,6 +33,7 @@ class ExplorerNavTree {
   });
 
   static const pinsHead = 'head:pins';
+  static const explorerHead = 'head:explorer';
   static const pcHead = 'head:pc';
   static const cloudHead = 'head:cloud';
 
@@ -131,6 +134,15 @@ class ExplorerNavTreeController extends Notifier<ExplorerNavTree> {
       if (next.hasValue && !next.isLoading) _remotesChanged(next.requireValue);
     });
     return ExplorerNavTree(
+      open:
+          {
+            ...const ExplorerNavTree().open,
+            // The one group that stays as the user left it.
+          }..removeWhere(
+            (id) =>
+                id == ExplorerNavTree.explorerHead &&
+                ref.read(layoutOptionsProvider).explorerPlacesFolded,
+          ),
       leavesOut: ref.read(hiddenModeProvider) == HiddenMode.leaveOut,
     );
   }
@@ -140,6 +152,7 @@ class ExplorerNavTreeController extends Notifier<ExplorerNavTree> {
   /// Unfold row [id]. A row for a folder ([place]) is listed when it has to be.
   void expand(String id, [KitPlace? place]) {
     state = state.copyWith(open: {...state.open, id});
+    _keepFold(id, false);
     if (place != null && !state.folders.containsKey(place.address)) {
       _ask(place.remote, place.path);
     }
@@ -147,11 +160,19 @@ class ExplorerNavTreeController extends Notifier<ExplorerNavTree> {
 
   void collapse(String id, [KitPlace? place]) {
     state = state.copyWith(open: {...state.open}..remove(id));
+    _keepFold(id, true);
     if (place == null) return;
     final address = place.address;
     // Another row may still be waiting for the same folder.
     if (state.open.any((o) => o.endsWith('|$address'))) return;
     _drop((a) => a.address == address);
+  }
+
+  void _keepFold(String id, bool folded) {
+    if (id != ExplorerNavTree.explorerHead) return;
+    ref
+        .read(layoutOptionsProvider.notifier)
+        .change((o) => o.copyWith(explorerPlacesFolded: folded));
   }
 
   /// Try a folder again that could not be listed.
@@ -405,6 +426,7 @@ final explorerNavTreeProvider =
 
 enum ExplorerNavKind {
   pins,
+  explorer,
   thisPc,
   cloud,
   place,
@@ -466,6 +488,7 @@ class ExplorerNavItem {
 
   bool get isHeading =>
       kind == ExplorerNavKind.pins ||
+      kind == ExplorerNavKind.explorer ||
       kind == ExplorerNavKind.thisPc ||
       kind == ExplorerNavKind.cloud;
 
@@ -496,6 +519,7 @@ List<ExplorerNavItem> explorerNavItems({
   required List<KitPlace> drives,
   required AsyncValue<List<KitPlace>> remotes,
   required String home,
+  List<KitPlace> explorer = const [],
   List<SideBarGroup> groups = SideBarGroup.values,
   String hint = '',
 }) {
@@ -600,6 +624,25 @@ List<ExplorerNavItem> explorerNavItems({
     }
   }
 
+  void addExplorer() {
+    final open = tree.open.contains(ExplorerNavTree.explorerHead);
+    rows.add(
+      ExplorerNavItem(
+        kind: ExplorerNavKind.explorer,
+        id: ExplorerNavTree.explorerHead,
+        label: kExplorerPlaces,
+        canExpand: true,
+        expanded: open,
+        group: group,
+      ),
+    );
+    if (!open) return;
+    for (final (i, p) in explorer.indexed) {
+      // A folder can be there twice: pinned, and kept by a program.
+      add('explorer$i', p, 1);
+    }
+  }
+
   void addComputer() {
     final pcOpen = tree.open.contains(ExplorerNavTree.pcHead);
     rows.add(
@@ -658,6 +701,10 @@ List<ExplorerNavItem> explorerNavItems({
     );
   }
 
+  groups = [
+    for (final g in groups)
+      if (g != SideBarGroup.explorer || explorer.isNotEmpty) g,
+  ];
   for (final (i, g) in groups.indexed) {
     if (i > 0) {
       rows.add(
@@ -679,6 +726,8 @@ List<ExplorerNavItem> explorerNavItems({
     switch (g) {
       case SideBarGroup.pins:
         addPins();
+      case SideBarGroup.explorer:
+        addExplorer();
       case SideBarGroup.computer:
         addComputer();
       case SideBarGroup.clouds:
@@ -690,12 +739,13 @@ List<ExplorerNavItem> explorerNavItems({
 
 /// The row for [path] on [remote] (This PC when null), or the closest folder
 /// above it that is on screen. A folder on two rows is current on the one it was
-/// opened from.
+/// opened from: the row [from], if it is one of them.
 int explorerNavCurrent(
   List<ExplorerNavItem> items,
   Remote? remote,
-  String path,
-) {
+  String path, {
+  String? from,
+}) {
   int row(String id) => items.indexWhere((e) => e.id == id);
   if (remote == null) return row(ExplorerNavTree.pcHead);
   final at = placeKey(remote, path);
@@ -708,7 +758,10 @@ int explorerNavCurrent(
     if (address.length < length || !placeIsWithin(at, address)) continue;
     final better =
         address.length > length ||
-        (place.remote == remote && items[best].place!.remote != remote);
+        items[i].id == from ||
+        items[best].id != from &&
+            place.remote == remote &&
+            items[best].place!.remote != remote;
     if (!better) continue;
     best = i;
     length = address.length;
