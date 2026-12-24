@@ -165,7 +165,8 @@ One pure function decides for every style, from the room the files have, not fro
 
 ### What the rest of the window does
 
-- Toolbar, address, search, details, preview and status bar follow the side in use, as before. Transfers lie under both sides.
+- Toolbar, address, search, details, preview and status bar follow the side in use, as before. In macOS Style each side
+  has its own path bar under its files. Transfers lie under both sides.
 - A console panel belongs to its side. The new side has none.
 - "Copy to the other side" and "Move to the other side" are there while split. While the other side shows the list of places
   they say "Open a folder on the other side first". Their arrows point up and down when the sides are stacked.
