@@ -425,11 +425,7 @@ class _FieldState extends ConsumerState<_Field> {
 
   Future<void> _go(String typed) async {
     if (_asking) return;
-    final to = readAddress(
-      typed,
-      current: _from.remote,
-      places: allPlaces(ref),
-    );
+    final to = readTyped(ref, typed, current: _from.remote);
     final remote = to.remote;
     if (remote == null) {
       setState(() => _problem = to.problem);

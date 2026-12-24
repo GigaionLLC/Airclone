@@ -644,6 +644,7 @@ Arranged like Windows Explorer. It is the one a new installation starts with, on
 - **The address row** has back, forward, up, refresh, the path and the search box. Above the top folder
   of a remote is **This PC**, a page with your folders, disks and remotes, and it is a step like any
   other: Back returns from it. While a folder loads, refresh becomes a stop button, and `Esc` stops it too.
+  A path copied in Windows can be pasted with its quotes, and `~` is your own folder.
 - **The command bar** has `New`, the clipboard, `Rename`, `Share`, `Delete`, `Sort`, `View` and
   `Transfer`. In split view it also has `Copy to` and `Move to` with the name of the other folder.
   Everything without a button is under `More` (`...`), and a button that cannot be used says why when you
@@ -721,7 +722,7 @@ Apple's stores or the `.ipa`. Keys are written for a Mac here; elsewhere `Ctrl` 
 - **Quick Look:** the space bar shows the selected file, and the arrow keys go on to the next one.
 - **The side bar** has your favorites, disks and clouds. In a window under 960 pixels wide it opens over the files.
 - **The path bar** at the bottom shows the folders above the one you are in. Click one to go there.
-- **`Cmd+I`** opens Get Info, and **`Cmd+Shift+G`** asks for a folder to go to.
+- **`Cmd+I`** opens Get Info, and **`Cmd+Shift+G`** asks for a folder to go to. There `~` is your own folder.
 - **Hidden files**, whose names start with a dot, are shown paler. `Cmd+Shift+.` or **View → Show Hidden Files** hides
   them and brings them back. While they are hidden the status bar says how many there are, and nothing you do to
   all files touches them. Only a folder you copy, move or delete still takes everything that is in it.

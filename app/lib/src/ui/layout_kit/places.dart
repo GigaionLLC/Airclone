@@ -9,6 +9,7 @@ import '../../state/local_locations.dart';
 import '../../state/remotes_provider.dart';
 import '../../state/window_tabs.dart';
 import '../pane_drag.dart';
+import 'address.dart';
 
 /// Where a place comes from, which decides what its menu can do.
 enum KitPlaceKind { favorite, location, drive, remote, folder }
@@ -185,3 +186,22 @@ List<Remote> allPlaces(WidgetRef ref) => [
   for (final r in ref.read(remotesProvider).valueOrNull ?? const <Remote>[])
     if (!r.isLocal) r,
 ];
+
+/// The user's own folder, while it is among the places on this computer.
+Remote? homePlace(WidgetRef ref) => ref
+    .read(userLocationsProvider)
+    .where((l) => l.kind == LocalKind.home)
+    .map((l) => l.remote)
+    .firstOrNull;
+
+/// Reads what was typed or pasted where a path can be: every such field goes
+/// through here, so that all of them understand the same.
+TypedAddress readTyped(
+  WidgetRef ref,
+  String typed, {
+  required Remote? current,
+}) => readAddress(
+  cleanTyped(typed, home: homePlace(ref)),
+  current: current,
+  places: allPlaces(ref),
+);

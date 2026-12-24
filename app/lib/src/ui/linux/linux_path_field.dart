@@ -11,7 +11,6 @@ import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
 import '../../state/engine_controller.dart';
 import '../../state/listing_error.dart';
-import '../../state/local_locations.dart';
 import '../commands/app_commands.dart';
 import '../commands/primary_key.dart';
 import '../layout_kit/address.dart';
@@ -99,11 +98,6 @@ class _LinuxPathFieldState extends ConsumerState<LinuxPathField> {
     _at = -1;
   }
 
-  Remote? get _home => MoreCommands.homeFolderOf([
-    ...ref.read(drivesProvider),
-    ...ref.read(userLocationsProvider),
-  ]);
-
   void _edit() {
     final s = _state;
     if (s.activeIsConsole) return;
@@ -142,7 +136,7 @@ class _LinuxPathFieldState extends ConsumerState<LinuxPathField> {
               typed,
               current: _state.remote,
               places: allPlaces(ref),
-              home: _home,
+              home: homePlace(ref),
               foldersIn: (remote, path) => known.known(_state, remote, path),
             ),
     );
@@ -181,10 +175,10 @@ class _LinuxPathFieldState extends ConsumerState<LinuxPathField> {
         typed == addressOf(here.remote!, here.openFolder)) {
       return _leave();
     }
-    final (:remote, :path, :problem) = readAddress(
-      cleanTyped(typed, home: _home),
+    final (:remote, :path, :problem) = readTyped(
+      ref,
+      typed,
       current: here.remote,
-      places: allPlaces(ref),
     );
     if (remote == null) return _say(problem!);
     final tab = _pane.currentTab;

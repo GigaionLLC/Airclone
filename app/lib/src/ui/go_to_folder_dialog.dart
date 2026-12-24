@@ -60,11 +60,7 @@ class _GoToFolderState extends ConsumerState<_GoToFolder> {
   }
 
   void _go() {
-    final to = readAddress(
-      _text.text,
-      current: _pane.remote,
-      places: allPlaces(ref),
-    );
+    final to = readTyped(ref, _text.text, current: _pane.remote);
     if (to.remote == null) return setState(() => _problem = to.problem);
     Navigator.of(context).pop(to);
   }
