@@ -150,14 +150,19 @@ Future<void> runMarkedSyncInto(
     // Sync, where a wait is expected, and cancellable.
     if (effective.mode == TransferMode.sync && !effective.dryRun) {
       final int? n;
+      final job = CompareJob();
       try {
         n = await _withProgress<int?>(
           context,
-          ref.read(fileOpsProvider).folderSize(src.fs).then((r) => r.$1),
+          ref
+              .read(fileOpsProvider)
+              .folderSize(src.fs, job: job)
+              .then((r) => r.$1),
           label: 'Counting what is in ${src.label}…',
+          onCancel: job.cancel,
         );
       } catch (e) {
-        if (!context.mounted) return;
+        if (job.cancelled || !context.mounted) return;
         await _refuse(
           context,
           "Couldn't count what is in ${src.label}, so nothing was run. "

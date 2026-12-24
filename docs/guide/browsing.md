@@ -226,7 +226,8 @@ them. `Ctrl+A` selects everything currently displayed and `Esc` clears the selec
 shows the count and the total size, and the command row shows `N selected` with the actions that
 apply to it. Folders have no size in a listing, and some online documents have none either, so a
 selection with any of those reads `at least 12 MB`, or shows no size when none is known. To measure
-a folder, use `Folder size`.
+a folder, use `Folder size`. A big folder in a cloud can take minutes: `Stop`, or leaving the place,
+ends the counting.
 
 **On touch**, long-press an item and choose `Select` at the top of the menu. The pane drops into
 selection mode: a plain tap now toggles items instead of opening them, and the pane header turns

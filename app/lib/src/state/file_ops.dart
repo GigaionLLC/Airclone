@@ -35,14 +35,15 @@ class _LostJob extends RcloneException {
   _LostJob(super.method, super.message);
 }
 
-/// Cancels a long [FileOps.compare] or the delete of a folder.
+/// Cancels a long [FileOps.compare], the delete of a folder, or as many counts of
+/// [FileOps.folderSize] as it was given to.
 ///
 /// A comparison over a large tree runs for minutes, and until now the dialog
 /// offered no way out: closing it left the job running on the engine. Holding
 /// the jobid is what makes a real cancel possible rather than a cosmetic one.
 class CompareJob {
   RcloneClient? _client;
-  int? _jobid;
+  final _jobids = <int>{};
   bool _cancelled = false;
 
   /// True once [cancel] has been called. [FileOps.compare] returns null.
@@ -50,21 +51,23 @@ class CompareJob {
 
   void _attach(RcloneClient client, int jobid) {
     _client = client;
-    _jobid = jobid;
+    _jobids.add(jobid);
   }
 
-  /// Stops the running comparison. Safe before the job exists and safe twice.
+  /// It has ended, so there is nothing to stop any more.
+  void _detach(int jobid) => _jobids.remove(jobid);
+
+  /// Stops what is running. Safe before the job exists and safe twice.
   Future<void> cancel() async {
     _cancelled = true;
     final c = _client;
-    final j = _jobid;
-    if (c == null || j == null) return;
-    try {
-      await RcApi(c).job.stop(j);
-    } catch (_) {
-      // Best effort: the job may already have finished. The caller has stopped
-      // waiting either way, and a failed stop must not surface as an error.
-    }
+    if (c == null) return;
+    await Future.wait([
+      for (final j in _jobids)
+        // Best effort: the job may already have finished. The caller has stopped
+        // waiting either way, and a failed stop must not surface as an error.
+        RcApi(c).job.stop(j).then((_) {}, onError: (_) {}),
+    ]);
   }
 }
 
@@ -711,17 +714,20 @@ class FileOps {
     await _finished(client, method, jobid, patience: 10);
   }
 
-  /// Waits for job [jobid] and throws when it failed. The engine may leave up to
-  /// [patience] status calls in a row unanswered before this gives up on it.
-  Future<void> _finished(
+  /// Waits for job [jobid], returns its answer, and throws when it failed. The
+  /// engine may leave up to [patience] status calls in a row unanswered before
+  /// this gives up on it. It waits no longer once [unless] is cancelled.
+  Future<Map<String, dynamic>> _finished(
     RcloneClient client,
     String method,
     int jobid, {
     int patience = 0,
+    CompareJob? unless,
   }) async {
     var wait = const Duration(milliseconds: 50);
     var missed = 0;
     while (true) {
+      if (unless?.cancelled ?? false) throw RcloneException(method, 'Stopped.');
       Map<String, dynamic>? st;
       try {
         st = await RcApi(client).job.status(jobid);
@@ -737,7 +743,9 @@ class FileOps {
         }
       }
       if (st != null && st['finished'] == true) {
-        if (st['success'] == true) return;
+        if (st['success'] == true) {
+          return (st['output'] as Map?)?.cast<String, dynamic>() ?? const {};
+        }
         final err = (st['error'] ?? '').toString();
         throw RcloneException(method, err.isEmpty ? 'failed' : err);
       }
@@ -849,11 +857,32 @@ class FileOps {
   /// `remote:path` filesystem spec; `bytes` may be negative when unknown, and
   /// leaves out the `sizeless` files, whose size the backend does not know. A
   /// file that only keeps a folder ([kFolderKeeper]) does not count.
-  Future<(int count, int bytes, {int sizeless})> folderSize(String fs) async {
-    final client = _clientFor('operations/size');
-    final res = await RcApi(
-      client,
-    ).operations.size(fs, extra: const {'_filter': kNoFolderKeepers});
+  ///
+  /// The engine lists the whole tree for it, which can take many minutes, so it
+  /// runs as a job like [compare]. Cancel [job] when nobody wants the answer any
+  /// more: this then throws, and the engine stops counting.
+  Future<(int count, int bytes, {int sizeless})> folderSize(
+    String fs, {
+    CompareJob? job,
+  }) async {
+    const method = 'operations/size';
+    final client = _clientFor(method);
+    if (job?.cancelled ?? false) throw RcloneException(method, 'Stopped.');
+    var res = await RcApi(client).operations.size(
+      fs,
+      extra: const {'_filter': kNoFolderKeepers, '_async': true},
+    );
+    // Without a number it is the answer.
+    if (res['jobid'] case final num id) {
+      final jobid = id.toInt();
+      job?._attach(client, jobid);
+      if (job?.cancelled ?? false) await job!.cancel();
+      try {
+        res = await _finished(client, method, jobid, patience: 10, unless: job);
+      } finally {
+        job?._detach(jobid);
+      }
+    }
     int n(Object? v) => v is num ? v.toInt() : 0;
     return (n(res['count']), n(res['bytes']), sizeless: n(res['sizeless']));
   }

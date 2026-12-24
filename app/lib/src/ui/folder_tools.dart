@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -329,6 +331,7 @@ class _SizeDialog extends ConsumerStatefulWidget {
 class _SizeDialogState extends ConsumerState<_SizeDialog> {
   (int, int, {int sizeless})? _size;
   String? _error;
+  final _job = CompareJob();
 
   @override
   void initState() {
@@ -336,9 +339,17 @@ class _SizeDialogState extends ConsumerState<_SizeDialog> {
     _run();
   }
 
+  @override
+  void dispose() {
+    unawaited(_job.cancel());
+    super.dispose();
+  }
+
   Future<void> _run() async {
     try {
-      final s = await ref.read(fileOpsProvider).folderSize(widget.fs);
+      final s = await ref
+          .read(fileOpsProvider)
+          .folderSize(widget.fs, job: _job);
       if (mounted) setState(() => _size = s);
     } catch (e) {
       if (mounted) setState(() => _error = '$e');

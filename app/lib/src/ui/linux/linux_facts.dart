@@ -229,7 +229,8 @@ class LinuxFolderSize extends ConsumerStatefulWidget {
 }
 
 class _LinuxFolderSizeState extends ConsumerState<LinuxFolderSize> {
-  bool _busy = false;
+  /// The count that is running.
+  CompareJob? _job;
   String? _answer;
   String? _note;
   String? _failed;
@@ -240,9 +241,22 @@ class _LinuxFolderSizeState extends ConsumerState<LinuxFolderSize> {
     if (widget.now) unawaited(_ask());
   }
 
+  @override
+  void dispose() {
+    unawaited(_job?.cancel());
+    super.dispose();
+  }
+
+  void _stop() {
+    unawaited(_job?.cancel());
+    setState(() => _job = null);
+  }
+
   Future<void> _ask() async {
-    void set(VoidCallback change) => mounted ? setState(change) : null;
-    _busy = true;
+    final job = _job = CompareJob();
+    // Closed, or stopped and asked again.
+    void set(VoidCallback change) =>
+        mounted && _job == job ? setState(change) : null;
     set(() => _failed = null);
     final ops = ref.read(fileOpsProvider);
     try {
@@ -251,9 +265,8 @@ class _LinuxFolderSizeState extends ConsumerState<LinuxFolderSize> {
       for (final path in widget.folders) {
         final (count, bytes, :sizeless) = await ops.folderSize(
           '${widget.remote.fs}$path',
+          job: job,
         );
-        // Closed: the rest is not worth asking for.
-        if (!mounted) return;
         files += count;
         sizes.add(SizeTotal.measured(bytes, sizeless: sizeless));
       }
@@ -268,7 +281,7 @@ class _LinuxFolderSizeState extends ConsumerState<LinuxFolderSize> {
     } catch (e) {
       set(() => _failed = failureReason(e));
     } finally {
-      set(() => _busy = false);
+      set(() => _job = null);
     }
   }
 
@@ -277,22 +290,26 @@ class _LinuxFolderSizeState extends ConsumerState<LinuxFolderSize> {
     if (_answer case final answer?) {
       return LinuxFactRow.text('Size', answer, note: _note);
     }
-    if (_busy) {
-      return const LinuxFactRow.text('Size', 'Working it out\u2026');
-    }
     final s = LinuxStyle.of(context);
+    final busy = _job != null;
     return LinuxCardRow(
       end: LinuxTextButton(
-        label: _failed == null ? 'Work out' : 'Try again',
+        label: busy
+            ? 'Stop'
+            : _failed == null
+            ? 'Work out'
+            : 'Try again',
         height: s.size.button,
-        onPressed: () => unawaited(_ask()),
+        onPressed: busy ? _stop : () => unawaited(_ask()),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           const Text('Size'),
-          if (_failed case final why?)
+          if (busy)
+            Text('Working it out\u2026', style: s.caption)
+          else if (_failed case final why?)
             Text(why, maxLines: 3, style: s.caption)
           else if (!widget.remote.isLocal)
             Text('Asks the remote for every folder in it', style: s.caption),
