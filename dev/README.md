@@ -112,7 +112,7 @@ Nothing here happens because you tagged. Each is a button, and each says what it
 | Workflow | Backing script | What it does, and its limits |
 | :--- | :--- | :--- |
 | [`publish-play.yml`](../.github/workflows/publish-play.yml) | — (`r0adkll/upload-google-play`) | Downloads the exact `airclone-playstore.aab` already attached to a release tag — it never rebuilds — and uploads it to Play **open testing**, then asks Play whether that version code really landed (`tool/play_tracks.py --expect`). `mode: dry-run` \| `upload`. Was automatic on every tag until v0.8.3; see [What a tag does](#-what-a-tag-does-by-itself-and-what-needs-a-button). |
-| [`submit-msstore.yml`](../.github/workflows/submit-msstore.yml) | [`tool/store_submit.py`](../tool/store_submit.py) | Downloads the exact `airclone.msix` already attached to a release tag — it never rebuilds — and puts it in front of Microsoft. `mode: dry-run` \| **`stage`** \| `submit`; see the mode table below, and use `stage`. |
+| [`submit-msstore.yml`](../.github/workflows/submit-msstore.yml) | [`tool/store_submit.py`](../tool/store_submit.py) | Downloads the exact `airclone.msix` already attached to a release tag — it never rebuilds — and puts it in front of Microsoft. `mode: dry-run` \| **`stage`** \| `submit`; see the mode table below. |
 | [`promote-play.yml`](../.github/workflows/promote-play.yml) | [`tool/play_promote.py`](../tool/play_promote.py) | Promotes the version code **already in open testing** to production at a chosen rollout percent. A metadata edit on that version code, not a re-upload (Play rejects a version code twice). `dry_run` defaults to **true**. |
 | [`play-images.yml`](../.github/workflows/play-images.yml) | [`tool/play_images.py`](../tool/play_images.py) | Uploads listing **images** from `docs/store/play/` — phone, tablet, TV screenshots, TV banner, feature graphic, icon. Cannot change text or attach a build. `apply` sends the images to Google's review. `replace: true` first, or Play appends and you get duplicates. |
 | [`play-listing.yml`](../.github/workflows/play-listing.yml) | [`tool/play_listing.py`](../tool/play_listing.py) | Sends the Play **store page** from `docs/store/play/listing-en-US.md`: name, short and full description, contact website, and the phone, 7 inch, 10 inch and TV screenshots, in one edit. `mode: report` \| `validate` \| `apply`. Refuses while another Play workflow runs or something is in review. |
@@ -150,13 +150,14 @@ Nothing here happens because you tagged. Each is a button, and each says what it
 as `--notes-file` when it exists and emits a `::warning::` + falls back to `--generate-notes` when it
 does not. Tags containing `alpha`, `beta`, or `rc` are marked pre-release. If the Release already exists
 the job leaves it alone. The store **"what's new"** is *not* that file: it is
-[`docs/store/store-release-notes.txt`](../docs/store/store-release-notes.txt), one generic line plus a
-link to the releases page, identical every release, copied verbatim to
+[`docs/store/store-release-notes.txt`](../docs/store/store-release-notes.txt), one short text without a
+link to the releases page (no store wants one), copied verbatim to
 `distribution/whatsnew/whatsnew-en-US` for Play and read by `tool/asc_listing.py` as Apple's `whatsNew`.
+`tool/store_submit.py` sends it to Microsoft too. When `store-release-notes-ios.txt`, `-mac.txt` or
+`-windows.txt` is beside it, that store gets it instead ([rules](../docs/store/store-release-notes.md)).
 It must stay under **500 bytes** — Play truncates silently past that, so `publish-play.yml` fails loudly
 instead. Per-tag distillation was removed on purpose: it shipped a mid-sentence fragment of notes
-written for a different audience to every store user. Microsoft is the exception — `tool/store_submit.py`
-clones the previous submission's field, so Microsoft's "what's new" is edited by hand in Partner Center.
+written for a different audience to every store user.
 
 **Gating — one list per workflow**, because they do not share a set:
 
@@ -216,13 +217,13 @@ with no further action.
 Note the shape of the Apple lanes: every step *is* a workflow, but none is a tag side-effect, and none
 of the three Apple rows above will do the next one for you.
 
-**The Microsoft Store workflow has three modes. Use `stage`.**
+**The Microsoft Store workflow has three modes. Use `submit`, after a `dry-run`.**
 
 | Mode | Does |
 | :--- | :--- |
-| `dry-run` | authenticates, reports pricing and pending state, changes nothing |
-| **`stage`** | **the supported route** — uploads the package and leaves an editable draft; a human then presses *Submit for certification* in Partner Center |
-| `submit` | ⛔ **refused for this product.** API commit publishes the app at **$0** — it did, on 2026-08-17. See AGENT.md rule 10 |
+| `dry-run` | authenticates, reports pricing, pending state and what would change in the store texts; changes nothing |
+| `stage` | the manual route: uploads the package and leaves an editable draft; a human then presses *Submit for certification* in Partner Center |
+| **`submit`** | **the normal route** — sends the price as an explicit tier and refuses unless it reads back. Without that, a commit published the app at $0 on 2026-08-17 (AGENT.md rule 10) |
 
 Set `delete_pending: true` to **supersede** a submission still in certification — but note that only
 works up to `PendingCommit`; once Microsoft has it in `Certification`, Partner Center's *Cancel
@@ -253,7 +254,8 @@ no one. Steps 1 to 4 below are what has to be true before the tag.
    notes and nothing else — the stores do not read it. Follow the house style: user-benefit prose, then
    a `## Notes` section naming signing status and known limitations. While you are here, *check* (do
    not rewrite) [`docs/store/store-release-notes.txt`](../docs/store/store-release-notes.txt) — the
-   generic line every store shows, under 500 bytes or `publish-play.yml` fails the Play upload.
+   short text of the stores, under 500 bytes or `publish-play.yml` fails the Play upload. Rewrite or
+   delete the files of single stores beside it: one about an older version is refused.
 3. **Green the local gates first:** `dart format --output=none --set-exit-if-changed .`,
    `flutter analyze` (CI fails on **any** info-level lint), `flutter test`. Run `dart format` with the
    SDK version CI pins — 3.47.0, the native SDK on the dev machine. The Docker image floats `stable`

@@ -1,8 +1,9 @@
 # Mac App Store screenshots — store-ready
 
-Five shots, all exactly **1280×800**, captured on a GitHub `macos-latest` runner by
-[`mas-screenshots.yml`](../../../../../.github/workflows/mas-screenshots.yml).
-Nobody on this project owns a Mac.
+Six pictures of Airclone 1.2.0, all exactly **2560×1600**. **Drafts until the owner has
+seen them; nothing has been uploaded.** The window is the real, sandboxed store build on
+a Mac, at 1:1 pixels; [`frame.py`](../../../../../dev/store/frame.py) (`--device mac`)
+puts it on the blue ground and writes the caption.
 
 **This directory is the set.** `tool/asc_screenshots.py --device mac` uploads whatever
 is in it, and the path `docs/store/apple/mac/store-ready` is the built-in default in that
@@ -11,63 +12,48 @@ or renaming the folder breaks the uploader rather than producing an error anyone
 read as "the folder moved". This file, not the listing doc, is the source of truth for
 what ships.
 
-| File | Shows |
-| :--- | :--- |
-| `01-home-1280x800.png` | Home view — Demo Cloud in the sidebar and as a tile, engine running |
-| `02-browse-1280x800.png` | Browsing the remote — Documents / Photos / Videos, item count, free space |
-| `03-photos-1280x800.png` | List view inside Photos |
-| `04-gallery-1280x800.png` | **Gallery view with real photo thumbnails** — the hero shot |
-| `05-grid-1280x800.png` | Grid view with thumbnails and filenames |
+| File | Caption | Shows |
+| :--- | :--- | :--- |
+| `01-all-your-clouds-2560x1600.png` | All your clouds in one window | Windows Style, a photo folder with large thumbnails |
+| `02-two-clouds-2560x1600.png` | Two clouds, side by side | Windows Style, folders of two clouds in one window |
+| `03-linux-style-2560x1600.png` | Pick Linux Style, simple and clean | Linux Style, a photo folder |
+| `04-copy-running-2560x1600.png` | Copy from one cloud to another | The list of transfers: one copy at 64%, two done |
+| `05-sync-preview-2560x1600.png` | See what a sync will change | The dry run of a sync, before anything is copied |
+| `06-dark-2560x1600.png` | Light or dark, as you like | Windows Style, dark |
 
 ## Why these are legitimate
 
-**They come from the SANDBOXED build** — the one customers get. So the empty
-Locations sidebar is *correct*, not a defect: a Mac App Store build seeds no
-default folders, because under the sandbox `$HOME` is redirected into the
-container and seeded entries would point at empty folders while looking populated.
-Equally, no shot shows **mount, archive or "Show in Finder"**, because the
-sandboxed build genuinely does not have them. A screenshot of a feature the
-shipped binary lacks is a straightforward rejection.
+**They come from the SANDBOXED build**, the one customers get (`AIRCLONE_MAS=true`, signed
+ad hoc with `MacAppStore.entitlements`). So the missing Desktop, Documents and Downloads
+on the left are *correct*: that build seeds no local folders. No picture shows **mount,
+archives or "Show in Finder"**, which it does not have, and none shows or names **macOS
+Style**, which is not in Apple's store builds. A screenshot of a feature the shipped
+binary lacks is a straightforward rejection.
 
-**The media is real.** The photographs are the same CC0 set the Play listing uses —
-provenance in [`../../../play/DEMO-MEDIA-PROVENANCE.md`](../../../play/DEMO-MEDIA-PROVENANCE.md).
-That matters: Google rejected a screenshot from this project as *"placeholder
-images or stock photos"* when the same `IMG_010x.jpg` filenames held gradient
-tiles. The filenames are unchanged; the content is not.
+**The media is real**: CC0 photographs, see
+[`../../../play/DEMO-MEDIA-PROVENANCE.md`](../../../play/DEMO-MEDIA-PROVENANCE.md). Google
+once rejected drawn pictures as *"placeholder images or stock photos"*. The clouds are
+invented; "Home server" and "Photo archive" are two small servers on the same Mac, with
+the files of the branch `store-demo-kit`.
 
-## How the exact dimensions are achieved
+## How to take them again
 
-Apple accepts only 1280×800, 1440×900, 2560×1600 or 2880×1800 for Mac, and the
-runner's display offers **none** of them (800×600 up to 1920×1080). So:
+[`mas-screenshots.yml`](../../../../../.github/workflows/mas-screenshots.yml) with the
+scripts in `dev/store/mac` (branch `store/shots-mac` until it is merged):
 
-1. `displayplacer` sets the display to 1920×1080
-2. the window is pinned to 1280×800 at (320,140) — dead centre
-3. `screencapture -x` grabs the full screen
-4. `sips` takes a **centre** crop, which is therefore exactly the window rectangle
+1. `mode=build` makes the app (run 51495082203).
+2. `mode=capture`, `build_run=<that run>`, `runner=macos-26` takes the pictures (run
+   51501837048 for 03, 04 and 06; run 51503280641 for 01, 02 and 05).
+3. Look at the takes, choose clean ones, then `frame.py`.
 
-Exact pixels, no rescale. Upscaling a 1024×768 grab would look soft on a Retina
-product page.
+What cost several runs:
 
-## Two things that cost several runs
-
-**`osascript` fails silently without accessibility permission.** Clicks and
-keystrokes return success and do nothing. `csrutil` reports SIP disabled on these
-runners, so the TCC database is written directly to grant it — defensible only
-because it is a throwaway CI VM.
-
-**Flutter renders its own widgets**, so System Events cannot address them by name
-(`Can't get static text "Demo Cloud" … (-1728)`), and its `click at` delivers
-nothing. **`cliclick`** posts real CGEvents and works — the same approach this
-repo's Windows screenshot rig already uses.
-
-Also: the toolbar re-lays out once a remote is open (view toggles move to
-x≈778/810/842), so coordinates must be read off captured frames rather than
-assumed from the home layout.
-
-## Still worth adding
-
-A transfer in flight showing speed and ETA; the add-remote wizard with the provider
-picker open; the split view with two folders side by side; and a media preview open.
-All four need more UI driving than the five that are banked, which are already enough
-to submit with. They are listed here rather than in the listing doc because a wish-list
-kept in two places drifts apart within a release.
+- **Our own Mac cannot take them.** Its System Integrity Protection is on, so nothing may
+  record the screen or click there unasked. It builds; GitHub's `macos-26` takes the pictures.
+- **Sharp pixels need a Retina display**, which no runner has. `vdisplay.m` makes one in
+  memory: 1280×800 points, 2560×1600 pixels.
+- **The app does not answer while its engine starts**, some seconds. A window that is
+  resized, or a click, before that goes wrong.
+- **The virtual graphics spoil single letters at random**, and at the first start some
+  photos stay away. Hence several takes of each scene. Look at every letter.
+- The title bar is 32 points high, and is dark only if the whole system is.

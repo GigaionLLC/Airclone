@@ -16,9 +16,12 @@ Steps 1-5 are what --stage runs; 6 and 7 belong to --commit alone:
     1. token          client-credentials against the devcenter resource
     2. GET app        read state; refuse if a submission is already pending
     3. POST submission    clones the last published submission
-    4. PUT submission     mark old packages PendingDelete, add the new one
-    5. PUT the zip        to the SAS URL the submission handed back
-    6. POST commit        hands it to certification
+    4. PUT submission     mark old packages PendingDelete, add the new one; set the
+                          English listing; name the price; read it all back
+    5. PUT the zip        to the SAS URL the submission handed back: the package
+                          and the new screenshots
+    6. POST commit        reads price and listing back once more, then hands it
+                          to certification
     7. GET status         bounded poll, only to catch an immediate rejection
 
 Three modes:
@@ -36,9 +39,20 @@ Three modes:
               AGENT.md rule 10. The guard refuses before creating anything when
               the live pricing cannot be read, so a refusal leaves no draft.
 
-Step 3 CLONES the last published submission, so everything but the packages,
-the price tier and the English release notes carries over. The notes come from
-docs/store/store-release-notes.txt, the same file Google Play and Apple read.
+Step 3 CLONES the last published submission. What we then change:
+
+  * the package and the price tier;
+  * the English release notes, from docs/store/store-release-notes-windows.txt, or
+    without that file from store-release-notes.txt, the text for every store. A
+    text about another version than the package is refused (tool/store_notes.py);
+  * the en-us listing (texts, search terms, screenshots), from
+    docs/store/windows/ - see tool/msstore_listing.py. --keep-listing leaves the
+    listing as it is in the Store.
+
+Everything else carries over, other languages included.
+
+A run that fails after step 3 DELETES ITS OWN DRAFT, so a half-changed
+submission never waits in Partner Center for somebody to send it by accident.
 
 Run from CI (see .github/workflows/submit-msstore.yml) or locally:
 
@@ -49,13 +63,18 @@ Run from CI (see .github/workflows/submit-msstore.yml) or locally:
 from __future__ import annotations
 
 import argparse
+import copy
 import io
 import os
+import re
 import sys
 import time
 import zipfile
 
 import requests
+
+import msstore_listing
+import store_notes
 
 # GitHub's Windows runners give Python a cp1252 stdout, so a single character
 # outside that codepage kills the process mid-run — which it did, after the
@@ -138,6 +157,66 @@ def clear_pending(http: requests.Session, app_id: str, pid: str, state: str) -> 
     )
 
 
+class OwnDraft:
+    """The submission this run created. If the run fails, it is deleted again.
+
+    Only ever this one id: a submission that was there before is somebody
+    else's, and clear_pending() is the deliberate way to remove that.
+    """
+
+    def __init__(self, http: requests.Session, app_id: str, sub_id: str):
+        self.http = http
+        self.sub_id = sub_id
+        self.url = f"{API}/applications/{app_id}/submissions/{sub_id}"
+        # no: ours alone. asked: the commit was sent, the answer is unknown.
+        # accepted: the Store has it.
+        self.commit = "no"
+
+    def __enter__(self) -> "OwnDraft":
+        return self
+
+    def __exit__(self, exc_type, exc, tb) -> None:
+        if exc_type is None:
+            return
+        if self.commit != "no":
+            # Deleting what the Store is working on is not a clean-up. Only a
+            # commit that did not take leaves a draft.
+            state = self.state()
+            gone_wrong = {"CommitFailed"} if self.commit == "accepted" else {
+                "CommitFailed", "PendingCommit"}
+            if state not in gone_wrong:
+                print(f"::error::submission {self.sub_id} was committed and is NOT deleted "
+                      f"(status {state}). Look at it in Partner Center.", file=sys.stderr)
+                return
+        self.delete()
+
+    def state(self) -> str:
+        try:
+            r = self.http.get(f"{self.url}/status", timeout=60)
+            return r.json().get("status", "unknown") if r.ok else "unknown"
+        except (requests.RequestException, ValueError):
+            return "unknown"
+
+    def delete(self) -> None:
+        why = ""
+        for attempt in range(3):
+            if attempt:
+                time.sleep(10)
+            try:
+                r = self.http.delete(self.url, timeout=120)
+            except requests.RequestException as e:
+                why = type(e).__name__
+                continue
+            if r.ok or r.status_code == 404:
+                print(f"deleted our own draft {self.sub_id}: nothing is left to submit "
+                      "by accident", file=sys.stderr)
+                return
+            why = f"[{r.status_code}] {r.text}"
+        print(f"::error::OUR DRAFT {self.sub_id} COULD NOT BE DELETED ({why}). Do not submit "
+              "it. Remove it: run this workflow with mode 'dry-run' and delete_pending on, or "
+              "delete it in Partner Center.", file=sys.stderr)
+
+
 def get_token(tenant: str, client_id: str, secret: str) -> str:
     resp = requests.post(
         f"https://login.microsoftonline.com/{tenant}/oauth2/token",
@@ -158,6 +237,17 @@ def get_token(tenant: str, client_id: str, secret: str) -> str:
             "See dev/msstore-ci-setup.md §6 — work through the causes in order."
         )
     return resp.json()["access_token"]
+
+
+def package_version(path: str) -> str | None:
+    """1.2.1 of a package with version 1.2.1.0, or None when it can't be read."""
+    try:
+        with zipfile.ZipFile(path) as z:
+            manifest = z.read("AppxManifest.xml").decode("utf-8-sig")
+    except (OSError, KeyError, UnicodeDecodeError, zipfile.BadZipFile):
+        return None
+    found = re.search(r'<Identity\b[^>]*\bVersion="(\d+\.\d+\.\d+)[."]', manifest)
+    return found.group(1) if found else None
 
 
 def main() -> int:
@@ -183,7 +273,7 @@ def main() -> int:
     )
     ap.add_argument(
         "--release-notes",
-        default="docs/store/store-release-notes.txt",
+        default=store_notes.source("WINDOWS"),
         help="\"What's new\" text for the English listings (default: %(default)s)",
     )
     ap.add_argument(
@@ -192,7 +282,49 @@ def main() -> int:
         default=180,
         help="how long to watch for an immediate rejection after commit (default: 180)",
     )
+    ap.add_argument(
+        "--keep-listing",
+        action="store_true",
+        help="leave the texts and screenshots in the Store as they are; only the package, "
+        "the price tier and \"What's new\" are sent",
+    )
+    ap.add_argument("--listing", default=msstore_listing.LISTING,
+                    help="the listing texts (default: %(default)s)")
+    ap.add_argument("--screenshots", default=msstore_listing.SCREENSHOTS,
+                    help="folder with the screenshots, sent in order of name (default: %(default)s)")
+    ap.add_argument("--captions", default=msstore_listing.CAPTIONS,
+                    help="file with one caption per screenshot (default: %(default)s)")
     args = ap.parse_args()
+
+    # Our own files first: a mistake in them must stop the run before it has
+    # asked the Store for anything.
+    listing: msstore_listing.Listing | None = None
+    if args.keep_listing:
+        print("--keep-listing: the texts and screenshots in the Store stay as they are")
+    else:
+        try:
+            listing = msstore_listing.load(args.listing, args.screenshots, args.captions)
+        except msstore_listing.ListingError as e:
+            if not args.delete_pending or args.commit or args.stage:
+                fail(f"{e}\nNothing was sent. Fix the files, or leave the listing alone "
+                     "with --keep-listing.")
+            # Removing a draft must work with a broken listing file too.
+            print(f"::warning::{e}")
+        else:
+            print(f"listing: {args.listing} and {len(listing.pictures)} screenshots, checked")
+    notes = ""
+    if os.path.isfile(args.release_notes):
+        with open(args.release_notes, encoding="utf-8") as f:
+            notes = f.read().strip()
+    unfinished = msstore_listing.conflict(notes)
+    if unfinished and (args.commit or args.stage or not args.delete_pending):
+        fail(f"{args.release_notes}: {unfinished}. Nothing was sent.")
+    if msstore_listing.length(notes) > msstore_listing.MAX_RELEASE_NOTES:
+        fail(f"{args.release_notes} has {msstore_listing.length(notes)} characters; the Store "
+             f"takes {msstore_listing.MAX_RELEASE_NOTES}.")
+    if args.commit and not notes:
+        fail(f"{args.release_notes} is missing or empty - refusing to commit last release's "
+             "notes. Nothing was created.")
 
     tenant = os.environ.get("STORE_TENANT_ID", "")
     client_id = os.environ.get("STORE_CLIENT_ID", "")
@@ -203,6 +335,13 @@ def main() -> int:
     if not os.path.isfile(args.package) or os.path.getsize(args.package) == 0:
         fail(f"{args.package} is missing or empty — refusing to submit nothing.")
     size_mb = os.path.getsize(args.package) / (1024 * 1024)
+    version = package_version(args.package)
+    if not version:
+        print(f"::warning::{args.package} does not say its version, so nobody checked that "
+              f"{args.release_notes} is about it.")
+    old = store_notes.problem(notes, args.release_notes, version) if version and notes else None
+    if old and (args.commit or args.stage or not args.delete_pending):
+        fail(f"{old}. Nothing was sent.")
 
     token = get_token(tenant, client_id, secret)
     http = requests.Session()
@@ -237,24 +376,20 @@ def main() -> int:
                     f"submission {pid} (status {state}) blocks a new one.\n"
                     "Re-run with --delete-pending to supersede it, or finish it in Partner Center."
                 )
-            if state in IN_FLIGHT:
-                # Superseding a release under review is legitimate — a newer
-                # build should not wait behind an older one — but say plainly
-                # what is being thrown away.
-                print(f"::warning::superseding submission {pid}, which is in {state}.")
-            print(f"clearing pending submission {pid} (status {state})")
-            clear_pending(http, args.app_id, pid, state)
+            # Not cleared yet: first come the checks that can still refuse.
 
     last = app.get("lastPublishedApplicationSubmission", {}).get("id")
     print(f"last published submission: {last}")
     print(f"package: {args.package} ({size_mb:.1f} MB)")
 
     live_pricing: dict = {}
+    live_listings: dict = {}
     pricing_unknown = "this app has no lastPublishedApplicationSubmission"
     if last:
         _r = http.get(f"{API}/applications/{args.app_id}/submissions/{last}", timeout=60)
         if _r.ok:
             live_pricing = _r.json().get("pricing", {})
+            live_listings = _r.json().get("listings") or {}
             pricing_unknown = ""
         else:
             pricing_unknown = f"GET on submission {last} returned HTTP {_r.status_code}"
@@ -290,7 +425,30 @@ def main() -> int:
                 "Center, or fix BASE_PRICE_TIER. See AGENT.md rule 10."
             )
 
+    lang = msstore_listing.find_language(live_listings)
+    if listing and not pricing_unknown and not lang:  # the live submission was read
+        fail(f"the live submission has no {msstore_listing.LANGUAGE} listing, only "
+             f"{sorted(live_listings)}. Nothing was created or deleted. --keep-listing submits "
+             "without touching the texts.")
+
     if not (args.commit or args.stage):
+        if lang:
+            live_base = live_listings[lang].get("baseListing") or {}
+            print(f"\nlisting {lang}, live against what a submission would send "
+                  "(- live, + new):")
+            if notes:
+                print("\n".join(msstore_listing.compare(
+                    "releaseNotes", live_base.get("releaseNotes"), notes)))
+            else:
+                print(f"  releaseNotes: {args.release_notes} is missing or empty, so --commit "
+                      "would refuse")
+            if listing:
+                print("\n".join(msstore_listing.describe(live_base, listing)))
+            others = sorted(k for k in live_listings if k != lang)
+            print(f"  other languages, left as they are: {', '.join(others) or 'none'}")
+        elif listing:
+            print("::warning::the live listing could not be read, so there is nothing to "
+                  "compare the new texts with.")
         # Report the pricing of whatever submission is current. This script has
         # to touch the pricing block (see step 4), and pricing on a paid product
         # is money — so make it inspectable rather than assumed.
@@ -314,76 +472,48 @@ def main() -> int:
         print(f"--stage uploads it as a draft; --commit submits it at {BASE_PRICE_TIER}.")
         return 0
 
+    # Nothing refuses any more, so only now may an older submission go.
+    if pending:
+        if state in IN_FLIGHT:
+            # Superseding a release under review is legitimate — a newer build
+            # should not wait behind an older one — but say plainly what is
+            # being thrown away.
+            print(f"::warning::superseding submission {pid}, which is in {state}.")
+        print(f"clearing pending submission {pid} (status {state})")
+        clear_pending(http, args.app_id, pid, state)
+
     # ── 3. Create ───────────────────────────────────────────────────────────
-    # This clones the last published submission, so listing copy, screenshots,
-    # age rating and pricing all carry over untouched. Only the packages change.
-    sub = check(
-        http.post(f"{API}/applications/{args.app_id}/submissions", timeout=120),
-        "create submission",
-    )
-    sub_id = sub["id"]
-    upload_url = sub["fileUploadUrl"]
-    print(f"created submission {sub_id}")
-
-    # ── 4. Point it at the new package ──────────────────────────────────────
-    # Existing packages must be explicitly retired; leaving them Pending means
-    # the old build stays alongside the new one.
-    for pkg in sub.get("applicationPackages", []):
-        pkg["fileStatus"] = "PendingDelete"
-    sub["applicationPackages"].append(
-        {"fileName": os.path.basename(args.package), "fileStatus": "PendingUpload"}
-    )
-
-    # "What's new" is per submission and the clone carries the LAST release's
-    # text forward, so set it from the file Play and Apple already read.
-    notes = ""
-    if os.path.isfile(args.release_notes):
-        with open(args.release_notes, encoding="utf-8") as f:
-            notes = f.read().strip()
-    listings = sub.get("listings") or {}
-    if notes:
-        for lang, listing in listings.items():
-            if lang.lower().startswith("en"):
-                listing.setdefault("baseListing", {})["releaseNotes"] = notes
-                print(f"release notes for {lang} set from {args.release_notes}")
-            else:
-                print(f"::warning::listing {lang} keeps its old release notes (the file is English)")
-    elif args.commit:
-        fail(f"{args.release_notes} is missing or empty - refusing to commit last release's "
-             f"notes. Delete draft {sub_id} and add the file.")
-    else:
-        print(f"::warning::{args.release_notes} is missing or empty; release notes are the "
-              "last release's - edit them in Partner Center before submitting.")
-
-    # PRICING — handle with care, this is money.
+    # This clones the last published submission, so the age rating, the other
+    # languages and everything we do not name below carry over untouched.
     #
-    # There is exactly one payload this API accepts, and it is not the one you
-    # would choose. For a product on the advanced pricing model the API hands
-    # back `priceId: "Base"` and then refuses it on the way in ("'Base' is not a
-    # valid PriceId for base price"); omitting the whole pricing object is also
-    # refused ("Pricing data was not provided in the request"). Dropping just
-    # `priceId` is accepted but reads back `Free`, and a COMMIT of that block
-    # published the app at $0 (2026-08-17).
-    #
-    # So name the real price as an explicit tier, then read the submission back
-    # and let that decide whether committing is allowed.
-    payload = dict(sub)
-    pricing_in = dict(payload.get("pricing") or {})
-    pricing_in["priceId"] = BASE_PRICE_TIER
-    payload["pricing"] = pricing_in
-    check(
-        http.put(
-            f"{API}/applications/{args.app_id}/submissions/{sub_id}", json=payload, timeout=120
-        ),
-        "update submission",
-    )
+    # Without an id there may be a draft we cannot name, and deleting one we only
+    # guess is ours could delete somebody's own. So say it, and leave it.
+    maybe = "A draft may exist: look with mode 'dry-run' before another try."
+    try:
+        created = http.post(f"{API}/applications/{args.app_id}/submissions", timeout=120)
+    except requests.RequestException as e:
+        fail(f"create submission: no answer ({type(e).__name__}). {maybe}")
+    if created.status_code >= 500:  # a server error can come after the work was done
+        fail(f"create submission failed [{created.status_code}]\n{created.text}\n{maybe}")
+    try:
+        sub = check(created, "create submission")
+    except ValueError:  # not JSON
+        sub = {}
+    if not sub.get("id"):
+        # The answer is not printed: it can hold the upload address, which is a key.
+        fail(f"create submission: the answer [{created.status_code}] names no submission. {maybe}")
+    print(f"created submission {sub['id']}")
+    with OwnDraft(http, args.app_id, sub["id"]) as draft:
+        fill_and_send(http, args, draft, sub, notes, listing, live_pricing, pricing_unknown)
+    return 0
 
-    # live_pricing was read before the submission was created, so the commit
-    # trap could be refused without leaving a draft behind.
-    now = check(
-        http.get(f"{API}/applications/{args.app_id}/submissions/{sub_id}", timeout=60),
-        "read back submission",
-    ).get("pricing", {})
+
+def check_price(now: dict, live_pricing: dict, pricing_unknown: str, stage: bool) -> None:
+    """Refuse unless the submission, as the Store reads it back, keeps the price.
+
+    live_pricing was read before the submission was created, so the commit trap
+    could be refused without leaving a draft behind.
+    """
 
     def price_shape(p: dict) -> tuple:
         # EXCLUDES priceId and isAdvancedPricingModel: the live submission reads
@@ -402,7 +532,7 @@ def main() -> int:
             f"  live: {live_pricing}\n"
             f"  new:  {now}"
         )
-        if args.stage:
+        if stage:
             # Staging exists precisely to look at this, so report and continue.
             # The draft is editable in Partner Center — pricing can be corrected
             # there before anyone submits it.
@@ -410,7 +540,7 @@ def main() -> int:
         else:
             # Refuse BEFORE commit. An uncommitted submission is a draft nobody
             # sees; a committed one is a price change in front of customers.
-            fail(f"{detail}\nRefusing to commit. Delete draft {sub_id} and investigate.")
+            fail(f"{detail}\nRefusing to commit. Investigate before another try.")
     elif live_pricing:
         print("pricing preserved (markets, trial and sales match the live submission)")
     else:
@@ -427,40 +557,146 @@ def main() -> int:
           f"sent {BASE_PRICE_TIER})")
     if now.get("priceId") != BASE_PRICE_TIER:
         detail = f"priceId read back as {now.get('priceId')!r}, not {BASE_PRICE_TIER!r}"
-        if args.stage:
+        if stage:
             print(f"::warning::{detail}. Check Pricing and availability before submitting.")
         else:
-            fail(f"{detail}.\nRefusing to commit. Delete draft {sub_id} and investigate.")
+            fail(f"{detail}.\nRefusing to commit. Investigate before another try.")
+
+
+def check_listing(now: dict, sent: dict, our_lang: str | None) -> None:
+    """Refuse unless the Store holds every listing as it was sent.
+
+    All languages, also with --keep-listing: nothing may get lost. Also when
+    staging: a wrong text is easy to miss in a draft, so there is no "report
+    and continue" here. our_lang is the one we set, None with --keep-listing.
+    """
+    listings = now.get("listings") or {}
+    lost = sorted(set(sent) - set(listings))
+    if lost:
+        fail(f"the Store dropped the listing of {', '.join(lost)}. Refusing to go on.")
+    for lang, entry in sent.items():
+        bad = msstore_listing.differences(entry.get("baseListing") or {},
+                                          listings[lang].get("baseListing") or {})
+        if bad:
+            fail(f"the listing {lang} did not arrive as it was sent:\n  - "
+                 + "\n  - ".join(bad) + "\nRefusing to go on."
+                 + (" --keep-listing submits without touching the texts."
+                    if lang == our_lang else ""))
+        print(f"listing {lang} read back as sent")
+
+
+def fill_and_send(http: requests.Session, args: argparse.Namespace, draft: OwnDraft, sub: dict,
+                  notes: str, listing: msstore_listing.Listing | None,
+                  live_pricing: dict, pricing_unknown: str) -> None:
+    """Steps 4 to 7. Whatever goes wrong in here, OwnDraft cleans up."""
+    sub_id = draft.sub_id
+    upload_url = sub["fileUploadUrl"]
+
+    # ── 4. Point it at the new package ──────────────────────────────────────
+    # Existing packages must be explicitly retired; leaving them Pending means
+    # the old build stays alongside the new one.
+    payload = copy.deepcopy(sub)
+    for pkg in payload.get("applicationPackages", []):
+        pkg["fileStatus"] = "PendingDelete"
+    payload["applicationPackages"].append(
+        {"fileName": os.path.basename(args.package), "fileStatus": "PendingUpload"}
+    )
+
+    # "What's new" is per submission and the clone carries the LAST release's
+    # text forward, so set it from our file.
+    listings = payload.get("listings") or {}
+    if notes:
+        for lang, entry in listings.items():
+            if lang.lower().startswith("en"):
+                entry.setdefault("baseListing", {})["releaseNotes"] = notes
+                print(f"release notes for {lang} set from {args.release_notes}")
+            else:
+                print(f"::warning::listing {lang} keeps its old release notes (the file is English)")
+    else:  # only --stage gets here: --commit refused before creating anything
+        print(f"::warning::{args.release_notes} is missing or empty; release notes are the "
+              "last release's - edit them in Partner Center before submitting.")
+
+    # Texts and screenshots of one language. Every other language stays exactly
+    # as the clone has it: a listing left out of the request would be removed.
+    our_lang = None
+    pictures: list[msstore_listing.Picture] = []
+    if listing:
+        our_lang = msstore_listing.find_language(listings)
+        if not our_lang:
+            fail(f"the new submission has no {msstore_listing.LANGUAGE} listing, only "
+                 f"{sorted(listings)}.")
+        pictures = msstore_listing.apply(listings[our_lang].setdefault("baseListing", {}), listing)
+        print(f"listing {our_lang} set from {args.listing}; screenshots: "
+              + (f"{len(pictures)} new" if pictures else "no change"))
+        for lang in listings:
+            if lang != our_lang:
+                print(f"listing {lang} keeps its texts and screenshots")
+
+    # PRICING — handle with care, this is money.
+    #
+    # There is exactly one payload this API accepts, and it is not the one you
+    # would choose. For a product on the advanced pricing model the API hands
+    # back `priceId: "Base"` and then refuses it on the way in ("'Base' is not a
+    # valid PriceId for base price"); omitting the whole pricing object is also
+    # refused ("Pricing data was not provided in the request"). Dropping just
+    # `priceId` is accepted but reads back `Free`, and a COMMIT of that block
+    # published the app at $0 (2026-08-17).
+    #
+    # So name the real price as an explicit tier, then read the submission back
+    # and let that decide whether committing is allowed. Set last, from the
+    # clone, after everything else in the payload is final.
+    payload["pricing"] = {**(sub.get("pricing") or {}), "priceId": BASE_PRICE_TIER}
+    check(http.put(draft.url, json=payload, timeout=120), "update submission")
+
+    def read_back_and_check() -> None:
+        now = check(http.get(draft.url, timeout=60), "read back submission")
+        check_price(now.get("pricing", {}), live_pricing, pricing_unknown, args.stage)
+        check_listing(now, listings, our_lang)
+
+    read_back_and_check()
 
     # ── 5. Upload ───────────────────────────────────────────────────────────
     # The API takes a ZIP whose entry names match the fileName values above.
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         z.write(args.package, os.path.basename(args.package))
+        for picture in pictures:
+            z.write(picture.path, picture.name)
     blob = buf.getvalue()
     print(f"uploading {len(blob) / (1024 * 1024):.1f} MB ...")
-    r = requests.put(
-        upload_url,
-        data=blob,
-        headers={"x-ms-blob-type": "BlockBlob"},
-        timeout=1800,
-    )
-    if not r.ok:
-        fail(f"package upload failed [{r.status_code}]\n{r.text}")
+    try:
+        r = requests.put(
+            upload_url,
+            data=blob,
+            headers={"x-ms-blob-type": "BlockBlob"},
+            timeout=1800,
+        )
+    except requests.RequestException as e:
+        # Its text holds the upload address, signature and all, and this log is
+        # public: name the error only.
+        upload_error = type(e).__name__
+    else:
+        upload_error = "" if r.ok else f"[{r.status_code}]\n{r.text}"
+    if upload_error:
+        fail(f"upload failed: {upload_error}")
     print("uploaded")
 
     if args.stage:
         print(f"\nSTAGED. Submission {sub_id} holds the new package and is NOT submitted.")
         print("Open it in Partner Center: check 'Pricing and availability', correct it there if")
         print("needed (a draft is editable), then click 'Submit for certification'.")
-        return 0
+        return
 
     # ── 6. Commit ───────────────────────────────────────────────────────────
-    check(
-        http.post(f"{API}/applications/{args.app_id}/submissions/{sub_id}/commit", timeout=120),
-        "commit submission",
-    )
+    # The upload takes minutes. What counts is what the submission says now.
+    print("last check before the commit:")
+    read_back_and_check()
+    draft.commit = "asked"
+    check(http.post(f"{draft.url}/commit", timeout=120), "commit submission")
+    draft.commit = "accepted"
     print(f"committed submission {sub_id}")
+    if listing:
+        print("\n".join(msstore_listing.address_lines(listing)))
 
     # ── 7. Watch briefly ────────────────────────────────────────────────────
     # Certification takes days; this only catches the failures that arrive in
@@ -470,13 +706,7 @@ def main() -> int:
     warned: set[str] = set()
     while time.time() < deadline:
         time.sleep(15)
-        st = check(
-            http.get(
-                f"{API}/applications/{args.app_id}/submissions/{sub_id}/status",
-                timeout=60,
-            ),
-            "submission status",
-        )
+        st = check(http.get(f"{draft.url}/status", timeout=60), "submission status")
         status = st.get("status", "")
         print(f"  status: {status}")
         details = st.get("statusDetails") or {}
@@ -498,7 +728,6 @@ def main() -> int:
         fail(f"unexpected status '{status}' — check Partner Center for submission {sub_id}.")
 
     print(f"\nSubmitted. Status '{status}'. Certification takes days; watch Partner Center.")
-    return 0
 
 
 if __name__ == "__main__":

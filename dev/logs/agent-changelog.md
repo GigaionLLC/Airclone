@@ -31,6 +31,36 @@ After a review: the X closes the details of macOS Style also where they lie over
 scroll instead of losing their end (one shared question for a remote), `Transfer options` fits a low screen, a typed name
 of the start page yields to a folder known to be there, and the photo backup says tablet or TV on those.
 
+## [2026-12-24] - Store texts for 1.2.1: repairs after a second reading
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `tool/store_notes.py` (new), `tool/asc_listing.py`, `tool/store_submit.py`, `tool/test_store_pages.py`,
+`tool/test_store_submit.py`, `docs/store/store-release-notes-mac.txt` and `-windows.txt` (new), the Microsoft and Apple
+listings, `dev/windows-signing-and-store.md` (D2), `dev/store-release-playbook.md`, the store runbooks, this changelog
+**Database/API Changes:** None
+**Summary:** The Mac App Store and the Microsoft Store have a "What's new" of their own: macOS Style, and "open Airclone once"
+for people with scheduled tasks. A "What's new" that names another version than the one it would go to is refused, and CI
+refuses one older than `app/pubspec.yaml`. The price code of `store_submit.py` is unchanged. The notes for Microsoft's testers
+are written anew for the design of 1.2.1, from the code; somebody has to walk them once in the real package. Apple's review
+notes name what is new in 1.2.1. A pin is made by dropping *between* pins; on one, the files are copied or moved. The conditions
+before 1.2.1 goes to a store are a list in the release playbook. Nothing was sent.
+
+## [2026-12-24] - Store texts for 1.2.1: Microsoft, Mac, iPhone and iPad
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `docs/store/windows/listing-en-US.md`, `docs/store/windows/screenshot-captions.txt`,
+`docs/store/apple/listing-en-US.md`, `docs/store/apple/listing-ios-en-US.md`, `docs/store/store-release-notes.txt`,
+`docs/store/store-release-notes-ios.txt` (new), `docs/store/store-release-notes.md`, `tool/asc_listing.py`,
+`tool/test_store_pages.py`, the store runbooks, this changelog
+**Database/API Changes:** None
+**Summary:** The three texts name what 1.2.1 brings (Split, moving pins; Console and Open in Terminal only for Microsoft;
+macOS Style now for the Mac too) and say what was missing: the Google Drive change of April 2027, no photo library on
+iPhone and iPad, WinFsp for drives, only one older version in a backup, and that some clouds have a trash of their own.
+Out: links in the Apple texts, the direct download, "s3" and "rclone" as search words. "What's new" has no link any more,
+and iPhone and iPad can have a file of their own. **Before sending:** REMOVING AIRCLONE depends on the trial on a real
+Windows, which passed with a test program and is still to do with Airclone's own package; the Trash and remembered
+folders have to be tried once in the store build on a Mac; the pictures are still of 1.2.0. Do not send these texts with a version before 1.2.1.
+
 ## [2026-12-24] - Store page tools: repairs after a second reading
 
 **Agent:** Claude Code (Claude Opus 5.6)
@@ -92,6 +122,19 @@ while the end of a job is looked into no longer hides that files were left behin
 a sync cancels that sync however it is closed, and a linked folder is not copied into itself through another remote. Still
 open: taking links along with a folder, an ordinary folder that goes into itself through another remote where the folders
 on the way are empty or a link, and a test with a real OneDrive folder and on macOS and Linux.
+
+## [2026-12-23] - The Microsoft Store listing is sent with every submission
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `tool/store_submit.py`, `tool/msstore_listing.py` (new), their tests,
+`docs/store/windows/screenshot-captions.txt` (new), `.github/workflows/submit-msstore.yml`, `ship.yml`, `ci.yml`,
+the store docs, this changelog
+**Database/API Changes:** None
+**Summary:** A submission now also sets the English texts, search terms and screenshots from `docs/store/windows/`.
+Price and listing are read back after the update and once more right before the commit, and a run that fails deletes
+its own draft. The read-back covers every language, half-merged files are refused, and an older pending submission is
+only removed after all checks that can refuse. Not possible through the API: the website, support and privacy policy addresses (Partner Center →
+Properties, by hand). Tested against a fake Store only; nothing was sent.
 
 ## [2026-12-23] - Notes of the final 1.2.0
 

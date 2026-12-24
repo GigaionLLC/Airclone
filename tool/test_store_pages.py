@@ -36,6 +36,7 @@ import picture_alpha  # noqa: E402
 import play_edit  # noqa: E402
 import play_images  # noqa: E402
 import play_listing  # noqa: E402
+import store_notes  # noqa: E402
 
 SITE, GUIDE, PRIVACY = ("https://airclone.app/", "https://airclone.app/guide/",
                         "https://airclone.app/privacy.html")
@@ -213,11 +214,68 @@ class RepoDocumentsTest(unittest.TestCase):
             play_listing.read_sets((ROOT / play_listing.DOC).parent)
 
     def test_apple(self) -> None:
-        notes = (ROOT / asc_listing.NOTES).read_text(encoding="utf-8")
-        for path in asc_listing.DOCS.values():
-            fields, _, _ = asc_listing.read_fields(
-                (ROOT / path).read_text(encoding="utf-8"), notes)
-            self.assertNotIn("dropbox", fields["keywords"])
+        for platform, path in asc_listing.DOCS.items():
+            with self.subTest(platform):
+                fields = self.apple(platform)
+                for word in ("dropbox", "rclone", "s3"):
+                    self.assertNotIn(word, fields["keywords"])
+                sent = " ".join(fields[k] for k in ("description", "promotionalText"))
+                # The app costs money there, the console failed a review once, and a
+                # link in the text leads to a page with downloads.
+                self.assertNotRegex(sent, r"(?i)\bfree\b|\bconsole\b|https?://|\bFinder\b")
+        self.assertNotIn("macOS", self.apple("IOS")["description"])
+
+    def apple(self, platform: str) -> dict[str, str]:
+        notes = self.notes(platform)
+        return asc_listing.read_fields((ROOT / asc_listing.DOCS[platform]).read_text(encoding="utf-8"),
+                                       (ROOT / notes).read_text(encoding="utf-8"), notes)[0]
+
+    @staticmethod
+    def notes(store: str) -> str:
+        with mock.patch.object(os.path, "exists", lambda p: (ROOT / p).is_file()):
+            return store_notes.source(store)
+
+    def test_whats_new(self) -> None:
+        common = (ROOT / store_notes.COMMON).read_bytes()
+        self.assertLessEqual(len(common.replace(b"\r\n", b"\n")), 500, "Google Play cuts it off")
+        texts = {s: (ROOT / self.notes(s)).read_text(encoding="utf-8") for s in store_notes.OWN}
+        self.assertLessEqual(len(texts["WINDOWS"]), 1500)
+        for store, text in {**texts, "all": common.decode("utf-8")}.items():
+            with self.subTest(store):
+                # Our own rule: a store page does not send people out of the store.
+                self.assertNotRegex(text, r"(?i)https?://|github|\.app/|\bfree\b(?! space)")
+        self.assertNotRegex(texts["IOS"],
+                            r"(?i)computer|\bPC\b|\bMac\b|macOS|android|recycle|console")
+        self.assertNotRegex(texts["MAC_OS"], r"(?i)\bPC\b|recycle|console|finder")
+
+    def test_whats_new_is_not_older_than_the_app(self) -> None:
+        """Raising the version in pubspec.yaml means: write these texts anew."""
+        app = self.app_version()
+        for path in {store_notes.COMMON, *map(self.notes, store_notes.OWN)}:
+            with self.subTest(path):
+                named = store_notes.named_version((ROOT / path).read_text(encoding="utf-8"))
+                if path != store_notes.COMMON:
+                    self.assertIsNotNone(named, 'begin with "Airclone X.Y.Z"')
+                if named:
+                    self.assertGreaterEqual(tuple(map(int, named.split("."))), app)
+
+    @staticmethod
+    def app_version() -> tuple[int, ...]:
+        found = re.search(r"(?m)^version: (\d+)\.(\d+)\.(\d+)",
+                          (ROOT / "app/pubspec.yaml").read_text(encoding="utf-8"))
+        return tuple(map(int, found.groups()))
+
+    def test_the_notes_for_apples_reviewers(self) -> None:
+        """asc_build.py --notes sends them and does not count."""
+        for platform, path in asc_listing.DOCS.items():
+            with self.subTest(platform):
+                doc = (ROOT / path).read_text(encoding="utf-8")
+                # That tool looks for these words, wherever they come first.
+                self.assertEqual(doc.count("Notes (4,000 max):"), 1)
+                notes = lf.field(doc, "App Review Information", 4000)
+                self.assertNotRegex(notes, r"(?i)\bconsole\b|\bfree\b")
+                for named in re.findall(r"NEW IN (\d+(?:\.\d+)+)", notes):
+                    self.assertGreaterEqual(tuple(map(int, named.split("."))), self.app_version())
 
     def test_apple_pictures(self) -> None:
         for device, (_, _, folder) in asc_screenshots.DEVICES.items():
@@ -600,6 +658,69 @@ class AppleTextTest(unittest.TestCase):
     def test_two_keyword_blocks_without_the_marker_are_refused(self) -> None:
         with self.assertRaisesRegex(lf.ListingError, "more than one block"):
             asc_listing.read_fields(APPLE_DOC.replace("**Use this one**", "This"), "Notes")
+
+    def test_notes_of_its_own_only_when_the_file_is_there(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            own, no = os.path.join(tmp, "ios.txt"), os.path.join(tmp, "mac.txt")
+            with mock.patch.dict(store_notes.OWN, {"IOS": own, "MAC_OS": no}):
+                self.assertEqual(store_notes.source("IOS"), store_notes.COMMON)
+                pathlib.Path(own).write_text("For the phone\n", encoding="utf-8")
+                self.assertEqual(store_notes.source("IOS"), own)
+                self.assertEqual(store_notes.source("MAC_OS"), store_notes.COMMON)
+                self.addCleanup(os.chdir, os.getcwd())
+                os.chdir(ROOT)
+                for platform, name in (("IOS", own), ("MAC_OS", store_notes.COMMON)):
+                    with quiet() as (out, _):
+                        self.assertEqual(asc_listing.main(["--offline", "--platform", platform]), 0)
+                    self.assertIn("What's new comes from %s\n" % name, out.getvalue())
+                # An empty file is a mistake, not a reason to send the common text.
+                pathlib.Path(own).write_text("\n", encoding="utf-8")
+                with quiet(), self.assertRaisesRegex(SystemExit, "ios.txt is empty"):
+                    asc_listing.main(["--offline", "--platform", "IOS"])
+
+    def test_notes_about_another_version(self) -> None:
+        own = store_notes.OWN["IOS"]
+        for text, path, version, refused in (
+                ("Airclone 1.2.1 for iPhone and iPad\n\nNew.", own, "1.2.1", None),
+                ("Airclone 1.2.1 for iPhone and iPad\n\nNew.", own, "1.2.2", "or delete it"),
+                ("Airclone 1.2.1\n", store_notes.COMMON, "1.2.10", "Write it anew$"),
+                ("Bug fixes and improvements.\n", store_notes.COMMON, "1.2.2", None),
+                # Nothing would show that this one is old.
+                ("Bug fixes and improvements.\n", own, "1.2.2", "begin with"),
+                ("New: Split.\nAirclone 1.2.2", own, "1.2.2", "begin with")):
+            with self.subTest(text=text, version=version):
+                said = store_notes.problem(text, path, version)
+                if refused:
+                    self.assertRegex(said or "", refused)
+                else:
+                    self.assertIsNone(said)
+
+    def test_a_run_with_old_notes_sends_nothing(self) -> None:
+        """The stand-in store has 1.2.3 open for changes, and 9.9.9 is out."""
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(ROOT)
+        with tempfile.TemporaryDirectory() as tmp:
+            own = os.path.join(tmp, "ios.txt")
+            pathlib.Path(own).write_text("Airclone 1.2.1\n", encoding="utf-8")
+            for flags, stops in ((["--version", "1.2.3"], True), (["--apply"], True),
+                                 (["--version", "1.2.3", "--apply"], True), ([], False)):
+                api = Apple()
+                with self.subTest(flags), mock.patch.dict(store_notes.OWN, {"IOS": own}), \
+                        mock.patch.object(asc_api, "Api", lambda *a: api), quiet() as (out, _):
+                    run = ["k", "i", "s", "1", "--platform", "IOS", *flags]
+                    if stops:
+                        with self.assertRaisesRegex(SystemExit, "about Airclone 1.2.1 and this is 1.2.3"):
+                            asc_listing.main(run)
+                    else:
+                        self.assertEqual(asc_listing.main(run), 0)
+                        self.assertIn("::warning::", out.getvalue())
+                    self.assertEqual(api.writes, [])
+            pathlib.Path(own).write_text("Airclone 1.2.3\n", encoding="utf-8")
+            api = Apple()
+            with mock.patch.dict(store_notes.OWN, {"IOS": own}), \
+                    mock.patch.object(asc_api, "Api", lambda *a: api), quiet():
+                self.assertEqual(asc_listing.main(["k", "i", "s", "1", "--platform", "IOS", "--apply"]), 0)
+            self.assertTrue(api.writes)
 
     def test_older_document_without_addresses(self) -> None:
         fields, privacy, missing = asc_listing.read_fields(
