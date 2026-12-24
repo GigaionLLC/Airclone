@@ -7,10 +7,11 @@ import 'package:flutter/widgets.dart';
 import '../../state/device_form.dart';
 import '../commands/app_commands.dart';
 import '../commands/thumbnail_commands.dart';
+import '../commands/touch_commands.dart';
 import '../layout_kit/menu.dart';
 import '../layout_kit/places.dart';
 import 'linux_fit.dart';
-import 'linux_header.dart' show linuxFolderMenuPlace, linuxTitle;
+import 'linux_header.dart' show LinuxHeader, linuxFolderMenuPlace, linuxTitle;
 import 'linux_icons.dart';
 import 'linux_main_menu.dart';
 import 'linux_menu.dart';
@@ -338,9 +339,27 @@ List<KitMenuEntry> linuxMenuRows(
 ) => [
   for (final (n, group) in menuGroups(s, groups).indexed) ...[
     if (n > 0) const KitMenuSeparator(),
-    for (final c in group) _row(s, _byTouch(s) ? LinuxTouchCommands.of(c) : c),
+    for (final c in group)
+      if (_console(s, c) case final c?)
+        _row(s, _byTouch(s) ? LinuxTouchCommands.of(c) : c),
   ],
 ];
+
+/// [c], but of the two ways to have a console only one, so that the main menu
+/// stays short: a new tab where the header has the button for the other, and one
+/// named "Console" where it does not.
+AppCommand? _console(CommandScope s, AppCommand c) {
+  if (c != AppCommands.console && c != AppCommands.consoleTab) return c;
+  final below = c == AppCommands.console;
+  // There is no room for it below the files.
+  if (_narrow(s)) return below ? null : TouchCommands.console;
+  return LinuxHeader.hasConsole(s.context) == below ? null : c;
+}
+
+bool _narrow(CommandScope s) => LinuxFit.of(
+  MediaQuery.sizeOf(s.context),
+  s.ref.read(deviceFormProvider),
+).isNarrow;
 
 KitMenuItem _row(CommandScope s, AppCommand c, {bool icon = false}) =>
     KitMenuItem(

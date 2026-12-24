@@ -48,7 +48,8 @@ a phone's: there `Console` in the menu opens a tab.
 
 | Where | Control |
 |---|---|
-| Windows Style and Linux Style | `Console in a new tab` in the menu |
+| Windows Style | `Console in a new tab` in the menu |
+| Linux Style | `Console in a new tab` in the main menu. In a window too narrow for the `Console` button, the menu has `Console` instead. |
 | macOS Style | `(…)` → `Airclone` → `Console in New Tab` |
 | Airclone Style | The terminal icon in a pane's tab strip, which shows when the pane has more than one tab |
 | The command palette (`Ctrl + K`) | `Console in a new tab` |
@@ -134,7 +135,7 @@ suggestion list closed (press `Esc`, or start from an empty prompt), `↑` walks
 `↓` walks forward. Stepping forward past the newest restores whatever you had half-typed.
 
 A command that was refused is still recorded, so you can press `↑`, fix the part that was wrong, and
-run it again. Repeating the same command twice in a row only stores it once. The history is never
+run it again. One that only lacks its path stays in the input. Repeating the same command twice in a row only stores it once. The history is never
 written to disk, and it is not shared between tabs.
 
 ## Commands worth knowing

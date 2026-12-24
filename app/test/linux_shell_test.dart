@@ -325,15 +325,19 @@ void main() {
         for (final r in panel().level.rows.whereType<KitMenuItem>()) r.label,
       ];
       final first = rows();
-      Offset place() => t.getRect(find.byKey(panel().level.panelKey)).topCenter;
-      final at = place();
+      Offset at() {
+        final menu = t.getRect(find.byKey(panel().level.panelKey));
+        return Offset(menu.center.dx, menu.top);
+      }
+
+      final before = at();
       await t.tap(find.text('New'));
       await t.pumpAndSettle();
       // One menu, not two beside each other, where the first one was.
       expect(find.byType(KitMenuPanel), findsOneWidget);
       expect(rows().take(2), ['New', 'Folder']);
-      // Both are in the middle under their button.
-      expect(place(), at);
+      // Both are centered on the button, whichever is the wider one.
+      expect(at(), before);
       await t.tap(find.text('New'));
       await t.pumpAndSettle();
       expect(rows(), first);

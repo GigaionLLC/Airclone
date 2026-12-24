@@ -44,7 +44,8 @@ folder. The button and `Ctrl+J` (`Cmd+J` on a Mac) open it below the files of th
 tab. Commands that only read get the open folder when no path is typed. A command that can change something never
 does: it is refused without a whole path, with an offer to insert the folder. `ConsoleController.run` checks the
 same, so `delete` without a path is now refused in a console tab too. On phones, TVs and narrow windows `Console`
-in the menu opens a tab as before.
+in the menu opens a tab as before. The Transfers button of Windows Style no longer runs 1 px over its room with
+a note at large text (it left out the element for screen readers).
 
 ## [2026-12-23] - Notes of the final 1.2.0
 

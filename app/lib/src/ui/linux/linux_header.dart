@@ -116,7 +116,7 @@ class LinuxHeader extends ConsumerWidget {
 
   /// Whether the path has enough left beside a button for the console, which is
   /// in the main menu too. With large text it needs more.
-  static bool _hasConsole(BuildContext context) =>
+  static bool hasConsole(BuildContext context) =>
       MediaQuery.sizeOf(context).width >= 790 * (textScaleOf(context) + 3) / 4;
 
   @override
@@ -233,7 +233,7 @@ class LinuxHeader extends ConsumerWidget {
                             LinuxSplitButton(word: _hasWord(context, place)),
                             gap,
                           ],
-                          if (!narrow && _hasConsole(context)) ...[
+                          if (!narrow && hasConsole(context)) ...[
                             LinuxCommandButton(AppCommands.console),
                             gap,
                           ],

@@ -55,7 +55,8 @@ class ConsoleCommand {
   /// The command as it can be typed: parsing it gives the same tokens.
   String get line => tokens.map(_quote).join(' ');
 
-  static String _quote(String t) => (t.contains(' ') || t.isEmpty) ? '"$t"' : t;
+  static String _quote(String t) =>
+      t.isEmpty || t.contains(RegExp(r'[ \t]')) ? '"$t"' : t;
 }
 
 /// A flag token's name without any `=value` suffix

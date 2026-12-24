@@ -193,6 +193,7 @@ void main() {
       AppCommands.sort: 'Sort by',
       AppCommands.show: 'its three parts are listed here',
       AppCommands.details: 'Properties',
+      AppCommands.consoleTab: 'Console, which is a tab here',
       AppCommands.previewPane: 'Preview fills the screen here',
       AppCommands.transfer: 'its parts are in the menus themselves',
       AppCommands.pasteInto: 'Paste',

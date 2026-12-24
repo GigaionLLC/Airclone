@@ -251,6 +251,11 @@ void main() {
     });
   });
 
+  test('an offer keeps the words as they were typed', () {
+    final offer = _on('copy "work:a\tb"').offer!;
+    expect(ConsoleCommand.parse(offer.line).tokens, offer.tokens);
+  });
+
   test('blocked commands and dumps keep their own refusal', () {
     for (final line in ['config show', 'mount', 'nonsense', 'ls -vv']) {
       final r = _on(line);
@@ -316,6 +321,16 @@ void main() {
       expect(_on('ls', folder: quote).refusal, contains('cannot be typed'));
       expect(_on('mkdir b', folder: quote).offer, isNull);
       expect(ConsoleFolder(_cloud, 'a\tb').problem(windows: false), isNotNull);
+      // Turns the text after it around: the preview would read as something else.
+      final turned = ConsoleFolder(_cloud, 'a\u202eexe.jpg');
+      expect(turned.problem(windows: false), isNotNull);
+      expect(_on('ls "b\u2066c"').usesFolder, isFalse);
+      // A name that is written from right to left is an ordinary name.
+      final hebrew = ConsoleFolder(_cloud, '\u05d0\u05d1');
+      expect(
+        _runs('ls', folder: hebrew),
+        'rclone ls photos-cloud:\u05d0\u05d1',
+      );
       expect(
         ConsoleFolder(
           const Remote(name: 'a,b=c', type: 'drive', fs: 'a,b=c:'),

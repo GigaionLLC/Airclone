@@ -339,6 +339,47 @@ void main() {
     }, variant: shellPlatform);
   });
 
+  testWidgets('beside search results it is in the folder that is searched', (
+    t,
+  ) async {
+    final client = ConsoleClient();
+    final shell = await pumpConsole(t, 'explorer', client: client);
+    await t.tap(consoleButton);
+    await t.pumpAndSettle();
+    shell.pane(0)
+      ..setSearchScope(SearchScope.subfolders)
+      ..setFilter('dune');
+    await t.pump(const Duration(seconds: 1));
+    await t.pumpAndSettle();
+    expect(shell.state(0).search.inSubfolders, isTrue);
+    expect(find.text('in photos-cloud:Trips/2026'), findsOneWidget);
+
+    // What was found is in another folder, so it is not among the suggestions.
+    await t.tap(consoleInput());
+    await t.enterText(consoleInput(), 'ls dune');
+    await t.pumpAndSettle();
+    expect(find.text('photos-cloud:Trips/2026/dune.jpg'), findsNothing);
+    await shell.enter('lsd');
+    expect(client.commands.last.take(2), ['lsd', 'photos-cloud:Trips/2026']);
+  }, variant: shellPlatform);
+
+  testWidgets('suggesting asks no remote for anything', (t) async {
+    final client = ConsoleClient();
+    await pumpConsole(t, 'explorer', client: client);
+    await t.tap(consoleButton);
+    await t.pumpAndSettle();
+    client.calls.clear();
+    for (final line in ['ls ', 'ls Co', 'ls photos-cloud:Family/', 'purge ']) {
+      await t.enterText(consoleInput(), line);
+      await t.pumpAndSettle();
+    }
+    // The speed in the status bar is asked of the engine all the time.
+    expect(client.calls.where((c) => c.$1 != 'core/stats'), isEmpty);
+    await t.enterText(consoleInput(), 'ls Co');
+    await t.pumpAndSettle();
+    expect(find.text('photos-cloud:Trips/2026/Coast'), findsOneWidget);
+  }, variant: shellPlatform);
+
   testWidgets('no folder is open on the start page', (t) async {
     final client = ConsoleClient();
     final shell = await pumpConsole(t, 'explorer', client: client);

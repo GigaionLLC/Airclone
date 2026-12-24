@@ -71,10 +71,19 @@ final _remoteName = RegExp(
   unicode: true,
 );
 
-/// Whether [text] comes back as the same single token when it is typed. The
-/// console has no way to write a quote inside a name.
+/// Whether [text] comes back as the same single token when it is typed, and
+/// reads as what it is. The console has no way to write a quote inside a name,
+/// and a character that turns the direction of the text around would make the
+/// preview read as another command than the one that runs.
 bool isTypeable(String text) =>
-    !text.contains('"') && !text.runes.any((c) => c < 0x20 || c == 0x7f);
+    !text.contains('"') &&
+    !text.runes.any(
+      (c) =>
+          c < 0x20 ||
+          c >= 0x7f && c < 0xa0 ||
+          c >= 0x2028 && c <= 0x202e ||
+          c >= 0x2066 && c <= 0x2069,
+    );
 
 /// What [resolveConsole] made of a typed command.
 @immutable
