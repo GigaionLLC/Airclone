@@ -1,3 +1,5 @@
+import 'quick_connect_dialog.dart';
+import '../state/quick/quick_connections.dart';
 import 'network_stream_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -520,6 +522,16 @@ Future<void> showMobileAddRemoteSheet(BuildContext context) =>
             'Add a remote',
             () => run(() => showAddRemoteDialog(context)),
           ),
+          if (ProviderScope.containerOf(
+            context,
+            listen: false,
+          ).read(quickConnectAllowedProvider))
+            _tile(
+              c,
+              Icons.bolt,
+              'Quick Connect',
+              () => run(() => showQuickConnect(context)),
+            ),
           _tile(
             c,
             Icons.lock_outline,
@@ -568,19 +580,31 @@ Future<void> showMobileRemoteSheet(
         final client = ref.read(engineControllerProvider).client;
         if (client != null) showConnectionTest(context, client, remote);
       }),
-      _tile(c, Icons.edit_outlined, 'Edit remote', () {
-        close();
-        showEditRemoteDialog(context, remote);
-      }),
-      if (ref.read(remoteUsesSignInProvider(remote.type)))
+      if (ref.read(quickActionsProvider).of(remote) case final q?) ...[
+        _tile(c, Icons.bookmark_add_outlined, 'Save this connection', () {
+          close();
+          saveQuickConnection(context, ref, q);
+        }),
+        _tile(c, Icons.eject_outlined, 'Disconnect', () {
+          close();
+          askDisconnectQuick(context, ref, q);
+        }),
+      ],
+      if (!remote.temporary)
+        _tile(c, Icons.edit_outlined, 'Edit remote', () {
+          close();
+          showEditRemoteDialog(context, remote);
+        }),
+      if (!remote.temporary && ref.read(remoteUsesSignInProvider(remote.type)))
         _tile(c, Icons.login, 'Sign in again', () {
           close();
           showReconnectRemoteDialog(context, remote);
         }),
-      _tile(c, Icons.delete_outline, 'Delete remote', () {
-        close();
-        _deleteRemote(context, ref, remote);
-      }, tint: c.error),
+      if (!remote.temporary)
+        _tile(c, Icons.delete_outline, 'Delete remote', () {
+          close();
+          _deleteRemote(context, ref, remote);
+        }, tint: c.error),
       ..._moves(
         c,
         ref,

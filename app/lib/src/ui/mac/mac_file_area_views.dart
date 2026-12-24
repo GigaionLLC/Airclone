@@ -113,6 +113,7 @@ extension _Drawing on _MacFileAreaState {
   List<Widget> _notices(BrowserState s, bool results) => [
     if (!results && s.hiddenUndecryptable > 0 && s.entries.isNotEmpty)
       hiddenNamesBanner(MacStyle.of(context).app, s.hiddenUndecryptable),
+    if (!results) ?quickConnectBar(context, ref, s.remote),
     if (!results && s.isStale) staleListingBar(context, ref, _pane, s),
     if (results &&
         s.search.status == SearchScanStatus.done &&

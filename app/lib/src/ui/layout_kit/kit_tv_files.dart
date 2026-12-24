@@ -470,6 +470,7 @@ class _KitTvFilesState extends ConsumerState<KitTvFiles> {
                     AircloneTheme.of(context),
                     s.hiddenUndecryptable,
                   ),
+                ?quickConnectBar(context, ref, s.remote),
                 if (s.isStale) staleListingBar(context, ref, _pane, s),
               ],
               Expanded(child: _rows.isEmpty ? _nothing(s) : _list(s)),

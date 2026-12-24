@@ -94,6 +94,8 @@ List<PaletteAction> paletteCommands(CommandScope s) {
       if (pick(to) case final c?) ?row(s, c, name),
     if (open != null)
       for (final c in [
+        AppCommands.saveQuick,
+        AppCommands.disconnectQuick,
         AppCommands.testRemote,
         AppCommands.editRemote,
         AppCommands.signInAgain,

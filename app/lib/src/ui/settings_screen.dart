@@ -763,7 +763,8 @@ class _ConfigSectionState extends ConsumerState<_ConfigSection> {
     final encrypted = ref.watch(cachePassphraseProvider) != null;
     // Remote count is the remotes list length (includes the synthetic local peer
     // on desktop), or null while the engine hasn't answered config/dump yet.
-    final count = ref.watch(remotesProvider).valueOrNull?.length;
+    final remotes = ref.watch(remotesProvider).valueOrNull;
+    final count = remotes == null ? null : savedOnly(remotes).length;
     final countLabel = count == null
         ? 'counting remotes…'
         : (count == 1 ? '1 remote' : '$count remotes');

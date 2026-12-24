@@ -188,6 +188,7 @@ final remotePlacesProvider = Provider<AsyncValue<List<KitPlace>>>(
       .watch(remotesProvider)
       .whenData(
         (all) => [
+          for (final row in quickRows(all)) ?row.place,
           for (final row in cloudRowsOf(
             _clouds(all),
             ref.watch(cloudFoldersProvider),
@@ -205,16 +206,19 @@ final cloudRowsProvider = Provider<AsyncValue<List<CloudRow>>>(
   (ref) => ref
       .watch(remotesProvider)
       .whenData(
-        (all) => cloudRowsOf(
-          _clouds(all),
-          ref.watch(cloudFoldersProvider),
-          ref.watch(sideBarOrderProvider),
-        ),
+        (all) => [
+          ...quickRows(all),
+          ...cloudRowsOf(
+            _clouds(all),
+            ref.watch(cloudFoldersProvider),
+            ref.watch(sideBarOrderProvider),
+          ),
+        ],
       ),
 );
 
 List<KitPlace> _clouds(List<Remote> all) => [
-  for (final r in all)
+  for (final r in savedOnly(all))
     if (!r.isLocal)
       KitPlace(kind: KitPlaceKind.remote, remote: r, label: r.name),
 ];

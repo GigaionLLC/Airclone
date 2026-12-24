@@ -354,7 +354,10 @@ List<KitMenuEntry> kitPlaceMoveRows(
       : null;
   final rows = <KitMenuEntry>[
     ?hides,
-    if (folders && place.kind == KitPlaceKind.remote && !place.remote.isLocal)
+    if (folders &&
+        place.kind == KitPlaceKind.remote &&
+        !place.remote.isLocal &&
+        !place.remote.temporary)
       cloudToFolder(ref, side, place.remote.name, spot?.folder ?? ''),
     if (spot != null) ..._steps(side, spot),
     if (name != null)
@@ -417,7 +420,10 @@ int? kitMoveKey(KeyEvent e) {
 
 /// The folders among [files], in their order.
 List<Bookmark> pinsAmong(PaneDragData? files) => [
-  for (final g in files?.folders ?? const <DragFolder>[])
+  for (final g
+      in files == null || files.remote.temporary
+          ? const <DragFolder>[]
+          : files.folders)
     for (final f in g.files)
       if (f.isDir) _pin(files!.remote, joinPath(g.parentPath, f.name)),
 ];

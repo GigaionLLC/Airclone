@@ -280,6 +280,14 @@ class WindowTabs extends Notifier<WindowTabsState> {
     if (w != null) _close(w);
   });
 
+  /// Closes the tabs in the background that show nothing but this remote.
+  void closeOn(String remote) => _edit(() {
+    bool on(PaneTab t) => t.view.remote?.name == remote;
+    for (final w in _wins.toList()) {
+      if (w != _current && on(w.a) && (!w.split || on(w.b))) _close(w);
+    }
+  });
+
   void closeOthers(int id) => _edit(() {
     final keep = _byId(id);
     if (keep == null) return;

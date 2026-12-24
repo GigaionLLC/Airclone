@@ -4,7 +4,12 @@ import '../commands/app_commands.dart';
 /// sight, and with one row more the settings fall off a window 700 high.
 final linuxMainMenu = <List<AppCommand>>[
   [AppCommands.newTab, MoreCommands.tabOverview, AppCommands.reopenTab],
-  [AppCommands.addRemote, AppCommands.encryptRemote, AppCommands.addLocation],
+  [
+    AppCommands.addRemote,
+    AppCommands.quickConnect,
+    AppCommands.encryptRemote,
+    AppCommands.addLocation,
+  ],
   [
     AppCommands.networkStream,
     AppCommands.console,

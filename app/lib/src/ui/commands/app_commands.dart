@@ -8,6 +8,8 @@ import 'package:flutter/rendering.dart' show RendererBinding;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../quick_connect_dialog.dart';
+import '../../state/quick/quick_connections.dart';
 import '../../rclone/models/job.dart';
 import '../../rclone/models/remote.dart';
 import '../../state/android_native.dart';
@@ -119,6 +121,15 @@ abstract final class AppCommands {
     run: (s) => showAddRemoteDialog(s.context),
   );
 
+  /// Opens a server without saving it.
+  static final quickConnect = AppCommand(
+    id: 'quickConnect',
+    label: (_) => 'Quick Connect…',
+    icon: (_) => Icons.bolt,
+    applies: (s) => s.ref.read(quickConnectAllowedProvider),
+    run: (s) => showQuickConnect(s.context),
+  );
+
   static final encryptRemote = AppCommand(
     id: 'encryptRemote',
     label: (_) => 'Encrypt a remote…',
@@ -142,7 +153,7 @@ abstract final class AppCommands {
     children: (_) => [
       [newFolder],
       [uploadFile, uploadUrl],
-      [addRemote, encryptRemote, addLocation],
+      [addRemote, quickConnect, encryptRemote, addLocation],
     ],
   );
 
@@ -611,11 +622,15 @@ abstract final class AppCommands {
         : 'Pin to ${s.spec.favoritesName}',
     icon: (s) => _pinned(s) ? Icons.push_pin : Icons.push_pin_outlined,
     applies: (s) => s.folder != null && (_pinned(s) || !_isKnownFolder(s)),
+    blocked: (s) =>
+        s.folder!.remote.temporary ? 'Save this connection first' : null,
     run: (s) => toggleFavorite(s.ref, s.folder!.remote, s.folder!.path),
     // The open folder, whatever is selected in it. A second press leaves it.
     byKey: (s) {
       final at = CommandScope(s.context, s.ref, pane: s.pane, background: true);
-      if (at.folder != null && !_pinned(at)) pin.call(at);
+      if (at.folder != null && !at.folder!.remote.temporary && !_pinned(at)) {
+        pin.call(at);
+      }
     },
   );
 
@@ -740,11 +755,27 @@ abstract final class AppCommands {
     run: (s) => runConnectionTest(s.context, s.ref, s.place!.remote),
   );
 
+  static final saveQuick = AppCommand(
+    id: 'saveQuick',
+    label: (_) => 'Save this connection…',
+    icon: (_) => Icons.bookmark_add_outlined,
+    applies: (s) => _quick(s) != null,
+    run: (s) => saveQuickConnection(s.context, s.ref, _quick(s)!),
+  );
+
+  static final disconnectQuick = AppCommand(
+    id: 'disconnectQuick',
+    label: (_) => 'Disconnect',
+    icon: (_) => Icons.eject_outlined,
+    applies: (s) => _quick(s) != null,
+    run: (s) => askDisconnectQuick(s.context, s.ref, _quick(s)!),
+  );
+
   static final editRemote = AppCommand(
     id: 'editRemote',
     label: (_) => 'Edit connection…',
     icon: (_) => Icons.tune,
-    applies: _onCloud,
+    applies: _onSaved,
     run: (s) => showEditRemoteDialog(s.context, s.place!.remote),
   );
 
@@ -753,7 +784,7 @@ abstract final class AppCommands {
     label: (_) => 'Sign in again…',
     icon: (_) => Icons.login,
     applies: (s) =>
-        _onCloud(s) &&
+        _onSaved(s) &&
         s.ref.read(remoteUsesSignInProvider(s.place!.remote.type)),
     run: (s) => showReconnectRemoteDialog(s.context, s.place!.remote),
   );
@@ -762,7 +793,7 @@ abstract final class AppCommands {
     id: 'duplicateRemote',
     label: (_) => 'Duplicate remote…',
     icon: (_) => Icons.copy_all_outlined,
-    applies: _onCloud,
+    applies: _onSaved,
     run: (s) => remotes.duplicateRemote(s.context, s.ref, s.place!.remote),
   );
 
@@ -771,7 +802,7 @@ abstract final class AppCommands {
     label: (_) => 'Delete remote',
     icon: (_) => Icons.delete_outline,
     danger: true,
-    applies: _onCloud,
+    applies: _onSaved,
     run: (s) => confirmDeleteRemote(s.context, s.ref, s.place!.remote),
   );
 
@@ -1476,7 +1507,7 @@ abstract final class AppCommands {
     // In a Flatpak it stays, and says which package can.
     applies: (s) =>
         s.advanced &&
-        (s.place == null || _onCloud(s)) &&
+        (s.place == null || _onSaved(s)) &&
         (s.ref.read(mountEnabledProvider) || kRunningInFlatpak),
     run: (s) => s.ref.read(mountEnabledProvider)
         ? showMountDialog(s.context, remote: s.place?.remote.name)
@@ -1487,7 +1518,8 @@ abstract final class AppCommands {
     id: 'serve',
     label: (_) => 'Serve on network…',
     icon: (_) => Icons.cast_connected,
-    applies: (s) => s.advanced && s.ref.read(serveEnabledProvider),
+    applies: (s) =>
+        s.advanced && s.ref.read(serveEnabledProvider) && _quick(s) == null,
     run: (s) => showServeDialog(s.context),
   );
 
@@ -1652,7 +1684,7 @@ abstract final class AppCommands {
 
   static final all = <AppCommand>[
     ...[newMenu, newFolder, uploadFile, uploadUrl],
-    ...[addRemote, encryptRemote, addLocation],
+    ...[addRemote, quickConnect, encryptRemote, addLocation],
     ...[cut, copy, paste, moveHere, pasteInto],
     ...[duplicate, rename, share, delete, deleteForGood],
     ...[selectAll, selectNone, invertSelection],
@@ -1671,6 +1703,7 @@ abstract final class AppCommands {
     ...[properties, getInfo, pin],
     ...[back, forward, up, refresh, editAddress, goToFolder],
     ...[search, searchSubfolders, nextRegion, previousRegion],
+    ...[saveQuick, disconnectQuick],
     ...[testRemote, editRemote, signInAgain, duplicateRemote, deleteRemote],
     removeLocation,
     ...[sort, sortName, sortModified, sortType, sortSize],
@@ -1840,6 +1873,12 @@ bool _terminalIn(CommandScope s, FolderRef? folder) =>
     folder != null && canOpenTerminal(s.ref, folder);
 
 bool _onCloud(CommandScope s) => s.place?.kind == PlaceKind.cloud;
+
+/// Not one of Quick Connect, which is in no config.
+bool _onSaved(CommandScope s) => _onCloud(s) && !s.place!.remote.temporary;
+
+QuickConnection? _quick(CommandScope s) =>
+    s.ref.read(quickActionsProvider).of(s.place?.remote);
 
 bool _windowTabs(CommandScope s) => s.tabs.enabled;
 

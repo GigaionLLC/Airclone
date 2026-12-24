@@ -110,6 +110,7 @@ class _BackupWizardState extends ConsumerState<_BackupWizard> {
 
   Future<void> _pick({required bool source}) async {
     final picked = await showDestinationPicker(
+      toKeep: true,
       context,
       title: source ? 'Which folder to back up' : 'Where to keep the backup',
     );

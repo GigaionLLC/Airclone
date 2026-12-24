@@ -568,6 +568,6 @@ final restorableBackupProvider = FutureProvider<FoundBackup?>((ref) async {
   if (!granted) return null;
   final remotes = await ref.watch(remotesProvider.future);
   // A config that already has remotes is not a fresh install; never nag.
-  if (remotes.any((r) => !r.isLocal)) return null;
+  if (savedOnly(remotes).any((r) => !r.isLocal)) return null;
   return findExternalBackup();
 });

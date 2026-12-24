@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import '../../rclone/models/job.dart';
 import '../engine_controller.dart';
+import '../quick/quick_client.dart';
 import '../jobs_controller.dart';
 import 'console_command.dart';
 import 'console_folder.dart';
@@ -111,6 +112,13 @@ class ConsoleController extends FamilyNotifier<ConsoleState, String> {
   /// Guards the terminal finalizer so it renders the summary exactly once.
   bool _finalizing = false;
 
+  /// Not with the logins of Quick Connect: a command starts another rclone, and
+  /// every program can read what one was started with.
+  RcloneClient? get _engine {
+    final client = ref.read(engineControllerProvider).client;
+    return client == null ? null : engineBehind(client);
+  }
+
   @override
   ConsoleState build(String arg) {
     ref.onDispose(() => _sub?.cancel());
@@ -187,7 +195,7 @@ class ConsoleController extends FamilyNotifier<ConsoleState, String> {
       return;
     }
 
-    final client = ref.read(engineControllerProvider).client;
+    final client = _engine;
     if (client == null) {
       _append('Engine not ready.', ConsoleLineKind.system);
       return;
@@ -360,7 +368,7 @@ class ConsoleController extends FamilyNotifier<ConsoleState, String> {
     final jobid = job?.jobid;
     // pre-jobid: the dispatcher cancels once it lands
     if (jobid == null) return;
-    final client = ref.read(engineControllerProvider).client;
+    final client = _engine;
     try {
       if (client != null) await RcApi(client).job.stop(jobid);
     } catch (_) {
@@ -385,7 +393,7 @@ class ConsoleController extends FamilyNotifier<ConsoleState, String> {
     _finalizing = true;
     final settled = job;
     // For a read verb (size/hashsum/check) the result lives in job/status.output.
-    final client = ref.read(engineControllerProvider).client;
+    final client = _engine;
     final jobid = settled.jobid;
     if (client != null && jobid != null) {
       try {

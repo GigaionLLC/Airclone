@@ -446,6 +446,7 @@ class _PhotoBackupDialogState extends ConsumerState<_PhotoBackupDialog> {
 
   Future<void> _pickDestination() async {
     final picked = await showDestinationPicker(
+      toKeep: true,
       context,
       title: 'Where to keep the photos',
     );
@@ -462,6 +463,7 @@ class _PhotoBackupDialogState extends ConsumerState<_PhotoBackupDialog> {
 
   Future<void> _addFolder() async {
     final picked = await showDestinationPicker(
+      toKeep: true,
       context,
       title: 'Add a folder to back up',
     );

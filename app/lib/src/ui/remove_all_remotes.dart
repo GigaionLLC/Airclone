@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../rclone/models/remote.dart';
 import '../state/browser_controller.dart';
 import '../state/config_transfer_controller.dart';
 import '../state/remotes_provider.dart';
@@ -23,7 +22,7 @@ Future<void> showRemoveAllRemotesDialog(
   // Configured remotes only: the synthetic "This device" peer is not in the
   // config and cannot be deleted from it.
   final names = <String>[
-    for (final r in ref.read(remotesProvider).valueOrNull ?? const <Remote>[])
+    for (final r in savedOnly(ref.read(remotesProvider).valueOrNull))
       if (!r.isLocal) r.name,
   ];
   if (names.isEmpty) {

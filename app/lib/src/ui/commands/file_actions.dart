@@ -992,6 +992,8 @@ void findDuplicates(BuildContext context, WidgetRef ref, int index) {
 
 /// Pin [path] on [remote] to Favorites, or take it off.
 void toggleFavorite(WidgetRef ref, Remote remote, String path) {
+  // A pin is there after a restart, and the server would not be.
+  if (remote.temporary) return;
   if (ref.read(bookmarksProvider.notifier).isPinned(remote.fs, path)) {
     return unpinFolder(ref, remote, path);
   }

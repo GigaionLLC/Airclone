@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/quick/quick_connections.dart';
 import '../../rclone/models/remote.dart';
 import '../../state/android_native.dart';
 import '../../state/browser_controller.dart';
@@ -219,6 +220,17 @@ class MacCompactBrowse extends ConsumerWidget {
                         CommandScope(context, ref),
                       ),
                     ),
+                    if (ref.watch(quickConnectAllowedProvider))
+                      MacPlaceLine(
+                        key: const ValueKey('quick'),
+                        glyph: Glyph.bolt,
+                        label: 'Quick Connect\u2026',
+                        accent: true,
+                        leads: false,
+                        onTap: () => AppCommands.quickConnect.call(
+                          CommandScope(context, ref),
+                        ),
+                      ),
                   ],
                 ],
               ),

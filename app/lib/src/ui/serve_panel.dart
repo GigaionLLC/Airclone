@@ -179,7 +179,7 @@ class _ServeDialogState extends ConsumerState<_ServeDialog> {
   );
 
   List<Widget> _startForm(AircloneColors c) {
-    final remotes = ref.watch(remotesProvider).valueOrNull ?? const [];
+    final remotes = savedOnly(ref.watch(remotesProvider).valueOrNull);
     final types = ref.watch(serveTypesProvider).valueOrNull ?? const ['http'];
     return [
       Text(

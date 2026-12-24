@@ -309,6 +309,7 @@ List<List<AppCommand>> linuxMenuGroups(LinuxMenu menu) => switch (menu) {
   LinuxMenu.place => [
     [AppCommands.open, AppCommands.openNewTab, AppCommands.openOtherPane],
     [AppCommands.pasteInto, AppCommands.setSyncSource, AppCommands.syncToHere],
+    [AppCommands.saveQuick, AppCommands.disconnectQuick],
     [
       AppCommands.testRemote,
       AppCommands.editRemote,

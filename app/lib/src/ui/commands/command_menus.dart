@@ -128,6 +128,7 @@ abstract final class CommandMenus {
       AppCommands.pin,
     ],
     [AppCommands.pasteInto, AppCommands.setSyncSource, AppCommands.syncToHere],
+    [AppCommands.saveQuick, AppCommands.disconnectQuick],
     [
       AppCommands.testRemote,
       AppCommands.editRemote,

@@ -21,6 +21,7 @@ import '../state/closed_folder.dart';
 import '../state/diagnostics.dart';
 import '../state/engine_controller.dart';
 import '../state/host_platform.dart';
+import '../state/quick/quick_client.dart';
 import '../state/recycle_bin.dart';
 import 'webui_assets.dart';
 import 'webui_credentials.dart';
@@ -192,7 +193,9 @@ class WebUiController extends Notifier<WebUiUi> {
       final server = WebUiServer(
         options: state.options,
         credentials: creds.credentials,
-        engineClient: () => ref.read(engineControllerProvider).client!,
+        // Not the servers of Quick Connect: those are for this window alone.
+        engineClient: () =>
+            engineBehind(ref.read(engineControllerProvider).client!),
         bundle: bundle,
         bin: ref.read(recycleBinProvider),
         closedFolders: ref.read(closedFolderCheckProvider),

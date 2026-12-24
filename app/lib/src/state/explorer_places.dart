@@ -42,8 +42,7 @@ final explorerPlacesReaderProvider = Provider<ExplorerPlacesReader?>((ref) {
   // The version of the Mac App Store sees only folders that were added to it.
   if (!home.startsWith('/') || ref.watch(foldersNeedGrantProvider)) return null;
   if (HostPlatform.isMacOS) {
-    return () async =>
-        (await compute(macFinderFolders, home), homeFolders(home));
+    return () async => (await compute(macSideFolders, home), homeFolders(home));
   }
   if (HostPlatform.isLinux) {
     return () async =>

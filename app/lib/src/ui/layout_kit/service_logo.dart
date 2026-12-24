@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:vector_graphics/vector_graphics.dart';
 
+import '../theme/tokens.dart';
 import '../../rclone/models/remote.dart';
 import '../../state/remotes_provider.dart';
 import '../../state/service_id.dart';
@@ -100,6 +101,7 @@ class ServiceLogo extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final remote = this.remote;
     if (remote == null || path.isNotEmpty) return child;
+    if (remote.temporary) return QuickBadge(child: child);
     // The folder that OneDrive and others keep on this computer has a logo too.
     if (remote.isLocal) return ServiceLogoOf(remote.service, child: child);
     // One from a pin or a saved tab knows its type only.
@@ -114,6 +116,25 @@ class ServiceLogo extends ConsumerWidget {
         serviceIdOf(remote.type);
     return ServiceLogoOf(service, child: child);
   }
+}
+
+/// The mark of a server that is not saved, in the place of [child].
+class QuickBadge extends StatelessWidget {
+  const QuickBadge({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    alignment: Alignment.center,
+    children: [
+      Opacity(opacity: 0, child: child),
+      Positioned.fill(
+        child: FittedBox(
+          child: Icon(Icons.bolt, color: AircloneTheme.of(context).primary),
+        ),
+      ),
+    ],
+  );
 }
 
 /// The logo of [service], a name of [kServiceLogos], or [child] without one.

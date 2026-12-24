@@ -22,6 +22,7 @@ import 'support/shell_harness.dart';
 const _surfaces = <String, List<String>>{
   'cloud remotes': ['open', 'openNewTab', 'openOtherPane'],
   'add or encrypt a remote': ['addRemote', 'encryptRemote'],
+  'a server for once': ['quickConnect', 'saveQuick', 'disconnectQuick'],
   'remote menu': [
     'testRemote',
     'editRemote',

@@ -9,6 +9,7 @@ import 'engine_controller.dart';
 import 'google_sign_in.dart' show sharesGoogleSignIn;
 import 'host_platform.dart';
 import 'mac_bookmarks.dart';
+import 'quick/quick_connections.dart';
 
 /// Names already present in the rclone config, or null when they cannot be read.
 ///
@@ -28,6 +29,12 @@ Future<Set<String>?> existingRemoteNames(RcloneClient client) async {
     return null; // unreadable -> callers must refuse, not assume "free"
   }
 }
+
+/// Those that are in the config, for whatever is still there tomorrow.
+List<Remote> savedOnly(Iterable<Remote>? remotes) => [
+  for (final r in remotes ?? const <Remote>[])
+    if (!r.temporary) r,
+];
 
 /// Loads the list of browsable locations: every configured rclone remote (from
 /// `config/dump`) plus a synthetic local-disk peer.
@@ -62,6 +69,10 @@ final remotesProvider = FutureProvider<List<Remote>>((ref) async {
   // definitive "not local" instead of "unknown".
   setRemoteBackingRoots(resolveBackingRoots(dump.cast<String, dynamic>()));
   remotes.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  // Those of Quick Connect first: they are what the user is busy with.
+  remotes.insertAll(0, [
+    for (final c in ref.watch(quickConnectionsProvider)) c.remote,
+  ]);
   // Android has no meaningful $HOME — and the phone shell already offers
   // "Internal storage", so the synthetic local peer would just be noise.
   // In the sandbox of the Mac App Store $HOME is a folder of the app itself: what

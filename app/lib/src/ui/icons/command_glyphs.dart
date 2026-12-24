@@ -20,6 +20,7 @@ const Map<String, Glyph> kCommandGlyphs = {
   'uploadFile': Glyph.upload,
   'uploadUrl': Glyph.cloudUpload,
   'addRemote': Glyph.addRemote,
+  'quickConnect': Glyph.bolt,
   'encryptRemote': Glyph.encrypt,
   'addLocation': Glyph.addToSidebar,
   // The clipboard and the selection.
@@ -69,6 +70,8 @@ const Map<String, Glyph> kCommandGlyphs = {
   'editRemote': Glyph.options,
   'signInAgain': Glyph.signIn,
   'duplicateRemote': Glyph.duplicate,
+  'saveQuick': Glyph.pin,
+  'disconnectQuick': Glyph.eject,
   'deleteRemote': Glyph.delete,
   'removeLocation': Glyph.removeCircle,
   // Sort and view.

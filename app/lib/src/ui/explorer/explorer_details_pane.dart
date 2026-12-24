@@ -91,6 +91,8 @@ class _ExplorerDetailsPaneState extends ConsumerState<ExplorerDetailsPane> {
       AppCommands.openNewTab,
       AppCommands.pin,
       AppCommands.copyPath,
+      AppCommands.saveQuick,
+      AppCommands.disconnectQuick,
       AppCommands.testRemote,
       AppCommands.signInAgain,
     ],

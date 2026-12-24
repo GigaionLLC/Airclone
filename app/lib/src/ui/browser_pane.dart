@@ -1,3 +1,4 @@
+import '../state/thumbnail_disk.dart' show kNotOnDisk;
 import 'browser_transfer_actions.dart';
 import 'network_stream_dialog.dart';
 
@@ -90,7 +91,7 @@ ThumbRequest? buildThumbRequest(
     headers: oref.headers,
     cacheKey: key(size),
     twinKey: key(size == kThumbPx ? kLargeThumbPx : kThumbPx),
-    cacheSecret: remote.name,
+    cacheSecret: remote.temporary ? kNotOnDisk : remote.name,
     size: size,
     isVideo: isVideoThumbnailable(f),
     source: thumbSourceOf(
@@ -633,6 +634,7 @@ class BrowserPane extends ConsumerWidget {
               state.hiddenUndecryptable > 0 &&
               state.visibleEntries.isNotEmpty)
             hiddenNamesBanner(c, state.hiddenUndecryptable),
+          if (!inResults) ?quickConnectBar(context, ref, state.remote),
           if (!inResults && state.isStale)
             staleListingBar(context, ref, index, state),
           Expanded(child: body),

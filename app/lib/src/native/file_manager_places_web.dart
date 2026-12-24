@@ -3,7 +3,7 @@ library;
 
 import 'explorer_places.dart' show ExplorerFolder;
 
-List<ExplorerFolder> macFinderFolders(String home) => const [];
+List<ExplorerFolder> macSideFolders(String home) => const [];
 
 List<ExplorerFolder> linuxFileManagerFolders(Map<String, String> env) =>
     const [];

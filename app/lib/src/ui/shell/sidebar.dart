@@ -3,6 +3,8 @@ import 'dart:math' show min;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../quick_connect_dialog.dart';
+import '../../state/quick/quick_connections.dart';
 import '../../rclone/models/remote.dart';
 import '../../state/android_native.dart';
 import '../../state/browser_controller.dart';
@@ -325,19 +327,32 @@ class _ShellSidebarState extends ConsumerState<ShellSidebar> {
                 onSelected: (v) {
                   if (v == 'add') {
                     showAddRemoteDialog(context);
+                  } else if (v == 'quick') {
+                    showQuickConnect(context);
                   } else if (v == 'encrypt') {
                     showEncryptRemoteDialog(context);
                   } else if (v == 'folder') {
                     newCloudFolder(ref);
                   }
                 },
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'add', child: Text('Add a remote…')),
-                  PopupMenuItem(
+                itemBuilder: (_) => [
+                  const PopupMenuItem(
+                    value: 'add',
+                    child: Text('Add a remote…'),
+                  ),
+                  if (ref.read(quickConnectAllowedProvider))
+                    const PopupMenuItem(
+                      value: 'quick',
+                      child: Text('Quick Connect…'),
+                    ),
+                  const PopupMenuItem(
                     value: 'encrypt',
                     child: Text('Encrypt a remote…'),
                   ),
-                  PopupMenuItem(value: 'folder', child: Text('New folder…')),
+                  const PopupMenuItem(
+                    value: 'folder',
+                    child: Text('New folder…'),
+                  ),
                 ],
               )
             : IconButton(

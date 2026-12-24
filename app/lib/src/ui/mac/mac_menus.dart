@@ -218,6 +218,7 @@ final _more = [
       [AppCommands.goToFolder, AppCommands.refresh],
       [
         AppCommands.addRemote,
+        AppCommands.quickConnect,
         AppCommands.encryptRemote,
         AppCommands.addLocation,
       ],
@@ -300,6 +301,7 @@ final _place = [
   [AppCommands.pasteInto],
   [AppCommands.pin, AppCommands.removeLocation],
   [_placeInfo],
+  [AppCommands.saveQuick, AppCommands.disconnectQuick],
   [
     AppCommands.testRemote,
     AppCommands.editRemote,
@@ -475,6 +477,8 @@ final _labels = {
   'uploadFile': 'Upload File\u2026',
   'uploadUrl': 'Upload from URL\u2026',
   'addRemote': 'Add Remote\u2026',
+  'quickConnect': 'Quick Connect\u2026',
+  'saveQuick': 'Save This Connection\u2026',
   'encryptRemote': 'Encrypt a Remote\u2026',
   'addLocation': 'Add Folder to Sidebar\u2026',
   'moveHere': 'Move Items Here',

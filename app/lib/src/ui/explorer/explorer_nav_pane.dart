@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/quick/quick_connections.dart';
+import '../quick_connect_dialog.dart';
 import '../../state/browser_controller.dart';
 import '../../state/engine_controller.dart';
 import '../../state/local_locations.dart' show foldersNeedGrantProvider;
@@ -270,7 +272,11 @@ class _NavListState extends ConsumerState<_NavList> {
     ExplorerNavKind.addRemote
         when ref.watch(engineControllerProvider.select((e) => e.isReady)) =>
       widget.onAddRemote ?? () => showAddRemoteDialog(context),
+    ExplorerNavKind.quickConnect
+        when ref.watch(engineControllerProvider.select((e) => e.isReady)) =>
+      () => showQuickConnect(context),
     ExplorerNavKind.addRemote ||
+    ExplorerNavKind.quickConnect ||
     ExplorerNavKind.hint ||
     ExplorerNavKind.divider => null,
   };
@@ -567,6 +573,7 @@ class _NavListState extends ConsumerState<_NavList> {
       drives: ref.watch(drivePlacesProvider),
       remotes: ref.watch(remotePlacesProvider),
       clouds: ref.watch(cloudRowsProvider).valueOrNull,
+      quick: ref.watch(quickConnectAllowedProvider),
       home: explorerHomeName(ref),
     );
     _actions = {for (final i in _items) i.id: _action(i)};

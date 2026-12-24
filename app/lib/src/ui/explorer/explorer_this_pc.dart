@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/quick/quick_connections.dart';
+import '../quick_connect_dialog.dart';
 import '../../state/browser_controller.dart';
 import '../../state/engine_controller.dart';
 import '../../state/explorer_view.dart';
@@ -406,6 +408,12 @@ class _ExplorerThisPcState extends ConsumerState<ExplorerThisPc> {
                   ? widget.onAddRemote ?? () => showAddRemoteDialog(context)
                   : null,
             ),
+            if (ref.watch(quickConnectAllowedProvider))
+              ExplorerActionTile(
+                icon: FluentIcons.flash_24_regular,
+                label: 'Quick Connect',
+                onTap: ready ? () => showQuickConnect(context) : null,
+              ),
           ],
         );
         _spots = spots;

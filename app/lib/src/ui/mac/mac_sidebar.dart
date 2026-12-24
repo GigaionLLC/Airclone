@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/quick/quick_connections.dart';
 import '../../state/browser_controller.dart';
 import '../../state/build_flavor.dart' show kInMacAppStore;
 import '../../state/local_locations.dart' show foldersNeedGrantProvider;
@@ -646,6 +647,19 @@ class _PlacesState extends ConsumerState<_Places> {
           onTap: () => AppCommands.addRemote.call(CommandScope(context, ref)),
         ),
       );
+      if (ref.watch(quickConnectAllowedProvider)) {
+        add(
+          'quick',
+          MacSidebarRow(
+            glyph: Glyph.bolt,
+            label: 'Quick Connect\u2026',
+            accent: false,
+            focusNode: _node('quick'),
+            onTap: () =>
+                AppCommands.quickConnect.call(CommandScope(context, ref)),
+          ),
+        );
+      }
     }
     _lines = lines;
     final ids = {for (final l in lines) l.id};

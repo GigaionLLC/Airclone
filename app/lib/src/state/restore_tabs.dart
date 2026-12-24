@@ -172,7 +172,9 @@ class TabKeeper extends Notifier<void> {
   }
 
   static Map<String, dynamic> _json(OpenTabs open) {
-    Object? place(({Remote remote, String path})? p) => p == null
+    // A server of Quick Connect leaves no trace.
+    Object? place(({Remote remote, String path})? p) =>
+        p == null || p.remote.temporary
         ? null
         : {
             'name': p.remote.isLocal

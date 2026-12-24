@@ -225,7 +225,7 @@ class CloudFoldersController extends Notifier<CloudFolders> {
   /// or null. The rows move at once, and back if it cannot be written.
   Future<String?> put(Map<String, String> to) {
     final was = {
-      for (final r in ref.read(remotesProvider).valueOrNull ?? const [])
+      for (final r in savedOnly(ref.read(remotesProvider).valueOrNull))
         if (!r.isLocal) r.name: state.of(r.name, r.folder),
     };
     to = {
@@ -288,7 +288,7 @@ class CloudFoldersController extends Notifier<CloudFolders> {
     if (from == to || from.isEmpty) return Future.value();
     String moved(String f) => cloudFolderMoved(f, from, to);
     final remotes = <String, String>{
-      for (final r in ref.read(remotesProvider).valueOrNull ?? const [])
+      for (final r in savedOnly(ref.read(remotesProvider).valueOrNull))
         if (!r.isLocal)
           if (state.of(r.name, r.folder) case final f
               when f.isNotEmpty && cloudFolderWithin(f, from))

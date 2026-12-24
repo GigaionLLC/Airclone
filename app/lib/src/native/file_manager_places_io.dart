@@ -6,7 +6,7 @@ import 'dart:io';
 import 'explorer_places.dart' show ExplorerFolder;
 import 'file_manager_places.dart';
 
-List<ExplorerFolder> macFinderFolders(String home) {
+List<ExplorerFolder> macSideFolders(String home) {
   const drive = 'Library/Mobile Documents/com~apple~CloudDocs';
   final storage = Directory('$home/Library/CloudStorage');
   return [

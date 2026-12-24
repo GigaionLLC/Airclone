@@ -16,6 +16,7 @@ class Remote {
     this.sharesGoogleSignIn = false,
     this.service,
     this.folder = '',
+    this.temporary = false,
   });
 
   /// Config name (no trailing colon), or a label for local disks.
@@ -43,6 +44,11 @@ class Remote {
   /// config (`cloud_folders.dart`). Empty for none, and no part of what makes two
   /// of them equal.
   final String folder;
+
+  /// Opened with Quick Connect: it is in no config, and gone when Airclone closes.
+  /// Whatever outlives that has to leave it out. No part of what makes two of them
+  /// equal.
+  final bool temporary;
 
   /// The `fs` to LIST this remote with, which is not always [fs] — see
   /// [listFsFor] for why a local listing needs a different one.

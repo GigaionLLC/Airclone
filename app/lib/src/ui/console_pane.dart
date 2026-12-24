@@ -129,9 +129,9 @@ class _ConsolePaneState extends ConsumerState<ConsolePane> {
     super.dispose();
   }
 
-  List<String> get _remoteNames =>
-      ref.read(remotesProvider).valueOrNull?.map((r) => r.name).toList() ??
-      const [];
+  List<String> get _remoteNames => savedOnly(
+    ref.read(remotesProvider).valueOrNull,
+  ).map((r) => r.name).toList();
 
   /// What is typed. Read as it is: see [tidyLine] for why it is never trimmed.
   ConsoleCommand get _typed => ConsoleCommand.parse(_input.text);

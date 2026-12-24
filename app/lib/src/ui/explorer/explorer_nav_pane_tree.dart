@@ -436,6 +436,7 @@ enum ExplorerNavKind {
   folder,
   problem,
   addRemote,
+  quickConnect,
   hint,
   divider,
 }
@@ -529,6 +530,7 @@ List<ExplorerNavItem> explorerNavItems({
   required AsyncValue<List<KitPlace>> remotes,
   required String home,
   List<CloudRow>? clouds,
+  bool quick = false,
   List<KitPlace> explorer = const [],
   List<SideBarGroup> groups = SideBarGroup.values,
   String hint = '',
@@ -727,6 +729,17 @@ List<ExplorerNavItem> explorerNavItems({
         group: group,
       ),
     );
+    if (quick) {
+      rows.add(
+        ExplorerNavItem(
+          kind: ExplorerNavKind.quickConnect,
+          id: 'cloud|quick',
+          label: 'Quick Connect',
+          depth: 1,
+          group: group,
+        ),
+      );
+    }
   }
 
   groups = [

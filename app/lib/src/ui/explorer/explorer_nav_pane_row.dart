@@ -118,6 +118,10 @@ class _ExplorerNavPaneRowState extends State<ExplorerNavPaneRow> {
         FluentIcons.add_16_regular,
         widget.onOpen == null ? s.c.textFaint : s.c.textMuted,
       ),
+      ExplorerNavKind.quickConnect => glyph(
+        FluentIcons.flash_16_regular,
+        widget.onOpen == null ? s.c.textFaint : s.c.primary,
+      ),
       ExplorerNavKind.place => explorerIconOf(item.place!, 16),
       ExplorerNavKind.folder => glyph(
         FluentIcons.folder_16_regular,
@@ -270,7 +274,9 @@ class _ExplorerNavPaneRowState extends State<ExplorerNavPaneRow> {
       fontSize: ExplorerNavPaneRow.nameSize,
       color: !enabled
           ? s.c.textFaint
-          : problem || item.kind == ExplorerNavKind.addRemote
+          : problem ||
+                item.kind == ExplorerNavKind.addRemote ||
+                item.kind == ExplorerNavKind.quickConnect
           ? s.c.textMuted
           : s.c.text,
     );

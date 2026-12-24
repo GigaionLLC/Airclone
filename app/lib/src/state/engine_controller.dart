@@ -19,6 +19,7 @@ import 'engine_flags.dart';
 import 'engine_log_bridge.dart';
 import 'engine_mode.dart';
 import 'host_platform.dart';
+import 'quick/quick_client.dart';
 import 'settings_controller.dart';
 import 'settings_file.dart';
 import 'undecryptable_names.dart';
@@ -353,7 +354,11 @@ class EngineController extends Notifier<EngineUi> {
   /// is back.
   @visibleForTesting
   void engineDied(RcloneClient client, {bool closedByOs = false}) {
-    if (state.client != client) return;
+    final current = state.client;
+    if (current == null || engineBehind(current) != engineBehind(client)) {
+      return;
+    }
+    if (current is QuickClient) unawaited(current.closeFiles());
     final now = DateTime.now();
     final before = _diedAt;
     _diedAt = now;
@@ -1006,13 +1011,13 @@ class EngineController extends Notifier<EngineUi> {
       message: 'Starting engine…',
     );
     final (configPath, extraEnv) = await _platformSetup();
-    final RcloneClient client;
+    final RcloneClient engine;
     if (_resolvedMode == EngineMode.inProcess) {
       // In-process librclone. Its preview byte-bridge needs a cache dir of its
       // own, which it prunes, since there is no rcd file server. No onDied: an
       // in-process engine is as alive as the app.
       unawaited(sweepLegacyPreviewFiles());
-      client = FfiRcloneClient(
+      engine = FfiRcloneClient(
         libraryPath: defaultLibrclonePath(),
         configPath: configPath,
         configPassword: password,
@@ -1020,13 +1025,15 @@ class EngineController extends Notifier<EngineUi> {
         logSink: logEngineEvent,
       );
     } else {
-      client = programClient(
+      engine = programClient(
         _rclonePath!,
         configPath: configPath,
         password: password,
         extraEnv: extraEnv,
       );
     }
+    // For the servers of Quick Connect, which go on when the engine starts again.
+    final client = QuickClient(engine, ref.read(quickTableProvider));
     try {
       await client.start();
       final status = await client.status();

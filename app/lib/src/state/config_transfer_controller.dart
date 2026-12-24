@@ -616,13 +616,9 @@ class ConfigTransferController {
           'the config first, then try again.',
         );
       }
-      final existing =
-          _ref
-              .read(remotesProvider)
-              .valueOrNull
-              ?.map((r) => r.name)
-              .toList(growable: false) ??
-          const <String>[];
+      final existing = savedOnly(
+        _ref.read(remotesProvider).valueOrNull,
+      ).map((r) => r.name).toList(growable: false);
       final report = await replaceViaRcd(
         client: client,
         incoming: incoming,

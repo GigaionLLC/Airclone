@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'quick_connect_dialog.dart';
+import '../state/quick/quick_connections.dart';
 import '../rclone/models/remote.dart';
 import '../state/browser_controller.dart';
 import '../state/device_form.dart';
@@ -187,6 +189,13 @@ class _HomeViewState extends ConsumerState<HomeView> {
           title: 'Add a remote',
           outlined: true,
           onTap: () => showAddRemoteDialog(context),
+        ),
+      if (!filtering && ref.watch(quickConnectAllowedProvider))
+        _Tile(
+          icon: Icons.bolt,
+          title: 'Quick Connect',
+          outlined: true,
+          onTap: () => showQuickConnect(context),
         ),
     ];
 

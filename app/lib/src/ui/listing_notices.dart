@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../state/quick/quick_connections.dart';
 import '../rclone/models/remote.dart';
 import '../state/browser_controller.dart';
 import '../state/build_flavor.dart' show kMacAppStoreWebUi;
@@ -20,6 +21,7 @@ import '../state/local_locations.dart' show foldersNeedGrantProvider;
 import '../state/reconnect.dart';
 import '../state/sign_in_failure.dart';
 import 'add_remote_dialog.dart';
+import 'quick_connect_dialog.dart';
 import 'layout_kit/folder_failed.dart'
     show folderFailureReason, kAddFolderAgain;
 import 'shell/sidebar_actions.dart' show addFolderViaPicker;
@@ -309,6 +311,83 @@ Widget? googleSignInBar(BuildContext context, WidgetRef ref, Remote? remote) {
     ),
   );
 }
+
+/// Above the files of a server opened with Quick Connect, until it is closed for
+/// that one. Null for every other place.
+Widget? quickConnectBar(BuildContext context, WidgetRef ref, Remote? remote) {
+  if (remote == null || !remote.temporary) return null;
+  final all = ref.watch(quickConnectionsProvider);
+  final connection = all.where((q) => q.name == remote.name).firstOrNull;
+  if (connection == null ||
+      ref.watch(_quickBarsClosedProvider).contains(connection)) {
+    return null;
+  }
+  final c = AircloneTheme.of(context);
+  final message = Row(
+    children: [
+      Icon(Icons.bolt, size: 16, color: c.primary),
+      const SizedBox(width: Space.x2),
+      Expanded(
+        child: Text(
+          'Temporary connection. It is gone when you close Airclone.',
+          style: TextStyle(color: c.text, fontSize: 12),
+        ),
+      ),
+    ],
+  );
+  final actions = Wrap(
+    alignment: WrapAlignment.end,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: [
+      TextButton(
+        onPressed: () => saveQuickConnection(context, ref, connection),
+        child: const Text('Save this connection'),
+      ),
+      TextButton(
+        onPressed: () => askDisconnectQuick(context, ref, connection),
+        child: const Text('Disconnect'),
+      ),
+      IconButton(
+        tooltip: 'Close',
+        iconSize: 16,
+        visualDensity: VisualDensity.compact,
+        color: c.textMuted,
+        onPressed: () => ref
+            .read(_quickBarsClosedProvider.notifier)
+            .update((closed) => {...closed, connection}),
+        icon: const Icon(Icons.close),
+      ),
+    ],
+  );
+  return Container(
+    color: c.primary.withValues(alpha: 0.1),
+    padding: const EdgeInsets.symmetric(
+      horizontal: Space.x3,
+      vertical: Space.x1,
+    ),
+    child: LayoutBuilder(
+      builder: (_, box) => box.maxWidth < 560
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                message,
+                Align(alignment: Alignment.centerRight, child: actions),
+              ],
+            )
+          : Row(
+              children: [
+                Expanded(child: message),
+                const SizedBox(width: Space.x2),
+                actions,
+              ],
+            ),
+    ),
+  );
+}
+
+final _quickBarsClosedProvider = StateProvider<Set<QuickConnection>>(
+  (_) => const {},
+);
 
 /// `1 item` / `N items` — used in both hidden-name surfaces below.
 String _items(int n) => n == 1 ? '1 item' : '$n items';

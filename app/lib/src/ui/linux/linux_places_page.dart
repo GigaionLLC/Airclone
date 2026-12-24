@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/quick/quick_connections.dart';
+import '../quick_connect_dialog.dart';
 import '../../state/browser_controller.dart';
 import '../../state/device_form.dart';
 import '../../state/explorer_view.dart'
@@ -441,11 +443,23 @@ class _LinuxPlacesPageState extends ConsumerState<LinuxPlacesPage> {
               padding: const EdgeInsets.all(LinuxSizes.sidebarInset),
               child: Align(
                 alignment: AlignmentDirectional.centerStart,
-                child: LinuxTextButton(
-                  label: 'Add a remote\u2026',
-                  height: s.size.button,
-                  action: none ? LinuxAction.main : LinuxAction.other,
-                  onPressed: _add,
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    LinuxTextButton(
+                      label: 'Add a remote\u2026',
+                      height: s.size.button,
+                      action: none ? LinuxAction.main : LinuxAction.other,
+                      onPressed: _add,
+                    ),
+                    if (ref.watch(quickConnectAllowedProvider))
+                      LinuxTextButton(
+                        label: 'Quick Connect\u2026',
+                        height: s.size.button,
+                        onPressed: () => showQuickConnect(context),
+                      ),
+                  ],
                 ),
               ),
             ),

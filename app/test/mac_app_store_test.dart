@@ -142,12 +142,18 @@ void main() {
               if (line.contains('Finder') && !line.trim().startsWith('//'))
                 '${f.uri.pathSegments.last}: ${line.trim()}',
       ];
-      expect(says, [
-        // Not in the Mac App Store.
-        "look_intro.dart: modelledOn: kInMacAppStore ? null : 'Finder',",
-        // The name of a command that a sandboxed app has not got.
-        "app_commands.dart: TargetPlatform.macOS => 'Show in Finder',",
-      ]);
+      expect(
+        says,
+        unorderedEquals([
+          // Not in the Mac App Store.
+          "look_intro.dart: modelledOn: kInMacAppStore ? null : 'Finder',",
+          // The name of a command that a sandboxed app has not got.
+          "app_commands.dart: TargetPlatform.macOS => 'Show in Finder',",
+          // A group of the side bar that a sandboxed app has not got.
+          "mac_side.dart: SideBarGroup.explorer: 'From Finder',",
+          "explorer_places.dart: ? 'From Finder'",
+        ]),
+      );
     });
   });
 

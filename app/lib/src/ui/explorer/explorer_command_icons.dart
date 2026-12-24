@@ -14,6 +14,7 @@ const Map<String, IconData> kExplorerCommandIcons = {
   'uploadFile': FluentIcons.arrow_upload_20_regular,
   'uploadUrl': FluentIcons.cloud_arrow_up_20_regular,
   'addRemote': FluentIcons.cloud_add_20_regular,
+  'quickConnect': FluentIcons.flash_20_regular,
   'encryptRemote': FluentIcons.lock_closed_20_regular,
   'addLocation': FluentIcons.folder_add_20_regular,
   // The clipboard and the selection.
@@ -58,6 +59,8 @@ const Map<String, IconData> kExplorerCommandIcons = {
   'editRemote': FluentIcons.settings_20_regular,
   'signInAgain': FluentIcons.person_key_20_regular,
   'duplicateRemote': FluentIcons.document_copy_20_regular,
+  'saveQuick': FluentIcons.save_20_regular,
+  'disconnectQuick': FluentIcons.plug_disconnected_20_regular,
   'deleteRemote': FluentIcons.delete_20_regular,
   'removeLocation': FluentIcons.subtract_circle_20_regular,
   // Sort and view.

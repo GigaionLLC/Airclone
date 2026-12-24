@@ -32,17 +32,22 @@ import 'tv.dart' show TvFirst, TvStep;
 Future<({Remote remote, String path})?> showDestinationPicker(
   BuildContext context, {
   String title = 'Choose destination',
+  bool toKeep = false,
 }) {
   return showDialog<({Remote remote, String path})?>(
     context: context,
-    builder: (_) => _DestinationPickerDialog(title: title),
+    builder: (_) => _DestinationPickerDialog(title: title, toKeep: toKeep),
   );
 }
 
 class _DestinationPickerDialog extends ConsumerStatefulWidget {
-  const _DestinationPickerDialog({required this.title});
+  const _DestinationPickerDialog({required this.title, required this.toKeep});
 
   final String title;
+
+  /// For something that is still there tomorrow, such as a task: without the
+  /// servers of Quick Connect.
+  final bool toKeep;
 
   @override
   ConsumerState<_DestinationPickerDialog> createState() =>
@@ -238,7 +243,8 @@ class _DestinationPickerDialogState
         _header(c, widget.title, subtitle: 'Pick where to browse to.'),
         Expanded(
           child: remotes.when(
-            data: (list) {
+            data: (all) {
+              final list = widget.toKeep ? savedOnly(all) : all;
               final rows = <Widget>[
                 ..._locationRows(c, locations),
                 if (drives.isNotEmpty) ...[

@@ -530,6 +530,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
                           s.hiddenUndecryptable > 0 &&
                           s.visibleEntries.isNotEmpty)
                         hiddenNamesBanner(c, s.hiddenUndecryptable),
+                      if (!inResults) ?quickConnectBar(context, ref, s.remote),
                       if (!inResults && s.isStale)
                         staleListingBar(context, ref, _pane, s),
                       Expanded(

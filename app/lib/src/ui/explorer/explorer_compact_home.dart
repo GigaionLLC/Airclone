@@ -4,6 +4,8 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/quick/quick_connections.dart';
+import '../quick_connect_dialog.dart';
 import '../../state/browser_controller.dart';
 import '../../state/remotes_provider.dart';
 import '../../state/side_bar_order.dart';
@@ -216,6 +218,12 @@ class _ExplorerCompactHomeState extends ConsumerState<ExplorerCompactHome> {
                       onTap: () => ref.invalidate(remotesProvider),
                     ),
                   ExplorerActionTile.add(onTap: () => _addRemote(context, ref)),
+                  if (ref.watch(quickConnectAllowedProvider))
+                    ExplorerActionTile(
+                      icon: FluentIcons.flash_24_regular,
+                      label: 'Quick Connect',
+                      onTap: () => showQuickConnect(context),
+                    ),
                 ],
                 folders,
               ),
