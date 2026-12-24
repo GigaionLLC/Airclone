@@ -67,7 +67,10 @@ key, because some browsers use that one themselves.
 phone held upright; turn it on its side and they stand next to each other. When a window gets too small even
 for that, you see one side at a time, with both names above it to change. Where a split could not be used at
 all, the button is dimmed and says why when you press it, such as `Make the window wider to show two sides`.
-On a television one side fills the screen, and the button above the files then reads `Other side`.
+In a small window of the Airclone design the open list of transfers closes to make room, and comes back when you close the split.
+
+On a television one side fills the screen. Above the files are then `Other side`, with the name of the folder that is
+open there, and `Close this side`.
 
 In the Windows, macOS and Linux Style the split belongs to its tab: another tab is split or not, as you left it.
 

@@ -134,14 +134,24 @@ It is the same sign when the sides stand one above the other. `Icons.splitscreen
 
 | Style | Wide and medium windows, tablets | Narrow windows and phones |
 | :--- | :--- | :--- |
-| **Windows** | In the row of tabs, directly after `+`: sign and word. In a very low window, which has no such row: the sign before the button with the number of tabs | On a phone and in a narrow window the row at the bottom has it with its word, between Settings and Transfers, also while something is selected, so that neither moves. Not in the bar at the top: at 360 px it would cut the name of the folder. In a low window with one row: the sign, before the tabs button |
-| **macOS** | A capsule of its own in the toolbar, right after the views. Not in the row of tabs as well: that row is only there from two tabs on, just below | The sign in the bar of the folder, before the tabs button and `...`; with its word on Browse, before Settings. Split, there is still one bar, and each side has a slim head |
-| **Linux** | In the header, after the search | In the strip at the bottom, before the tabs button; in one row, before it as well. With its word beside "New tab" in the tab overview |
-| **Airclone** | In the address row of a side, directly after `+`: sign and word (from 560 px). The icon in the top bar is gone | The sign in the header of the folder; with its word above the list of locations |
-| **Television** | `Split` in the header of the page, before `More`. When split that button is `Other side`, and `More` has "Close this side" | - |
+| **Windows** | In the row of tabs, directly after `+`: sign and word. In a very low window, which has no such row: the sign before the button with the number of tabs | On a phone and in a narrow window the row at the bottom has it with its word, between Settings and Transfers, also while something is selected, so that neither moves. Not in the bar at the top: at 360 px it would cut the name of the folder. In a low window with one row: before the tabs button |
+| **macOS** | A capsule of its own in the toolbar, right after the views. Not in the row of tabs as well: that row is only there from two tabs on, just below | Sign and word in the bar of the folder, before the tabs button and `...`, and on Browse, before Settings. Split, there is still one bar, and each side has a slim head |
+| **Linux** | In the header, after the search | In the strip at the bottom, before the tabs button; in one row, after the search. With its word beside "New tab" in the tab overview |
+| **Airclone** | In the address row of a side, directly after `+`: sign and word. The icon in the top bar is gone | The sign in the header of the folder; with its word above the list of locations |
+| **Television** | `Split` in the header of the page, before `More`. When split that button is `Other side: Films`, with the name of what is open there, and `Close this side` follows it. The Airclone style has both names above the files, with an x | - |
 
 The word goes before anything else does: before a tab gets narrower than 120 px, before the name of the folder, before any
-other button. The button itself never goes on a computer or a tablet. All widths grow with the size of the text.
+other button (on a macOS tablet, after two of the four views and the console, which `...` has too). Whether there is room is
+measured, not guessed from the width of the window. The button itself never goes on a computer or a tablet. All widths grow
+with the size of the text.
+
+- **Pressing it moves nothing.** The macOS toolbar keeps room for the longest title of the two sides and of an empty one, so no
+  button comes or goes when a split starts or the other side is used.
+- **Airclone style**: the header of the side in use has an accent line under it and the name in bold; the header of the other one
+  a gray line and quiet names. On a phone the header of a side has only the name of its folder; what has no room is in its menu.
+- **Windows style**: only a tab behind has the sign of a split, from 150 px. While split, Copy and Move lose their words
+  before Sort, View and the console leave the bar. On a tablet the Name column gets 230 px at least, and the others slide.
+- The sentence on a new side is in line with the headings below it.
 
 Menus: "Split" with a tick in the View menu and in the menu of a tab (not in the main menu of the Linux Style, which has no
 room for one row more in a window 700 px high); "Open on the other side" for a folder and for every
@@ -157,6 +167,9 @@ One pure function decides for every style, from the room the files have, not fro
 | **stacked** | else, when each side gets the height of its head, its column titles and three rows; 120 + 168 px more for a side with its console open |
 | **one at a time** | else, for a tab that is split already: both names above, a press shows that side |
 | **no** | else: a split does not start, and the button says why |
+
+In the Airclone style the open list of transfers can be all that is in the way. Then the split closes it, and brings it back when
+the split ends.
 
 | Device | Result | Why |
 | :--- | :--- | :--- |

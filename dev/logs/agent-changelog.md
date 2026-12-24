@@ -28,7 +28,10 @@ on a Mac). The new side starts with the list of places and says what to do. Each
 other one, and a closed side can be opened again until its tab closes. `Open on the other side` is in the menu of folders and
 places and splits if needed, and so does restoring a backup, which used to open on a side nobody saw. One pure function
 decides for all layouts how the sides stand. Splitting by dragging files to the edge is left out on purpose: the edge
-belongs to the list that takes the files.
+belongs to the list that takes the files. After two reviews: Delete no longer reaches a selection on a side that was away,
+nothing opens behind a console, Back returns from what was opened on the other side, the button has its word wherever it
+really fits and does not move when pressed, a small window closes the list of transfers for the split, and a television names the other
+side and has a button that closes this one.
 
 ## [2026-12-23] - The console below the files
 

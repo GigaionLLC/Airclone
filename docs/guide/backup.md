@@ -258,7 +258,7 @@ this backup…**. Airclone opens the backup's destination on the *other* side an
 says "Backup opened on the other side. Copy from it to restore." The other side,
 not the one you are standing in, because the side you are in is where you are
 restoring *to*. If the window is not [split](browsing.md#two-folders-at-once-split),
-Airclone splits it for you. On a television, `Other side` above the files changes
+Airclone splits it for you. On a television, `Other side: ...` above the files changes
 between the two.
 
 Then browse the backup to the file or folder you want, select it, and copy it
