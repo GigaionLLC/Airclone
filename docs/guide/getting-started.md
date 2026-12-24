@@ -243,6 +243,10 @@ the start page. In Linux Style it is on **All locations**, and in the Airclone d
 3. Type the user name and the password. For SFTP you can choose **Use a key file instead**.
 4. Press **Connect**.
 
+<p align="center">
+  <img src="../screenshots/quick-connect.png" alt="The window of Quick Connect, with the server, the kind, the user name, the port and the password" width="760">
+</p>
+
 The server is then at the top of your clouds with a lightning bolt, and works like any other: open, copy, move, preview. A
 line above its files says that it is temporary. **Save this connection** keeps it as a remote, and asks for a name.
 **Disconnect** takes it away. Closing Airclone does too.

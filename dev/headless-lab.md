@@ -72,6 +72,7 @@ If somebody else is using another version of the lab on this PC, run both comman
 | `style-windows`, `style-macos`, `style-linux` | The same folder in each style |
 | `two-folders` | Two folders side by side, in Windows Style |
 | `transfers` | A copy that is running, with the list of transfers open, in macOS Style |
+| `quick-connect`, only one, without `-light` | The window of Quick Connect, for the guide |
 
 - **Everything in them is made up.** [`readme/sample.py`](../tool/headless/readme/sample.py) draws the
   photos and makes the files; [`readme/setup.sh`](../tool/headless/readme/setup.sh) makes the seven

@@ -47,6 +47,7 @@ archive() { echo "{\"name\":\"Photo archive\",\"type\":\"s3\",\"fs\":\"Photo arc
 trip="$(server 'Photos/Summer trip')"
 one="{\"current\":0,\"tabs\":[{\"a\":$trip}]}"
 split="{\"current\":0,\"tabs\":[{\"a\":$trip,\"b\":$(archive family-photos),\"side\":0}]}"
+home='{"current":0,"tabs":[{}]}'
 two="{\"current\":0,\"tabs\":[{\"a\":$(server Photos)},{\"a\":$(archive family-photos)}]}"
 
 # Large thumbnails in both clouds, as each style remembers them.
@@ -83,6 +84,7 @@ for theme in light dark; do
   picture "two-folders-$theme" explorer "$theme" "$split" still.sh
   picture "transfers-$theme" mac "$theme" "$two" transfers.sh
 done
+picture quick-connect explorer light "$home" quick-connect.sh
 
 echo "== saved in $to"
 in_lab -v "$(hostpath "$runs"):/runs:ro" -v "$(hostpath "$to"):/to" -v "$(hostpath "$LAB/readme"):/readme:ro" \
