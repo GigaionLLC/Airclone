@@ -456,8 +456,8 @@ else
   echo "download an engine on first run instead of using the bundled one." >&2
   exit 1
 fi
-# librclone.so is the in-process engine and is genuinely optional: the binary
-# above is the fallback, so note its absence rather than failing the build.
+# librclone.so is the in-process engine. A local build may leave it out, as the
+# binary above is the fallback; release.yml refuses to.
 if [ -s "$APPDIR/usr/bin/librclone.so" ]; then
   echo "  librclone.so is beside the executable (in-process engine available)"
 else
@@ -470,9 +470,12 @@ say "Checking nothing is left unresolved"
 # against the AppDir now rather than finding out from a bug report.
 missing=0
 while IFS= read -r -d '' elf; do
-  if ldd "$elf" 2>/dev/null | grep -q 'not found'; then
+  # Read whole first. `| grep -q` under pipefail misses what it finds when ldd is
+  # still writing (see the ios-ipa job in release.yml).
+  needs="$(ldd "$elf" 2>/dev/null || true)"
+  if [[ "$needs" == *'not found'* ]]; then
     echo "  UNRESOLVED in ${elf#"$APPDIR"/}:"
-    ldd "$elf" 2>/dev/null | grep 'not found' | sed 's/^/    /'
+    grep 'not found' <<<"$needs" | sed 's/^/    /'
     missing=1
   fi
 done < <(find "$APPDIR" -type f \( -name '*.so' -o -name '*.so.*' -o -name airclone \) -print0)

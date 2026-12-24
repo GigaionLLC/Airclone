@@ -375,6 +375,15 @@ to stable by itself and tells you.
 This is only in the Windows, macOS and Linux downloads, not in store versions, the Flatpak or on phones. The
 In-process engine has no betas.
 
+### Using an rclone of your own
+
+On a computer, except in the Mac App Store version, **Settings → Engine** has the field `rclone engine path`.
+Type the whole path of the program and press `Apply path`. Airclone checks that it runs and is new enough,
+restarts the engine, and from then on uses it for everything, archives and the config included. When a restart
+would stop something, it asks first; an archive that is being made or extracted goes on. If the program does not
+work, the one from before stays. To go back, empty the field and press `Apply path`. While a beta is in use, the
+path waits until you go back to stable.
+
 ## Finding your way around
 
 On the desktop, two keys are worth learning now:

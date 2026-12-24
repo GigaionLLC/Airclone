@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:airclone_rc/airclone_rc.dart';
+import 'archive_service.dart';
 import 'engine_controller.dart';
 import 'jobs_controller.dart';
 import 'mount_controller.dart';
@@ -9,7 +10,7 @@ import 'quit_guard.dart';
 import 'serve_controller.dart';
 
 /// What a restart of the engine cuts off: the same as quitting does, and what
-/// is served on the network.
+/// is served on the network. An archive program goes on, and is left out.
 @immutable
 class EngineUse {
   const EngineUse(this.cost, {this.serves = 0});
@@ -23,7 +24,10 @@ class EngineUse {
 /// Those are used when it does not answer.
 Future<EngineUse> engineUseNow(ProviderContainer ref) async {
   final client = ref.read(engineControllerProvider).client;
-  final jobs = ref.read(jobsControllerProvider);
+  final apart = ref.read(archiveServiceProvider).onTheirOwn;
+  final jobs = ref
+      .read(jobsControllerProvider)
+      .where((j) => !apart.contains(j.id));
   final drives = ref.read(mountControllerProvider);
   final served = ref.read(serveControllerProvider).length;
   Future<T> ask<T>(

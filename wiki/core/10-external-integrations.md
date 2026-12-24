@@ -118,7 +118,7 @@ feeds the pure, unit-tested `resolveEngineMode()` in
 | `Platform.isAndroid` | **Short-circuits to `EngineMode.binary` before the setting is read** — engine choice is desktop-only. |
 | `subprocessAllowed` | `subprocessAllowedHere` from [`build_flavor.dart`](../../app/lib/src/state/build_flavor.dart) — **false** in a Mac App Store build (`flutter build macos --dart-define=AIRCLONE_MAS=true`) and on iOS, true everywhere else. `kMacAppStoreBuild` is a `bool.fromEnvironment` compile-time constant, so the spawn path is const-folded and tree-shaken **out of** a store binary rather than merely unused in it. |
 | `libraryAvailable` | `File(defaultLibrclonePath()).existsSync()` |
-| `binaryAvailable` | `RcloneEngine.findExisting() != null` |
+| `binaryAvailable` | `EngineController._findEngine() != null` |
 
 Resolution rules: `!subprocessAllowed` → always `inProcess`; an explicit `inProcess` is honoured when
 the library exists, else falls back to `binary`; `auto` prefers the binary but picks the library when
@@ -151,6 +151,22 @@ list without it:
    beside the executable (`bundledDesktopBinary()` — every desktop build ships one), whichever is
    newer when both exist,
 4. `rclone` on `PATH` (`where` / `which`).
+
+**Ask `EngineController.program()`, never `RcloneEngine`, for a program to start.** The archive tools and the
+config tools (encrypt, decrypt, import, "use a different config") spawn an rclone of their own. Until 1.2.1 each
+looked it up again, so they and the engine could differ: the engine had put a program in Settings that is too old
+aside, while the tools went on with it, and a new path reached the tools at once but the engine only after a
+restart of the app. `program()` is the one the engine runs; with the library as the engine it is what would be
+found, and null where nothing may be spawned. `useProgram()` is the only way to change the path: it asks the
+program for its version, asks before a restart, and puts the old path back when the new one does not start. Where
+nothing may be spawned it refuses before that, and Settings does not offer the path.
+
+**An archive program outlives the engine.** It goes on when the engine is restarted, and needs an engine again at its
+end, to delete or put back the old file that was set aside. `ArchiveService.runJob` lets a new engine do that only when
+its own answer to `config/paths` is the same and it sees that file: without a config path in Settings, rclone reads the
+`rclone.conf` beside its program first, so another program can mean another place by the same remote name. Otherwise
+the job fails with the name of the old file, and the note for the next start stays.
+`engine_program_test.dart` fails when another file looks for a program by itself.
 
 When both 3-candidates exist, each is asked `rclone version` and `pickNewerEngine` keeps the managed
 one unless the bundled one is **strictly** newer (a tie, or a bundled binary that cannot answer,

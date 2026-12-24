@@ -161,7 +161,7 @@ jobs:
         run: |
           set -euo pipefail
           APP="build/macos/Build/Products/Release/Airclone.app"
-          if codesign -d --entitlements - "$APP" 2>&1 | grep -q 'app-sandbox'; then
+          if [[ "$(codesign -d --entitlements - "$APP" 2>&1)" == *app-sandbox* ]]; then
             echo "app-sandbox entitlement present"
           else
             echo "::error::the app-sandbox entitlement is MISSING - this run proves nothing"

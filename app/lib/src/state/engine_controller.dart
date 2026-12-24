@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show File;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -100,6 +101,23 @@ class EngineUi {
     message: message,
     client: client ?? this.client,
   );
+}
+
+/// Why a program is not used, in words for the user.
+class EngineProgramError implements Exception {
+  const EngineProgramError(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
+/// The path in what was typed. Windows copies paths with quotes around them.
+@visibleForTesting
+String programPathFrom(String typed) {
+  final text = typed.trim();
+  return text.length > 1 && text.startsWith('"') && text.endsWith('"')
+      ? text.substring(1, text.length - 1).trim()
+      : text;
 }
 
 /// Owns the rclone engine lifecycle: locate/provision the binary, detect an
@@ -220,10 +238,15 @@ class EngineController extends Notifier<EngineUi> {
     return resolveEngineMode(
       setting: setting,
       subprocessAllowed: subprocessAllowedHere,
-      libraryAvailable: librcloneLibraryAvailable(),
+      libraryAvailable: libraryHere,
       binaryAvailable: binaryAvailable,
     );
   }
+
+  /// Whether this build has the library.
+  @protected
+  @visibleForTesting
+  bool get libraryHere => librcloneLibraryAvailable();
 
   /// Where the config lives, and any environment the engine needs.
   ///
@@ -507,6 +530,98 @@ class EngineController extends Notifier<EngineUi> {
     await RcloneEngine.discardPreviousEngine();
   }
 
+  /// The rclone program for everything that starts one beside the engine: the
+  /// archive tools and those for the config. It is the one the engine is, so that
+  /// both always are the same, and what [_findEngine] finds where the engine is
+  /// the library, or did not start. Null where nothing may be started.
+  ///
+  /// Asked again for each use. No other code looks for a program by itself, or it
+  /// would go on with an old one, or with one the engine refused.
+  Future<String?> program() async {
+    if (!subprocessAllowedHere) return null;
+    if (_resolvedMode == EngineMode.binary) {
+      final running = _rclonePath;
+      if (running != null && await File(running).exists()) return running;
+    }
+    return _findEngine();
+  }
+
+  /// Runs the program at [path] from now on; when that is empty, the one that
+  /// Airclone finds by itself. [mayRestart] is asked once the program has shown
+  /// that it can be used, and only when the engine has to restart: a beta stays
+  /// in use, and so does the library when In-process is chosen.
+  ///
+  /// Returns whether it was changed. Throws an [EngineProgramError] when it
+  /// cannot be used; the setting and the engine are then what they were.
+  Future<bool> useProgram(
+    String path, {
+    required Future<bool> Function() mayRestart,
+  }) async {
+    // Before anything is started, also only to ask for its version.
+    if (!subprocessAllowedHere) {
+      throw const EngineProgramError(
+        'This version of Airclone cannot use another rclone.',
+      );
+    }
+    final wanted = programPathFrom(path);
+    if (_changing) {
+      throw const EngineProgramError('The engine is still being changed.');
+    }
+    _changing = true;
+    try {
+      if (wanted.isNotEmpty) await _checkProgram(wanted);
+      final settings = ref.read(settingsControllerProvider.notifier);
+      await settings.ensureLoaded();
+      final now = ref.read(settingsControllerProvider);
+      final beta = (await (await BetaEngines.here())?.choice())?.version;
+      final library =
+          _resolvedMode == EngineMode.inProcess &&
+          now.engineMode == EngineMode.inProcess;
+      if (beta != null || library) {
+        await settings.setRclonePath(wanted);
+        return true;
+      }
+      if (!await mayRestart()) return false;
+      final password = ref.read(cachePassphraseProvider);
+      await settings.setRclonePath(wanted);
+      await _changeEngine();
+      // With a password that was right before, being asked for it again means
+      // that the program did not start.
+      if (state.isReady ||
+          (password == null && state.phase == EnginePhase.needsPassword)) {
+        return true;
+      }
+      final why = password == null ? state.message : null;
+      await settings.setRclonePath(now.rclonePathOverride);
+      await _changeEngine();
+      throw EngineProgramError(why ?? 'The engine did not start with it.');
+    } finally {
+      _changing = false;
+    }
+  }
+
+  Future<void> _checkProgram(String path) async {
+    final file = File(path);
+    if (!file.isAbsolute) {
+      throw const EngineProgramError('Type the whole path of the program.');
+    }
+    if (!await file.exists()) {
+      throw const EngineProgramError('There is no such file.');
+    }
+    final says = await versionOf(path);
+    if (says == null) {
+      throw const EngineProgramError(
+        'This file does not run, or it is not rclone.',
+      );
+    }
+    if (!RcloneEngine.meetsMinRclone(says)) {
+      throw EngineProgramError(
+        '$says is too old. Airclone needs rclone '
+        '${RcloneEngine.minRcloneVersion} or newer.',
+      );
+    }
+  }
+
   /// The program to run. A chosen beta that is gone, or not the version it was,
   /// is given up here, before anything depends on it.
   Future<String?> _findEngine() async {
@@ -574,7 +689,8 @@ class EngineController extends Notifier<EngineUi> {
     await _changeEngine();
   }
 
-  bool _changingBeta = false;
+  /// Another program, or beta, is being put in place of the one in use.
+  bool _changing = false;
 
   /// Downloads the beta [version], checks it, and runs it instead of the engine
   /// in use, which goes on working until [mayRestart] has agreed. Returns
@@ -589,10 +705,10 @@ class EngineController extends Notifier<EngineUi> {
     if (betas == null) {
       throw const BetaEngineError('There are no betas in this Airclone.');
     }
-    if (_changingBeta) {
-      throw const BetaEngineError('Another beta is still being set up.');
+    if (_changing) {
+      throw const BetaEngineError('The engine is still being changed.');
     }
-    _changingBeta = true;
+    _changing = true;
     try {
       await betas.install(version, onStatus: onStatus);
       if (!await mayRestart()) return false;
@@ -610,7 +726,7 @@ class EngineController extends Notifier<EngineUi> {
       if (_beta == version) await betas.removeOthers(version);
       return true;
     } finally {
-      _changingBeta = false;
+      _changing = false;
       ref.invalidate(betaChoiceProvider);
     }
   }

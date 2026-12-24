@@ -51,12 +51,16 @@ String betaGivenUpText(BetaChoice choice) =>
     '${engineLabel(choice.left)} did not work, so Airclone went back to the '
     'stable engine.';
 
-/// The newest stable engine on this computer, for comparing it with a beta.
+/// The stable engine that would run without the beta, for comparing the two.
 @visibleForTesting
 final installedStableProvider = FutureProvider.autoDispose<String?>((
   ref,
 ) async {
-  final path = await RcloneEngine.findStable();
+  final path = await RcloneEngine.findStable(
+    overridePath: ref.watch(
+      settingsControllerProvider.select((s) => s.rclonePathOverride),
+    ),
+  );
   return path == null ? null : RcloneEngine.binaryVersion(path);
 });
 

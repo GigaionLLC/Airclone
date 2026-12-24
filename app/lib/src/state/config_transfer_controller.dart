@@ -8,7 +8,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'package:airclone_rc/airclone_rc.dart';
-import '../rclone/rclone_engine.dart';
 import 'cache_crypto.dart';
 import 'config_backups.dart';
 import 'config_encryption.dart';
@@ -446,9 +445,7 @@ class ConfigTransferController {
     String password,
   ) async {
     await _ensureSettingsLoaded();
-    final rclone = await RcloneEngine.findExisting(
-      overridePath: _ref.read(settingsControllerProvider).rclonePathOverride,
-    );
+    final rclone = await _ref.read(engineControllerProvider.notifier).program();
     if (rclone == null) {
       throw const ConfigTransferError('The rclone engine was not found.');
     }
@@ -783,9 +780,7 @@ class ConfigTransferController {
         'Start the engine before changing config encryption.',
       );
     }
-    final rclone = await RcloneEngine.findExisting(
-      overridePath: _ref.read(settingsControllerProvider).rclonePathOverride,
-    );
+    final rclone = await _ref.read(engineControllerProvider.notifier).program();
     if (rclone == null) {
       throw const ConfigTransferError(
         'The rclone engine binary was not found — config encryption needs it '
@@ -1064,9 +1059,7 @@ class ConfigTransferController {
     }
     final override = _ref.read(settingsControllerProvider).configPathOverride;
     if (override != null && override.isNotEmpty) return File(override);
-    final rclone = await RcloneEngine.findExisting(
-      overridePath: _ref.read(settingsControllerProvider).rclonePathOverride,
-    );
+    final rclone = await _ref.read(engineControllerProvider.notifier).program();
     if (rclone == null) return null;
     try {
       final res = await Process.run(rclone, const [

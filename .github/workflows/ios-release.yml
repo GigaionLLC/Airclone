@@ -309,7 +309,7 @@ jobs:
           HOST=""
           for f in "$APP"/*; do
             [ -f "$f" ] || continue
-            file "$f" 2>/dev/null | grep -q Mach-O || continue
+            [[ "$(file "$f" 2>/dev/null)" == *Mach-O* ]] || continue
             echo "-- $f  ($(stat -f%z "$f") bytes, archs: $(lipo -archs "$f" 2>/dev/null)) --"
             nm -g "$f" 2>/dev/null | grep -i rclone | sed 's/^/   /'
             defined "$f" RcloneRPC && HOST="$f"
