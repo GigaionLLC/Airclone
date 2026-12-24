@@ -472,7 +472,7 @@ Windows checkout does not reach the index.
 ```bash
 python tool/vault.py unlock          # account record, real IDs, cert expiry
 gh run list --workflow=mas-release.yml --limit 3
-gh workflow run mas-screenshots.yml --ref main -f mode=capture
+gh workflow run mas-screenshots.yml --ref main -f mode=capture -f build_run=RUN  # a run with mode=build
 gh workflow run ios-verify.yml --ref main -f configuration=release
 gh workflow run ios-release.yml --ref main -f mode=dry-run   # no secret needed
 python tool/check-docs.py            # must be 0 broken before committing
