@@ -123,6 +123,24 @@ this build would write (an older build's PT6H entry, say) is rewritten **once**,
 straight after, because `/Create /F` resets its trigger. An entry whose definition cannot be read is
 left alone (§5.4a).
 
+**Entries that end by themselves.** No code of ours runs when a Store package is uninstalled or a
+portable folder is deleted, so entries of those two copies are *leased* (`WindowsCopy.leased`): the
+trigger has an `EndBoundary` 180 days ahead (`kLeaseLength`) and the task has
+`DeleteExpiredTaskAfter=PT0S`, so Windows deletes it after that date. Below 150 days
+(`kLeaseRenewBelow`) the lease is renewed, by reconcile when the app opens **and** by every
+background run (`renewLease`, first thing in `_runHeadless`, before a pause, an empty due list or a
+failed engine can end the run). Only settings that cannot be read stop it. The date is not part of
+the `airclone-def` stamp. Entries of an installed copy have no end date: `RemoveScheduledTasks` in
+`airclone.iss` removes those that start a program in its own folder.
+
+**The Store copy** starts its execution alias
+(`%LOCALAPPDATA%\Microsoft\WindowsApps\<package family>\airclone.exe`, `execution_alias` in
+`pubspec.yaml`), because the path of the program itself holds the version number and is gone after an
+update. It has a folder of its own, `Airclone Store`, since it can have its own task list and
+reconcile would delete the other copy's entries as leftovers. Its shared job wakes seven minutes
+later than the other copy's, for the case that both see the same tasks. Up to 1.2.0 all copies used
+`Airclone\`; the Store copy moves its own entries when it is opened.
+
 One thing it refuses to do, on purpose: **an encrypted config with no stored password** blocks
 the checkbox. Every background fire would exit 2 unattended with no history entry, so Save stops
 and points at *Settings → Remember config password* instead.
@@ -230,8 +248,8 @@ it.
 | Runner | Covers | Where it lives | How late it can be |
 | :--- | :--- | :--- | :--- |
 | **The in-app tick** | Every schedule, on every platform, whenever Airclone is open | `SchedulerController` — a 30 s timer inside the app | Up to 30 s |
-| **An exact OS trigger** | **Daily and weekly** schedules, opted in, on Windows | Task Scheduler → `Airclone` → *the task's own name* | Not late — it fires at the time you chose |
-| **The shared poller** | **Interval** schedules ("every N hours"), opted in, on Windows | Task Scheduler → `Airclone` → `Run due tasks` | Up to one cadence (default 15 min) |
+| **An exact OS trigger** | **Daily and weekly** schedules, opted in, on Windows | Task Scheduler → `Airclone` (Store: `Airclone Store`) → *the task's own name* | Not late — it fires at the time you chose |
+| **The shared poller** | **Interval** schedules ("every N hours"), opted in, on Windows | Task Scheduler → `Airclone` (Store: `Airclone Store`) → `Run due tasks` | Up to one cadence (default 15 min) |
 | **The Android poll** | **Every** opted-in schedule on Android, with the app closed (§4.2) | WorkManager → `DueTasksWorker`; Settings → Automation → "Background on this phone" | Up to one wake (15 min floor) plus whatever Doze adds; and a wake is capped at 8 min on Android 12+ (5 h where the foreground promotion is granted — §4.2) |
 
 The split is not arbitrary and it is not a setting: a schedule that names an
@@ -265,11 +283,14 @@ otherwise read as a bug:
   whose start boundary is in the past then fires immediately. If reconcile
   rewrote everything it saw, opening Airclone would start a background run. Only
   entries that are missing, that the caller explicitly flags as changed (such
-  as the task you just edited), or whose `[airclone-def:…]` stamp is not what
-  this build writes get written. The stamp is how a change to the XML itself
+  as the task you just edited), whose `[airclone-def:…]` stamp is not what
+  this build writes, or whose lease (§4.1) runs down get written. The stamp is how a change to the XML itself
   (PT6H → PT72H) reaches entries registered by an older build, once.
 - **Deletes happen before creates**, so a schedule changing shape never leaves
-  both forms registered at once.
+  both forms registered at once. The exception is an entry in the *other* copy's
+  folder (§4.1): it goes only after ours is written. That is the Store copy's own
+  entry from before 1.2.1, or one for the very same task id, which the copy
+  opened last takes over.
 - **If it cannot see what is registered, it deletes nothing.** A failed query
   returns an empty set, and a reconcile that treated that as "the folder is
   empty" would take out every working schedule.
@@ -327,7 +348,7 @@ Work down this list; it is ordered by how often each one is the answer.
    capped at 8 minutes (§4.2) — a big backup that "did not finish" is usually one
    that is still proceeding a slice per wake. Settings → Automation shows the
    last wake's outcome.
-9. **Only then, look at Task Scheduler itself.** `Airclone` → the entry the
+9. **Only then, look at Task Scheduler itself.** `Airclone` (or `Airclone Store`) → the entry the
    editor named. *Last Run Time* and *Last Run Result* are the ground truth about
    whether Windows started the process at all. `0x0` means it ran and succeeded,
    `0x1` means it ran and something failed (check the task's run history in

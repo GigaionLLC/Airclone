@@ -51,6 +51,20 @@ void main() {
     );
   });
 
+  test('the Store copy names its own folder', () {
+    for (final schedule in [_daily, _interval]) {
+      final s = registrationExplanation(
+        schedule: schedule,
+        operatingSystem: 'windows',
+        runWhileClosed: true,
+        pollMinutes: 15,
+        taskName: 'Photos to backup',
+        taskFolder: kStoreTaskFolder,
+      );
+      expect(s, contains('Airclone Store \u2192'));
+    }
+  });
+
   test('the poller sentence says the job is SHARED', () {
     // Otherwise a user who disables it to stop one task silently stops them all.
     expect(explain(schedule: _interval), contains('shared'));
