@@ -49,6 +49,9 @@ class TransferService {
   /// a move would still delete the new one. Where that matters it is told to
   /// send the file whatever it looks like.
   ///
+  /// A link that is copied by itself arrives as what it leads to (see
+  /// [_linkedAt]). A move takes the link and leaves the rest where it is.
+  ///
   /// The source and the target can be one thing under two names (see
   /// [SamePlace]), and another transfer can be busy with the target (see
   /// [_turnComes]).
@@ -76,14 +79,14 @@ class TransferService {
 
     final isMove = type == JobType.move;
     final folderMethod = isMove ? 'sync/move' : 'sync/copy';
-    final where = {
+    var where = {
       'srcFs': srcRemote.fs,
       'srcRemote': srcPath,
       'dstFs': dstRemote.fs,
       'dstRemote': dstPath,
     };
     jobs.update(job.id, rcMethod: folderMethod, rcParams: where);
-    final from = (fs: srcRemote.fs, path: srcPath);
+    var from = (fs: srcRemote.fs, path: srcPath);
     final to = (fs: dstRemote.fs, path: dstPath);
 
     final tag = SetAside.tagFor(job.id);
@@ -99,22 +102,30 @@ class TransferService {
       final write = _begins(job.id, attempt, [(from: from, to: to)]);
       // Learn whether the source is a directory.
       var isDir = false;
+      RcloneFile? item;
       try {
-        final item = await RcApi(client).operations.stat(srcRemote.fs, srcPath);
+        item = await RcApi(client).operations.stat(srcRemote.fs, srcPath);
         if (item?.isDir ?? false) isDir = true;
       } catch (_) {
         // If stat fails, fall back to the directory-safe sync path.
         isDir = true;
       }
+      final link = isMove || isDir
+          ? null
+          : await _linkedAt(client, srcRemote, srcPath, item);
+      if (link != null) {
+        isDir = link.isDir;
+        // The engine does not follow a link to a file by itself.
+        if (!isDir) {
+          from = (fs: srcRemote.listFs, path: srcPath);
+          where = {...where, 'srcFs': srcRemote.listFs};
+        }
+      }
       write.isFolder = isDir;
       if (!await _turnComes(client, write)) return;
-      final one = await _isItself(
-        client,
-        from,
-        to,
-        isDir: isDir,
-        replaces: replaces,
-      );
+      final one = link == null
+          ? await _isItself(client, from, to, isDir: isDir, replaces: replaces)
+          : await _leadsTo(client, from, to, isDir: isDir, replaces: replaces);
       if (one != null) {
         jobs.markDone(job.id, JobStatus.failed, error: one);
         return;
@@ -300,6 +311,86 @@ class TransferService {
     return known != null && identical(known.client, client)
         ? known
         : _known = SamePlace(client, identity: _ref.read(diskIdentityProvider));
+  }
+
+  /// What [path] on [disk] leads to, when it is a link. Null when it is none, or
+  /// one that leads nowhere or around in a circle: the engine refuses those.
+  /// [itself] is what the engine calls it.
+  ///
+  /// The engine says of a link to a folder that it is a file, and of one that
+  /// OneDrive makes that there is nothing. A listing shows both as what they lead
+  /// to.
+  Future<RcloneFile?> _linkedAt(
+    RcloneClient client,
+    Remote disk,
+    String path,
+    RcloneFile? itself,
+  ) async {
+    if (!disk.isDisk) return null;
+    try {
+      final shown = await RcApi(client).operations.stat(disk.listFs, path);
+      if (shown == null || shown.isDir) return shown;
+      return itself != null && _isAlike(itself, shown) ? null : shown;
+    } catch (_) {
+      return null; // The transfer will say what is wrong with it.
+    }
+  }
+
+  /// Why what the link [from] leads to cannot be copied to [to], or null when it
+  /// can.
+  ///
+  /// The engine copies a folder into itself without end, and the name of a link
+  /// does not tell where it leads. So on a disk this has to be known.
+  Future<String?> _leadsTo(
+    RcloneClient client,
+    Place from,
+    Place to, {
+    required bool isDir,
+    required bool replaces,
+  }) async {
+    final places = _places(client);
+    final realPath = _ref.read(realPathProvider);
+    final (source, target) = (
+      await places.diskPath(from),
+      await places.diskPath(to),
+    );
+    final mine = source.path == null ? null : await realPath(source.path!);
+    if (target.onDisk) {
+      final its = target.path == null ? null : await realPath(target.path!);
+      if (mine != null && its != null) {
+        final (a, b) = (placeOf(mine), placeOf(its));
+        final ops = _ref.read(fileOpsProvider);
+        final there = Remote(name: '', type: '', fs: to.fs);
+        if (await isWithin(b, a, () => ops.ignoresCase(there))) {
+          return a.length < b.length
+              ? 'The destination is inside the folder that the link leads to. '
+                    'Nothing was copied.'
+              : 'The link leads to the same ${isDir ? 'folder' : 'file'} as the '
+                    'destination. Nothing was copied.';
+        }
+      } else if (isDir) {
+        return 'This is a link, and Airclone cannot tell whether the '
+            'destination is inside the folder that it leads to. Nothing was '
+            'copied. Copy that folder itself instead.';
+      } else if (replaces) {
+        return 'This is a link, and Airclone cannot tell whether it leads to '
+            'the file that is to be replaced. Nothing was copied. Copy that '
+            'file itself instead.';
+      }
+    }
+    // Under its own name, by which it may be found on a server too.
+    final (:folder, :name) = splitPlace(mine ?? '');
+    return _isItself(
+      client,
+      mine == null
+          ? from
+          : isDir
+          ? (fs: mine.endsWith('/') ? mine : '$mine/', path: '')
+          : (fs: folder, path: name),
+      to,
+      isDir: isDir,
+      replaces: replaces,
+    );
   }
 
   /// Why [from] cannot go to [to]: they are one thing under two names, or the

@@ -66,6 +66,10 @@ context menu.
 A folder takes its empty subfolders along, copied or moved. Object storage such as B2,
 and Google Photos, cannot hold an empty folder: there a copy leaves them out.
 
+A **link** on this computer that you copy by itself, or a folder like `Desktop` when OneDrive
+looks after it, arrives as a copy of what it leads to. Moved, the link itself goes, and what it leads to
+stays where it is. A linked folder is not copied into the folder that it leads to.
+
 All of these run through the same conflict check described in
 [When a name already exists](#when-a-name-already-exists).
 

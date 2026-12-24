@@ -58,6 +58,17 @@ class SamePlace {
   Future<bool> mayBeBehind(String fs) async =>
       (await _natures.of(fs)).mayBeBehind;
 
+  /// Where [place] is on a disk of this computer, as the system writes it. The
+  /// path is null when that is not known.
+  Future<({bool onDisk, String? path})> diskPath(Place place) async {
+    final nature = await _natures.of(place.fs);
+    return (onDisk: nature.onDisk, path: _below(nature.disk, place.path));
+  }
+
+  static String? _below(String? disk, String path) => disk == null
+      ? null
+      : [disk.endsWith('/') || path.isEmpty ? disk : '$disk/', path].join();
+
   /// What was found, for as long as pasting many files into one folder takes.
   final _found = <String, ({DateTime at, Future<bool?> one})>{};
   final _seeming = <(Place, Place, int), ({DateTime at, Future<bool> one})>{};
@@ -224,14 +235,9 @@ class SamePlace {
       if (config == null) return null;
       pair.addAll([place.fs, place.path, config]);
       if (!nature.onDisk) continue;
-      final disk = nature.disk;
-      if (disk == null) return null;
-      final id = await identity(
-        [
-          disk.endsWith('/') || place.path.isEmpty ? disk : '$disk/',
-          place.path,
-        ].join(),
-      );
+      final path = _below(nature.disk, place.path);
+      if (path == null) return null;
+      final id = await identity(path);
       if (id == null) return null;
       pair.add(id);
     }

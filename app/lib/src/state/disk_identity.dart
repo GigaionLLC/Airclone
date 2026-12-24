@@ -9,6 +9,43 @@ typedef DiskIdentity = Future<String?> Function(String path);
 
 final diskIdentityProvider = Provider<DiskIdentity>((_) => diskIdentity);
 
+typedef RealPath = Future<String?> Function(String path);
+
+final realPathProvider = Provider<RealPath>((_) => realPath);
+
+/// Where [path] is once every link on the way is followed, with `/` between the
+/// names. What is not there yet keeps its name. Null when it cannot be told, as
+/// with a link that leads nowhere, and always in a browser.
+Future<String?> realPath(String path) async {
+  if (HostPlatform.isWeb) return null;
+  final windows = HostPlatform.isWindows;
+  var at = windows ? path.replaceAll(r'\', '/') : path;
+  if (!at.startsWith('/') && !RegExp('^[A-Za-z]:/').hasMatch(at)) return null;
+  final missing = <String>[];
+  while (true) {
+    try {
+      final found = await File(at).resolveSymbolicLinks();
+      final real = windows ? found.replaceAll(r'\', '/') : found;
+      final whole = [
+        real.endsWith('/') ? real.substring(0, real.length - 1) : real,
+        ...missing.reversed,
+      ].join('/');
+      return whole.isEmpty ? '/' : whole;
+    } on PathNotFoundException {
+      while (at.endsWith('/')) {
+        at = at.substring(0, at.length - 1);
+      }
+      final type = await FileSystemEntity.type(at, followLinks: false);
+      final slash = at.lastIndexOf('/');
+      if (type != FileSystemEntityType.notFound || slash < 0) return null;
+      missing.add(at.substring(slash + 1));
+      at = at.substring(0, slash + 1);
+    } on FileSystemException {
+      return null; // It is there, but not for us.
+    }
+  }
+}
+
 /// Which folder of which disk [path] is, whatever leads there: another one when
 /// another disk has the letter, a link leads elsewhere, something is mounted
 /// there, or the folder was made anew. Null when that cannot be told.
