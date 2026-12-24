@@ -12,6 +12,7 @@ class SidebarRemoteTile extends StatefulWidget {
     required this.selected,
     required this.onTap,
     this.onOpenOther,
+    this.openTerminal,
     this.onDelete,
     this.onEdit,
     this.onDuplicate,
@@ -27,6 +28,10 @@ class SidebarRemoteTile extends StatefulWidget {
 
   /// "Open on the other side". Null without room for two sides.
   final VoidCallback? onOpenOther;
+
+  /// Gives what opens the system's terminal there, or null when it cannot. Asked
+  /// again when the menu opens: a remote can have been mounted by then.
+  final VoidCallback? Function()? openTerminal;
   final VoidCallback? onDelete;
   final VoidCallback? onEdit;
   final VoidCallback? onDuplicate;
@@ -131,6 +136,7 @@ class _SidebarRemoteTileState extends State<SidebarRemoteTile> {
               ),
             ),
             if (widget.onOpenOther != null ||
+                widget.openTerminal?.call() != null ||
                 widget.onDelete != null ||
                 widget.onEdit != null ||
                 widget.onDuplicate != null ||
@@ -145,6 +151,11 @@ class _SidebarRemoteTileState extends State<SidebarRemoteTile> {
                     const PopupMenuItem(
                       value: 'other',
                       child: Text('Open on the other side'),
+                    ),
+                  if (widget.openTerminal?.call() != null)
+                    const PopupMenuItem(
+                      value: 'terminal',
+                      child: Text('Open in Terminal'),
                     ),
                   if (widget.onTest != null)
                     const PopupMenuItem(
@@ -179,6 +190,7 @@ class _SidebarRemoteTileState extends State<SidebarRemoteTile> {
                 ],
                 onSelected: (v) {
                   if (v == 'other') widget.onOpenOther?.call();
+                  if (v == 'terminal') widget.openTerminal?.call()?.call();
                   if (v == 'test') widget.onTest?.call();
                   if (v == 'edit') widget.onEdit?.call();
                   if (v == 'reconnect') widget.onReconnect?.call();

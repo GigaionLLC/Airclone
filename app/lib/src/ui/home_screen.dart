@@ -458,6 +458,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         .where((l) => l.key != currentKey && !pinnedKeys.contains(l.key))
         .take(8);
 
+    final scope = CommandScope(context, ref);
+    final terminal = AppCommands.openTerminalHere;
     final actions = [
       // The console, below the files or with a tab of its own.
       if (advanced && !active.activeIsConsole)
@@ -467,6 +469,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           hint: 'Ctrl+J',
           keywords: 'terminal command line cli shell rclone advanced',
           run: () => AppCommands.console.call(CommandScope(context, ref)),
+        ),
+      if (terminal.applies(scope) && terminal.blocked(scope) == null)
+        PaletteAction(
+          label: terminal.label(scope),
+          icon: Icons.terminal,
+          keywords: 'command prompt powershell shell console',
+          run: () => terminal.call(scope),
         ),
       if (advanced)
         PaletteAction(
@@ -610,7 +619,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           run: () => go(r, ''),
         ),
     ];
-    final scope = CommandScope(context, ref);
     return scope.spec.shell == null
         ? actions
         : [...paletteCommands(scope), ...actions.where((a) => a.isPlace)];

@@ -9,6 +9,7 @@ final linuxMainMenu = <List<AppCommand>>[
     AppCommands.networkStream,
     AppCommands.console,
     AppCommands.consoleTab,
+    AppCommands.openTerminalHere,
     AppCommands.mount,
     AppCommands.serve,
   ],

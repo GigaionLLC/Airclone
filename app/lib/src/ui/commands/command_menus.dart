@@ -27,7 +27,12 @@ abstract final class CommandMenus {
       AppCommands.selectNone,
       AppCommands.invertSelection,
     ],
-    [AppCommands.pin, AppCommands.copyPath, AppCommands.properties],
+    [
+      AppCommands.pin,
+      AppCommands.copyPath,
+      AppCommands.openTerminalHere,
+      AppCommands.properties,
+    ],
     [AppCommands.download, AppCommands.extractHere, AppCommands.extractTo],
     [
       AppCommands.folderSize,
@@ -96,6 +101,7 @@ abstract final class CommandMenus {
       AppCommands.showThumbnail,
       AppCommands.properties,
     ],
+    [AppCommands.openTerminal],
   ];
 
   /// Right-click on empty space in a folder.
@@ -110,6 +116,7 @@ abstract final class CommandMenus {
     [AppCommands.newMenu],
     [AppCommands.transfer],
     [AppCommands.pin, AppCommands.copyPath, AppCommands.properties],
+    [AppCommands.openTerminal],
   ];
 
   /// Right-click on a drive, a remote, a location or a pin.
@@ -130,7 +137,7 @@ abstract final class CommandMenus {
       AppCommands.serve,
     ],
     [AppCommands.thumbnails],
-    [AppCommands.copyPath],
+    [AppCommands.copyPath, AppCommands.openTerminal],
     [AppCommands.removeLocation, AppCommands.deleteRemote],
   ];
 

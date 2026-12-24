@@ -30,6 +30,7 @@ import 'column_header.dart';
 import 'commands/archive_actions.dart';
 import 'commands/entry_target.dart';
 import 'commands/file_actions.dart';
+import 'commands/open_terminal_action.dart';
 import 'commands/split_commands.dart' show openOnOtherSide;
 import 'commands/thumbnail_commands.dart';
 import 'context_menu.dart';
@@ -692,6 +693,9 @@ class BrowserPane extends ConsumerWidget {
       canPublicLink: feats?['PublicLink'] == true,
       isLocal: state.remote!.isLocal,
       isArchive: !file.isDir && looksLikeArchive(file.name),
+      canOpenTerminal:
+          file.isDir &&
+          canOpenTerminal(ref, (remote: state.remote!, path: loc.path)),
       showThumbnailLabel: showThumbnailLabel(ref, state.remote!, loc),
       canSelect: isTouchPrimary && !searchResult,
       showInFolder: searchResult,
@@ -749,6 +753,13 @@ class BrowserPane extends ConsumerWidget {
         await openLocal(ref, state, loc);
       case FileMenuAction.revealInFolder:
         await revealLocal(ref, state, loc);
+      case FileMenuAction.openTerminal:
+        if (context.mounted) {
+          await openTerminalAt(context, ref, (
+            remote: state.remote!,
+            path: loc.path,
+          ));
+        }
       case FileMenuAction.copyPath:
         await copyPaths(ref, state.remote!, [loc.path]);
       case FileMenuAction.showThumbnail:
@@ -868,6 +879,10 @@ class BrowserPane extends ConsumerWidget {
       context,
       pos,
       canPaste: clip.isNotEmpty,
+      canOpenTerminal: canOpenTerminal(ref, (
+        remote: state.remote!,
+        path: state.path,
+      )),
       advanced: ref.read(advancedModeProvider),
       // Offered whenever a source is marked, even when it overlaps this folder:
       // runMarkedSyncInto refuses those and SAYS WHY. A row that silently is not
@@ -907,6 +922,13 @@ class BrowserPane extends ConsumerWidget {
         await refreshPane(ref, index);
       case EmptyMenuAction.selectAll:
         ctrl.selectAll();
+      case EmptyMenuAction.openTerminal:
+        if (context.mounted) {
+          await openTerminalAt(context, ref, (
+            remote: state.remote!,
+            path: state.path,
+          ));
+        }
     }
   }
 
@@ -953,11 +975,7 @@ class BrowserPane extends ConsumerWidget {
 double _searchWidth(double avail, {required bool alwaysVisible}) =>
     alwaysVisible ? (avail * 0.28).clamp(120.0, 220.0) : 150.0;
 
-/// A Finder/Adwaita-style segmented view switcher — three icon cells
-/// (List · Icons · Gallery) with the active one highlighted. Pure presentation:
-/// the caller passes its own pane's [mode] + [onChanged] so it stays
-/// dual-pane-safe (no Riverpod reads inside). Grid icon-size stays in the
-/// "View" menu — tapping Icons just switches mode, preserving the saved size.
+/// The line under the toolbar of a pane.
 class _HeadLine extends StatelessWidget {
   const _HeadLine(this.line);
   final BorderSide line;
@@ -969,6 +987,11 @@ class _HeadLine extends StatelessWidget {
   );
 }
 
+/// A Finder/Adwaita-style segmented view switcher — three icon cells
+/// (List · Icons · Gallery) with the active one highlighted. Pure presentation:
+/// the caller passes its own pane's [mode] + [onChanged] so it stays
+/// dual-pane-safe (no Riverpod reads inside). Grid icon-size stays in the
+/// "View" menu — tapping Icons just switches mode, preserving the saved size.
 class _ViewSegmented extends StatelessWidget {
   const _ViewSegmented({
     required this.mode,
@@ -1749,6 +1772,7 @@ class _PaneToolbar extends ConsumerWidget {
         const Divider(height: 8),
         item(Icons.refresh, 'Refresh', hasRemote ? ctrl.refresh : null),
         item(Icons.add, 'New tab', ctrl.newTab),
+        _terminalItem(context, ref, c),
         item(
           Icons.view_sidebar_outlined,
           'Details',
@@ -1765,6 +1789,24 @@ class _PaneToolbar extends ConsumerWidget {
       ),
     );
   }
+
+  /// For the open folder. Looked up when the menu opens: a remote can have been
+  /// mounted since the toolbar was drawn.
+  Widget _terminalItem(BuildContext context, WidgetRef ref, AircloneColors c) =>
+      Consumer(
+        builder: (_, inMenu, _) {
+          final remote = state.remote;
+          if (remote == null) return const SizedBox.shrink();
+          final folder = (remote: remote, path: state.openFolder);
+          if (!canOpenTerminal(inMenu, folder)) return const SizedBox.shrink();
+          return MenuItemButton(
+            leadingIcon: Icon(Icons.terminal, size: 16, color: c.textMuted),
+            // Not with what is in the menu: that is gone by then.
+            onPressed: () => openTerminalAt(context, ref, folder),
+            child: const Text('Open in Terminal'),
+          );
+        },
+      );
 
   /// A labelled toolbar button (Explorer's "New", "Details"). Icon + text.
   Widget _cmdLabeled(
@@ -1893,6 +1935,7 @@ class _PaneToolbar extends ConsumerWidget {
               : null,
           child: const Text('Empty trash…'),
         ),
+        _terminalItem(context, ref, c),
       ],
       builder: (context, controller, _) =>
           _menuButton(c, 'Tools', Icons.build_outlined, controller),

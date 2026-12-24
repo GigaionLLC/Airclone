@@ -31,6 +31,8 @@ const _alsoCalled = {
   'keyboardHelp': 'keys help cheat sheet',
   'console': 'terminal command line shell rclone',
   'consoleTab': 'terminal command line shell rclone',
+  'openTerminal': 'command prompt powershell shell console',
+  'openTerminalHere': 'command prompt powershell shell console',
   'searchSubfolders': 'find recursive',
   'delete': 'erase trash recycle bin',
   'deleteForGood': 'erase immediately forever',

@@ -23,6 +23,7 @@ import '../../state/layout_options.dart';
 import '../../state/local_locations.dart';
 import '../../state/mount_policy.dart';
 import '../../state/open_external.dart';
+import '../../state/open_terminal.dart';
 import '../../state/reconnect.dart';
 import '../../state/remotes_provider.dart';
 import '../../state/serve_policy.dart';
@@ -66,6 +67,7 @@ import 'entry_target.dart';
 import 'home_folder.dart';
 import 'file_actions.dart';
 import 'more_commands.dart';
+import 'open_terminal_action.dart';
 import 'primary_key.dart';
 import 'file_actions.dart'
     as actions
@@ -520,6 +522,26 @@ abstract final class AppCommands {
         HostPlatform.isDesktop &&
         subprocessAllowedHere,
     run: (s) => revealLocal(s.ref, s.state, s.one!),
+  );
+
+  /// In the one folder that is meant.
+  static final openTerminal = AppCommand(
+    id: 'openTerminal',
+    label: (_) => 'Open in Terminal',
+    icon: (_) => Icons.terminal,
+    applies: (s) => _terminalIn(s, s.folder),
+    blocked: (s) => s.ref.read(openTerminalBlockedProvider),
+    run: (s) => openTerminalAt(s.context, s.ref, s.folder!),
+  );
+
+  /// In the open folder, whatever is selected in it. For the menus of the window.
+  static final openTerminalHere = AppCommand(
+    id: 'openTerminalHere',
+    label: openTerminal.label,
+    icon: openTerminal.icon,
+    applies: (s) => _terminalIn(s, _openFolder(s)),
+    blocked: openTerminal.blocked,
+    run: (s) => openTerminalAt(s.context, s.ref, _openFolder(s)!),
   );
 
   static final copyPath = AppCommand(
@@ -1637,7 +1659,8 @@ abstract final class AppCommands {
       openNewTab,
       openOtherPane,
     ],
-    ...[showInFolder, reveal, copyPath, publicLink, checksums],
+    ...[showInFolder, reveal, openTerminal, openTerminalHere],
+    ...[copyPath, publicLink, checksums],
     ...[properties, getInfo, pin],
     ...[back, forward, up, refresh, editAddress, goToFolder],
     ...[search, searchSubfolders, nextRegion, previousRegion],
@@ -1802,6 +1825,12 @@ bool _onlyFolders(CommandScope s) =>
 
 bool _oneFolder(CommandScope s) =>
     s.folder != null && (s.place != null || s.groups.isNotEmpty);
+
+FolderRef? _openFolder(CommandScope s) =>
+    s.remote == null ? null : (remote: s.remote!, path: s.state.openFolder);
+
+bool _terminalIn(CommandScope s, FolderRef? folder) =>
+    folder != null && canOpenTerminal(s.ref, folder);
 
 bool _onCloud(CommandScope s) => s.place?.kind == PlaceKind.cloud;
 

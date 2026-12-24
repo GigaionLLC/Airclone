@@ -46,6 +46,8 @@ const Map<String, Glyph> kCommandGlyphs = {
   'openOtherPane': Glyph.openInOtherPane,
   'showInFolder': Glyph.showInFolder,
   'reveal': Glyph.folderOpen,
+  'openTerminal': Glyph.console,
+  'openTerminalHere': Glyph.console,
   'copyPath': Glyph.link,
   'publicLink': Glyph.globe,
   'checksums': Glyph.checksum,

@@ -15,6 +15,7 @@ import 'add_remote_dialog.dart';
 import 'browser_pane.dart';
 import 'column_header.dart';
 import 'commands/app_commands.dart' show CommandScope;
+import 'commands/open_terminal_action.dart';
 import 'commands/split_commands.dart';
 import 'commands/thumbnail_commands.dart' show loadAllThumbnails, refreshPane;
 import 'connection_test_dialog.dart';
@@ -325,6 +326,18 @@ Future<void> showMobileActionsSheet(
                   close();
                   confirmEmptyTrash(context, ref, index);
                 }),
+                // In a narrow window of a computer, which has this sheet too.
+                if (canOpenTerminal(wref, (
+                  remote: remote,
+                  path: state.openFolder,
+                )))
+                  _tile(c, Icons.terminal, 'Open in Terminal', () {
+                    close();
+                    openTerminalAt(context, ref, (
+                      remote: remote,
+                      path: state.openFolder,
+                    ));
+                  }),
                 // Everything the desktop View/Tools menus have that isn't an
                 // everyday action, folded behind one collapsed row so the sheet
                 // stays short until you go looking.

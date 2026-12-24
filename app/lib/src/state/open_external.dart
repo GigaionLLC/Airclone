@@ -268,6 +268,26 @@ Future<String> _stageLocalCopy(String path) async {
   return target.path;
 }
 
+/// [mountedOsPath] for a FOLDER, which can also be the one that is mounted.
+String? mountedFolderPath({
+  required List<MountInfo> mounts,
+  required String fs,
+  required String path,
+  required bool windows,
+}) {
+  // By a file that would be in it.
+  final inside = mountedOsPath(
+    mounts: mounts,
+    fs: fs,
+    path: path.isEmpty ? 'x' : '$path/x',
+    windows: windows,
+  );
+  if (inside == null) return null;
+  final folder = inside.substring(0, inside.length - 2);
+  if (folder.isEmpty) return '/';
+  return folder.endsWith(':') ? '$folder\\' : folder;
+}
+
 /// The OS path of a remote file inside an ACTIVE `rclone mount` of that
 /// remote, or null when no mount covers it.
 ///
@@ -299,7 +319,8 @@ String? mountedOsPath({
     final v = value.trim();
     final colon = v.indexOf(':');
     if (colon <= 0) return null;
-    final name = v.substring(0, colon).toLowerCase();
+    // Exactly: rclone can have `Work:` and `work:`, two different clouds.
+    final name = v.substring(0, colon);
     final root = v
         .substring(colon + 1)
         .split('/')

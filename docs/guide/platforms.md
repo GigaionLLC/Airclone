@@ -68,6 +68,7 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 | Choose the audio track and subtitles; subtitle files beside a video | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Image subtitles (Blu-ray PGS, DVD VobSub) | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
 | Show in File Explorer / Finder / file manager | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| Open in Terminal, in the folder you are in | ✅ | ✅ | ✅ | ❌ | ✅ | ⚠️ permission | ❌ | ❌ | ❌ |
 | Compress, extract and list archives | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ |
 | Window backdrop (Mica / Acrylic) | ✅ Win 11 | ✅ Win 11 | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 
@@ -96,6 +97,9 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
   for that remote, with no download first. Without a mount, and on phones, it downloads a copy
   first, as before. This follows wherever mounting works; see
   [Mounting and sharing](mount-and-share.md#where-mounting-works).
+- **Open in Terminal** is for folders on this computer, and for a remote while Airclone has it mounted. The
+  Flatpak needs the permission that mounting needs, and the Web UI does not have it. See
+  [Open in Terminal](browsing.md#open-in-terminal).
 - **Audio tracks and subtitles** are chosen in the built-in player, and that player is not in the
   Web UI, where the browser plays the file itself. Subtitle files next to a video (`.srt`, `.ass`,
   `.ssa`, `.vtt`) are picked up on every build above.
@@ -249,8 +253,8 @@ transfer only runs while Airclone is on screen.
 
 **The Mac App Store build runs in Apple's App Sandbox.** A sandboxed app may only run code that was
 signed with it, may only open the folders you choose for it, and cannot load a filesystem driver.
-So that build runs rclone inside the app, like iOS, and cannot mount, show a file in Finder, work
-with archives, take engine flags, or download a newer engine. Serving to your network is turned off in that build to
+So that build runs rclone inside the app, like iOS, and cannot mount, show a file in Finder, open a
+terminal, work with archives, take engine flags, or download a newer engine. Serving to your network is turned off in that build to
 keep Apple's review simple; the sandbox would allow it. **If you need these on a Mac, use the signed
 download from the Releases page.** It is the same app without the sandbox.
 
@@ -260,7 +264,8 @@ arrive with Store updates instead. Everything else is the same as the installer.
 
 **The Flatpak runs in a sandbox too.** It can do almost everything the AppImage can. A drive it
 mounted inside its own sandbox would be visible only to Airclone, so mounting uses a helper outside
-the sandbox, which needs a permission you grant once. The Flathub build also does not download
+the sandbox, which needs a permission you grant once. A terminal is a program outside the sandbox too,
+and needs the same permission. The Flathub build also does not download
 engines, because Flathub reviews and delivers what runs.
 
 **macOS Style is missing in the versions from Apple's stores.** Apple's review rules do not allow an app that

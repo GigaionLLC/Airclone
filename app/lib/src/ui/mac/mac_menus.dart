@@ -169,6 +169,7 @@ final _more = [
         AppCommands.openWith,
         AppCommands.openExternal,
         AppCommands.openNewTab,
+        AppCommands.openTerminalHere,
         AppCommands.closeTab,
       ],
       [
@@ -268,6 +269,7 @@ final _item = [
       [
         AppCommands.pin,
         AppCommands.reveal,
+        AppCommands.openTerminal,
         AppCommands.copyPath,
         AppCommands.publicLink,
         AppCommands.checksums,
@@ -287,6 +289,7 @@ final _folder = [
     _submenu('folderMore', 'More', [
       [AppCommands.newMenu, AppCommands.transfer],
       [AppCommands.pin, AppCommands.copyPath, AppCommands.properties],
+      [AppCommands.openTerminal],
       [AppCommands.refresh],
     ]),
   ],
@@ -308,7 +311,7 @@ final _place = [
     _submenu('placeMore', 'More', [
       [AppCommands.setSyncSource, AppCommands.syncToHere],
       [AppCommands.thumbnails],
-      [AppCommands.copyPath],
+      [AppCommands.copyPath, AppCommands.openTerminal],
     ]),
   ],
   [AppCommands.deleteRemote],

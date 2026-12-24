@@ -13,6 +13,18 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-24] - Open in Terminal, joined with the Split button and the console
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/ui/` (`browser_pane.dart`, `home_screen.dart`, `mobile_action_sheets.dart`,
+`shell/sidebar.dart`, `shell/sidebar_remote_tile.dart`, `linux/linux_main_menu.dart`),
+`open_terminal_commands_test.dart`, `docs/guide/browsing.md`, this changelog
+**Database/API Changes:** None
+**Summary:** In a split window every menu opens the terminal in the folder of the side in use. Airclone Style has the
+command in the menu of a disk or a folder in the side bar and in the sheet of a narrow window too, as the other
+styles do. In the main menu of the Linux Style it stands beside the console. In a window 700 px high the settings
+are still in sight there, and one more row would push them out.
+
 ## [2026-12-24] - The Split button and the console below the files, joined
 
 **Agent:** Claude Code (Claude Opus 5.6)
@@ -77,6 +89,27 @@ does: it is refused without a whole path, with an offer to insert the folder. `C
 same, so `delete` without a path is now refused in a console tab too. On phones, TVs and narrow windows `Console`
 in the menu opens a tab as before. The Transfers button of Windows Style no longer runs 1 px over its room with
 a note at large text (it left out the element for screen readers).
+
+## [2026-12-23] - Open in Terminal
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/open_terminal.dart`, `app/lib/src/native/terminal_system{,_io,_web}.dart`,
+`app/lib/src/ui/commands/open_terminal_action.dart` (all new), `app/lib/src/state/open_external.dart`,
+`app/lib/src/ui/commands/{app_commands,command_menus,palette_commands}.dart`, the menus of the four looks,
+`app/lib/src/ui/home_screen.dart`, `app/macos/Runner/SecurityScopedBookmarks.swift`,
+`app/test/open_terminal{,_commands}_test.dart` (new), the test harness, `docs/guide/browsing.md`,
+`docs/guide/platforms.md`, this changelog
+**Database/API Changes:** None. New method `defaultTerminal` on the channel `airclone/native`, macOS only.
+**Summary:** Jake asked for the system's terminal in the open folder. The name of the folder is only ever the working
+folder of the program, never an argument, and no shell is used. Programs are started by a full path from folders of the
+system. The environment goes without `RCLONE_*` and `AIRCLONE_*`: the in-process engine puts the config password into
+that of the app itself. Windows needs `CreateProcessW`, because Dart starts a program without a console or with a hidden
+one. The Mac App Store build does not have it: it may not start programs. The tests use a computer that only notes
+what it was asked to start; no terminal has been opened on a real system yet.
+After review: a mount is matched to its remote by the exact name, because `Work:` and `work:` are two remotes to
+rclone (this was wrong for "Open in another app" too); the terminal of elementary OS gets `--new-window --new-tab`;
+a mounted folder has 15 seconds to answer and is not called missing when it does not; `checkFixedArguments` refuses
+any start with other arguments than the known ones; the name of a remote stays out of the log.
 
 ## [2026-12-23] - Notes of the final 1.2.0
 

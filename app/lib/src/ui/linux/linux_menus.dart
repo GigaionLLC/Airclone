@@ -198,6 +198,7 @@ final linuxMore = AppCommand(
     ],
     [
       AppCommands.reveal,
+      AppCommands.openTerminal,
       AppCommands.copyPath,
       AppCommands.checksums,
       AppCommands.showThumbnail,
@@ -253,6 +254,7 @@ List<List<AppCommand>> linuxMenuGroups(LinuxMenu menu) => switch (menu) {
       AppCommands.selectAll,
     ],
     [AppCommands.transfer],
+    [AppCommands.openTerminal],
     [AppCommands.getInfo],
   ],
   LinuxMenu.folder => [
@@ -264,6 +266,7 @@ List<List<AppCommand>> linuxMenuGroups(LinuxMenu menu) => switch (menu) {
       AppCommands.up,
       AppCommands.editAddress,
       linuxOpenFolderInTab,
+      AppCommands.openTerminal,
     ],
     [
       AppCommands.paste,
@@ -313,7 +316,12 @@ List<List<AppCommand>> linuxMenuGroups(LinuxMenu menu) => switch (menu) {
       AppCommands.duplicateRemote,
     ],
     [AppCommands.mount, MoreCommands.unmount, AppCommands.serve],
-    [AppCommands.thumbnails, AppCommands.copyPath, AppCommands.emptyTrash],
+    [
+      AppCommands.thumbnails,
+      AppCommands.copyPath,
+      AppCommands.openTerminal,
+      AppCommands.emptyTrash,
+    ],
     [AppCommands.pin, AppCommands.removeLocation, AppCommands.deleteRemote],
   ],
   LinuxMenu.tab => [
