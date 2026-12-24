@@ -35,7 +35,8 @@ And some that are specific to iOS, the first one sharper than the Mac sandbox:
 6. **macOS Style is not in this build**; the Mac App Store has it from 1.2.1 on. Do not
    name or show it here, and do not name another phone platform.
 7. **No "background transfers".** iOS gives a transfer about 30 seconds after the user
-   leaves the app. Schedules run in the background only when iOS allows it.
+   leaves the app. Schedules run in the background only where "Also run while Airclone is
+   closed" is ticked, and only when iOS allows it.
 8. **No photo library.** The app cannot open or back up the photos of the device: it asks
    for no such permission. The description says so, and "photos" is not a keyword, because
    somebody who buys the app for that is misled.
@@ -92,7 +93,7 @@ GOOD TO KNOW ABOUT IPHONE AND IPAD
 • An app cannot see all files on the device. Airclone has a folder of its own, which the Files app shows under "On My iPhone" or "On My iPad" as Airclone. What you download lands there, and what you put there is ready to upload.
 • Airclone cannot open or back up the photo library of your iPhone or iPad. To upload a photo, first save it to Airclone's folder in the Files app.
 • When you leave the app, a transfer has about 30 seconds to finish. After that it waits until you come back.
-• Scheduled backups and syncs run while Airclone is open. In the background they run when iOS allows it, usually while the device is charging on Wi-Fi.
+• Scheduled backups and syncs run while Airclone is open. Where "Also run while Airclone is closed" is ticked, they also run in the background when iOS allows it, usually while the device is charging on Wi-Fi.
 • Using a cloud as a disk, and packing or unpacking archives such as .zip, are not available.
 
 GOOD TO KNOW ABOUT GOOGLE DRIVE

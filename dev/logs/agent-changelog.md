@@ -22,7 +22,8 @@ this changelog
 **Database/API Changes:** `readTyped` takes the pane it is typed in (`from:`) and also answers with the start page: neither
 a remote nor a problem, and the caller goes home.
 **Summary:** Four branches in one. Quotes, `~` and the names of the start page work together in every address field. Sentences
-of the store pages that spoke of menus closing on an iPad, of "This PC" on a phone or of a branch still to come are put right,
+of the store pages that spoke of menus closing on an iPad, of "This PC" on a phone or of a branch still to come are put right, the
+iPhone and iPad page says which schedules run in the background,
 and the release notes have the sentences of the disks and copying repairs. Split, moving pins, Console, Open in Terminal and
 macOS Style of the Mac App Store are promised by the store texts and are not in this join: they come with the others.
 
