@@ -22,6 +22,7 @@ import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 import 'support/explorer_shot.dart';
 import 'support/fake_terminal.dart';
 import 'support/linux_rig.dart';
+import 'support/mac_files.dart';
 import 'support/shell_harness.dart';
 
 const _shots = bool.fromEnvironment('shots');
@@ -268,6 +269,32 @@ void main() {
     expect(await folder(), r'X:\');
     shell.pane(0).selectOnly('Photos');
     expect(await folder(), r'X:\Photos');
+  }, variant: shellPlatform);
+
+  testWidgets('a folder that was found opens where it is', (t) async {
+    final system = FakeTerminalSystem(programs: {_powerShell});
+    final shell = await _pump(
+      t,
+      AppLayout.explorer,
+      client: FilesClient(),
+      system: system,
+    );
+    shell.pane(0)
+      ..setFilter('2025')
+      ..setSearchScope(SearchScope.subfolders);
+    await t.pumpAndSettle();
+    final search = shell.state(0).search;
+    expect(search.inSubfolders, isTrue);
+    final hit = search.hits.singleWhere((h) => h.entry.isDir);
+    shell.pane(0).selectHit(hit);
+    await t.pumpAndSettle();
+    AppCommands.openTerminal.call(shell.scope());
+    await t.pumpAndSettle();
+    expect(system.started.single.folder, r'X:\Photos\2025');
+    // Beside the results it is the folder that was searched.
+    AppCommands.openTerminalHere.call(shell.scope(background: true));
+    await t.pumpAndSettle();
+    expect(system.started.last.folder, r'X:\');
   }, variant: shellPlatform);
 
   testWidgets('without an open folder there is none', (t) async {
