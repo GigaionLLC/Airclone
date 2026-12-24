@@ -430,25 +430,17 @@ draw their own conclusion.
 
 ### Producing the screen recording without an iPhone
 
-`ios-screenshots.yml` has a **`record`** mode. It reuses the whole simulator rig
-(build, boot, seed demo media, install) and adds `simctl io recordVideo`:
+`ios-screenshots.yml` has a **`record`** mode. It builds the store version of the app
+(or takes the one of an earlier run, when nothing it is made of has changed), serves
+the made-up clouds of the branch `store-demo-kit`, and films a short walk on the
+iPhone with `simctl io recordVideo`, from when the app is up:
 
 ```bash
-gh workflow run ios-screenshots.yml -f mode=record -f settle_seconds=25
+gh workflow run ios-screenshots.yml -f mode=record
 ```
 
-The raw artifact is ~7 minutes and **mostly the iOS springboard**, because the
-recorder starts before the app is built and installed. The app appears in the
-last ~60 seconds. Trim before sending anything to Apple:
-
-```bash
-# find where the app actually starts, then cut from just after it
-ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1 raw.mp4
-ffmpeg -ss 377 -i raw.mp4 -c:v libx264 -preset veryfast -crf 23     -movflags +faststart airclone-ios-walkthrough-trimmed.mp4
-```
-
-The trimmed result should be ~55s, ~765KB, 1320x2868. Extract a few frames and
-LOOK at them before sending — see below for why.
+The walk is `Tour.record` in [`tool/ios_store_tour.py`](../tool/ios_store_tour.py).
+Extract a few frames and LOOK at them before sending — see below for why.
 
 ### The recording rig failed four times, each differently
 
@@ -462,10 +454,9 @@ the check written for the previous one:
 | 3 | video 100 minutes of a static screen | `timeout` **does not exist on macOS runners**; under `set +e` the line failed silently and `flutter drive` never ran |
 | 4 | video fine but 6 minutes of springboard | the recorder starts before the app is built |
 
-Fixes now in the workflow: the upload glob takes `*.mp4`, the recorder is
-stopped from an `EXIT/INT/TERM` trap, the driver is capped by a hand-rolled
-watchdog (background pid + deadline poll, not `timeout`) writing to a FILE not a
-pipe, and the step requires >=100KB rather than merely non-empty.
+Fixes now in the workflow: everything in `artifacts/` is uploaded, the recorder starts
+when the app is up and is always stopped with SIGINT, each step has a time limit of
+GitHub's own, and the film has to be >=100KB rather than merely non-empty.
 
 **The generalisable rule: check the pixels, not the file.** Presence, size,
 dimensions and even a valid moov atom all passed on a video that was 100 minutes
