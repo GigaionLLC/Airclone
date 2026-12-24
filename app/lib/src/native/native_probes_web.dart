@@ -18,6 +18,9 @@ String? windowsPackageFamilyName() => null;
 /// behaviour it already documents for every other platform.
 int? windowsFileAttributes(String absolutePath) => null;
 
+/// Null: a browser has no disks.
+int? windowsDriveLetters() => null;
+
 /// Null: "cannot be asked", so nothing is concluded from it.
 String? windowsFolderIdentity(String absolutePath) => null;
 

@@ -6,6 +6,7 @@ import '../../state/browser_controller.dart';
 import '../../state/engine_controller.dart';
 import '../../state/hidden_files.dart';
 import '../../state/name_order.dart';
+import '../../state/windows_disks.dart';
 
 /// The folders inside a folder, for the menus of the address bar. Remotes are
 /// only asked when such a menu is opened, and not when the answer is known: from
@@ -104,8 +105,10 @@ class KnownFolders {
   ], (n) => n);
 }
 
-/// Forgets everything when the engine changes.
+/// Forgets everything when the engine changes, and when a disk comes or goes:
+/// another one can get its letter.
 final knownFoldersProvider = Provider<KnownFolders>((ref) {
+  ref.watch(windowsDisksProvider);
   ref.watch(engineControllerProvider.select((e) => e.client));
   return KnownFolders(ref);
 });

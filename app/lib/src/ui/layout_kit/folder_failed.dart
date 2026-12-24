@@ -8,6 +8,7 @@ import '../../state/google_sign_in.dart';
 import '../../state/listing_error.dart';
 import '../../state/reconnect.dart';
 import '../../state/sign_in_failure.dart';
+import '../../state/windows_disks.dart';
 import '../add_remote_dialog.dart';
 import '../commands/window_scope.dart';
 import '../disclosure.dart';
@@ -28,6 +29,7 @@ String folderFailureReason(
   final e = error.toLowerCase();
   bool says(List<String> phrases) => phrases.any(e.contains);
   if (error == kListingStopped) return 'You stopped it before it had loaded.';
+  if (diskGoneReason(error) case final why?) return why;
   if (says(const ["didn't find section in config file"])) {
     return '$remote is no longer set up in Airclone.';
   }

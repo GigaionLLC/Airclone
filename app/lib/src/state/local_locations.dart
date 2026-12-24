@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../rclone/models/remote.dart';
 import 'host_platform.dart';
 import 'mac_bookmarks.dart';
+import 'windows_disks.dart';
 
 /// What a [LocalLocation] represents — drives the sidebar icon. [folder] is a
 /// user-added custom location.
@@ -103,8 +104,8 @@ String _basename(String path) {
 /// media, a locked volume.
 ///
 /// That matters far more than it looks, because these stats run inside
-/// [drivesProvider] and [userLocationsProvider]. A throw in a Riverpod provider
-/// body puts the provider in an error state, and every `ref.watch` of it then
+/// [userLocationsProvider], as those of [drivesProvider] once did. A throw in a
+/// Riverpod provider body puts the provider in an error state, and every `ref.watch` of it then
 /// RETHROWS into the watching widget's build — which takes out the sidebar and
 /// both pane bodies at once, since those are the three things that watch it. In
 /// a release build the result is not an error message: Flutter's default
@@ -262,57 +263,27 @@ List<LocalLocation> buildDefaultUserFolders() {
   return out;
 }
 
-/// The Windows drive letters that answer, C through Z.
-///
-/// Takes its stat as a parameter so the awkward half is testable without an
-/// awkward machine. A user on Windows 10 reported Airclone opening completely
-/// blank, and their diagnostics report named the cause exactly:
-///
-/// ```
-/// FileSystemException: Exists failed, path = 'E:/'
-///     (OS Error: The device is not ready, errno = 21)
-///   #3  _Sidebar.build      (home_screen.dart)
-///   #3  _HomeViewState.build (home_view.dart)
-/// ```
-///
-/// `errno 21` is `ERROR_NOT_READY` — a card reader or optical drive sitting
-/// empty. Stat'ing it throws rather than answering, the throw escaped this
-/// sweep into [drivesProvider], and because a synchronous provider has no
-/// `AsyncValue` to park an error in, every `ref.watch` rethrew it into the
-/// watching widget's build. Three widgets watch it, so the sidebar and both file
-/// panes became Flutter's release error box — a flat grey rectangle with no
-/// text. An empty card reader blanked the application.
-///
-/// A letter that cannot be stat'ed is simply not offered. One unreadable drive
-/// costs that drive, not the window.
+/// The disks with these [letters], such as `CD`. What makes up a disk here is
+/// also what its saved view and favorites go by, so it must not change.
 @visibleForTesting
-List<LocalLocation> windowsDrives({bool Function(String)? existsSync}) {
-  // Deliberately the RAW stat, guarded here by _statTotal: a seam that took the
-  // already-guarded _dirExists would let a test inject a throw that never
-  // reaches the try/catch, and would prove nothing about the drive sweep.
-  final stat = existsSync ?? _rawExists;
-  final out = <LocalLocation>[];
-  for (var ch = 'C'.codeUnitAt(0); ch <= 'Z'.codeUnitAt(0); ch++) {
-    final letter = String.fromCharCode(ch);
-    final root = '$letter:/';
-    if (_statTotal(stat, root)) {
-      out.add(
-        LocalLocation(
-          remote: Remote(
-            name: 'Disk ($letter:)',
-            type: 'local',
-            fs: root,
-            isLocal: true,
-          ),
-          kind: LocalKind.drive,
-        ),
-      );
-    }
-  }
-  return out;
-}
+List<LocalLocation> windowsDrives(String letters) => [
+  for (final letter in letters.split(''))
+    LocalLocation(
+      remote: Remote(
+        name: 'Disk ($letter:)',
+        type: 'local',
+        fs: '$letter:/',
+        isLocal: true,
+      ),
+      kind: LocalKind.drive,
+    ),
+];
 
 /// Auto-detected disk drives (Windows letters, or `/` on POSIX). Not editable.
+///
+/// On Windows it changes while the app runs, and is empty for the moment until
+/// the first disk has answered: see [WindowsDisks], which never waits for a disk
+/// on the thread that draws the window.
 final drivesProvider = Provider<List<LocalLocation>>((ref) {
   final out = <LocalLocation>[];
   if (HostPlatform.isAndroid) {
@@ -332,7 +303,7 @@ final drivesProvider = Provider<List<LocalLocation>>((ref) {
     return out;
   }
   if (HostPlatform.isWindows) {
-    out.addAll(windowsDrives());
+    out.addAll(windowsDrives(ref.watch(windowsDisksProvider)));
   } else if (!bookmarksRequired && !HostPlatform.isIOS) {
     // "/" is unbrowsable under the sandbox and no grant can ever cover it, so a
     // MAS build must not offer it. On iOS it is not browsable by anyone at any

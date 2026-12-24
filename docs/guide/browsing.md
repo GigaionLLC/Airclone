@@ -95,6 +95,10 @@ a folder, `All locations` at a remote's root, and `Close console` on a console t
 **Home** button beside it (`All locations`) goes straight back to the list of locations, and so does
 tapping `Files` in the bottom bar when you are already on it.
 
+**Disks on Windows:** a USB stick or another disk you plug in shows up within a few seconds, and one you pull out
+goes. If it does not, press `F5`. A tab that is open on a disk you pulled out says that the disk is not connected,
+and shows the folder again when the disk is back.
+
 Opening things:
 
 | Gesture | Desktop | Phone and tablet touch |

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -7,6 +9,7 @@ import '../state/engine_controller.dart';
 import '../state/local_locations.dart';
 import '../state/name_order.dart';
 import '../state/remotes_provider.dart';
+import '../state/windows_disks.dart';
 import 'home_view.dart' show localKindIcon;
 import 'dialog_body.dart';
 import 'overflow_name.dart';
@@ -54,6 +57,12 @@ class _DestinationPickerDialogState
 
   bool _loading = false;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(ref.read(windowsDisksProvider.notifier).look());
+  }
 
   /// Path split into navigable breadcrumb segments.
   List<String> get _segments => _currentPath.isEmpty

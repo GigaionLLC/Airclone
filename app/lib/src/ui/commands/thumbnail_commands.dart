@@ -17,6 +17,7 @@ import '../../state/thumbnail_prefs.dart';
 import '../../state/thumbnail_reload.dart';
 import '../../state/thumbnail_rule.dart';
 import '../../state/thumbnail_service.dart';
+import '../../state/windows_disks.dart';
 import '../browser_pane.dart' show buildThumbRequest, thumbSourceOf;
 import '../file_icon.dart' show isThumbnailable;
 import '../format.dart';
@@ -301,8 +302,10 @@ String loadAllCost({
 }
 
 /// Refresh as asked for by hand: thumbnails that were given up get another
-/// chance too.
+/// chance too, and the disks are looked at again. Works on the start page, which
+/// has no folder but shows the disks.
 Future<void> refreshPane(WidgetRef ref, int pane) {
   ref.read(thumbnailReloadProvider.notifier).refreshed();
+  unawaited(ref.read(windowsDisksProvider.notifier).look());
   return ref.read(paneProvider(pane).notifier).refresh();
 }

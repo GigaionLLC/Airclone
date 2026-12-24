@@ -189,9 +189,9 @@ class ExplorerNavRow extends ConsumerWidget {
                       : ExplorerChromeButton(
                           icon: FluentIcons.arrow_clockwise_20_regular,
                           tooltip: 'Refresh $title',
-                          onPressed: open
-                              ? () => unawaited(refreshPane(ref, index))
-                              : null,
+                          onPressed: at.isConsole
+                              ? null
+                              : () => unawaited(refreshPane(ref, index)),
                         ),
                 if (!searching) ...[
                   const SizedBox(width: Space.x2),

@@ -28,6 +28,7 @@ import 'pane_search.dart';
 import 'tree_state.dart';
 import 'undecryptable_names.dart';
 import 'view_memory.dart';
+import 'windows_disks.dart';
 
 export 'hidden_files.dart' show HiddenItems, HiddenMode;
 export 'pane_search.dart';
@@ -636,6 +637,13 @@ class BrowserController extends Notifier<BrowserState> {
       }
       _publish();
     });
+    ref.listen(windowsDisksProvider, (was, now) {
+      final before = was ?? '';
+      _disksChanged(
+        gone: disksLost(before, now),
+        there: disksLost(now, before),
+      );
+    });
     ref.onDispose(() {
       for (final ses in _sessions) {
         ses.jobTimer?.cancel();
@@ -662,6 +670,22 @@ class BrowserController extends Notifier<BrowserState> {
       // Whatever the old engine still answers is about the old engine.
       ses.dropLoads();
       unawaited(refresh(tab: ses));
+    }
+  }
+
+  /// List again the tabs on a disk that is [gone], and those on one that is
+  /// [there] now and could not be shown before. The rows of a disk that was
+  /// pulled out must not stay: another one can get its letter, and Delete goes by
+  /// the names on screen.
+  void _disksChanged({required Set<String> gone, required Set<String> there}) {
+    for (final ses in [..._sessions]) {
+      if (ses.waiting) continue;
+      final s = ses.state;
+      final letter = diskLetterOf(s.remote);
+      final failed = s.error != null || s.tree.errors.isNotEmpty;
+      if (gone.contains(letter) || failed && there.contains(letter)) {
+        unawaited(_relist(ses));
+      }
     }
   }
 
@@ -1950,12 +1974,13 @@ class BrowserController extends Notifier<BrowserState> {
       );
     } catch (e) {
       if (superseded()) return;
-      final missing = looksLikeMissingFolder('$e');
+      final message = listingFailure(ref, remote, e);
+      final missing = looksLikeMissingFolder(message);
       _setTree(
         ses,
         (t) => (missing ? withoutGone(t, folder, const {}) : t).copyWith(
           children: missing ? ({...t.children}..remove(folder)) : null,
-          errors: {...t.errors, folder: '$e'},
+          errors: {...t.errors, folder: message},
           loading: {...t.loading}..remove(folder),
         ),
       );
@@ -2050,7 +2075,7 @@ class BrowserController extends Notifier<BrowserState> {
       // Keep a listing that is on screen until the newer request has answered.
       if (gen < ses.loadGen && ses.state.entries.isNotEmpty) return;
       ses.loadShown = gen;
-      fail('$e');
+      fail(listingFailure(ref, remote, e));
     }
   }
 }

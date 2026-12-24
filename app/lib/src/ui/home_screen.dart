@@ -32,6 +32,7 @@ import '../state/scheduler_controller.dart';
 import '../state/serve_policy.dart';
 import '../state/settings_file.dart';
 import '../state/window_tabs.dart';
+import '../state/windows_disks.dart';
 import 'add_remote_dialog.dart';
 import 'beta_engine_section.dart' show betaGivenUpText;
 import 'command_palette.dart';
@@ -417,7 +418,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   /// captured immediately; ignores selection/loading-only state changes.
   void _recordNav(BrowserState? prev, BrowserState next) {
     final r = next.remote;
-    if (r == null) return;
+    if (r == null) {
+      // Back on the page with the disks.
+      if (prev?.remote != null) {
+        unawaited(ref.read(windowsDisksProvider.notifier).look());
+      }
+      return;
+    }
     final changed =
         prev == null || prev.remote?.fs != r.fs || prev.path != next.path;
     if (!changed) return;

@@ -125,6 +125,32 @@ int? windowsFileAttributes(String absolutePath) {
   }
 }
 
+/// Bound once, like [_getFileAttributesW].
+final int Function()? _getLogicalDrives = _bindGetLogicalDrives();
+
+int Function()? _bindGetLogicalDrives() {
+  if (!Platform.isWindows) return null;
+  try {
+    return DynamicLibrary.open(
+      'kernel32.dll',
+    ).lookupFunction<Uint32 Function(), int Function()>('GetLogicalDrives');
+  } catch (_) {
+    return null;
+  }
+}
+
+/// The drive letters in use, bit 0 for A, or null when that cannot be asked.
+///
+/// `GetLogicalDrives` reads a table Windows keeps and touches no disk, so it
+/// answers at once, also with a network drive whose server is gone. It also
+/// means that a letter is in use, not that a disk is ready: an empty card reader
+/// has one.
+int? windowsDriveLetters() {
+  // Zero is how it says that it failed.
+  final bits = _getLogicalDrives?.call() ?? 0;
+  return bits == 0 ? null : bits;
+}
+
 // ── Hidden files on a Windows disk ──────────────────────────────────────────
 
 typedef _FindFirstC =
