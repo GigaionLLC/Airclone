@@ -7,7 +7,7 @@
   <id>com.gigaionllc.airclone</id>
 
   <name>Airclone</name>
-  <summary>Browse, transfer and sync your cloud storage</summary>
+  <summary>All your clouds in one file manager</summary>
 
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>AGPL-3.0-or-later</project_license>
@@ -55,7 +55,8 @@
 
   <launchable type="desktop-id">com.gigaionllc.airclone.desktop</launchable>
 
-  <url type="homepage">https://github.com/GigaionLLC/Airclone</url>
+  <url type="homepage">https://airclone.app/</url>
+  <url type="help">https://airclone.app/guide/</url>
   <url type="bugtracker">https://github.com/GigaionLLC/Airclone/issues</url>
   <url type="vcs-browser">https://github.com/GigaionLLC/Airclone</url>
 

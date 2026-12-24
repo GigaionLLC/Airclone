@@ -14,9 +14,10 @@ FROM ubuntu:24.04
 
 ARG AIRCLONE_VERSION=dev
 LABEL org.opencontainers.image.title="Airclone" \
-      org.opencontainers.image.description="rclone in your browser: the Airclone Web UI" \
+      org.opencontainers.image.description="All your clouds in one file manager, in your browser" \
       org.opencontainers.image.source="https://github.com/GigaionLLC/Airclone" \
-      org.opencontainers.image.url="https://github.com/GigaionLLC/Airclone/blob/main/docs/guide/docker.md" \
+      org.opencontainers.image.url="https://airclone.app/" \
+      org.opencontainers.image.documentation="https://airclone.app/guide/docker.html" \
       org.opencontainers.image.licenses="AGPL-3.0-only" \
       org.opencontainers.image.vendor="Gigaion LLC" \
       org.opencontainers.image.version="${AIRCLONE_VERSION}"
