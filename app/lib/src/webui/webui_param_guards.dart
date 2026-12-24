@@ -26,6 +26,8 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import '../state/bucket_folders.dart';
+
 /// Resolves a hostname to addresses. Injected so tests never touch DNS.
 typedef HostLookup = Future<List<InternetAddress>> Function(String host);
 
@@ -324,8 +326,10 @@ bool _nonPublicV4(List<int> b) {
 /// None of these is anything the app sends. The inline forms it does send are
 /// `copy_links=true` on a LOCAL listing (`listFsFor` in
 /// `rclone/models/remote.dart`), `directory_markers=true` for removing a
-/// folder on object storage and `skip_links=true` for finding duplicates on an
-/// SFTP server, which [kSafeInlineFsParams] admits.
+/// folder on object storage and `skip_links=true` for leaving out the links on
+/// an SFTP server, which [kSafeInlineFsParams] admits. With an alias, a union or
+/// the like in front of the server, that option is in the `remote` or
+/// `upstreams` of the fs, which is checked in the same way.
 ///
 /// What this does NOT change: a session can still create a `local` remote and
 /// read or write any file the Airclone user can - browsing the host's own
@@ -420,10 +424,15 @@ const Set<String> kSafeInlineFsParams = {
   // For removing a folder that another tool has made on object storage
   // (`state/bucket_folders.dart`). A switch that leads nowhere and runs nothing.
   'directory_markers',
-  // Links on an SFTP server are not looked at for duplicates
-  // (`dedupeScanFs` in `state/dedupe.dart`). It only shows less.
+  // Links on an SFTP server are not looked at for duplicates, and not followed
+  // by a delete (`state/server_links.dart`). It only shows less.
   'skip_links',
 };
+
+/// Inline parameters that are remotes themselves. A session can save an alias
+/// or a union of any remotes it likes, so naming them here gives it nothing new;
+/// each of them has to pass [fsValueViolation] too.
+const Set<String> _kInlineRemoteParams = {'remote', 'upstreams'};
 
 /// On-the-fly backends (`:type:path`) an `fs` may name from the Web UI.
 const Set<String> kSafeInlineBackends = {'local'};
@@ -434,7 +443,7 @@ const Set<String> kSafeInlineBackends = {'local'};
 /// string looks like but what rclone will do with it: `/a,b:c` is a local
 /// path, `C:\x` is a drive letter, `gdrive:` is a named remote, and
 /// `gdrive,ssh=x:` and `:sftp:` are remotes defined on the fly.
-String? fsValueViolation(Object? value) {
+String? fsValueViolation(Object? value, [int depth = 0]) {
   if (value == null) return null;
   if (value is! String) {
     // rclone turns a JSON object into `:type,key=value:root` - an on-the-fly
@@ -448,8 +457,24 @@ String? fsValueViolation(Object? value) {
         '":${parsed.name}:". Add the remote in Airclone first, then use it by '
         'name.';
   }
+  if (depth > 8) return 'That remote could not be read.';
+  for (final MapEntry(:key, value: inner) in parsed.params.entries) {
+    if (!_kInlineRemoteParams.contains(key)) continue;
+    if (inner.contains(RegExp(r'[\x00-\x1f]'))) {
+      return 'That remote could not be read.';
+    }
+    final all = key == 'remote'
+        ? [inner]
+        : BucketFolders.splitUpstreams(inner).expand(_bothWays);
+    for (final one in all) {
+      final problem = fsValueViolation(one, depth + 1);
+      if (problem != null) return problem;
+    }
+  }
   final extra = parsed.params.keys.where(
-    (k) => !kSafeInlineFsParams.contains(k.toLowerCase()),
+    (k) =>
+        !kSafeInlineFsParams.contains(k.toLowerCase()) &&
+        !_kInlineRemoteParams.contains(k),
   );
   if (extra.isNotEmpty) {
     return 'The Web UI does not accept inline remote options '
@@ -644,6 +669,14 @@ Map<String, dynamic>? _asMap(Object? raw) {
   return null;
 }
 
+/// What rclone can take [upstream] for: a union the whole of it, a combine what
+/// is behind the first `=`, whatever stands in front of that. So `a,b=:sftp:` is
+/// a harmless remote `a` to the one and `:sftp:` to the other.
+Iterable<String> _bothWays(String upstream) => [
+  upstream,
+  if (upstream.contains('=')) upstream.substring(upstream.indexOf('=') + 1),
+];
+
 /// The remote specs inside a wrapper remote's `remote` / `upstreams` value.
 ///
 /// `union` takes `a:path b:path:ro`, `combine` takes `dir=a:path`, both
@@ -652,16 +685,6 @@ Iterable<String> _upstreamTokens(String value) sync* {
   for (var token in value.split(RegExp(r'\s+'))) {
     if (token.isEmpty) continue;
     token = token.replaceAll('"', '').replaceAll("'", '');
-    // combine's `dir=remote:path`: drop the label, but only when the '=' comes
-    // before any ':' or ',' - otherwise it belongs to an inline option.
-    final eq = token.indexOf('=');
-    if (eq >= 0) {
-      final colon = token.indexOf(':');
-      final comma = token.indexOf(',');
-      if ((colon < 0 || eq < colon) && (comma < 0 || eq < comma)) {
-        token = token.substring(eq + 1);
-      }
-    }
-    if (token.isNotEmpty) yield token;
+    yield* _bothWays(token).where((t) => t.isNotEmpty);
   }
 }

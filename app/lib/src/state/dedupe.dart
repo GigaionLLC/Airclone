@@ -76,14 +76,6 @@ Set<String> linkedPaths(Iterable<Map<String, dynamic>> items) {
   return out;
 }
 
-/// [fs] for looking for copies. An SFTP server shows a link as what it leads to,
-/// with nothing that tells the two apart, so links are not listed at all.
-String dedupeScanFs({required String fs, required String type}) {
-  final colon = fs.indexOf(':');
-  if (type != 'sftp' || colon <= 0 || fs.contains('skip_links')) return fs;
-  return '${fs.substring(0, colon)},skip_links=true${fs.substring(colon)}';
-}
-
 /// A set of two-or-more files with identical content (same signature).
 @immutable
 class DupGroup {
