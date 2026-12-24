@@ -114,6 +114,11 @@ Future<Object?> _answer(String what, Map<String, String> ask) async {
     case '/at':
       await _press(Offset(_number(ask['x']), _number(ask['y'])));
       return {'found': true};
+    case '/menu':
+      return _menu(ask);
+    case '/steady':
+      _steady();
+      return {'found': true};
     case '/drag':
       await _drag(
         Offset(_number(ask['x']), _number(ask['y'])),
@@ -122,6 +127,59 @@ Future<Object?> _answer(String what, Map<String, String> ask) async {
       return {'found': true};
   }
   return {'error': 'unknown: $what'};
+}
+
+/// Presses the button that [ask] names and chooses `item` in its menu, as fast as
+/// it is there. Without an `item` it tells how many words are on the screen in
+/// the time after, to see whether a menu stays open.
+///
+/// On an iPad iOS tells the app about its window again whenever the focus moves,
+/// although nothing about it is different, and 1.2.0 closes a menu on that
+/// (didChangeMetrics in layout_kit/menu.dart).
+Future<Object?> _menu(Map<String, String> ask) async {
+  final item = ask['item'];
+  final button = _find(ask);
+  if (button == null) return {'found': false};
+  final words = <List<int>>[
+    [0, _all(open: false).where((s) => s.kind == 'text').length],
+  ];
+  await _press(button);
+  final since = Stopwatch()..start();
+  _Events._add('pressed for a menu');
+  while (since.elapsedMilliseconds < 1500) {
+    final all = _all(open: false).where((s) => s.kind == 'text').toList();
+    if (item == null) {
+      words.add([since.elapsedMilliseconds, all.length]);
+    } else {
+      final at = all.where((s) => s.text.startsWith(item)).firstOrNull;
+      if (at != null) {
+        final ms = since.elapsedMilliseconds;
+        await _finger(at.rect.center, [at.rect.center], 0);
+        return {'found': true, 'after': ms};
+      }
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 8));
+  }
+  return {'found': item == null, 'words': words};
+}
+
+/// From now on the app hears about its window only when something about it is
+/// different. Only to find out whether that is why a menu closes.
+void _steady() {
+  final d = WidgetsBinding.instance.platformDispatcher;
+  String now() {
+    final v = d.implicitView!;
+    return '${v.physicalSize} ${v.devicePixelRatio} ${v.padding} '
+        '${v.viewPadding} ${v.viewInsets}';
+  }
+
+  final tell = d.onMetricsChanged;
+  var last = now();
+  d.onMetricsChanged = () {
+    if (now() == last) return _Events._add('the same metrics again');
+    last = now();
+    tell?.call();
+  };
 }
 
 double _number(String? text) => double.parse(text ?? '0');

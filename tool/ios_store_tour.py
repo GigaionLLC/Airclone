@@ -252,14 +252,20 @@ class Tour:
         raise Missing(f"nothing to tap: {asks}")
 
     def menu(self, button: dict, item: str) -> None:
-        """An item of the menu under a button. A menu goes away by itself when
-        anything about the window changes, so there is no waiting in between."""
-        for _ in range(5):
-            self.tap(button, rest=0.4, still=False)
-            if self.ask("tap", text=item).get("found"):
-                print(f"  chose {item!r}")
-                time.sleep(1)
-                self.quiet(seconds=12)
+        """An item of the menu under a button. On an iPad 1.2.0 closes a menu as
+        soon as it is open, see _menu in store_tour.dart: so it is chosen at once,
+        and if that is too late, with a window that keeps still."""
+        for tries in range(6):
+            if tries == 4:
+                print("  (no menu stays open: now with a steady window)")
+                self.ask("steady")
+            answer = self.ask("menu", item=item, **button)
+            time.sleep(1)
+            self.quiet(seconds=12)
+            print(f"  {item!r} in the menu: {answer}")
+            now = self.state()
+            if answer.get("found") and now and not any(
+                    s[0] == "text" and s[1].startswith(item) for s in now["seen"]):
                 return
         self.shot("missing")
         raise Missing(f"not in the menu: {item}")
@@ -381,8 +387,8 @@ class Tour:
     def p_transfer(self) -> None:
         self.start(tabs=one(HOME_TRIP), view="details", pins=[ARCHIVE_TRIP, HOME_TRIP])
         self.quiet(pictures=6)
-        self.tap("Dark cliffs", hold=True)
-        for photo in ("Forest trail", "Golden grass", "Harbour at noon", "Low tide"):
+        self.tap("Forest trail", hold=True)
+        for photo in ("Golden grass", "Harbour at noon", "Low tide"):
             self.tap(photo, rest=0.3)
         self.shot("picked")
         self.tap({"key": "compact copyTo"})
@@ -482,6 +488,10 @@ class Tour:
         self.start(tabs=one(BEST, HOME_TRIP), dark=True, view="extraLarge")
         self.quiet(pictures=8)
         self.shot("extra")
+        self.start(tabs=one(BEST, HOME_TRIP), dark=True, view="extraLarge",
+                   prefs={"explorer_nav": False})
+        self.quiet(pictures=8)
+        self.shot("extra-alone")
         self.start(tabs=one(BEST, HOME_TRIP), dark=True,
                    prefs={"explorer_preview": True, "explorer_nav_width": 200.0,
                           "explorer_details_width": 480.0})
@@ -500,6 +510,24 @@ class Tour:
         self.start(tabs=split(HOME_TRIP, ARCHIVE_TRIP), prefs={"explorer_nav": False})
         self.quiet(pictures=8)
         self.shot("no-nav")
+        self.start(tabs=split(HOME_TRIP, BEST), prefs={"explorer_nav": False})
+        self.quiet(pictures=20)
+        self.shot("best")
+
+    def t_menus(self) -> None:
+        """Whether a menu stays open: as the app is, and with a steady window."""
+        for steady in (False, True):
+            self.start(tabs=one(HOME_TRIP))
+            self.quiet(pictures=8)
+            if steady:
+                self.ask("steady")
+            for button in ({"key": "sort"}, {"key": "transfer"},
+                           {"label": "Menu of Dark cliffs.jpg"}):
+                words = self.ask("menu", **button).get("words", [])
+                print(f"  steady {steady} {button}: words over time {words}")
+                self.shot("after")
+                self.ask("at", x=700, y=1200)
+                time.sleep(1)
 
     def t_linux(self) -> None:
         self.start("linux", tabs=one(HOME_TRIP, BEST))
@@ -518,17 +546,17 @@ class Tour:
         self.shot("home")
 
     def t_transfer(self) -> None:
-        self.start(tabs=split(HOME_TRIP, ARCHIVE_TRIP))
+        self.start(tabs=split(HOME_TRIP, ARCHIVE_TRIP), prefs={"explorer_nav": False})
         self.quiet(pictures=8)
-        self.tap("Dark cliffs", hold=True)
-        for photo in ("Forest trail", "Golden grass", "Harbour at noon", "Low tide"):
+        self.tap("Forest trail", hold=True)
+        for photo in ("Golden grass", "Harbour at noon", "Low tide"):
             self.tap(photo, rest=0.3)
         self.shot("picked")
         self.slow("100k")
         self.tap({"key": "copyToOther"}, rest=0.5, still=False)
-        self.frames("copying", 4, 2)
+        self.frames("copying", 10, 2)
         self.tap({"tip": "Show each item"}, rest=0.5, still=False)
-        self.frames("each", 8, 2)
+        self.frames("each", 4, 2)
 
     def t_sync(self) -> None:
         self.start(tabs=one(HOME_TRIP, ARCHIVE_TRIP), prefs={"advanced_mode": True})
@@ -561,7 +589,9 @@ class Tour:
         self.tap("Sunrise over the bay", twice=True, rest=4)
         self.shot("photo")
 
-    TABLET = [t_photos, t_transfer, t_sync, t_photo, t_two, t_linux, t_dark, t_home]
+    # Not the transfers first: some minutes after the start the iPad says something
+    # about Apple Intelligence over them.
+    TABLET = [t_sync, t_two, t_dark, t_menus, t_photos, t_transfer, t_photo, t_linux, t_home]
 
     # -- a film for App Review ------------------------------------------------
 
