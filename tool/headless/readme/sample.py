@@ -237,6 +237,10 @@ def the_rest():
         save(photo(200 + i, **PHOTOS[name]), ARCHIVE / f"Best of {2021 + i}.jpg", 2.2 + i * 0.3)
     for i, name in enumerate(("Valley in spring", "Quiet beach")):
         save(photo(300 + i, **PHOTOS[name]), ARCHIVE / "2026" / ("Spring walk.jpg", "First swim.jpg")[i], 2.6)
+    more = ("After sundown", "Boat trip", "Over the ridge", "Misty morning", "Last light", "Night sky", "Long beach", "Warm evening")
+    looks = list(PHOTOS.values())
+    for i, name in enumerate([*PHOTOS, *more]):
+        save(photo(400 + i, **looks[(i * 5 + 2) % len(looks) if i >= len(PHOTOS) else i]), HOME / "archive/best-of-summer" / f"{name}.jpg")
     office(ARCHIVE / "List of albums.xlsx", "xl/workbook.xml", "workbook")
     (HOME / "archive/documents").mkdir()
     write(HOME / "archive/documents/Read me.txt", "Papers, by year.\n")
