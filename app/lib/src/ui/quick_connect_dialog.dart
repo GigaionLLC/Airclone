@@ -76,6 +76,7 @@ class _QuickConnectDialogState extends ConsumerState<QuickConnectDialog> {
   @override
   void initState() {
     super.initState();
+    _serverFocus.addListener(_leftServer);
     if (widget.address.isNotEmpty) {
       final login = readQuickAddress(widget.address);
       login == null ? _server.text = widget.address : _fill(login);
@@ -121,7 +122,7 @@ class _QuickConnectDialogState extends ConsumerState<QuickConnectDialog> {
       _filledIn = false;
       // While typing "anna@files.example.com:2222" the parts would jump away
       // under the fingers. A whole address is only taken apart when it came in
-      // one piece; the rest when Connect is pressed.
+      // one piece; the rest when the field is left.
       if (login == null || text.length - _lastLength < 4) return;
       _fill(login);
       _filledIn = true;
@@ -151,17 +152,37 @@ class _QuickConnectDialogState extends ConsumerState<QuickConnectDialog> {
     privacy: _privacy,
   );
 
-  Future<void> _connect() async {
-    // Typed and not pasted, so not taken apart yet.
-    if (_server.text.contains('@') || _kind.hasPort) {
-      final typed = readQuickAddress(_server.text);
-      if (typed != null) {
-        final (user, password) = (_user.text, _password.text);
-        _fill(typed);
-        if (typed.user.isEmpty) _user.text = user;
-        if (typed.password.isEmpty) _password.text = password;
-      }
+  /// Splits a whole address that was typed and not pasted.
+  void _takeApart() {
+    if (!_server.text.contains('@') && !_kind.hasPort) return;
+    var typed = readQuickAddress(_server.text);
+    if (typed == null) return;
+    // Without "ftp://" in front, the kind that was chosen stands.
+    final named = _server.text.contains(RegExp(r'://|^\s*\\\\'));
+    if (!named && _kind != QuickKind.sftp && typed.kind != _kind) {
+      final port = typed.port ?? _portAtEnd(_server.text);
+      typed = typed.copyWith(kind: _kind, port: () => port);
     }
+    final (user, password, port) = (_user.text, _password.text, _port.text);
+    final sameKind = typed.kind == _kind;
+    _fill(typed);
+    if (typed.user.isEmpty) _user.text = user;
+    if (typed.password.isEmpty) _password.text = password;
+    if (typed.port == null && sameKind) _port.text = port;
+    _lastLength = _server.text.length;
+  }
+
+  static int? _portAtEnd(String text) =>
+      int.tryParse(RegExp(r':(\d+)\s*$').firstMatch(text)?[1] ?? '');
+
+  /// On to the next field: now the parts may move.
+  void _leftServer() {
+    if (!mounted || _serverFocus.hasFocus || _attempt != null) return;
+    setState(_takeApart);
+  }
+
+  Future<void> _connect() async {
+    _takeApart();
     final login = _login;
     final missing =
         login.missing ??

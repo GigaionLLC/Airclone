@@ -194,6 +194,48 @@ void main() {
     await _settle(t);
   }, variant: shellPlatform);
 
+  testWidgets('a typed address is taken apart when the field is left', (
+    t,
+  ) async {
+    await pump(t, AppLayout.explorer, form: DeviceForm.phone);
+    await openWindow(t);
+    String of(String field) =>
+        t.widget<TextField>(_field(field)).controller!.text;
+    bool chosen(String kind) =>
+        t.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, kind)).selected;
+    // Letter by letter, as on a keyboard; nothing jumps meanwhile.
+    Future<void> type(String text) async {
+      await t.tap(_field('server'));
+      await t.pump();
+      for (var i = 0; i <= text.length; i++) {
+        await t.enterText(_field('server'), text.substring(0, i));
+      }
+      expect(of('server'), text);
+      await t.testTextInput.receiveAction(TextInputAction.next);
+      await t.pumpAndSettle();
+    }
+
+    await type('ftp://anna@files.example.com:2121');
+    expect(
+      (of('server'), of('user'), of('port')),
+      ('files.example.com', 'anna', '2121'),
+    );
+    expect(chosen('FTP'), isTrue);
+
+    // Without "ftp://" the kind that was chosen stays, and so does the port.
+    await type('ben@nas.example.com');
+    expect(
+      (of('server'), of('user'), of('port')),
+      ('nas.example.com', 'ben', '2121'),
+    );
+    expect(chosen('FTP'), isTrue);
+
+    // Only a name changes nothing else.
+    await type('other.example.com');
+    expect((of('user'), of('port')), ('ben', '2121'));
+    expect(chosen('FTP'), isTrue);
+  });
+
   testWidgets('says what is missing, and what went wrong', (t) async {
     final engine = QuickEngine();
     await pump(t, AppLayout.explorer, engine: engine);
