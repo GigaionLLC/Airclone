@@ -482,6 +482,7 @@ and on the platform, which is why the list is not identical everywhere:
 | `Open with default app` | local files on desktop |
 | `Show in File Explorer` | local files, on builds allowed to start another program — not the Mac App Store build, not iOS, not Android |
 | `Download` | files on a cloud remote, everywhere except Android |
+| `Open in Terminal` | one folder that is on this computer, on Windows, macOS and Linux — not the Mac App Store build; see [Open in Terminal](#open-in-terminal) |
 | `Copy path`, `Checksums…` | always (Checksums for files) |
 | `Copy`, `Cut`, `Paste` | always (Paste when something is on the clipboard) |
 | `Copy to…`, `Move to…`, `Open in other pane` | always |
@@ -496,7 +497,7 @@ rclone's local backend cannot write to, so on a phone you copy the file and past
 folder instead.
 
 Right-clicking or long-pressing **empty space** in a pane gives a shorter menu: `Paste`,
-`New folder`, `Refresh`, `Select all`, plus the sync-source items.
+`New folder`, `Refresh`, `Select all` and `Open in Terminal`, plus the sync-source items.
 
 A **new folder** is looked for after it was made. If it is not there, because you may not write there
 or the name is not allowed, a message says so and why.
@@ -535,6 +536,32 @@ Google Drive allows **two items with the same name** in one folder. Airclone can
 deleting one says that the other may be deleted instead, renaming one is refused, and
 `Find duplicates` leaves them out and says how many. Selecting one selects all of that name, and
 deleting them all together is safe.
+
+## Open in Terminal
+
+On Windows, macOS and Linux, `Open in Terminal` opens a window of your system's own terminal in a folder.
+Right-click the folder, or the empty space in it; in macOS Style it is under `More`. The `More` or `⋯` menu,
+the main menu and the command palette (`Ctrl+K`) have it too, for the folder that is open.
+
+**Which terminal it is, you decide in your system:**
+
+| System | What opens |
+| :--- | :--- |
+| Windows | Windows Terminal with your default profile. Without it PowerShell, and if that does not start the Command Prompt |
+| macOS | Terminal, or the app that you made the default terminal, if it can open folders |
+| Linux | The terminal chosen on your desktop. If none is, the one that belongs to the desktop, or another that is installed |
+
+**The folder has to be on this computer.** A folder on a remote has the command only while Airclone has that
+remote [mounted as a drive](mount-and-share.md), and the terminal then opens in the drive. An alias of a
+folder here counts as a remote.
+
+- **The window is yours.** It stays open when you quit Airclone. Airclone does not give it the password of your
+  rclone config or of the Web UI, and does not run anything in it.
+- **The Flatpak** may not start other apps until you allow it, so there the command is greyed out. The
+  permission is the one that [mounting](mount-and-share.md#mounting-from-the-flatpak-needs-one-permission) needs.
+- **Windows** opens no terminal in a folder whose path is longer than 258 characters, or with a dot or a space
+  at the end of its name. A message says so.
+- To run rclone commands on your remotes instead, use [the command console](console.md) in Airclone.
 
 ## Drag and drop
 
