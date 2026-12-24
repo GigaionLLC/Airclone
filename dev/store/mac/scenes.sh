@@ -9,9 +9,13 @@ tabs() { local t="" n="$1" p; shift; for p in "$@"; do t+=",{\"a\":$p}"; done; e
 
 scene_windows() {
   seed explorer light "$(one "$trip")"; open_app; away; still 10-windows
-  VIEW=extraLarge seed explorer light "$(one "$best")"; open_app; away; still 11-windows-best
+  sleep 15; picture 11-windows-later; ls -la "$DATA/tmp" "$DATA/Library/Caches" "$DATA/Library/Caches"/*
+  seed explorer light "$(one "$best")"; open_app; away; still 12-windows-best
 }
-scene_split() { seed explorer light "$(two "$trip" "$small")"; open_app; away; still 20-split; }
+scene_split() {
+  SCALE=1.0 seed explorer light "$(two "$trip" "$small")"; open_app; away; still 20-split
+  SCALE=1.0 seed explorer light "$(two "$trip" "$best")"; open_app; away; still 21-split-best
+}
 scene_linux() {
   seed linux light "$(one "$trip")"; open_app; away; still 30-linux
   GRID=160 seed linux light "$(one "$best")"; open_app; away; still 31-linux-best
@@ -41,7 +45,7 @@ scene_sync() {
 }
 scene_dark() {
   seed explorer dark "$(one "$best")"; open_app; away; still 60-dark
-  VIEW=extraLarge seed explorer dark "$(one "$best")"; open_app; away; still 61-dark-large
+  seed explorer dark "$(one "$trip")"; open_app; away; still 61-dark-trip
 }
 
 for s in windows split linux transfers sync dark; do scene "$s"; done

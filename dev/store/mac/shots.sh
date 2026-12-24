@@ -21,7 +21,7 @@ export TZ=America/New_York
 # The window, in points. frame.py puts a picture of up to 2304x1304 pixels in 1:1.
 # Without a Retina display it is as large as the display takes, with a larger
 # Interface size, so that the same things are on it.
-if [ -n "$VDISPLAY" ]; then WIN_W=1152 WIN_H=652 SCALE=1.1 LAB=2000; else WIN_W=1840 WIN_H=1024 SCALE=1.757 LAB=1252; fi
+if [ -n "$VDISPLAY" ]; then WIN_W=1152 WIN_H=652 SCALE=1.07 LAB=2056; else WIN_W=1840 WIN_H=1024 SCALE=1.71 LAB=1286; fi
 WIN_X=$(((SCREEN_W - WIN_W) / 2)) WIN_Y=$(((SCREEN_H - WIN_H) / 2 + 10))
 
 say() { echo "[$(date +%H:%M:%S)] $*"; }
@@ -96,7 +96,7 @@ seed() { # explorer|linux light|dark TABS
 
 # --- mouse and keys. A point is one of the headless lab (tool/headless), where the
 # clicks were worked out: run.sh 2304x1248 --ui-scale 2.2 is this window without its
-# title bar, in pixels: two to a point (LAB is that number, times 1000).
+# title bar, in pixels: about two to a point (LAB is that number, times 1000).
 TITLE="${TITLE:-32}"
 at() { echo "$((WIN_X + $1 * 1000 / LAB)),$((WIN_Y + TITLE + $2 * 1000 / LAB))"; }
 click() { cliclick "c:$(at "$1" "$2")"; sleep 0.6; }
@@ -114,12 +114,12 @@ picture() { # NAME    now; the window alone, and the whole screen beside it
   screencapture -x "$OUT/$1-screen.png"
   say "$1: $(sips -g pixelWidth -g pixelHeight "$OUT/$1.png" 2>/dev/null | awk '/pixel/ { printf "%s ", $2 }') on top: $("$TOOLS/screen" windows | awk '$2 >= 0 && $2 < 24' | cut -d' ' -f2,7- | head -6 | tr '\n' ';')"
 }
-still() { # NAME [SECONDS]    once nothing has changed for 3 s, at most SECONDS
+still() { # NAME [SECONDS]    once nothing has changed for 6 s (a photo that did not come is asked for again after up to 3 s), at most SECONDS
   local id a b n=0 end=$(($(date +%s) + ${2:-40})); id="$(window)" || return 1
   a=""
   while [ "$(date +%s)" -lt "$end" ]; do
     screencapture -x -o -l "$id" /tmp/still.png; b="$(md5 -q /tmp/still.png)"
-    if [ "$a" = "$b" ]; then n=$((n + 1)); [ "$n" -ge 6 ] && break; else n=0; a="$b"; fi
+    if [ "$a" = "$b" ]; then n=$((n + 1)); [ "$n" -ge 12 ] && break; else n=0; a="$b"; fi
     sleep 0.5
   done
   picture "$1"
@@ -132,12 +132,14 @@ scene() { # NAME    a function called scene_NAME
 }
 
 sudo killall -9 UserNotificationCenter 2>/dev/null
+defaults write com.apple.dock autohide -bool true; killall Dock # a window ends above it
 # Its container is made by the system at the first start, not by us.
 [ -d "$DATA" ] || { say "first start"; open_app; sleep 5; picture 01-first-start; quit; }
 ls -la "$DATA" "$DATA/Library/Application Support" "$DATA/Library/Preferences"
 fresh_kit; serve
 source "$SCENES"
 quit
+find "$DATA" -name "*.log" -exec cp {} "$OUT/" \; 2>/dev/null
 kill "$SERVER" 2>/dev/null
 defaults read "$PLIST" | cut -c1-200
 exit 0
