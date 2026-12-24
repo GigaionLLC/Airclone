@@ -42,8 +42,9 @@ Three modes:
 Step 3 CLONES the last published submission. What we then change:
 
   * the package and the price tier;
-  * the English release notes, from docs/store/store-release-notes.txt, the same
-    file Google Play and Apple read;
+  * the English release notes, from docs/store/store-release-notes-windows.txt, or
+    without that file from store-release-notes.txt, the text for every store. A
+    text about another version than the package is refused (tool/store_notes.py);
   * the en-us listing (texts, search terms, screenshots), from
     docs/store/windows/ - see tool/msstore_listing.py. --keep-listing leaves the
     listing as it is in the Store.
@@ -65,6 +66,7 @@ import argparse
 import copy
 import io
 import os
+import re
 import sys
 import time
 import zipfile
@@ -72,6 +74,7 @@ import zipfile
 import requests
 
 import msstore_listing
+import store_notes
 
 # GitHub's Windows runners give Python a cp1252 stdout, so a single character
 # outside that codepage kills the process mid-run — which it did, after the
@@ -236,6 +239,17 @@ def get_token(tenant: str, client_id: str, secret: str) -> str:
     return resp.json()["access_token"]
 
 
+def package_version(path: str) -> str | None:
+    """1.2.1 of a package with version 1.2.1.0, or None when it can't be read."""
+    try:
+        with zipfile.ZipFile(path) as z:
+            manifest = z.read("AppxManifest.xml").decode("utf-8-sig")
+    except (OSError, KeyError, UnicodeDecodeError, zipfile.BadZipFile):
+        return None
+    found = re.search(r'<Identity\b[^>]*\bVersion="(\d+\.\d+\.\d+)[."]', manifest)
+    return found.group(1) if found else None
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--app-id", required=True, help="Store ID, e.g. 9PJ6LRTS2B8X")
@@ -259,7 +273,7 @@ def main() -> int:
     )
     ap.add_argument(
         "--release-notes",
-        default="docs/store/store-release-notes.txt",
+        default=store_notes.source("WINDOWS"),
         help="\"What's new\" text for the English listings (default: %(default)s)",
     )
     ap.add_argument(
@@ -321,6 +335,13 @@ def main() -> int:
     if not os.path.isfile(args.package) or os.path.getsize(args.package) == 0:
         fail(f"{args.package} is missing or empty — refusing to submit nothing.")
     size_mb = os.path.getsize(args.package) / (1024 * 1024)
+    version = package_version(args.package)
+    if not version:
+        print(f"::warning::{args.package} does not say its version, so nobody checked that "
+              f"{args.release_notes} is about it.")
+    old = store_notes.problem(notes, args.release_notes, version) if version and notes else None
+    if old and (args.commit or args.stage or not args.delete_pending):
+        fail(f"{old}. Nothing was sent.")
 
     token = get_token(tenant, client_id, secret)
     http = requests.Session()
@@ -582,7 +603,7 @@ def fill_and_send(http: requests.Session, args: argparse.Namespace, draft: OwnDr
     )
 
     # "What's new" is per submission and the clone carries the LAST release's
-    # text forward, so set it from the file Play and Apple already read.
+    # text forward, so set it from our file.
     listings = payload.get("listings") or {}
     if notes:
         for lang, entry in listings.items():

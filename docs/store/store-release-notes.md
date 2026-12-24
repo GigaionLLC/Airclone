@@ -1,7 +1,8 @@
 # Store release notes: one short text for every store
 
-Google Play, the Microsoft Store and the App Store get the same short text. When a
-release has nothing a buyer would notice, it is this:
+Google Play, the Microsoft Store and the App Store get the same short text, unless one
+of them has a file of its own (below). When a release has nothing a buyer would notice,
+it is this:
 
 ```
 Bug fixes and improvements.
@@ -18,20 +19,30 @@ The text lives in `store-release-notes.txt`, and three pipelines read it:
   `asc-submit-review.yml` writes it, pinned to the version the operator
   confirmed, immediately before it audits and submits.
 - `tool/store_submit.py` sends it as the Microsoft Store's "What's new" (limit
-  1,500) for every English listing, and refuses to submit when the file is
-  missing or empty.
+  1,500) for every English listing, and refuses to submit when there is no text.
 
-**iPhone and iPad can have a text of their own.** When `store-release-notes-ios.txt`
-is beside the other one, `asc_listing.py --platform IOS` sends that instead. Use it when
-the common text would say something that is wrong there, such as "on your computer".
-It stays until somebody deletes it, so **rewrite or delete it for every release**, or
-iPhone users read the news of an older version.
+## A file of its own for one store
 
-**No link to the GitHub releases page, in either file.** It offers downloads outside the
-store, which Microsoft's policy 10.2.5 forbids, and on an iPhone it reads like the page of
-another app. `tool/test_store_pages.py` refuses it. Every sentence has to be true in every
-store that gets the file: a phone has no Recycle Bin, and the Mac App Store version has no
-archives.
+When it is there, it is sent instead of the common text:
+
+| File | Store | For 1.2.1 because |
+|---|---|---|
+| `store-release-notes-ios.txt` | App Store, iPhone and iPad | the sides of Split stand one above the other |
+| `store-release-notes-mac.txt` | Mac App Store | macOS Style is new there, and Apple wants the big changes in this text (guideline 2.3.12) |
+| `store-release-notes-windows.txt` | Microsoft Store | people with scheduled tasks have to open Airclone once |
+
+Google Play always gets the common text. Use a file of its own when the common text would be wrong
+in a store, or would leave out what matters there, and **delete it again when it is not needed**.
+
+**It has to begin with "Airclone X.Y.Z".** Apple's and Microsoft's tools refuse a text, the common
+one too, that names another version than the one it would go to ([`tool/store_notes.py`](../../tool/store_notes.py)).
+`tool/test_store_pages.py` refuses one that is older than the version in `app/pubspec.yaml`, so after
+raising that version, first write these files anew or delete them. The common text need not name a version.
+
+**No link to the GitHub releases page, in any of them.** It offers downloads outside the store, and
+our own rule is that a store page does not send people out of the store. On an iPhone it also reads
+like the page of another app. `tool/test_store_pages.py` refuses it. Every sentence has to be true in
+every store that gets the file: a phone has no Recycle Bin, and the Mac App Store version has no archives.
 
 ## Why
 

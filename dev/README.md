@@ -153,8 +153,8 @@ the job leaves it alone. The store **"what's new"** is *not* that file: it is
 [`docs/store/store-release-notes.txt`](../docs/store/store-release-notes.txt), one short text without a
 link to the releases page (no store wants one), copied verbatim to
 `distribution/whatsnew/whatsnew-en-US` for Play and read by `tool/asc_listing.py` as Apple's `whatsNew`.
-For iPhone and iPad `store-release-notes-ios.txt` beside it is used instead, when it exists.
-`tool/store_submit.py` sends it to Microsoft too.
+`tool/store_submit.py` sends it to Microsoft too. When `store-release-notes-ios.txt`, `-mac.txt` or
+`-windows.txt` is beside it, that store gets it instead ([rules](../docs/store/store-release-notes.md)).
 It must stay under **500 bytes** — Play truncates silently past that, so `publish-play.yml` fails loudly
 instead. Per-tag distillation was removed on purpose: it shipped a mid-sentence fragment of notes
 written for a different audience to every store user.
@@ -254,7 +254,8 @@ no one. Steps 1 to 4 below are what has to be true before the tag.
    notes and nothing else — the stores do not read it. Follow the house style: user-benefit prose, then
    a `## Notes` section naming signing status and known limitations. While you are here, *check* (do
    not rewrite) [`docs/store/store-release-notes.txt`](../docs/store/store-release-notes.txt) — the
-   short text every store shows, under 500 bytes or `publish-play.yml` fails the Play upload.
+   short text of the stores, under 500 bytes or `publish-play.yml` fails the Play upload. Rewrite or
+   delete the files of single stores beside it: one about an older version is refused.
 3. **Green the local gates first:** `dart format --output=none --set-exit-if-changed .`,
    `flutter analyze` (CI fails on **any** info-level lint), `flutter test`. Run `dart format` with the
    SDK version CI pins — 3.47.0, the native SDK on the dev machine. The Docker image floats `stable`

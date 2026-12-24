@@ -423,6 +423,39 @@ class StoreSubmitTest(unittest.TestCase):
         self.assertEqual(self.run_tool(store, "--commit"), 1)
         self.assertFalse(store.created)
 
+    def package(self, version: str) -> None:
+        with zipfile.ZipFile(self.pkg, "w") as z:
+            z.writestr("AppxManifest.xml", "\ufeff" + '<?xml version="1.0"?>\n<Package '
+                       'IgnorableNamespaces="uap3">\n  <Identity Name="A.B" '
+                       f'Version="{version}"\n Publisher="CN=X" /></Package>')
+
+    def test_notes_about_another_version_stop_before_anything_is_created(self) -> None:
+        self.write(self.notes, "Airclone 1.2.1\n\nNew: Split.\n")
+        for sent in ("1.2.0.0", "1.2.10.0", "1.3.0.0"):
+            self.package(sent)
+            for flags in ((), ("--commit",), ("--stage",), ("--commit", "--keep-listing")):
+                with self.subTest(sent=sent, flags=flags):
+                    store = FakeStore()
+                    self.assertEqual(self.run_tool(store, *flags), 1)
+                    self.assertFalse(store.created)
+                    self.assertIn("is about Airclone 1.2.1 and this is %s" % sent[:-2],
+                                  self.out.getvalue())
+        self.package("1.2.1.0")
+        store = FakeStore()
+        self.assertEqual(self.run_tool(store, "--commit"), 0)
+        self.assertTrue(store.committed)
+        self.assertNotIn("does not say its version", self.out.getvalue())
+
+    def test_old_notes_do_not_stop_the_removal_of_a_draft(self) -> None:
+        self.write(self.notes, "Airclone 1.2.1\n\nNew: Split.\n")
+        self.package("1.2.2.0")
+        self.assertEqual(self.run_tool(FakeStore(), "--delete-pending"), 0)
+
+    def test_the_windows_notes_are_used_when_they_are_there(self) -> None:
+        for there, name in ((True, "store-release-notes-windows.txt"), (False, "store-release-notes.txt")):
+            with self.subTest(name), mock.patch("os.path.exists", return_value=there):
+                self.assertEqual(store_submit.store_notes.source("WINDOWS"), "docs/store/" + name)
+
     def test_conflict_markers_in_the_notes_stop_before_anything_is_created(self) -> None:
         for flags in ((), ("--commit",), ("--stage",), ("--commit", "--keep-listing")):
             store = FakeStore()

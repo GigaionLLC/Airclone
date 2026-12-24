@@ -99,7 +99,7 @@ Each one has a light and a dark version.
 WHAT YOU CAN DO
 • See two folders at once. Press Split, and they stand side by side in one window.
 • Copy from one cloud to another. Drag files across, or copy and paste them. You see progress, speed and time left, and you can stop a copy.
-• Keep your favorite folders at hand. Pin them to the side bar and put them in the order you like. A folder from a cloud can be dropped there too.
+• Keep your favorite folders at hand. Pin them to the side bar and put them in the order you like. You can also drop a folder from a cloud between them.
 • Look before you download. Pictures, PDFs, videos and music open inside Airclone, and photos and videos show as small pictures in the list.
 • Back up a folder. Choose what, where and how often. A backup only copies, and when a file has changed, the version before it is kept too.
 • Keep two folders the same. This is called sync. It also deletes what the other folder doesn't have, so Airclone warns you first and offers a trial run that changes nothing.
@@ -117,7 +117,7 @@ There is no Airclone account, no advertising and no tracking. Your files go dire
 Airclone can only open the folders you choose. You add a folder once, in the standard macOS panel, and Airclone remembers it.
 
 GOOD TO KNOW ABOUT GOOGLE DRIVE
-From April 2027, Google Drive and Google Photos will work well only with a sign-in of your own. Making one takes about ten minutes on a computer, and our guide shows every step.
+From April 2027, Google Drive and Google Photos will work well only with a sign-in of your own. Making one takes about ten minutes on a computer, and the guide on our support page shows every step.
 
 BUILT ON RCLONE
 The copying is done by rclone, a well-known open-source program that is normally used by typing commands. It is built into the app, so there is nothing else to install, and you don't need to know any commands. Airclone is an independent companion to rclone and is not affiliated with, sponsored by, or endorsed by the rclone project.
@@ -163,8 +163,12 @@ X.Y.Z` (releaseType MANUAL) and pinned at submit time by `asc-submit-review.yml`
 
 **The three addresses below are sent too**, by the same tool. The privacy address belongs to the
 app and not to a version: it can only be changed while a new version is being prepared, and the
-tool says so when that is not the case. Support has to lead to a page with a real way to contact
-us; the start page of the guide has one under "Help and contact".
+tool says so when that is not the case. Support has to lead to a page with an easy way to contact
+us (guideline 1.5).
+
+⚠️ **Open question for the owner:** the start page of the guide offers only GitHub under "Help and
+contact", in public and with an account there. An e-mail address for support on that page, before the
+Apple submission, would settle it.
 
 ## Website address
 
@@ -201,6 +205,11 @@ Airclone is a file manager for cloud storage that the user already owns. There i
 
 The first time it opens, the app asks which look to use. Press "Use this look"; it can be changed later in Settings under Appearance.
 
+NEW IN 1.2.1
+- Split: the "Split" button shows two folders at once, side by side. It is in the row of tabs in Windows Style, in the toolbar in macOS Style and in the header in Linux Style. The new side asks what to show, and files can be dragged from one side to the other.
+- Side bar: pinned folders and clouds can be put in another order, by dragging or with "Move up" and "Move down" in their menu.
+- macOS Style is new in this edition.
+
 On guideline 5.2.5: one of the looks to choose from is called "macOS Style". It arranges the window in the way Mac users are used to, with a side bar and folders side by side in columns. It is not the default; the user has to choose it. None of its icons or artwork are Apple's: they are our own, apart from a few open source ones. The app's own name and icon stay in the menu bar and the Dock, and the app does not claim to be made by, or connected with, Apple.
 
 To try it without configuring a real cloud account: no folder of the Mac is listed at first, which is deliberate — a sandboxed build seeds no folders of its own, because under the sandbox the home directory is redirected into the app's container and a seeded entry would point somewhere that is not the user's folder. Open the "New" menu and choose "Add a folder to the navigation pane…" to grant access to any folder through the standard macOS panel, then browse, copy and move files within it — this exercises the same transfer engine used for cloud remotes.
@@ -212,8 +221,16 @@ On code execution (guidelines 2.5.2 / 4.7): this build spawns no processes and d
 On the com.apple.security.network.server entitlement (guideline 2.4.5): it is used for an internal loopback bridge, for signing in to a cloud, and for one optional feature. The bridge: the embedded rclone library exposes a JSON-RPC interface and cannot hand raw file bytes to the app, so image previews, thumbnails, video and audio playback and the PDF viewer stream through a small HTTP endpoint inside the app's own process. It binds InternetAddress.loopbackIPv4 on an ephemeral port, is bound to 127.0.0.1 only, and each request carries a per-session Authorization token. App Sandbox requires this entitlement to call listen() at all, loopback included; without it the build has no previews, thumbnails, media playback or PDF viewer. rclone's own "serve" feature, which does expose a real network server, is deliberately disabled in this build and unreachable by the user. Signing in: while the user signs in to a provider in the browser, the engine listens on 127.0.0.1:53682 for the provider's redirect, and stops afterwards. The optional feature is the Web UI (Settings, Remote access): off by default, it lets the user open their own Airclone in a browser, with a password. It listens on this Mac only unless the user chooses to allow other devices on their network.
 ```
 
+**NEW IN 1.2.1 is there because guideline 2.3.1(a) asks for it:** every new feature, by name, in
+these notes. Write that paragraph anew for each version, or take it out; `tool/test_store_pages.py`
+refuses an old one. `asc-version.yml` with `notes` sends these notes.
+
 ⚠️ Do **not** mention the command console in these notes, and do not include it in a
-screenshot.
+screenshot. **Open question for the owner:** 1.2.1 gives the console a button that a reviewer
+sees, and 2.3.1(a) asks for new features to be named. A sentence that gives nobody a command to
+try: "The Console button runs a fixed list of rclone commands inside the app. It is not a shell
+and starts no other program." `tool/asc_build.py` refuses notes with the word "console", so
+that check has to change with it.
 
 ## Screenshots — Mac, 1280×800 / 1440×900 / 2560×1600 / 2880×1800
 

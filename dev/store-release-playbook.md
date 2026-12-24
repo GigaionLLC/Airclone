@@ -91,7 +91,7 @@ Do every check. If any check fails, stop before phase 1.
 | :-- | :--- | :--- | :--- |
 | P1 | Version and build | `grep -n '^version:' app/pubspec.yaml` | Prints `version: {VERSION}+{BUILD}`. `{BUILD}` is higher than every build already used on Play and Apple ([apple-handoff.md](apple-handoff.md) state table) |
 | P2 | Release notes exist **before** the tag | `test -s dev/releases/{TAG}.md && echo ok` | `ok`. The GitHub release body comes from this file. If the file is missing you only get a `::warning::` and a generated commit list |
-| P3 | Store "what's new" fits | `wc -c < docs/store/store-release-notes.txt` | Under 500. Otherwise `publish-play.yml` fails |
+| P3 | Store "what's new" fits | `wc -c < docs/store/store-release-notes.txt` | Under 500. Otherwise `publish-play.yml` fails. The files of single stores beside it are written anew for {VERSION} or deleted ([rules](../docs/store/store-release-notes.md)) |
 | P4 | CI green at the commit you will tag | `gh run list --branch main --limit 5 --json headSha,name,conclusion` | `CI` is `success` on that exact `headSha`. A tag never runs `check-docs` or `check-workflows` |
 | P5 | Nothing half-shipped from last time | Read the RESUME block in [apple-handoff.md](apple-handoff.md) and the coordinator's notes | You know which Apple versions are held and whether an MS draft is pending |
 | P6 | Repo visibility | `gh repo view --json visibility -q .visibility` | `PUBLIC`. GitHub-hosted runners are then free. If it says `PRIVATE`, stop: minutes cost money, and that needs Jake |
@@ -104,6 +104,24 @@ because of it. The Docker build is pinned too. Every other job uses `*-latest` a
 (`RCLONE_VERSION`).
 
 ---
+
+### Only for 1.2.1: before the stores get it
+
+Take this list out when 1.2.1 is in every store.
+
+- [ ] **Microsoft, notes for the testers:** walk the steps of
+  [D2](windows-signing-and-store.md) once in the real 1.2.1 package, then paste them into Partner Center by
+  hand. No tool sends them, and the old ones describe the look before 1.2.0. Wrong steps there have failed
+  a certification before.
+- [ ] **Microsoft, REMOVING AIRCLONE:** install the real package on a Windows that is not somebody's own PC, make a
+  task, uninstall, and look at what is left. Only a small test program was tried so far.
+- [ ] **Mac App Store:** in the sandboxed build an added folder opens after a restart, and a deleted file is in the Trash.
+- [ ] **iPhone and iPad:** the start page says "On My iPhone" or "On My iPad", as the review notes do.
+- [ ] **Apple, questions for the owner:** an e-mail address for support on the start page of the guide, and the
+  sentence about the Console button in the review notes. Both are in
+  [the Mac listing](../docs/store/apple/listing-en-US.md).
+- [ ] **Pictures** of 1.2.1 are in. `07-folder-backup.png` of the Microsoft set says that tasks run with Airclone
+  closed: delete it if the new set is not ready.
 
 ## 🤖 Automatic path (`ship.yml`)
 

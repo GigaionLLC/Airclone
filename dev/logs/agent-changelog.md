@@ -13,6 +13,20 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-24] - Store texts for 1.2.1: repairs after a second reading
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `tool/store_notes.py` (new), `tool/asc_listing.py`, `tool/store_submit.py`, `tool/test_store_pages.py`,
+`tool/test_store_submit.py`, `docs/store/store-release-notes-mac.txt` and `-windows.txt` (new), the Microsoft and Apple
+listings, `dev/windows-signing-and-store.md` (D2), `dev/store-release-playbook.md`, the store runbooks, this changelog
+**Database/API Changes:** None
+**Summary:** The Mac App Store and the Microsoft Store have a "What's new" of their own: macOS Style, and "open Airclone once"
+for people with scheduled tasks. A "What's new" that names another version than the one it would go to is refused, and CI
+refuses one older than `app/pubspec.yaml`. The price code of `store_submit.py` is unchanged. The notes for Microsoft's testers
+are written anew for the design of 1.2.1, from the code; somebody has to walk them once in the real package. Apple's review
+notes name what is new in 1.2.1. A pin is made by dropping *between* pins; on one, the files are copied or moved. The conditions
+before 1.2.1 goes to a store are a list in the release playbook. Nothing was sent.
+
 ## [2026-12-24] - Store texts for 1.2.1: Microsoft, Mac, iPhone and iPad
 
 **Agent:** Claude Code (Claude Opus 5.6)

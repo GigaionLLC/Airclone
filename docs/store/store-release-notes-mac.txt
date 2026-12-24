@@ -1,0 +1,8 @@
+Airclone 1.2.1
+
+• New: macOS Style, with a side bar and folders side by side in columns. Choose it in Settings under Appearance.
+• New: the Split button shows two folders side by side in one window.
+• Put your pinned folders and your clouds in the order you like.
+• Safer on SFTP servers: deleting, moving or syncing a folder no longer empties another folder that a link in it leads to.
+• The size of a very big folder is counted to the end, and free space is up to date after a copy or a delete.
+• Next and Previous in an opened photo follow the order of the gallery.

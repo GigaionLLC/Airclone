@@ -330,10 +330,10 @@ than a read of the copy.
       carry it over. Apple **refuses the submission** without `whatsNew` (both 0.7.5 submissions were
       refused on 2026-09-06 with *"English (U.S.) — What's New in This Version — This field is
       required"*, minutes after a dry run printed "No gaps"); `asc-submit-review.yml` now sends it from
-      `store-release-notes.txt` before auditing, or for iPhone and iPad from `store-release-notes-ios.txt`
-      when that file is there. Play reads `distribution/whatsnew/whatsnew-en-US`,
+      `store-release-notes.txt` before auditing, or from the file of that store
+      (`store-release-notes-ios.txt`, `-mac.txt`, `-windows.txt`) when it is there. Play reads `distribution/whatsnew/whatsnew-en-US`,
       which the release job writes from the same file. Microsoft: `tool/store_submit.py` clones the
-      previous submission and then sets the English "What's new" from the same file (it refuses to
+      previous submission and then sets the English "What's new" the same way (it refuses to
       submit if the file is missing).
 - [ ] **Microsoft Store only —** all four MSIX identity fields match Partner Center → Product
       management → Product identity **as a set** (first mismatch masks the rest); the first **two

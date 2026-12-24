@@ -11,7 +11,7 @@ keywords, copyright and license terms, and the pictures in `screenshots/` with t
 captions from [`screenshot-captions.txt`](screenshot-captions.txt). So whatever is on
 `main` when a version is submitted is what customers read. Each field is the **first**
 fenced block after its heading; do not rename the headings. "What's new" comes from
-[`../store-release-notes.txt`](../store-release-notes.txt). Check the files with
+[`../store-release-notes-windows.txt`](../store-release-notes-windows.txt). Check the files with
 `python tool/msstore_listing.py`.
 
 **Not sent, because Microsoft does not take them from the API:** the website, support
@@ -19,9 +19,9 @@ and privacy policy addresses. Change them by hand in Partner Center → **Proper
 Also by hand: "Developed by", the system requirements and the two store logos.
 
 > **DO NOT reorder the first two lines of the Description.** Store policy
-> **10.2.4.1** requires any dependency on non-integrated software to be disclosed
-> *within the first two lines*, and certification failed us on 2026-07-29 for an
-> undisclosed **VC++** dependency. The runtime has shipped app-local since v0.5.5;
+> **10.2.4** wants a dependency on non-integrated software disclosed *at the beginning
+> of the description* (until 2026 it was 10.2.4.1 and said "within the first two lines"),
+> and certification failed us on 2026-07-29 for an undisclosed **VC++** dependency. The runtime has shipped app-local since v0.5.5;
 > line 2 keeps the reviewer from having to take that on faith.
 >
 > ⚠️ **Line 2 also names WinFsp**, because the app offers to use a cloud as a drive and
@@ -48,7 +48,7 @@ Also by hand: "Developed by", the system requirements and the two store logos.
 > only after that was seen.
 
 **Words that stay out of every block:** "free", the GitHub releases page or any download
-outside the Store (policy 10.2.5), and in the search terms the names of other products,
+outside the Store (our own rule: a store page does not send people out of the store), and in the search terms the names of other products,
 such as rclone or S3 (policy 10.1.3).
 
 ---
@@ -73,7 +73,7 @@ Each one has a light and a dark version.
 WHAT YOU CAN DO
 • See two folders at once. Press Split, and they stand side by side in one window.
 • Copy from one cloud to another. Drag files across, or copy and paste them. You see progress, speed and time left, and you can stop a copy.
-• Keep your favorite folders at hand. Drop a folder on the side bar to pin it there, and put your pins in the order you like.
+• Keep your favorite folders at hand. Pin them to the side bar from their menu, or drop them between your pins, and put them in the order you like.
 • Look before you download. Pictures, PDFs, videos and music open inside Airclone, and photos and videos show as small pictures in the list.
 • Back up a folder. Choose what, where and how often. A backup only copies, and when a file has changed, the version before it is kept too.
 • Keep two folders the same. This is called sync. It also deletes what the other folder doesn't have, so Airclone warns you first and offers a trial run that changes nothing.
@@ -106,33 +106,9 @@ Airclone is made by Gigaion, LLC. It is not made by, or connected with, Microsof
 
 ## What's new in this version
 
-Every submission fills this field from
-[`../store-release-notes.txt`](../store-release-notes.txt), the same short text the other
-stores get. The block below is only used if someone pastes it into a **staged** draft. It has
-what is only true on Windows. Its part about scheduled tasks depends on the same trial as
-REMOVING AIRCLONE.
-
-```
-TWO FOLDERS AT ONCE
-• The new Split button shows two folders side by side in one window, in every style.
-• "Open on the other side" is in the menu of every folder.
-
-YOUR SIDE BAR
-• Drop a folder on the side bar to pin it there.
-• Pins, clouds and whole groups can be put in the order you like.
-
-ALSO NEW
-• A Console button opens a console for many rclone commands below your files.
-• Open in Terminal opens a folder of your PC in Windows Terminal or PowerShell.
-• A USB stick shows up soon after you plug it in.
-
-SAFER WITH YOUR FILES
-• On an SFTP server, deleting, moving or syncing a folder no longer empties another folder that a link in it leads to.
-• A copy tells you which links it left out.
-
-SCHEDULED TASKS
-Open Airclone once after this update, so that your scheduled tasks keep running while it is closed. Tasks run then only if "Also run while Airclone is closed" is switched on for them.
-```
+Not in this file: it is [`../store-release-notes-windows.txt`](../store-release-notes-windows.txt),
+and every submission sends it. When that file is not there, the Store gets the short text of all stores.
+[The rules](../store-release-notes.md).
 
 ## Short description (<= 270 chars)
 

@@ -40,7 +40,10 @@ And some that are specific to iOS, the first one sharper than the Mac sandbox:
    for no such permission. The description says so, and "photos" is not a keyword, because
    somebody who buys the app for that is misled.
 9. **No link in the description.** The user guide is behind the support address.
-10. **These texts are for 1.2.1.** The Split button and moving pins are not in 1.2.0.
+10. **These texts are for 1.2.1.** The Split button and moving pins are not in 1.2.0. The review
+   notes call the app's own folder "On My iPhone" and "On My iPad", as the branch
+   `fix/device-words-and-menus` does. Until 1.2.0 the app says "On My Device". Look at the start
+   page of the final build before you submit: if that branch is not in it, change the notes back.
 
 ---
 
@@ -94,7 +97,7 @@ GOOD TO KNOW ABOUT IPHONE AND IPAD
 • Using a cloud as a disk, and packing or unpacking archives such as .zip, are not available.
 
 GOOD TO KNOW ABOUT GOOGLE DRIVE
-From April 2027, Google Drive and Google Photos will work well only with a sign-in of your own. Making one takes about ten minutes on a computer, and our guide shows every step.
+From April 2027, Google Drive and Google Photos will work well only with a sign-in of your own. Making one takes about ten minutes on a computer, and the guide on our support page shows every step.
 
 BUILT ON RCLONE
 The copying is done by rclone, a well-known open-source program that is normally used by typing commands. It is built into the app, so there is nothing else to install, and you don't need to know any commands. Airclone is an independent companion to rclone and is not affiliated with, sponsored by, or endorsed by the rclone project.
@@ -126,8 +129,12 @@ modest-looking number. It is created by `tool/asc_build.py --create-version X.Y.
 
 **The three addresses below are sent too**, by the same tool. The privacy address belongs to the
 app and not to a version: it can only be changed while a new version is being prepared, and the
-tool says so when that is not the case. Support has to lead to a page with a real way to contact
-us; the start page of the guide has one under "Help and contact".
+tool says so when that is not the case. Support has to lead to a page with an easy way to contact
+us (guideline 1.5).
+
+⚠️ **Open question for the owner:** the start page of the guide offers only GitHub under "Help and
+contact", in public and with an account there. An e-mail address for support on that page, before the
+Apple submission, would settle it.
 
 ## Website address
 
@@ -164,7 +171,11 @@ Airclone is a file manager for cloud storage that the user already owns. There i
 
 The first time it opens, the app asks which look to use. Press "Use this look"; it can be changed later in Settings under Appearance.
 
-To try it without configuring a real cloud account: open "On My Device" on the home page (one tap on iPhone, a double tap on iPad). That is the app's own Documents folder, which also appears in the Files app under "On My iPhone" as Airclone. Files can be added there from Files and then copied or moved within the app, which exercises the same transfer engine used for cloud remotes.
+To try it without configuring a real cloud account: open "On My iPhone" on the home page with one tap, or on an iPad "On My iPad" with a double tap. That is the app's own Documents folder. The Files app shows it under the same name, as Airclone. Files can be added there from Files and then copied or moved within the app, which exercises the same transfer engine used for cloud remotes.
+
+NEW IN 1.2.1
+- Split: the "Split" button shows two folders at once, side by side, or one above the other when the screen is narrow. On an iPhone it is in the bar at the bottom. On an iPad it is in the row of tabs in Windows Style and in the header in Linux Style. The new side asks what to show.
+- Pinned folders and clouds can be put in another order with "Move up" and "Move down" in their menu.
 
 To try a cloud remote, tap "Add a remote" on the home page and pick any provider; the app walks through that provider's normal setup.
 
@@ -183,8 +194,13 @@ REGULATED INDUSTRY / THIRD-PARTY MATERIAL. The app operates in no regulated indu
 ACCOUNTS AND PURCHASES. There is no account registration, login or account deletion, no in-app purchase or subscription, and no user-generated content or social features.
 ```
 
+**NEW IN 1.2.1 is there because guideline 2.3.1(a) asks for it:** every new feature, by name, in
+these notes. Write that paragraph anew for each version, or take it out; `tool/test_store_pages.py`
+refuses an old one. `asc-version.yml` with `notes` sends these notes.
+
 ⚠️ Do **not** mention the command console in these notes, and do not show it in a
-screenshot.
+screenshot. The open question about its new button is in
+[the Mac listing](listing-en-US.md#app-review-information).
 
 ## Related
 

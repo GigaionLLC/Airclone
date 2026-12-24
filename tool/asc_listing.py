@@ -18,8 +18,9 @@ Options:
 Without --apply it prints what it WOULD change, old and new, and changes nothing.
 The iOS copy is a SEPARATE document, not a find-and-replace of the Mac one: the
 iOS build has no arbitrary filesystem, so its description and review notes
-describe a different app. "What's new" is docs/store/store-release-notes.txt for
-both, or for iOS store-release-notes-ios.txt beside it when that file is there.
+describe a different app. "What's new" is docs/store/store-release-notes.txt, or
+store-release-notes-ios.txt or -mac.txt beside it when that file is there. A text
+that names another version than the one it would be sent to is refused.
 
 What is sent, and from which heading (tool/listing_fields.py has the rules):
 
@@ -50,13 +51,10 @@ for _s in (sys.stdout, sys.stderr):
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import asc_api  # noqa: E402
 import listing_fields as lf  # noqa: E402
+import store_notes  # noqa: E402
 
 DOCS = {"MAC_OS": "docs/store/apple/listing-en-US.md",
         "IOS": "docs/store/apple/listing-ios-en-US.md"}
-NOTES = "docs/store/store-release-notes.txt"
-# A text of its own for a platform, used instead of NOTES when the file is there:
-# "on your computer" is wrong on an iPhone.
-OWN_NOTES = {"IOS": "docs/store/store-release-notes-ios.txt"}
 # The Mac doc keeps a REJECTED keyword set for the record, and it could come
 # first, so there the right one stands behind this marker.
 KEYWORD_MARKER = "**Use this one**"
@@ -64,13 +62,8 @@ KEYWORD_MARKER = "**Use this one**"
 MAX_KEYWORDS = 100
 
 
-def notes_file(platform: str) -> str:
-    own = OWN_NOTES.get(platform)
-    return own if own and os.path.exists(own) else NOTES
-
-
 def read_fields(doc: str, notes: str,
-                notes_from: str = NOTES) -> tuple[dict[str, str], str | None, list[str]]:
+                notes_from: str = store_notes.COMMON) -> tuple[dict[str, str], str | None, list[str]]:
     """(fields of the version, privacy address, headings that are not there)."""
     keywords = lf.section(doc, "Keywords") or ""
     marked = KEYWORD_MARKER in keywords
@@ -167,7 +160,7 @@ def main(argv: list[str]) -> int:
         apply = "--apply" in opts
         with open(DOCS[platform], encoding="utf-8") as f:
             doc = f.read()
-        notes_from = notes_file(platform)
+        notes_from = store_notes.source(platform)
         with open(notes_from, encoding="utf-8") as f:
             notes = f.read()
         fields, privacy, missing = read_fields(doc, notes, notes_from)
@@ -179,12 +172,21 @@ def main(argv: list[str]) -> int:
         for heading in missing:
             print('::warning::%s has no "## %s". That address stays as it is in the store.'
                   % (DOCS[platform], heading))
+        # A version that was named is checked before anything goes to Apple.
+        old = store_notes.problem(notes, notes_from, want) if want else None
+        if old:
+            raise lf.ListingError(old)
         if offline:
             return 0
 
         api, app = asc_api.Api(*argv[:3]), argv[3]
         print()
         version = asc_api.pick_version(api, app, platform, want, apply)
+        old = store_notes.problem(notes, notes_from, version["attributes"]["versionString"])
+        if old and apply:
+            raise lf.ListingError(old)
+        if old:  # a report that named no version may be looking at one that is out
+            print("::warning::%s" % old)
         send_version(api, version, fields, apply)
         if privacy:
             send_privacy(api, app, privacy, apply)
