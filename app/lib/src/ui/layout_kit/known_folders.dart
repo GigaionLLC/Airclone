@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
+import '../../state/closed_folder.dart';
 import '../../state/engine_controller.dart';
 import '../../state/hidden_files.dart';
 import '../../state/name_order.dart';
@@ -53,9 +54,15 @@ class KnownFolders {
         ? readHiddenFlags(_ref.read(hiddenFlagsProvider), remote, [path])
         : null;
     final names = _foldersOf(
-      await RcApi(
-        client,
-      ).operations.list(remote.listFs, path, opt: Remote.listOpt),
+      await _ref
+          .read(closedFolderCheckProvider)
+          .listing(
+            remote,
+            path,
+            RcApi(
+              client,
+            ).operations.list(remote.listFs, path, opt: Remote.listOpt),
+          ),
     );
     final flags = asked == null ? null : (await asked)[path];
     _put(remote, path, names, flags);

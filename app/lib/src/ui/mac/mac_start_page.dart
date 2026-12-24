@@ -10,6 +10,7 @@ import '../../state/browser_controller.dart';
 import '../../state/device_form.dart';
 import '../../state/explorer_view.dart'
     show ExplorerFileAsk, explorerFileAskProvider;
+import '../../state/local_locations.dart' show foldersNeedGrantProvider;
 import '../../state/remote_about.dart';
 import '../../state/remotes_provider.dart';
 import '../commands/app_commands.dart';
@@ -27,6 +28,7 @@ import 'mac_button.dart' show macIsMenuKey;
 import 'mac_icons.dart';
 import 'mac_menus.dart';
 import 'mac_place_drop.dart';
+import 'mac_sidebar_sections.dart' show kMacAddFolder;
 import 'mac_style.dart';
 
 /// How much of [about] is free, or null where the remote does not say.
@@ -187,6 +189,7 @@ class _MacStartPageState extends ConsumerState<MacStartPage> {
     final s = MacStyle.of(context);
     final remotes = ref.watch(remotePlacesProvider);
     final picked = ref.watch(homePickedProvider(widget.pane));
+    final needsGrant = ref.watch(foldersNeedGrantProvider);
     final groups = [
       ('Cloud', remotes.valueOrNull ?? const <KitPlace>[]),
       ('Locations', ref.watch(drivePlacesProvider)),
@@ -222,7 +225,9 @@ class _MacStartPageState extends ConsumerState<MacStartPage> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     for (final (title, places) in groups)
-                      if (places.isNotEmpty || title == 'Cloud') ...[
+                      if (places.isNotEmpty ||
+                          title == 'Cloud' ||
+                          title == 'Favorites' && needsGrant) ...[
                         Padding(
                           padding: const EdgeInsetsDirectional.only(
                             start: Space.x2,
@@ -252,6 +257,8 @@ class _MacStartPageState extends ConsumerState<MacStartPage> {
                           ],
                         ),
                         if (title == 'Cloud') _cloudEnd(s, remotes),
+                        if (title == 'Favorites' && needsGrant)
+                          _addFolder(s, isFirst: places.isEmpty),
                         const SizedBox(height: Space.x5),
                       ],
                   ],
@@ -263,6 +270,27 @@ class _MacStartPageState extends ConsumerState<MacStartPage> {
       },
     );
   }
+
+  /// Where the system shows the app only the folders that the user adds.
+  Widget _addFolder(MacStyle s, {required bool isFirst}) => Align(
+    alignment: AlignmentDirectional.centerStart,
+    child: Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        TextButton.icon(
+          onPressed: () =>
+              AppCommands.addLocation.call(CommandScope(context, ref)),
+          icon: MacIcon(Glyph.add, size: 16, color: s.locationIcon),
+          label: Text(kMacAddFolder, style: s.rowText),
+        ),
+        if (isFirst)
+          Text(
+            'Airclone opens only the folders that you add.',
+            style: s.text(13, color: s.detail),
+          ),
+      ],
+    ),
+  );
 
   Widget _cloudEnd(MacStyle s, AsyncValue<List<KitPlace>> remotes) {
     final failed = remotes.hasError && !remotes.hasValue;

@@ -3,12 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:airclone_rc/airclone_rc.dart';
 import '../rclone/models/remote.dart';
+import '../state/closed_folder.dart';
 import '../state/engine_controller.dart';
 import '../state/local_locations.dart';
 import '../state/remotes_provider.dart';
 import 'home_view.dart' show localKindIcon;
 import 'dialog_body.dart';
+import 'layout_kit/folder_failed.dart' show folderFailureReason;
 import 'overflow_name.dart';
+import 'shell/sidebar_actions.dart' show addFolderViaPicker;
 import 'theme/tokens.dart';
 import 'tv.dart' show TvFirst, TvStep;
 
@@ -125,9 +128,15 @@ class _DestinationPickerDialogState
       return;
     }
     try {
-      final entries = await RcApi(
-        client,
-      ).operations.list(remote.listFs, path, opt: Remote.listOpt);
+      final entries = await ref
+          .read(closedFolderCheckProvider)
+          .listing(
+            remote,
+            path,
+            RcApi(
+              client,
+            ).operations.list(remote.listFs, path, opt: Remote.listOpt),
+          );
       final dirs = entries.where((f) => f.isDir).toList()
         ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
       if (gone()) return;
@@ -140,7 +149,15 @@ class _DestinationPickerDialogState
       setState(() {
         _dirs = const [];
         _loading = false;
-        _error = '$e';
+        _error = e is ClosedFolder
+            ? folderFailureReason(
+                '$e',
+                remote: remote.name,
+                isLocal: true,
+                atTop: path.isEmpty,
+                needsGrant: true,
+              )
+            : '$e';
       });
     }
   }
@@ -212,11 +229,7 @@ class _DestinationPickerDialogState
           child: remotes.when(
             data: (list) {
               final rows = <Widget>[
-                if (locations.isNotEmpty) ...[
-                  _sectionLabel(c, 'LOCATIONS'),
-                  for (final l in locations)
-                    _remoteTile(c, l.remote, icon: localKindIcon(l.kind)),
-                ],
+                ..._locationRows(c, locations),
                 if (drives.isNotEmpty) ...[
                   _sectionLabel(c, 'DISKS'),
                   for (final d in drives)
@@ -268,11 +281,7 @@ class _DestinationPickerDialogState
     Widget cloudState,
   ) => ListView(
     children: [
-      if (locations.isNotEmpty) ...[
-        _sectionLabel(c, 'LOCATIONS'),
-        for (final l in locations)
-          _remoteTile(c, l.remote, icon: localKindIcon(l.kind)),
-      ],
+      ..._locationRows(c, locations),
       if (drives.isNotEmpty) ...[
         _sectionLabel(c, 'DISKS'),
         for (final d in drives)
@@ -282,6 +291,44 @@ class _DestinationPickerDialogState
       SizedBox(height: 80, child: cloudState),
     ],
   );
+
+  /// The folders of this computer. Where only added ones can be opened, the way
+  /// to add one is here too: without it a new user has nowhere to copy to.
+  List<Widget> _locationRows(AircloneColors c, List<LocalLocation> locations) {
+    final needsGrant = ref.watch(foldersNeedGrantProvider);
+    return [
+      if (locations.isNotEmpty || needsGrant) _sectionLabel(c, 'LOCATIONS'),
+      for (final l in locations)
+        _remoteTile(c, l.remote, icon: localKindIcon(l.kind)),
+      if (needsGrant)
+        InkWell(
+          onTap: () => addFolderViaPicker(ref),
+          borderRadius: BorderRadius.circular(Radii.md),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: Space.x2,
+              vertical: Space.x3,
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.create_new_folder_outlined,
+                  size: 20,
+                  color: c.primary,
+                ),
+                const SizedBox(width: Space.x3),
+                Expanded(
+                  child: Text(
+                    'Add a folder\u2026',
+                    style: TextStyle(color: c.text, fontSize: 14),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+    ];
+  }
 
   Widget _sectionLabel(AircloneColors c, String label) => Padding(
     padding: const EdgeInsets.only(

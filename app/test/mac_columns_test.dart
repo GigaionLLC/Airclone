@@ -7,6 +7,7 @@ import 'dart:async';
 import 'package:airclone/src/state/archive_command.dart';
 import 'package:airclone/src/state/archive_service.dart';
 import 'package:airclone/src/state/browser_controller.dart';
+import 'package:airclone/src/state/build_flavor.dart';
 import 'package:airclone/src/state/shell_layout.dart';
 import 'package:airclone/src/state/window_tabs.dart';
 import 'package:airclone/src/ui/commands/app_commands.dart';
@@ -277,6 +278,8 @@ void main() {
     });
 
     columns('Compress and Extract work beside the selected item', (t) async {
+      // Not there in the Mac App Store: mac_app_store_test.dart.
+      if (!subprocessAllowedHere) return;
       final jobs = _Archives();
       final shell = await pumpColumns(
         t,

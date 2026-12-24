@@ -200,6 +200,10 @@ List<LocalLocation> buildIosUserFolders(String documentsRoot) {
   ];
 }
 
+/// Whether folders of this computer are only there once the user has added them,
+/// so that a layout has to say how. Replaced only by tests.
+final foldersNeedGrantProvider = Provider<bool>((_) => bookmarksRequired);
+
 /// The default set of user folders (Home + standard XDG-ish folders) for first run.
 List<LocalLocation> buildDefaultUserFolders() {
   final out = <LocalLocation>[];
@@ -353,9 +357,13 @@ final drivesProvider = Provider<List<LocalLocation>>((ref) {
 class UserLocations extends Notifier<List<LocalLocation>> {
   static const _key = 'user_locations';
 
+  /// Completes when the stored folders are in the list and, in the sandbox of the
+  /// Mac App Store, macOS lets the app read them again.
+  Future<void> ready = Future.value();
+
   @override
   List<LocalLocation> build() {
-    _load();
+    ready = _load();
     return buildDefaultUserFolders();
   }
 
@@ -370,8 +378,9 @@ class UserLocations extends Notifier<List<LocalLocation>> {
   ///
   /// A Location whose bookmark will not resolve is KEPT, not dropped - silently
   /// deleting somebody's folder list because macOS invalidated a token would be
-  /// far worse than showing an entry that needs re-granting. A stale bookmark
-  /// still works and is re-created here so the staleness does not compound.
+  /// far worse than showing an entry that needs re-granting. One that macOS calls
+  /// stale still works and is used as it is. It is not made anew yet: once it
+  /// stops working, the folder has to be added again.
   Future<void> _reacquireGrants() async {
     if (!bookmarksRequired) return;
     for (final loc in state) {
@@ -423,7 +432,17 @@ class UserLocations extends Notifier<List<LocalLocation>> {
     if (bookmark == null && !_dirExists(path)) return;
     if (bookmarksRequired && bookmark == null) return;
     final fs = fsRoot(path);
-    if (state.any((l) => l.remote.fs == fs)) return;
+    if (state.any((l) => l.remote.fs == fs)) {
+      // Adding it again is how a folder comes back that macOS no longer opens,
+      // so the new grant takes the place of the old one.
+      if (bookmark == null) return;
+      state = [
+        for (final l in state)
+          l.remote.fs == fs ? l.copyWith(bookmark: bookmark) : l,
+      ];
+      _persist();
+      return;
+    }
     state = [
       ...state,
       LocalLocation(

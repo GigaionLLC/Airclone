@@ -25,7 +25,7 @@ abstract final class ExplorerCompactCommands {
     id: 'importQr',
     label: (_) => 'Import with a QR code…',
     icon: (_) => FluentIcons.qr_code_20_regular,
-    run: (s) => showScanFromDesktopSheet(s.context),
+    run: (s) => importConfigByQr(s.context),
   );
 
   /// The shared one is for desktops only, where the console has more use.

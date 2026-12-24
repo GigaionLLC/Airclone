@@ -12,6 +12,7 @@ import '../ui/pane_drag.dart' show joinPath;
 import '../ui/touch.dart' show isTouchPrimary;
 import 'android_native.dart' show androidIsTelevision;
 import 'arranged_layout.dart';
+import 'closed_folder.dart';
 import 'column_lister.dart';
 import 'column_view.dart';
 import 'console/console_controller.dart';
@@ -1925,9 +1926,15 @@ class BrowserController extends Notifier<BrowserState> {
         ses.state.remote != remote || ses.treeGen[folder] != gen;
     final flags = _hiddenFlags(remote, [folder]);
     try {
-      final entries = await RcApi(
-        client,
-      ).operations.list(remote.listFs, folder, opt: Remote.listOpt);
+      final entries = await ref
+          .read(closedFolderCheckProvider)
+          .listing(
+            remote,
+            folder,
+            RcApi(
+              client,
+            ).operations.list(remote.listFs, folder, opt: Remote.listOpt),
+          );
       final flagged = flags == null ? null : await flags;
       if (superseded()) return;
       final list = _knowing(ses, flagged).ordered(folder, entries);
@@ -2014,9 +2021,15 @@ class BrowserController extends Notifier<BrowserState> {
     final skipsBefore = undecryptableNameCount;
     final flags = _hiddenFlags(remote, [path]);
     try {
-      final entries = await RcApi(
-        client,
-      ).operations.list(remote.listFs, path, opt: Remote.listOpt);
+      final entries = await ref
+          .read(closedFolderCheckProvider)
+          .listing(
+            remote,
+            path,
+            RcApi(
+              client,
+            ).operations.list(remote.listFs, path, opt: Remote.listOpt),
+          );
       final flagged = flags == null ? null : await flags;
       if (outdated()) return;
       ses.loadShown = gen;

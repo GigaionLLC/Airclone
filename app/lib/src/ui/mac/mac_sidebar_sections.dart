@@ -23,6 +23,10 @@ import '../pane_drag.dart';
 import 'mac_place_drop.dart';
 import 'mac_style.dart';
 
+/// The row that adds a folder of this computer, where that has to be done first
+/// (`foldersNeedGrantProvider`).
+const kMacAddFolder = 'Add a folder\u2026';
+
 /// The titles of the sections that are folded.
 class MacFolded extends Notifier<Set<String>> {
   static const _key = 'mac_folded_sections';

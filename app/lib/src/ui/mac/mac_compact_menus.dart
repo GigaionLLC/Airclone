@@ -36,7 +36,7 @@ final macSettingsPage = AppCommand(
 final _importQr = AppCommand(
   id: 'importQr',
   label: (_) => 'Import with a QR code\u2026',
-  run: (s) => showScanFromDesktopSheet(s.context),
+  run: (s) => importConfigByQr(s.context),
 );
 
 final _everything = AppCommand(

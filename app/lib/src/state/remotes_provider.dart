@@ -6,6 +6,7 @@ import 'cloud_placeholder.dart';
 import 'engine_controller.dart';
 import 'google_sign_in.dart' show sharesGoogleSignIn;
 import 'host_platform.dart';
+import 'mac_bookmarks.dart';
 
 /// Names already present in the rclone config, or null when they cannot be read.
 ///
@@ -59,7 +60,11 @@ final remotesProvider = FutureProvider<List<Remote>>((ref) async {
   remotes.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
   // Android has no meaningful $HOME — and the phone shell already offers
   // "Internal storage", so the synthetic local peer would just be noise.
-  if (!HostPlatform.isAndroid) remotes.add(localHomeRemote());
+  // In the sandbox of the Mac App Store $HOME is a folder of the app itself: what
+  // is copied there would be lost to the user.
+  if (!HostPlatform.isAndroid && !bookmarksRequired) {
+    remotes.add(localHomeRemote());
+  }
   return remotes;
 });
 

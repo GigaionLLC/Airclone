@@ -57,7 +57,7 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 | Deleting on this computer's disk goes to the Recycle Bin or Trash | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | Choose your style, when you first start and in Settings | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Windows Style and Linux Style | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| macOS Style | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ |
+| macOS Style | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
 | Desktop layout of the Airclone design (sidebar, two panes, top bar) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ | ⚠️ | ⚠️ |
 | Interface size (80–250%, and `AIRCLONE_SCALE`) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | Tree view | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
@@ -87,9 +87,8 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
   and, with large tiles and rows, for the remote control of a television. What each one has is under
   [Windows Style](browsing.md#windows-style), [macOS Style](browsing.md#macos-style) and
   [Linux Style](browsing.md#linux-style).
-- **macOS Style** (❌) is not in the versions from Apple's stores, nor in the `.ipa`: Apple does not accept apps that
-  could be confused with its own. The macOS download from GitHub has it, and so does the Web UI, except the one
-  inside the Mac App Store version.
+- **macOS Style** (❌) is not in the iPhone and iPad version, from the App Store or as the `.ipa`. The Mac App Store
+  version and its Web UI have it since 1.2.1.
 - **The Airclone design** from before is only there for people who had it.
 - **Open in another app** on a desktop opens a file straight from a drive you have already mounted
   for that remote, with no download first. Without a mount, and on phones, it downloads a copy
@@ -268,9 +267,8 @@ mounted inside its own sandbox would be visible only to Airclone, so mounting us
 the sandbox, which needs a permission you grant once. The Flathub build also does not download
 engines, because Flathub reviews and delivers what runs.
 
-**macOS Style is missing in the versions from Apple's stores.** Apple's review rules do not allow an app that
-looks like one of Apple's own. The `.ipa` is made the same way as the App Store version, so it is without it too.
-Everywhere else you can choose it, also on a Mac with the download from GitHub.
+**macOS Style is not in the iPhone and iPad version.** The `.ipa` is made the same way as the App Store version, so
+it is without it too. Everywhere else you can choose it, in the Mac App Store version since 1.2.1.
 
 **Android TV has no camera, and usually no file picker.** QR scanning and the camera-roll backup
 have nothing to work with on a television. A stock Android TV also has no file picker, so

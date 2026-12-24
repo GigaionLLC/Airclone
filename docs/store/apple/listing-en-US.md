@@ -149,6 +149,8 @@ Airclone is a file manager for cloud storage that the user already owns. There i
 
 The first time it opens, the app asks which look to use. Press "Use this look"; it can be changed later in Settings under Appearance.
 
+On guideline 5.2.5: one of the looks to choose from is called "macOS Style". It arranges the window in the way Mac users are used to, with a side bar and folders side by side in columns. It is not the default; the user has to choose it. None of its icons or artwork are Apple's: they are our own, apart from a few open source ones. The app's own name and icon stay in the menu bar and the Dock, and the app does not claim to be made by, or connected with, Apple.
+
 To try it without configuring a real cloud account: no folder of the Mac is listed at first, which is deliberate — a sandboxed build seeds no folders of its own, because under the sandbox the home directory is redirected into the app's container and a seeded entry would point somewhere that is not the user's folder. Open the "New" menu and choose "Add a folder to the navigation pane…" to grant access to any folder through the standard macOS panel, then browse, copy and move files within it — this exercises the same transfer engine used for cloud remotes.
 
 To try a cloud remote, open the "New" menu, choose "Add a remote…" and pick any provider; the app walks through that provider's normal setup.

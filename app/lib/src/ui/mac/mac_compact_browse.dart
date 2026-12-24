@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/android_native.dart';
 import '../../state/browser_controller.dart';
+import '../../state/local_locations.dart' show foldersNeedGrantProvider;
 import '../../state/recent_locations.dart';
 import '../../state/remotes_provider.dart';
 import '../../state/window_tabs.dart';
@@ -80,6 +81,7 @@ class MacCompactBrowse extends ConsumerWidget {
       );
     }
 
+    final needsGrant = ref.watch(foldersNeedGrantProvider);
     final groups = [
       ('Favorites', ref.watch(pinnedPlacesProvider), true),
       ('Cloud', remotes.valueOrNull ?? const <KitPlace>[], true),
@@ -100,7 +102,9 @@ class MacCompactBrowse extends ConsumerWidget {
       children: [
         if (needsAccess) const StorageAccessBanner(),
         for (final (title, places, accent) in groups)
-          if (places.isNotEmpty || title == 'Cloud') ...[
+          if (places.isNotEmpty ||
+              title == 'Cloud' ||
+              title == 'Favorites' && needsGrant) ...[
             _GroupTitle(
               title,
               key: ValueKey('title $title'),
@@ -114,6 +118,17 @@ class MacCompactBrowse extends ConsumerWidget {
                 key: ValueKey('group $title'),
                 children: [
                   for (final p in places) row(p, accent: accent),
+                  if (title == 'Favorites' && needsGrant)
+                    MacPlaceLine(
+                      key: const ValueKey('addFolder'),
+                      glyph: Glyph.add,
+                      label: kMacAddFolder,
+                      accent: true,
+                      leads: false,
+                      onTap: () => AppCommands.addLocation.call(
+                        CommandScope(context, ref),
+                      ),
+                    ),
                   if (title == 'Cloud') ...[
                     if (remotes.hasError && places.isEmpty)
                       MacPlaceLine(

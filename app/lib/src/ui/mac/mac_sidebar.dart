@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/bookmarks_controller.dart';
 import '../../state/browser_controller.dart';
+import '../../state/local_locations.dart' show foldersNeedGrantProvider;
 import '../../state/mount_controller.dart';
 import '../../state/remotes_provider.dart';
 import '../../state/shell_layout.dart';
@@ -502,6 +503,7 @@ class _PlacesState extends ConsumerState<_Places> {
     final remotes = ref.watch(remotePlacesProvider);
     final folded = ref.watch(macFoldedProvider);
     final mounts = macMountsOf(context, ref);
+    final needsGrant = ref.watch(foldersNeedGrantProvider);
     final sections = [
       ('Favorites', ref.watch(pinnedPlacesProvider), true),
       ('Cloud', remotes.valueOrNull ?? const <KitPlace>[], true),
@@ -519,7 +521,10 @@ class _PlacesState extends ConsumerState<_Places> {
         lines.add((id: id, section: section, place: place, row: row));
     for (final (title, places, accent) in sections) {
       final cloud = title == 'Cloud';
-      if (places.isEmpty && !cloud) continue;
+      // Where a folder of this computer is only there once it was added, the
+      // way to do that is on the page and not only in a menu.
+      final addsFolder = title == 'Favorites' && needsGrant;
+      if (places.isEmpty && !cloud && !addsFolder) continue;
       final closed = folded.contains(title);
       Widget head = MacSidebarTitle(
         title,
@@ -577,6 +582,20 @@ class _PlacesState extends ConsumerState<_Places> {
         final n = pins.indexOf(p);
         if (n >= 0 && pins.length > 1) row = _movable(p, pins, n, row);
         add(id, title, row, p);
+      }
+      if (addsFolder) {
+        add(
+          'addFolder',
+          title,
+          MacSidebarRow(
+            glyph: Glyph.add,
+            label: kMacAddFolder,
+            accent: false,
+            focusNode: _node('addFolder'),
+            onTap: () =>
+                AppCommands.addLocation.call(CommandScope(context, ref)),
+          ),
+        );
       }
       if (!cloud) continue;
       if (remotes.hasError && places.isEmpty) {

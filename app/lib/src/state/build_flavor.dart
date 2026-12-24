@@ -42,10 +42,31 @@ const bool kIosAppStoreBuild = bool.fromEnvironment('AIRCLONE_IOS_STORE');
 /// for a download. The APKs on the Releases page must not carry this mark.
 const bool kPlayBuild = bool.fromEnvironment('AIRCLONE_PLAY');
 
-/// Whether the macOS Style layout is in this binary at all. Apple does not take
-/// apps that could be confused with its own, so its stores get a build without
-/// the code, not one that hides it.
-const bool kMacLayoutInBuild = !kMacAppStoreBuild && !kIosAppStoreBuild;
+/// True only in the Web UI files that the Mac App Store app has inside it
+/// (`flutter build web --dart-define=AIRCLONE_MAS_WEB=true`).
+///
+/// They run in a browser, so they are not [kMacAppStoreBuild]: that one also
+/// says that the config is among the app's own files, which in a browser would
+/// make every new user look like an old one (`startLookIntro`).
+const bool kMacAppStoreWebUi = bool.fromEnvironment('AIRCLONE_MAS_WEB');
+
+/// Whether this is part of the Mac App Store app, and so what its review sees:
+/// the app itself, or its Web UI.
+const bool kInMacAppStore = kMacAppStoreBuild || kMacAppStoreWebUi;
+
+/// Whether the Mac App Store app has the macOS Style layout, from 1.2.1. It is
+/// called "macOS Style" there and nothing else ([kInMacAppStore] in
+/// `look_intro.dart`), and the review notes say that it is there.
+///
+/// `false` on this line takes it out of the app and of its Web UI again; the
+/// tests follow. Its paragraph in the review notes then has to go too.
+const bool kMacStyleInMacAppStore = true;
+
+/// Whether the macOS Style layout is in this binary at all. Where it is not, the
+/// code is missing, not hidden. Never in the iPhone and iPad version from the
+/// App Store.
+const bool kMacLayoutInBuild =
+    !kIosAppStoreBuild && (kMacStyleInMacAppStore || !kInMacAppStore);
 
 /// True when this process is running inside a Flatpak sandbox.
 ///

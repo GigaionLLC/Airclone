@@ -40,8 +40,8 @@ the platforms genuinely differ. These are the differences worth knowing before y
 around them.
 
 **You choose the style, on any system.** Windows Style, macOS Style and Linux Style each have a form for
-computers, phones, tablets and television, and the size of the window decides which form you see. Only the versions
-from Apple's stores and the `.ipa` are without macOS Style. [Getting started](getting-started.md#choosing-how-airclone-looks)
+computers, phones, tablets and television, and the size of the window decides which form you see. Only the
+iPhone and iPad version is without macOS Style. [Getting started](getting-started.md#choosing-how-airclone-looks)
 shows how to choose.
 
 **The Airclone design from before**, if you kept it, follows the window too. Below 700 logical pixels wide you get

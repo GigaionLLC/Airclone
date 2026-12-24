@@ -406,6 +406,16 @@ Two things this is **not**, if a folder is still missing after updating:
 
 ---
 
+## Files copied to "This device" in the Mac App Store version
+
+Before 1.2.1 that version offered **This device** as a place to copy to. It is a folder of the app itself, not your
+home folder, so 1.2.1 does not list it any more. The files are still there:
+
+1. In the Finder, choose **Go → Go to Folder…** and enter `~/Library/Containers/com.gigaionllc.airclone/Data`.
+2. Move your files where you want them. Leave the folders `Library` and `tmp` alone.
+
+Do this before you remove Airclone, because its folder may be deleted with it.
+
 ## "object not found", or a file that is visibly there will not open
 
 Almost always a stale listing. The file list you are looking at was fetched at

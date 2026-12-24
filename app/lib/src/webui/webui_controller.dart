@@ -17,6 +17,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../state/closed_folder.dart';
 import '../state/diagnostics.dart';
 import '../state/engine_controller.dart';
 import '../state/host_platform.dart';
@@ -194,6 +195,7 @@ class WebUiController extends Notifier<WebUiUi> {
         engineClient: () => ref.read(engineControllerProvider).client!,
         bundle: bundle,
         bin: ref.read(recycleBinProvider),
+        closedFolders: ref.read(closedFolderCheckProvider),
         tlsDir: '${supportDir.path}${Platform.pathSeparator}webui',
         log: (level, message, {detail}) =>
             _toDiagnostics(diag, level, message, detail),

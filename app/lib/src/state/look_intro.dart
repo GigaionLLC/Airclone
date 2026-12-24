@@ -128,13 +128,16 @@ const List<LookRow> kLookRows = [
     // Mac who wants what they know picks it there.
     suggestedOn: {...LookSystem.values},
   ),
-  // Not in a build for an Apple store, which does not contain the layout.
+  // Not offered in a build without the layout ([kMacLayoutInBuild]). In the Mac
+  // App Store nothing compares it with a program of Apple.
   LookRow(
     layout: AppLayout.mac,
     skin: Skin.macos,
     name: 'macOS Style',
-    modelledOn: 'Finder',
-    sentence: 'Arranged like it, with folders side by side in columns.',
+    modelledOn: kInMacAppStore ? null : 'Finder',
+    sentence: kInMacAppStore
+        ? 'Round buttons, and folders side by side in columns.'
+        : 'Arranged like it, with folders side by side in columns.',
     phoneSentence: 'One page at a time, with large titles and a bar below.',
     tvSentence: 'The colors and shapes of macOS, made for a remote control.',
     drawing: drawMacLayout,

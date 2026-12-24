@@ -2,12 +2,14 @@
 /// a start that goes wrong does not lose them.
 library;
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/device_form.dart';
 import 'package:airclone/src/state/engine_controller.dart';
+import 'package:airclone/src/state/local_locations.dart';
 import 'package:airclone/src/state/pane_layout.dart';
 import 'package:airclone/src/state/remotes_provider.dart';
 import 'package:airclone/src/state/restore_tabs.dart';
@@ -47,18 +49,34 @@ class _Engine extends EngineController {
   }
 }
 
+/// Folders that macOS has not opened for the app yet.
+class _Folders extends UserLocations {
+  _Folders(this.opened);
+  final Future<void> opened;
+  @override
+  List<LocalLocation> build() {
+    ready = opened;
+    return const [];
+  }
+}
+
 /// One run of the app, without its window.
 class _Run {
   _Run({
     DeviceForm form = DeviceForm.tablet,
     List<Remote> remotes = const [kDrive, kBox],
     bool ready = true,
+    Future<void>? grants,
   }) {
     c = ProviderContainer(
       overrides: [
         deviceFormProvider.overrideWith(() => _Device(form)),
         engineControllerProvider.overrideWith(() => _Engine(client, ready)),
         remotesProvider.overrideWith((_) async => remotes),
+        if (grants != null) ...[
+          foldersNeedGrantProvider.overrideWithValue(true),
+          userLocationsProvider.overrideWith(() => _Folders(grants)),
+        ],
       ],
     );
     addTearDown(c.dispose);
@@ -127,6 +145,21 @@ void main() {
       expect(r.listed, hasLength(3));
     },
   );
+
+  test('in a sandbox they wait until macOS has opened the folders', () async {
+    final before = await _firstRun();
+    final stored = (await SharedPreferences.getInstance()).getString(_key);
+    final grants = Completer<void>();
+    final r = _Run(grants: grants.future);
+    await _settle();
+    expect(r.tabs, ['This PC']);
+    expect(r.listed, isEmpty);
+    expect((await SharedPreferences.getInstance()).getString(_key), stored);
+    grants.complete();
+    await _settle();
+    expect(r.tabs, before);
+    expect(r.listed, hasLength(2));
+  });
 
   test('they wait for the engine, and are not lost without it', () async {
     final before = await _firstRun();

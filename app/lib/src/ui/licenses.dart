@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/app_info.dart';
+import '../state/build_flavor.dart' show kInMacAppStore;
 
 /// Adds what Flutter cannot know of to the app's licenses: it lists the Dart
 /// packages by itself, but not the programs that are shipped beside them.
@@ -34,8 +35,10 @@ const kAppLegalese =
     '© 2026 Gigaion, LLC\n'
     'Airclone is free software under the GNU Affero General Public License, '
     'version 3. Its source code is at github.com/GigaionLLC/Airclone.\n\n'
-    'The styles are modelled on file managers people know. Airclone is not made '
-    'by, or connected with, Microsoft, Apple or the GNOME project.';
+    // In the Mac App Store app macOS Style is compared with no other program.
+    '${kInMacAppStore ? '' : 'The styles are modelled on file managers people know. '}'
+    'Airclone is not made by, or connected with, Microsoft, Apple or the GNOME '
+    'project.';
 
 const _mpv =
     'Airclone plays video and music with libmpv, a part of mpv (mpv.io), which '

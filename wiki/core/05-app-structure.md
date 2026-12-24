@@ -281,8 +281,15 @@ as `CommandScope.spec`.
 - Keys: one table per layout, by command id, beside its shell (`mac_keys.dart` ...). Airclone's, and what
   others share, are in [layout_keys.dart](../../app/lib/src/ui/commands/layout_keys.dart). Menus, tooltips, F1 and the keyboard read the same table. `primary: true` is Command on Apple
   keyboards and Ctrl elsewhere.
-- `AppLayout.mac` is left out of a build with `AIRCLONE_MAS` or `AIRCLONE_IOS_STORE`
-  (`kMacLayoutInBuild`). A test checks that every iOS release lane sets the second one.
+- `AppLayout.mac` is left out of a build with `AIRCLONE_IOS_STORE` (`kMacLayoutInBuild`). The Mac App Store app
+  (`AIRCLONE_MAS`) and the Web UI inside it (`AIRCLONE_MAS_WEB`) have it since 1.2.1, called "macOS Style" and
+  never compared with a program of Apple (`kInMacAppStore`). **The way back**: `kMacStyleInMacAppStore = false` in
+  [build_flavor.dart](../../app/lib/src/state/build_flavor.dart), then the guide pages and the review notes. A test
+  checks the flags of every release lane.
+- Where folders have to be added first (the sandbox of the Mac App Store), `foldersNeedGrantProvider` is true: the
+  side bar, the start page and Browse of `mac` and `Copy to…` have "Add a folder…", and Go to Folder says why a path
+  does not open. There an empty listing is checked before it is believed
+  ([closed_folder.dart](../../app/lib/src/state/closed_folder.dart)).
 - `explorer`, `mac` and `linux` have a form for every device and every size of window, and are `confirmed` on all of
   them since 2026-12-23. To take one back on one kind of device, set that line of `AppLayout.status` to `experimental`:
   it is then offered there only with **Show experimental layouts**, which Settings shows while there is such a layout.

@@ -12,12 +12,17 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../rclone/models/remote.dart';
 import '../state/browser_controller.dart';
+import '../state/build_flavor.dart' show kMacAppStoreWebUi;
+import '../state/closed_folder.dart' show looksNotPermitted;
 import '../state/diagnostics.dart' show redactSensitive;
 import '../state/google_sign_in.dart';
+import '../state/local_locations.dart' show foldersNeedGrantProvider;
 import '../state/reconnect.dart';
 import '../state/sign_in_failure.dart';
 import 'add_remote_dialog.dart';
-import 'layout_kit/folder_failed.dart' show folderFailureReason;
+import 'layout_kit/folder_failed.dart'
+    show folderFailureReason, kAddFolderAgain;
+import 'shell/sidebar_actions.dart' show addFolderViaPicker;
 import 'theme/tokens.dart';
 
 /// In place of the rows when the folder could not be listed at all.
@@ -29,7 +34,8 @@ Widget listingFailedMessage(
 ) {
   final c = AircloneTheme.of(context);
   final signInAgain = _signInAgain(context, ref, index, state);
-  final refused = _signInRefused(ref, state);
+  final closed = _closedFolder(ref, state);
+  final refused = closed ?? _signInRefused(ref, state);
   return Padding(
     padding: const EdgeInsets.all(Space.x6),
     child: Column(
@@ -62,6 +68,15 @@ Widget listingFailedMessage(
                 icon: const Icon(Icons.login, size: 18),
                 label: const Text('Sign in again'),
               ),
+            if (closed != null && ref.watch(foldersNeedGrantProvider))
+              FilledButton(
+                onPressed: () async {
+                  final pane = ref.read(paneProvider(index).notifier);
+                  await addFolderViaPicker(ref, startIn: state.remote!.fs);
+                  await pane.refresh();
+                },
+                child: const Text(kAddFolderAgain),
+              ),
             OutlinedButton.icon(
               onPressed: ref.read(paneProvider(index).notifier).refresh,
               icon: const Icon(Icons.refresh, size: 18),
@@ -82,6 +97,23 @@ String? _signInRefused(WidgetRef ref, BrowserState state) {
     state.error!,
     remote: remote.name,
     usesSignIn: ref.watch(remoteUsesSignInProvider(remote.type)),
+  );
+}
+
+/// In plain words, when macOS keeps a folder of this computer closed to the app.
+String? _closedFolder(WidgetRef ref, BrowserState state) {
+  final remote = state.remote;
+  final needsGrant = ref.watch(foldersNeedGrantProvider);
+  if (remote == null || !remote.isLocal || !looksNotPermitted(state.error!)) {
+    return null;
+  }
+  if (!needsGrant && !kMacAppStoreWebUi) return null;
+  return folderFailureReason(
+    state.error!,
+    remote: remote.name,
+    isLocal: true,
+    atTop: state.openFolder.isEmpty,
+    needsGrant: needsGrant,
   );
 }
 
@@ -152,6 +184,7 @@ Widget staleListingBar(
                         sharesGoogle: ref
                             .watch(sharedGoogleRemotesProvider)
                             .contains(state.remote!.name),
+                        needsGrant: ref.watch(foldersNeedGrantProvider),
                       ),
                 style: TextStyle(color: c.textMuted, fontSize: 11),
               ),

@@ -14,6 +14,7 @@ import 'app_layout.dart';
 import 'arranged_layout.dart';
 import 'device_form.dart';
 import 'engine_controller.dart';
+import 'local_locations.dart';
 import 'look_preview.dart';
 import 'remotes_provider.dart';
 import 'window_tabs.dart';
@@ -123,6 +124,12 @@ class TabKeeper extends Notifier<void> {
     _trying = true;
     try {
       await ref.read(restoreTabsProvider.notifier).ready;
+      // Before that macOS refuses the folders, which reads as if the user had to
+      // add them again.
+      if (ref.read(foldersNeedGrantProvider)) {
+        await ref.read(userLocationsProvider.notifier).ready;
+        if (_gone) return;
+      }
       final p = await SharedPreferences.getInstance();
       if (_gone || _onlyTried || !_canList) return;
       _settled = true;

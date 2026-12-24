@@ -24,10 +24,15 @@ typedef TypedAddress = ({Remote? remote, String path, String? problem});
 ///
 /// In order: a folder on this computer, `remote:path`, and otherwise a path
 /// inside [current] counted from its top level.
+///
+/// With [onlyAdded] the disk itself is no place, only folders that the user has
+/// added (`foldersNeedGrantProvider`). A path from the top of the disk is then
+/// not one inside [current].
 TypedAddress readAddress(
   String typed, {
   required Remote? current,
   required Iterable<Remote> places,
+  bool onlyAdded = false,
 }) {
   TypedAddress bad(String why) => (remote: null, path: '', problem: why);
   TypedAddress at(Remote remote, String path) {
@@ -52,6 +57,14 @@ TypedAddress readAddress(
     // "/Photos" while in a cloud remote means that remote's folder.
     if (rest == null || (r.fs == '/' && !(current?.isLocal ?? true))) continue;
     return at(r, rest);
+  }
+
+  if (onlyAdded &&
+      (current?.isLocal ?? true) &&
+      (typed.startsWith('/') || typed == '~' || typed.startsWith('~/'))) {
+    return bad(
+      'Airclone opens only folders that you added. Add this one first.',
+    );
   }
 
   final colon = typed.indexOf(':');

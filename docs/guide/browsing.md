@@ -722,8 +722,9 @@ question.
 
 ## macOS Style
 
-Arranged like the Finder on a Mac. You can have it on Windows, Linux and Android too, but not in the versions from
-Apple's stores or the `.ipa`. Keys are written for a Mac here; elsewhere `Ctrl` takes the place of `Cmd`.
+A side bar, round buttons, and folders side by side in columns. You can have it in every version but the one for
+iPhone and iPad, in the Mac App Store version since 1.2.1. Keys are written for a Mac here; elsewhere `Ctrl` takes
+the place of `Cmd`.
 
 - **`Enter` renames** the selected file. To open it, double-click or press `Cmd+↓`. If you would rather
   have `Enter` open files, turn on **Enter opens** in **Settings → Appearance**; `F2` renames then.
@@ -741,6 +742,10 @@ Apple's stores or the `.ipa`. Keys are written for a Mac here; elsewhere `Ctrl` 
 - **The `...` button** has every command, sorted like the menu bar of a Mac: File, Edit, View, Go and Window.
 - **On a Mac `Cmd+Backspace` deletes**; elsewhere `Delete` does. As in the Finder there is no cut on a Mac: copy, then
   `Cmd+Option+V` moves the files here.
+- **In the Mac App Store version** your own folders are in the side bar and on the start page once you have added them
+  with **Add a folder…**. macOS lets that version open only those, so **Go to Folder** goes there and to your clouds.
+  When macOS stops letting Airclone read one, the folder says so and has **Add the folder again…**.
+  What else it cannot do is in [What works on each platform](platforms.md#why-some-features-are-missing).
 - **On a phone** one page is shown at a time, with **Browse**, **Recents** and **Transfers** at the bottom. Hold a file
   for its menu, or use **Select** to pick several.
 

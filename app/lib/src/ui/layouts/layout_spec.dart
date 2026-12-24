@@ -225,7 +225,7 @@ class LayoutSpec {
 final Map<AppLayout, LayoutSpec> layoutSpecs = {
   AppLayout.airclone: LayoutSpec(keys: aircloneKeys),
   AppLayout.explorer: explorerSpec,
-  // The condition is a constant, so an Apple store build has none of its code.
+  // The condition is a constant, so a build without it has none of its code.
   if (kMacLayoutInBuild) AppLayout.mac: macSpec,
   AppLayout.linux: linuxSpec,
 };

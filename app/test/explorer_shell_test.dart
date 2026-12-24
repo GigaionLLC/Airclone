@@ -558,7 +558,8 @@ void main() {
     const windows = 'Windows Style (like Windows Explorer)';
     const styles = [
       windows,
-      if (kMacLayoutInBuild) 'macOS Style (like Finder)',
+      if (kMacLayoutInBuild)
+        kInMacAppStore ? 'macOS Style' : 'macOS Style (like Finder)',
       'Linux Style (like Nautilus)',
     ];
     final forUnfinished = find.text('Show experimental layouts');

@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
 import '../../state/engine_controller.dart';
+import '../../state/local_locations.dart';
 import '../commands/app_commands.dart';
 import '../commands/window_scope.dart';
 import '../go_to_folder_dialog.dart';
@@ -429,6 +430,7 @@ class _FieldState extends ConsumerState<_Field> {
       typed,
       current: _from.remote,
       places: allPlaces(ref),
+      onlyAdded: ref.read(foldersNeedGrantProvider),
     );
     final remote = to.remote;
     if (remote == null) {

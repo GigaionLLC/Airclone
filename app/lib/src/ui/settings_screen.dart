@@ -444,14 +444,7 @@ class _DownloadsSection extends ConsumerWidget {
               ),
             ),
             TextButton(
-              onPressed: () async {
-                final p = await getDirectoryPath(initialDirectory: dir);
-                if (p != null) {
-                  await ref
-                      .read(downloadDirProvider.notifier)
-                      .set(p.replaceAll(r'\', '/'));
-                }
-              },
+              onPressed: () => pickDownloadDir(ref),
               child: const Text('Change'),
             ),
             if (dir != null)
@@ -1080,16 +1073,7 @@ class _ConfigToolsHookState extends ConsumerState<_ConfigToolsHook> {
               // keep the file-based flows; so does a television, which has no
               // camera, and offering it a scanner that cannot open is exactly
               // the dead end a TV review fails on. See qrCameraScanAvailableFor.
-              onPressed: () =>
-                  qrCameraScanAvailableFor(
-                    isAndroid: HostPlatform.isAndroid,
-                    isIOS: HostPlatform.isIOS,
-                    isMacOS: HostPlatform.isMacOS,
-                    isAndroidTv: androidIsTelevision,
-                    macAppStore: kMacAppStoreBuild,
-                  )
-                  ? showScanFromDesktopSheet(context)
-                  : showQrCameraUnavailableDialog(context),
+              onPressed: () => importConfigByQr(context),
               icon: const Icon(Icons.qr_code_scanner, size: 16),
               label: const Text('Import QR Config'),
               style: OutlinedButton.styleFrom(

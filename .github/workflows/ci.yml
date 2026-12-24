@@ -44,6 +44,18 @@ jobs:
         run: flutter analyze
       - name: Unit tests
         run: flutter test --coverage
+      # What only the Mac App Store app and its Web UI have, or leave out, is
+      # behind these flags, and the run above never sees it.
+      - name: Tests of the Mac App Store version
+        run: >-
+          flutter test --dart-define=AIRCLONE_MAS=true
+          test/mac_app_store_test.dart test/layout_switch_test.dart
+          test/look_intro_test.dart test/mac_menus_test.dart
+      - name: Tests of the Web UI in the Mac App Store version
+        run: >-
+          flutter test --dart-define=AIRCLONE_MAS_WEB=true
+          test/mac_app_store_test.dart test/layout_switch_test.dart
+          test/look_intro_test.dart
       # The Web UI is compiled only by the release lanes, so nothing on a PR
       # proved shared code still builds for the web. v0.23.0's tag failed all
       # three desktop builds and the Mac App Store build on NativePlayer calls

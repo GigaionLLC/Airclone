@@ -72,8 +72,8 @@ changes as you try them:
 | **Linux Style** (like Nautilus, the Files app of GNOME) | One slim bar with the path in the middle, and large icons |
 
 Every style works on every system: on a computer, in the browser, on phones and tablets, and on a television
-with its remote control. Only the versions from Apple's stores, and the `.ipa` for iPhone and iPad, are without
-macOS Style, because Apple does not accept apps that look like its own.
+with its remote control. Only the iPhone and iPad version, from the App Store or as the `.ipa`, is without
+macOS Style. The Mac App Store version has it since 1.2.1.
 
 **Windows Style** is already selected. Pick another one if you like it better, and press **Use this look**.
 On a new installation, closing the page without choosing gives you Windows Style.

@@ -323,10 +323,18 @@ void main() {
     }
   });
 
-  // Run it also with --dart-define=AIRCLONE_MAS=true and with
+  // Run it also with --dart-define=AIRCLONE_MAS=true, with
+  // --dart-define=AIRCLONE_MAS_WEB=true and with
   // --dart-define=AIRCLONE_IOS_STORE=true.
-  test('a build for an Apple store has no macOS Style', () {
-    expect(kMacLayoutInBuild, !kMacAppStoreBuild && !kIosAppStoreBuild);
+  test('which builds have macOS Style', () {
+    expect(
+      kMacLayoutInBuild,
+      kIosAppStoreBuild
+          ? isFalse
+          : kInMacAppStore
+          ? kMacStyleInMacAppStore
+          : isTrue,
+    );
     expect(layoutSpecs.containsKey(AppLayout.mac), kMacLayoutInBuild);
     for (final form in DeviceForm.values) {
       expect(
@@ -349,26 +357,38 @@ void main() {
   });
 
   test('every lane that builds for an Apple store says so', () {
+    const ios = '--dart-define=AIRCLONE_IOS_STORE=true';
+    const mac = '--dart-define=AIRCLONE_MAS=true';
+    // With `mac` a browser would look for the config where only the app has it.
+    const macWeb = '--dart-define=AIRCLONE_MAS_WEB=true';
     final lanes = Directory(
       '../.github/workflows',
     ).listSync().whereType<File>().where((f) => f.path.endsWith('.yml'));
-    var found = 0;
+    final found = <String, int>{};
     for (final lane in lanes) {
+      final name = lane.uri.pathSegments.last;
+      final forMac = name.startsWith('mas-');
       for (final line in lane.readAsLinesSync()) {
         final text = line.trim();
-        if (text.startsWith('#')) continue;
-        if (text.contains('flutter build ios --release') ||
-            lane.path.endsWith('mas-release.yml') &&
-                text.contains('flutter build web')) {
-          found++;
+        // A test run with a flag builds nothing.
+        if (text.startsWith('#') || text.startsWith('flutter test ')) continue;
+        final wants = text.contains('flutter build ios --release')
+            ? ios
+            : text.contains('flutter build macos') && forMac
+            ? mac
+            : text.contains('flutter build web') && forMac
+            ? macWeb
+            : null;
+        for (final flag in [ios, mac, macWeb]) {
           expect(
-            text,
-            contains('--dart-define=AIRCLONE_IOS_STORE=true'),
-            reason: lane.path,
+            text.contains(flag),
+            flag == wants,
+            reason: '$name: $flag in "$text"',
           );
         }
+        if (wants != null) found[wants] = (found[wants] ?? 0) + 1;
       }
     }
-    expect(found, greaterThan(1));
+    expect(found, {ios: 2, mac: 3, macWeb: 1});
   });
 }

@@ -14,19 +14,24 @@ import '../../state/mac_bookmarks.dart';
 import '../pane_drag.dart';
 import '../paste_action.dart';
 
-/// Opens the native folder picker and adds the chosen folder to Locations.
-Future<void> addFolderViaPicker(WidgetRef ref) async {
+/// Opens the native folder picker and adds the chosen folder to Locations. In
+/// the sandbox of the Mac App Store it opens at [startIn].
+Future<void> addFolderViaPicker(WidgetRef ref, {String? startIn}) async {
   // A sandboxed build MUST take the native panel, not file_selector: the plugin
   // returns a bare path and discards the NSURL carrying the sandbox extension,
   // so there would be nothing left to make a bookmark from and the Location
   // would break at the next launch. See state/mac_bookmarks.dart.
   if (bookmarksRequired) {
-    final grant = await grantFolder();
+    // The panel can stay open longer than the part that asked for it.
+    final places = ref.read(userLocationsProvider.notifier);
+    final grant = await grantFolder(initialPath: startIn);
     if (grant != null) {
-      ref
-          .read(userLocationsProvider.notifier)
-          .addFolder(grant.path, bookmark: grant.bookmark);
-      await startAccess(grant.bookmark);
+      // Before it is in a list: a click there reads it at once. The Mac side
+      // starts only what it has resolved.
+      if (await resolveBookmark(grant.bookmark) != null) {
+        await startAccess(grant.bookmark);
+      }
+      places.addFolder(grant.path, bookmark: grant.bookmark);
     }
     return;
   }

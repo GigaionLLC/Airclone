@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/browser_controller.dart';
+import '../state/local_locations.dart';
 import '../state/window_tabs.dart';
 import 'commands/window_scope.dart';
 import 'layout_kit/address.dart';
@@ -64,6 +65,7 @@ class _GoToFolderState extends ConsumerState<_GoToFolder> {
       _text.text,
       current: _pane.remote,
       places: allPlaces(ref),
+      onlyAdded: ref.read(foldersNeedGrantProvider),
     );
     if (to.remote == null) return setState(() => _problem = to.problem);
     Navigator.of(context).pop(to);

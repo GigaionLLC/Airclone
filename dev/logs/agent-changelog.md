@@ -149,6 +149,35 @@ Windows deletes them after it. Tasks of the Store copy start the package's alias
 with every update. The uninstaller removes only the tasks of the copy it uninstalls. An entry the user disabled stays
 disabled, and `--run-due` runs only tasks that may run while Airclone is closed (phones too). Tried with a fake Task
 Scheduler only; what still needs a real Windows machine is in the backlog.
+## [2026-12-24] - Mac App Store version: repairs after two reviews
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/closed_folder.dart` (new), `browser_controller.dart`, `column_lister.dart`,
+`download_settings.dart`, `mac_bookmarks.dart`, `app/lib/src/webui/webui_server.dart`, `app/lib/src/ui/` (folder
+messages, `destination_picker.dart`, `licenses.dart`, `settings_screen.dart`), `.github/workflows/ci.yml`, tests, the
+guide, `dev/apple-handoff.md`, `dev/releases/v1.2.1.md`
+**Database/API Changes:** New setting `download_dir_bookmark`, only in the Mac App Store version. There the Web UI's
+server answers `operations/list` of a folder the app may not open with 403 and the reason, not with an empty list.
+**Summary:** A folder that macOS closed no longer looks empty: it says why and offers to add it again. The download
+folder works after a restart, and `Copy to…` can add a folder. The license page there compares no style with another
+program. CI runs the tests of the Mac App Store modes. Still open: a bookmark that macOS calls stale is not made anew,
+and nothing of this has run on a Mac.
+
+## [2026-12-23] - macOS Style in the Mac App Store version
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/lib/src/state/build_flavor.dart`, `look_intro.dart`, `local_locations.dart`,
+`remotes_provider.dart`, `mount_policy.dart`, `serve_policy.dart`, `app/lib/src/ui/mac/` (side bar, start page, Browse,
+path bar, message), `layout_kit/address.dart`, `layout_kit/folder_failed.dart`, `go_to_folder_dialog.dart`,
+`scan_from_desktop_sheet.dart`, `shell/sidebar_actions.dart`, `.github/workflows/mas-release.yml`,
+`app/test/mac_app_store_test.dart` (new) and other tests, the guide, the Mac review notes, `dev/releases/v1.2.1.md` (draft)
+**Database/API Changes:** None. New build flag `AIRCLONE_MAS_WEB`, only for the Web UI inside the Mac App Store app.
+**Summary:** 1.2.1 for the Mac App Store has macOS Style, under that name only, with a paragraph in the review notes;
+the iPhone and iPad build stays without. Switch: `kMacStyleInMacAppStore`. The style was read
+through for the sandbox for the first time: a visible way to add a folder, a reason when a path may not be opened, a new
+grant for a folder that is added again, no camera scan in narrow windows without a camera, and the app's container is
+no place to copy to. Restored tabs wait until macOS has opened the folders (`restore_tabs.dart`). Not tried on a Mac
+yet: the folder panel, the Trash and starting access again after a restart.
 
 ## [2026-12-23] - Notes of the final 1.2.0
 

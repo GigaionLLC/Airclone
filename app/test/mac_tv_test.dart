@@ -6,6 +6,7 @@ library;
 import 'package:airclone/src/rclone/models/job.dart';
 import 'package:airclone/src/state/app_layout.dart';
 import 'package:airclone/src/state/browser_controller.dart';
+import 'package:airclone/src/state/build_flavor.dart';
 import 'package:airclone/src/state/clipboard_controller.dart';
 import 'package:airclone/src/state/device_form.dart';
 import 'package:airclone/src/state/engine_controller.dart';
@@ -625,7 +626,7 @@ void main() {
         'Copy To',
         'Move To',
         'Reload',
-        'Compress\u2026',
+        if (subprocessAllowedHere) 'Compress\u2026',
         'Add',
         'New Folder',
         'Set as Sync Source',

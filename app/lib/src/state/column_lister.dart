@@ -8,6 +8,7 @@ import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../rclone/models/remote.dart';
+import 'closed_folder.dart';
 import 'engine_controller.dart';
 import 'folder_preview.dart';
 import 'hidden_files.dart';
@@ -124,6 +125,7 @@ class ColumnLister {
     this.maxRows = 50000,
     this.onListed,
     this.flagsOf,
+    this.closed = const ClosedFolderCheck(on: false),
   });
 
   final RcloneClient? Function() _client;
@@ -142,6 +144,9 @@ class ColumnLister {
   /// Asks which names Windows hides in a folder, along with its listing. Null
   /// when there is nothing to ask.
   final Future<Set<String>?>? Function(Remote remote, String folder)? flagsOf;
+
+  /// Tells a folder that macOS keeps closed from an empty one.
+  final ClosedFolderCheck closed;
 
   final _waiting = <ListTicket>[];
 
@@ -310,10 +315,11 @@ class ColumnLister {
     final api = RcApi(run.client);
     // Quick, and the Web UI adds its online-only marks to this form only.
     if (remote.isLocal || remote.type == 'local') {
-      return api.operations.listOrNull(
-        remote.listFs,
+      return closed.check(
+        remote.fs,
         folder,
-        opt: Remote.listOpt,
+        api.operations.listOrNull(remote.listFs, folder, opt: Remote.listOpt),
+        (files) => files != null && files.isEmpty,
       );
     }
     final started = await api.operations.listAsync(
@@ -446,6 +452,7 @@ final columnListerProvider = Provider<ColumnLister>((ref) {
         : readHiddenFlags(ref.read(hiddenFlagsProvider), remote, [
             folder,
           ])?.then((found) => found[folder]),
+    closed: ref.read(closedFolderCheckProvider),
   );
   ref.onDispose(lister.dispose);
   return lister;
