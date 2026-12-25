@@ -13,8 +13,3 @@
 05-copy-running.png | See how far every copy is
 06-sync-preview.png | See what a sync will change
 07-dark.png | Light or dark, as you like
-
-# Pictures of 1.2.0 that go when the new ones come
-02-two-clouds.png | Two folders side by side
-07-folder-backup.png | Back up a folder: choose what, where and how often
-08-dark.png | Light or dark, as you like
