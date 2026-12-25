@@ -8,23 +8,46 @@ frame format and only needs text frames.
 Auth is real: it signs in over HTTP with `requests`, takes the session cookie
 Chrome would have got, and installs it with Network.setCookie. Nothing about the
 server is weakened to take a picture.
+
+Usage:
+    capture-screenshots.py USER PASSWORD OUTDIR [--chrome PATH] [--prefs FILE] [--only VIEW] [--settle SECONDS]
+
+`--chrome` (or AIRCLONE_CHROME) picks the browser; it defaults to Chrome on
+Windows. `--prefs` is a JSON object of SharedPreferences values (without the
+`flutter.` prefix), put into the browser's localStorage before the app loads, so
+a fresh profile opens the same folder and look as a returning user. In a
+container, AIRCLONE_CHROME_NO_SANDBOX=1 adds Chrome's --no-sandbox flag.
+
+Run against a dedicated loopback demo server with invented credentials. The
+server uses a self-signed certificate. Needs `requests` and Pillow. The last step resizes each capture to the sizes the
+guide and the website expect.
 """
 
+import argparse
 import base64
+import io
 import json
 import os
 import socket
 import struct
 import subprocess
-import sys
+import tempfile
 import time
 from urllib.parse import urlparse
 
 import requests
+from PIL import Image
 
 CHROME = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
-ORIGIN = "http://127.0.0.1:5799"
+ORIGIN = "https://127.0.0.1:5799"
 PORT = 9333
+
+# name, URL path, CSS width, CSS height, mobile, final PNG size
+SHOTS = [
+    ("webui-login.png", "/login", 760, 520, False, (1520, 1040)),
+    ("webui-desktop.png", "/", 1280, 760, False, (1920, 1140)),
+    ("webui-phone.png", "/", 390, 760, True, (780, 1520)),
+]
 
 
 class Ws:
@@ -121,6 +144,7 @@ def session_cookie(user, password):
         json={"username": user, "password": password},
         headers={"X-Airclone-WebUI": "1"},
         timeout=20,
+        verify=False,
     )
     r.raise_for_status()
     for name, value in r.cookies.items():
@@ -129,25 +153,84 @@ def session_cookie(user, password):
     raise SystemExit("no session cookie returned")
 
 
+def put_prefs(ws, prefs):
+    """Put preferences into the browser's localStorage before the app loads."""
+    payload = json.dumps(prefs)
+    source = (
+        "(() => { try { const p = %s; for (const k of Object.keys(p)) "
+        "localStorage.setItem('flutter.' + k, JSON.stringify(p[k])); } "
+        "catch (e) {} })();" % payload
+    )
+    ws.call("Page.addScriptToEvaluateOnNewDocument", source=source)
+
+
+def save_shot(data, path, target):
+    with Image.open(io.BytesIO(base64.b64decode(data))) as image:
+        rgb = image.convert("RGB")
+        if rgb.size != target:
+            rgb = rgb.resize(target, Image.LANCZOS)
+        rgb.save(path, "PNG", optimize=True)
+
+
 def main():
-    user, password, outdir = sys.argv[1], sys.argv[2], sys.argv[3]
-    os.makedirs(outdir, exist_ok=True)
-    token = session_cookie(user, password)
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("user")
+    ap.add_argument("password")
+    ap.add_argument("outdir")
+    ap.add_argument(
+        "--chrome",
+        default=os.environ.get("AIRCLONE_CHROME", CHROME),
+        help="path to a Chromium/Chrome executable (default: %(default)s)",
+    )
+    ap.add_argument(
+        "--prefs",
+        default=None,
+        help="JSON object of SharedPreferences values to seed in localStorage",
+    )
+    ap.add_argument(
+        "--only",
+        choices=[name.removeprefix("webui-").removesuffix(".png") for name, *_ in SHOTS],
+        help="capture just the named view",
+    )
+    ap.add_argument(
+        "--settle", type=float, default=9,
+        help="seconds to let CanvasKit and remote thumbnails finish drawing",
+    )
+    args = ap.parse_args()
+    if args.settle < 0:
+        ap.error("--settle must be non-negative")
+    os.makedirs(args.outdir, exist_ok=True)
+    prefs = {}
+    if args.prefs:
+        with open(args.prefs, encoding="utf-8") as f:
+            prefs = json.load(f)
+        if not isinstance(prefs, dict):
+            ap.error("--prefs must contain a JSON object")
+    token = session_cookie(args.user, args.password)
     print("signed in")
 
-    profile = os.path.join(outdir, "_chrome-profile")
+    with tempfile.TemporaryDirectory(prefix="airclone-chrome-") as profile:
+        capture(args, token, prefs, profile)
+
+
+def capture(args, token, prefs, profile):
+    command = [
+        args.chrome,
+        "--headless=new",
+        f"--remote-debugging-port={PORT}",
+        f"--user-data-dir={profile}",
+        "--no-first-run",
+        "--no-default-browser-check",
+        "--hide-scrollbars",
+        "--ignore-certificate-errors",
+        "--disable-dev-shm-usage",
+        "--force-device-scale-factor=2",
+    ]
+    if os.environ.get("AIRCLONE_CHROME_NO_SANDBOX") == "1":
+        command.append("--no-sandbox")
+    command.append("about:blank")
     proc = subprocess.Popen(
-        [
-            CHROME,
-            "--headless=new",
-            f"--remote-debugging-port={PORT}",
-            f"--user-data-dir={profile}",
-            "--no-first-run",
-            "--no-default-browser-check",
-            "--hide-scrollbars",
-            "--force-device-scale-factor=2",
-            "about:blank",
-        ],
+        command,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
@@ -175,17 +258,16 @@ def main():
             "Network.setCookie",
             name="airclone_webui_session",
             value=token,
-            domain="127.0.0.1",
-            path="/",
+            url=ORIGIN,
             httpOnly=True,
+            secure=True,
         )
+        if prefs:
+            put_prefs(ws, prefs)
 
-        shots = [
-            ("webui-login.png", f"{ORIGIN}/login", 1100, 760, False),
-            ("webui-desktop.png", f"{ORIGIN}/", 1440, 900, False),
-            ("webui-phone.png", f"{ORIGIN}/", 390, 844, True),
-        ]
-        for name, url, w, h, mobile in shots:
+        for name, path, w, h, mobile, final in SHOTS:
+            if args.only and name != f"webui-{args.only}.png":
+                continue
             ws.call(
                 "Emulation.setDeviceMetricsOverride",
                 width=w,
@@ -193,16 +275,20 @@ def main():
                 deviceScaleFactor=2,
                 mobile=mobile,
             )
-            ws.call("Page.navigate", url=url)
+            ws.call("Page.navigate", url=f"{ORIGIN}{path}")
             # CanvasKit needs a moment after load to paint the first frame.
-            time.sleep(9)
+            time.sleep(args.settle)
             res = ws.call("Page.captureScreenshot", format="png")
-            path = os.path.join(outdir, name)
-            with open(path, "wb") as f:
-                f.write(base64.b64decode(res["data"]))
-            print(f"{name}: {os.path.getsize(path)} bytes ({w}x{h})")
+            out = os.path.join(args.outdir, name)
+            save_shot(res["data"], out, final)
+            print(f"{name}: {os.path.getsize(out)} bytes {final[0]}x{final[1]}")
     finally:
         proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
 
 
 if __name__ == "__main__":
