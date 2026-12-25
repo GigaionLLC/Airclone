@@ -45,6 +45,7 @@ def place(name: str, path: str = "") -> dict:
 HOME_TRIP = place("Home server", TRIP)
 ARCHIVE_TRIP = place("Photo archive", "Summer trip")
 BEST = place("Photo archive", "Best of summer")
+SERVER, ARCHIVE = place("Home server"), place("Photo archive")
 
 
 def one(*places: dict | None, front: int = 0) -> dict:
@@ -100,7 +101,12 @@ class Tour:
         bar = ["--dataNetwork", "wifi", "--wifiMode", "active", "--wifiBars", "3",
                "--cellularMode", "active", "--cellularBars", "4", "--operatorName", "",
                "--batteryState", "discharging", "--batteryLevel", "100"]
-        self.simctl("status_bar", self.udid, "override", "--time", "9:41", *bar)
+        # An iPad shows the date too: a day of the summer the sample files are from.
+        whole = "2026-09-01T09:41:00.000Z"
+        zone = time.strftime("%z")
+        whole = whole.replace("Z", f"{zone[:3]}:{zone[3:]}")
+        if not self.try_simctl("status_bar", self.udid, "override", "--time", whole, *bar):
+            self.simctl("status_bar", self.udid, "override", "--time", "9:41", *bar)
 
     # -- the clouds -----------------------------------------------------------
 
@@ -111,6 +117,13 @@ class Tour:
         shutil.rmtree(kit, ignore_errors=True)
         subprocess.run(["cp", "-a", self.args.kit, str(kit)], check=True)
         subprocess.run(["bash", str(kit / "set-times.sh")], check=True, stdout=subprocess.DEVNULL)
+        films = kit / "cloud-a" / "Films"  # large enough to be seen half way
+        films.mkdir()
+        when = time.mktime((2026, 8, 2, 19, 30, 0, 0, 0, -1))
+        for name, size in (("Harbour tour", 60), ("Day at the lake", 75), ("Mountain hike", 90)):
+            (films / f"{name}.mp4").write_bytes(os.urandom(size << 20))
+            os.utime(films / f"{name}.mp4", (when, when))
+        os.utime(films, (when, when))
         own = SEED / "served.conf"
         own.write_text("")
         base = [self.args.rclone, "--config", str(own), "--cache-dir", str(SEED / "cache"),
@@ -310,7 +323,8 @@ class Tour:
 
     def go_home(self) -> None:
         self.tap({"key": "title"})
-        self.tap("This PC", {"text": "This PC", "n": 1})
+        here = "This iPhone" if self.form == "phone" else "This iPad"
+        self.tap(here, {"text": here, "n": 1})
 
     def scenes(self) -> list:
         return self.PHONE if self.form == "phone" else self.TABLET
@@ -459,7 +473,49 @@ class Tour:
         self.quiet()
         self.shot("breakdown")
 
-    PHONE = [p_home, p_photos, p_linux, p_transfer, p_sync, p_add, p_best, p_list, p_storage,
+    # The set of the App Store, in its order.
+    def p_store_home(self) -> None:
+        self.start(pins=[])
+        self.shot("clouds")
+        self.drag(200, 700, 0, -80)
+        self.shot("clouds-lower")
+
+    def p_store_best(self) -> None:
+        self.start(tabs=one(BEST))
+        self.quiet(pictures=12)
+        self.shot("gallery")
+        self.drag(200, 700, 0, -500)
+        self.tap("Sunrise over the bay", rest=5)
+        self.shot("photo")
+        self.start("linux", tabs=one(BEST))
+        self.quiet(pictures=8)
+        self.shot("linux")
+
+    def p_store_split(self) -> None:
+        self.start(tabs=split(HOME_TRIP, ARCHIVE_TRIP))
+        self.quiet(pictures=8)
+        self.shot("split")
+
+    def copy_out(self, folder: str) -> None:
+        """A folder at the top of one cloud, to the top of the other."""
+        self.tap(folder, hold=True)
+        self.shot(f"picked-{folder}")
+        self.tap({"key": "compact copyTo"}, {"key": "copyTo"})
+        self.shot(f"where-{folder}")
+        self.tap("Photo archive", rest=0.7, still=False)
+
+    def p_store_copy(self) -> None:
+        self.start(tabs=one(SERVER), view="details", pins=[])
+        self.copy_out("Music")
+        time.sleep(4)
+        self.shot("music")
+        self.slow("4M")
+        self.copy_out("Films")
+        self.frames("copying", 3, 3)
+        self.tap({"key": "compact transfers"}, rest=1, still=False)
+        self.frames("transfers", 9, 4)
+
+    PHONE = [p_store_home, p_store_best, p_store_split, p_store_copy, p_home, p_photos, p_linux, p_transfer, p_sync, p_add, p_best, p_list, p_storage,
              p_split]
 
     # -- iPad -----------------------------------------------------------------
@@ -599,9 +655,46 @@ class Tour:
         self.tap("Sunrise over the bay", twice=True, rest=4)
         self.shot("photo")
 
+    # The set of the App Store.
+    def t_store_best(self) -> None:
+        self.start(tabs=one(BEST))
+        self.quiet(pictures=18)
+        self.shot("main")
+        self.tap("Sunrise over the bay", twice=True, rest=5)
+        self.shot("photo")
+        self.start("linux", tabs=one(BEST), grid=168)
+        self.quiet(pictures=12)
+        self.shot("linux")
+        self.start(tabs=one(BEST), dark=True)
+        self.quiet(pictures=18)
+        self.shot("dark")
+
+    def t_store_split(self) -> None:
+        self.start(tabs=split(HOME_TRIP, ARCHIVE_TRIP))
+        self.quiet(pictures=8)
+        self.shot("split")
+
+    def t_store_copy(self) -> None:
+        """The two folders are copied and pasted; the photos are in a tab beside them."""
+        self.start(tabs=one(BEST, SERVER, ARCHIVE, front=1))
+        self.quiet()
+        for folder in ("Music", "Films"):
+            self.tap({"tip": "Home server:"}, {"text": "Home server", "n": 0}, rest=2)
+            self.tap(folder, hold=True)
+            self.shot(f"picked-{folder}")
+            self.tap({"key": "copy"}, rest=1)
+            self.tap({"tip": "Photo archive:"}, {"text": "Photo archive", "n": 0}, rest=2)
+            if folder == "Films":
+                self.slow("4M")
+            self.tap({"key": "paste"}, rest=1, still=False)
+            time.sleep(3)
+            self.shot(f"pasted-{folder}")
+        self.tap({"tip": "Photo archive:Best of summer"}, "Best of summer", rest=2, still=False)
+        self.frames("copying", 9, 4)
+
     # Not the transfers first: some minutes after the start the iPad says something
     # about Apple Intelligence over them.
-    TABLET = [t_sync, t_two, t_dark, t_menus, t_photos, t_transfer, t_photo, t_linux, t_home]
+    TABLET = [t_store_best, t_store_split, t_store_copy, t_sync, t_two, t_dark, t_menus, t_photos, t_transfer, t_photo, t_linux, t_home]
 
     # -- a film for App Review ------------------------------------------------
 
