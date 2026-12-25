@@ -88,6 +88,22 @@ If somebody else is using another version of the lab on this PC, run both comman
   250 KB `readme.sh` fails.
 - The free space shown is that of the Docker disk, so it differs a little each time.
 
+## Web UI and website pictures
+
+For the Web UI, run the matching Airclone build with `--webui` on loopback
+with demo credentials and files. Use
+[`capture-screenshots.py`](webui/capture-screenshots.py) with `--only desktop` for
+the wide guide picture. Set `--chrome` or `AIRCLONE_CHROME` for a different
+Chromium executable, `--prefs` for the browser's initial settings, and
+`--settle` if remote thumbnails need longer to finish drawing. The script
+resizes each picture to the guide's dimensions.
+
+After reviewing the originals, run `node website/tools/pictures.mjs` with
+FFmpeg for the guide's WebP copies. For the home page, run
+`python website/tools/home-pictures.py style-windows two-folders any-browser`
+with Pillow. The home-page script accepts `--source` and `--out` for staging
+candidates before copying them into the website.
+
 ## What is in it
 
 - **Remotes:** Work (many kinds of file, 5,000 files in one folder, odd and very long names, media),
