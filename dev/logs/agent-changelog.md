@@ -13,6 +13,14 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-25 17:14] - 1.3.1 screenshot refresh
+
+**Agent:** Codex
+
+**Files Modified:** Headless lab and browser capture tools, guide PNGs, website WebPs, and [capture notes](../headless-lab.md)
+
+**Summary:** Captured the 1.3.1 layouts with collapsed navigation groups, refreshed the desktop Web UI and browser-and-phone pictures from the demo kit, and scripted the home-page WebP crops. The [1.3.1 plan](../plans/screenshots-1.3.1.md) also tracks the separate Windows capture workflow.
+
 ## [2026-12-25 06:40] - 1.3.1: the side bar at first start, remembered rows, and the release texts
 
 **Agent:** Claude Code (Claude Opus 5.6)

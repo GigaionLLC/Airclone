@@ -98,11 +98,17 @@ Chromium executable, `--prefs` for the browser's initial settings, and
 `--settle` if remote thumbnails need longer to finish drawing. The script
 resizes each picture to the guide's dimensions.
 
+For the browser-and-phone picture, capture the desktop and phone in each
+theme. Save the raw PNGs in `light/` and `dark/` under one capture directory,
+then run [`compose-any-browser.py`](webui/compose-any-browser.py) with the
+capture directory and a separate output directory. The frames use a demo
+address and the picture has a transparent background.
+
 After reviewing the originals, run `node website/tools/pictures.mjs` with
 FFmpeg for the guide's WebP copies. For the home page, run
 `python website/tools/home-pictures.py style-windows two-folders any-browser`
 with Pillow. The home-page script accepts `--source` and `--out` for staging
-candidates before copying them into the website.
+candidates before copying them into the website. See the [1.3.1 picture refresh](plans/screenshots-1.3.1.md).
 
 ## What is in it
 
