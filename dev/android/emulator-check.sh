@@ -35,7 +35,24 @@
 set -Eeuo pipefail
 trap 'echo "FAIL: line $LINENO: $BASH_COMMAND" >&2' ERR
 
-usage() { echo "usage: $0 [avd] [gpu mode]" >&2; exit 2; }
+usage() { echo "usage: $0 [avd] [gpu mode] [--apk FILE --apk-sha256 HEX]" >&2; exit 2; }
+LOCAL_APK=""
+LOCAL_APK_SHA256=""
+POSITIONAL=()
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --apk)
+      [ "$#" -ge 2 ] || { echo "error: --apk needs a file" >&2; exit 2; }
+      LOCAL_APK="$2"; shift 2 ;;
+    --apk=*) LOCAL_APK="${1#*=}"; shift ;;
+    --apk-sha256)
+      [ "$#" -ge 2 ] || { echo "error: --apk-sha256 needs a hex value" >&2; exit 2; }
+      LOCAL_APK_SHA256="$2"; shift 2 ;;
+    --apk-sha256=*) LOCAL_APK_SHA256="${1#*=}"; shift ;;
+    *) POSITIONAL+=("$1"); shift ;;
+  esac
+done
+set -- "${POSITIONAL[@]}"
 [ "$#" -le 2 ] || usage
 
 ANDROID_HOME="${ANDROID_HOME:-$HOME/android-sdk}"
@@ -58,6 +75,34 @@ SHOT_DIR="$OUT/screenshots"
 UI_PY="$OUT/ui.py"
 UI_XML="$OUT/ui.xml"
 BOOT_TIMEOUT="${BOOT_TIMEOUT:-180}"
+APK=""
+APK_SHA256=""
+APK_SOURCE=""
+APK_RELEASE_LABEL="$RELEASE_TAG"
+APK_VERSION_NAME=""
+APK_VERSION_CODE=""
+UNINSTALLED_FIRST="no"
+
+if [ -n "$LOCAL_APK" ] || [ -n "$LOCAL_APK_SHA256" ]; then
+  if [ -z "$LOCAL_APK" ] || [ -z "$LOCAL_APK_SHA256" ]; then
+    echo "error: --apk and --apk-sha256 must be given together" >&2
+    exit 2
+  fi
+  [ -f "$LOCAL_APK" ] || { echo "error: APK not found: $LOCAL_APK" >&2; exit 2; }
+  case "$LOCAL_APK_SHA256" in
+    ''|*[!0-9a-fA-F]*) echo "error: --apk-sha256 must be 64 hex digits" >&2; exit 2 ;;
+  esac
+  [ "${#LOCAL_APK_SHA256}" -eq 64 ] ||
+    { echo "error: --apk-sha256 must be 64 hex digits" >&2; exit 2; }
+  want_sha=$(printf '%s' "$LOCAL_APK_SHA256" | tr 'A-F' 'a-f')
+  got_sha=$(sha256sum "$LOCAL_APK" | awk '{print $1}')
+  if [ "$got_sha" != "$want_sha" ]; then
+    echo "error: APK SHA-256 mismatch for $LOCAL_APK: got $got_sha, expected $want_sha" >&2
+    exit 2
+  fi
+  LOCAL_APK="$(cd "$(dirname "$LOCAL_APK")" && pwd)/$(basename "$LOCAL_APK")"
+  LOCAL_APK_SHA256="$got_sha"
+fi
 
 [ -x "$ADB" ] || { echo "error: adb missing at $ADB (run emulator-vm-setup.sh)" >&2; exit 2; }
 [ -x "$EMULATOR" ] || { echo "error: emulator missing at $EMULATOR (run emulator-vm-setup.sh)" >&2; exit 2; }
@@ -80,6 +125,15 @@ fail() {
     printf '%s\n' "$1" > "$OUT/FAIL"
     say "FAIL: $1"
   fi
+}
+
+read_installed_version() {
+  local dump
+  dump=$(timeout 20 "$ADB" -s "$SERIAL" shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' || true)
+  printf '%s\n' "$dump" > "$OUT/package-dump.txt"
+  APK_VERSION_NAME=$(printf '%s\n' "$dump" | grep -m1 -o 'versionName=[^[:space:]]*' | cut -d= -f2- || true)
+  APK_VERSION_CODE=$(printf '%s\n' "$dump" | grep -m1 -o 'versionCode=[0-9][0-9]*' | cut -d= -f2 || true)
+  [ -n "$APK_VERSION_NAME" ] && [ -n "$APK_VERSION_CODE" ]
 }
 printf 'step\tdetail\n' > "$OUT/steps.tsv"
 START_UTC="$(date -u +%FT%TZ)"
@@ -137,7 +191,13 @@ write_summary() {
     printf 'gpu_mode=%s\n' "$GPU_MODE"
     printf 'rclone_version=%s\n' "$RCLONE_VERSION"
     printf 'rclone_sha256=%s\n' "$RCLONE_SHA256"
-    printf 'apk_release=%s\n' "$RELEASE_TAG"
+    printf 'apk_release=%s\n' "$APK_RELEASE_LABEL"
+    printf 'apk_source=%s\n' "$APK_SOURCE"
+    printf 'apk_path=%s\n' "$APK"
+    printf 'apk_sha256=%s\n' "$APK_SHA256"
+    printf 'apk_version_name=%s\n' "$APK_VERSION_NAME"
+    printf 'apk_version_code=%s\n' "$APK_VERSION_CODE"
+    printf 'install_uninstalled_first=%s\n' "$UNINSTALLED_FIRST"
     printf 'remote_names=%s,%s,%s\n' "${REMOTE_SFTP:-}" "${REMOTE_WEBDAV:-}" "${REMOTE_FTP:-}"
     printf 'started_utc=%s\n' "$START_UTC"
     printf 'ended_utc=%s\n' "$(date -u +%FT%TZ)"
@@ -236,9 +296,21 @@ fetch_apk() {
     mv "$apk.part" "$apk"
   fi
   APK="$apk"
+  APK_SHA256="$want"
+  APK_RELEASE_LABEL="$RELEASE_TAG"
   say "APK verified against SHA256SUMS: $want"
 }
-fetch_apk
+if [ -n "$LOCAL_APK" ]; then
+  APK="$LOCAL_APK"
+  APK_SHA256="$LOCAL_APK_SHA256"
+  APK_SOURCE="local"
+  APK_RELEASE_LABEL="local"
+  APK_NAME="$(basename "$APK")"
+  say "local APK verified: $APK (SHA256 $APK_SHA256)"
+else
+  fetch_apk
+  APK_SOURCE="published"
+fi
 
 # --- one emulator at a time -------------------------------------------------
 if pgrep -f 'qemu-system' >/dev/null 2>&1; then
@@ -376,7 +448,11 @@ say "booted in ${BOOT_SECONDS}s; installing $APK_NAME"
 record boot "seconds=$BOOT_SECONDS"
 
 # Fresh app state for every check run: remove any previous install first.
+if [ "$APK_SOURCE" = local ]; then
+  say "uninstalling existing $PKG before installing the local APK (a hand-started build may use a different signing key)"
+fi
 timeout 60 "$ADB" -s "$SERIAL" uninstall "$PKG" >/dev/null 2>&1 || true
+UNINSTALLED_FIRST=yes
 install_out=""
 for _ in 1 2 3; do
   install_out=$(timeout 180 "$ADB" -s "$SERIAL" install "$APK" 2>&1 || true)
@@ -391,6 +467,11 @@ case "$install_out" in
   *Success*) say "APK installed"; record apk "ok" ;;
   *) fail "APK install failed: $install_out"; exit 1 ;;
 esac
+if ! read_installed_version; then
+  fail "could not read versionName/versionCode from dumpsys package after install"
+  exit 1
+fi
+say "installed APK: versionName=$APK_VERSION_NAME versionCode=$APK_VERSION_CODE sha256=$APK_SHA256"
 
 for key in window_animation_scale transition_animation_scale animator_duration_scale; do
   timeout 10 "$ADB" -s "$SERIAL" shell settings put global "$key" 0 >/dev/null 2>&1 || true
@@ -728,7 +809,10 @@ is_home_markers() {
      python3 "$UI_PY" has "$UI_XML" "Starting Airclone"; then
     return 1
   fi
-  for m in "This phone" "This tablet" "This PC" "This computer" "This TV" "Internal storage" "Add a remote" "Cloud" "Quick Connect"; do
+  # 1.3.1 closes "From Explorer" and "This PC"/the device section at first;
+  # the headers and home headings stay visible while rows such as Internal
+  # storage can be hidden, so do not depend on a row inside a closed section.
+  for m in "This phone" "This tablet" "This PC" "This computer" "This TV" "Folders" "Devices and drives" "Add a remote" "Cloud" "Quick Connect"; do
     if python3 "$UI_PY" has "$UI_XML" "$m"; then return 0; fi
   done
   return 1

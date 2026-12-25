@@ -37,6 +37,15 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
 
 **Summary:** Captured the 1.3.1 layouts with collapsed navigation groups, refreshed the desktop Web UI and browser-and-phone pictures from the demo kit, and scripted the home-page WebP crops. The [1.3.1 plan](../plans/screenshots-1.3.1.md) also tracks the separate Windows capture workflow.
 
+## [2026-12-25 11:50] - Android emulator scripts: local APK and 1.3.1 layout compatibility
+
+**Agent:** OpenCode (DeepSeek V4.1 Flash 1214)
+**Files Modified:**
+- `dev/android/emulator-check.sh`, `emulator-soak.sh`, `tv-dpad-probe.sh`, `emulator-vm-run.sh`
+- `dev/android-emulator.md`, `dev/logs/agent-changelog.md`
+**Database/API Changes:** None
+**Summary:** The check, soak and TV probe scripts accept a local APK with `--apk FILE --apk-sha256 HEX` (both required; the file is hashed before an emulator starts and a mismatch exits 2) and otherwise keep using the published release checked against `SHA256SUMS`. Local APKs uninstall the existing app first on the test AVD (a hand-started build may use another signing key), the wrapper hashes and copies the APK to the VM and passes the options through, and every summary records the APK path/hash plus the installed `versionName`/`versionCode` from `dumpsys package`. The scripts were checked against the `release/v1.3.1` `app/lib` diff: home detection and Settings/TV focus now tolerate the closed `From Explorer`/`This PC` sections, the renamed restore-tabs row and the new open-folder Settings row, while still working on 1.3.0; `dev/android-emulator.md` lists each dependency.
+
 ## [2026-12-25 06:40] - 1.3.1: the side bar at first start, remembered rows, and the release texts
 
 **Agent:** Claude Code (Claude Opus 5.6)
