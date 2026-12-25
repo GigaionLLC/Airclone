@@ -1,6 +1,6 @@
 # iOS App Store screenshots
 
-Six pictures of Airclone 1.2.0 for each device. **Drafts until the owner has seen them;
+Seven pictures of Airclone 1.3.0 for each device. **Drafts until the owner has seen them;
 nothing has been uploaded.** The app in them is the one Apple gets
 (`AIRCLONE_IOS_STORE=true`), running on Apple's simulators;
 [`frame.py`](../../../../dev/store/frame.py) puts it on the blue ground and writes the
@@ -17,18 +17,20 @@ and nothing in the release path passes others, so moving a folder breaks the upl
 | `iphone/01-all-your-clouds-1320x2868.png` | All your clouds in one app | Windows Style, the start page with the clouds |
 | `iphone/02-gallery-1320x2868.png` | Your cloud photos as a gallery | Windows Style, a folder of photos |
 | `iphone/03-photo-1320x2868.png` | Open photos right from the cloud | one photo, opened |
-| `iphone/04-copy-running-1320x2868.png` | See how far every copy is | a copy at 42% |
-| `iphone/05-linux-style-1320x2868.png` | Switch to Linux Style | Linux Style, the same photos |
-| `iphone/06-sync-preview-1320x2868.png` | See what a sync will change | Windows Style, the preview of a sync |
+| `iphone/04-split-1320x2868.png` | See two clouds at once with Split | Windows Style, two clouds, one above the other |
+| `iphone/05-copy-running-1320x2868.png` | See how far every copy is | one copy at 48%, one done |
+| `iphone/06-linux-style-1320x2868.png` | Switch to Linux Style | Linux Style, the same photos |
+| `iphone/07-sync-preview-1320x2868.png` | See what a sync will change | Windows Style, the preview of a sync |
 
 | iPad, 2064 × 2752 (13") | Caption | Shows |
 | :--- | :--- | :--- |
-| `ipad/01-main-2064x2752.png` | Your clouds in one window | Windows Style, clouds on the left, photos on the right |
-| `ipad/02-two-folders-2064x2752.png` | Two folders side by side | Windows Style, two clouds at once |
-| `ipad/03-copy-running-2064x2752.png` | See how far every copy is | Windows Style, a copy at 28% |
+| `ipad/01-all-your-clouds-2064x2752.png` | All your clouds in one app | Windows Style, clouds on the left, photos on the right |
+| `ipad/02-split-2064x2752.png` | See two clouds at once with Split | Windows Style, two clouds side by side |
+| `ipad/03-photo-2064x2752.png` | Open photos right from the cloud | one photo, opened |
 | `ipad/04-linux-style-2064x2752.png` | Switch to Linux Style | Linux Style, photos |
-| `ipad/05-sync-preview-2064x2752.png` | See what a sync will change | Windows Style, the preview of a sync |
-| `ipad/06-dark-2064x2752.png` | Go dark whenever you like | Windows Style, dark |
+| `ipad/05-copy-running-2064x2752.png` | See how far every copy is | Windows Style, one copy at 54%, one done |
+| `ipad/06-sync-preview-2064x2752.png` | See what a sync will change | Windows Style, the preview of a sync |
+| `ipad/07-dark-2064x2752.png` | Light or dark, as you like | Windows Style, dark |
 
 The captures have exactly these sizes too (`simctl io screenshot` takes them at the native
 resolution). In the frame they are smaller, 81% on iPhone and 82% on iPad, never larger.
@@ -52,11 +54,9 @@ python dev/store/frame.py --device ipad --check docs/store/apple/ios/ipad/*.png
   small servers on the same Mac with the files of the branch `store-demo-kit`. The others
   are only names in the list. The copy that is running is a real one, and Home server is
   slowed down for it.
-- **One picture is hard to reach by hand in 1.2.0.** `ipad/05-sync-preview` comes from the
-  Transfer menu, and on the iPad simulator the drop-down menus of 1.2.0 close by themselves
-  after about half a second. Since 1.3.0 they stay open until the size of the window really
-  changes (`app/lib/src/ui/layout_kit/menu.dart`). That was tested with simulated changes of
-  the window only: open that menu once on an iPad, or leave the picture out.
+- **The menus stay open on the iPad.** In 1.2.0 they closed by themselves after half a second on
+  the simulator, so `ipad/06-sync-preview` was hard to reach. In 1.3.0 a menu stays open until
+  the size of the window really changes (`app/lib/src/ui/layout_kit/menu.dart`).
 - **The start page has another name since 1.3.0:** "This iPhone" or "This iPad". Pictures that
   say "This PC" or "On My Device" are of 1.2.0 and must not go out with 1.3.0.
 
@@ -73,7 +73,8 @@ takes many more pictures than are needed (branch `store/shots-ios` until it is m
 Beside each there is a `.txt` with every word on the screen. Then choose, **look at each
 one at full size**, and frame it.
 
-This set: runs 51553693198, 51565541708, 51571203357 and 51574648925.
+This set: runs 51697751608 (iPhone 01 to 06), 51702131652 (iPhone 07), 51703385727 (iPad 01, 03,
+04 and 07), 51708314844 (iPad 05 and 06) and 51710750360 (iPad 02).
 
 What cost several runs:
 
@@ -89,6 +90,10 @@ What cost several runs:
   it comes FROM has to be.
 - **Some minutes after the start the iPad announces Apple Intelligence** over the app. Take
   the frames after it.
+
+- **The iPad shows the day beside the time**, and takes none from `simctl`. So the workflow sets
+  the clock of GitHub's Mac back to a Tuesday, and right again before the upload: with a wrong
+  clock nothing can be uploaded.
 
 ## A wrong screenshot reached the App Store once
 
