@@ -36,6 +36,15 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
 **Database/API Changes:** New SharedPreferences `side_tree_v1` (groups and rows of the Windows Style navigation tree) and layout option `showOpenFolder`; `explorerPlacesFolded` is gone, and `mac_folded_sections` and `collapsed_sidebar_sections` now start with the two long groups closed. No rclone config change.
 **Summary:** The 1.3.1 branch makes the side bar shorter at the first start: `From Explorer`/`From Finder`/`From the file manager` and `This PC`/`Locations`/`DISKS` start closed, while pins and clouds stay open, in Windows Style, macOS Style and the Airclone design. Windows Style remembers every group, disk, cloud and folder opened or closed in `side_tree_memory.dart` (`side_tree_v1`), lists rows open at the start one at a time in the background, closes an unreachable cloud without a message, and forgets removed clouds; the new Settings → Appearance switch `Show the open folder in the side bar` (`LayoutOptions.showOpenFolder`) follows the active folder down the tree without remembering those automatic rows. `Restore tabs when Airclone starts` is now `Continue where I left off` (`restoreTabsProvider`, `TabKeeper`), on for phones and tablets and off on a desktop until turned on. The version is 1.3.1+174; the store "What's new" texts are written for 1.3.1 (common, Windows and Mac; the iOS file is deleted), the Apple review notes say `NEW IN 1.3.1`, the website corrections list is empty because every correction is in the docs, and the wiki matches the code. No code was changed by this wrap-up commit beyond the version.
 
+## [2026-12-25 11:30] - Android emulator scripts and host/Xvfb testing
+
+**Agent:** OpenCode (DeepSeek V4.1 Flash 1214)
+**Files Modified:**
+- `dev/android/emulator-vm-setup.sh`, `emulator-soak.sh`, `emulator-check.sh`, `tv-dpad-probe.sh`, `emulator-vm-run.sh`
+- `dev/android-emulator.md` (new), `dev/README.md`, `dev/android-tv.md`, `dev/logs/agent-changelog.md`
+**Database/API Changes:** None
+**Summary:** Added the re-runnable VM setup, soak, functional check, TV D-pad probe and wrapper scripts; `host` under Xvfb with Mesa software OpenGL is the default everywhere and SwiftShader is not used for stability (it segfaults opening Add a remote on the phone AVD, while all four AVDs passed full 30-minute host runs). The soak now exercises Add a remote/search/form keyboard/back, Settings, look chooser and Transfers (TV by D-pad only); the TV probe's step names now say what each frame shows, and the new emulator page records the jobs, one-emulator-at-a-time rule, VM-off rule and placeholder variables.
+
 ## [2026-12-24 18:00] - Quick Connect, and the release is 1.3.0
 
 **Agent:** Claude Code (Claude Opus 5.6)

@@ -430,26 +430,23 @@ Dart, which is why the button reads as broken rather than unavailable.
 ## Verifying it with a remote and nothing else
 
 ```bash
-dev/android/tv-dpad-probe.sh /tmp/tv
+dev/android/tv-dpad-probe.sh --emulator airclone_tv host /tmp/tv
 ```
 
 It sends ONLY D-pad key events — a mouse click in the emulator window proves
 nothing, because it is an input a real remote cannot produce — and prints
-whether each press changed the screen. A run whose steps all say `NO CHANGE` is
-the failure above, and without that comparison a filmstrip of identical frames
-reads exactly like a successful one.
+`<step>: changed` after each press. Step names say what each frame shows
+(`01-focus-documents`, `04-open-internal-storage`, `08-open-download`); the
+script fails with the step name when the screen did not change, the app pid or
+window focus moved, the PNG is unreadable, or the crash buffer is not empty. A
+filmstrip of identical frames without that comparison would read exactly like a
+successful one.
 
-The emulator (create once):
-
-```bash
-sdkmanager "system-images;android-36;android-tv;x86_64"
-avdmanager create avd -n airclone_tv -k "system-images;android-36;android-tv;x86_64" -d tv_1080p
-emulator -avd airclone_tv
-```
-
-x86_64 matters: the bundled rclone engine ships arm64-v8a, armeabi-v7a and
-x86_64 jniLibs, so the x86_64 image runs the real engine rather than failing to
-start it.
+Without `--emulator` it drives an already running device or emulator. The setup
+script creates `airclone_tv` (x86_64 matters: the bundled rclone engine ships
+x86_64 jniLibs, so the image runs the real engine) and the other AVDs; see
+[`android-emulator.md`](android-emulator.md) for setup, `host` under Xvfb and
+the VM wrapper.
 
 ## What a machine cannot do
 
@@ -531,5 +528,6 @@ python tool/play_images.py --package com.gigaionllc.airclone \
 - `dev/google-play-store.md` — the per-release Play runbook
 - `dev/play-ci-setup.md` — the service-account credential every Play lane here
   uses, and the four grants it needs
+- [`android-emulator.md`](android-emulator.md) — emulator setup, soak, check and TV probe jobs
 - `dev/android/tv-dpad-probe.sh` — the D-pad rig
 - `app/lib/src/ui/tv.dart` — every TV-only widget, in one file
