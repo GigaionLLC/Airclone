@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:super_drag_and_drop/super_drag_and_drop.dart';
 
 import '../state/host_platform.dart';
@@ -146,11 +147,16 @@ class _InAppDraggableState extends State<InAppDraggable> {
   final _drag = InAppDrag();
 
   @override
-  Widget build(BuildContext context) => _MouseDraggable(
-    drag: _drag,
+  Widget build(BuildContext context) => MouseDraggable(
+    data: _drag,
     // The recognizer is made once, and outlives the widget of today.
     canStart: () => widget.canStart(),
-    start: () => widget.start(),
+    start: () {
+      final files = widget.start();
+      if (files == null || files.files.isEmpty) return false;
+      _drag.files = files;
+      return true;
+    },
     feedback: Transform.translate(
       offset: const Offset(8, 8),
       child: Builder(
@@ -164,36 +170,97 @@ class _InAppDraggableState extends State<InAppDraggable> {
   );
 }
 
-class _MouseDraggable extends Draggable<InAppDrag> {
-  const _MouseDraggable({
-    required InAppDrag drag,
+/// A drag that the app makes by itself, for a recognizer to answer with. Esc calls
+/// it off, as the system does with its own.
+class OwnDrag extends Drag {
+  OwnDrag._(Drag this._drag) {
+    _now = this;
+    // Before the window, where Esc would also close or clear something.
+    FocusManager.instance.addEarlyKeyEventHandler(_onKey);
+  }
+
+  static Drag? of(Drag? drag) => drag == null ? null : OwnDrag._(drag);
+
+  static OwnDrag? _now;
+
+  /// Looks again at what is under the pointer, for when something moved below it.
+  /// False when the app itself drags nothing now.
+  static bool lookAgain() {
+    final drag = _now?._drag;
+    drag?.update(DragUpdateDetails(globalPosition: Offset.zero));
+    return drag != null;
+  }
+
+  /// Null once it is over, though the button may still be down.
+  Drag? _drag;
+
+  Drag? _finish() {
+    final drag = _drag;
+    _drag = null;
+    if (identical(_now, this)) _now = null;
+    return drag;
+  }
+
+  void _forgetKeys() =>
+      FocusManager.instance.removeEarlyKeyEventHandler(_onKey);
+
+  KeyEventResult _onKey(KeyEvent e) {
+    if (e.logicalKey != LogicalKeyboardKey.escape) {
+      return KeyEventResult.ignored;
+    }
+    // Held down it repeats, and is still about this.
+    if (e is! KeyUpEvent) {
+      _finish()?.cancel();
+    } else if (_drag == null) {
+      _forgetKeys();
+    }
+    return KeyEventResult.handled;
+  }
+
+  @override
+  void update(DragUpdateDetails details) => _drag?.update(details);
+
+  @override
+  void end(DragEndDetails details) {
+    if (_drag == null) return;
+    _forgetKeys();
+    _finish()?.end(details);
+  }
+
+  @override
+  void cancel() {
+    if (_drag == null) return;
+    _forgetKeys();
+    _finish()?.cancel();
+  }
+}
+
+/// Drags [data] with a mouse, inside the app only.
+class MouseDraggable<T extends Object> extends Draggable<T> {
+  const MouseDraggable({
+    super.key,
+    required T super.data,
     required this.canStart,
     required this.start,
     required super.feedback,
     required super.child,
   }) : super(
-         data: drag,
          maxSimultaneousDrags: 1,
          rootOverlay: true,
          dragAnchorStrategy: pointerDragAnchorStrategy,
        );
 
   final bool Function() canStart;
-  final PaneDragData? Function() start;
+
+  /// Called once when a drag starts; false for no drag after all.
+  final bool Function() start;
 
   @override
   MultiDragGestureRecognizer createRecognizer(
     GestureMultiDragStartCallback onStart,
-  ) {
-    final drag = data!;
-    return _MouseDragRecognizer(canStart)
-      ..onStart = (at) {
-        final files = start();
-        if (files == null || files.files.isEmpty) return null;
-        drag.files = files;
-        return onStart(at);
-      };
-  }
+  ) =>
+      _MouseDragRecognizer(canStart)
+        ..onStart = (at) => start() ? OwnDrag.of(onStart(at)) : null;
 }
 
 class _MouseDragRecognizer extends MultiDragGestureRecognizer {
@@ -213,7 +280,7 @@ class _MouseDragRecognizer extends MultiDragGestureRecognizer {
       _MouseDragState(event.position, event.kind, gestureSettings);
 
   @override
-  String get debugDescription => 'mouse drag of files';
+  String get debugDescription => 'mouse drag';
 }
 
 class _MouseDragState extends MultiDragPointerState {
@@ -281,6 +348,7 @@ class NativePaneDropRegion extends StatefulWidget {
     required this.child,
     this.onDrop,
     this.onOsDrop,
+    this.accepts,
     this.scrollController,
     this.highlightColor,
     this.borderRadius,
@@ -290,6 +358,10 @@ class NativePaneDropRegion extends StatefulWidget {
 
   /// Asked once for a drop, at the moment of it.
   final OsDrop Function()? onOsDrop;
+
+  /// Asked at every movement: whether a drop would do something here. Null: yes,
+  /// always.
+  final bool Function()? accepts;
 
   @visibleForTesting
   void Function(List<String> paths)? get onOsFiles => onOsDrop?.call().paths;
@@ -443,6 +515,7 @@ class _NativePaneDropRegionState extends State<NativePaneDropRegion> {
           : const [Formats.plainText],
       hitTestBehavior: HitTestBehavior.opaque,
       onDropOver: (event) {
+        if (widget.accepts?.call() == false) return DropOperation.none;
         if (isOwnDrag(event.session)) {
           if (widget.onDrop == null) return DropOperation.none;
           _updateAutoScroll(event.position.local.dy);

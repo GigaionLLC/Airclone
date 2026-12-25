@@ -3,19 +3,27 @@
 library;
 
 import 'dart:async';
+import 'dart:math' show min;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/quick/quick_connections.dart';
+import '../../rclone/models/remote.dart';
 import '../../state/android_native.dart';
 import '../../state/browser_controller.dart';
+import '../../state/local_locations.dart' show foldersNeedGrantProvider;
 import '../../state/recent_locations.dart';
 import '../../state/remotes_provider.dart';
+import '../../state/side_bar_order.dart';
 import '../../state/window_tabs.dart';
 import '../commands/app_commands.dart';
 import '../engine_gate.dart' show StorageAccessBanner;
+import '../layout_kit/cloud_tree.dart';
 import '../layout_kit/places.dart';
+import '../layout_kit/side_order.dart';
+import '../layout_kit/service_logo.dart';
 import '../layout_kit/service_name.dart';
 import '../overflow_name.dart';
 import '../theme/tokens.dart';
@@ -23,16 +31,26 @@ import 'mac_button.dart';
 import 'mac_compact_menus.dart';
 import 'mac_compact_sheet.dart';
 import 'mac_icons.dart';
-import 'mac_sidebar.dart' show macMountsOf, showMacPlaceMenu;
+import 'mac_menu.dart';
+import 'mac_side.dart';
+import 'mac_sidebar.dart' show macMountsOf;
 import 'mac_sidebar_sections.dart';
+import 'mac_split_button.dart';
 import 'mac_style.dart';
 import 'mac_touch_select.dart' show MacCompactButton;
+
+/// What the start page is called on a phone.
+const macBrowse = 'Browse';
 
 /// Favorites, Cloud and Locations as grouped lists. An empty group is not there,
 /// except that a remote can always be added.
 class MacCompactBrowse extends ConsumerWidget {
-  const MacCompactBrowse({super.key, required this.pane});
+  const MacCompactBrowse({super.key, required this.pane, this.whole = true});
   final int pane;
+
+  /// The page is about nothing else. A side of a split has no title and no
+  /// buttons of its own.
+  final bool whole;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -40,6 +58,7 @@ class MacCompactBrowse extends ConsumerWidget {
     final folded = ref.watch(macFoldedProvider);
     final mounts = macMountsOf(context, ref);
     final needsAccess = ref.watch(needsFileAccessProvider);
+    final clouds = ref.watch(cloudRowsProvider).valueOrNull ?? const [];
     void open(KitPlace p) => unawaited(
       ref.read(paneProvider(pane).notifier).goTo(p.remote, p.path, place: true),
     );
@@ -51,6 +70,7 @@ class MacCompactBrowse extends ConsumerWidget {
       return MacPlaceLine(
         key: ValueKey(p.address),
         glyph: macPlaceGlyph(p),
+        remote: p.path.isEmpty ? p.remote : null,
         label: p.label,
         // Which remote a folder is on, and what a remote is.
         about: p.remote.isLocal
@@ -62,7 +82,8 @@ class MacCompactBrowse extends ConsumerWidget {
             : null,
         accent: accent,
         onTap: () => open(p),
-        onMenu: (at) => showMacPlaceMenu(context, ref, p, at: at),
+        onMenu: (at) =>
+            showMacPlaceMenu(context, ref, p, side: macCompactSide, at: at),
         trailing: p.path.isNotEmpty
             ? null
             : Row(
@@ -80,27 +101,69 @@ class MacCompactBrowse extends ConsumerWidget {
       );
     }
 
+    // Shows what is in it below it, and has no page of its own.
+    Widget folder(CloudRow r) => Semantics(
+      expanded: r.empty ? null : r.open,
+      child: MacPlaceLine(
+        glyph: r.open && !r.empty ? Glyph.folderOpen : Glyph.folder,
+        label: r.name,
+        about: r.says,
+        accent: false,
+        leads: false,
+        onTap: () => foldCloudRow(ref, r),
+        onMenu: (at) => unawaited(
+          showMacMenuRows(
+            context,
+            kitCloudFolderRows(ref, macCompactSide, r.folder),
+            at: at,
+            title: r.name,
+          ),
+        ),
+        trailing: r.empty
+            ? null
+            : MacIcon(
+                r.open ? Glyph.chevronUp : Glyph.chevronDown,
+                size: 16,
+                color: MacStyle.of(context).glyphOff,
+              ),
+      ),
+    );
+
+    final needsGrant = ref.watch(foldersNeedGrantProvider);
     final groups = [
-      ('Favorites', ref.watch(pinnedPlacesProvider), true),
-      ('Cloud', remotes.valueOrNull ?? const <KitPlace>[], true),
-      ('Locations', ref.watch(drivePlacesProvider), false),
+      for (final g in macCompactSide.watchGroups(ref))
+        (
+          macCompactSide.nameOf(g)!,
+          switch (g) {
+            SideBarGroup.pins => macCompactSide.watchPins(ref),
+            SideBarGroup.clouds => remotes.valueOrNull ?? const <KitPlace>[],
+            SideBarGroup.explorer => ref.watch(explorerPlacesOnceProvider),
+            SideBarGroup.computer => ref.watch(drivePlacesProvider),
+          },
+          g != SideBarGroup.computer,
+        ),
     ];
     return MacCompactPage(
-      title: 'Browse',
+      title: macBrowse,
+      bar: whole,
       buttons: [
+        // The bar has nothing else to show there.
+        const MacSplitButton(plain: true, word: true),
         MacCompactButton(
           glyph: Glyph.settings,
           label: 'Settings',
           words: false,
           onPressed: (_) => macSettingsPage.call(CommandScope(context, ref)),
         ),
-        const MacCompactMore(title: 'Browse'),
+        const MacCompactMore(title: macBrowse),
       ],
       onPull: () => ref.refresh(remotesProvider.future),
       children: [
         if (needsAccess) const StorageAccessBanner(),
         for (final (title, places, accent) in groups)
-          if (places.isNotEmpty || title == 'Cloud') ...[
+          if (places.isNotEmpty ||
+              title == 'Cloud' ||
+              title == 'Favorites' && needsGrant) ...[
             _GroupTitle(
               title,
               key: ValueKey('title $title'),
@@ -113,7 +176,31 @@ class MacCompactBrowse extends ConsumerWidget {
               _Card(
                 key: ValueKey('group $title'),
                 children: [
-                  for (final p in places) row(p, accent: accent),
+                  if (title == 'Cloud')
+                    for (final r in clouds)
+                      Padding(
+                        key: ValueKey(r.key),
+                        padding: EdgeInsetsDirectional.only(
+                          start: 22.0 * min(r.depth, 6),
+                        ),
+                        child: switch (r.place) {
+                          final p? => row(p, accent: accent),
+                          null => folder(r),
+                        },
+                      )
+                  else
+                    for (final p in places) row(p, accent: accent),
+                  if (title == 'Favorites' && needsGrant)
+                    MacPlaceLine(
+                      key: const ValueKey('addFolder'),
+                      glyph: Glyph.add,
+                      label: kMacAddFolder,
+                      accent: true,
+                      leads: false,
+                      onTap: () => AppCommands.addLocation.call(
+                        CommandScope(context, ref),
+                      ),
+                    ),
                   if (title == 'Cloud') ...[
                     if (remotes.hasError && places.isEmpty)
                       MacPlaceLine(
@@ -133,6 +220,17 @@ class MacCompactBrowse extends ConsumerWidget {
                         CommandScope(context, ref),
                       ),
                     ),
+                    if (ref.watch(quickConnectAllowedProvider))
+                      MacPlaceLine(
+                        key: const ValueKey('quick'),
+                        glyph: Glyph.bolt,
+                        label: 'Quick Connect\u2026',
+                        accent: true,
+                        leads: false,
+                        onTap: () => AppCommands.quickConnect.call(
+                          CommandScope(context, ref),
+                        ),
+                      ),
                   ],
                 ],
               ),
@@ -172,6 +270,7 @@ class MacCompactRecents extends ConsumerWidget {
                 MacPlaceLine(
                   key: ValueKey(at.key),
                   glyph: macFolderGlyph(at.remote, at.path),
+                  remote: at.path.isEmpty ? at.remote : null,
                   label: at.path.isEmpty
                       ? at.remote.name
                       : at.path.split('/').last,
@@ -191,11 +290,15 @@ class MacCompactPage extends StatefulWidget {
   const MacCompactPage({
     super.key,
     required this.title,
+    this.bar = true,
     this.buttons = const [],
     this.onPull,
     required this.children,
   });
   final String title;
+
+  /// With the title and the bar.
+  final bool bar;
   final List<Widget> buttons;
 
   /// Pulled down at its top.
@@ -259,7 +362,7 @@ class _MacCompactPageState extends State<MacCompactPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (!low) MacLargeTitle(widget.title),
+                if (!low && widget.bar) MacLargeTitle(widget.title),
                 ...widget.children,
               ],
             ),
@@ -272,26 +375,28 @@ class _MacCompactPageState extends State<MacCompactPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ConstrainedBox(
-            constraints: BoxConstraints(minHeight: s.size.compactBar),
-            child: Row(
-              children: [
-                const SizedBox(width: MacSizes.compactInset),
-                Expanded(
-                  child: _passed || low
-                      ? Semantics(
-                          header: true,
-                          child: Text(widget.title, style: s.titleText),
-                        )
-                      : const SizedBox.shrink(),
-                ),
-                const MacTabsButton(),
-                ...widget.buttons,
-                const SizedBox(width: Space.x1),
-              ],
+          if (widget.bar)
+            ConstrainedBox(
+              constraints: BoxConstraints(minHeight: s.size.compactBar),
+              child: Row(
+                children: [
+                  const SizedBox(width: MacSizes.compactInset),
+                  Expanded(
+                    child: _passed || low
+                        ? Semantics(
+                            header: true,
+                            child: Text(widget.title, style: s.titleText),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                  const MacTabsButton(),
+                  ...widget.buttons,
+                  const SizedBox(width: Space.x1),
+                ],
+              ),
             ),
-          ),
           Expanded(
+            key: const ValueKey('list'),
             child: switch (widget.onPull) {
               final pull? => RefreshIndicator(
                 color: s.accent,
@@ -464,6 +569,7 @@ class MacPlaceLine extends StatefulWidget {
   const MacPlaceLine({
     super.key,
     required this.glyph,
+    this.remote,
     required this.label,
     this.about,
     required this.accent,
@@ -474,6 +580,9 @@ class MacPlaceLine extends StatefulWidget {
   });
 
   final Glyph glyph;
+
+  /// The remote this line is the top of. Its logo is in the place of [glyph].
+  final Remote? remote;
 
   /// Never cut, and neither is [about]: either can be the name of a remote.
   final String label;
@@ -521,10 +630,13 @@ class _MacPlaceLineState extends State<MacPlaceLine> {
               ),
               child: Row(
                 children: [
-                  MacIcon(
-                    widget.glyph,
-                    size: MacSizes.compactIcon,
-                    color: widget.accent ? s.favoriteIcon : s.locationIcon,
+                  ServiceLogo(
+                    widget.remote,
+                    child: MacIcon(
+                      widget.glyph,
+                      size: MacSizes.compactIcon,
+                      color: widget.accent ? s.favoriteIcon : s.locationIcon,
+                    ),
                   ),
                   const SizedBox(width: 14),
                   Expanded(

@@ -68,9 +68,6 @@ void main() {
       find.ancestor(of: inSide(text), matching: find.byType(MacPlaceDropArea));
   BookmarksController pins(Shell s) =>
       s.container.read(bookmarksProvider.notifier);
-  List<String> pinned(Shell s) => [
-    for (final b in s.container.read(bookmarksProvider)) b.path,
-  ];
   String? focused() {
     final at = FocusManager.instance.primaryFocus?.context;
     return at?.findAncestorWidgetOfExactType<MacSidebarRow>()?.label ??
@@ -207,60 +204,6 @@ void main() {
     );
     expect(shell.client.writes, ['operations/copyfile']);
     await t.pump(const Duration(seconds: 1));
-  }, variant: shellPlatform);
-
-  testWidgets('a folder dropped on Favorites is pinned, a file is not', (
-    t,
-  ) async {
-    final shell = await pumpMac(t);
-    final all = shell.state(0).entries;
-    final area = find.ancestor(
-      of: inSide('Favorites'),
-      matching: find.byType(MacPinDropArea),
-    );
-    final state = t.state<MacPinDropAreaState>(area)
-      ..over(PaneDragData(kDrive, '', all), const Offset(50, 80));
-    await t.pump();
-    expect(find.text('Add to Favorites'), findsOneWidget);
-    state
-      ..over(
-        PaneDragData(kDrive, '', [all.firstWhere((f) => !f.isDir)]),
-        const Offset(50, 80),
-      )
-      ..drop(PaneDragData(kDrive, '', all));
-    await t.pumpAndSettle();
-    expect(find.text('Add to Favorites'), findsNothing);
-    expect(pinned(shell), ['Photos']);
-    expect(inSide('Photos'), findsOneWidget);
-    expect(shell.client.writes, isEmpty);
-  }, variant: shellPlatform);
-
-  testWidgets('favorites get another order, by hand and from the menu', (
-    t,
-  ) async {
-    final shell = await pumpMac(t);
-    for (final p in ['c', 'b', 'a']) {
-      pins(shell).add(_pin(p));
-    }
-    await t.pumpAndSettle();
-    final mouse = await t.startGesture(
-      t.getCenter(inSide('a')),
-      kind: PointerDeviceKind.mouse,
-    );
-    for (var i = 0; i < 4; i++) {
-      await mouse.moveBy(const Offset(0, 20));
-      await t.pump();
-    }
-    await mouse.up();
-    await t.pumpAndSettle();
-    expect(pinned(shell), ['b', 'c', 'a']);
-    expect(shell.state(0).path, '', reason: 'it was not opened');
-
-    await t.tap(inSide('a'), buttons: kSecondaryButton);
-    await t.pumpAndSettle();
-    await t.tap(find.text('Move up'));
-    await t.pumpAndSettle();
-    expect(pinned(shell), ['b', 'a', 'c']);
   }, variant: shellPlatform);
 
   testWidgets('a mount is not ejected while files are on their way up', (

@@ -2,7 +2,6 @@ import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/advanced_mode.dart';
 import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/clipboard_controller.dart';
-import 'package:airclone/src/state/host_platform.dart';
 import 'package:airclone/src/state/remote_features.dart';
 import 'package:airclone/src/state/window_tabs.dart';
 import 'package:airclone/src/ui/column_header.dart';
@@ -22,7 +21,8 @@ import 'support/shell_harness.dart';
 /// shown (live stats, engine status, banners) or lives in Settings has none.
 const _surfaces = <String, List<String>>{
   'cloud remotes': ['open', 'openNewTab', 'openOtherPane'],
-  'add or encrypt a remote': ['addRemote', 'encryptRemote'],
+  'add or encrypt a remote': ['addRemote', 'importRemotes', 'encryptRemote'],
+  'a server for once': ['quickConnect', 'saveQuick', 'disconnectQuick'],
   'remote menu': [
     'testRemote',
     'editRemote',
@@ -52,7 +52,7 @@ const _surfaces = <String, List<String>>{
   'mount': ['mount'],
   'serve on the network': ['serve'],
   'public link': ['share', 'publicLink'],
-  'console tab': ['console'],
+  'console': ['console', 'consoleTab'],
   'settings (config, security, tray, updates ...)': ['settings'],
   'checksums, archives, paths, other pane': [
     'checksums',
@@ -205,6 +205,7 @@ void main() {
       'savedTasks',
       'setSyncSource',
       'console',
+      'consoleTab',
     };
     Set<String> shown(Shell shell) {
       final s = shell.scope(background: true);
@@ -215,8 +216,7 @@ void main() {
     }
 
     void all(Shell shell) {
-      expect(shown(shell), containsAll(advanced.difference({'console'})));
-      expect(shown(shell).contains('console'), HostPlatform.isDesktop);
+      expect(shown(shell), containsAll(advanced));
     }
 
     all(await pumpShell(tester));
@@ -274,7 +274,7 @@ void main() {
     var s = shell.scope(pane: 0);
     expect(AppCommands.copyToOther.applies(s), isTrue);
     expect(AppCommands.copyToOther.blocked(s), isNull);
-    expect(AppCommands.copyToOther.label(s), 'Copy to other pane');
+    expect(AppCommands.copyToOther.label(s), 'Copy to the other side');
     expect(AppCommands.copyToOther.detail!(s), 'box:');
     await shell.pane(1).open(kDrive);
     s = shell.scope(pane: 0);
@@ -400,7 +400,11 @@ void main() {
     tester,
   ) async {
     final shell = await pumpShell(tester);
-    expect(_ids(shell.scope(), CommandMenus.tab), ['newTab', 'closeTab']);
+    expect(_ids(shell.scope(), CommandMenus.tab), [
+      'newTab',
+      'splitView',
+      'closeTab',
+    ]);
     shell.container.read(windowTabsProvider.notifier).enter();
     WindowTabsState tabs() => shell.container.read(windowTabsProvider);
     final first = tabs().tabs.single.id;

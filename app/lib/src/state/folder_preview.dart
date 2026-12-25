@@ -185,7 +185,7 @@ class FolderPreviewService {
         .read(
           folderThumbCacheDirName,
           key,
-          req.remote.name,
+          req.remote.temporary ? kNotOnDisk : req.remote.name,
           gone: want == null ? null : () => want.released,
         );
     // A check that finished meanwhile knows better than the disk did, and saves
@@ -328,7 +328,7 @@ class FolderPreviewService {
             .write(
               folderThumbCacheDirName,
               req.key,
-              remote.name,
+              remote.temporary ? kNotOnDisk : remote.name,
               cover._encode(),
             ),
       );

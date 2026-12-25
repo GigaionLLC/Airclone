@@ -14,6 +14,7 @@ import '../commands/app_commands.dart';
 import '../commands/entry_target.dart';
 import '../layout_kit/facts.dart';
 import '../layout_kit/places.dart';
+import '../layout_kit/service_logo.dart';
 import '../layout_kit/storage.dart';
 import '../overflow_name.dart';
 import 'linux_dialog.dart';
@@ -240,7 +241,15 @@ class _LinuxPropertiesState extends ConsumerState<LinuxProperties> {
   Widget _art(double size) {
     final color = LinuxStyle.of(context).color.second;
     if (widget.place case final place?) {
-      return LinuxIcon(linuxPlaceGlyph(place), size: size * .75, color: color);
+      return ServiceLogo(
+        place.remote,
+        path: place.path,
+        child: LinuxIcon(
+          linuxPlaceGlyph(place),
+          size: size * .75,
+          color: color,
+        ),
+      );
     }
     if (widget.picked.firstOrNull case final first?) {
       return LinuxItemArt(
@@ -250,10 +259,14 @@ class _LinuxPropertiesState extends ConsumerState<LinuxProperties> {
         size: size,
       );
     }
-    return LinuxIcon(
-      linuxFolderGlyph(_remote, widget.scope.state.openFolder),
-      size: size * .75,
-      color: color,
+    return ServiceLogo(
+      _remote,
+      path: widget.scope.state.openFolder,
+      child: LinuxIcon(
+        linuxFolderGlyph(_remote, widget.scope.state.openFolder),
+        size: size * .75,
+        color: color,
+      ),
     );
   }
 }

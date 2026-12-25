@@ -17,6 +17,7 @@ import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/local_locations.dart';
 import 'package:airclone/src/state/mount_policy.dart';
+import 'package:airclone/src/state/open_terminal.dart';
 import 'package:airclone/src/state/remotes_provider.dart';
 import 'package:airclone/src/state/serve_policy.dart';
 import 'package:airclone/src/state/windows_task_scheduler.dart';
@@ -32,6 +33,7 @@ import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'explorer_shot.dart' show leaveDropTargetsUnanswered;
+import 'fake_terminal.dart';
 
 /// The two cloud remotes every shell test can open.
 const kDrive = Remote(name: 'work', type: 'drive', fs: 'work:');
@@ -193,6 +195,8 @@ List<Override> _overrides(ShellClient client, EnginePhase phase) {
     // Both depend on how the app was packaged, not on the shell.
     serveEnabledProvider.overrideWithValue(true),
     mountEnabledProvider.overrideWithValue(true),
+    // Opens no window, whatever a test chooses.
+    terminalSystemProvider.overrideWithValue(FakeTerminalSystem()),
     windowsTaskSchedulerProvider.overrideWithValue(
       // A failed query is "cannot see what is there", which deletes nothing.
       WindowsTaskScheduler(runner: (_, _) async => ProcessResult(0, 1, '', '')),
@@ -208,6 +212,7 @@ Future<void> pumpApp(
   Size size = const Size(1280, 800),
   double textScale = 0.5,
   EnginePhase phase = EnginePhase.ready,
+  ShellClient? client,
   List<Override> overrides = const [],
 }) async {
   leaveDropTargetsUnanswered();
@@ -222,7 +227,7 @@ Future<void> pumpApp(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        ..._overrides(ShellClient(), phase),
+        ..._overrides(client ?? ShellClient(), phase),
         layoutPreferencesProvider.overrideWithValue(loaded),
         ...overrides,
       ],

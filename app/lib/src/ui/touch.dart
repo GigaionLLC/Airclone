@@ -22,5 +22,23 @@ bool textEditingHasFocus() {
   final ctx = FocusManager.instance.primaryFocus?.context;
   if (ctx == null) return false;
   return ctx.widget is EditableText ||
-      ctx.findAncestorStateOfType<EditableTextState>() != null;
+      ctx.findAncestorStateOfType<EditableTextState>() != null ||
+      ownKeysHaveFocus();
+}
+
+/// Whether the keyboard is inside [OwnKeys].
+bool ownKeysHaveFocus() =>
+    FocusManager.instance.primaryFocus?.context
+        ?.findAncestorWidgetOfExactType<OwnKeys>() !=
+    null;
+
+/// Around a part of the window in which every key is its own, on its buttons as
+/// much as in its text field, such as the console below the files. Delete
+/// pressed there must not reach the files that are selected above it.
+class OwnKeys extends StatelessWidget {
+  const OwnKeys({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => child;
 }

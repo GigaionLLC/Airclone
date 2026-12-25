@@ -28,6 +28,7 @@ void main() {
     expect(find.text('9.8.7'), findsOneWidget);
     expect(find.text(kAppLegalese), findsOneWidget);
     expect(find.text('mpv and FFmpeg'), findsOneWidget);
+    expect(find.text('Logos of cloud services'), findsOneWidget);
     await t.tap(find.text('rclone'));
     await t.pumpAndSettle();
     expect(find.textContaining('Nick Craig-Wood'), findsOneWidget);

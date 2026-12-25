@@ -1,11 +1,14 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:super_clipboard/super_clipboard.dart' show DataReader;
 import 'package:super_drag_and_drop/super_drag_and_drop.dart';
 
 import '../../rclone/models/remote.dart';
+import '../../state/host_platform.dart';
 import '../../state/local_locations.dart' show fsRoot;
 import '../../state/same_disk.dart';
 import '../drag_out.dart';
@@ -200,6 +203,73 @@ class KitDragReader {
   void forget() => _session = _files = null;
 }
 
+/// Whether there is a folder among the files that another program drags over the
+/// window. A desktop system lets an app look at them before they are dropped;
+/// what comes from a browser's desktop has no folder to go back to.
+class KitOutsideDrag {
+  KitOutsideDrag._();
+  static final instance = KitOutsideDrag._();
+
+  /// More are not looked at: the answer stays open.
+  static const most = 100;
+
+  Object? _session;
+  final _asked = <int>{};
+  int _open = 0;
+
+  /// Null while it is not known.
+  bool? get hasFolders => HostPlatform.isWeb ? false : _hasFolders;
+  bool? _hasFolders;
+
+  @visibleForTesting
+  set hasFolders(bool? value) => _hasFolders = value;
+
+  void look(DropSession session) {
+    if (!identical(_session, session)) {
+      _session = session;
+      _asked.clear();
+      _open = 0;
+      _hasFolders = null;
+    }
+    if (_hasFolders != null || HostPlatform.isWeb) return;
+    final items = session.items;
+    for (var i = 0; i < items.length && i < most; i++) {
+      // They come in one after the other.
+      final reader = items[i].dataReader;
+      if (reader == null || !_asked.add(i)) continue;
+      _open++;
+      _isFolder(reader).then((yes) {
+        if (!identical(_session, session)) return;
+        _open--;
+        if (yes) {
+          _hasFolders = true;
+        } else if (_open == 0 && _asked.length == items.length) {
+          _hasFolders ??= false;
+        }
+      });
+    }
+  }
+
+  static Future<bool> _isFolder(DataReader reader) async {
+    try {
+      if (!reader.canProvide(Formats.fileUri)) return false;
+      final uri = Completer<Uri?>();
+      final going = reader.getValue<Uri>(
+        Formats.fileUri,
+        uri.complete,
+        onError: (_) => uri.complete(),
+      );
+      if (going == null) return false;
+      final path = (await uri.future)?.toFilePath(
+        windows: HostPlatform.isWindows,
+      );
+      return path != null && await FileSystemEntity.isDirectory(path);
+    } catch (_) {
+      return false; // Not a file, or not to be looked at.
+    }
+  }
+}
+
 /// Tells where a drag over [child] is, whoever carries it: the system, or the app
 /// itself where [dragsInApp]. It takes no drops.
 class KitDragWatch extends StatefulWidget {
@@ -239,13 +309,12 @@ class _DragWatchState extends State<KitDragWatch> {
       : DropMonitor(
           formats: const [Formats.plainText, Formats.fileUri],
           hitTestBehavior: HitTestBehavior.opaque,
-          onDropOver: (e) => e.isInside
-              ? widget.onOver(
-                  _drag.read(e.session),
-                  e.position.local,
-                  e.position.global,
-                )
-              : widget.onLeft(),
+          onDropOver: (e) {
+            if (!e.isInside) return widget.onLeft();
+            final files = _drag.read(e.session);
+            if (files == null) KitOutsideDrag.instance.look(e.session);
+            widget.onOver(files, e.position.local, e.position.global);
+          },
           onDropLeave: (_) => widget.onLeft(),
           onDropEnded: (_) {
             _drag.forget();
@@ -443,28 +512,50 @@ class KitDragPicture extends StatelessWidget {
 
 /// Says what letting go would do.
 class KitDropLabel extends StatelessWidget {
-  const KitDropLabel(
-    this.target, {
+  KitDropLabel(
+    KitDropTarget this.target, {
     super.key,
     required this.background,
     required this.border,
-    required this.text,
-    required this.accent,
-    required this.moveIcon,
-    required this.copyIcon,
+    required Color text,
+
+    /// Of the icon.
+    required Color accent,
+    required IconData moveIcon,
+    required IconData copyIcon,
     this.radius = Radii.sm,
     this.fontSize = 12,
-  });
+  }) : text = target.label,
+       textColor = text,
+       sentence = false,
+       leading = Icon(
+         target.moves ? moveIcon : copyIcon,
+         size: 12,
+         color: accent,
+       );
 
-  final KitDropTarget target;
+  /// Something else than where files would go.
+  const KitDropLabel.saying(
+    this.text, {
+    super.key,
+    required this.leading,
+    required this.background,
+    required this.border,
+    required this.textColor,
+    this.radius = Radii.sm,
+    this.fontSize = 12,
+    this.sentence = false,
+  }) : target = null;
+
+  final KitDropTarget? target;
+  final String text;
+
+  /// Not a name: its lines end between words.
+  final bool sentence;
+  final Widget leading;
   final Color background;
   final Color border;
-  final Color text;
-
-  /// Of the icon.
-  final Color accent;
-  final IconData moveIcon;
-  final IconData copyIcon;
+  final Color textColor;
   final double radius;
   final double fontSize;
 
@@ -479,15 +570,16 @@ class KitDropLabel extends StatelessWidget {
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(target.moves ? moveIcon : copyIcon, size: 12, color: accent),
+        leading,
         const SizedBox(width: 5),
         Flexible(
-          child: OverflowName(
-            target.label,
-            style: TextStyle(fontSize: fontSize, color: text),
-          ),
+          child: sentence
+              ? Text(text, style: style)
+              : OverflowName(text, style: style),
         ),
       ],
     ),
   );
+
+  TextStyle get style => TextStyle(fontSize: fontSize, color: textColor);
 }

@@ -142,7 +142,7 @@ class _EncryptRemoteDialogState extends ConsumerState<_EncryptRemoteDialog> {
     final remotes = ref.watch(remotesProvider).valueOrNull ?? const [];
     final bases = [
       for (final r in remotes)
-        if (!r.isLocal && r.type != 'crypt') r.name,
+        if (!r.isLocal && !r.temporary && r.type != 'crypt') r.name,
     ];
     final names = [for (final r in remotes) r.name];
     return Column(

@@ -26,7 +26,7 @@ break.
 A **rebuilt file explorer purpose-built for rclone** — this in-app browser is the **primary, hero
 surface** of Airclone, not a fallback for the OS mount. It **opens single-pane**: one wide explorer,
 because that is the shape a file manager is expected to have (`singlePaneProvider` defaults to
-`true`). A top-bar toggle turns it into the **dual-pane commander** — *two browsable locations plus
+`true`). The `Split` button beside `+` for a new tab turns it into the **dual-pane commander** — *two browsable locations plus
 an action between them* — which is the mode the pane-to-pane mechanics below describe; all of them
 work single-pane too, they just aim at the pane you are in. Either way it opens **many remotes at
 once** (each pane has tabs; any tab targets any remote + path), lets you **add and configure remotes
@@ -46,23 +46,22 @@ folder row**, exactly like dragging into a folder in a native explorer.
 - **Global toolbar (top, 44px):** sidebar show/hide · the Airclone wordmark + version (quieted on the
   OS skins) · a **bandwidth-limit popup menu** — fixed presets (Unlimited / 1M / 5M / 10M / 50M /
   100M) plus "Schedule…", not a slider
-  ([bandwidth_control.dart](../../app/lib/src/ui/bandwidth_control.dart)) · the single-/dual-pane
-  toggle · the inspector toggle (Ctrl+I) · the transfers-dock toggle · then, **only in Advanced
+  ([bandwidth_control.dart](../../app/lib/src/ui/bandwidth_control.dart)) · the inspector toggle (Ctrl+I) · the transfers-dock toggle · then, **only in Advanced
   mode**, Saved tasks, Serve / Share on LAN and Mount as a drive — the last two also hidden outright
   where policy forbids them (the sandboxed Mac App Store build) · keyboard shortcuts (F1) · Settings,
   which is where the look and the theme live. The **file verbs are not here**, on purpose: they sit next to
-  the rows they act on. Add-remote is on the sidebar's CLOUD header; Copy / Move to other pane,
+  the rows they act on. `Split` is in the address row of a pane, after `+`. Add-remote is on the sidebar's CLOUD header; Copy / Move to the other side,
   "Copy / Move / Sync…" and Compare are on the pane's command bar and its row context menus.
   [top_bar.dart](../../app/lib/src/ui/shell/top_bar.dart).
 - **Left sidebar (240px default, collapsible *and* drag-resizable):** three labelled, collapsible
-  sections, in this order — **LOCATIONS** (folders the user added, with its own `+` picker and an
-  OS-folder drop target; no `+` on iOS, which has no filesystem to pick from), **DISKS**
+  sections, in this order until the user drags them to another — **LOCATIONS** (folders the user added and
+  pinned folders, with its own `+` picker; dropped folders are pinned where the line is; no `+` on iOS, which has no filesystem to pick from), **DISKS**
   (auto-detected, and the header is rendered only when the list is non-empty — a heading over nothing
   is worse than no heading), then **CLOUD** (the rclone remotes, with a `+` popup offering *Add a
   remote…* / *Encrypt a remote…*). Local locations sit **above** the cloud remotes, under their own
   header, not below a divider. A row is an icon + the name + (on skins that ask for it) the remote
-  type, and a `⋮` menu offering **Test connection · Edit remote… · Duplicate remote… ·
-  Remove** — mount, serve and browse are reached elsewhere. A name too long for its row is **not** ellipsised:
+  type, and a `⋮` menu (also on a right click) offering **Test connection · Edit remote… · Duplicate remote… ·
+  Remove · Move up · Move down · Move the group** — mount, serve and browse are reached elsewhere. A name too long for its row is **not** ellipsised:
   line one stays at full size and the overflow continues on a second line in smaller text
   (`OverflowName`), because remotes whose names differ only in the last two characters otherwise
   render as identical rows. A name that fits is untouched — nearly every row. Removing every remote
@@ -71,7 +70,9 @@ folder row**, exactly like dragging into a folder in a native explorer.
 - **Browser (center stage):** one pane, or two independent ones side by side over a draggable,
   persisted divider. Each has **tabs**, and a tab has a *kind* — a **browser** tab (a remote + path)
   or a **console** tab running the rclone command console, opened from the `+`-adjacent terminal
-  button on the tab strip (`PaneKind` in
+  button on the tab strip. A browser tab can have a console **below its files** as well, from the
+  `Console` button or `Ctrl+J`: [with_console.dart](../../app/lib/src/ui/with_console.dart), in every
+  look (`PaneKind` in
   [browser_controller.dart](../../app/lib/src/state/browser_controller.dart),
   [tab_strip.dart](../../app/lib/src/ui/tab_strip.dart)). A browser tab carries its own provider
   switcher + editable path bar + breadcrumb, sortable columns (Name / Size / Modified / Status), and
@@ -109,11 +110,11 @@ folder row**, exactly like dragging into a folder in a native explorer.
   item count · selection count and size · free-of-total space — and, on the skins that ask for it,
   the Details / Large-thumbnails view switcher for that pane. It carries **no** Mount or CLI button
   and **no** aggregate speed/jobs/ETA readout: mount moved to the top bar (Advanced + policy), the
-  console is a pane tab, and live transfer figures belong to the dock above it.
+  console has its button in the top bar, and live transfer figures belong to the dock above it.
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────────────────────────┐
-│ ☰  ◉ Airclone v0.8.0                                            [bw ▾] [dual] [i] [⇅] [F1] [⚙] │
+│ ☰  ◉ Airclone v0.8.0                                                   [bw ▾] [i] [⇅] [F1] [⚙] │
 ├────────────────┬───────────────────────────────┬──────────────────────────┬────────────────────┤
 │ LOCATIONS    + │ ⊞gdrive ⊞dropbox >_console +  │ ⊞s3:backups ⊞gdrive   +  │ DETAILS          ✕ │
 │  📁 Projects   │ [gdrive ▾]  ⌂ › Work › Q1     │ [s3:backups ▾] ⌂ › 2026  │ ┌────────────────┐ │
@@ -145,12 +146,13 @@ folder row**, exactly like dragging into a folder in a native explorer.
 | Pane row → a folder row (same or other pane) | **Copy into that folder** (server-side within a remote; streamed across remotes) |
 | Pane A → Pane B (empty area) | **Copy** to the other pane's path |
 | Multi-select + drag | Batch copy (onto a folder or pane) |
+| Folders → between two pins of the side bar | Pinned there, nothing is copied; see [20-explorer-design.md](20-explorer-design.md) |
 
 **Every drag is a copy in the Airclone layout.** (The layouts built on `ui/layout_kit/` also move: see
 `dropMoves` in [drag.dart](../../app/lib/src/ui/layout_kit/drag.dart), and
 [same_disk.dart](../../app/lib/src/state/same_disk.dart) for two local places on one disk.) The drag session declares `DropOperation.copy` and nothing in the drop path
 reads a modifier key: there is no Shift-to-move and no Alt/right-drag menu, so a dropped row can
-never be the one that removed the original. Move is a named verb instead — "Move to other pane" on
+never be the one that removed the original. Move is a named verb instead — "Move to the other side" on
 the pane command bar, cut-then-paste, or "Copy / Move / Sync…" for the full options dialog. Drops are
 **target-aware**: hovering a folder row drops *into* that folder, hovering empty pane space drops at
 the pane path. Every drag produces a real `_async` job in the Job panel — never a silent operation —
@@ -212,7 +214,7 @@ file lists — **deletions first**, then overwrites, then copies, plus "already 
 ([sync_preview.dart](../../app/lib/src/state/sync_preview.dart),
 [sync_preview_dialog.dart](../../app/lib/src/ui/sync_preview_dialog.dart)). Going ahead from that
 preview runs the real thing — the preview *was* the dry run. The pane-to-pane Sync verb has not been
-moved onto it yet. Separately, **Compare with other pane** is its own tool over the same RC method
+moved onto it yet. Separately, **Compare with the other side** is its own tool over the same RC method
 ([folder_tools.dart](../../app/lib/src/ui/folder_tools.dart)); it reports differences and transfers
 nothing.
 
@@ -281,12 +283,25 @@ as `CommandScope.spec`.
 - Keys: one table per layout, by command id, beside its shell (`mac_keys.dart` ...). Airclone's, and what
   others share, are in [layout_keys.dart](../../app/lib/src/ui/commands/layout_keys.dart). Menus, tooltips, F1 and the keyboard read the same table. `primary: true` is Command on Apple
   keyboards and Ctrl elsewhere.
-- `AppLayout.mac` is left out of a build with `AIRCLONE_MAS` or `AIRCLONE_IOS_STORE`
-  (`kMacLayoutInBuild`). A test checks that every iOS release lane sets the second one.
+- `AppLayout.mac` is left out of a build with `AIRCLONE_IOS_STORE` (`kMacLayoutInBuild`). The Mac App Store app
+  (`AIRCLONE_MAS`) and the Web UI inside it (`AIRCLONE_MAS_WEB`) have it since 1.2.1, called "macOS Style" and
+  never compared with a program of Apple (`kInMacAppStore`). **The way back**: `kMacStyleInMacAppStore = false` in
+  [build_flavor.dart](../../app/lib/src/state/build_flavor.dart), then the guide pages and the review notes.
+  [release_lanes_test.dart](../../app/test/release_lanes_test.dart) checks the flags of every lane, also `AIRCLONE_PLAY`.
+- In the Mac App Store app the empty room on top of the side bar of `mac` has the icon and the name of Airclone
+  (`MacSidebarBrand`). The icon is drawn ([app_icon.dart](../../app/lib/src/ui/icons/app_icon.dart)), so other builds
+  carry no picture for it.
+- Where folders have to be added first (the sandbox of the Mac App Store), `foldersNeedGrantProvider` is true: the
+  side bar, the start page and Browse of `mac` and `Copy to…` have "Add a folder…" (in the side bar always in the group
+  of the pins, wherever the user moved that, and a folder dropped on it is pinned), and Go to Folder says why a path
+  does not open. There an empty listing is checked before it is believed
+  ([closed_folder.dart](../../app/lib/src/state/closed_folder.dart)).
 - `explorer`, `mac` and `linux` have a form for every device and every size of window, and are `confirmed` on all of
   them since 2026-12-23. To take one back on one kind of device, set that line of `AppLayout.status` to `experimental`:
   it is then offered there only with **Show experimental layouts**, which Settings shows while there is such a layout.
   Without Windows Style on a device nobody is asked there and the Airclone design is the default again.
+- What is in the side bar and in which order is shared by all layouts: "Side Bar: Pins and Order" in
+  [20-explorer-design.md](20-explorer-design.md).
 - In `mac` the side bar stands beside the files from 960 px and is a drawer below
   ([mac_drawer.dart](../../app/lib/src/ui/mac/mac_drawer.dart)), through the same `sidePanesProvider` as
   Explorer's. What leaves a narrow toolbar is on top of its (...) menu, the list of transfers included.
@@ -307,7 +322,7 @@ It takes one of four **forms** from the device, the window and the input
 | Form | When | Shell |
 |---|---|---|
 | wide | a mouse, 960 px and wider | `ExplorerWideShell`, drawn below |
-| medium | a mouse from 600 px; tablets by finger | `ExplorerMediumShell`: side panes over the files, navigation docked from 960 |
+| medium | a mouse from 600 px; tablets by finger | `ExplorerMediumShell`: navigation over the files and docked from 960, details beside them |
 | compact | narrower than 600 px; every phone | `ExplorerCompactShell` |
 | tv | televisions | `ExplorerTvShell`: the shared form `KitTvShell` (`ui/layout_kit/kit_tv_*.dart`) in the look of `ExplorerTvStyle`. macOS Style shows the same form with `MacTvStyle` |
 
@@ -315,7 +330,7 @@ It takes one of four **forms** from the device, the window and the input
 tab strip                                   ExplorerTabStrip        windowTabsProvider
 back forward up refresh | address | search  ExplorerNavRow          the active pane
 New | clipboard | Sort View | Transfer ...  ExplorerCommandBar      ui/commands/
-navigation | This PC, files or a console,   ExplorerNavPane, ExplorerThisPc,
+navigation | start page, files, console,    ExplorerNavPane, ExplorerThisPc,
 pane       | one pane or two with captions  ExplorerFileArea, ConsolePane    | InspectorPanel
            | JobsDock, opened from the bar
 counts, transfers, bandwidth, engine        ExplorerStatusBar
@@ -340,12 +355,21 @@ counts, transfers, bandwidth, engine        ExplorerStatusBar
 - [`ExplorerSession`](../../app/lib/src/ui/explorer/explorer_session.dart) is the switch between the two.
   Window tabs are on exactly while this layout is shown, so `windowTabsProvider.enabled` is how a shared
   command knows to use this layout's views, orders and history (`goTo`, `goHome`, `upOrHome`).
+- **What the device is called is decided in one place**, [`state/device_words.dart`](../../app/lib/src/state/device_words.dart):
+  `DeviceForm.thisOne` ("this PC", "this iPad") and `thisOneTitle`, for every layout. It is shown and never
+  stored: saved tabs, pins and views keep `On My Device` for the folder that an iPhone shows as "On My iPhone"
+  (`storedFolderName`). `readAddress` takes the name of every device for the start page (`namesStartPage`).
+  macOS Style keeps "Computer" on a computer, Linux Style has "All locations". Tests run as `windows`
+  (`test/flutter_test_config.dart`); set `debugDeviceSystem` for another one.
+- **The details pane stands beside the files** wherever the window has the room (600 px in Windows Style, 700 px for
+  fingers in macOS Style). Over them it hid the files at the edge. Where it has to float it covers the whole
+  width or dims the files, and a press beside it closes it.
 - An action goes into [`ui/commands/`](../../app/lib/src/ui/commands/) and a menu, never into a region.
   [explorer_shell_test.dart](../../app/test/explorer_shell_test.dart) walks every surface of the classic
   shell and fails when one has no place here.
 - **What another layout can use is in [`ui/layout_kit/`](../../app/lib/src/ui/layout_kit/)**: menus, places and drops on
-  them, addresses, item geometry, the selection box, drags, the rename field, transfers, facts and the "could not
-  open this folder" card. The kit imports no layout (`layout_kit_test.dart` checks it): colors, icons and words like "This PC" are
+  them, the order of the side bar and pinning by dropping, addresses, item geometry, the selection box, drags, the rename field, transfers, facts and the "could not
+  open this folder" card. The kit imports no layout (`layout_kit_test.dart` checks it): colors, icons and words like the name of the start page are
   passed in, as `explorer_menu.dart` does. `ExplorerFileArea` is not shared; it is one class in six files.
 - **The name of a remote is never cut**, in any layout: "Names of remotes" in [DESIGN.md](../../DESIGN.md).
 
@@ -364,6 +388,8 @@ at the bottom, the side bar over the files, sheets for a finger). A tablet has t
   result is selected by itself; when the search ends that one is let go of, and one the user picked stays selected.
 - **The selection is the pane's**, never a copy in the view. A row (`LinuxRow`) knows the folder it was listed in, and
   delete, rename, drag and Properties use that one: in results and open folders it is not the open folder.
+- **The side bar has no headings**, so a group (bookmarks, remotes, disks) is moved by the menu of one of its places. A line is
+  on both sides of the bookmarks only, and takes folders for them.
 - **Transfers** (`linux_jobs_row.dart`) is always in sight: at the bottom of the side bar, or in the header or the strip while
   that is hidden. The list hangs from it and opens by itself without the keyboard; a narrow window has the shared strip.
 - **A press is about what is drawn**: between a change of the pane and the next picture the file area takes presses and
@@ -426,16 +452,15 @@ Touch-first, single-pane **by default** — and no FUSE mount. The shell is chos
 platform: `< 700px` (or a television) gets `MobileHomeScreen`, so an Android tablet in landscape runs
 the desktop shell — see [06-design-system.md](06-design-system.md) for the one real breakpoint.
 
-**The second pane is an opt-in, not an absence.** A split toggle on the primary pane's header (and in
-the `⋯` actions sheet) reveals `paneProvider(1)` beside `paneProvider(0)` in the same resizable
-`PaneSplit` the desktop uses, and the axis is **adaptive**: stacked on a narrow portrait phone,
-side-by-side once the area is wide, with a manual Adaptive / Side-by-side / Stacked cycle that
-overrides the width. Each pane keeps its own slim header so both stay independently navigable, and
-system-back walks the active pane up and then **collapses the split** rather than leaving the app.
-`mobileSplitProvider` + `paneSplitOrientationProvider` in
-[pane_layout.dart](../../app/lib/src/state/pane_layout.dart) ·
+**`Split` shows the second pane, on a phone too.** The sign is in the header of a folder, and with its word above the list of
+locations. It is the split the desktop shell has: `singlePaneProvider` decides, the same button, the same x on each side, and
+the same rule for the room (`sidesFit`). In the `⋯` actions sheet Adaptive / Side by side / Stacked can overrule how the
+sides stand. Each pane keeps its own slim header so both stay independently navigable. System-back walks the active pane up
+and then closes a side that shows the list of locations, before it leaves the app.
+`paneSplitOrientationProvider` in [pane_layout.dart](../../app/lib/src/state/pane_layout.dart) ·
 [mobile_home.dart](../../app/lib/src/ui/mobile_home.dart) (`_MobileBrowser`) ·
-[pane_split.dart](../../app/lib/src/ui/pane_split.dart).
+[pane_sides.dart](../../app/lib/src/ui/shell/pane_sides.dart). The design for every style and size is in
+[20-explorer-design.md](20-explorer-design.md), "Two Sides".
 
 The intended headline feature is **system integration**: remotes appearing in the phone's own Files
 app via an Android `DocumentsProvider` / iOS File Provider, toggled per remote. **Neither bridge is
@@ -453,13 +478,14 @@ to the browser once a location is open or a split is up. A television replaces t
 
 **The `+` FAB is not context-aware across tabs.** It renders only on the Files tab, only once a real
 folder is open in the pane it would target (never over a console tab, and in single-pane always pane
-0 — `activePane` can linger at 1 after an "open in other pane" and the FAB must not aim at a hidden
+0 — `activePane` can linger at 1 after "Open on the other side" and the FAB must not aim at a hidden
 pane). It opens the **create sheet**: New folder · Upload from URL · Paste here
 ([mobile_action_sheets.dart](../../app/lib/src/ui/mobile_action_sheets.dart),
 `showMobileCreateSheet`).
 
-**The locations list** is headed *This phone* (auto-detected drives, then the folders the user added)
-and *Cloud* (the rclone remotes, with a `+` for add / encrypt / import). A row is a compact tile —
+**The locations list** is headed with the name of the device (`thisOneTitle`: *This phone*, *This iPhone*;
+auto-detected drives), *Locations* (the folders the user added and pinned) and *Cloud* (the rclone remotes, with
+a `+` for add / encrypt / import). A row is a compact tile —
 icon, name, the remote type as a subtitle, and a `⋮` opening the remote sheet — not a card with a
 connection dot and a storage bar.
 

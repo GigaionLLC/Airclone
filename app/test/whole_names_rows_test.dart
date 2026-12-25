@@ -8,7 +8,6 @@ import 'dart:io';
 import 'package:airclone/src/rclone/models/job.dart';
 import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/app_layout.dart';
-import 'package:airclone/src/state/bookmarks_controller.dart';
 import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/device_form.dart';
 import 'package:airclone/src/state/jobs_controller.dart';
@@ -27,6 +26,7 @@ import 'package:airclone/src/ui/mac/mac_path_bar.dart';
 import 'package:airclone/src/ui/mac/mac_sidebar.dart';
 import 'package:airclone/src/ui/mac/mac_sidebar_row.dart';
 import 'package:airclone/src/ui/mobile_home.dart';
+import 'package:airclone/src/ui/layout_kit/places.dart';
 import 'package:airclone/src/ui/overflow_name.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
 import 'package:airclone/src/ui/theme/tokens.dart';
@@ -362,7 +362,9 @@ void main() {
     await drag.up();
     await t.pumpAndSettle();
     expect(
-      [for (final b in shell.container.read(bookmarksProvider)) b.name].take(4),
+      [
+        for (final p in shell.container.read(pinnedPlacesProvider)) p.label,
+      ].take(4),
       [names[0], names[1], 'short', names[2]],
     );
   }, variant: shellPlatform);

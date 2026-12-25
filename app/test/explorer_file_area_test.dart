@@ -294,16 +294,17 @@ void main() {
       await t.tap(find.text('Size'));
       await t.pumpAndSettle();
       expect(a.state.sortKey, SortKey.size);
+      expect(a.state.ascending, isFalse, reason: 'the largest first');
       expect(a.order.sublist(2), [
-        'Photo 10.txt',
-        'beta.txt',
-        'alpha.pdf',
         'Photo 2.txt',
+        'alpha.pdf',
+        'beta.txt',
+        'Photo 10.txt',
       ]);
       await t.tap(find.text('Size'));
       await t.pumpAndSettle();
-      expect(a.state.ascending, isFalse);
-      expect(a.order[2], 'Photo 2.txt');
+      expect(a.state.ascending, isTrue);
+      expect(a.order[2], 'Photo 10.txt');
       expect(a.order.take(2), ['Archive', 'Photos'], reason: 'folders first');
 
       await t.tap(find.text('Type'));

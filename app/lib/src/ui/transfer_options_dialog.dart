@@ -1,3 +1,5 @@
+import 'dart:math' show min;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -48,6 +50,7 @@ Future<_SyncRunChoice?> _showSyncConfirm(BuildContext context) =>
       builder: (ctx) {
         final c = AircloneTheme.of(ctx);
         return AlertDialog(
+          scrollable: true,
           backgroundColor: c.surfaceRaised,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(Radii.md),
@@ -190,39 +193,72 @@ class _TransferOptionsDialogState extends State<_TransferOptionsDialog> {
       // live MediaQuery, so it also follows a folding device across a resize.
       child: DialogBody(
         width: 720,
-        height: 560,
+        height: _height,
         child: DefaultTabController(
           length: 3,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _header(c),
-              _tabBar(c),
-              Divider(height: 1, color: c.border),
-              Expanded(
-                child: TabBarView(
-                  children: [
-                    _SettingsTab(options: _o, onChanged: _set),
-                    _FiltersTab(
-                      includes: _includes,
-                      excludes: _excludes,
-                      filters: _filters,
-                      onChanged: () => setState(() {}),
-                    ),
-                    _CmdTab(
-                      cmd: rcloneCmdPreview(
-                        _current,
-                        widget.fromLabel,
-                        widget.toLabel,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              Expanded(child: _body(c)),
               Divider(height: 1, color: c.border),
               _footer(c),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  static const double _height = 560;
+
+  /// Everything above the buttons. On a low screen or with large text the title
+  /// scrolls away with the options, or nothing would be left for them.
+  Widget _body(AircloneColors c) {
+    final tabs = TabBarView(
+      children: [
+        _SettingsTab(options: _o, onChanged: _set),
+        _FiltersTab(
+          includes: _includes,
+          excludes: _excludes,
+          filters: _filters,
+          onChanged: () => setState(() {}),
+        ),
+        _CmdTab(
+          cmd: rcloneCmdPreview(_current, widget.fromLabel, widget.toLabel),
+        ),
+      ],
+    );
+    final top = [_tabBar(c), Divider(height: 1, color: c.border)];
+    // From the screen and not from the room there is: the on-screen keyboard must
+    // not swap the arrangement under the field that is being typed in.
+    final room = min(_height, MediaQuery.sizeOf(context).height - 120);
+    if (room >= MediaQuery.textScalerOf(context).scale(20) * 20) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _header(c),
+          ...top,
+          Expanded(child: tabs),
+        ],
+      );
+    }
+    return NestedScrollView(
+      headerSliverBuilder: (_, _) => [
+        SliverToBoxAdapter(child: _header(c)),
+        PinnedHeaderSliver(
+          child: ColoredBox(
+            color: c.surfaceRaised,
+            child: Column(mainAxisSize: MainAxisSize.min, children: top),
+          ),
+        ),
+      ],
+      // On a computer lists do not take the controller of the page around them
+      // by themselves.
+      body: Builder(
+        builder: (context) => PrimaryScrollController(
+          controller: PrimaryScrollController.of(context),
+          automaticallyInheritForPlatforms: TargetPlatform.values.toSet(),
+          child: tabs,
         ),
       ),
     );
@@ -251,9 +287,15 @@ class _TransferOptionsDialogState extends State<_TransferOptionsDialog> {
 
   Widget _endpointRow(AircloneColors c, String label, String value) => Row(
     children: [
-      SizedBox(
-        width: 40,
-        child: Text(label, style: TextStyle(color: c.textFaint, fontSize: 12)),
+      ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 40),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.only(end: Space.x1),
+          child: Text(
+            label,
+            style: TextStyle(color: c.textFaint, fontSize: 12),
+          ),
+        ),
       ),
       Expanded(
         child: OverflowName(

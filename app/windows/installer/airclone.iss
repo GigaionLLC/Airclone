@@ -22,7 +22,10 @@
 #define AppName "Airclone"
 #define AppPublisher "Gigaion, LLC"
 #define AppExeName "airclone.exe"
-#define AppUrl "https://github.com/GigaionLLC/Airclone"
+; The website for people; the releases stay on GitHub. Only direct downloads use
+; this installer: the Microsoft Store gets the MSIX.
+#define AppUrl "https://airclone.app/"
+#define RepoUrl "https://github.com/GigaionLLC/Airclone"
 
 [Setup]
 ; Stable AppId — NEVER change it (upgrade detection + the uninstall entry key off
@@ -33,8 +36,9 @@ AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
 AppPublisher={#AppPublisher}
 AppPublisherURL={#AppUrl}
-AppSupportURL={#AppUrl}/issues
-AppUpdatesURL={#AppUrl}/releases
+AppSupportURL={#AppUrl}guide/
+AppUpdatesURL={#RepoUrl}/releases
+AppComments=All your clouds in one file manager
 ; Per-user by default (no admin); a running Airclone is closed for the upgrade.
 ; The Store passes /ALLUSERS to install per-machine (UAC allowed) so a machine-wide
 ; Add/Remove Programs entry is registered for its package validation.
@@ -102,6 +106,29 @@ Filename: "{app}\{#AppExeName}"; Description: "{cm:LaunchProgram,{#AppName}}"; F
 Type: filesandordirs; Name: "{app}"
 
 [Code]
+// S as a PowerShell expression made of character codes. A path in quotes breaks
+// on a quote in it, and PowerShell takes curly ones for quotes too.
+function PowerShellText(const S: String): String;
+var
+  I: Integer;
+begin
+  Result := '';
+  for I := 1 to Length(S) do
+  begin
+    if I > 1 then
+      Result := Result + ',';
+    Result := Result + IntToStr(Ord(S[I]));
+  end;
+  Result := '(-join [char[]](' + Result + '))';
+end;
+
+// Windows' own PowerShell by its whole path: the uninstaller can run as
+// administrator, and by its name alone another one could be found first.
+function PowerShellExe: String;
+begin
+  Result := ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe');
+end;
+
 // Terminate anything still running FROM the install directory, BEFORE the
 // uninstaller starts deleting.
 //
@@ -142,10 +169,12 @@ begin
   Params :=
     '-NoProfile -NonInteractive -Command "' +
     'Get-CimInstance Win32_Process | ' +
-    'Where-Object { $_.ExecutablePath -like ''' + ExpandConstant('{app}') + '\*'' ' +
+    'Where-Object { ([string]$_.ExecutablePath).StartsWith(' +
+    PowerShellText(ExpandConstant('{app}\')) +
+    ', [StringComparison]::OrdinalIgnoreCase) ' +
     '-and $_.Name -notlike ''unins*'' } | ' +
     'ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"';
-  if Exec('powershell.exe', Params, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+  if Exec(PowerShellExe, Params, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
     // Handles are released asynchronously after the process dies; give the
     // kernel a moment before the first delete attempt.
     Sleep(750);
@@ -187,15 +216,15 @@ begin
   DelTree(Support, True, True, True);
   DelTree(Cache, True, True, True);
   // Drop the now-empty publisher folder as well; a no-op if anything else is in
-  // it (another Gigaion app).
+  // it (another Gigaion, LLC app).
   RemoveDir(ExpandConstant('{userappdata}\{#AppPublisher}'));
   RemoveDir(ExpandConstant('{localappdata}\{#AppPublisher}'));
 end;
 
-// Remove Airclone's Windows Scheduled Tasks.
+// Remove the Windows Scheduled Tasks of THIS copy of Airclone.
 //
 // A schedule the user set up registers a task under the `Airclone\` folder
-// pointing at {app}irclone.exe --run-task <id>. Uninstalling deletes that exe
+// pointing at {app}\airclone.exe --run-task <id>. Uninstalling deletes that exe
 // and leaves the registration behind, so Task Scheduler goes on firing it
 // forever and logging a failure every time — residue on a machine the user
 // believes is clean, and the same class of finding as Store policy 10.2.7.
@@ -204,9 +233,14 @@ end;
 // data question is "do you want to keep your settings?", whereas a task pointing
 // at a deleted executable is not something anyone wants kept.
 //
+// Only the tasks that start a program in {app}: a portable Airclone uses the
+// same folder, and removing its tasks would stop schedules somebody still uses.
+// The folder goes only when nothing is left in it. The Microsoft Store copy has
+// a folder of its own (`Airclone Store`), which is not touched here.
+//
 // Verified 2026-09-09 against a real Task Scheduler: a task created under
-// `Airclone\` and then put through exactly these two steps leaves neither the
-// task nor the folder.
+// `Airclone\` and then put through these two steps leaves neither the task nor
+// the folder. The check for {app} is newer than that.
 //
 // Best-effort like TerminateProcessesInAppDir: SilentlyContinue throughout (the
 // folder does not exist unless a schedule was registered), and nothing here may
@@ -222,10 +256,13 @@ begin
     '-NoProfile -NonInteractive -Command "' +
     '$ErrorActionPreference = ''SilentlyContinue''; ' +
     'Get-ScheduledTask -TaskPath ''\Airclone\'' | ' +
+    'Where-Object { ([string]$_.Actions[0].Execute).StartsWith(' +
+    PowerShellText(ExpandConstant('{app}\')) +
+    ', [StringComparison]::OrdinalIgnoreCase) } | ' +
     'Unregister-ScheduledTask -Confirm:$false; ' +
     '$s = New-Object -ComObject Schedule.Service; $s.Connect(); ' +
     '$s.GetFolder(''\'').DeleteFolder(''Airclone'', 0)"';
-  Exec('powershell.exe', Params, '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Exec(PowerShellExe, Params, '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

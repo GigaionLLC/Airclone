@@ -1,0 +1,107 @@
+{
+ "android-backup-wizard.png": {
+  "sha256": "a621831513d584cf1910638624c63b06f7b1120706e4c96fac3011b42fe82445",
+  "width": 540,
+  "height": 1200,
+  "sizes": [
+   {
+    "width": 280,
+    "file": "android-backup-wizard-280.webp"
+   },
+   {
+    "width": 540,
+    "file": "android-backup-wizard-540.webp"
+   }
+  ]
+ },
+ "conflict-guard.png": {
+  "sha256": "ad01b1adf7607fc21584f5e5f07c8abc775cc8aad2f675a5e1e76a2ae5d6edb2",
+  "width": 1920,
+  "height": 1140,
+  "sizes": [
+   {
+    "width": 640,
+    "file": "conflict-guard-640.webp"
+   },
+   {
+    "width": 1280,
+    "file": "conflict-guard-1280.webp"
+   }
+  ]
+ },
+ "sync-dry-run.png": {
+  "sha256": "c41bf4e256ab6ea47249e0ec30f9fd63c393e621bdb6113bdd56e9d3179bb77d",
+  "width": 1920,
+  "height": 1140,
+  "sizes": [
+   {
+    "width": 760,
+    "file": "sync-dry-run-760.webp"
+   },
+   {
+    "width": 1520,
+    "file": "sync-dry-run-1520.webp"
+   }
+  ]
+ },
+ "thumbnails-grid.png": {
+  "sha256": "8f2c929b595e8b00ba16d8dedf9fd5b19cf79fd4c6a74f9aed30af4821ba1c51",
+  "width": 1920,
+  "height": 1140,
+  "sizes": [
+   {
+    "width": 760,
+    "file": "thumbnails-grid-760.webp"
+   },
+   {
+    "width": 1520,
+    "file": "thumbnails-grid-1520.webp"
+   }
+  ]
+ },
+ "webui-desktop.png": {
+  "sha256": "0979ed47c75f296795c0e1737572b038829a838119bf3423cac8a37be93fb536",
+  "width": 1920,
+  "height": 1140,
+  "sizes": [
+   {
+    "width": 760,
+    "file": "webui-desktop-760.webp"
+   },
+   {
+    "width": 1520,
+    "file": "webui-desktop-1520.webp"
+   }
+  ]
+ },
+ "webui-login.png": {
+  "sha256": "efc1652dda87a8283ac55154fa241e0f721f5dbb3a7906cbd679c9de2e487e01",
+  "width": 1520,
+  "height": 1040,
+  "sizes": [
+   {
+    "width": 560,
+    "file": "webui-login-560.webp"
+   },
+   {
+    "width": 1120,
+    "file": "webui-login-1120.webp"
+   }
+  ]
+ },
+ "webui-phone.png": {
+  "sha256": "389a306e539614e20b448699a23192a8c8f766511bdb8b6531fe64f84c415c27",
+  "width": 780,
+  "height": 1520,
+  "sizes": [
+   {
+    "width": 260,
+    "file": "webui-phone-260.webp"
+   },
+   {
+    "width": 520,
+    "file": "webui-phone-520.webp"
+   }
+  ]
+ }
+}

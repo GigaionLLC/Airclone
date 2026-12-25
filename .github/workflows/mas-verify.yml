@@ -61,7 +61,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2  # v2.23.0
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc  # v2.24.0
         with: { channel: stable, flutter-version: 3.47.0, cache: true }
       - uses: actions/setup-go@v7
         # cache:false - there is no committed go.sum (the build script synthesizes
@@ -161,7 +161,7 @@ jobs:
         run: |
           set -euo pipefail
           APP="build/macos/Build/Products/Release/Airclone.app"
-          if codesign -d --entitlements - "$APP" 2>&1 | grep -q 'app-sandbox'; then
+          if [[ "$(codesign -d --entitlements - "$APP" 2>&1)" == *app-sandbox* ]]; then
             echo "app-sandbox entitlement present"
           else
             echo "::error::the app-sandbox entitlement is MISSING - this run proves nothing"

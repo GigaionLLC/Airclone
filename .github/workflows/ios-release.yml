@@ -62,7 +62,7 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2  # v2.23.0
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc  # v2.24.0
         with: { channel: stable, flutter-version: 3.47.0, cache: true }
       - uses: actions/setup-go@v7
         with: { go-version: 'stable', cache: false }
@@ -309,7 +309,7 @@ jobs:
           HOST=""
           for f in "$APP"/*; do
             [ -f "$f" ] || continue
-            file "$f" 2>/dev/null | grep -q Mach-O || continue
+            [[ "$(file "$f" 2>/dev/null)" == *Mach-O* ]] || continue
             echo "-- $f  ($(stat -f%z "$f") bytes, archs: $(lipo -archs "$f" 2>/dev/null)) --"
             nm -g "$f" 2>/dev/null | grep -i rclone | sed 's/^/   /'
             defined "$f" RcloneRPC && HOST="$f"

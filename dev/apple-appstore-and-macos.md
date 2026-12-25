@@ -83,12 +83,14 @@ Platform"; the API always allowed it, the tool simply never asked.
 **Step 1 runs every release, even when the copy has not changed.** The listing
 carries `whatsNew`, Apple requires it on every update, and it is per-*version* —
 it starts empty each time. The `-f version=` pin in that row is what makes the
-command safe: without it the tool takes the **first** version the API returns for
-the platform, which may be one already in review or already live (iOS currently
-lists two). It refuses a version that is not editable rather than writing to the
+command safe: without it the tool takes the version Apple lets us edit. It refuses a version that is not editable rather than writing to the
 wrong one. A submit is safe either way, because step 7 re-pushes the listing
-pinned to the version you confirmed. Step 2 takes no such pin — screenshots go to
-the same first-listed version, because `asc_screenshots.py` has no `--version`.
+pinned to the version you confirmed. Step 2 takes the same pin.
+
+**Step 7 does steps 1 and 2 again** (`refresh_listing`, `refresh_pictures`, both on by
+default), so what is in the repo is what is submitted, also when `ship.yml` does it.
+A set that holds exactly the pictures of the repo already is left alone. If Apple
+refuses a picture, nothing is submitted; repair it and run step 7 again.
 
 **Step 4 uses `mode=builds`, not `mode=report`**, because it routes straight to
 `pick_build()` and needs no version record. That matters precisely in the window
@@ -106,8 +108,8 @@ running it and reading it, not trusting that it covered everything.
 
 **Step 7 is the point of no return**, which is why it is its own workflow rather
 than a dropdown on the routine one. `mode=submit` needs `confirm_version` typed
-exactly, it refreshes the listing from the repo docs pinned to that version, it
-re-audits, and it refuses on any gap. It does not release: `releaseType` stays
+exactly, it refreshes the listing and the screenshots from the repo pinned to that
+version, it re-audits, and it refuses on any gap. It does not release: `releaseType` stays
 MANUAL.
 
 `-f replace=true` on screenshots matters: Apple does **not** overwrite by
@@ -196,16 +198,28 @@ draft.
   personal data: `APPLE_REVIEW_CONTACT` (repo secret) holds it, and the tool
   prefers a contact already on another platform's version.
 - **The privacy-policy URL is app-level**, not per-version, and a submission is
-  refused without it. `asc_listing.py` checks it on every run.
+  refused without it. `asc_listing.py` sends it with the texts, from "Privacy policy
+  address" in the listing doc. Apple only takes it while an app info is open for
+  changes, that is after a version was created and before it is submitted. Otherwise
+  the run says so and goes on.
+- **The support address must lead to a real way to reach us** (Apple's rule). It is
+  <https://airclone.app/guide/>, and its part "Help and contact" is
+  [`website/pages/help.html`](../website/pages/help.html). The website build stops
+  when that part is gone. The audit compares both addresses with the listing doc.
+- **A listing doc with only some of the three address headings is refused**, and the audit
+  counts it as a gap. With none of them the store keeps its addresses, and the audit says
+  "NOT CHECKED".
+- **Keywords are limited to 100 bytes, not letters**: an accented letter is two.
+- **The screenshot calls are deprecated** since version 4.5.1 of Apple's API, in favour
+  of the "App Asset Library". They still work and no end date is given (2026-12-23).
 - **`whatsNew` is required on every update, and it is per-VERSION.** Description
   and keywords persist across versions; the release notes start empty every time
   and never carry forward — a rename does not carry them either. They come from
-  `docs/store/store-release-notes.txt`, the same line Play gets, so there is
-  nothing to write per release. The Microsoft Store gets the same file:
-  `tool/store_submit.py` sets it as the English "What's new". Push them with
+  `docs/store/store-release-notes.txt`, the same text Play gets. When
+  `store-release-notes-ios.txt` or `store-release-notes-mac.txt` is beside it, that
+  platform gets it instead. A text about another version is refused. Push them with
   `asc_listing.py --version <the version being submitted>`: unpinned, the tool
-  takes the first version the API returns, and iOS lists 0.7.5 **and** 0.6.8 at
-  once, so every earlier run was ordering luck. `asc-submit-review.yml` pins it
+  takes the version that can be edited. `asc-submit-review.yml` pins it
   for you. The lesson that generalises: **an audit that misses a blocker is worse
   than no audit** — Apple refused both 0.7.5 submissions minutes after a dry run
   printed *No gaps*.
@@ -290,7 +304,7 @@ PROBE conf=  remote = .../Application/CB2C6DC7-.../Documents
 The demo remote therefore points at **`/tmp/airclone-demo`** on the host. A
 simulator app is a host process and can read host paths, so that survives any
 number of reinstalls. Content is still copied into each container as well,
-because that is what *On My Device* legitimately shows.
+because that is what *On My iPhone* legitimately shows.
 
 ### Never revoke a certificate under a build in review
 

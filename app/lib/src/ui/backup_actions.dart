@@ -7,11 +7,15 @@ import '../state/backup_retention.dart';
 import '../state/browser_controller.dart';
 import '../state/remotes_provider.dart';
 import '../state/tasks_controller.dart';
+import 'commands/command.dart';
+import 'commands/file_actions.dart' show openInOtherPane;
+import 'commands/split_commands.dart';
 import 'dialog_body.dart';
 import 'size_total.dart';
 import 'theme/tokens.dart';
 
-/// Opens a backup's destination in the other pane, ready to copy out of.
+/// Opens a backup's destination on the other side, ready to copy out of. The
+/// window is split for it.
 ///
 /// This IS the restore. A backup destination is an ordinary remote folder, so
 /// pointing the browser at it and letting the user copy back is a restore that
@@ -37,12 +41,16 @@ Future<String?> openBackupForRestore(WidgetRef ref, TransferTask task) async {
         'so this backup cannot be opened.';
   }
 
-  // The OTHER pane, deliberately: restoring is copying from the backup into
+  final active = ref.read(activePaneProvider);
+  if (!ref.context.mounted) return null;
+  if (splitFor(CommandScope(ref.context, ref)) case final why?) {
+    return 'The backup opens on a second side. $why.';
+  }
+
+  // The OTHER side, deliberately: restoring is copying from the backup into
   // wherever the user already is, and putting the backup where they were
   // standing would take away the destination.
-  final active = ref.read(activePaneProvider);
-  final target = active == 0 ? 1 : 0;
-  await ref.read(paneProvider(target).notifier).open(remote, path: split.path);
+  await openInOtherPane(ref, active, remote, split.path);
   return null;
 }
 
@@ -128,8 +136,6 @@ Future<void> showVersionCleanup(
                         for (final v in preview.candidates)
                           Text(
                             v.path,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: c.textMuted,
                               fontSize: 11,

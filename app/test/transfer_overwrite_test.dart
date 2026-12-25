@@ -559,6 +559,50 @@ void main() {
       );
     }
 
+    for (final beside in [true, false]) {
+      _test(
+        'the number goes after the whole name of a folder, beside it $beside',
+        {
+          'work:': {'src/v1.2/x.txt', 'src/b.tar.gz'},
+          'box:': {'v1.2/y.txt', 'b.tar.gz'},
+        },
+        (app) async {
+          await app.send(
+            ['v1.2', 'b.tar.gz'],
+            to: beside ? kDrive : kBox,
+            toPath: beside ? 'src' : '',
+          );
+          if (!beside) await app.answer('Keep both');
+          final to = beside ? 'work:src/' : 'box:';
+          expect(
+            app.client.transfers,
+            unorderedEquals([
+              'work:src/v1.2/ > ${to}v1.2 (2)/',
+              'work:src/b.tar.gz > ${to}b (2).tar.gz',
+            ]),
+          );
+        },
+      );
+    }
+
+    _test(
+      'an archive that is kept beside another one is numbered alike',
+      {
+        'box:': {'b.tar.gz'},
+      },
+      (app) async {
+        final asked = askWhereToWrite(
+          app.context,
+          app.ref,
+          'box:b.tar.gz',
+          folder: false,
+        );
+        await app.settle();
+        await app.answer('Keep both');
+        expect((await asked)?.dest, 'box:b (2).tar.gz');
+      },
+    );
+
     _test(
       'a linked folder on this computer is known to be a folder',
       {

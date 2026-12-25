@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../rclone/models/remote.dart';
 import '../state/browser_controller.dart';
 import '../state/file_ops.dart';
+import '../state/remote_about.dart';
 import 'dialog_body.dart';
 import 'op_failure.dart';
 import 'size_total.dart';
@@ -21,7 +24,7 @@ Future<void> showCompareDialog(BuildContext context, WidgetRef ref) async {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text(
-          'Open a remote in each pane (dual-pane view) to compare them.',
+          'Press Split and open a folder on each side to compare them.',
         ),
       ),
     );
@@ -329,6 +332,7 @@ class _SizeDialog extends ConsumerStatefulWidget {
 class _SizeDialogState extends ConsumerState<_SizeDialog> {
   (int, int, {int sizeless})? _size;
   String? _error;
+  final _job = CompareJob();
 
   @override
   void initState() {
@@ -336,9 +340,17 @@ class _SizeDialogState extends ConsumerState<_SizeDialog> {
     _run();
   }
 
+  @override
+  void dispose() {
+    unawaited(_job.cancel());
+    super.dispose();
+  }
+
   Future<void> _run() async {
     try {
-      final s = await ref.read(fileOpsProvider).folderSize(widget.fs);
+      final s = await ref
+          .read(fileOpsProvider)
+          .folderSize(widget.fs, job: _job);
       if (mounted) setState(() => _size = s);
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
@@ -423,6 +435,7 @@ Future<void> confirmEmptyTrash(
   final ok = await showDialog<bool>(
     context: context,
     builder: (dctx) => AlertDialog(
+      scrollable: true,
       backgroundColor: c.surfaceRaised,
       title: const Text('Empty trash'),
       content: Text(
@@ -444,11 +457,14 @@ Future<void> confirmEmptyTrash(
   );
   if (ok != true || !context.mounted) return;
   final messenger = ScaffoldMessenger.of(context);
+  final storage = ref.read(storageBookProvider.notifier);
   final done = await runOrReport(
     context,
     "Couldn't empty the trash (not every remote has one)",
     () => ref.read(fileOpsProvider).cleanup(remote),
   );
-  if (!done || !messenger.mounted) return;
+  if (!done) return;
+  storage.changed(remote);
+  if (!messenger.mounted) return;
   messenger.showSnackBar(const SnackBar(content: Text('Trash emptied.')));
 }

@@ -8,12 +8,16 @@ name: Play Store listing images
 # already in the repo and the API takes them directly, so the manual step was
 # only ever a habit.
 #
-#   docs/store/play/tv/     Android TV  (tvScreenshots)
-#   docs/store/play/phone/  phone       (phoneScreenshots)
+#   docs/store/play/tv/                 Android TV  (tvScreenshots)
+#   docs/store/play/store-ready/phone/  phone       (phoneScreenshots)
+#   docs/store/play/phone/ has the raw 1080x2400 ones, which the tool refuses.
 #
-# It writes IMAGES ONLY. It cannot change text, cannot attach a build, cannot
-# opt in to a form factor, and cannot publish — Play still holds the change as
-# a draft until someone reviews and sends it.
+# For the texts and the four screenshot sets together, use play-listing.yml. This
+# one is for a single slot, and for the icon, feature graphic and TV banner.
+#
+# It writes IMAGES ONLY. It cannot change text, cannot attach a build and cannot
+# opt in to a form factor. `apply` SENDS the images to Google's review, and they
+# are public when that is through. It refuses while other changes are in review.
 
 on:
   workflow_dispatch:
@@ -50,6 +54,11 @@ on:
 
 permissions:
   contents: read
+
+# One listing change at a time, together with play-listing.yml.
+concurrency:
+  group: play-store-page
+  cancel-in-progress: false
 
 jobs:
   images:

@@ -5,10 +5,10 @@ import '../../state/advanced_mode.dart';
 import '../../state/app_info.dart';
 import '../../state/build_flavor.dart';
 import '../../state/mount_policy.dart';
-import '../../state/pane_layout.dart';
 import '../../state/serve_policy.dart';
 import '../../state/shell_layout.dart';
 import '../bandwidth_control.dart';
+import '../commands/app_commands.dart';
 import '../inspector_panel.dart';
 import '../mount_panel.dart';
 import '../serve_panel.dart';
@@ -31,10 +31,13 @@ class ShellTopBar extends ConsumerWidget {
         ? null
         : ref.watch(appVersionProvider).valueOrNull;
     final inspectorOpen = ref.watch(inspectorVisibleProvider);
-    final singlePane = ref.watch(singlePaneProvider);
     final sidebarVisible = ref.watch(sidebarVisibleProvider);
     final jobsExpanded = ref.watch(jobsDockExpandedProvider);
     final advanced = ref.watch(advancedModeProvider);
+    watchCommands(ref);
+    final scope = CommandScope(context, ref);
+    final consoleOpen = AppCommands.console.isOn!(scope);
+    final noConsole = AppCommands.console.blocked(scope);
     return Container(
       height: 44,
       padding: const EdgeInsets.only(left: Space.x2, right: Space.x2),
@@ -54,37 +57,15 @@ class ShellTopBar extends ConsumerWidget {
             visualDensity: VisualDensity.compact,
           ),
           const SizedBox(width: Space.x1),
-          if (!chrome.compactBranding) ...[
-            Icon(Icons.cloud_sync_outlined, size: 20, color: c.primary),
-            const SizedBox(width: Space.x2),
-            Text(
-              'Airclone',
-              style: TextStyle(
-                color: c.text,
-                fontWeight: FontWeight.w600,
-                fontSize: 15,
-              ),
-            ),
-            const SizedBox(width: Space.x2),
-            Text(
-              version != null ? 'v$version' : 'alpha',
-              style: TextStyle(color: c.textFaint, fontSize: 11),
-            ),
-          ],
-          const Spacer(),
-          const BandwidthButton(),
-          IconButton(
-            onPressed: () =>
-                ref.read(singlePaneProvider.notifier).state = !singlePane,
-            icon: Icon(
-              singlePane ? Icons.splitscreen_outlined : Icons.splitscreen,
-              size: 18,
-            ),
-            tooltip: singlePane
-                ? 'Dual-pane view (commander)'
-                : 'Single-pane view',
-            color: singlePane ? c.textMuted : c.primary,
+          Expanded(
+            child: chrome.compactBranding
+                ? const SizedBox()
+                : LayoutBuilder(
+                    builder: (context, box) =>
+                        _brand(context, c, version, box.maxWidth),
+                  ),
           ),
+          const BandwidthButton(),
           IconButton(
             onPressed: () => ref.read(inspectorVisibleProvider.notifier).state =
                 !inspectorOpen,
@@ -94,6 +75,27 @@ class ShellTopBar extends ConsumerWidget {
                 : 'Show details (Ctrl+I)',
             color: inspectorOpen ? c.primary : c.textMuted,
           ),
+          if (AppCommands.console.applies(scope))
+            MergeSemantics(
+              child: Semantics(
+                toggled: consoleOpen,
+                child: IconButton(
+                  onPressed: noConsole != null
+                      ? null
+                      : () => AppCommands.console.call(
+                          CommandScope(context, ref),
+                        ),
+                  icon: const Icon(Icons.terminal, size: 18),
+                  tooltip:
+                      noConsole ??
+                      [
+                        'Console (Ctrl+J)',
+                        ?AppCommands.console.detail!(scope),
+                      ].join('\n'),
+                  color: consoleOpen ? c.primary : c.textMuted,
+                ),
+              ),
+            ),
           IconButton(
             onPressed: () => ref.read(jobsDockExpandedProvider.notifier).state =
                 !jobsExpanded,
@@ -146,6 +148,42 @@ class ShellTopBar extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+
+  /// The app's name and version. In a narrow window they leave their room to the
+  /// buttons, the version first.
+  Widget _brand(
+    BuildContext context,
+    AircloneColors c,
+    String? version,
+    double room,
+  ) {
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    final named = room >= 30 + 80 * scale;
+    return Row(
+      children: [
+        if (room >= 28)
+          Icon(Icons.cloud_sync_outlined, size: 20, color: c.primary),
+        if (named) ...[
+          const SizedBox(width: Space.x2),
+          Text(
+            'Airclone',
+            style: TextStyle(
+              color: c.text,
+              fontWeight: FontWeight.w600,
+              fontSize: 15,
+            ),
+          ),
+        ],
+        if (named && room >= 40 + 150 * scale) ...[
+          const SizedBox(width: Space.x2),
+          Text(
+            version != null ? 'v$version' : 'alpha',
+            style: TextStyle(color: c.textFaint, fontSize: 11),
+          ),
+        ],
+      ],
     );
   }
 }

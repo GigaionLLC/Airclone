@@ -7,7 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:airclone_rc/airclone_rc.dart';
 
-import '../../rclone/models/remote.dart';
 import '../../state/add_remote_controller.dart';
 import '../../state/reconnect.dart';
 import '../../state/remote_setup_recipes.dart';
@@ -99,8 +98,7 @@ class GuidedSetup extends ConsumerWidget {
     final recipe = recipeFor(state.provider?.name ?? '');
     final fields = guidedFields(state);
     final remoteNames = [
-      for (final r
-          in ref.watch(remotesProvider).valueOrNull ?? const <Remote>[])
+      for (final r in savedOnly(ref.watch(remotesProvider).valueOrNull))
         if (!r.isLocal) r.name,
     ];
 

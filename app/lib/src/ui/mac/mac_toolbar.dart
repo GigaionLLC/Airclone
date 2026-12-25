@@ -6,8 +6,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
+import '../../state/device_form.dart';
+import '../../state/pane_layout.dart' show singlePaneProvider;
 import '../commands/app_commands.dart';
 import '../layout_kit/menu.dart';
+import '../layout_kit/service_logo.dart';
 import '../layout_kit/text_size.dart';
 import '../layout_kit/transfers.dart';
 import '../title_bar_row.dart';
@@ -18,43 +21,86 @@ import 'mac_menu.dart';
 import 'mac_menus.dart';
 import 'mac_region.dart';
 import 'mac_search_field.dart';
+import 'mac_split_button.dart';
 import 'mac_style.dart';
 import 'mac_transfers.dart';
 
 /// What the window, a tab and the path bar call the open folder of [s]: the
-/// name of the remote at its top, and [macHome] on the start page.
-String macTitle(BrowserState s) => s.activeIsConsole
+/// name of the remote at its top, and [home] on the start page.
+String macTitle(BrowserState s, {String home = macHome}) => s.activeIsConsole
     ? 'Console'
-    : macFolderName(s.remote, s.remote == null ? '' : s.openFolder);
+    : macFolderName(s.remote, s.remote == null ? '' : s.openFolder, home: home);
 
-String macFolderName(Remote? remote, String path) => remote == null
-    ? macHome
+String macFolderName(Remote? remote, String path, {String home = macHome}) =>
+    remote == null
+    ? home
     : path.isEmpty
     ? remote.name
     : path.split('/').last;
 
-/// What the start page is called here, whatever the computer is.
+/// What the start page is called on a computer, as in the Finder of a Mac.
 const macHome = 'Computer';
+
+/// The same on [device]: a phone or a television is no computer. Files on it are
+/// also said to be stored there.
+String macHomeOn(DeviceForm device) =>
+    device == DeviceForm.desktop ? macHome : device.thisOneTitle;
+
+String macHomeName(WidgetRef ref) => macHomeOn(ref.watch(deviceFormProvider));
+
+/// The picture for it.
+Glyph macHomeGlyph(DeviceForm device) => switch (device) {
+  DeviceForm.phone || DeviceForm.tablet => Glyph.phone,
+  _ => Glyph.computer,
+};
+
+/// Whether it is a remote's name, which is not cut.
+bool macTitleIsRemote(BrowserState s) => s.openFolder.isEmpty;
+
+/// The room for the title, given how much [of] one title takes. It has room for
+/// that of either side and for that of a side that starts, so no button moves
+/// when the window is split or the other side is used.
+double macTitleRoom(
+  WidgetRef ref,
+  int pane,
+  String home,
+  double Function(String title, bool remote) of,
+) {
+  final sides = ref.watch(singlePaneProvider) ? [pane] : const [0, 1];
+  var room = of(home, true);
+  for (final side in sides) {
+    final (title, remote) = ref.watch(
+      paneProvider(
+        side,
+      ).select((p) => (macTitle(p, home: home), macTitleIsRemote(p))),
+    );
+    room = max(room, of(title, remote));
+  }
+  return room;
+}
 
 /// What leaves the toolbar for the (...) menu when there is no room, in this
 /// order. The transfers stay longest: people look for them where they were.
-/// Back, the title and the search never leave.
-enum MacToolbarPart { share, views, transfers }
+/// Back, the title, Split and the search never leave, only the word beside the
+/// sign of Split does, before anything else.
+enum MacToolbarPart { share, console, views, transfers }
 
 /// What fits in [room], the search included: [round] is the width of its button,
 /// which is all of it that shows when it has no room either. [before] is what
-/// stands before Back.
-({Set<MacToolbarPart> parts, double search}) macToolbarFit(
+/// stands before Back, and [word] what the word of Split takes.
+({Set<MacToolbarPart> parts, bool word, double search}) macToolbarFit(
   double room, {
   required double title,
   required double round,
   required bool searching,
   double before = 0,
+  double word = 0,
 }) {
   const gap = MacSizes.toolbarGap;
   final widths = {
     MacToolbarPart.transfers: round + 2 + gap,
     MacToolbarPart.share: MacSizes.selectedViewWidth,
+    MacToolbarPart.console: MacSizes.selectedViewWidth,
     MacToolbarPart.views: MacSizes.viewsWidth + gap,
   };
   const more = MacSizes.selectedViewWidth + 2;
@@ -65,12 +111,20 @@ enum MacToolbarPart { share, views, transfers }
       MacSizes.titleGap +
       title +
       gap +
+      more + // Split, which is as wide
+      gap +
       more +
       gap +
       gap;
   final least = searching ? 180.0 : round;
   final parts = {...MacToolbarPart.values};
-  double left() => room - fixed - parts.fold(0.0, (w, p) => w + widths[p]!);
+  var worded = true;
+  double left() =>
+      room -
+      fixed -
+      (worded ? word : 0) -
+      parts.fold(0.0, (w, p) => w + widths[p]!);
+  if (left() < least) worded = false;
   for (final p in MacToolbarPart.values) {
     if (left() >= least) break;
     parts.remove(p);
@@ -81,6 +135,7 @@ enum MacToolbarPart { share, views, transfers }
   final free = spare <= 200 ? spare : 200 + (spare - 200) / 2;
   return (
     parts: parts,
+    word: worded,
     search: searching || free >= 130
         ? free.clamp(min(round, 110), MacSizes.searchWidth).toDouble()
         : round,
@@ -98,7 +153,10 @@ class MacToolbar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = MacStyle.of(context);
     final pane = ref.watch(activePaneProvider);
-    final title = ref.watch(paneProvider(pane).select(macTitle));
+    final home = macHomeName(ref);
+    final title = ref.watch(
+      paneProvider(pane).select((p) => macTitle(p, home: home)),
+    );
     final searches = ref.watch(paneProvider(pane).select(macSearching));
     final focus = ref.watch(paneFilterFocusProvider(pane));
     final besides = besidesSidebar && ref.watch(macSideMovesWindowProvider);
@@ -106,12 +164,14 @@ class MacToolbar extends ConsumerWidget {
     final round = s.size.capsule;
     // Some of it always stays empty, to move the window by.
     // The name of a remote gets more room than that of a folder.
-    final remote = ref.watch(
-      paneProvider(pane).select((p) => p.openFolder.isEmpty),
-    );
-    final titleWidth = (macTextWidth(context, title, s.titleText) + 32).clamp(
-      72.0,
-      (remote ? 400 : 220) * textScaleOf(context),
+    final titleWidth = macTitleRoom(
+      ref,
+      pane,
+      home,
+      (title, remote) => (macTextWidth(context, title, s.titleText) + 32).clamp(
+        72.0,
+        (remote ? 400 : 220) * textScaleOf(context),
+      ),
     );
     void history(BuildContext context, Rect button) =>
         showMacHistory(context, ref, pane, button);
@@ -131,6 +191,7 @@ class MacToolbar extends ConsumerWidget {
                 title: titleWidth,
                 round: round,
                 searching: focus.hasFocus || searches,
+                word: MacSplitButton.wordWidth(context),
                 before: besidesSidebar
                     ? 0
                     : MacSizes.toolbarGap + MacSizes.selectedViewWidth,
@@ -197,8 +258,12 @@ class MacToolbar extends ConsumerWidget {
                     ),
                   ],
                   gap,
+                  MacSplitButton(word: fit.word),
+                  gap,
                   MacCapsule(
                     children: [
+                      if (fit.parts.contains(MacToolbarPart.console))
+                        MacCommandButton(AppCommands.console),
                       if (fit.parts.contains(MacToolbarPart.share))
                         MacCommandButton(AppCommands.share),
                       MacMoreButton(
@@ -249,14 +314,23 @@ void showMacHistory(
   final tab = ctrl.currentTab;
   final places = ctrl.places;
   final now = ctrl.placeIndex;
+  final device = ref.read(deviceFormProvider);
   showMacMenuRows(context, [
     for (var i = min(places.length - 1, now + 12); i >= max(0, now - 12); i--)
       KitMenuItem(
-        label: macFolderName(places[i].remote, places[i].path),
-        art: MacIcon(
-          places[i].remote == null
-              ? Glyph.computer
-              : macFolderGlyph(places[i].remote!, places[i].path),
+        label: macFolderName(
+          places[i].remote,
+          places[i].path,
+          home: macHomeOn(device),
+        ),
+        art: ServiceLogo(
+          places[i].remote,
+          path: places[i].path,
+          child: MacIcon(
+            places[i].remote == null
+                ? macHomeGlyph(device)
+                : macFolderGlyph(places[i].remote!, places[i].path),
+          ),
         ),
         mark: CommandMark.radio,
         on: i == now,
@@ -367,6 +441,7 @@ class MacMoreButtonState extends ConsumerState<MacMoreButton> {
         if (gone.isNotEmpty)
           [
             if (gone.contains(MacToolbarPart.share)) AppCommands.share,
+            if (gone.contains(MacToolbarPart.console)) AppCommands.console,
             if (gone.contains(MacToolbarPart.transfers)) _transfers,
           ],
         ...macMenuGroups(MacMenu.more),

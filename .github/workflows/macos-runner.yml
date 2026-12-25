@@ -52,13 +52,15 @@ concurrency:
 
 jobs:
   window-behaviour:
-    runs-on: ${{ inputs.runner || (github.event_name != 'pull_request' && vars.MAC_RUNNER) || 'macos-latest' }}
+    # For a pull request from a fork or from Dependabot this asks for GitHub's Mac.
+    # What else keeps their code off ours is in ci.yml.
+    runs-on: ${{ inputs.runner || (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]') && vars.MAC_RUNNER || 'macos-latest' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       # Pinned to the release pin. A floating channel would test a different
       # embedder than the one that ships.
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2  # v2.23.0
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc  # v2.24.0
         with: { channel: stable, flutter-version: 3.47.0, cache: true }
       # super_native_extensions (drag-out) builds a Rust crate via cargokit.
       - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87  # stable branch

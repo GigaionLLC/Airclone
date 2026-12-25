@@ -5,6 +5,9 @@ import 'dialog_body.dart';
 import 'file_op_dialogs.dart' show dialogButtonStyle;
 import 'theme/tokens.dart';
 
+/// So many names are all built at once.
+const _few = 20;
+
 /// Asks how to handle [collisions] of [total] pasted items that already exist
 /// at the destination. Those of them in [folders] are folders there: they are
 /// not replaced as a whole but merged, and the words say so. Those in [unlike]
@@ -31,9 +34,12 @@ Future<ConflictChoice> showCopyConflictDialog(
   final merged = collisions
       .where((name) => folders.contains(name) && !unlike.contains(name))
       .length;
+  Widget line(String name) =>
+      Text(name, style: TextStyle(color: c.text, fontSize: 12));
   final choice = await showDialog<ConflictChoice>(
     context: context,
     builder: (_) => AlertDialog(
+      scrollable: true,
       backgroundColor: c.surfaceRaised,
       title: Text(
         total == 1
@@ -66,18 +72,22 @@ Future<ConflictChoice> showCopyConflictDialog(
                 color: c.surfaceSunken,
                 borderRadius: BorderRadius.circular(Radii.md),
               ),
-              // Builds only the names in view: there can be thousands.
-              child: ListView.builder(
-                shrinkWrap: true,
-                padding: EdgeInsets.zero,
-                itemCount: n,
-                itemBuilder: (_, i) => Text(
-                  collisions[i],
-                  style: TextStyle(color: c.text, fontSize: 12),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
+              child: n <= _few
+                  ? SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [for (final name in collisions) line(name)],
+                      ),
+                    )
+                  // Builds only the names in view: there can be thousands.
+                  : SizedBox(
+                      height: 140,
+                      child: ListView.builder(
+                        padding: EdgeInsets.zero,
+                        itemCount: n,
+                        itemBuilder: (_, i) => line(collisions[i]),
+                      ),
+                    ),
             ),
             if (merged > 0) ...[
               const SizedBox(height: Space.x3),

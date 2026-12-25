@@ -12,6 +12,7 @@ import '../layouts/layout_page.dart';
 import '../layouts/layout_session.dart';
 import '../layouts/layout_spec.dart';
 import '../settings_screen.dart' show TitleBarSettingsRow;
+import '../layout_kit/explorer_places_row.dart';
 import '../theme/tokens.dart';
 import 'mac_enter_hint.dart';
 import 'mac_file_area.dart';
@@ -40,7 +41,11 @@ final macSpec = LayoutSpec(
     LayoutPart.compact,
   }),
   extras: {MoreCommands.hiddenItems.id},
-  settings: const [TitleBarSettingsRow(), MacEnterSettingsRow()],
+  settings: const [
+    TitleBarSettingsRow(),
+    ExplorerPlacesSettingsRow(),
+    MacEnterSettingsRow(),
+  ],
   enter: (ref, {required keepTabs}) =>
       ref.read(layoutSessionProvider(AppLayout.mac).notifier).enter(),
   leave: (ref, {required keepTabs}) {

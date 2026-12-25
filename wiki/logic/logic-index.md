@@ -28,7 +28,7 @@ data at least once; the rest decide what the product may honestly promise before
 
 | Helper | Where | What it decides |
 | :--- | :--- | :--- |
-| `planPaste` / `uniqueName` | [`name_conflict.dart`](../../app/lib/src/state/name_conflict.dart) | Names → the concrete transfer list under Skip / Replace / Keep-both. `uniqueName` puts the counter before the extension (`report (2).pdf`) and counts against names already handed out in the same batch. |
+| `planPaste` / `uniqueName` | [`name_conflict.dart`](../../app/lib/src/state/name_conflict.dart) | Names → the concrete transfer list under Skip / Replace / Keep-both. `uniqueName` puts the counter before the extension (`report (2).pdf`), before the whole of `.tar.gz` and after the whole name of a folder (`numberedName`, the one function that makes such names), and counts against names already handed out in the same batch. |
 | `syncTargetRefusal` | [`sync_source.dart`](../../app/lib/src/state/sync_source.dart) | Whether a source/destination pair overlaps (identical or nested, either direction, case-insensitive, `\` normalized) — and therefore must be **refused**, not warned about. A shared name prefix is not containment. |
 | `previewFrom` / `previewConfig` | [`sync_preview.dart`](../../app/lib/src/state/sync_preview.dart) | An `operations/check` comparison → what a transfer would create, overwrite and delete under this mode and these flags; and the minimal `_config` a preview must compare under so its idea of "differs" matches the run's. |
 | `hiddenForBackend` | [`undecryptable_names.dart`](../../app/lib/src/state/undecryptable_names.dart) | How many entries rclone withheld from one listing may honestly be attributed to this pane. Errs toward a miss, never a false alarm. |

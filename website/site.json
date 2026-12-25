@@ -1,0 +1,18 @@
+{
+  "address": "",
+  "comment": "address: where the site is online, with https:// and a slash at the end. Empty: no canonical address, no sitemap.xml, no robots.txt, no picture for sharing. The build also takes --address=https://...",
+  "repo": "https://github.com/GigaionLLC/Airclone",
+  "sharePicture": "assets/share.png",
+  "resourceHosts": [],
+  "chapters": [
+    { "title": "Start", "files": ["getting-started", "installing", "google-drive", "platforms"] },
+    { "title": "Files and folders", "files": ["browsing", "transferring", "mount-and-share"] },
+    { "title": "Backups and schedules", "files": ["backup", "scheduling", "photos-android", "tray"] },
+    { "title": "On other devices", "files": ["config-and-devices", "web-ui", "docker"] },
+    { "title": "When you need it", "files": ["troubleshooting", "console"] }
+  ],
+  "signs": {
+    "default": { "✅": ["yes", "Yes"], "❌": ["no", "No"], "⚠": ["note", "Yes, with a condition"], "⏳": ["wait", "Not yet"], "🧪": ["test", "Tested by us"], "❔": ["ask", "Expected to work"] },
+    "installing": { "✅": ["yes", "Confirmed by users"], "❌": ["no", "Not supported"] }
+  }
+}

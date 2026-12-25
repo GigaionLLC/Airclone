@@ -36,7 +36,7 @@ final macSettingsPage = AppCommand(
 final _importQr = AppCommand(
   id: 'importQr',
   label: (_) => 'Import with a QR code\u2026',
-  run: (s) => showScanFromDesktopSheet(s.context),
+  run: (s) => importConfigByQr(s.context),
 );
 
 final _everything = AppCommand(
@@ -49,11 +49,12 @@ List<List<AppCommand>> macCompactMore(CommandScope s) => s.remote == null
     ? [
         [
           AppCommands.addRemote,
+          AppCommands.quickConnect,
           _importQr,
           AppCommands.encryptRemote,
           AppCommands.addLocation,
         ],
-        [AppCommands.newTab],
+        [AppCommands.newTab, AppCommands.splitView],
         [_everything],
         [macSettingsPage],
       ]
@@ -79,6 +80,7 @@ List<List<AppCommand>> macCompactMore(CommandScope s) => s.remote == null
           AppCommands.pin,
           AppCommands.searchSubfolders,
           AppCommands.newTab,
+          AppCommands.splitView,
         ],
         [_everything],
       ];

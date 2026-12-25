@@ -4,6 +4,7 @@ import 'package:airclone_rc/airclone_rc.dart';
 import '../rclone/models/remote.dart';
 import 'bucket_folders.dart';
 import 'engine_controller.dart';
+import 'server_links.dart';
 import 'set_aside.dart';
 import 'transfer_options.dart';
 
@@ -35,14 +36,15 @@ class _LostJob extends RcloneException {
   _LostJob(super.method, super.message);
 }
 
-/// Cancels a long [FileOps.compare] or the delete of a folder.
+/// Cancels a long [FileOps.compare], the delete of a folder, or as many counts of
+/// [FileOps.folderSize] as it was given to.
 ///
 /// A comparison over a large tree runs for minutes, and until now the dialog
 /// offered no way out: closing it left the job running on the engine. Holding
 /// the jobid is what makes a real cancel possible rather than a cosmetic one.
 class CompareJob {
   RcloneClient? _client;
-  int? _jobid;
+  final _jobids = <int>{};
   bool _cancelled = false;
 
   /// True once [cancel] has been called. [FileOps.compare] returns null.
@@ -50,21 +52,23 @@ class CompareJob {
 
   void _attach(RcloneClient client, int jobid) {
     _client = client;
-    _jobid = jobid;
+    _jobids.add(jobid);
   }
 
-  /// Stops the running comparison. Safe before the job exists and safe twice.
+  /// It has ended, so there is nothing to stop any more.
+  void _detach(int jobid) => _jobids.remove(jobid);
+
+  /// Stops what is running. Safe before the job exists and safe twice.
   Future<void> cancel() async {
     _cancelled = true;
     final c = _client;
-    final j = _jobid;
-    if (c == null || j == null) return;
-    try {
-      await RcApi(c).job.stop(j);
-    } catch (_) {
-      // Best effort: the job may already have finished. The caller has stopped
-      // waiting either way, and a failed stop must not surface as an error.
-    }
+    if (c == null) return;
+    await Future.wait([
+      for (final j in _jobids)
+        // Best effort: the job may already have finished. The caller has stopped
+        // waiting either way, and a failed stop must not surface as an error.
+        RcApi(c).job.stop(j).then((_) {}, onError: (_) {}),
+    ]);
   }
 }
 
@@ -299,6 +303,25 @@ class FileOps {
     Set<String> names,
   ) async {
     const method = 'sync/move';
+    // The engine follows it, and would rename the folder that it leads to. Where
+    // it moves file by file, it would also empty what a link in it leads to.
+    final links = ServerLinks(client);
+    final from = (fs: r.fs, path: join(parent, oldName));
+    if (await links.isLink(from)) {
+      throw RcloneException(
+        method,
+        '"$oldName" is a link to another folder on the server. It cannot be '
+        'renamed from here, and nothing was changed.',
+      );
+    }
+    if (await links.linkInRename(from) case final link?) {
+      throw RcloneException(
+        method,
+        '"$link" in it is a link to another folder on the server, and renaming '
+        'would empty that folder: the files are moved one by one here. Nothing '
+        'was changed.',
+      );
+    }
     // An engine on Windows reads a backslash in an fs as a path separator, so
     // this would move another folder, or move this one into a new folder.
     if ('$parent$oldName$newName'.contains(r'\')) {
@@ -329,7 +352,6 @@ class FileOps {
     final candidates = [oldName, newName, ?temp];
     // Object storage does not move folders, only the files in them.
     final folders = BucketFolders(client);
-    final from = (fs: r.fs, path: join(parent, oldName));
     final inside = await folders.needsKeeper(from)
         ? ['', ...await folders.foldersIn(from)]
         : null;
@@ -539,7 +561,7 @@ class FileOps {
     final client = _clientFor('operations/purge');
     if (await RcApi(client).operations.stat(r.fs, path) == null) return;
     if (r.isDisk) return _deleteDiskFolder(client, r, path, null);
-    await _purge(client, r.fs, path, null);
+    await _deleteServerFolder(client, r, path, null);
   }
 
   /// Which of [candidates] are folders in [parent] now, or null when it can't be
@@ -651,11 +673,20 @@ class FileOps {
       // On a disk the way it is listed: otherwise a link is not found. It is the
       // link that goes.
       final fs = r.isDisk ? r.listFs : r.fs;
-      await RcApi(client).operations.deleteFile(fs, remote);
+      try {
+        await RcApi(client).operations.deleteFile(fs, remote);
+      } on RcloneException catch (e) {
+        // A link to nothing looks like a file that is not there.
+        if (r.isDisk ||
+            !e.message.contains('not found') ||
+            !await ServerLinks(client).clearBroken((fs: fs, path: remote))) {
+          rethrow;
+        }
+      }
       return;
     }
     if (r.isDisk) return _deleteDiskFolder(client, r, remote, job);
-    await _purge(client, r.fs, remote, job);
+    await _deleteServerFolder(client, r, remote, job);
     // The engine leaves the markers of other tools, and the folder with them.
     final folders = BucketFolders(client);
     final at = (fs: r.fs, path: remote);
@@ -692,6 +723,35 @@ class FileOps {
     await _purge(client, fs, remote, job);
   }
 
+  /// On an SFTP server the same goes for every link in the folder too, and the
+  /// engine does not say what is one. So these go first (see [ServerLinks]). When
+  /// one cannot be removed, or it is not known what is behind the remote, this
+  /// throws and nothing is deleted.
+  Future<void> _deleteServerFolder(
+    RcloneClient client,
+    Remote r,
+    String remote,
+    CompareJob? job,
+  ) async {
+    final links = ServerLinks(client);
+    final noLinks = await links.without(r.fs);
+    if (noLinks == r.fs) return _purge(client, r.fs, remote, job);
+    final at = (fs: r.fs, path: remote);
+    bool stopped() => job?.cancelled ?? false;
+    if (!await links.clear(at, stopped: stopped)) return;
+    try {
+      // Follows none that has come meanwhile.
+      return await _purge(client, noLinks, remote, job);
+    } on _LostJob {
+      rethrow;
+    } on RcloneException {
+      if (stopped()) rethrow;
+    }
+    // Links to files are left, which it did not see. Those are safe to delete.
+    if (!await links.clear(at, stopped: stopped, begun: true)) return;
+    await _purge(client, r.fs, remote, job);
+  }
+
   Future<void> _purge(
     RcloneClient client,
     String fs,
@@ -711,17 +771,20 @@ class FileOps {
     await _finished(client, method, jobid, patience: 10);
   }
 
-  /// Waits for job [jobid] and throws when it failed. The engine may leave up to
-  /// [patience] status calls in a row unanswered before this gives up on it.
-  Future<void> _finished(
+  /// Waits for job [jobid], returns its answer, and throws when it failed. The
+  /// engine may leave up to [patience] status calls in a row unanswered before
+  /// this gives up on it. It waits no longer once [unless] is cancelled.
+  Future<Map<String, dynamic>> _finished(
     RcloneClient client,
     String method,
     int jobid, {
     int patience = 0,
+    CompareJob? unless,
   }) async {
     var wait = const Duration(milliseconds: 50);
     var missed = 0;
     while (true) {
+      if (unless?.cancelled ?? false) throw RcloneException(method, 'Stopped.');
       Map<String, dynamic>? st;
       try {
         st = await RcApi(client).job.status(jobid);
@@ -737,7 +800,9 @@ class FileOps {
         }
       }
       if (st != null && st['finished'] == true) {
-        if (st['success'] == true) return;
+        if (st['success'] == true) {
+          return (st['output'] as Map?)?.cast<String, dynamic>() ?? const {};
+        }
         final err = (st['error'] ?? '').toString();
         throw RcloneException(method, err.isEmpty ? 'failed' : err);
       }
@@ -849,11 +914,32 @@ class FileOps {
   /// `remote:path` filesystem spec; `bytes` may be negative when unknown, and
   /// leaves out the `sizeless` files, whose size the backend does not know. A
   /// file that only keeps a folder ([kFolderKeeper]) does not count.
-  Future<(int count, int bytes, {int sizeless})> folderSize(String fs) async {
-    final client = _clientFor('operations/size');
-    final res = await RcApi(
-      client,
-    ).operations.size(fs, extra: const {'_filter': kNoFolderKeepers});
+  ///
+  /// The engine lists the whole tree for it, which can take many minutes, so it
+  /// runs as a job like [compare]. Cancel [job] when nobody wants the answer any
+  /// more: this then throws, and the engine stops counting.
+  Future<(int count, int bytes, {int sizeless})> folderSize(
+    String fs, {
+    CompareJob? job,
+  }) async {
+    const method = 'operations/size';
+    final client = _clientFor(method);
+    if (job?.cancelled ?? false) throw RcloneException(method, 'Stopped.');
+    var res = await RcApi(client).operations.size(
+      fs,
+      extra: const {'_filter': kNoFolderKeepers, '_async': true},
+    );
+    // Without a number it is the answer.
+    if (res['jobid'] case final num id) {
+      final jobid = id.toInt();
+      job?._attach(client, jobid);
+      if (job?.cancelled ?? false) await job!.cancel();
+      try {
+        res = await _finished(client, method, jobid, patience: 10, unless: job);
+      } finally {
+        job?._detach(jobid);
+      }
+    }
     int n(Object? v) => v is num ? v.toInt() : 0;
     return (n(res['count']), n(res['bytes']), sizeless: n(res['sizeless']));
   }

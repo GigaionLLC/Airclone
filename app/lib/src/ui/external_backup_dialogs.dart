@@ -230,7 +230,7 @@ class _SetupDialogState extends ConsumerState<_SetupDialog> {
               style: TextStyle(color: c.text, fontSize: 12),
             ),
             const SizedBox(height: Space.x2),
-            _bullet(c, 'any app on this phone with file access can read it;'),
+            _bullet(c, 'any app on this device with file access can read it;'),
             _bullet(
               c,
               'it is copied by device backups, phone-to-phone transfers, and '

@@ -56,7 +56,7 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2  # v2.23.0
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc  # v2.24.0
         with: { channel: stable, flutter-version: 3.47.0, cache: true }
       - uses: actions/setup-go@v7
         # cache:false - the build script synthesizes its pinning module under
@@ -79,7 +79,7 @@ jobs:
           for arch in arm64 x86_64; do
             echo "-- $arch --"
             for sym in RcloneInitialize RcloneFinalize RcloneRPC RcloneFreeString; do
-              nm -arch "$arch" -g "$A" 2>/dev/null | grep -q " T _${sym}$" \
+              [ "$(nm -arch "$arch" -g "$A" 2>/dev/null | grep -c " T _${sym}$")" -gt 0 ] \
                 || { echo "::error::_${sym} missing from the $arch simulator slice"; exit 1; }
               echo "  _${sym} exported"
             done
@@ -220,7 +220,12 @@ jobs:
           xcrun simctl launch "$UDID" com.gigaionllc.airclone || \
             echo "::warning::launch returned non-zero"
           sleep "$RUN_SECONDS"
-          if xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -q gigaionllc.airclone; then
+          # Read the whole list first. `launchctl list | grep -q` under pipefail
+          # says "not running" about a running app: grep -q leaves at the first
+          # match, launchctl dies writing the rest, and pipefail reports that.
+          # It did so on 2026-12-23, over a picture of the running app.
+          JOBS="$(xcrun simctl spawn "$UDID" launchctl list 2>/dev/null)"
+          if [[ "$JOBS" == *gigaionllc.airclone* ]]; then
             echo "ALIVE=yes" >> "$GITHUB_ENV"
           else
             echo "ALIVE=no" >> "$GITHUB_ENV"

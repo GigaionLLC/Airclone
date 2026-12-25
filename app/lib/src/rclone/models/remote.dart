@@ -1,5 +1,14 @@
 import 'package:flutter/foundation.dart';
 
+/// At the end of the name of every remote that Quick Connect opened. It is not
+/// seen, and rclone allows it in no name: so such a remote is never mixed up with
+/// one of the config, whatever that is called and whenever it is added.
+const kTemporaryMark = '\u200b';
+
+/// Whether [fs], or the name of a remote, is one that is gone when Airclone closes.
+/// Nothing about it may be written down.
+bool isTemporaryFs(String fs) => fs.split(':').first.endsWith(kTemporaryMark);
+
 /// A browsable location: a configured rclone remote, or a synthetic local-disk peer.
 ///
 /// [fs] is the rclone "filesystem" prefix passed to RC calls:
@@ -14,6 +23,9 @@ class Remote {
     required this.fs,
     this.isLocal = false,
     this.sharesGoogleSignIn = false,
+    this.service,
+    this.folder = '',
+    this.temporary = false,
   });
 
   /// Config name (no trailing colon), or a label for local disks.
@@ -31,6 +43,21 @@ class Remote {
   /// Signed in to Google with rclone's shared client id. Known only of a remote
   /// from `remotesProvider`, and no part of what makes two of them equal.
   final bool sharesGoogleSignIn;
+
+  /// The service it leads to (`serviceIdOf`), for its logo. Known only of a remote
+  /// from `remotesProvider` and of a folder that a program such as OneDrive keeps
+  /// on this computer, and no part of what makes two of them equal.
+  final String? service;
+
+  /// The folder of the side bar it is in, such as `Work/Clients`, as written in the
+  /// config (`cloud_folders.dart`). Empty for none, and no part of what makes two
+  /// of them equal.
+  final String folder;
+
+  /// Opened with Quick Connect: it is in no config, and gone when Airclone closes.
+  /// Whatever outlives that has to leave it out. No part of what makes two of them
+  /// equal.
+  final bool temporary;
 
   /// The `fs` to LIST this remote with, which is not always [fs] — see
   /// [listFsFor] for why a local listing needs a different one.

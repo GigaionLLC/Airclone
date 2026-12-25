@@ -55,10 +55,14 @@ class LinuxDragLabel extends StatelessWidget {
     super.key,
     required this.glyph,
     required this.text,
+    this.sentence = false,
     this.ring,
   });
   final Glyph glyph;
   final String text;
+
+  /// Not a name: its lines end between words.
+  final bool sentence;
   final Widget? ring;
 
   @override
@@ -82,7 +86,11 @@ class LinuxDragLabel extends StatelessWidget {
             child: ring ?? LinuxIcon(glyph),
           ),
           const SizedBox(width: LinuxSizes.tabInset),
-          Flexible(child: OverflowName(text, style: s.body)),
+          Flexible(
+            child: sentence
+                ? Text(text, style: s.body)
+                : OverflowName(text, style: s.body),
+          ),
         ],
       ),
     );

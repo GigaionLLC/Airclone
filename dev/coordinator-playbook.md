@@ -21,7 +21,7 @@ this page and AGENT.md disagree, AGENT.md wins. Stop and report the difference.
 | Open a branch and PR for docs, tests, tooling or app code | Agent | Nothing ships until merge |
 | Merge your own PR once every check is green | Agent | CI is the gate. Not for carve-outs (below) |
 | Merge a Dependabot actions PR | Agent, after the checks in step 6 | It changes workflows, so read the diff |
-| Merge an outside contributor's PR | Agent, only after the CLA check in step 5 | Gigaion must own every line |
+| Merge an outside contributor's PR | Agent, only after step 5 | Gigaion, LLC must own, or be allowed to license, every line |
 | Post any reply on an issue or discussion | **Jake's OK** for that reply | Public words in Jake's name |
 | Close an issue without a reply, label, or transfer | Agent | Housekeeping, but say why in your notes |
 | Anything in a carve-out: signing, secrets, security review, money | **Claude or Jake** | A DeepSeek coordinator writes a brief for the Opus advisor and stops |
@@ -40,7 +40,6 @@ does not merge.
 ## ⛔ NEVER
 
 - **Never check out, build or run an outside PR's code on this machine** ([AGENT.md](../AGENT.md) rule 19). Read it on GitHub.
-- **Never merge on the colour of the `Airclone CLA` check alone.** Read the bot comment and the `cla-signatures` ledger (rule 19).
 - **Never post a public reply without Jake's OK** for that reply.
 - **Never paste store IDs, submission IDs, account emails or secret values** into an issue, PR, commit or doc. The repo is public. Run ids are fine.
 - **Never read `.env`, `dev/secrets/dev-profile.env` or vault notes** unless the task needs one named value, and never copy it anywhere.
@@ -48,7 +47,6 @@ does not merge.
 - **Never push a final `vX.Y.Z` tag** unless Jake asked for that release. It ships to every store.
 - **Never edit `.github/workflows/` while a ship run is in progress.**
 - **Never poll faster than 90 s** (GitHub's secondary rate limit).
-- **Never delete or rewrite the `cla-signatures` branch** (protected by a ruleset).
 
 ---
 
@@ -95,12 +93,12 @@ Retry-safe: all read-only. Write what you found into the state file before you s
 7. **Open the PR.** `gh pr create --base main --head <branch> --title "..." --body-file <file>`.
    Body: what changed, what was verified and how, what was **not** verified. It ends with the generated-by line.
 8. **Wait for checks.** `gh pr checks <n> --watch --interval 90`. Needed: `analyze-test`, `docs`, `rclone-pin`,
-   `cla`, `Airclone CLA`, the three `package-airclone-rc` jobs. Red: read the log, fix, push again. Never merge red.
+   the three `package-airclone-rc` jobs. Red: read the log, fix, push again. Never merge red.
 9. **Carve-out?** Run `python3 tool/carveout_paths.py --base origin/main` (an outside PR: `gh pr diff <n> > /tmp/pr.diff`
    then `--diff-file /tmp/pr.diff`). Exit 0: go on. Exit 3: SECURITY or SIGNING stops here for a written review
    (brief: PR number, the files, what to check); merge only after "no high findings". No reviewer available: it waits,
    note it as an open item. MONEY: Jake only. The tool is a floor, not a review: the carve-out list above still applies.
-10. **Merge.** Our own pull request: `git push origin <sha>:main`, the commit whose checks passed ([AGENT.md](../AGENT.md) rule 21 says why), then delete the branch. Somebody else's: `gh pr merge <n> --squash --delete-branch`. Success: `gh pr view <n> --json state` says `MERGED`.
+10. **Merge.** Our own pull request: `gh pr merge <n> --rebase --delete-branch`. Somebody else's: `gh pr merge <n> --squash --delete-branch`. A direct push to `main` is refused ([AGENT.md](../AGENT.md) rule 22). Success: `gh pr view <n> --json state` says `MERGED`.
 11. **Clean up.** `git -C ~/git/Airclone worktree remove ../Airclone-wt-<slug>`. If it says "not a working tree",
     `--delete-branch` already removed it: check `git -C ~/git/Airclone worktree list`. Then
     `git -C ~/git/Airclone pull --ff-only`.
@@ -116,12 +114,12 @@ until the fix is in a release users can download. Show Jake the draft; post only
 ## 5. Outside pull requests
 
 1. Read the diff on GitHub (`gh pr diff <n>`). Do not check it out (rule 19).
-2. Let hosted CI run it. A first-time contributor's run may need approval in the Actions tab: that is Jake's click.
-3. CLA: read the bot's sticky comment, then check the ledger (`signatures/cla.json` on branch `cla-signatures`,
-   matched by GitHub account id and CLA version, see `tool/cla_check.py`):
-   `gh api "repos/GigaionLLC/Airclone/contents/signatures/cla.json?ref=cla-signatures" -q .content | base64 -d`
-   and `gh api users/<login> -q .id`. A 404 means the branch does not exist yet: nobody has signed, so it
-   cannot merge.
+2. Let hosted CI run it. A run of an outside contributor waits for approval in the Actions tab: that is Jake's click.
+   Before it, look whether the diff touches `.github/`. A pull request brings its own copy of the workflows, so it can
+   change `runs-on` and ask for our own machines. If it does that, do not approve the run.
+3. Rights: contributing transfers the copyright to Gigaion, LLC ([terms](../CONTRIBUTING.md#your-contribution-and-its-rights)), nobody signs. Stop and ask
+   Jake if the author took the sentence out of the description or objects to it, if code comes from somewhere else, or if it
+   is a large piece of work.
 4. Review it like your own change. Anything in the carve-outs: advisor review first.
 5. Merge (step 3.10). Thank the contributor only with Jake's OK on the words.
 
@@ -144,7 +142,6 @@ Monthly, grouped, prefix `ci`. Actions are pinned by full SHA with a `# version`
 | `git worktree remove` fails: permission denied on build files | A Docker build left root-owned files | Check the path is the worktree, then `docker run --rm -v "$PWD/../Airclone-wt-<slug>":/w alpine find /w -mindepth 1 -delete`, then `git worktree prune`. Never with an empty or wrong path |
 | Push rejected over HTTPS for a workflow file | gh token lacks `workflow` scope | Push over SSH (step 3.6) |
 | GitHub secondary rate limit | Parallel or fast polling | One watcher, 90 s |
-| `CLA` run ends in `startup_failure` (0 s, "workflow file issue"); the required `Airclone CLA` status never posts, so a green PR is BLOCKED | GitHub blocks `pull_request_target` on public repos unless an Actions policy allows it (enforced from 2026-12-02; first hit 2026-12-06) | Check the repo policy exists: `gh api -H "X-GitHub-Api-Version: 2026-03-10" repos/GigaionLLC/Airclone/actions/policies`. It must list `CLA workflow: allow pull_request_target` (active, `workflow_path` = `.github/workflows/cla.yml` only, events `pull_request_target` + `issue_comment`; created 2026-12-08, id 26602). Missing: recreate it with that body via `POST` on the same path (repo admin). Then close and reopen the PR to rerun `CLA`. Never widen it to other workflows |
 | `check-workflows.py` fails on a comment | An empty `${{ }}` anywhere, comments included, breaks the file | Remove it |
 
 ## 8. When to ask the Opus advisor

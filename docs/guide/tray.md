@@ -74,7 +74,7 @@ hidden in the tray each time you sign in, with no window. Open it from the tray 
 
 | Build | How it is done | Notes |
 | :--- | :--- | :--- |
-| Windows (installer, portable) | A `HKCU\…\CurrentVersion\Run` value named `Airclone` | You can see it in Task Manager → Startup apps. Uninstalling the installed version removes it. |
+| Windows (installer, portable) | A `HKCU\…\CurrentVersion\Run` value named `Airclone` | You can see it in Task Manager → Startup apps. Uninstalling the installed version removes it. Before you delete the folder of the portable version, turn the switch off: nothing else removes this value. |
 | Windows (Microsoft Store) | Not offered yet | A Store app has to register a startup task in its package. That is not built yet. |
 | macOS (direct download and Mac App Store) | A login item | Needs macOS 13 or later. It appears in System Settings → General → Login Items, where you can remove it too. |
 | Linux (AppImage, tarball) | `~/.config/autostart/com.gigaionllc.airclone.desktop` | For the AppImage, the entry points at the `.AppImage` file. If you move that file, turn the switch off and on again. |

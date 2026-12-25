@@ -15,11 +15,13 @@ import '../commands/window_scope.dart';
 import '../layout_kit/menu.dart';
 import '../layout_kit/menu_panel.dart';
 import '../layout_kit/places.dart';
+import '../layout_kit/side_order.dart';
 import '../overflow_name.dart';
 import '../theme/tokens.dart';
 import 'explorer_compact_commands.dart';
 import 'explorer_form.dart';
 import 'explorer_menu_commands.dart';
+import 'explorer_side.dart';
 import 'explorer_style.dart';
 
 /// Opens [child] as a sheet at the bottom of the window. It is a page, so the
@@ -95,6 +97,7 @@ Future<void> showExplorerCompactCommands(
   required CommandScope Function(WindowScope window) scope,
   required List<List<AppCommand>> Function(CommandScope s) groups,
   List<AppCommand> Function(CommandScope s)? strip,
+  List<KitMenuEntry> Function(WindowScope window)? more,
 }) {
   // The bar or row that asked can be gone before the sheet is.
   final fit = ExplorerFormScope.read(context);
@@ -105,7 +108,7 @@ Future<void> showExplorerCompactCommands(
     fit: fit,
     rows: () {
       final s = scope(w);
-      return explorerMenuRows(s, groups(s));
+      return [...explorerMenuRows(s, groups(s)), ...?more?.call(w)];
     },
     strip: strip == null
         ? null
@@ -134,19 +137,38 @@ Future<void> showExplorerCompactItemMenu(
   strip: (_) => ExplorerCompactCommands.itemStrip,
 );
 
-/// The menu of a place on This PC or in the navigation pane.
+/// The menu of a place on This PC or in the navigation pane. [side] has the names
+/// that the groups have there.
 Future<void> showExplorerCompactPlaceMenu(
   BuildContext context,
   WidgetRef ref,
-  KitPlace place,
-) => showExplorerCompactCommands(
+  KitPlace place, {
+  KitSide side = explorerSide,
+}) => showExplorerCompactCommands(
   context,
   ref,
   title: place.label,
   scope: (w) =>
       CommandScope(w.context, w.ref, place: explorerCommandPlace(place)),
   groups: ExplorerCompactCommands.place,
+  more: (w) => kitPlaceMoveRows(w.ref, side, place),
 );
+
+/// Rows that are no commands.
+Future<void> showExplorerCompactRows(
+  BuildContext context,
+  WidgetRef ref, {
+  required String title,
+  required List<KitMenuEntry> Function(WindowScope window) rows,
+}) {
+  final w = windowOf(context, ref);
+  return showExplorerCompactSheet(
+    w.context,
+    title: title,
+    fit: ExplorerFormScope.read(context),
+    rows: () => rows(w),
+  );
+}
 
 /// The name of a sheet, over a line.
 class ExplorerCompactTitle extends StatelessWidget {

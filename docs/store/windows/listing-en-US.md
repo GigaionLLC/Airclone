@@ -1,133 +1,174 @@
 # Microsoft Store — listing details (English, United States)
 
-Paste-ready copy for Partner Center → Store listing. The Microsoft Store release
+The texts of the page in the Microsoft Store. The Microsoft Store release
 is **paid**, so this copy does NOT claim the app is free / no-paywall. Windows-
 desktop-focused (no mobile/enterprise details). Includes the rclone non-affiliation
 line to avoid trademark/impersonation rejections.
 
-⚠️ **Nothing in this repo pushes this text.** `tool/store_submit.py` creates a
-submission by cloning the last published one — listing copy, screenshots, age rating
-and pricing all carry over untouched, and only the packages change. Editing this file
-therefore changes nothing in the Store until someone pastes the block into Partner
-Center. **Pending paste as of 2026-09-10:** the transfers bullet no longer claims a
-running transfer can be paused — only the *queue* can be
-(`jobs_panel.dart`: *"queued transfers wait; running ones finish"*); scheduled tasks,
-folder backup and the tree view are now in the Description and in Product features,
-because v0.8 shipped all three while this copy still described a 0.7 app; and the
-"What's new" block below was rewritten for 0.8.0.
+⚠️ **This file is what the Store gets.** Every submission sends the blocks below
+(`tool/store_submit.py`, from `main`): description, short description, features,
+keywords, copyright and license terms, and the pictures in `screenshots/` with their
+captions from [`screenshot-captions.txt`](screenshot-captions.txt). So whatever is on
+`main` when a version is submitted is what customers read. Each field is the **first**
+fenced block after its heading; do not rename the headings. "What's new" comes from
+[`../store-release-notes-windows.txt`](../store-release-notes-windows.txt). Check the files with
+`python tool/msstore_listing.py`.
+
+**Not sent, because Microsoft does not take them from the API:** the website, support
+and privacy policy addresses. Change them by hand in Partner Center → **Properties**.
+Also by hand: "Developed by", the system requirements and the two store logos.
 
 > **DO NOT reorder the first two lines of the Description.** Store policy
-> **10.2.4.1** requires any dependency on non-integrated software to be disclosed
-> *within the first two lines*, and certification failed us on 2026-07-29 for an
-> undisclosed **VC++** dependency. v0.5.5 also bundles the Visual C++ runtime
-> app-local so the dependency is genuinely gone — line 2 keeps the reviewer from
-> having to take that on faith. The **CLEAN REMOVAL** paragraph likewise answers
-> policy **10.2.7** from the same report.
+> **10.2.4** wants a dependency on non-integrated software disclosed *at the beginning
+> of the description* (until 2026 it was 10.2.4.1 and said "within the first two lines"),
+> and certification failed us on 2026-07-29 for an undisclosed **VC++** dependency. The runtime has shipped app-local since v0.5.5;
+> line 2 keeps the reviewer from having to take that on faith.
 >
-> ⚠️ **CLEAN REMOVAL is an EXE-channel promise today.** A schedule registers a
-> Windows Scheduled Task under `Airclone\` (`app/lib/src/state/windows_task_scheduler.dart`),
-> and the only code that removes those is `RemoveScheduledTasks` in the Inno
-> uninstaller (`app/windows/installer/airclone.iss`) — which a Store MSIX never
-> runs. Nothing gates the registration on the install channel either, so the
-> packaged product can create entries it has no uninstall path to remove: the same
-> 10.2.7 shape as the 2026-07-29 finding. Settle that before pasting a Description
-> that says "removes Airclone completely". Walk the new scheduling bullet on a
-> packaged install while you are there — registration points Task Scheduler at the
-> executable inside `WindowsApps`, and nothing on record says a background run has
-> ever been seen to fire from there.
+> ⚠️ **Line 2 also names WinFsp**, because the app offers to use a cloud as a drive and
+> that needs a driver from someone else. The notes for the testers say so too
+> ([D2](../../../dev/windows-signing-and-store.md)). No other block may praise the feature
+> without naming WinFsp.
+>
+> ⚠️ **These texts are for 1.3.0.** Do not send them with an older version: Split, moving
+> pins, the Console button and Open in Terminal are not in 1.2.0.
+>
+> ⚠️ **REMOVING AIRCLONE depends on the trial on a real Windows, see the release list**
+> (policy **10.2.7**). The Store package never runs an uninstaller of ours. From 1.3.0 its
+> scheduled tasks have an end date, and Windows deletes them after it, at most six months
+> after the app is gone. A trial with a small test program in a package passed on a GitHub
+> Windows machine on 2026-12-24 (run 51580254860): the task was gone after its end date, and a
+> new `rclone.conf` lay in the package's own folder and went with it. Only files that the app
+> makes new are kept there ([Microsoft](https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-behind-the-scenes)),
+> so the text says "may". Airclone's own package has not been tried: install it, make a
+> task, uninstall it, before you submit this paragraph.
+>
+> ⚠️ **Schedules are promised with Airclone in the tray only.** 1.3.0 starts its tasks in a
+> way that also works after an update. The test program of that trial could write such a task and
+> was started by it; the packaged Airclone has not been seen doing it while closed. Say more
+> only after that was seen.
+
+**Words that stay out of every block:** "free", the GitHub releases page or any download
+outside the Store (our own rule: a store page does not send people out of the store), and in the search terms the names of other products,
+such as rclone or S3 (policy 10.1.3).
 
 ---
 
 ## Description
 
-```
-Airclone is a modern, easy-to-use file manager for rclone.
-Everything it needs is included in the download — the full rclone engine and the Microsoft Visual C++ runtime files ship inside the app, so there is no separate redistributable, runtime, or command-line tool to install.
+(The paragraph REMOVING AIRCLONE depends on the trial on a real Windows, see the release list.)
 
-rclone is a powerful open-source tool that can move and sync files across 70+ cloud storage services — Google Drive, Dropbox, OneDrive, Amazon S3, SFTP, WebDAV and many more. Airclone gives it a clean, fast interface, so you can manage all of your clouds from one app without ever touching the command line.
+```
+Airclone puts all your clouds in one file manager, next to the files on your PC.
+The full rclone engine and the Microsoft Visual C++ runtime files are included in the app. Only the extra feature of using a cloud as a drive needs WinFsp, which you install yourself.
+
+Open Google Drive, OneDrive, Dropbox, Amazon S3, your own server and many others, more than 70 storage services in all, and copy files from one to another. Airclone looks and works like the file manager you already know, and it runs on your own PC.
+
+PICK THE STYLE YOU KNOW
+You choose a style the first time you open Airclone. You can change it any time in Settings.
+• Windows Style, in the manner of Windows Explorer: tabs at the top, the usual buttons below them, and your folders and clouds on the left.
+• macOS Style, in the manner of the Mac: a side bar, round buttons, and folders side by side in columns.
+• Linux Style, in the manner of the GNOME desktop: one slim bar with the path in the middle, and little else in the way.
+Each one has a light and a dark version.
 
 WHAT YOU CAN DO
-• Browse every cloud like a local folder. Your PC's storage and all of your cloud remotes appear side by side in one window, with familiar rows, previews, and right-click actions.
-• Move and copy files between clouds. Send a file straight from one cloud to another — the transfer runs as a background job you can watch or cancel, and you can pause the queue so nothing new starts.
-• Sync and back up folders. Mirror, copy, move, or two-way sync, with a dry-run preview that shows exactly what will change before anything happens.
-• Run it on a schedule. Give a sync or a backup a time — daily, weekly, or every few hours — and Windows runs it even with Airclone closed. Every scheduled task shows its next run and how the last one ended.
-• Back up a folder. Three answers — what, where, how often — and it copies only, never syncing or moving. A file that gets replaced is kept beside the new one, so restoring an earlier version is a copy back out of the backup folder.
-• See your photos and videos. Image and video thumbnails load right in the app for any remote, cached on your device.
-• Open a folder as a tree. A pane can switch to an expandable hierarchy, loaded one folder at a time, so a deep structure is one window instead of ten.
-• Work faster with power tools. A built-in rclone command console plus archive create and extract are a click away.
-• Stay in control. Nothing is overwritten silently — every file collision asks first: skip, replace, or keep both.
+• See two folders at once. Press Split, and they stand side by side in one window.
+• Copy from one cloud to another. Drag files across, or copy and paste them. You see progress, speed and time left, and you can stop a copy.
+• Keep your favorite folders at hand. Pin them to the side bar from their menu, or drop them between your pins, and put them in the order you like.
+• Look before you download. Pictures, PDFs, videos and music open inside Airclone, and photos and videos show as small pictures in the list.
+• Back up a folder. Choose what, where and how often. A backup only copies, and when a file has changed, the version before it is kept too.
+• Keep two folders the same. This is called sync. It also deletes what the other folder doesn't have, so Airclone warns you first and offers a trial run that changes nothing.
+• Let it work on a schedule. Turn on the tray in Settings, and when you close the window, Airclone keeps running as a small icon next to the clock. It starts your backups and syncs at the time you set.
+• Encrypt files and their names before they are uploaded, so that they can't be read without your password.
+• Pack and unpack archives such as .zip, also in a cloud.
+• Open your Airclone in the browser of another device. This is off until you turn it on, and it always asks for a password.
+• If you know rclone, there is a Console button for many of its commands. Open in Terminal opens a folder of your PC in Windows Terminal or PowerShell.
 
-PRIVATE BY DESIGN
-Airclone runs entirely on your PC. There are no accounts, no tracking, and no telemetry. Your files and your cloud credentials never pass through our servers — because we don't have any.
+CAREFUL WITH YOUR FILES
+When you paste or drop a file and one with that name is already there, you choose: skip it, replace it, or keep both. Files you delete on your PC go to the Recycle Bin. Where that is not possible, Airclone asks first. It also asks before it deletes in a cloud, because it cannot bring a file back from there. Some clouds keep it in their own trash for a while.
+
+YOUR FILES STAY YOURS
+There is no Airclone account, no advertising and no tracking. Your files go directly between your PC and the clouds you use, never through us, and your sign-ins stay on your PC.
+
+GOOD TO KNOW ABOUT GOOGLE DRIVE
+From April 2027, Google Drive and Google Photos will work well only with a sign-in of your own. Making one takes about ten minutes on a computer, and our guide shows every step.
 
 BUILT ON RCLONE
-The full rclone engine ships inside the app, so there is nothing else to install. Airclone is an independent companion to rclone and is not affiliated with, sponsored by, or endorsed by the rclone project.
+The copying is done by rclone, a well-known open-source program that is normally used by typing commands. With Airclone you don't need to know any of them. Airclone is an independent companion to rclone and is not affiliated with, sponsored by, or endorsed by the rclone project.
 
-CLEAN REMOVAL
-Uninstalling removes Airclone completely. The uninstaller also offers to delete Airclone's own settings and cached thumbnails; decline and they are kept so a reinstall picks up where you left off. Your rclone configuration file is never touched — it belongs to rclone and is shared with the rclone command line.
+HELP
+The user guide is on our website: https://airclone.app/guide/
+
+REMOVING AIRCLONE
+Uninstall it in Windows Settings, like any other app. This removes the app and the settings it saved. If you set up your clouds in this version, export your configuration first: Windows may delete it together with the app. If you let Airclone run tasks while it is closed, turn that off before you uninstall; otherwise Windows deletes those scheduled tasks by itself within six months.
+
+Airclone is made by Gigaion, LLC. It is not made by, or connected with, Microsoft, Apple, the GNOME project or the companies whose clouds it opens.
 ```
 
 ## What's new in this version
 
-**The Microsoft Store is the deliberate exception to the generic release-notes policy**
-([`../store-release-notes.md`](../store-release-notes.md)). Play and the App Store are
-fed the same one-liner from `store-release-notes.txt` by machine; nothing feeds this
-field. `tool/store_submit.py` creates each submission by **cloning the last published
-one**, so this text carries the *previous* release's copy forward untouched and looks
-correct in Partner Center while being a release out of date.
-
-So: **rewrite the block below for the version being submitted, then paste it into
-Partner Center by hand** — every release, before pressing Submit. See
-`dev/windows-signing-and-store.md` §2 Step D. If there is nothing worth writing, paste
-the generic line from `store-release-notes.txt` rather than leaving the last one in
-place.
-
-```
-Backups, and a scheduler you can find.
-
-• Back up a folder, from Settings → Automation. Three answers — what, where, how often — and it copies only, never syncing or moving, so a file lost at the source is still in the backup.
-• Files a backup replaces are kept, and restoring one is the file browser you already use: a backup destination is an ordinary folder, and copying back out of it asks before it overwrites anything.
-• Settings → Automation is a new home for scheduled tasks — what a schedule means on your PC, every task with its next run and how the last one ended, and a way in that no longer needs two panes arranged first.
-• Daily and weekly schedules now fire at the time you picked rather than at the next poll, and a repeating sync always carries a delete cap that pauses the scheduler if it trips.
-• An optional tree view: one pane as an expandable folder hierarchy, loaded one folder at a time.
-
-Full release notes: https://github.com/GigaionLLC/Airclone/releases
-```
+Not in this file: it is [`../store-release-notes-windows.txt`](../store-release-notes-windows.txt),
+and every submission sends it. When that file is not there, the Store gets the short text of all stores.
+[The rules](../store-release-notes.md).
 
 ## Short description (<= 270 chars)
 
 ```
-Airclone is a friendly desktop GUI for rclone — browse, sync, and move files across 70+ cloud storage services (Google Drive, OneDrive, S3, Dropbox, SFTP, WebDAV and more) from one app. No command line, no accounts, no tracking.
+All your clouds in one file manager, next to the files on your PC. Open Google Drive, OneDrive, Dropbox and many more, copy from one to another, and back up your folders. Choose Windows Style, macOS Style or Linux Style. No Airclone account, no tracking.
 ```
 
 ## Product features (one per line)
 
 ```
-Manage 70+ cloud storage services from one app
-Browse every cloud like a local folder
-Copy and move files directly between clouds
-Sync and back up with a dry-run preview
-Run syncs and backups on a schedule, even with Airclone closed
-Folder backup that keeps replaced files so you can restore one
-Tree view for deep folder structures
-Photo and video thumbnails for any remote
-Built-in rclone command console
-Create and extract archives
-No accounts, no tracking, no telemetry
-Full rclone engine built in — nothing else to install
-Self-contained install — no Visual C++ redistributable needed
+All your clouds in one file manager, next to the files on your PC
+More than 70 storage services, such as Google Drive, OneDrive, Dropbox and Amazon S3
+Three styles to choose from: Windows Style, macOS Style and Linux Style
+Light and dark version of every style
+Copy and move files from one cloud to another
+Split button: two folders side by side in one window
+Pin folders on the side bar and put them in the order you like
+Pictures, PDFs, videos and music open inside the app
+Small pictures of your photos and videos, also in a cloud
+Folder backup that only copies and keeps the previous version of a changed file
+Sync with a warning and a trial run that changes nothing
+Backups and syncs on a schedule, with Airclone as a small icon next to the clock
+Asks before a pasted or dropped file replaces another one
+Files deleted on your PC go to the Recycle Bin
+Encrypts files and their names before upload, if you want
+Packs and unpacks archives such as .zip
+Can be opened in the browser of another device, with a password
+Console button for many rclone commands
+No Airclone account, no advertising, no tracking
+rclone engine and Visual C++ runtime files included
 ```
 
 ## Keywords (up to 7)
 
 ```
-rclone
+cloud file manager
 cloud storage
-file manager
 cloud sync
-S3
-OneDrive
-backup
+cloud backup
+file transfer
+file manager
+SFTP WebDAV FTP
+```
+
+## Website address
+
+```
+https://airclone.app/
+```
+
+## Support address
+
+```
+https://airclone.app/guide/
+```
+
+## Privacy policy address
+
+```
+https://airclone.app/privacy.html
 ```
 
 ## Copyright and trademark info
@@ -158,5 +199,5 @@ Windows 10 version 1809 or later (64-bit)
 
 - Store logo — 1:1 Box art (required): `store-boxart-1080.png` (use the 1080, not the soft 2160 upscale).
 - Store logo — 2:3 Poster (recommended): `store-poster-720x1080.png`.
-- Screenshots (drag all 5, in order): `screenshots/01-dual-pane-browse.png` … `05-native-skins.png`.
-  Excluded `thumbnails-grid` — its thumbnails are placeholder gradient swatches.
+- Screenshots (sent with every submission, in order of name): everything in `screenshots/`, with
+  the captions of [`screenshot-captions.txt`](screenshot-captions.txt).

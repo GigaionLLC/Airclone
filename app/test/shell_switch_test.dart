@@ -7,7 +7,6 @@
 library;
 
 import 'package:airclone/src/state/browser_controller.dart';
-import 'package:airclone/src/state/pane_layout.dart';
 import 'package:airclone/src/ui/browser_pane.dart';
 import 'package:airclone/src/ui/file_grid.dart';
 import 'package:airclone/src/ui/file_row.dart';
@@ -37,7 +36,7 @@ void _expectShell({required bool phone}) {
     phone ? findsNothing : findsOneWidget,
   );
   expect(
-    find.byTooltip('Dual-pane view (commander)'),
+    find.byTooltip(RegExp('^(Hide|Show) sidebar')),
     phone ? findsNothing : findsOneWidget,
   );
 }
@@ -208,11 +207,11 @@ void main() {
         tester.getRect(find.byType(BrowserPane).at(i)),
     ];
 
-    // The phone has a split of its own, off by default: one pane, the left one.
+    // A narrow window has the same two sides.
     await shell.resize(_phone);
     _expectShell(phone: true);
-    expect(shell.container.read(mobileSplitProvider), isFalse);
-    expect(tester.widget<BrowserPane>(find.byType(BrowserPane)).index, 0);
+    expect(shell.container.read(singlePaneProvider), isFalse);
+    expect(find.byType(BrowserPane), findsNWidgets(2));
 
     await shell.resize(const Size(1600, 900));
     expect(_snapshot(shell, 0), left);

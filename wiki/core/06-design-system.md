@@ -196,10 +196,11 @@ See the [Components Index](../components/components-index.md) for the full catal
 `androidIsTelevision`, regardless of width — selects `MobileHomeScreen`; everything else gets the
 desktop shell, which therefore also runs on Android tablets. Inside the desktop shell the sidebar,
 the second pane and the inspector are **user toggles, not width rules**, each with its own provider,
-so a narrow desktop window keeps whatever the user chose rather than rearranging itself. One further
-layout constant exists and is not a shell rule: an *adaptive* pane split stacks the two panes below
-600px of main-axis width instead of placing them side by side
-([`pane_layout.dart`](../../app/lib/src/state/pane_layout.dart)). Cite
+so a narrow desktop window keeps whatever the user chose rather than rearranging itself. How the two
+sides of a split stand is one rule for every layout, from the room the files have and the size of the text:
+beside each other, one above the other, or one at a time
+([`sides_fit.dart`](../../app/lib/src/ui/layout_kit/sides_fit.dart)). On a narrow side the file list of the Airclone
+layout drops the time and then the size (`detailColumnsIn`). Cite
 [`home_screen.dart`](../../app/lib/src/ui/home_screen.dart) before adding any other number.
 
 > The same domain/RC client and component primitives back both form factors — only the layout shell

@@ -4,7 +4,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../rclone/models/remote.dart';
 import 'app_layout.dart' show layoutPreferencesProvider;
+import 'device_words.dart';
 
 /// The icons of a list, in a layout with several sizes of them.
 const double kDefaultListSize = 32;
@@ -71,7 +73,9 @@ class ViewMemory extends Notifier<Map<String, ViewPref>> {
       final decoded = jsonDecode(raw) as Map<String, dynamic>;
       return {
         for (final e in decoded.entries)
-          e.key: ViewPref.fromJson(e.value as Map<String, dynamic>),
+          shownViewKey(e.key): ViewPref.fromJson(
+            e.value as Map<String, dynamic>,
+          ),
       };
     } catch (_) {
       return null;
@@ -110,7 +114,10 @@ class ViewMemory extends Notifier<Map<String, ViewPref>> {
       final p = await SharedPreferences.getInstance();
       await p.setString(
         _key,
-        jsonEncode({for (final e in state.entries) e.key: e.value.toJson()}),
+        jsonEncode({
+          for (final e in state.entries)
+            if (!isTemporaryFs(e.key)) storedViewKey(e.key): e.value.toJson(),
+        }),
       );
     } catch (_) {
       // best-effort

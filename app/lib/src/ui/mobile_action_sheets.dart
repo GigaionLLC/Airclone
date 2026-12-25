@@ -1,8 +1,11 @@
+import 'quick_connect_dialog.dart';
+import '../state/quick/quick_connections.dart';
 import 'network_stream_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../rclone/models/remote.dart';
+import '../state/cloud_folders.dart';
 import '../state/browser_controller.dart';
 import '../state/clipboard_controller.dart';
 import '../state/engine_controller.dart';
@@ -14,13 +17,22 @@ import '../state/thumbnail_reload.dart';
 import 'add_remote_dialog.dart';
 import 'browser_pane.dart';
 import 'column_header.dart';
+import 'commands/app_commands.dart' show CommandScope;
+import 'commands/open_terminal_action.dart';
+import 'commands/split_commands.dart';
 import 'commands/thumbnail_commands.dart' show loadAllThumbnails, refreshPane;
 import 'connection_test_dialog.dart';
 import 'encrypt_remote_dialog.dart';
 import 'folder_tools.dart';
+import 'icons/app_glyph.dart';
+import 'layout_kit/menu_panel.dart';
+import 'layout_kit/places.dart';
+import 'layout_kit/side_order.dart';
 import 'new_folder_action.dart';
 import 'paste_action.dart';
 import 'scan_from_desktop_sheet.dart';
+import 'shell/remote_actions.dart' show askDeleteRemote;
+import 'shell/sidebar_side.dart';
 import 'storage_breakdown.dart';
 import 'theme/tokens.dart';
 import 'overflow_name.dart';
@@ -164,14 +176,13 @@ Future<void> showMobileCreateSheet(
 
 /// The flattened header-overflow sheet for pane [index]: refresh, sort, view
 /// mode, thumbnails, the split-view controls, and the folder tools — in ONE
-/// sheet. [compact] (a forced side-by-side narrow pane) also folds in Search,
-/// which the roomy header shows as a dedicated icon.
+/// sheet. [search] and [home] are for a header that has no room for those two.
 Future<void> showMobileActionsSheet(
   BuildContext context,
   WidgetRef ref,
   int index, {
-  required bool primary,
-  required bool compact,
+  bool search = false,
+  bool home = false,
 }) => showModalBottomSheet<void>(
   context: context,
   showDragHandle: true,
@@ -182,7 +193,8 @@ Future<void> showMobileActionsSheet(
       final ctrl = wref.read(paneProvider(index).notifier);
       final remote = state.remote;
       final hasRemote = remote != null;
-      final split = wref.watch(mobileSplitProvider);
+      final split = !wref.watch(singlePaneProvider);
+      final blocked = splitBlocked(CommandScope(context, ref));
       final orientation = wref.watch(paneSplitOrientationProvider);
       final prefs = wref.watch(thumbnailPrefsProvider);
       final thumbsToggleable = hasRemote && !prefs.never;
@@ -230,7 +242,12 @@ Future<void> showMobileActionsSheet(
                   close();
                   refreshPane(ref, index);
                 }),
-                if (compact)
+                if (home)
+                  _tile(c, Icons.home_outlined, 'All locations', () {
+                    close();
+                    ctrl.clear();
+                  }),
+                if (search)
                   _tile(c, Icons.search, 'Search', () {
                     close();
                     ctrl.openSearchBox();
@@ -266,29 +283,43 @@ Future<void> showMobileActionsSheet(
                   ),
                 ),
               ],
-              if (primary) ...[
-                _sectionLabel(c, 'Layout'),
-                _tile(
-                  c,
-                  split ? Icons.splitscreen : Icons.splitscreen_outlined,
-                  split ? 'Close split view' : 'Split view',
-                  () {
-                    close();
-                    _toggleSplit(ref);
-                  },
-                  tint: split ? c.primary : null,
-                ),
-                if (split) ...[
-                  orientItem('Adaptive', PaneSplitOrientation.adaptive),
-                  orientItem('Side by side', PaneSplitOrientation.sideBySide),
-                  orientItem('Stacked', PaneSplitOrientation.stacked),
-                ],
-              ],
-              if (!primary)
-                _tile(c, Icons.close_fullscreen, 'Close second pane', () {
+              _sectionLabel(c, 'Layout'),
+              if (split && state.tabs.length < 2)
+                _tile(c, Icons.add, 'New tab', () {
                   close();
-                  _closeSplit(ref);
+                  ctrl.newTab();
                 }),
+              ListTile(
+                leading: AppGlyph(
+                  Glyph.splitView,
+                  size: 22,
+                  color: split ? c.primary : c.textMuted,
+                  style: GlyphStyle.soft,
+                ),
+                title: Text(
+                  split ? 'Close the split' : 'Split',
+                  style: TextStyle(color: c.text, fontSize: 15),
+                ),
+                subtitle: blocked == null
+                    ? null
+                    : Text(
+                        blocked,
+                        style: TextStyle(color: c.textMuted, fontSize: 12),
+                      ),
+                onTap: () {
+                  close();
+                  toggleSplit(CommandScope(context, ref));
+                },
+              ),
+              if (split) ...[
+                _tile(c, Icons.close, 'Close this side', () {
+                  close();
+                  closeSplitSide(context, ref, index);
+                }),
+                orientItem('Adaptive', PaneSplitOrientation.adaptive),
+                orientItem('Side by side', PaneSplitOrientation.sideBySide),
+                orientItem('Stacked', PaneSplitOrientation.stacked),
+              ],
               if (hasRemote) ...[
                 _sectionLabel(c, 'Tools'),
                 _tile(c, Icons.straighten, 'Folder size', () {
@@ -303,6 +334,18 @@ Future<void> showMobileActionsSheet(
                   close();
                   confirmEmptyTrash(context, ref, index);
                 }),
+                // In a narrow window of a computer, which has this sheet too.
+                if (canOpenTerminal(wref, (
+                  remote: remote,
+                  path: state.openFolder,
+                )))
+                  _tile(c, Icons.terminal, 'Open in Terminal', () {
+                    close();
+                    openTerminalAt(context, ref, (
+                      remote: remote,
+                      path: state.openFolder,
+                    ));
+                  }),
                 // Everything the desktop View/Tools menus have that isn't an
                 // everyday action, folded behind one collapsed row so the sheet
                 // stays short until you go looking.
@@ -448,7 +491,7 @@ class _AdvancedSectionState extends State<_AdvancedSection> {
           _tile(
             c,
             Icons.compare_arrows,
-            'Compare with other pane',
+            'Compare with the other side',
             () => _run(
               () => showCompareDialog(widget.callerContext, widget.callerRef),
             ),
@@ -479,6 +522,16 @@ Future<void> showMobileAddRemoteSheet(BuildContext context) =>
             'Add a remote',
             () => run(() => showAddRemoteDialog(context)),
           ),
+          if (ProviderScope.containerOf(
+            context,
+            listen: false,
+          ).read(quickConnectAllowedProvider))
+            _tile(
+              c,
+              Icons.bolt,
+              'Quick Connect',
+              () => run(() => showQuickConnect(context)),
+            ),
           _tile(
             c,
             Icons.lock_outline,
@@ -527,22 +580,164 @@ Future<void> showMobileRemoteSheet(
         final client = ref.read(engineControllerProvider).client;
         if (client != null) showConnectionTest(context, client, remote);
       }),
-      _tile(c, Icons.edit_outlined, 'Edit remote', () {
-        close();
-        showEditRemoteDialog(context, remote);
-      }),
-      if (ref.read(remoteUsesSignInProvider(remote.type)))
+      if (ref.read(quickActionsProvider).of(remote) case final q?) ...[
+        _tile(c, Icons.bookmark_add_outlined, 'Save this connection', () {
+          close();
+          saveQuickConnection(context, ref, q);
+        }),
+        _tile(c, Icons.eject_outlined, 'Disconnect', () {
+          close();
+          askDisconnectQuick(context, ref, q);
+        }),
+      ],
+      if (!remote.temporary)
+        _tile(c, Icons.edit_outlined, 'Edit remote', () {
+          close();
+          showEditRemoteDialog(context, remote);
+        }),
+      if (!remote.temporary && ref.read(remoteUsesSignInProvider(remote.type)))
         _tile(c, Icons.login, 'Sign in again', () {
           close();
           showReconnectRemoteDialog(context, remote);
         }),
-      _tile(c, Icons.delete_outline, 'Delete remote', () {
-        close();
-        _deleteRemote(context, ref, remote);
-      }, tint: c.error),
+      if (!remote.temporary)
+        _tile(c, Icons.delete_outline, 'Delete remote', () {
+          close();
+          _deleteRemote(context, ref, remote);
+        }, tint: c.error),
+      ..._moves(
+        c,
+        ref,
+        KitPlace(kind: KitPlaceKind.remote, remote: remote, label: remote.name),
+        close,
+      ),
     ],
   );
 });
+
+/// What can be done with a folder or the storage of the first page: taking a
+/// folder off it, and another place on it.
+Future<void> showMobilePlaceSheet(
+  BuildContext context,
+  WidgetRef ref,
+  KitPlace place,
+) => _sheet<void>(context, (sheetCtx) {
+  final c = AircloneTheme.of(sheetCtx);
+  void close() => Navigator.pop(sheetCtx);
+  return Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(Space.x4, 0, Space.x4, Space.x2),
+        child: OverflowName(
+          place.label,
+          style: TextStyle(
+            color: c.text,
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+      const Divider(height: 1),
+      if (place.kind == KitPlaceKind.favorite)
+        _tile(c, Icons.push_pin, 'Unpin', () {
+          close();
+          unpinFolder(ref, place.remote, place.path);
+        }),
+      if (place.kind == KitPlaceKind.location)
+        _tile(c, Icons.playlist_remove, 'Remove from this list', () {
+          close();
+          removeLocation(ref, place.remote.fs);
+        }),
+      ..._moves(c, ref, place, close),
+    ],
+  );
+});
+
+/// The rows that move [place], into a folder too, and those of its group.
+List<Widget> _moves(
+  AircloneColors c,
+  WidgetRef ref,
+  KitPlace place,
+  VoidCallback close,
+) => _rows(c, kitPlaceMoveRows(ref, aircloneCompactSide(ref), place), close);
+
+/// The same for a folder of clouds.
+Future<void> showMobileFolderSheet(
+  BuildContext context,
+  WidgetRef ref,
+  String folder,
+) => _sheet<void>(context, (sheetCtx) {
+  final c = AircloneTheme.of(sheetCtx);
+  return Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(Space.x4, 0, Space.x4, Space.x2),
+        child: OverflowName(
+          cloudFolderName(folder),
+          style: TextStyle(
+            color: c.text,
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+      const Divider(height: 1),
+      ..._rows(
+        c,
+        kitCloudFolderRows(ref, aircloneCompactSide(ref), folder),
+        () => Navigator.pop(sheetCtx),
+      ),
+    ],
+  );
+});
+
+/// [rows] of a menu, with those of a submenu below its name.
+List<Widget> _rows(
+  AircloneColors c,
+  List<KitMenuEntry> rows,
+  VoidCallback close,
+) {
+  Widget row(KitMenuItem item, IconData icon) => _tile(
+    c,
+    icon,
+    item.label,
+    !item.enabled
+        ? null
+        : () {
+            close();
+            item.onSelected?.call();
+          },
+  );
+  const icons = {
+    'Move up': Icons.arrow_upward,
+    'Move down': Icons.arrow_downward,
+    'New folder…': Icons.create_new_folder_outlined,
+    'New folder inside…': Icons.create_new_folder_outlined,
+    'Rename…': Icons.edit_outlined,
+    'Remove the folder': Icons.folder_off_outlined,
+    'No folder': Icons.vertical_align_top,
+  };
+  return [
+    for (final e in rows)
+      if (e is KitMenuItem)
+        if (e.children case final children?) ...[
+          _sectionLabel(c, e.label),
+          for (final g in children().whereType<KitMenuItem>())
+            row(
+              g,
+              icons[g.label] ??
+                  (e.label == 'Move to folder'
+                      ? Icons.folder_outlined
+                      : Icons.undo),
+            ),
+        ] else
+          row(e, icons[e.label] ?? Icons.undo),
+  ];
+}
 
 /// Confirms then removes a remote from the rclone config (cloud files are
 /// untouched). Ported from the old inline location-list menu.
@@ -551,29 +746,7 @@ Future<void> _deleteRemote(
   WidgetRef ref,
   Remote remote,
 ) async {
-  final c = AircloneTheme.of(context);
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (dctx) => AlertDialog(
-      title: Text('Delete "${remote.name}"?'),
-      content: const Text(
-        'This removes the remote from your rclone config. Files stored in the '
-        'cloud are not affected.',
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(dctx, false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: c.error),
-          onPressed: () => Navigator.pop(dctx, true),
-          child: const Text('Delete'),
-        ),
-      ],
-    ),
-  );
-  if (ok != true) return;
+  if (!await askDeleteRemote(context, remote)) return;
   // The caller (_MobileLocations) can unmount while the confirm dialog is up or
   // during the delete RPC — e.g. opening a remote swaps the locations list for
   // the browser — and its WidgetRef then throws a StateError if used. Guard every
@@ -587,23 +760,12 @@ Future<void> _deleteRemote(
     /* surfaced via the (unchanged) list if it fails */
   }
   if (!context.mounted) return;
-  if (ref.read(paneProvider(0)).remote == remote) {
-    ref.read(paneProvider(0).notifier).clear();
+  for (final pane in const [0, 1]) {
+    if (ref.read(paneProvider(pane)).remote == remote) {
+      ref.read(paneProvider(pane).notifier).clear();
+    }
   }
   ref.invalidate(remotesProvider);
-}
-
-// ── shared: split helpers (used by header + sheet) ───────────────────────────
-
-void _toggleSplit(WidgetRef ref) {
-  final on = ref.read(mobileSplitProvider);
-  ref.read(mobileSplitProvider.notifier).state = !on;
-  if (on) ref.read(activePaneProvider.notifier).state = 0;
-}
-
-void _closeSplit(WidgetRef ref) {
-  ref.read(mobileSplitProvider.notifier).state = false;
-  ref.read(activePaneProvider.notifier).state = 0;
 }
 
 IconData _orientationIcon(PaneSplitOrientation o) => switch (o) {

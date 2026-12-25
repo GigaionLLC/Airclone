@@ -36,7 +36,6 @@ class KitFit {
     required this.touch,
     required this.short,
     required this.docksNav,
-    required this.splits,
     this.roomy = true,
     this.broad = true,
   });
@@ -54,16 +53,11 @@ class KitFit {
   /// The navigation pane stands beside the files instead of coming over them.
   final bool docksNav;
 
-  /// There is room for two panes. A tab that is split stays so without it, and
-  /// shows one side at a time.
-  final bool splits;
-
   /// What [fit] remembers of the width, for the next time.
   final bool roomy;
   final bool broad;
 
   static const double roomyWidth = 600;
-  static const double splitWidth = 840;
   static const double broadWidth = 960;
   static const double tallHeight = 480;
 
@@ -106,7 +100,6 @@ class KitFit {
           form != KitForm.tv &&
           !reaches(window.height, tallHeight, (l) => !l.short),
       docksNav: large && broad,
-      splits: large && reaches(window.width, splitWidth, (l) => l.splits),
       roomy: roomy,
       broad: broad,
     );
@@ -119,19 +112,16 @@ class KitFit {
       other.touch == touch &&
       other.short == short &&
       other.docksNav == docksNav &&
-      other.splits == splits &&
       other.roomy == roomy &&
       other.broad == broad;
 
   @override
-  int get hashCode =>
-      Object.hash(form, touch, short, docksNav, splits, roomy, broad);
+  int get hashCode => Object.hash(form, touch, short, docksNav, roomy, broad);
 
   @override
   String toString() =>
       'KitFit(${form.name}${touch ? ', touch' : ''}'
-      '${short ? ', short' : ''}${docksNav ? ', docks' : ''}'
-      '${splits ? ', splits' : ''})';
+      '${short ? ', short' : ''}${docksNav ? ', docks' : ''})';
 }
 
 /// For the shell of a layout: call [fitTo] in build.

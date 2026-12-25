@@ -10,9 +10,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:airclone_rc/airclone_rc.dart';
 
+import '../config_import_dialog.dart';
 import '../../state/add_remote_controller.dart';
 import '../../state/providers_provider.dart';
 import '../../state/remote_setup_recipes.dart';
+import '../../state/service_id.dart';
+import '../layout_kit/service_logo.dart';
 import '../theme/tokens.dart';
 import '../tv.dart' show TvFirst;
 import 'fields.dart';
@@ -88,6 +91,16 @@ class _ProviderPickerState extends ConsumerState<ProviderPicker> {
                   ),
                   if (_showAll || _query.isNotEmpty)
                     ..._allTypes(list, ctrl, c),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: () => showConfigImportDialog(context),
+                      icon: const Icon(Icons.file_download_outlined, size: 16),
+                      label: const Text(
+                        'Import from FileZilla, WinSCP or Cyberduck…',
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -178,7 +191,10 @@ class _CloudTile extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Icon(iconForCloud(choice.id), size: 20, color: c.primary),
+            ServiceLogoOf(
+              serviceIdOf(choice.type, choice.preset),
+              child: Icon(iconForCloud(choice.id), size: 20, color: c.primary),
+            ),
             const SizedBox(width: Space.x3),
             Expanded(
               child: Column(
@@ -240,7 +256,10 @@ class _RawTypeTile extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Icon(Icons.cloud_outlined, size: 18, color: c.textMuted),
+            ServiceLogoOf(
+              serviceIdOf(provider.name),
+              child: Icon(Icons.cloud_outlined, size: 18, color: c.textMuted),
+            ),
             const SizedBox(width: Space.x3),
             Expanded(
               child: Column(
@@ -352,11 +371,7 @@ class _AllTypesHeader extends StatelessWidget {
   }
 }
 
-/// A generic glyph per tile.
-///
-/// Deliberately NOT provider logos: those are trademarks, and shipping them
-/// would be a licensing question rather than a design one. Names are nominative
-/// use and are fine.
+/// Our own icon of a tile, where the service has no logo (`kServiceLogos`).
 IconData iconForCloud(String id) => switch (id) {
   'drive' => Icons.add_to_drive_outlined,
   'onedrive' => Icons.cloud_outlined,

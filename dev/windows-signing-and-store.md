@@ -416,7 +416,8 @@ Submission is a **manual** workflow, not a tag side-effect:
 [`submit-msstore.yml`](../.github/workflows/submit-msstore.yml) →
 [`tool/store_submit.py`](../tool/store_submit.py), driving the Store submission **REST API**. It
 downloads the tag's `airclone.msix`, checks its identity, creates a submission cloned from the last
-published one, uploads the package, sets the English "What's new" and the price tier, and in
+published one, uploads the package, sets the English listing (texts, screenshots, "What's new") from
+[`docs/store/windows/`](../docs/store/windows/) and the price tier, and in
 `mode: submit` commits it to certification (`mode: stage` stops before that, leaving a draft for a
 human). Setup, the three modes and the pricing trap behind the explicit tier:
 [`dev/msstore-ci-setup.md`](msstore-ci-setup.md).
@@ -482,22 +483,24 @@ the listing, the tester notes and the capability justification true for the buil
 3. Then open the MSIX itself — as a zip, or `makeappx unpack` (§2c) — and confirm what the
    submission is about to promise a reviewer: `AppxManifest.xml` carries the reserved identity and
    not `PLACEHOLDER.*` (the workflow checks this too, but seconds beat days), `rclone.exe` and the
-   three MSVC DLLs are inside the package, and **whether `librclone.dll` is there**. The in-process
-   engine arrives from a `continue-on-error` artifact download and its absence is only a
-   `::warning::` in the release log, so a build genuinely can ship binary-engine-only — and step D2
-   names those files to the reviewer.
+   three MSVC DLLs are inside the package, and `librclone.dll` too: step D2 names those files to
+   the reviewer. Since 1.3.0 the workflow makes no package without both engines.
 
 There is no B or C here. They belonged to the EXE product — self-hosting the installer at a direct
 URL, and its Package details — and are kept in the collapsed 2026-07-23 block above; a packaged
 submission uploads the MSIX to Partner Center instead, so the live runbook goes A → D. The letters
 are deliberately not renumbered: D2, D3 and E are cited by letter from other docs.
 
-**D. Store listing** — paste from **`docs/store/windows/listing-en-US.md`** (Description,
-What's new, Short description, Product features, Keywords, Copyright, **Applicable license
-terms** [required], Developed by). Images from **`docs/store/windows/`**: box art
+**D. Store listing** — the workflow sends the texts and screenshots itself since 2026-12-23
+([`msstore-ci-setup.md`](msstore-ci-setup.md) §5). By hand only for a submission made in Partner Center:
+paste from **`docs/store/windows/listing-en-US.md`** (Description, Short description,
+Product features, Keywords, Copyright, **Applicable license terms** [required], Developed by),
+and "What's new" from `docs/store/store-release-notes-windows.txt`, or without that file from
+`store-release-notes.txt`. Images from **`docs/store/windows/`**: box art
 `store-boxart-1080.png` (1:1 required — use 1080, not the soft 2160), poster
-`store-poster-720x1080.png` (2:3), screenshots `screenshots/01–05`. **Privacy-policy URL**
-(required): `https://github.com/GigaionLLC/Airclone/blob/main/PRIVACY.md`.
+`store-poster-720x1080.png` (2:3), screenshots `screenshots/`. **Always by hand**, in Partner
+Center → *Properties*, because the API ignores them: website `https://airclone.app/`, support
+`https://airclone.app/guide/`, privacy policy (required) `https://airclone.app/privacy.html`.
 > **PAID release** — the Store version carries the small store-listing fee; the listing
 > copy must NOT claim the app is free / no-paywall (only the license-terms field states
 > AGPLv3). Direct-download / self-build stays free.
@@ -513,33 +516,44 @@ terms** [required], Developed by). Images from **`docs/store/windows/`**: box ar
 > the refusal itself also names the in-app alternative, so the same mistake degrades to a
 > hint instead of a dead end. Treat **every** sentence in this field as a promise about the build
 > being submitted — the file list at the end included, which is what step A3 checks it against.
+>
+> ⚠️ **Before the submission of 1.3.0: walk these steps once in the real 1.3.0 package, then paste
+> them into Partner Center by hand.** No tool sends this field: a new submission copies the old
+> notes, which describe the look before 1.2.0. The steps were written anew on 2026-12-24 from the code
+> of the 1.3.0 branches (the first page, `Split`, `Quick access`, `Console`), not from a running package.
 
 ```
-Airclone is a desktop GUI for rclone. No account, sign-in, subscription or cloud
-credentials are needed to test it.
+Airclone is a file manager for clouds and local disks, built on rclone. No account,
+sign-in, subscription or cloud credentials are needed to test it.
+
+FIRST START
+The app asks which look to use. Windows Style is already chosen: press "Use this look".
 
 BROWSING WORKS WITH NO SETUP
-On first launch the left sidebar already lists Home, Desktop, Documents, Downloads,
-Pictures, Videos, Music and every local disk. Click any of them to exercise browsing,
-previews, right-click actions, and copy/move with the transfer queue (turn on the
-dual-pane button in the toolbar to drag between two folders).
+The list on the left shows Home, Desktop, Documents, Downloads, Pictures, Videos and
+Music under "Quick access", and every local disk under "This PC". Click any of them to
+try browsing, previews, the right-click menu, and copy and paste.
+
+TWO FOLDERS AT ONCE
+Press "Split" in the row of tabs, beside "+". Then click a folder on the left: it opens
+on the new side. Drag a file from one side to the other. The "Transfers" button on the
+right shows the progress. Press "Split" again to close the side that is not in use.
 
 TO CREATE A REMOTE WITHOUT ANY CLOUD ACCOUNT
-1. In the left sidebar, click the + button next to CLOUD ("Add or encrypt a remote").
-2. In the "Search storage types..." box, type: local
-3. Select "local - Local Disk", enter a name such as mydisk, and save.
-4. Airclone then asks two short setup questions ("nounc", and whether to edit
-   advanced config). Accept the defaults - just confirm each one.
-   ("alias - Alias for an existing remote" works the same way.)
-The remote then appears under CLOUD in the sidebar and browses like any cloud remote.
+1. In the list on the left, under "Cloud", click "Add a remote".
+   (Or press "New" and choose "Add a remote...".)
+2. Type in the search box: local
+3. Click the entry "local" with the words "Local Disk" below it.
+4. Enter a name, such as mydisk, and press "Connect". There are no more questions.
+5. Press "Open it" or "Done".
+The remote is then in the list under "Cloud" and opens like any other cloud.
 
-PLEASE DO NOT CREATE REMOTES FROM THE COMMAND CONSOLE
-The console intentionally refuses config, mount, serve and rc commands because they
-change the rclone configuration, print stored secrets, or start servers. Remote
-creation is done in the UI, as described above. The console is for read-only and
-transfer commands, for example:
-    ls mydisk:
-    size mydisk:
+PLEASE DO NOT CREATE REMOTES IN THE CONSOLE
+The "Console" button opens a console for many rclone commands. It refuses config, mount,
+serve and rc commands on purpose, because they change the configuration, print stored
+secrets, or start servers. Remotes are created as described above. Commands to try:
+    version
+    lsd mydisk:
 
 NO OTHER SOFTWARE IS REQUIRED
 The app package contains the full rclone engine (rclone.exe, plus librclone.dll for
@@ -547,6 +561,9 @@ in-process use when present) and the Microsoft Visual C++ runtime files (msvcp14
 vcruntime140.dll, vcruntime140_1.dll). Nothing is downloaded on first run, and the app
 makes no network connection of its own - it only talks to whatever cloud storage the
 tester configures.
+One extra feature, using a cloud as a drive in Windows, needs WinFsp, a driver from
+another maker that the user installs. Without it the app says so, and everything else
+works. The second line of the Store description names it too.
 ```
 
 **D3. Restricted capability justification (MSIX only)** — Submission Options → *Restricted
@@ -641,7 +658,7 @@ fixed in **v0.5.5**. Keep this list — the same traps re-apply to every future 
 | Policy | What they said | Root cause | Fix (v0.5.5) |
 |---|---|---|---|
 | **10.2.4.1** Security – Software Dependencies | "Your product does not disclose dependencies on non-integrated software … **Undisclosed software: VC++**" | Flutter's Windows build links the **dynamic MSVC runtime** (`msvcp140.dll`, `vcruntime140*.dll`), which is NOT part of Windows. We shipped neither the DLLs nor a disclosure, so on a clean device the app can't even start. | **Bundle it app-local**: `windows/CMakeLists.txt` now installs `CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS` (via `InstallRequiredSystemLibraries`) beside `airclone.exe`; release.yml **hard-fails** if `msvcp140.dll` is missing from the Release dir. Plus a disclosure in **the first two lines** of the Store description. |
-| **10.1.2.10** Functionality | "**Unusable Feature: Create a local remote.** Error message: `Blocked: "config" is not permitted in the console…`" — steps: launch → open the command console → run `config create local local`. | **Self-inflicted: our own "Notes for testers" told the reviewer to run `config create local local` in the console**, but the console's allowlist refuses `config` by design (it mutates config / prints secrets). The reviewer followed our instructions into a hard block whose message named no alternative — so a working feature looked broken. NOT a VC++ problem. | **Fix the notes** (see step D2 — they now walk the reviewer through **+ next to CLOUD → search "local" → "local - Local Disk"**, which is the real two-click path), and **fix the message**: `blockedMessage()` in `console/rclone_commands.dart` now names the in-app alternative for every blocked verb, reports an unknown verb as unknown instead of as a secret leak, and blames the *flag* when a safe verb carries a blocked global flag. |
+| **10.1.2.10** Functionality | "**Unusable Feature: Create a local remote.** Error message: `Blocked: "config" is not permitted in the console…`" — steps: launch → open the command console → run `config create local local`. | **Self-inflicted: our own "Notes for testers" told the reviewer to run `config create local local` in the console**, but the console's allowlist refuses `config` by design (it mutates config / prints secrets). The reviewer followed our instructions into a hard block whose message named no alternative — so a working feature looked broken. NOT a VC++ problem. | **Fix the notes** (see step D2 — they walk the reviewer through adding a "local" remote in the app), and **fix the message**: `blockedMessage()` in `console/rclone_commands.dart` now names the in-app alternative for every blocked verb, reports an unknown verb as unknown instead of as a secret leak, and blames the *flag* when a safe verb carries a blocked global flag. |
 | **10.2.7** Security – Product Removal | "Products need to support a method of clean removal… The files (or folders) were found in: **C:\Program Files\Airclone**" | TWO independent causes. (a) Windows does not kill children with their parent, and nothing stopped `rcd` on window close (`EngineController`'s `ref.onDispose(quit)` never runs — the ProviderScope isn't disposed, the process just ends), so an orphaned `rclone.exe` kept an open handle **on the copy inside the install dir**. (b) **Anything running from `{app}` at uninstall time** — including `airclone.exe` itself, if the reviewer simply doesn't close it first — locks its own file. | `AppLifecycleListener.onExitRequested` in `ui/app.dart` quits the engine on window close; `rclone/windows_child_job.dart` puts every rclone child in a **kill-on-close Job Object** so even a crash can't orphan one; the installer's `InitializeUninstall` **terminates every process running from `{app}`** before deleting (v0.5.7 — see the trap below), plus `[UninstallDelete] Type: filesandordirs; Name: "{app}"` and a `usPostUninstall` re-sweep. The uninstaller also offers to remove app data (never `rclone.conf`). |
 
 **Uninstall traps, both found by actually running install→uninstall on 2026-07-30 (v0.5.7)** — Inno

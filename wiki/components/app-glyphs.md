@@ -54,6 +54,9 @@ AppArt(Art.document, size: 48, mark: 'pdf', tint: ...)
 
 ### Commands
 
+`splitView` and `openOtherPane` are drawn by us in every layout, also where the rest is an icon font: its two columns read
+as "columns" or "details".
+
 | Command | Fluent icon (Explorer layout) | Material icon (other layouts) | Glyph |
 | :--- | :--- | :--- | :--- |
 | `new` | `add_20_regular` | `add` | `add` |
@@ -78,7 +81,7 @@ AppArt(Art.document, size: 48, mark: 'pdf', tint: ...)
 | `openWith` | `open_20_regular` | `open_in_new_outlined` | `openWith` |
 | `openExternal` | `open_20_regular` | `open_in_new` | `openExternal` |
 | `openNewTab` | `tab_add_20_regular` | `tab` | `newTab` |
-| `openOtherPane` | `layout_column_two_20_regular` | `splitscreen_outlined` | `openInOtherPane` |
+| `openOtherPane` | `openInOtherPane` | `openInOtherPane` | `openInOtherPane` |
 | `showInFolder` | `folder_arrow_up_20_regular` | `drive_folder_upload_outlined` | `showInFolder` |
 | `reveal` | `folder_open_20_regular` | `folder_open_outlined` | `folderOpen` |
 | `copyPath` | `link_20_regular` | `content_copy_outlined` | `link` |
@@ -119,7 +122,7 @@ AppArt(Art.document, size: 48, mark: 'pdf', tint: ...)
 | `show` | `eye_20_regular` | `visibility_outlined` | `preview` |
 | `navPane` | `panel_left_20_regular` | `vertical_split_outlined` | `sidebar` |
 | `details` | `panel_right_20_regular` | `view_sidebar_outlined` | `detailsPane` |
-| `splitView` | `layout_column_two_20_regular` | `splitscreen_outlined` | `splitView` |
+| `splitView` | `splitView` | `splitView` | `splitView` |
 | `transfer` | `arrow_swap_20_regular` | `swap_horiz` | `transfer` |
 | `copyTo` | `copy_20_regular` | `copy_outlined` | `copyTo` |
 | `moveTo` | `folder_arrow_right_20_regular` | `drive_file_move_outline` | `moveTo` |
@@ -139,7 +142,7 @@ AppArt(Art.document, size: 48, mark: 'pdf', tint: ...)
 | `findDuplicates` | `document_multiple_20_regular` | `content_copy_outlined` | `findDuplicates` |
 | `emptyTrash` | `bin_recycle_20_regular` | `delete_sweep_outlined` | `emptyTrash` |
 | `networkStream` | `live_20_regular` | `sensors` | `stream` |
-| `console` | `window_console_20_regular` | `terminal` | `console` |
+| `console`, `consoleTab` | `window_console_20_regular` | `terminal` | `console` |
 | `mount` | `hard_drive_20_regular` | `usb` | `mount` |
 | `serve` | `cast_20_regular` | `cast_connected` | `serve` |
 | `savedTasks` | `clipboard_task_20_regular` | `checklist_rounded` | `tasks` |
@@ -159,7 +162,7 @@ AppArt(Art.document, size: 48, mark: 'pdf', tint: ...)
 | Fluent icon | Where | Glyph |
 | :--- | :--- | :--- |
 | `add_16_regular`, `add_20_regular` | New tab, "Add a remote", drag label for a copy | `add` |
-| `add_circle_32_regular` | Empty tile on This PC | `addCircle` |
+| `add_circle_32_regular` | Empty tile on the start page | `addCircle` |
 | `apps_list_20_regular` | Status bar: details view | `viewDetails` |
 | `arrow_clockwise_20_regular`, `arrow_clockwise_24_regular` | Refresh and retry | `refresh` |
 | `arrow_left_16_regular`, `arrow_left_20_regular` | Back, and the arrow on a button | `arrowLeft` |
@@ -176,7 +179,7 @@ AppArt(Art.document, size: 48, mark: 'pdf', tint: ...)
 | `cloud_16_regular`, `cloud_20_regular` | A remote | `cloud` |
 | `cloud_20_filled` | A remote on a tab or in the path menu | `cloudFilled` |
 | `cloud_dismiss_20_regular` | The remote cannot be reached | `cloudOff` |
-| `desktop_16_regular`, `desktop_20_regular`, `desktop_32_regular` | This PC | `computer` |
+| `desktop_20_regular`, `desktop_32_regular`; `phone_`, `tablet_`, `tv_` alike | The start page, by device (`ExplorerHomeIcon`) | `computer`, `phone` |
 | `dismiss_12_regular`, `dismiss_16_regular`, `dismiss_20_regular` | Close, clear, stop | `close` |
 | `dismiss_circle_20_regular` | Transfer canceled | `canceled` |
 | `error_circle_20_regular` | Something failed | `error` |
@@ -184,10 +187,10 @@ AppArt(Art.document, size: 48, mark: 'pdf', tint: ...)
 | `folder_20_filled` | A folder on a tab or in the path menu | `folderFilled` |
 | `folder_open_20_regular` | Search the folders below | `folderOpen` |
 | `folder_prohibited_20_regular` | No access to the folder | `folderBlocked` |
-| `folder_arrow_left_20_regular` | `moveToOther` when the other pane is on the left | `moveToLeft` |
+| `folder_arrow_left_20_regular` | `moveToOther` when the other side is on the left | `moveToLeft` |
+| `arrow_up_16_regular`, `arrow_down_16_regular` | The arrow on a button when the other side is above or below | `moveUp`, `moveDown` for `moveToOther` |
 | `hard_drive_20_regular` | A local disk | `drive` |
 | `image_20_regular` | Status bar: large icons | `viewLarge` |
-| `layout_column_two_20_regular` | Tab with two panes | `splitView` |
 | `more_horizontal_20_regular` | What did not fit | `more` |
 | `pause_20_regular` | Pause, paused | `pause` |
 | `play_20_regular` | Resume | `play` |
@@ -195,14 +198,13 @@ AppArt(Art.document, size: 48, mark: 'pdf', tint: ...)
 | `search_20_regular` | Search box | `search` |
 | `warning_16_regular` | A note in the navigation pane | `warning` |
 | `warning_20_filled` | Failed transfers | `warningFilled` |
-| `window_console_20_regular` | A console tab, a command in the address bar | `console` |
+| `window_console_20_regular` | The console, a console tab, a command in the address bar | `console` |
 
 ### Places under Copy to and Move to, and the pin
 
 | Material icon | Glyph |
 | :--- | :--- |
 | `folder_open_outlined` | `folderOpen` |
-| `splitscreen_outlined` | `splitView` |
 | `push_pin_outlined` | `pin` |
 | `push_pin` | `unpin` |
 | `folder_outlined` | `folder` |

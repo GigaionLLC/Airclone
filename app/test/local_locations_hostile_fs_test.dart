@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:airclone/src/state/local_locations.dart';
+import 'package:airclone/src/state/windows_disks.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -90,38 +91,52 @@ void main() {
       return path == 'C:/' || path == 'D:/';
     }
 
-    test('the sweep survives it instead of taking the app down', () {
-      expect(
-        () => windowsDrives(existsSync: statWithEmptyDriveAtE),
-        returnsNormally,
+    /// The disks the app offers when every root is asked with [stat].
+    Future<List<String>> offered(bool Function(String) stat) async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final c = ProviderContainer(
+        overrides: [
+          diskStatProvider.overrideWithValue((root) async => stat(root)),
+          diskBitsProvider.overrideWithValue(() => null),
+        ],
       );
-    });
+      addTearDown(c.dispose);
+      final disks = c.read(windowsDisksProvider.notifier)..start();
+      await disks.look();
+      return [
+        for (final d in windowsDrives(c.read(windowsDisksProvider)))
+          d.remote.fs,
+      ];
+    }
 
-    test('the unreadable letter is skipped, the readable ones are kept', () {
-      final drives = windowsDrives(existsSync: statWithEmptyDriveAtE);
-      final letters = drives.map((d) => d.remote.fs).toList();
-      expect(letters, ['C:/', 'D:/']);
-      expect(letters, isNot(contains('E:/')));
-    });
+    test(
+      'the unreadable letter is skipped, the readable ones are kept',
+      () async {
+        expect(await offered(statWithEmptyDriveAtE), ['C:/', 'D:/']);
+      },
+    );
 
-    test('a drive that throws does not stop the ones after it', () {
+    test('a drive that throws does not stop the ones after it', () async {
       // E comes before the rest of the alphabet: the old loop died at E and
       // never reached F..Z, so "skipped" has to mean skipped, not stopped.
-      final drives = windowsDrives(
-        existsSync: (p) => p == 'E:/'
-            ? throw const FileSystemException('Exists failed', 'E:/')
-            : p == 'Z:/',
+      expect(
+        await offered(
+          (p) => p == 'E:/'
+              ? throw const FileSystemException('Exists failed', 'E:/')
+              : p == 'Z:/',
+        ),
+        ['Z:/'],
       );
-      expect(drives.map((d) => d.remote.fs), ['Z:/']);
     });
 
-    test('every letter failing yields an empty list, not an exception', () {
-      expect(
-        windowsDrives(
-          existsSync: (p) => throw FileSystemException('Exists failed', p),
-        ),
-        isEmpty,
-      );
-    });
+    test(
+      'every letter failing yields an empty list, not an exception',
+      () async {
+        expect(
+          await offered((p) => throw FileSystemException('Exists failed', p)),
+          isEmpty,
+        );
+      },
+    );
   });
 }

@@ -19,7 +19,7 @@
 # dev/plans/flathub-plan.md for the full list.
 #
 # THE APP ID IS `com.gigaionllc.airclone`, AND IT IS THE ONE FLATHUB WILL GET.
-# Its domain is gigaionllc.com, which Gigaion controls, and it is already the
+# Its domain is gigaionllc.com, which Gigaion, LLC controls, and it is already the
 # Android, iOS and macOS identifier. Flathub cannot rename an ID after
 # acceptance without a resubmission, so it does not move. It is written in
 # several files that must agree — APPLICATION_ID in linux/CMakeLists.txt (what

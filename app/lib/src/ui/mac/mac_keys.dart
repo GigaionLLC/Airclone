@@ -102,6 +102,7 @@ final macKeys = MacKeys({
   'newTab': [const CommandKey(_K.keyT, primary: true)],
   'closeTab': [const CommandKey(_K.keyW, primary: true)],
   'reopenTab': [const CommandKey(_K.keyT, primary: true, shift: true)],
+  'splitView': [const CommandKey(_K.keyS, primary: true, shift: true)],
   'nextTab': [const CommandKey(_K.tab, control: true)],
   'previousTab': [const CommandKey(_K.tab, control: true, shift: true)],
   'search': [
@@ -114,6 +115,7 @@ final macKeys = MacKeys({
     const CommandKey(_K.f5),
   ],
   'palette': [const CommandKey(_K.keyK, primary: true)],
+  'console': [const CommandKey(_K.keyJ, primary: true)],
   'nextRegion': [const CommandKey(_K.f6)],
   'previousRegion': [const CommandKey(_K.f6, shift: true)],
   'keyboardHelp': [const CommandKey(_K.f1)],

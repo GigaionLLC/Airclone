@@ -153,7 +153,8 @@ class LeftoverStore {
   }) async {
     // A remote written out with its options can hold a password.
     final root = placeOf(fs).first;
-    if (kIsWeb || root.contains(':') && root.contains(RegExp('^:|,'))) return;
+    if (kIsWeb || isTemporaryFs(root)) return;
+    if (root.contains(':') && root.contains(RegExp('^:|,'))) return;
     try {
       final dir = await _dir();
       if (!await (_mine ??= _locks.tryAcquire(_session))) return;

@@ -7,7 +7,8 @@ name: Promote release to Latest
 #
 # It refuses unless every file a release ships is attached and non-empty. That
 # is the check that matters (AGENT.md rule 9): three Windows releases once went
-# out with no bundled rclone behind a green run. When a platform is knowingly
+# out with no bundled rclone behind a green run. It also looks into the files for
+# the rclone engine (tool/release_engine.py). When a platform is knowingly
 # missing, name it in allow_missing; that is a decision, so it is typed, not
 # defaulted.
 #
@@ -41,6 +42,9 @@ jobs:
   promote:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Check the files, then promote
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -104,6 +108,20 @@ jobs:
           fi
 
           echo "All release files present."
+
+      # A file can be there, and big, without the engine. A file that is allowed to
+      # be missing is not here; one that is here has to be whole.
+      - name: Look for the engine in the files
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release download "$TAG" --repo "$REPO" --dir "$RUNNER_TEMP/files" \
+            --pattern '*.zip' --pattern '*.msix' --pattern '*.tar.gz' \
+            --pattern '*.apk' --pattern '*.aab'
+          python3 tool/release_engine.py "$RUNNER_TEMP"/files/*
 
       # The Docker image is part of a release from v0.24.0 (docker/, #29): the
       # multi-arch :X.Y.Z that release.yml's docker-manifest job published. A

@@ -8,10 +8,12 @@ import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../rclone/models/remote.dart';
+import 'closed_folder.dart';
 import 'engine_controller.dart';
 import 'folder_preview.dart';
 import 'hidden_files.dart';
 import 'undecryptable_names.dart';
+import 'windows_disks.dart';
 
 /// The stats group of every column listing. rclone makes a group for each
 /// background job without one and keeps only the newest thousand, so browsing
@@ -124,6 +126,8 @@ class ColumnLister {
     this.maxRows = 50000,
     this.onListed,
     this.flagsOf,
+    this.closed = const ClosedFolderCheck(on: false),
+    this.failure,
   });
 
   final RcloneClient? Function() _client;
@@ -142,6 +146,12 @@ class ColumnLister {
   /// Asks which names Windows hides in a folder, along with its listing. Null
   /// when there is nothing to ask.
   final Future<Set<String>?>? Function(Remote remote, String folder)? flagsOf;
+
+  /// Tells a folder that macOS keeps closed from an empty one.
+  final ClosedFolderCheck closed;
+
+  /// What to say of a listing that failed. Without it, what the engine said.
+  final String Function(Remote remote, Object error)? failure;
 
   final _waiting = <ListTicket>[];
 
@@ -284,7 +294,7 @@ class ColumnLister {
       // Both, or a hidden file is on screen for a moment and can be selected.
       if (files != null) ticket.flagged = await flags;
     } catch (e) {
-      error = '$e';
+      error = failure?.call(ticket.remote, e) ?? '$e';
       if (!run.stopped) unawaited(_stopJob(run));
     }
     run.grace?.cancel();
@@ -310,10 +320,11 @@ class ColumnLister {
     final api = RcApi(run.client);
     // Quick, and the Web UI adds its online-only marks to this form only.
     if (remote.isLocal || remote.type == 'local') {
-      return api.operations.listOrNull(
-        remote.listFs,
+      return closed.check(
+        remote.fs,
         folder,
-        opt: Remote.listOpt,
+        api.operations.listOrNull(remote.listFs, folder, opt: Remote.listOpt),
+        (files) => files != null && files.isEmpty,
       );
     }
     final started = await api.operations.listAsync(
@@ -446,6 +457,8 @@ final columnListerProvider = Provider<ColumnLister>((ref) {
         : readHiddenFlags(ref.read(hiddenFlagsProvider), remote, [
             folder,
           ])?.then((found) => found[folder]),
+    closed: ref.read(closedFolderCheckProvider),
+    failure: (remote, error) => listingFailure(ref, remote, error),
   );
   ref.onDispose(lister.dispose);
   return lister;

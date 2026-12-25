@@ -81,7 +81,7 @@ $startMenu = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Aircl
 $ws = New-Object -ComObject WScript.Shell
 $lnk = $ws.CreateShortcut($startMenu)
 $lnk.TargetPath = $exe; $lnk.WorkingDirectory = $install
-$lnk.IconLocation = "$exe,0"; $lnk.Description = 'Airclone — a modern GUI for rclone'
+$lnk.IconLocation = "$exe,0"; $lnk.Description = 'All your clouds in one file manager'
 $lnk.Save()
 
 Remove-Item -Recurse -Force $staging -ErrorAction SilentlyContinue

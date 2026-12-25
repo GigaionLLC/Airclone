@@ -50,7 +50,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b  # v1.8.2
+      - uses: dart-lang/setup-dart@cee4e449d4fea02e63936d7de06aebedcd436e91  # v1.9.0
 
       - name: Install dependencies
         run: dart pub get
@@ -69,7 +69,7 @@ jobs:
           set -euo pipefail
           out="$(dart doc --output "$(mktemp -d)" 2>&1)"
           echo "$out"
-          echo "$out" | grep -q "Found 0 warnings" || {
+          grep -q "Found 0 warnings" <<<"$out" || {
             echo "::error::dartdoc reported warnings; they would ship to pub.dev"; exit 1; }
 
       - name: The tag and the pubspec must agree
@@ -116,6 +116,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b  # v1.8.2
+      - uses: dart-lang/setup-dart@cee4e449d4fea02e63936d7de06aebedcd436e91  # v1.9.0
       - name: Publish
         run: dart pub publish --force

@@ -135,8 +135,9 @@ sent the field, and the audit never checked it.
 
 It is the one listing field that does **not** carry forward — description and
 keywords persist across versions, this one starts empty on every release. Apple
-accepts the same generic line the other two stores get
-(`docs/store/store-release-notes.txt`), so there is nothing to write per release.
+accepts the same short text the other two stores get
+(`docs/store/store-release-notes.txt`); the Mac and iPhone and iPad can have files of their own
+([why](../docs/store/store-release-notes.md)).
 
 `asc-submit-review.yml` now refreshes the listing from the docs before it audits,
 pinned with `--version` to the string the operator confirmed. That pin closed a
@@ -389,6 +390,13 @@ create/extract and Show in Finder. `state/build_flavor.dart` carries the
 compile-time `AIRCLONE_MAS` flag; policy providers gate the features; the config
 lives in app-private storage. The listing's `ABOUT THIS VERSION` paragraph says so
 plainly — deliberate, so a buyer is not surprised.
+
+**macOS Style is in it from 1.3.0**, under that name only; the iPhone and iPad build is without it. The switch is
+`kMacStyleInMacAppStore` in `state/build_flavor.dart`. With `false`, also take its paragraph out of the review notes.
+
+**A folder that macOS keeps closed looks empty to rclone**: its local backend leaves out what it may not open and
+reports no error. `state/closed_folder.dart` therefore looks for itself when a local listing comes back empty, only
+where folders have to be added first. The server of the Web UI does the same.
 
 `com.apple.security.network.server` is **required** and not for Serve: the
 in-process engine serves preview/thumbnail/media bytes over a loopback socket.

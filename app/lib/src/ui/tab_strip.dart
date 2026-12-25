@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/advanced_mode.dart';
 import '../state/browser_controller.dart';
+import 'shell/pane_sides.dart';
 import 'theme/tokens.dart';
 
 /// The per-pane tab strip, shared by the desktop pane header and the phone
@@ -117,12 +118,18 @@ class PaneTabStrip extends ConsumerWidget {
             tooltip: 'New tab (Ctrl+T)',
             visualDensity: VisualDensity.compact,
           ),
+          // A console has no toolbar for them.
+          if (!touch && state.activeIsConsole) ...[
+            if (paneHasSplitButton(context, ref, index))
+              const PaneSplitButton(),
+            if (paneHasClose(context)) PaneCloseButton(index: index),
+          ],
           // Advanced, desktop-only: open the rclone command console in a new tab.
           if (_consoleAvailable(ref))
             IconButton(
               onPressed: ctrl.newConsoleTab,
               icon: Icon(Icons.terminal, size: addSize),
-              tooltip: 'New console tab',
+              tooltip: 'Console in a new tab',
               visualDensity: VisualDensity.compact,
             ),
         ],

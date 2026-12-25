@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import '../rclone/models/remote.dart';
 import '../state/browser_controller.dart';
+import '../state/listing_order.dart';
 import '../state/thumbnail_service.dart';
 import 'file_icon.dart';
 import 'file_tap.dart';
@@ -90,17 +91,18 @@ class MediaGallery extends ConsumerWidget {
     final c = AircloneTheme.of(context);
 
     // Same predicate `selectAll` uses (isGalleryMedia) so "Select all" in this
-    // view never picks the folders/other files the gallery hides.
-    final media = entries.where(isGalleryMedia).toList();
+    // view never picks the folders/other files the gallery hides. The preview
+    // steps through the same list (BrowserState.beside).
+    final days = galleryDays(entries);
 
-    if (media.isEmpty) {
+    if (days.isEmpty) {
       // Gallery only shows images + video, so a folder full of documents or
       // subfolders looks "empty" here — which reads as a dead end. Count what
       // the filter is hiding and offer a one-tap way to see it in the list view,
       // rather than a bare "nothing here".
       final folders = entries.where((e) => e.isDir).length;
       final otherFiles =
-          entries.length - folders; // media is empty, so all non-dirs
+          entries.length - folders; // nothing is media, so all non-dirs
       final hidden = folders + otherFiles;
       final parts = <String>[
         if (folders > 0) '$folders folder${folders == 1 ? '' : 's'}',
@@ -138,21 +140,6 @@ class MediaGallery extends ConsumerWidget {
         ),
       );
     }
-
-    // Group by local calendar day; null modTime collected separately (placed last).
-    final groups = <DateTime, List<RcloneFile>>{};
-    final unknown = <RcloneFile>[];
-    for (final f in media) {
-      final t = f.modTime?.toLocal();
-      if (t == null) {
-        unknown.add(f);
-        continue;
-      }
-      final day = DateTime(t.year, t.month, t.day);
-      (groups[day] ??= <RcloneFile>[]).add(f);
-    }
-
-    final days = groups.keys.toList()..sort((a, b) => b.compareTo(a));
 
     final gridDelegate = SliverGridDelegateWithMaxCrossAxisExtent(
       maxCrossAxisExtent: gridSize,
@@ -196,10 +183,9 @@ class MediaGallery extends ConsumerWidget {
       );
     }
 
-    for (final day in days) {
-      addGroup(_dayLabel(day), groups[day]!);
+    for (final (:day, :files) in days) {
+      addGroup(day == null ? 'Unknown date' : _dayLabel(day), files);
     }
-    if (unknown.isNotEmpty) addGroup('Unknown date', unknown);
 
     return CustomScrollView(physics: physics, slivers: slivers);
   }

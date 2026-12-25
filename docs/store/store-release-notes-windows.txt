@@ -1,0 +1,25 @@
+Airclone 1.3.0
+
+TWO FOLDERS AT ONCE
+• The new Split button shows two folders side by side in one window, in every style.
+• "Open on the other side" is in the menu of every folder.
+
+YOUR SIDE BAR
+• Drop a folder between your pinned folders to pin it too.
+• Pins, clouds and whole groups can be put in the order you like.
+• Sort your clouds into folders and subfolders. Each cloud shows the logo of its service.
+• "From Explorer" has the folders of your Quick access and of programs such as OneDrive.
+
+ALSO NEW
+• Quick Connect opens a server, such as SFTP, FTP or a Windows share, without saving it.
+• A Console button opens a console for many rclone commands below your files.
+• Open in Terminal opens a folder of your PC in Windows Terminal or PowerShell.
+• A USB stick shows up soon after you plug it in.
+
+SAFER WITH YOUR FILES
+• On an SFTP server, deleting, moving or syncing a folder no longer empties another folder that a link in it leads to.
+• A copy tells you which links it left out.
+
+SCHEDULED TASKS
+• If you have scheduled tasks, open Airclone once after this update. They may not start before that.
+• While Airclone is closed, a task can only start when "Also run while Airclone is closed" is switched on for it.

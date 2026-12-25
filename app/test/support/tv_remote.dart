@@ -73,6 +73,7 @@ class TvRemote {
     double text = 1,
     AppLayout layout = AppLayout.explorer,
     Size screen = kTvScreen,
+    ShellClient? client,
     List<Override> overrides = const [],
   }) async {
     androidIsTelevision = true;
@@ -95,6 +96,7 @@ class TvRemote {
         'show_experimental_layouts': true,
         ...prefs,
       },
+      client: client,
       overrides: overrides,
     );
     t.view.physicalSize = screen;

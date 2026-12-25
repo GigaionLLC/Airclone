@@ -41,17 +41,21 @@ void main() {
     WidgetTester tester, {
     List<LocalLocation>? withDrives,
     List<LocalLocation>? withLocations,
+    List<Remote> withCloud = cloud,
     bool cloudFails = false,
+    bool needsGrant = false,
   }) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          foldersNeedGrantProvider.overrideWithValue(needsGrant),
           drivesProvider.overrideWithValue(withDrives ?? drives),
           userLocationsProvider.overrideWith(
             () => _FakeLocations(withLocations ?? locations),
           ),
           remotesProvider.overrideWith(
-            (ref) async => cloudFails ? throw Exception('engine down') : cloud,
+            (ref) async =>
+                cloudFails ? throw Exception('engine down') : withCloud,
           ),
         ],
         child: MaterialApp(
@@ -82,6 +86,24 @@ void main() {
     expect(find.text('Documents'), findsOneWidget);
     // And the remotes are still there.
     expect(find.text('gdrive'), findsOneWidget);
+  });
+
+  testWidgets('where folders have to be added first, that is offered here', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      withDrives: const [],
+      withLocations: const [],
+      withCloud: const [],
+      needsGrant: true,
+    );
+    expect(find.text('Add a folder\u2026'), findsOneWidget);
+    expect(find.text('Nothing to copy to yet.'), findsNothing);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    await pump(tester);
+    expect(find.text('Add a folder\u2026'), findsNothing);
   });
 
   testWidgets('groups them the way the sidebar does', (tester) async {

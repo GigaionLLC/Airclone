@@ -67,7 +67,7 @@ jobs:
           echo "--- iPad ---"
           xcrun simctl list devices available | grep -i "iPad" | sed 's/^/  /'
 
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2  # v2.23.0
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc  # v2.24.0
         with: { channel: stable, flutter-version: 3.47.0, cache: true }
       - uses: actions/setup-go@v7
         with: { go-version: 'stable', cache: false }
@@ -129,7 +129,7 @@ jobs:
         if: ${{ inputs.mode == 'capture' || inputs.mode == 'record' }}
         # iOS has no arbitrary filesystem, so the demo tree lives in the app's own
         # Documents directory - which is exactly what the Locations sidebar shows
-        # as "On My Device" - plus an rclone alias remote pointing at it. Both
+        # as "On My iPhone" - plus an rclone alias remote pointing at it. Both
         # need the container to exist, so the app is installed and launched once
         # first.
         env:
@@ -145,7 +145,7 @@ jobs:
           # as "placeholder images or stock photos" when it showed gradient tiles.
           # Provenance: docs/store/play/DEMO-MEDIA-PROVENANCE.md
           # /tmp/airclone-demo is what the alias remote points at; the copies
-          # inside each container are what "On My Device" shows.
+          # inside each container are what "On My iPhone" shows.
           rm -rf /tmp/airclone-demo
           mkdir -p /tmp/airclone-demo/Documents /tmp/airclone-demo/Videos
           mkdir -p /tmp/demo/Photos /tmp/demo/Documents /tmp/demo/Videos

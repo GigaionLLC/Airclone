@@ -54,7 +54,7 @@ disclosure included) and answers every reviewer. An agent does not draft that te
 | Requirement | Airclone on 2026-09-13 |
 | :--- | :--- |
 | **Development history** — sustained commits, tagged releases, real-world use; apps that have existed only briefly are generally rejected | First commit 2026-06-28; 565 commits and 43 tags (v0.3.3 → v0.13.3). Live on the Microsoft Store, App Store and Google Play. **Too young today.** |
-| **File managers are accepted only from upstream** (sandbox trade-offs) | ✅ Gigaion is upstream |
+| **File managers are accepted only from upstream** (sandbox trade-offs) | ✅ Gigaion, LLC is upstream |
 | **Built entirely from source, offline** — no `--share=network` in `build-args`, no binaries in the PR | 🚫 the current manifest repackages the CI bundle (blocker 1) |
 | **Latest runtime at submission**; nothing end-of-life | 🚫 the manifest pins GNOME 48, which is EOL. GNOME 50 and freedesktop 26.08 were current |
 | **Stable releases only**; new submissions cannot use the beta repo | ✅ clean semver releases |
@@ -68,7 +68,7 @@ disclosure included) and answers every reviewer. An agent does not draft that te
 
 * **Valid under the [ID rules](https://docs.flathub.org/docs/for-app-authors/requirements#application-id):**
   three components, a lowercase domain portion, and not ending in `.desktop`, `.app` or `.linux`. The
-  domain is **gigaionllc.com**, which Gigaion controls. It is also the Android `applicationId` and the
+  domain is **gigaionllc.com**, which Gigaion, LLC controls. It is also the Android `applicationId` and the
   macOS and iOS bundle ID.
 * **It cannot be renamed** after acceptance without a resubmission, so it is chosen once.
   `io.github.GigaionLLC.Airclone` would also be valid, but would make Linux the only platform with a

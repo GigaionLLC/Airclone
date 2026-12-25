@@ -72,10 +72,11 @@ folder in a native explorer:
 | OS files → the pane body | Upload into the pane's current folder. One drop can carry paths from several source folders, so it is split into one checked transfer per source folder |
 | Row/tile → a folder row or tile | **Copy into that folder** (it highlights on hover). In-app drags only: a folder row registers no OS-file format, so dropping a file from Explorer *onto a folder row* is not an upload into that folder |
 | Row/tile → the other pane | **Copy** into that pane's folder |
-| Row/tile → a sidebar remote or location | **Copy into that remote's root** |
+| Row/tile → the middle of a sidebar row | **Copy into that place** |
 | Row/tile → the OS (Explorer/Finder) | Copies the file out — but only from a **local** location, and only the first item of a multi-selection carries a real file URI |
 | Multi-select + drag | Dragging a *selected* row carries the whole selection; dragging an unselected one carries just it |
-| OS folder → the sidebar's Locations section | Adds that folder to the sidebar. Not an upload |
+| Folder → beside a pin, or on the heading of the pins | Pinned at that spot; nothing is copied. A folder of the OS becomes a location. Several keep their order, files are refused |
+| Pin, cloud or heading of a group → another spot of the sidebar | Moves it there. It carries no files |
 
 Rules: **every drop is a copy.** The drag advertises `DropOperation.copy` and nothing else, so there
 is no drop-time Move or Sync — those are menu actions (cut/paste, "Move to…", or the marked source in
@@ -108,6 +109,13 @@ along as the in-app marker, which is how a drop region tells our own drag from a
      **server-side** copy; across two remotes the same call streams.
    - A directory → `sync/copy` / `sync/move`. A `stat` that *failed* also takes this branch — the
      directory-safe fallback, because treating a folder as a file is the worse mistake.
+   - A link on a disk that is **copied** by itself → what it leads to (asked with `listFs`), unless the
+     destination is in there, under its own name or any other (`TransferService._leadsTo`). A **move** takes
+     the link, so it never empties what is behind it; it fails across disks, and `_orLink` says why.
+   - After a folder from a disk, `TransferService._linksIn` lists the links that rclone left out, which it
+     only logs. They become `Job.notice` of a job that went well, shown in every transfers list.
+   - **Stop while the end of a job is looked into** (`JobsController.onEnded`) only cuts that short. The job
+     still ends with what is known, never with a bare "Done" when something was left behind.
    - OS → remote is the same call with a `local` fs on one side; a download is its mirror.
 3. **Run async** with `_async:true` + a `_group`; a **single shared ~1 Hz poller** reads
    `core/stats {group}` + `job/status` and feeds per-file + aggregate progress/ETA into the Job panel.
@@ -147,7 +155,7 @@ running transfers are about to write there, compare them with the incoming names
 collides, ask — *"N of M already exist here"*, with the colliding names listed, and four answers:
 **Cancel · Skip these · Replace · Keep both**. "Keep both" renames through `uniqueName`, which puts
 the counter before the extension the way desktop file managers do (`report.pdf` → `report (2).pdf`;
-a dotfile or an extension-less name gets it at the end) and counts up against names it has already
+before the whole of `.tar.gz`; a folder, a dotfile or an extension-less name gets it at the end) and counts up against names it has already
 assigned in the same batch, so a plan never collides with itself. Names that differ only in case are
 one name unless the remote says that it tells them apart. Files a browser uploads go through the same
 question (`uploadNamesIntoFolder`). Nothing is moved onto itself, a copy beside the original keeps both
@@ -210,6 +218,30 @@ the older source without sending it, so a move with it runs with `IgnoreExisting
 on both, and the job says how many. *Skip existing* and *Immutable* replace nothing. *Keep replaced files*
 keeps the old ones under `.replaced`, also after a failure. The scheduler waits until the job has put things
 right (`Job.settles`) before it records a run.
+
+**Links on an SFTP server.** rclone lists a link to a folder as a folder, with nothing to tell it by. A purge, a
+move file by file, a sync that deletes and even a rename then act on the folder it leads to.
+[`server_links.dart`](../../app/lib/src/state/server_links.dart) finds them: what a listing with `skip_links`
+lacks is a link. It follows alias, crypt, union, combine, chunker, compress and hasher down to the server, and
+throws for a wrapper it does not know. What it is used for:
+
+- **Delete** (`FileOps._deleteServerFolder`) looks for links to folders first, removes them, and purges with
+  `skip_links`. rclone has no call that removes such a link, so a small file is renamed over it (`NoCheckDest`) and
+  then deleted; the server refuses that where a real folder is. One it cannot remove stops all of it before a file
+  is deleted. `skip_links` alone is not enough: a link named itself, and one half of a union, are still followed.
+- **Move, Sync, Two-way sync** (`TransferService._linkInTheWay`) do not begin. A move that is one rename on the server
+  does, and so does a **Rename** (`linkInRename`). rclone renames a folder in one step only when every remote behind it
+  can (`DirMove`) and **no filter at all** is active, which includes the engine's own flags: `isFiltered` asks
+  `options/local`, and no clear answer counts as a filter. A rename of a link itself is refused.
+- **Find duplicates** and **Clean up old versions** list without links.
+
+The search costs one listing for each folder, two for one with folders in it. It uses the remote as it is and with
+`skip_links`, which are two pools of connections to rclone, so it stays at nine together (fewer with `Checkers` or
+`connections`), and `idle_timeout` closes them before the real work needs its own. After any failure it starts again
+with one folder at a time: where rclone has no connection left to ask what a link leads to, it lists a file and no
+error. A folder that may not be read stops a delete, but not a sync or a move, which do not get into it either.
+
+The console and mounted drives follow links, as rclone does.
 
 **One thing under two names.** A disk and a WebDAV server on it, or a remote and the drive it is mounted as,
 are two remotes to rclone: it would send the file over itself and then delete it as the source.

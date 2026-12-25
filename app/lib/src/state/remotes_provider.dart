@@ -1,11 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../rclone/models/remote.dart';
+import 'service_id.dart';
 import 'package:airclone_rc/airclone_rc.dart';
+import 'cloud_folders.dart';
 import 'cloud_placeholder.dart';
 import 'engine_controller.dart';
 import 'google_sign_in.dart' show sharesGoogleSignIn;
 import 'host_platform.dart';
+import 'mac_bookmarks.dart';
+import 'quick/quick_connections.dart';
 
 /// Names already present in the rclone config, or null when they cannot be read.
 ///
@@ -26,6 +30,12 @@ Future<Set<String>?> existingRemoteNames(RcloneClient client) async {
   }
 }
 
+/// Those that are in the config, for whatever is still there tomorrow.
+List<Remote> savedOnly(Iterable<Remote>? remotes) => [
+  for (final r in remotes ?? const <Remote>[])
+    if (!r.temporary) r,
+];
+
 /// Loads the list of browsable locations: every configured rclone remote (from
 /// `config/dump`) plus a synthetic local-disk peer.
 final remotesProvider = FutureProvider<List<Remote>>((ref) async {
@@ -45,6 +55,8 @@ final remotesProvider = FutureProvider<List<Remote>>((ref) async {
         type: type,
         fs: '$name:',
         sharesGoogleSignIn: cfg is Map && sharesGoogleSignIn(cfg),
+        service: serviceIdOf(type, cfg is Map ? cfg : const {}),
+        folder: cloudFolderFrom(cfg is Map ? cfg[kCloudFolderKey] : null),
       ),
     );
   });
@@ -57,9 +69,17 @@ final remotesProvider = FutureProvider<List<Remote>>((ref) async {
   // definitive "not local" instead of "unknown".
   setRemoteBackingRoots(resolveBackingRoots(dump.cast<String, dynamic>()));
   remotes.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  // Those of Quick Connect first: they are what the user is busy with.
+  remotes.insertAll(0, [
+    for (final c in ref.watch(quickConnectionsProvider)) c.remote,
+  ]);
   // Android has no meaningful $HOME — and the phone shell already offers
   // "Internal storage", so the synthetic local peer would just be noise.
-  if (!HostPlatform.isAndroid) remotes.add(localHomeRemote());
+  // In the sandbox of the Mac App Store $HOME is a folder of the app itself: what
+  // is copied there would be lost to the user.
+  if (!HostPlatform.isAndroid && !bookmarksRequired) {
+    remotes.add(localHomeRemote());
+  }
   return remotes;
 });
 

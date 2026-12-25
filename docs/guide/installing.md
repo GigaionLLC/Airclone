@@ -8,8 +8,8 @@ the [README](../../README.md#downloads-and-price).
 
 It is the same app. They differ in two ways:
 
-- **Price.** A direct download is free. A store version has a small fee, which pays for the code-signing
-  certificates and developer memberships the stores require. It buys convenience, not features.
+- **Price.** A direct download is free. A store version has a small fee, which helps pay for the signing
+  certificates and the store fees that come with publishing Airclone. It buys convenience, not features.
   You can also build Airclone from source yourself. There are no accounts and no locked features.
 - **Updates.** A store installs new versions for you. With a direct download you do it yourself: see
   [Keeping Airclone up to date](getting-started.md#keeping-airclone-up-to-date).
@@ -85,14 +85,14 @@ Running it somewhere not listed? [Tell us](https://github.com/GigaionLLC/Airclon
 | Windows on ARM (Windows 11) | ❔ | No ARM build. The x64 build should run under Windows' built-in emulation. |
 | Windows 8.1 and older | ❌ | The installer requires Windows 10. |
 
-**macOS** (one universal app for Apple Silicon and Intel; minimum macOS 10.15 Catalina)
+**macOS** (one universal app for Apple Silicon and Intel; minimum macOS 12 Monterey)
 
 | System | Status | Notes |
 | :--- | :--- | :--- |
 | Current macOS, Apple Silicon | 🧪 | Every build runs on GitHub's latest macOS runner. Each Mac App Store release also passes Apple's review. |
 | Intel Macs | ❔ | Included in the universal app, but not confirmed yet. |
-| macOS 10.15 Catalina to macOS 13 | ❔ | Within the stated minimum, but not confirmed yet. |
-| macOS 10.14 and older | ❌ | Below the minimum. |
+| macOS 12 and 13 | ❔ | Within the stated minimum, but not confirmed yet. |
+| macOS 11 and older | ❌ | Below the minimum. |
 
 **Linux** (x86_64 and ARM64)
 
@@ -115,8 +115,8 @@ The AppImage and the tar.gz need glibc 2.38 or newer, which means Ubuntu 24.04 o
 Airclone has been stable since 1.0, which followed more than 70 beta releases. Version numbers follow
 [semantic versioning](https://semver.org/):
 
-- **1.2.1 after 1.2.0** only fixes things.
-- **1.3.0 after 1.2.1** adds features.
+- **1.2.1 after 1.2.0** would only fix things.
+- **1.3.0 after 1.2.0** adds features.
 - **2.0.0** would be for a change to how your saved remotes, tasks or settings work. The release notes
   would say so.
 

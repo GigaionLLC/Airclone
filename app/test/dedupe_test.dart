@@ -85,15 +85,6 @@ void main() {
         isEmpty,
       );
     });
-
-    test('links on an SFTP server are not listed', () {
-      String fs(String fs, String type) => dedupeScanFs(fs: fs, type: type);
-      expect(fs('server:', 'sftp'), 'server,skip_links=true:');
-      expect(fs('server:a:b', 'sftp'), 'server,skip_links=true:a:b');
-      expect(fs('server,skip_links=true:', 'sftp'), 'server,skip_links=true:');
-      expect(fs('gdrive:', 'drive'), 'gdrive:');
-      expect(fs('C:/', 'local'), 'C:/');
-    });
   });
 
   group('findDuplicateGroups', () {

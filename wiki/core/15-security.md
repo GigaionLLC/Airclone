@@ -93,8 +93,12 @@ never ride along in an ADB or cloud backup where it could be read off-device.
 
 The cost of that choice is unavoidable and worth stating plainly: **uninstalling the app destroys
 the config, and no automatic backup restores it.** Verified on Android 15 (2026-08-11) —
-uninstall + reinstall leaves no `files/` directory at all. Desktop is unaffected; its config lives
-outside the app in rclone's own directory and survives reinstalling.
+uninstall + reinstall leaves no `files/` directory at all. On a computer the config lives outside the
+app in rclone's own directory and survives reinstalling, with an exception: a config that the
+**Microsoft Store version** (or the `.msix`) made new lies in the package's own folder, and Windows
+deletes it with the app. The Mac App Store version and the Flatpak run in a sandbox too, so there it
+may go with the app. The guide tells people to export first:
+[Before you uninstall on a computer](../../docs/guide/config-and-devices.md#before-you-uninstall-on-a-computer).
 
 The supported way across an uninstall or a new phone is therefore an explicit export — Settings →
 Import & export (encrypted file export, or the Offline QR handoff). The Config section says so
@@ -108,8 +112,8 @@ them. The supported escape hatch is §3.2, which is opt-in and encrypted.
 
 [`external_config_backup.dart`](../../app/lib/src/state/external_config_backup.dart) mirrors the
 config to `<shared storage>/Airclone/`, which the OS does **not** delete with the app (unlike
-`Android/data/<pkg>/`). Settings → Config → **Survive uninstall**. Android-only: desktop needs none
-of it, and iOS has no equivalent shared location.
+`Android/data/<pkg>/`). Settings → Config → **Survive uninstall**. Android-only: iOS has no
+equivalent shared location, and a computer has the file export of §3.1 for the versions that need it.
 
 The shape of the feature *is* the security design:
 

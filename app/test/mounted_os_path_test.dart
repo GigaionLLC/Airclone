@@ -144,6 +144,17 @@ void main() {
       );
     });
 
+    test('names that differ only in upper and lower case are two remotes', () {
+      String? path(String fs) => mountedOsPath(
+        mounts: [m('/mnt/w', 'work:')],
+        fs: fs,
+        path: 'a.mkv',
+        windows: false,
+      );
+      expect(path('work:'), '/mnt/w/a.mkv');
+      expect(path('Work:'), isNull);
+    });
+
     test('a mount reported without a mount point or fs is ignored', () {
       expect(
         mountedOsPath(

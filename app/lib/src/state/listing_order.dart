@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../ui/column_header.dart' show SortKey, compareRcloneFiles;
+import '../ui/file_icon.dart' show isGalleryMedia;
 import 'app_layout.dart';
 import 'arranged_layout.dart';
 import 'explorer_view.dart' show explorerOrder;
@@ -73,6 +74,32 @@ class ListingOrder {
   @override
   int get hashCode => Object.hash(foldersFirst, _own);
 }
+
+/// The photos and videos among [files] as the media gallery shows them: by the
+/// day they were changed, newest day first and an unknown one last. Within a day
+/// they keep the order of [files].
+List<({DateTime? day, List<RcloneFile> files})> galleryDays(
+  Iterable<RcloneFile> files,
+) {
+  final days = <DateTime, List<RcloneFile>>{};
+  final unknown = <RcloneFile>[];
+  for (final f in files.where(isGalleryMedia)) {
+    final t = f.modTime?.toLocal();
+    (t == null ? unknown : days[DateTime(t.year, t.month, t.day)] ??= []).add(
+      f,
+    );
+  }
+  return [
+    for (final day in days.keys.toList()..sort((a, b) => b.compareTo(a)))
+      (day: day, files: days[day]!),
+    if (unknown.isNotEmpty) (day: null, files: unknown),
+  ];
+}
+
+/// [galleryDays] in one list, for stepping from one to the next.
+List<RcloneFile> galleryOrder(Iterable<RcloneFile> files) => [
+  for (final d in galleryDays(files)) ...d.files,
+];
 
 final listingOrderProvider = Provider<ListingOrder>(
   (ref) => ref.watch(arrangedLayoutProvider) == AppLayout.linux

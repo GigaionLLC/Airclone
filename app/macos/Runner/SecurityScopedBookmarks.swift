@@ -41,9 +41,28 @@ enum SecurityScopedBookmarks {
       case "resolveBookmark": resolveBookmark(call, result)
       case "startAccess": startAccess(call, result)
       case "stopAccess": stopAccess(call, result)
+      case "defaultTerminal": result(defaultTerminal())
       default: result(FlutterMethodNotImplemented)
       }
     }
+  }
+
+  /// The app that opens shell programs, which is what a terminal registers for
+  /// when the user makes it the default. Nil unless that app says it opens
+  /// folders too. Dart side: state/open_terminal.dart.
+  ///
+  /// By LaunchServices and not by `UTType`, which macOS 10.15 does not have.
+  private static func defaultTerminal() -> String? {
+    guard
+      let id = LSCopyDefaultRoleHandlerForContentType(
+        "public.unix-executable" as CFString, .shell)?.takeRetainedValue() as String?
+    else { return nil }
+    let openFolders = ["public.folder", "public.directory"].flatMap {
+      LSCopyAllRoleHandlersForContentType($0 as CFString, .all)?.takeRetainedValue()
+        as? [String] ?? []
+    }
+    // LaunchServices does not keep the case of an id.
+    return openFolders.first { $0.caseInsensitiveCompare(id) == .orderedSame }
   }
 
   /// Show the folder picker and return `{path, bookmark}`, or nil if cancelled.

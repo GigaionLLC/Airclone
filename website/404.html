@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>This page is not here - Airclone</title>
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#0f4aa6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#05091c" media="(prefers-color-scheme: dark)">
+{{icons}}
+<link rel="preload" href="assets/fonts/rubik-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- build.mjs puts in the header, the foot and the icons of index.html, and full addresses when the address of the site is known. -->
+<svg class="sprite" width="0" height="0" aria-hidden="true" focusable="false">{{symbols}}</svg>
+<a class="skip" href="#content">Skip to the text</a>
+{{header}}
+<div class="first lost">
+  <main id="content">
+    <div>
+      <h1>This page is not here</h1>
+      <p>It may have moved, or there is a mistake in the address.</p>
+      <p class="ways-on"><a class="btn btn-white" href="index.html">Go to the start page</a><a href="guide/index.html">Search the user guide</a><a href="downloads.html">All downloads</a></p>
+    </div>
+    <div class="fold" aria-hidden="true"><p>Your page</p><small>0 items</small></div>
+  </main>
+</div>
+{{footer}}
+</body>
+</html>
