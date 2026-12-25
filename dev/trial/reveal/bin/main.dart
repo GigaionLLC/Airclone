@@ -10,9 +10,14 @@ Future<void> main() async {
   var bad = 0;
   Future<void> one(String title, String path, bool want) async {
     final ok = await showInExplorer(path);
-    await Future<void>.delayed(const Duration(seconds: 5));
-    final got = ps(list);
     final cut = path.lastIndexOf(r'\');
+    final watch = Stopwatch()..start();
+    var got = '';
+    do {
+      await Future<void>.delayed(const Duration(seconds: 2));
+      got = ps(list);
+    } while (want && !got.endsWith(' | $path') && watch.elapsed.inSeconds < 15);
+    title = '$title after ${watch.elapsed.inSeconds}s';
     final right = ok == want && (want ? got == '${path.substring(0, cut)} | $path' : got.isEmpty);
     if (!right) bad++;
     print('${right ? 'PASS' : 'FAIL'} $title | $path | returned $ok | windows: [$got]');
@@ -22,7 +27,7 @@ Future<void> main() async {
   for (final p in paths) {
     File(p)..createSync(recursive: true)..writeAsStringSync('x');
   }
-  for (final p in paths) {
+  for (final p in [...paths.reversed, ...paths, ...paths.reversed]) {
     await one('new window', p, true);
     ps(quit);
     await Future<void>.delayed(const Duration(seconds: 2));
