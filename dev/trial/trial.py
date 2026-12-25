@@ -146,7 +146,50 @@ def setup():
 
 print("windows terminal:", ps("(Get-AppxPackage *WindowsTerminal*).PackageFullName; (Get-Command wt.exe -EA 0).Source; [Environment]::OSVersion.Version.ToString()"))
 print(ps("Get-AppxPackage *WindowsTerminal* | Remove-AppxPackage"))
-for step in (prepare, msix, setup):
+def explorer_forms():
+    pairs = [(r"C:\Work\Doe, Jane", "plain.txt"), (r"C:\Work", "a,b.txt"), (r"C:\Work", "c=d.txt"), (r"C:\Work", "e, f=g h.txt"), (r"C:\Work", "normal name.txt")]
+    look = "(New-Object -ComObject Shell.Application).Windows() | % { $_.Document.Folder.Self.Path + ' | ' + (($_.Document.SelectedItems() | % Name) -join '|'); $_.Quit() }"
+    for d, n in pairs:
+        os.makedirs(d, exist_ok=True); p = os.path.join(d, n); open(p, "w").write("x")
+        sp = " " in p
+        forms = {
+            "now": subprocess.list2cmdline(["explorer.exe", '/select,"%s"' % p]),
+            "one argument": 'explorer.exe "/select,%s"' % p if sp else "explorer.exe /select,%s" % p,
+            "two arguments": 'explorer.exe /select, "%s"' % p if sp else "explorer.exe /select, %s" % p,
+            "raw quotes": 'explorer.exe /select,"%s"' % p,
+        }
+        for k, line in forms.items():
+            subprocess.Popen(line); time.sleep(4)
+            print("FORM", k, "|", p, "->", ps(look))
+        dll = ctypes.WinDLL("shell32"); ole = ctypes.WinDLL("ole32"); ole.CoInitialize(None)
+        dll.ILCreateFromPathW.restype = ctypes.c_void_p
+        pid = dll.ILCreateFromPathW(ctypes.c_wchar_p(p)); hr = dll.SHOpenFolderAndSelectItems(ctypes.c_void_p(pid), 0, None, 0); time.sleep(4)
+        print("FORM api", hr, "|", p, "->", ps(look))
+
+def walk():
+    """Step D2, in the real package, as a new user."""
+    print(ps(r"Add-AppxPackage C:\dl\airclone.msix"))
+    fam = ps("(Get-AppxPackage *irclone*).PackageFamilyName"); appid = ps("(Get-AppxPackage *irclone* | Get-AppxPackageManifest).Package.Applications.Application.Id")
+    seed(clean=True); import shutil; shutil.rmtree(SUPPORT, ignore_errors=True)
+    down = os.path.join(os.environ["USERPROFILE"], "Downloads"); open(os.path.join(down, "ticket.txt"), "w").write("x")
+    a = Any("walk", ["explorer.exe", rf"shell:AppsFolder\{fam}!{appid}"])
+    a.click(1143, 667); a.do("look-used")
+    a.click(100, 287); a.do("downloads")
+    a.click(304, 24); a.do("split")
+    a.click(100, 255); a.do("documents-other-side")
+    a.drag(350, 215, 1300, 500); a.do("dragged", 3)
+    a.click(1347, 114); a.do("transfers"); a.key("esc")
+    a.click(304, 24); a.do("split-again")
+    a.wheel(100, 600, 20); a.do("side-bottom")
+    a.click(60, 114); a.do("new-menu"); a.key("esc")
+    a.palette("Add a remote", "add-remote"); a.type("local"); a.do("local-typed")
+    a.key("esc"); time.sleep(1); a.key("esc")
+    a.click(1449, 114); a.do("console"); a.type("version"); a.key("enter"); a.do("console-version", 3)
+    a.palette("Import remotes", "import"); a.click(711, 444); a.do("import-filezilla")
+    a.close()
+
+ROUND = (prepare, explorer_forms, walk)
+for step in ROUND:
     print("=====", step.__name__, flush=True)
     try: step()
     except (Exception, SystemExit): traceback.print_exc(file=sys.stdout); screen("failed-" + step.__name__)
