@@ -8,30 +8,6 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('revealCommand argv (pure, no process launched)', () {
-    test('Windows joins /select and the path into ONE argv element', () {
-      final c = revealCommand(TargetPlatform.windows, r'C:\Users\me\file.txt');
-      expect(c.exe, 'explorer.exe');
-      expect(c.args, [r'/select,C:\Users\me\file.txt']);
-      expect(c.args.length, 1); // switch + path travel together
-    });
-
-    test('Windows quotes the path when it contains a comma or =', () {
-      final c = revealCommand(TargetPlatform.windows, r'C:\a,b\f=1.txt');
-      expect(c.args, [r'/select,"C:\a,b\f=1.txt"']);
-    });
-
-    test('Windows handles spaces without manual quoting', () {
-      final c = revealCommand(TargetPlatform.windows, r'C:\My Docs\a b.txt');
-      expect(c.args, [r'/select,C:\My Docs\a b.txt']);
-    });
-
-    test('Windows converts forward slashes to backslashes (regression)', () {
-      // rclone's local fs gives forward slashes; explorer.exe needs backslashes
-      // or it ignores /select and opens the Desktop.
-      final c = revealCommand(TargetPlatform.windows, 'C:/Users/me/sub/f.txt');
-      expect(c.args, [r'/select,C:\Users\me\sub\f.txt']);
-    });
-
     test('macOS uses open -R with the path as a separate element', () {
       final c = revealCommand(TargetPlatform.macOS, '/Users/me/a b.txt');
       expect(c.exe, 'open');
@@ -68,29 +44,6 @@ void main() {
     expect(c.args, ['/home/me/sub']);
   });
 
-  group('isSpawnSuccess per-OS exit-code policy', () {
-    ProcessResult res(int code) => ProcessResult(0, code, '', '');
-
-    test('Windows ignores the exit code (explorer returns 1 on success)', () {
-      expect(isSpawnSuccess(TargetPlatform.windows, res(1), null), isTrue);
-      expect(isSpawnSuccess(TargetPlatform.windows, res(0), null), isTrue);
-    });
-
-    test('Windows fails only when the process threw (binary not found)', () {
-      expect(
-        isSpawnSuccess(TargetPlatform.windows, null, ProcessException('x', [])),
-        isFalse,
-      );
-    });
-
-    test('macOS/Linux require exit code 0', () {
-      expect(isSpawnSuccess(TargetPlatform.macOS, res(0), null), isTrue);
-      expect(isSpawnSuccess(TargetPlatform.macOS, res(1), null), isFalse);
-      expect(isSpawnSuccess(TargetPlatform.linux, res(0), null), isTrue);
-      expect(isSpawnSuccess(TargetPlatform.linux, res(2), null), isFalse);
-    });
-  });
-
   group('OsIntegration.revealInFileManager (injected runner)', () {
     test('invokes the exact per-OS command and reports success', () async {
       final calls = <(String, List<String>)>[];
@@ -107,13 +60,32 @@ void main() {
       expect(calls.single.$2, ['-R', File('/Users/me/a.txt').absolute.path]);
     });
 
-    test('Windows success ignores a non-zero explorer exit code', () async {
-      final os = OsIntegration(
-        platform: TargetPlatform.windows,
-        runner: (e, a) async => ProcessResult(0, 1, '', ''),
+    test('Windows asks the shell, with backslashes and no command', () async {
+      final asked = <String>[];
+      for (final answer in [true, false]) {
+        final os = OsIntegration(
+          platform: TargetPlatform.windows,
+          runner: (e, a) async => fail('started $e'),
+          explorer: (path) async {
+            asked.add(path);
+            return answer;
+          },
+        );
+        // rclone's local fs gives forward slashes.
+        expect(await os.revealInFileManager('C:/My Docs/a, b=1.txt'), answer);
+      }
+      expect(asked, everyElement(endsWith(r'My Docs\a, b=1.txt')));
+      expect(asked, everyElement(isNot(contains('/'))));
+    }, testOn: 'windows');
+
+    test('Windows says no when there is no such file', () async {
+      expect(
+        await OsIntegration(
+          platform: TargetPlatform.windows,
+        ).revealInFileManager(r'C:\no such folder 7c1\a, b.txt'),
+        isFalse,
       );
-      expect(await os.revealInFileManager(r'C:\a\b.txt'), isTrue);
-    });
+    }, testOn: 'windows');
 
     test('Linux falls back to xdg-open when dbus-send fails', () async {
       final calls = <String>[];
@@ -132,10 +104,15 @@ void main() {
 
     test('failure when the runner throws and there is no fallback', () async {
       final os = OsIntegration(
-        platform: TargetPlatform.windows,
+        platform: TargetPlatform.macOS,
         runner: (e, a) async => throw ProcessException(e, a),
       );
-      expect(await os.revealInFileManager(r'C:\a\b.txt'), isFalse);
+      expect(await os.revealInFileManager('/a/b.txt'), isFalse);
+      final shell = OsIntegration(
+        platform: TargetPlatform.windows,
+        explorer: (_) async => throw ArgumentError('no shell'),
+      );
+      expect(await shell.revealInFileManager('/a/b.txt'), isFalse);
     });
   });
 
