@@ -93,7 +93,7 @@ jobs:
             macOS)
               # Must be a universal (arm64 + x86_64) dylib.
               lipo -info "$LIB"
-              lipo "$LIB" -verify_arch arm64 x86_64 ;;
+              for arch in arm64 x86_64; do [[ " $(lipo -archs "$LIB") " == *" $arch "* ]] || exit 1; done ;;
             Linux)
               grep -qi 'shared object' <<<"$(file "$LIB")" ;;
             Windows)

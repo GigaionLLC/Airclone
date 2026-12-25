@@ -1164,8 +1164,11 @@ jobs:
           mkdir -p "$APP/Contents/Frameworks"
           cp macos/librclone/librclone.dylib "$lib"
           lipo -info "$lib"
-          lipo "$lib" -verify_arch arm64 x86_64 \
-            || { echo "::error::librclone.dylib is not for both kinds of Mac"; exit 1; }
+          # Not -verify_arch: newer versions of lipo refuse more than one kind there.
+          for arch in arm64 x86_64; do
+            [[ " $(lipo -archs "$lib") " == *" $arch "* ]] \
+              || { echo "::error::librclone.dylib is not for both kinds of Mac ($arch)"; exit 1; }
+          done
       - name: Import Developer ID certificate
         if: env.HAS_SIGNING_CERT == 'true'
         env:
