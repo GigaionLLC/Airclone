@@ -216,7 +216,21 @@ def third():
     print("conf", ps(r"Get-ChildItem $env:APPDATA\rclone,$env:LOCALAPPDATA\Packages -Recurse -Filter rclone.conf -EA 0 | % { $_.FullName; Get-Content $_.FullName | ? { $_ -notmatch '^pass' } }"))
     a.close(); print(ps("Get-AppxPackage *irclone* | Remove-AppxPackage")); time.sleep(4); left("removed after a remote was made")
 
-ROUND = (prepare, third)
+def fourth():
+    print(ps(r"Add-AppxPackage C:\dl\airclone.msix"))
+    fam = ps("(Get-AppxPackage *irclone*).PackageFamilyName"); appid = ps("(Get-AppxPackage *irclone* | Get-AppxPackageManifest).Package.Applications.Application.Id")
+    seed()
+    a = Any("fourth", ["explorer.exe", rf"shell:AppsFolder\{fam}!{appid}"])
+    a.wheel(100, 600, 20); a.click(107, 797); a.do("add")
+    a.click(800, 270); a.type("local"); a.do("typed"); a.click(700, 414); a.do("form", 2)
+    a.key("ctrl+a"); a.type("mydisk"); a.do("named"); a.key("enter"); a.do("connected", 5)
+    a.key("esc"); a.do("after"); a.wheel(100, 600, 20); a.do("list"); a.click(107, 797); a.do("clicked", 3)
+    a.go("mydisk:"); a.do("mydisk", 3)
+    a.click(1449, 114); time.sleep(1); a.type("lsd mydisk:"); a.key("enter"); a.do("lsd", 5); a.click(1449, 114)
+    a.command("Import remotes"); time.sleep(1); a.click(711, 524); a.do("cd"); a.click(681, 532); a.do("cd-done", 3)
+    a.close()
+
+ROUND = (prepare, fourth)
 for step in ROUND:
     print("=====", step.__name__, flush=True)
     try: step()
