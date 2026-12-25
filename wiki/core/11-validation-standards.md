@@ -92,6 +92,7 @@ The console is the largest validation surface in the app. Its pipeline, in order
 | 1. Tokenize | [`ConsoleCommand.parse`](../../app/lib/src/state/console/console_command.dart) → [`parseEngineFlags`](../../app/lib/src/state/engine_flags.dart#L83) | none — argv only, never a shell string, so shell-metacharacter injection is impossible by construction |
 | 2. Classify | [`classifyTier(verb, flags)`](../../app/lib/src/state/console/rclone_commands.dart#L148) | `CommandTier.blocked` |
 | 3. Verbosity gate | [`hasCredentialDump`](../../app/lib/src/state/console/console_redaction.dart#L63) | refused inline ("block over scrub") |
+| 3a. Path gate | [`resolveConsole`](../../app/lib/src/state/console/console_folder.dart) in the pane, and again in `ConsoleController.run` | `refusal`, with an `offer` where the open folder fits |
 | 4. Tier gate | UI confirm + controller backstop | blocked → message; destructive → confirm dialog |
 | 5. Dispatch | Path A `core/command` STREAM (binary engine) / Path B [`translateToRc`](../../app/lib/src/state/console/console_rc_translate.dart#L166) (FFI engine) | `RcRefusal` on Path B |
 | 6. Redact | [`redactTokens`](../../app/lib/src/state/console/console_redaction.dart#L32) / [`redactOutputLine`](../../app/lib/src/state/console/console_redaction.dart#L142) | n/a — applied to every echoed command and every output line |
@@ -120,6 +121,19 @@ Three independent things force `blocked`:
 Promotion also runs the other way: a *safe* verb carrying a flag from
 [`kDestructiveFlags`](../../app/lib/src/state/console/rclone_commands.dart#L116)
 (`--delete-during/-before/-after`, `--delete-excluded`, `--rmdirs`) becomes `destructive`.
+
+### The open folder
+
+A console below the files knows the folder above it. `resolveConsole` decides what that means for a
+command, on parsed tokens and without asking a remote:
+
+- Only the verbs of its own allowlist `_reads` get the folder by themselves, and only while every word and
+  flag of the line is understood. `CommandTier.safe` is **not** that list: it has `copy` and `mkdir`.
+- A verb that can change something needs as many whole paths as `_paths` says, with or without a folder.
+  `run()` checks this too, because an rclone command without a path would act on its current folder. A new
+  verb in `kRcloneCommands` that changes something needs an entry there.
+- The folder is read once, at Enter. The dialog, the run and the job all have that one `ConsoleCommand`.
+- An offer is text for the input. It is never run.
 
 ### Refusal messaging is part of the contract
 

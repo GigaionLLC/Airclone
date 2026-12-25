@@ -42,11 +42,13 @@ force_path_style = true
 [Choir recordings]
 type = pcloud
 token = $token
+airclone_folder = Clubs
 
 [Garden club newsletters and minutes since 2012]
 type = b2
 account = sample
 key = sample
+airclone_folder = Clubs
 CONF
 
 # As fast as a good home connection, so a copy is still running in its picture.

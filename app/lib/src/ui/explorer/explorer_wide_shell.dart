@@ -7,6 +7,7 @@ import '../../state/engine_controller.dart';
 import '../../state/pane_layout.dart';
 import '../../state/shell_layout.dart';
 import '../inspector_panel.dart' show inspectorVisibleProvider;
+import '../layout_kit/sides.dart';
 import 'explorer_content.dart';
 import 'explorer_details_pane.dart';
 import 'explorer_frame.dart';
@@ -24,7 +25,6 @@ class ExplorerWideShell extends ConsumerWidget {
 
   /// What dragging a side pane wide leaves for the files.
   static const double leastFiles = 320;
-  static const double leastSplit = 440;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -36,7 +36,9 @@ class ExplorerWideShell extends ConsumerWidget {
     final details = ready && ref.watch(inspectorVisibleProvider);
     final preview = ready && !details && ref.watch(previewPaneVisibleProvider);
     final nav = ref.watch(sidebarVisibleProvider);
-    final files = ref.watch(singlePaneProvider) ? leastFiles : leastSplit;
+    final files = ref.watch(singlePaneProvider)
+        ? leastFiles
+        : leastSplitWidth(context, touch: false);
     // A small window squeezes it without forgetting the chosen width.
     final sideWidth = !details && !preview
         ? 0.0
@@ -59,7 +61,15 @@ class ExplorerWideShell extends ConsumerWidget {
                 room: window - sideWidth - files,
               ),
             ),
-          Expanded(child: content),
+          Expanded(
+            child: KitSidesRoom(
+              width:
+                  window -
+                  (nav ? ExplorerNavPane.minWidth : 0) -
+                  (details || preview ? ExplorerDetailsPane.minWidth : 0),
+              child: content,
+            ),
+          ),
           if (details)
             ExplorerRegion(child: ExplorerDetailsPane(width: sideWidth)),
           if (preview)

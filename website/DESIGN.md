@@ -262,7 +262,7 @@ A drawn stage of 1440 by 893 (390 by 600 on a phone, with its own ways). Everyth
 ### Style panels
 Three panels, edge to edge, no gaps. The line of the hills runs through all three, the light changes: the same place in three lights, as it is the same folder in three styles. Text on the sky, a real app picture that runs out of the panel at the right, trees below. The picture follows light and dark. On a tablet the panels lie on each other, with the text at the left and the picture at the right. A picture is never shown wider than half its file, so that it stays sharp.
 
-One statement about the styles, the same here, on the downloads page and in the guide: they came with Airclone 1.2, the downloads have all three, and the versions from Apple's stores leave out macOS Style.
+One statement about the styles, the same here, on the downloads page and in the guide: they came with Airclone 1.2, the downloads have all three, the version from the Mac App Store has macOS Style since 1.3.0, and the versions for iPhone and iPad leave it out.
 
 ### The question (`#same-name`)
 Two large photos and the app's question box. The app asks when a file is pasted or dropped, and the text says exactly that: Copy and Sync from the transfer box don't ask. Each button shows what would happen: both stay, the old one goes, or the new one does not come. Radio buttons and CSS, no JavaScript.
@@ -320,7 +320,7 @@ Something moves only when a file moves, or would move.
 - Say what a person does: "Open", "copy", "drag", "pick". One idea in a sentence.
 - Words an ordinary person knows. "Cloud", not "remote"; "a file with that name is already there", not "conflict". Exceptions are the app's own buttons, which are quoted exactly.
 - Every fact comes from the README, the guide or the privacy page. No number that is not there.
-- Name limits where they matter, in the same place as the promise: the versions from Apple's stores leave out macOS Style; Airclone asks about a taken name when you paste or drop, not always; a password for encrypting can't be reset; a cloud as a drive needs a driver; an iPhone gives a copy about 30 seconds in the background.
+- Name limits where they matter, in the same place as the promise: the versions for iPhone and iPad leave out macOS Style; Airclone asks about a taken name when you paste or drop, not always; a password for encrypting can't be reset; a cloud as a drive needs a driver; an iPhone gives a copy about 30 seconds in the background.
 - The downloads are free, the store versions cost a small fee. Never "free" beside the name of a store, except for the test version on TestFlight.
 - "Windows Style", "macOS Style", "Linux Style", always with "Style". Say "like Windows Explorer", never "Explorer in Airclone". The foot says that we are not connected with those makers, nor with the companies whose clouds Airclone opens.
 - No slogans, no superlatives, no exclamation marks, no quotes from users we do not have, no rows of other companies' logos.

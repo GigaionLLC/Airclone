@@ -90,10 +90,12 @@ Map<String, String> _current() => {
     schedule: _daily,
     id: 'nightly',
     exePath: Platform.resolvedExecutable,
+    leaseEnd: DateTime.now().add(kLeaseLength),
   ),
   kDueRunnerTaskName: buildDueRunnerXml(
     intervalMinutes: 15,
     exePath: Platform.resolvedExecutable,
+    leaseEnd: DateTime.now().add(kLeaseLength),
   ),
 };
 

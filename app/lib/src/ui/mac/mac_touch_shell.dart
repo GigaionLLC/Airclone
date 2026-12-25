@@ -7,6 +7,7 @@ import '../../state/shell_layout.dart';
 import '../commands/side_panes.dart';
 import '../engine_gate.dart' show StorageAccessHint;
 import '../inspector_panel.dart';
+import '../layout_kit/sides.dart';
 import '../theme/motion.dart';
 import 'mac_content.dart';
 import 'mac_drawer.dart';
@@ -20,7 +21,8 @@ import 'mac_tabs.dart';
 import 'mac_touch_toolbar.dart';
 
 /// Tablets: the full window for fingers. Held on its side, a tablet has the side
-/// bar beside the files, and upright over them.
+/// bar beside the files, and upright over them. The details are beside them as
+/// long as the window is [MacShell.columnsFrom] wide.
 class MacTouchShell extends ConsumerWidget {
   const MacTouchShell({super.key, required this.docks, required this.low});
   final bool docks;
@@ -28,13 +30,11 @@ class MacTouchShell extends ConsumerWidget {
   /// Too low for the two bars below the files.
   final bool low;
 
-  /// What the side bar leaves for everything else.
-  static const double _rest = 480;
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = MacStyle.of(context);
     final window = MediaQuery.sizeOf(context).width;
+    final beside = window >= MacShell.columnsFrom;
     final path =
         ref.watch(singlePaneProvider) &&
         (!low && ref.watch(pathBarVisibleProvider) ||
@@ -49,7 +49,9 @@ class MacTouchShell extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (sidebar) ...[
-                MacRegion(child: MacSidebar(most: window - _rest)),
+                MacRegion(
+                  child: MacSidebar(most: window - macRest(context, ref)),
+                ),
                 VerticalDivider(width: 1, color: s.line),
               ],
               Expanded(
@@ -59,9 +61,13 @@ class MacTouchShell extends ConsumerWidget {
                     MacTouchToolbar(besidesSidebar: sidebar),
                     const MacTabs(),
                     StorageAccessHint(pane: ref.watch(activePaneProvider)),
-                    // Upright, what else is beside the files comes over them.
                     Expanded(
-                      child: docks ? const MacMiddle() : const MacContent(),
+                      child: KitSidesRoom(
+                        width: sidebar
+                            ? window - MacSizes.sidebarMinWidth - 1
+                            : 0,
+                        child: beside ? const MacMiddle() : const MacContent(),
+                      ),
                     ),
                     if (path) const MacRegion(child: MacPathBar()),
                     if (!low && ref.watch(statusBarVisibleProvider))
@@ -71,14 +77,16 @@ class MacTouchShell extends ConsumerWidget {
               ),
             ],
           ),
-          if (!docks) ...[const MacDrawer(), const _Details()],
+          if (!docks) const MacDrawer(),
+          if (!beside) const _Details(),
         ],
       ),
     );
   }
 }
 
-/// The details over the files, from the other side than the side bar.
+/// The details over the files, from the other side than the side bar. A press
+/// beside them closes them, so no file is out of reach.
 class _Details extends ConsumerWidget {
   const _Details();
 

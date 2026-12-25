@@ -37,23 +37,6 @@ class PathSuggestion {
 
 final _windowsPath = RegExp(r'^([A-Za-z]:|\\\\)');
 
-/// What was typed or pasted, as an address: `~` is the user's own folder [home],
-/// and the quotes that Windows puts around a copied path are not part of it.
-/// Anything else is left as it is, spaces included: a name may have them.
-String cleanTyped(String typed, {Remote? home}) {
-  if (typed.length > 2 &&
-      typed.startsWith('"') &&
-      typed.endsWith('"') &&
-      _windowsPath.hasMatch(typed.substring(1))) {
-    return typed.substring(1, typed.length - 1);
-  }
-  if (home != null &&
-      (typed == '~' || typed.startsWith('~/') || typed.startsWith(r'~\'))) {
-    return addressOf(home, typed.length < 2 ? '' : typed.substring(2));
-  }
-  return typed;
-}
-
 /// [typed] cut before its last name: `work:Photos/Be` is `work:Photos/` and `Be`.
 /// A backslash separates only where it cannot be part of a name.
 ({String head, String part}) cutTyped(

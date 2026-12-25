@@ -11,6 +11,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:airclone_rc/airclone_rc.dart';
+import 'package:airclone/src/state/closed_folder.dart';
 import 'package:airclone/src/webui/webui_credentials.dart';
 import 'package:airclone/src/webui/webui_options.dart';
 import 'package:airclone/src/webui/webui_protocol.dart';
@@ -76,6 +77,8 @@ void main() {
     password: 'correct-horse',
   );
 
+  /// Why this computer refuses its folders; null when it does not.
+  String? refusal;
   late _FakeClient engine;
   late WebUiServer server;
   late HttpClient http;
@@ -88,6 +91,7 @@ void main() {
       options: const WebUiOptions(enabled: true, port: 0),
       credentials: creds,
       engineClient: () => engine,
+      closedFolders: ClosedFolderCheck(on: true, probe: (_) async => refusal),
       // One directory for the whole file: generating an RSA key pair takes
       // about a second, and doing it per test would dominate the run.
       tlsDir: tlsDir.path,
@@ -674,6 +678,30 @@ void main() {
       final body = jsonDecode(await res.transform(utf8.decoder).join());
       return (body as Map)['list'] as List;
     }
+
+    test('a folder that this computer refuses is not an empty one', () async {
+      final cookie = await signIn();
+      Future<(int, String)> list() async {
+        engine.nextResult = {'list': <Object>[]};
+        final res = await send(
+          'POST',
+          kRcPath,
+          cookie: cookie,
+          json: {
+            'method': 'operations/list',
+            'params': {'fs': ':local,copy_links=true:/Users/me/', 'remote': ''},
+          },
+        );
+        return (res.statusCode, await res.transform(utf8.decoder).join());
+      }
+
+      addTearDown(() => refusal = null);
+      expect((await list()).$1, 200);
+      refusal = 'open /Users/me/: operation not permitted';
+      final (status, body) = await list();
+      expect(status, 403);
+      expect((jsonDecode(body) as Map)['error'], refusal);
+    });
 
     test('a local root comes back with every entry answered', () async {
       final list = await listOver(files.path, '');

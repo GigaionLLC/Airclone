@@ -20,6 +20,8 @@ class LayoutOptions {
     this.extensions = true,
     this.checkBoxes = false,
     this.compact = false,
+    this.explorerPlaces = true,
+    this.explorerPlacesFolded = false,
   });
 
   /// Show hidden files and folders.
@@ -34,16 +36,25 @@ class LayoutOptions {
   /// Rows closer together, for a mouse.
   final bool compact;
 
+  /// Windows only: show what Explorer has on its left side, and whether that
+  /// group is folded.
+  final bool explorerPlaces;
+  final bool explorerPlacesFolded;
+
   LayoutOptions copyWith({
     bool? hiddenItems,
     bool? extensions,
     bool? checkBoxes,
     bool? compact,
+    bool? explorerPlaces,
+    bool? explorerPlacesFolded,
   }) => LayoutOptions(
     hiddenItems: hiddenItems ?? this.hiddenItems,
     extensions: extensions ?? this.extensions,
     checkBoxes: checkBoxes ?? this.checkBoxes,
     compact: compact ?? this.compact,
+    explorerPlaces: explorerPlaces ?? this.explorerPlaces,
+    explorerPlacesFolded: explorerPlacesFolded ?? this.explorerPlacesFolded,
   );
 
   Map<String, dynamic> toJson() => {
@@ -51,6 +62,8 @@ class LayoutOptions {
     'extensions': extensions,
     'checkBoxes': checkBoxes,
     'compact': compact,
+    'explorerPlaces': explorerPlaces,
+    'explorerPlacesFolded': explorerPlacesFolded,
   };
 
   static LayoutOptions fromJson(Map<String, dynamic> j) {
@@ -62,6 +75,11 @@ class LayoutOptions {
       extensions: read('extensions', normal.extensions),
       checkBoxes: read('checkBoxes', normal.checkBoxes),
       compact: read('compact', normal.compact),
+      explorerPlaces: read('explorerPlaces', normal.explorerPlaces),
+      explorerPlacesFolded: read(
+        'explorerPlacesFolded',
+        normal.explorerPlacesFolded,
+      ),
     );
   }
 
@@ -71,10 +89,19 @@ class LayoutOptions {
       other.hiddenItems == hiddenItems &&
       other.extensions == extensions &&
       other.checkBoxes == checkBoxes &&
-      other.compact == compact;
+      other.compact == compact &&
+      other.explorerPlaces == explorerPlaces &&
+      other.explorerPlacesFolded == explorerPlacesFolded;
 
   @override
-  int get hashCode => Object.hash(hiddenItems, extensions, checkBoxes, compact);
+  int get hashCode => Object.hash(
+    hiddenItems,
+    extensions,
+    checkBoxes,
+    compact,
+    explorerPlaces,
+    explorerPlacesFolded,
+  );
 }
 
 final layoutOptionsProvider =

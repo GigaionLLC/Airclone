@@ -39,6 +39,11 @@ class ExplorerTransfersButton extends ConsumerStatefulWidget {
   static double noteWidth(BuildContext context, TextStyle text) =>
       widthOf(context, '00%', text) + Space.x2;
 
+  /// How much more it takes to say that transfers failed. No button leaves the
+  /// bar for that, but names of others do.
+  static double failedWidth(BuildContext context, TextStyle text) =>
+      widthOf(context, '99 failed', text) - widthOf(context, '00%', text);
+
   static double widthOf(BuildContext context, String text, TextStyle style) {
     final p = TextPainter(
       text: TextSpan(text: text, style: style),
@@ -122,7 +127,8 @@ class _ExplorerTransfersButtonState
             final width =
                 ExplorerTransfersButton.widthOf(context, text, style) +
                 Space.x2;
-            if (widget.width + width > box.maxWidth) continue;
+            // [_Announcer] beside it takes 1.
+            if (1 + widget.width + width > box.maxWidth) continue;
             (note, noteWidth) = (text, width);
             break;
           }

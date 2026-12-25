@@ -25,16 +25,7 @@ abstract final class ExplorerCompactCommands {
     id: 'importQr',
     label: (_) => 'Import with a QR code…',
     icon: (_) => FluentIcons.qr_code_20_regular,
-    run: (s) => showScanFromDesktopSheet(s.context),
-  );
-
-  /// The shared one is for desktops only, where the console has more use.
-  static final console = AppCommand(
-    id: AppCommands.console.id,
-    label: AppCommands.console.label,
-    icon: AppCommands.console.icon,
-    applies: (s) => s.advanced,
-    run: (s) => AppCommands.console.run!(s),
+    run: (s) => importConfigByQr(s.context),
   );
 
   /// A page of its own: a dialog leaves too little of a phone's width.
@@ -88,6 +79,8 @@ abstract final class ExplorerCompactCommands {
 
   static final remotes = [
     AppCommands.addRemote,
+    AppCommands.quickConnect,
+    AppCommands.importRemotes,
     AppCommands.encryptRemote,
     importQr,
     AppCommands.addLocation,
@@ -116,8 +109,6 @@ abstract final class ExplorerCompactCommands {
       hiddenItems,
       if (!touch) ...[AppCommands.compactView, AppCommands.checkBoxes],
     ],
-    // Only to undo one that was made in a larger window.
-    if (s.split) [AppCommands.splitView],
   ];
 
   /// The buttons over [more].
@@ -154,6 +145,7 @@ abstract final class ExplorerCompactCommands {
           AppCommands.paste,
           AppCommands.pin,
           AppCommands.copyPath,
+          AppCommands.openTerminalHere,
         ],
         [
           AppCommands.sync,
@@ -165,12 +157,19 @@ abstract final class ExplorerCompactCommands {
       ],
     ],
     [
+      // Among the buttons too, but not while something is selected.
+      AppCommands.splitView,
       AppCommands.showTransfers,
       AppCommands.savedTasks,
       AppCommands.backupWizard,
       AppCommands.bandwidth,
     ],
-    [AppCommands.networkStream, console, AppCommands.mount, AppCommands.serve],
+    [
+      AppCommands.networkStream,
+      TouchCommands.console,
+      AppCommands.mount,
+      AppCommands.serve,
+    ],
     // Beside the folder's commands it is a button above them.
     [
       AppCommands.palette,
@@ -202,7 +201,7 @@ abstract final class ExplorerCompactCommands {
   ];
 
   /// The menu of an entry without what the command bar has already.
-  static ExplorerCommandGroups _item(CommandScope s) => _alone(s, [
+  static ExplorerCommandGroups _item(CommandScope s) => [
     for (final group in explorerOpening(s, CommandMenus.item))
       [
         for (final c in group)
@@ -214,22 +213,8 @@ abstract final class ExplorerCompactCommands {
           ] else
             c,
       ],
-  ]);
+  ];
 
   /// The menu of a place on This PC or in the navigation pane.
-  static ExplorerCommandGroups place(CommandScope s) =>
-      _alone(s, CommandMenus.place);
-
-  /// [groups] without the other pane while there is none, as there is no room
-  /// here to open one.
-  static ExplorerCommandGroups _alone(
-    CommandScope s,
-    ExplorerCommandGroups groups,
-  ) => [
-    for (final group in groups)
-      [
-        for (final c in group)
-          if (c != AppCommands.openOtherPane || s.split) c,
-      ],
-  ];
+  static ExplorerCommandGroups place(CommandScope s) => CommandMenus.place;
 }

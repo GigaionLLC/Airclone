@@ -284,7 +284,7 @@ void main() {
     test('is in the order everybody sees', () {
       expect(kLookRows.map((r) => r.fullName), [
         'Windows Style (like Windows Explorer)',
-        'macOS Style (like Finder)',
+        kInMacAppStore ? 'macOS Style' : 'macOS Style (like Finder)',
         'Linux Style (like Nautilus)',
         'Airclone',
       ]);
@@ -319,7 +319,10 @@ void main() {
     });
 
     test('every look has a name, a row or not', () {
-      expect(lookName(_row('macOS Style').look), 'macOS Style (like Finder)');
+      expect(
+        lookName(_row('macOS Style').look),
+        kInMacAppStore ? 'macOS Style' : 'macOS Style (like Finder)',
+      );
       expect(lookName(kAircloneLook.look), 'Airclone');
       expect(
         lookName((layout: _airclone, skin: Skin.windows)),

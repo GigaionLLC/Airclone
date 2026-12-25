@@ -21,6 +21,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../headless/headless_runner.dart' show startEngineUnattended;
 import '../state/engine_controller.dart';
+import '../state/quick/quick_client.dart';
 import '../state/settings_file.dart';
 import 'webui_assets.dart';
 import 'webui_credentials.dart';
@@ -84,7 +85,8 @@ Future<int> _run(List<String> args) async {
   final server = WebUiServer(
     options: options,
     credentials: creds.credentials,
-    engineClient: () => container.read(engineControllerProvider).client!,
+    engineClient: () =>
+        engineBehind(container.read(engineControllerProvider).client!),
     bundle: resolveWebUiBundle(),
     log: _stdoutSink,
     tlsDir: '${supportDir.path}${Platform.pathSeparator}webui',

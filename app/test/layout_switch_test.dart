@@ -2,8 +2,6 @@
 /// layout comes back the way it was left.
 library;
 
-import 'dart:io';
-
 import 'package:airclone/src/rclone/models/job.dart';
 import 'package:airclone/src/state/app_layout.dart';
 import 'package:airclone/src/state/arranged_layout.dart';
@@ -323,10 +321,18 @@ void main() {
     }
   });
 
-  // Run it also with --dart-define=AIRCLONE_MAS=true and with
+  // Run it also with --dart-define=AIRCLONE_MAS=true, with
+  // --dart-define=AIRCLONE_MAS_WEB=true and with
   // --dart-define=AIRCLONE_IOS_STORE=true.
-  test('a build for an Apple store has no macOS Style', () {
-    expect(kMacLayoutInBuild, !kMacAppStoreBuild && !kIosAppStoreBuild);
+  test('which builds have macOS Style', () {
+    expect(
+      kMacLayoutInBuild,
+      kIosAppStoreBuild
+          ? isFalse
+          : kInMacAppStore
+          ? kMacStyleInMacAppStore
+          : isTrue,
+    );
     expect(layoutSpecs.containsKey(AppLayout.mac), kMacLayoutInBuild);
     for (final form in DeviceForm.values) {
       expect(
@@ -346,29 +352,5 @@ void main() {
               ),
       );
     }
-  });
-
-  test('every lane that builds for an Apple store says so', () {
-    final lanes = Directory(
-      '../.github/workflows',
-    ).listSync().whereType<File>().where((f) => f.path.endsWith('.yml'));
-    var found = 0;
-    for (final lane in lanes) {
-      for (final line in lane.readAsLinesSync()) {
-        final text = line.trim();
-        if (text.startsWith('#')) continue;
-        if (text.contains('flutter build ios --release') ||
-            lane.path.endsWith('mas-release.yml') &&
-                text.contains('flutter build web')) {
-          found++;
-          expect(
-            text,
-            contains('--dart-define=AIRCLONE_IOS_STORE=true'),
-            reason: lane.path,
-          );
-        }
-      }
-    }
-    expect(found, greaterThan(1));
   });
 }

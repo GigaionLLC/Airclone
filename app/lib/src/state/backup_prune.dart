@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'backup_retention.dart';
 import 'engine_controller.dart';
+import 'server_links.dart';
 
 /// The most deletions one prune pass will perform before refusing.
 ///
@@ -75,7 +76,8 @@ class BackupPruner {
       // listOrNull: this function DELETES what it finds, so an answer with
       // no listing in it must not arrive here as "the folder is empty".
       final listed = await RcApi(client).operations.listOrNull(
-        fs,
+        // What a link on a server leads to is not a part of the backup.
+        await ServerLinks(client).without(fs),
         '',
         // Recursive, files only: a folder is never a version and listing them
         // would only add noise the grouping then has to ignore.

@@ -1,4 +1,4 @@
-# Airclone: rclone in your browser.
+# Airclone: all your clouds in one file manager, in your browser.
 #
 #   1. Change /path/on/your/server below to the folder(s) you want Airclone to see.
 #   2. docker compose up -d
@@ -7,7 +7,7 @@
 #   4. Sign in as "airclone". The password is in:  docker logs airclone
 #      ...or set your own below.
 #
-# Full guide: https://github.com/GigaionLLC/Airclone/blob/main/docs/guide/docker.md
+# Full guide: https://airclone.app/guide/docker.html
 
 services:
   airclone:

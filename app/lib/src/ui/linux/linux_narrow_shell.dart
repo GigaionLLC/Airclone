@@ -119,7 +119,7 @@ class _LinuxNarrowShellState extends ConsumerState<LinuxNarrowShell>
                   ? LinuxPickedHeader(pane: pane, actions: oneRow)
                   : LinuxHeader(narrow: true, oneRow: oneRow),
             ),
-            const Expanded(child: LinuxContent(splits: false, narrow: true)),
+            const Expanded(child: LinuxContent(narrow: true)),
             // In a very low window it would leave none of the files, and the
             // button has the ring.
             if (!_typing &&

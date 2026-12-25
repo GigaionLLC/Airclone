@@ -141,7 +141,7 @@ class _LinuxPreviewState extends ConsumerState<LinuxPreview> {
       ];
     }
     return [
-      for (final f in s.visibleEntries)
+      for (final f in s.beside(widget.first.file))
         if (!widget.several || s.selected.contains(f.name))
           (folder: s.path, file: f),
     ];

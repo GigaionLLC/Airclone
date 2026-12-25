@@ -182,6 +182,9 @@ class LinuxSizes {
   /// From below the strip to the first row.
   double get listTop => _by(46, 66, 74);
   static const double listInset = 24;
+
+  /// The first heading of the places, below the sentence over an empty side.
+  static const double underNote = 46;
   static const double listIconStart = 6;
   static const double listNameGap = 6;
   static const double listSizeColumn = 84;

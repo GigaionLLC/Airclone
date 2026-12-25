@@ -27,6 +27,7 @@ import '../layout_kit/kit_tv_menus.dart';
 import '../layout_kit/menu_panel.dart'
     show KitMenuEntry, KitMenuItem, KitMenuSeparator;
 import '../layout_kit/places.dart';
+import '../layout_kit/service_logo.dart';
 import '../layout_kit/text_size.dart';
 import '../layouts/layout_session.dart';
 import '../theme/tokens.dart';
@@ -142,6 +143,7 @@ class LinuxTvStyle extends KitTvStyle {
       KitTvIcon.more => Glyph.moreVertical,
       KitTvIcon.search => Glyph.search,
       KitTvIcon.paste => Glyph.paste,
+      KitTvIcon.split => Glyph.splitView,
       KitTvIcon.otherSide => Glyph.openInOtherPane,
       KitTvIcon.clear || KitTvIcon.cancelMenu => Glyph.close,
       KitTvIcon.tryAgain || KitTvIcon.retryMenu => Glyph.refresh,
@@ -150,6 +152,7 @@ class LinuxTvStyle extends KitTvStyle {
       KitTvIcon.ticked => Glyph.successFilled,
       KitTvIcon.unticked => Glyph.unticked,
       KitTvIcon.addRemote => Glyph.addRemote,
+      KitTvIcon.quickConnect => Glyph.bolt,
       KitTvIcon.chosen => Glyph.check,
       KitTvIcon.submenu => Glyph.chevronRight,
       KitTvIcon.viewMenu => Glyph.viewIcons,
@@ -173,24 +176,29 @@ class LinuxTvStyle extends KitTvStyle {
 
   /// In the color of the text, as everything in that side bar.
   @override
-  Widget placeIcon(KitPlace place, double size, KitTvLook s) => AppGlyph(
-    switch (place.localKind) {
-      _ when place.path.isNotEmpty => Glyph.folder,
-      _ when !place.remote.isLocal => Glyph.cloud,
-      LocalKind.home => Glyph.home,
-      LocalKind.desktop => Glyph.desktop,
-      LocalKind.documents => Glyph.document,
-      LocalKind.downloads => Glyph.download,
-      LocalKind.pictures => Glyph.image,
-      LocalKind.videos => Glyph.video,
-      LocalKind.music => Glyph.audio,
-      LocalKind.root => Glyph.computer,
-      LocalKind.folder => Glyph.folder,
-      LocalKind.drive || null => Glyph.drive,
-    },
-    size: size,
-    color: s.text,
-    style: _lines,
+  Widget placeIcon(KitPlace place, double size, KitTvLook s) => ServiceLogo(
+    place.remote,
+    path: place.path,
+    child: AppGlyph(
+      switch (place.localKind) {
+        _ when place.path.isNotEmpty => Glyph.folder,
+        _ when !place.remote.isLocal => Glyph.cloud,
+        LocalKind.home => Glyph.home,
+        LocalKind.desktop => Glyph.desktop,
+        LocalKind.documents => Glyph.document,
+        LocalKind.downloads => Glyph.download,
+        LocalKind.pictures => Glyph.image,
+        LocalKind.videos => Glyph.video,
+        LocalKind.music => Glyph.audio,
+        LocalKind.root => Glyph.computer,
+        LocalKind.device => Glyph.phone,
+        LocalKind.folder => Glyph.folder,
+        LocalKind.drive || null => Glyph.drive,
+      },
+      size: size,
+      color: s.text,
+      style: _lines,
+    ),
   );
 
   @override
@@ -272,7 +280,7 @@ class _Menus extends KitTvMenus {
     ]),
     _line,
     tabs(s),
-    ...unsplit(s),
+    ...sides(s),
     _line,
     ...rows(s, KitTvMenus.tools),
     _line,
@@ -299,6 +307,7 @@ class _Menus extends KitTvMenus {
       ...rows(s, [
         [
           AppCommands.openNewTab,
+          AppCommands.openOtherPane,
           AppCommands.openExternal,
           AppCommands.showInFolder,
         ],

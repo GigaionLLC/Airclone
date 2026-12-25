@@ -1,4 +1,15 @@
+import 'package:flutter/widgets.dart' show AxisDirection;
+
 import 'glyphs.dart';
+
+/// A move that goes [way] on the screen. Those to the side are drawn mirrored
+/// where the text runs from right to left.
+Glyph moveGlyph(AxisDirection way, {required bool mirrored}) => switch (way) {
+  AxisDirection.up => Glyph.moveUp,
+  AxisDirection.down => Glyph.moveDown,
+  AxisDirection.left => mirrored ? Glyph.moveTo : Glyph.moveToLeft,
+  AxisDirection.right => mirrored ? Glyph.moveToLeft : Glyph.moveTo,
+};
 
 /// The glyph of each command, by its id, in every layout that draws its icons
 /// with `AppGlyph`.
@@ -9,6 +20,8 @@ const Map<String, Glyph> kCommandGlyphs = {
   'uploadFile': Glyph.upload,
   'uploadUrl': Glyph.cloudUpload,
   'addRemote': Glyph.addRemote,
+  'quickConnect': Glyph.bolt,
+  'importRemotes': Glyph.download,
   'encryptRemote': Glyph.encrypt,
   'addLocation': Glyph.addToSidebar,
   // The clipboard and the selection.
@@ -35,6 +48,8 @@ const Map<String, Glyph> kCommandGlyphs = {
   'openOtherPane': Glyph.openInOtherPane,
   'showInFolder': Glyph.showInFolder,
   'reveal': Glyph.folderOpen,
+  'openTerminal': Glyph.console,
+  'openTerminalHere': Glyph.console,
   'copyPath': Glyph.link,
   'publicLink': Glyph.globe,
   'checksums': Glyph.checksum,
@@ -56,6 +71,8 @@ const Map<String, Glyph> kCommandGlyphs = {
   'editRemote': Glyph.options,
   'signInAgain': Glyph.signIn,
   'duplicateRemote': Glyph.duplicate,
+  'saveQuick': Glyph.pin,
+  'disconnectQuick': Glyph.eject,
   'deleteRemote': Glyph.delete,
   'removeLocation': Glyph.removeCircle,
   // Sort and view.
@@ -116,6 +133,7 @@ const Map<String, Glyph> kCommandGlyphs = {
   // The app.
   'networkStream': Glyph.stream,
   'console': Glyph.console,
+  'consoleTab': Glyph.console,
   'mount': Glyph.mount,
   'serve': Glyph.serve,
   'savedTasks': Glyph.tasks,

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../native/show_in_explorer.dart';
 import 'build_flavor.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -22,25 +23,16 @@ typedef ProcessRunner =
 /// [os], targeting [absPath] (which MUST already be absolute). Pure and
 /// unit-testable — it launches nothing. See `os_integration_test.dart`.
 ///
-/// Per-OS, using documented OS commands (no community plugin, no native build):
-/// - Windows: `explorer.exe /select,<path>` — the switch and path are ONE argv
-///   element joined by the comma (explorer uses its own comma-field parser, not
-///   `CommandLineToArgvW`). A path containing `,` or `=` gets the path portion
-///   double-quoted.
+/// Per-OS, using documented OS commands (no community plugin, no native build).
+/// Any other system than these gets the Linux one:
+/// - Windows: none. `showInExplorer` asks the shell itself, because Explorer
+///   misreads the command for many paths.
 /// - macOS: `open -R <path>` (Reveal in Finder).
 /// - Linux: the freedesktop `org.freedesktop.FileManager1.ShowItems` D-Bus
 ///   method (selects the file in Nautilus/Dolphin/Nemo/…), via `dbus-send`.
 ///   Falls back to opening the containing folder — see [revealFallbackCommand].
 OsCommand revealCommand(TargetPlatform os, String absPath) {
   switch (os) {
-    case TargetPlatform.windows:
-      // explorer.exe ONLY understands backslashes; rclone's local fs hands us
-      // forward slashes (C:/Users/…), and a forward-slash path makes explorer
-      // silently ignore /select and open the default location (the Desktop).
-      final win = absPath.replaceAll('/', r'\');
-      final needsQuote = win.contains(',') || win.contains('=');
-      final pathArg = needsQuote ? '"$win"' : win;
-      return (exe: 'explorer.exe', args: ['/select,$pathArg']);
     case TargetPlatform.macOS:
       return (exe: 'open', args: ['-R', absPath]);
     default:
@@ -52,7 +44,8 @@ OsCommand revealCommand(TargetPlatform os, String absPath) {
           '--dest=org.freedesktop.FileManager1',
           '/org/freedesktop/FileManager1',
           'org.freedesktop.FileManager1.ShowItems',
-          'array:string:${Uri.file(absPath)}',
+          // A comma would begin the next address, and Uri.file leaves it.
+          'array:string:${'${Uri.file(absPath)}'.replaceAll(',', '%2C')}',
           'string:',
         ],
       );
@@ -65,17 +58,6 @@ OsCommand revealCommand(TargetPlatform os, String absPath) {
 OsCommand revealFallbackCommand(String absPath) =>
     (exe: 'xdg-open', args: [File(absPath).parent.path]);
 
-/// Whether a spawned reveal counts as success, per the per-OS exit-code policy.
-///
-/// Windows `explorer.exe` returns a NON-ZERO exit code even on success, so its
-/// exit code is meaningless — success there means only that the binary launched
-/// (no [ProcessException]). macOS/Linux follow normal `0 == success`.
-bool isSpawnSuccess(TargetPlatform os, ProcessResult? result, Object? thrown) {
-  if (thrown != null || result == null) return false;
-  if (os == TargetPlatform.windows) return true; // exit code is unreliable
-  return result.exitCode == 0;
-}
-
 /// Official, agent-verifiable OS interop for LOCAL files: reveal in the file
 /// manager, open with the default app ([url_launcher]), and copy a path to the
 /// clipboard ([Clipboard]). No community drag plugin, no native toolchain.
@@ -84,13 +66,16 @@ class OsIntegration {
     ProcessRunner? runner,
     TargetPlatform? platform,
     Future<bool> Function(Uri url)? launch,
+    Future<bool> Function(String path)? explorer,
   }) : _run = runner ?? ((e, a) => Process.run(e, a, runInShell: false)),
        _os = platform ?? defaultTargetPlatform,
-       _launch = launch ?? launchUrl;
+       _launch = launch ?? launchUrl,
+       _explorer = explorer ?? showInExplorer;
 
   final ProcessRunner _run;
   final TargetPlatform _os;
   final Future<bool> Function(Uri url) _launch;
+  final Future<bool> Function(String path) _explorer;
 
   /// Reveals [path] in the OS file manager (selecting it where supported).
   /// Returns true on apparent success. On Linux, falls back to opening the
@@ -101,15 +86,21 @@ class OsIntegration {
     // sandboxed build by forgetting the gate.
     if (!subprocessAllowedHere) return false;
     final abs = File(path).absolute.path;
-    final cmd = revealCommand(_os, abs);
-    ProcessResult? res;
-    Object? err;
-    try {
-      res = await _run(cmd.exe, cmd.args);
-    } catch (e) {
-      err = e;
+    if (_os == TargetPlatform.windows) {
+      try {
+        // The shell knows only backslashes, and rclone's local fs hands us
+        // forward slashes (C:/Users/…).
+        return await _explorer(abs.replaceAll('/', r'\'));
+      } catch (_) {
+        return false;
+      }
     }
-    if (isSpawnSuccess(_os, res, err)) return true;
+    final cmd = revealCommand(_os, abs);
+    try {
+      if ((await _run(cmd.exe, cmd.args)).exitCode == 0) return true;
+    } catch (_) {
+      // Below.
+    }
     if (_os == TargetPlatform.linux) {
       final fb = revealFallbackCommand(abs);
       try {

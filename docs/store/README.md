@@ -147,6 +147,17 @@ on the public catalog. `mode: stage` (a draft, submitted by hand in Partner Cent
 fallback. `dry-run` creates nothing and is the cheapest way to read the product's real state, including what is
 pending and what the live pricing is.
 
+**The listing goes with it.** Since 2026-12-23 every submission also sends the English listing from
+this folder: the texts of [`windows/listing-en-US.md`](windows/listing-en-US.md) and the pictures of
+[`windows/screenshots/`](windows/screenshots/), ordered by name, with their captions from
+[`windows/screenshot-captions.txt`](windows/screenshot-captions.txt). The files are the ones on `main`,
+not the ones in the tag. A text over a limit, a picture without a caption, or a description whose first
+two lines do not name the Visual C++ runtime stops the run before anything is created (CI checks the
+same files). `dry-run` prints live against new. `update_listing: false` leaves the listing in the Store
+alone. **The website, support and privacy policy addresses are not part of this**: Microsoft ignores
+them in the API, so they are set by hand in Partner Center → *Properties*. Details:
+[`dev/msstore-ci-setup.md`](../../dev/msstore-ci-setup.md) §5.
+
 It does **not** use `msstore publish`. The Microsoft Store Developer CLI refuses to update a **paid**
 product ("App updates are supported only for Free products"), which no amount of credential work
 changes, and making the app free would defund the certificates the fee pays for. The old
@@ -201,7 +212,7 @@ to open testing is now its own deliberate run of `publish-play.yml`.
 | Per-release runbook | [`dev/google-play-store.md`](../../dev/google-play-store.md) |
 | Listing copy + screenshot checklist | [`play/listing-en-US.md`](play/listing-en-US.md) — sent by [`play-listing.yml`](../../.github/workflows/play-listing.yml) together with the website and the screenshots |
 | Upload the listing images | Actions → **Play Store listing images** ([`play-images.yml`](../../.github/workflows/play-images.yml)) — images only, `replace: true`, report before apply |
-| "What's new" copy (≤500 **bytes**/locale) | [`store-release-notes.md`](store-release-notes.md) — one generic line every release, copied from `store-release-notes.txt` into `distribution/whatsnew/whatsnew-en-US` by `publish-play.yml`; the detail lives on the GitHub release |
+| "What's new" copy (≤500 **bytes**/locale) | [`store-release-notes.md`](store-release-notes.md) — one short text for every store, copied from `store-release-notes.txt` into `distribution/whatsnew/whatsnew-en-US` by `publish-play.yml`; the detail lives on the GitHub release, which the text must not name |
 | Android TV assets | [`play/tv/MANIFEST.md`](play/tv/MANIFEST.md) — screenshots and banner, and the two traps that produced a wrong set first |
 | Upload-ready assets + slot map | [`play/store-ready/MANIFEST.md`](play/store-ready/MANIFEST.md) |
 | Demo-media licences | [`play/DEMO-MEDIA-PROVENANCE.md`](play/DEMO-MEDIA-PROVENANCE.md) |
@@ -309,7 +320,7 @@ than a read of the copy.
 - [ ] Confirm the copy does **not** claim "free" / "no paywall" (pricing policy above).
 - [ ] Confirm the rclone **non-affiliation** line is present (avoids trademark/impersonation rejection).
 - [ ] Confirm the **privacy-policy URL** resolves:
-      `https://github.com/GigaionLLC/Airclone/blob/main/PRIVACY.md`.
+      `https://airclone.app/privacy.html`.
 - [ ] Confirm screenshots match the shipped UI and contain no placeholder-looking media — check the
       platform's asset manifest.
 - [ ] Confirm the **version / versionCode** was bumped. Every store rejects a non-increasing version,
@@ -319,18 +330,21 @@ than a read of the copy.
       carry it over. Apple **refuses the submission** without `whatsNew` (both 0.7.5 submissions were
       refused on 2026-09-06 with *"English (U.S.) — What's New in This Version — This field is
       required"*, minutes after a dry run printed "No gaps"); `asc-submit-review.yml` now sends it from
-      `store-release-notes.txt` before auditing. Play reads `distribution/whatsnew/whatsnew-en-US`,
+      `store-release-notes.txt` before auditing, or from the file of that store
+      (`store-release-notes-ios.txt`, `-mac.txt`, `-windows.txt`) when it is there. Play reads `distribution/whatsnew/whatsnew-en-US`,
       which the release job writes from the same file. Microsoft: `tool/store_submit.py` clones the
-      previous submission and then sets the English "What's new" from the same file (it refuses to
-      commit if the file is missing).
+      previous submission and then sets the English "What's new" the same way (it refuses to
+      submit if the file is missing).
 - [ ] **Microsoft Store only —** all four MSIX identity fields match Partner Center → Product
       management → Product identity **as a set** (first mismatch masks the rest); the first **two
       lines** of the Description still disclose the bundled Visual C++ runtime (policy 10.2.4.1) and
       the build still bundles it; and the **10.2.7 removal check is run against the artifact that
       ships**. For the Store that is the **`.msix`**: install it on a clean VM with no VC++
       Redistributable, run it, **create a schedule**, then uninstall from Settings → Apps and confirm
-      nothing Airclone made still fires — `Get-ScheduledTask -TaskPath '\Airclone\'` returns nothing,
-      and no `%LOCALAPPDATA%\Packages\<identity>` residue re-registers work on next run. Windows
+      nothing Airclone made still fires. From 1.3.0 the entries of the Store version are in the folder
+      `Airclone Store` and have an end date; they no longer start anything, and Windows deletes them
+      after that date. Look with `Get-ScheduledTask -TaskPath '\Airclone Store\'`,
+      and check that nothing is left in `%LOCALAPPDATA%\Packages\<identity>`. Windows
       removes the package itself, so the Inno uninstaller's cleanup (`RemoveScheduledTasks` in
       `app/windows/installer/airclone.iss`) never runs for a Store install and cannot be the thing
       relied on here. The EXE's own version of this check — install → run → uninstall leaves nothing
@@ -342,7 +356,13 @@ than a read of the copy.
       A GitHub "Open release" button here is what failed Microsoft certification on 2026-08-10
       (policy 10.2.5); Google Play and the App Store enforce the same rule. Anything new that links
       outward — a "download the desktop app" nudge, a changelog link, an engine updater — has to be
-      gated on `installSourceProvider` the same way.
+      gated on `installSourceProvider` the same way. The website `airclone.app` counts too, because it
+      has download buttons: the app links to it only through `websiteLinksProvider`
+      ([`website.dart`](../../app/lib/src/state/website.dart)). In a store build, **Settings → About** shows
+      only **Licenses**. The bundle for Google Play is marked when it is built
+      (`--dart-define=AIRCLONE_PLAY=true`), so it stays a store copy even when Android names no installer
+      or an unknown one. An **APK** from the Releases page has no such mark: put on a phone by a store the
+      app does not know, it counts as a direct download, which it is.
 - [ ] On a **failed** certification, expand **every** collapsed row and download the **Supporting
       files ZIP** before starting work — the collapsed summary has no detail.
 
@@ -364,7 +384,7 @@ GUID — seller, tenant, app, subscription, Partner Center product, or `CN=<GUID
 
 | Button (Actions) | Workflow | What it drives |
 | :--- | :--- | :--- |
-| *Submit to Microsoft Store* | [`submit-msstore.yml`](../../.github/workflows/submit-msstore.yml) | [`tool/store_submit.py`](../../tool/store_submit.py) — submit the release's MSIX at the explicit price tier; [`tool/msstore_price.py`](../../tool/msstore_price.py) checks the live price |
+| *Submit to Microsoft Store* | [`submit-msstore.yml`](../../.github/workflows/submit-msstore.yml) | [`tool/store_submit.py`](../../tool/store_submit.py) — submit the release's MSIX at the explicit price tier, with the listing from `windows/` ([`tool/msstore_listing.py`](../../tool/msstore_listing.py)); [`tool/msstore_price.py`](../../tool/msstore_price.py) checks the live price |
 | *Submit to App Review (Apple)* | [`asc-submit-review.yml`](../../.github/workflows/asc-submit-review.yml) | [`tool/asc_build.py`](../../tool/asc_build.py) — refresh listing, audit, submit; release stays manual |
 | *App Store Connect (listing text + screenshots)* | [`asc-listing.yml`](../../.github/workflows/asc-listing.yml) | [`tool/asc_listing.py`](../../tool/asc_listing.py) and [`tool/asc_screenshots.py`](../../tool/asc_screenshots.py) — one platform and one thing per run: `what=text` sends that platform's `apple/listing-*.md` plus `whatsNew`; `what=screenshots` uploads one `device` set |
 | *Play Store listing images* | [`play-images.yml`](../../.github/workflows/play-images.yml) | [`tool/play_images.py`](../../tool/play_images.py) — one slot at a time: icon, feature graphic, TV banner, or a single set |

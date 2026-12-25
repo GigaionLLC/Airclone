@@ -9,6 +9,7 @@ import '../../state/browser_controller.dart';
 import '../../state/diagnostics.dart' show redactSensitive;
 import '../../state/google_sign_in.dart';
 import '../../state/layout_options.dart';
+import '../../state/local_locations.dart';
 import '../../state/reconnect.dart' show remoteUsesSignInProvider;
 import '../commands/window_scope.dart';
 import '../layout_kit/facts.dart' show countOf;
@@ -106,6 +107,7 @@ class MacFolderMessage extends ConsumerWidget {
     final sharesGoogle = ref
         .watch(sharedGoogleRemotesProvider)
         .contains(remote.name);
+    final needsGrant = ref.watch(foldersNeedGrantProvider);
     final stopped = error == kListingStopped;
     final tab = ctrl.currentTab;
     // The folder of this message, whatever is open by then.
@@ -126,6 +128,7 @@ class MacFolderMessage extends ConsumerWidget {
         atTop: at.isEmpty,
         usesSignIn: usesSignIn,
         sharesGoogle: sharesGoogle,
+        needsGrant: needsGrant,
       ),
       details: stopped ? null : redactSensitive(error),
       actions: [

@@ -6,8 +6,14 @@ import '../state/cache_crypto.dart';
 import '../state/config_io.dart';
 import '../state/config_transfer_controller.dart';
 import '../state/diagnostics.dart';
+import '../state/cloud_folders.dart';
+import '../state/other_programs/found_programs.dart';
+import '../state/other_programs/server_list.dart';
 import '../state/remote_summary.dart';
+import '../state/service_id.dart';
+import 'layout_kit/service_logo.dart';
 import 'dialog_body.dart';
+import 'layout_kit/service_name.dart';
 import 'theme/tokens.dart';
 import 'overflow_name.dart';
 
@@ -62,10 +68,14 @@ class _ConfigImportDialog extends ConsumerStatefulWidget {
 }
 
 class _ConfigImportDialogState extends ConsumerState<_ConfigImportDialog> {
-  /// rclone's remote-name charset: letters, digits, `_`, `-`, `.`. Used to
+  /// rclone's remote-name charset: letters and digits of any language, `_`, `-`,
+  /// `.`, `+`, `@` and, inside, spaces. Used to
   /// validate a collision rename before apply (config/create would reject the
   /// rest, e.g. `:` `/` `\`).
-  static final RegExp _validRemoteName = RegExp(r'^[A-Za-z0-9_.-]+$');
+  static final RegExp _validRemoteName = RegExp(
+    r'^[\p{L}\p{N}_.+@](?:[\p{L}\p{N}_.+@ -]*[\p{L}\p{N}_.+@-])?$',
+    unicode: true,
+  );
 
   _ImportStep _step = _ImportStep.pick;
 
@@ -93,6 +103,12 @@ class _ConfigImportDialogState extends ConsumerState<_ConfigImportDialog> {
   /// should land on top, others must not. All-or-nothing forced the user to
   /// hand-edit a `-imported` suffix off every name they wanted replaced.
   final _replace = <String>{};
+
+  /// Set when it comes from another program: FileZilla, WinSCP or Cyberduck.
+  ServerList? _servers;
+
+  /// Those of [_servers] that are not wanted.
+  final _left = <String>{};
 
   // Secrets live only in these controllers (disposed on close).
   final _passphrase = TextEditingController();
@@ -152,13 +168,31 @@ class _ConfigImportDialogState extends ConsumerState<_ConfigImportDialog> {
     // path). Without this guard those threw out of the button callback: the
     // dialog kept its spinner forever and told the user nothing.
     try {
-      final file = await openFile(confirmButtonText: 'Import');
-      if (file == null) {
+      // Several, because Cyberduck has a file for each server.
+      final files = await openFiles(confirmButtonText: 'Import');
+      if (files.isEmpty) {
         if (mounted) setState(() => _busy = false);
         return;
       }
-      bytes = await file.readAsBytes();
-      name = file.name;
+      final all = [for (final f in files) await f.readAsBytes()];
+      final servers = readServerLists(all);
+      if (servers != null) {
+        if (mounted) await _showServers(servers);
+        return;
+      }
+      if (files.length > 1) {
+        if (!mounted) return;
+        setState(() {
+          _busy = false;
+          _step = _ImportStep.error;
+          _errorMessage =
+              'Choose one file. Only bookmarks of Cyberduck can be chosen '
+              'together.';
+        });
+        return;
+      }
+      bytes = all.single;
+      name = files.single.name;
     } catch (e) {
       _log.error('config-import', 'Could not read the picked file', detail: e);
       if (!mounted) return;
@@ -173,6 +207,26 @@ class _ConfigImportDialogState extends ConsumerState<_ConfigImportDialog> {
     }
     if (!mounted) return;
     await _acceptBytes(bytes, name);
+  }
+
+  /// The preview for [servers] out of another program.
+  Future<void> _showServers(ServerList servers) async {
+    setState(() => _busy = true);
+    try {
+      final model = await ref.read(otherProgramsImportProvider).config(servers);
+      if (!mounted) return;
+      _servers = servers;
+      _sourceName = servers.program;
+      await _enterPreviewWith(model);
+    } catch (e) {
+      _log.error('config-import', 'Could not take over the list', detail: e);
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _step = _ImportStep.error;
+        _errorMessage = '$e';
+      });
+    }
   }
 
   /// Sniffs [bytes] and routes to the next step: straight to the preview for a
@@ -289,6 +343,7 @@ class _ConfigImportDialogState extends ConsumerState<_ConfigImportDialog> {
     final edited = <ImportDecision>[];
     final finals = <String>[];
     for (final d in plan) {
+      if (_left.contains(d.name)) continue;
       var renamedTo = d.renamedTo;
       // Replace mode short-circuits the rename entirely: the decision keeps its
       // own name and the create lands on the existing remote. The rename field's
@@ -319,7 +374,7 @@ class _ConfigImportDialogState extends ConsumerState<_ConfigImportDialog> {
           setState(
             () => _previewError =
                 '"$v" isn\'t a valid remote name — use letters, numbers, '
-                '"_", "-" or ".".',
+                'spaces, "_", "-", "+", "@" or ".".',
           );
           return null;
         }
@@ -366,7 +421,16 @@ class _ConfigImportDialogState extends ConsumerState<_ConfigImportDialog> {
       _step = _ImportStep.applying;
     });
     try {
-      final report = await _ctrl.applyMerge(_incoming!, edited);
+      final incoming = {..._incoming!};
+      if (_servers case final servers?) {
+        final encrypting = await ref
+            .read(otherProgramsImportProvider)
+            .encrypting(servers, [for (final d in edited) d.name]);
+        for (final name in encrypting) {
+          incoming[name] = {...incoming[name]!, 'explicit_tls': 'true'};
+        }
+      }
+      final report = await _ctrl.applyMerge(incoming, edited);
       for (final f in report.failed) {
         _log.error(
           'config-import',
@@ -465,19 +529,34 @@ class _ConfigImportDialogState extends ConsumerState<_ConfigImportDialog> {
       _title(c, Icons.file_download_outlined, 'Import File Config'),
       const SizedBox(height: Space.x2),
       Text(
-        'Bring in remotes from a file: an rclone.conf, an rclone config-dump, or '
-        'an Airclone encrypted export. Encrypted sources prompt for their '
-        'password, and you preview everything before anything is written.',
+        'Bring in remotes from a file: an rclone.conf, an rclone config-dump, an '
+        'Airclone encrypted export, or the servers of FileZilla, WinSCP or '
+        'Cyberduck. Encrypted sources prompt for their password, and you preview '
+        'everything before anything is written.',
         style: TextStyle(color: c.textFaint, fontSize: 12),
       ),
+      for (final found
+          in ref.watch(foundProgramsProvider).valueOrNull ??
+              const <ServerList>[]) ...[
+        const SizedBox(height: Space.x2),
+        OutlinedButton(
+          onPressed: _busy ? null : () => _showServers(found),
+          child: Text(
+            '${found.program} on this computer  ·  '
+            '${found.servers.length} '
+            'server${found.servers.length == 1 ? '' : 's'}',
+          ),
+        ),
+      ],
       const SizedBox(height: Space.x4),
-      Row(
+      Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        runSpacing: Space.x2,
         children: [
           TextButton(
             onPressed: _busy ? null : () => Navigator.of(context).pop(),
             child: Text('Cancel', style: TextStyle(color: c.textMuted)),
           ),
-          const Spacer(),
           FilledButton.icon(
             onPressed: _busy ? null : _pick,
             icon: _busy
@@ -594,6 +673,25 @@ class _ConfigImportDialogState extends ConsumerState<_ConfigImportDialog> {
         ),
         const SizedBox(height: Space.x3),
         for (final d in plan) _decisionRow(c, d),
+        if (_servers case final servers? when servers.skipped.isNotEmpty) ...[
+          const SizedBox(height: Space.x2),
+          Text(
+            'Not taken over',
+            style: TextStyle(
+              color: c.textMuted,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          for (final s in servers.skipped)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                '${s.name}: ${s.why}',
+                style: TextStyle(color: c.textMuted, fontSize: 11),
+              ),
+            ),
+        ],
         if (_previewError != null) ...[
           const SizedBox(height: Space.x2),
           Text(_previewError!, style: TextStyle(color: c.error, fontSize: 12)),
@@ -627,7 +725,8 @@ class _ConfigImportDialogState extends ConsumerState<_ConfigImportDialog> {
               onPressed: () => Navigator.of(context).pop(),
               child: Text('Cancel', style: TextStyle(color: c.textMuted)),
             ),
-            if (plan.isNotEmpty)
+            // Servers of another program are never a whole config.
+            if (plan.isNotEmpty && _servers == null)
               TextButton(
                 onPressed: () =>
                     setState(() => _step = _ImportStep.confirmReplace),
@@ -637,14 +736,22 @@ class _ConfigImportDialogState extends ConsumerState<_ConfigImportDialog> {
                 ),
               ),
             FilledButton.icon(
-              onPressed: plan.isEmpty ? null : _applyMerge,
+              onPressed: plan.every((d) => _left.contains(d.name))
+                  ? null
+                  : _applyMerge,
               icon: Icon(
                 _replace.isEmpty ? Icons.merge_type : Icons.swap_horiz,
                 size: 16,
               ),
               // The button states the actual outcome. "Merge" over a plan that
               // overwrites six of your remotes is not a description of it.
-              label: Text(_replace.isEmpty ? 'Merge' : 'Replace + merge'),
+              label: Text(
+                _replace.isNotEmpty
+                    ? 'Replace + merge'
+                    : _servers == null
+                    ? 'Merge'
+                    : 'Import',
+              ),
             ),
           ],
         ),
@@ -701,14 +808,16 @@ class _ConfigImportDialogState extends ConsumerState<_ConfigImportDialog> {
               ),
             ),
             const SizedBox(width: Space.x2),
-            Text(
-              all
-                  ? 'Replacing all $collisions'
-                  : 'Replace all $collisions existing',
-              style: TextStyle(
-                color: all ? c.error : c.textMuted,
-                fontSize: 12,
-                fontWeight: all ? FontWeight.w600 : FontWeight.w400,
+            Flexible(
+              child: Text(
+                all
+                    ? 'Replacing all $collisions'
+                    : 'Replace all $collisions existing',
+                style: TextStyle(
+                  color: all ? c.error : c.textMuted,
+                  fontSize: 12,
+                  fontWeight: all ? FontWeight.w600 : FontWeight.w400,
+                ),
               ),
             ),
           ],
@@ -749,17 +858,45 @@ class _ConfigImportDialogState extends ConsumerState<_ConfigImportDialog> {
   );
 
   Widget _decisionRow(AircloneColors c, ImportDecision d) {
-    final typeLabel = d.type.isEmpty ? 'unknown type' : d.type;
-    final endpoint = remoteEndpointSummary(_incoming?[d.name] ?? const {});
+    final typeLabel = d.type.isEmpty ? 'unknown type' : serviceName(d.type);
+    final endpoint = [
+      remoteEndpointSummary(_incoming?[d.name] ?? const {}),
+      if (_servers != null) _incoming?[d.name]?[kCloudFolderKey] ?? '',
+    ].where((s) => s.isNotEmpty).join('  ·  ');
+    final note = _servers?.servers
+        .where((s) => s.name == d.name)
+        .firstOrNull
+        ?.note;
     return Padding(
       padding: const EdgeInsets.only(bottom: Space.x2),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Icon(
-            d.collision ? Icons.sync_problem_outlined : Icons.cloud_outlined,
-            size: 16,
-            color: d.collision ? c.warning : c.textMuted,
+          if (_servers != null) ...[
+            SizedBox(
+              height: 20,
+              width: 20,
+              child: Checkbox(
+                value: !_left.contains(d.name),
+                visualDensity: VisualDensity.compact,
+                semanticLabel: d.name,
+                onChanged: (on) => setState(() {
+                  on ?? true ? _left.remove(d.name) : _left.add(d.name);
+                  _previewError = null;
+                }),
+              ),
+            ),
+            const SizedBox(width: Space.x2),
+          ],
+          ServiceLogoOf(
+            d.collision
+                ? null
+                : serviceIdOf(d.type, _incoming?[d.name] ?? const {}),
+            child: Icon(
+              d.collision ? Icons.sync_problem_outlined : Icons.cloud_outlined,
+              size: 16,
+              color: d.collision ? c.warning : c.textMuted,
+            ),
           ),
           const SizedBox(width: Space.x2),
           Expanded(
@@ -796,6 +933,14 @@ class _ConfigImportDialogState extends ConsumerState<_ConfigImportDialog> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(color: c.textMuted, fontSize: 11),
+                    ),
+                  ),
+                if (note != null && note.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      note,
+                      style: TextStyle(color: c.warning, fontSize: 11),
                     ),
                   ),
                 if (d.collision && _replace.contains(d.name)) ...[

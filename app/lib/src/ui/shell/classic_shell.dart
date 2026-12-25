@@ -42,11 +42,19 @@ class ClassicShell extends ConsumerWidget {
 /// pane's toolbar is hoisted to a full-width band across the very top (the way
 /// Explorer/Finder do it), so the sidebar starts *below* the toolbar instead of
 /// running the entire left edge. Airclone keeps the toolbar beside the sidebar.
-class SidebarAndWorkArea extends ConsumerWidget {
+class SidebarAndWorkArea extends ConsumerStatefulWidget {
   const SidebarAndWorkArea({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SidebarAndWorkArea> createState() => _SidebarAndWorkAreaState();
+}
+
+class _SidebarAndWorkAreaState extends ConsumerState<SidebarAndWorkArea> {
+  /// A split takes the hoisted toolbar away, and the files stay as they are.
+  final _area = GlobalKey(debugLabel: 'work area');
+
+  @override
+  Widget build(BuildContext context) {
     final chrome = AircloneTheme.chromeOf(context);
     final singlePane = ref.watch(singlePaneProvider);
     final engineReady =
@@ -63,7 +71,9 @@ class SidebarAndWorkArea extends ConsumerWidget {
           ),
           const SidebarResizeHandle(),
         ],
-        Expanded(child: WorkArea(hoistToolbar: hoist)),
+        Expanded(
+          child: WorkArea(key: _area, hoistToolbar: hoist),
+        ),
       ],
     );
 

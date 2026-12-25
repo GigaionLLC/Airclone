@@ -1,5 +1,10 @@
+import 'dart:math' show min;
+
 import 'package:flutter/material.dart';
 
+import '../../rclone/models/remote.dart';
+import '../icons/app_icon.dart';
+import '../layout_kit/service_logo.dart';
 import '../overflow_name.dart';
 import 'mac_icons.dart';
 import 'mac_style.dart';
@@ -10,9 +15,12 @@ class MacSidebarRow extends StatefulWidget {
   const MacSidebarRow({
     super.key,
     required this.glyph,
+    this.remote,
     required this.label,
     this.selected = false,
     required this.accent,
+    this.depth = 0,
+    this.expanded,
     required this.onTap,
     this.onMenu,
     this.onNewTab,
@@ -23,8 +31,17 @@ class MacSidebarRow extends StatefulWidget {
   });
 
   final Glyph glyph;
+
+  /// The remote this row is the top of. Its logo is in the place of [glyph].
+  final Remote? remote;
   final String label;
   final bool selected;
+
+  /// In how many folders of clouds it is.
+  final int depth;
+
+  /// Whether a folder of clouds is unfolded; null for all else, and an empty one.
+  final bool? expanded;
 
   /// Its icon has the accent color; that of a disk is grey.
   final bool accent;
@@ -83,6 +100,7 @@ class _MacSidebarRowState extends State<MacSidebarRow> {
         button: true,
         selected: widget.selected,
         value: widget.state,
+        expanded: widget.expanded,
         child: FocusableActionDetector(
           focusNode: widget.focusNode,
           mouseCursor: SystemMouseCursors.basic,
@@ -105,8 +123,8 @@ class _MacSidebarRowState extends State<MacSidebarRow> {
                 ? null
                 : (d) => widget.onMenu!(d.globalPosition),
             child: Container(
-              padding: const EdgeInsetsDirectional.only(
-                start: iconStart,
+              padding: EdgeInsetsDirectional.only(
+                start: iconStart + 14 * min(widget.depth, 6),
                 end: MacSizes.sidebarInset - 2,
               ),
               foregroundDecoration: BoxDecoration(
@@ -123,10 +141,13 @@ class _MacSidebarRowState extends State<MacSidebarRow> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   beside(
-                    MacIcon(
-                      widget.glyph,
-                      size: MacSizes.sidebarIcon,
-                      color: widget.accent ? s.favoriteIcon : s.locationIcon,
+                    ServiceLogo(
+                      widget.remote,
+                      child: MacIcon(
+                        widget.glyph,
+                        size: MacSizes.sidebarIcon,
+                        color: widget.accent ? s.favoriteIcon : s.locationIcon,
+                      ),
                     ),
                   ),
                   const SizedBox(width: textStart),
@@ -141,6 +162,14 @@ class _MacSidebarRowState extends State<MacSidebarRow> {
                           ),
                   ),
                   if (widget.trailing case final trailing?) beside(trailing),
+                  if (widget.expanded case final open?)
+                    beside(
+                      MacIcon(
+                        open ? Glyph.chevronDown : Glyph.chevronRight,
+                        size: 12,
+                        color: s.sectionTitle,
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -159,6 +188,7 @@ class MacSidebarTitle extends StatefulWidget {
     super.key,
     this.folded = false,
     this.onFold,
+    this.onMenu,
     this.focusNode,
   });
   final String text;
@@ -166,6 +196,7 @@ class MacSidebarTitle extends StatefulWidget {
 
   /// Null where it cannot be folded.
   final VoidCallback? onFold;
+  final void Function(Offset at)? onMenu;
   final FocusNode? focusNode;
 
   @override
@@ -199,6 +230,9 @@ class _MacSidebarTitleState extends State<MacSidebarTitle> {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: widget.onFold,
+          onSecondaryTapUp: widget.onMenu == null
+              ? null
+              : (d) => widget.onMenu!(d.globalPosition),
           child: Container(
             height: s.size.sidebarRow,
             // Nearer to the row below than to the one above.
@@ -229,6 +263,61 @@ class _MacSidebarTitleState extends State<MacSidebarTitle> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The icon and the name of the app, in line with the icons and the names of the
+/// rows below. Smaller where there is no room for the name, never cut.
+class MacSidebarBrand extends StatelessWidget {
+  const MacSidebarBrand({super.key});
+
+  static const double _icon = 22;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsetsDirectional.only(
+      start: MacSizes.sidebarIconCenter - _icon / 2,
+      end: MacSizes.sidebarInset,
+    ),
+    child: Row(
+      children: [
+        const AircloneIcon(size: _icon),
+        const SizedBox(
+          width: MacSizes.sidebarText - MacSizes.sidebarIconCenter - _icon / 2,
+        ),
+        Expanded(
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text('Airclone', style: MacStyle.of(context).titleText),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Says what can be in an empty section, in the place of its first row.
+class MacSidebarHint extends StatelessWidget {
+  const MacSidebarHint(this.text, {super.key});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = MacStyle.of(context);
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(
+        start: MacSizes.sectionText,
+        end: MacSizes.sidebarInset,
+      ),
+      child: OverflowName(
+        text,
+        rowHeight: s.size.sidebarRow,
+        style: s.text(12, color: s.sectionTitle),
       ),
     );
   }

@@ -93,14 +93,17 @@ jobs:
             macOS)
               # Must be a universal (arm64 + x86_64) dylib.
               lipo -info "$LIB"
-              lipo -info "$LIB" | grep -q arm64
-              lipo -info "$LIB" | grep -q x86_64 ;;
+              for arch in arm64 x86_64; do [[ " $(lipo -archs "$LIB") " == *" $arch "* ]] || exit 1; done ;;
             Linux)
-              file "$LIB" | grep -qi 'shared object' ;;
+              grep -qi 'shared object' <<<"$(file "$LIB")" ;;
             Windows)
               # objdump ships with the mingw we set up; confirm no mingw-runtime dep.
-              objdump -p "$LIB" | grep -i 'DLL Name' || true
-              if objdump -p "$LIB" | grep -Eiq 'libwinpthread|libgcc|libstdc'; then
+              # Read whole first: objdump's output is long, and `| grep -q` under
+              # pipefail would miss exactly the line it is here for (see the ios-ipa
+              # job in release.yml).
+              names="$(objdump -p "$LIB" | grep -i 'DLL Name')"
+              echo "$names"
+              if grep -Eiq 'libwinpthread|libgcc|libstdc' <<<"$names"; then
                 echo "::error::librclone.dll is not self-contained (mingw runtime dep)"; exit 1
               fi ;;
           esac

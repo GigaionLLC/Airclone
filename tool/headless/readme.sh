@@ -47,6 +47,10 @@ archive() { echo "{\"name\":\"Photo archive\",\"type\":\"s3\",\"fs\":\"Photo arc
 trip="$(server 'Photos/Summer trip')"
 one="{\"current\":0,\"tabs\":[{\"a\":$trip}]}"
 split="{\"current\":0,\"tabs\":[{\"a\":$trip,\"b\":$(archive family-photos),\"side\":0}]}"
+same="{\"current\":0,\"tabs\":[{\"a\":$(archive family-photos/2023)},{\"a\":$trip}]}"
+sync="{\"current\":0,\"tabs\":[{\"a\":$trip},{\"a\":$(archive family-photos)}]}"
+best="{\"current\":0,\"tabs\":[{\"a\":$(archive best-of-summer)}]}"
+home='{"current":0,"tabs":[{}]}'
 two="{\"current\":0,\"tabs\":[{\"a\":$(server Photos)},{\"a\":$(archive family-photos)}]}"
 
 # Large thumbnails in both clouds, as each style remembers them.
@@ -83,6 +87,10 @@ for theme in light dark; do
   picture "two-folders-$theme" explorer "$theme" "$split" still.sh
   picture "transfers-$theme" mac "$theme" "$two" transfers.sh
 done
+picture quick-connect explorer light "$home" quick-connect.sh
+picture conflict-guard explorer light "$same" same-name.sh
+picture sync-dry-run explorer light "$sync" sync.sh
+picture thumbnails-grid explorer light "$best" still.sh
 
 echo "== saved in $to"
 in_lab -v "$(hostpath "$runs"):/runs:ro" -v "$(hostpath "$to"):/to" -v "$(hostpath "$LAB/readme"):/readme:ro" \

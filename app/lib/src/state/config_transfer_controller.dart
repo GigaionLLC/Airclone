@@ -8,7 +8,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'package:airclone_rc/airclone_rc.dart';
-import '../rclone/rclone_engine.dart';
 import 'cache_crypto.dart';
 import 'config_backups.dart';
 import 'config_encryption.dart';
@@ -134,6 +133,16 @@ Map<String, dynamic> importCreateBody(
   };
 }
 
+/// Whether rclone still needs something to make the remote of [result] work.
+///
+/// Not the notice that Google Drive's shared client ID will be retired: rclone
+/// 1.76 has that as a question too, and the remote is complete without an answer.
+bool _asksForMore(Map<String, dynamic> result) {
+  if ((result['State'] as String? ?? '').isEmpty) return false;
+  final option = result['Option'];
+  return option is! Map || option['Name'] != 'config_shared_client_id';
+}
+
 /// Applies a planned merge: snapshots the active config via [backup] FIRST, then
 /// re-creates each incoming remote through the RC seam ([client]'s
 /// `config/create`). One [ImportDecision] → one create under its final name
@@ -168,10 +177,9 @@ Future<MergeReport> mergeRemotes({
         importCreateBody(target, section),
       );
       final err = (res['Error'] as String?) ?? '';
-      final nextState = res['State'] as String?;
       if (err.isNotEmpty) {
         failed.add((name: target, error: err));
-      } else if (nextState != null && nextState.isNotEmpty) {
+      } else if (_asksForMore(res)) {
         // A pending question means the remote wasn't fully configured from the
         // supplied parameters — surface it rather than claim it landed.
         failed.add((
@@ -268,10 +276,9 @@ Future<MergeReport> replaceViaRcd({
         importCreateBody(d.name, section),
       );
       final err = (res['Error'] as String?) ?? '';
-      final nextState = res['State'] as String?;
       if (err.isNotEmpty) {
         failed.add((name: d.name, error: err));
-      } else if (nextState != null && nextState.isNotEmpty) {
+      } else if (_asksForMore(res)) {
         failed.add((
           name: d.name,
           error: 'needs interactive setup (not supported for import)',
@@ -446,9 +453,7 @@ class ConfigTransferController {
     String password,
   ) async {
     await _ensureSettingsLoaded();
-    final rclone = await RcloneEngine.findExisting(
-      overridePath: _ref.read(settingsControllerProvider).rclonePathOverride,
-    );
+    final rclone = await _ref.read(engineControllerProvider.notifier).program();
     if (rclone == null) {
       throw const ConfigTransferError('The rclone engine was not found.');
     }
@@ -611,13 +616,9 @@ class ConfigTransferController {
           'the config first, then try again.',
         );
       }
-      final existing =
-          _ref
-              .read(remotesProvider)
-              .valueOrNull
-              ?.map((r) => r.name)
-              .toList(growable: false) ??
-          const <String>[];
+      final existing = savedOnly(
+        _ref.read(remotesProvider).valueOrNull,
+      ).map((r) => r.name).toList(growable: false);
       final report = await replaceViaRcd(
         client: client,
         incoming: incoming,
@@ -783,9 +784,7 @@ class ConfigTransferController {
         'Start the engine before changing config encryption.',
       );
     }
-    final rclone = await RcloneEngine.findExisting(
-      overridePath: _ref.read(settingsControllerProvider).rclonePathOverride,
-    );
+    final rclone = await _ref.read(engineControllerProvider.notifier).program();
     if (rclone == null) {
       throw const ConfigTransferError(
         'The rclone engine binary was not found — config encryption needs it '
@@ -1064,9 +1063,7 @@ class ConfigTransferController {
     }
     final override = _ref.read(settingsControllerProvider).configPathOverride;
     if (override != null && override.isNotEmpty) return File(override);
-    final rclone = await RcloneEngine.findExisting(
-      overridePath: _ref.read(settingsControllerProvider).rclonePathOverride,
-    );
+    final rclone = await _ref.read(engineControllerProvider.notifier).program();
     if (rclone == null) return null;
     try {
       final res = await Process.run(rclone, const [

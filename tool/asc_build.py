@@ -1156,8 +1156,9 @@ def main():
     if SET_NOTES:
         doc = io.open(DOC, encoding="utf-8").read()
         notes = fenced(doc, "Notes (4,000 max):")
-        if "console" in notes.lower():
-            sys.exit("refusing: the review notes mention the console. "
+        if "console" in notes.replace(listing_fields.CONSOLE_NOTE, "").lower():
+            sys.exit("refusing: the review notes say more about the console "
+                     "than CONSOLE_NOTE. "
                      "That cost Microsoft review cycles - see " + DOC)
         print("  review notes:   %d chars from %s" % (len(notes), DOC))
         print("                  demoAccountRequired = false")

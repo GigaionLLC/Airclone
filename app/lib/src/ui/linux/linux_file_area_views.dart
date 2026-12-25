@@ -52,6 +52,7 @@ extension _Drawing on _LinuxFileAreaState {
                   AircloneTheme.of(context),
                   s.hiddenUndecryptable,
                 ),
+              if (!results) ?quickConnectBar(context, ref, s.remote),
               if (!results && s.isStale)
                 staleListingBar(context, ref, _pane, s),
               LinuxResultsNote(search: s.search),

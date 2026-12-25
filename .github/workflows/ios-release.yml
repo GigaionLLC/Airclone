@@ -113,6 +113,9 @@ jobs:
           chmod 600 "$HOME/.appstoreconnect/private_keys/AuthKey_${KEY_ID}.p8"
           echo "key written, $(wc -c < "$HOME/.appstoreconnect/private_keys/AuthKey_${KEY_ID}.p8") bytes"
 
+      - name: Apple's certificates for our signature
+        if: ${{ inputs.mode != 'dry-run' }}
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/apple-certificates.sh"
       - name: Import the distribution certificate and profile
         # An ephemeral, job-scoped keychain: the runner's login keychain is
         # locked, and a locked keychain makes signing report "0 valid identities
@@ -309,7 +312,7 @@ jobs:
           HOST=""
           for f in "$APP"/*; do
             [ -f "$f" ] || continue
-            file "$f" 2>/dev/null | grep -q Mach-O || continue
+            [[ "$(file "$f" 2>/dev/null)" == *Mach-O* ]] || continue
             echo "-- $f  ($(stat -f%z "$f") bytes, archs: $(lipo -archs "$f" 2>/dev/null)) --"
             nm -g "$f" 2>/dev/null | grep -i rclone | sed 's/^/   /'
             defined "$f" RcloneRPC && HOST="$f"

@@ -6,6 +6,7 @@ library;
 import 'package:airclone/src/rclone/models/job.dart';
 import 'package:airclone/src/state/app_layout.dart';
 import 'package:airclone/src/state/browser_controller.dart';
+import 'package:airclone/src/state/build_flavor.dart';
 import 'package:airclone/src/state/clipboard_controller.dart';
 import 'package:airclone/src/state/device_form.dart';
 import 'package:airclone/src/state/engine_controller.dart';
@@ -116,9 +117,9 @@ void main() {
 
   _tv('every place on the rail is reached and opens', (r) async {
     await r.left();
-    expect(r.at, 'Computer');
+    expect(r.at, 'This TV');
     expect(await r.walk(_down), [
-      'Computer',
+      'This TV',
       'Projects',
       'box',
       'work',
@@ -154,6 +155,8 @@ void main() {
       await r.goTo(tile);
     }
     await r.up();
+    expect(r.at, 'Split');
+    await r.right();
     expect(r.at, 'More');
   });
 
@@ -267,8 +270,20 @@ void main() {
     r.expectFocus('with the line');
     await r.down();
     expect(r.at, startsWith('Holiday photos'));
+    const notice = 'Without the 1 link in it: inner.';
+    jobs.update(id, notice: notice);
     jobs.markDone(id, JobStatus.success);
-    await r.settle();
+    await r.settle(80);
+    expect(
+      find.descendant(of: line, matching: find.text(notice)),
+      findsOneWidget,
+    );
+    await r.left();
+    await r.goTo('Transfers');
+    await r.ok();
+    expect(find.text(notice), findsOneWidget);
+    expect(r.at, contains(notice));
+    await r.back();
   });
 
   _tv('a view that is not there becomes the nearest one', (r) async {
@@ -458,7 +473,7 @@ void main() {
     r.expectFocus('with the engine back');
     await r.goTo('More');
     await r.ok();
-    await r.goTo('New Console Tab');
+    await r.goTo('Console');
     await r.ok();
     expect(find.byType(ConsolePane), findsOneWidget);
     expect(await r.back(), isTrue);
@@ -512,7 +527,7 @@ void main() {
       await r.back();
     }
 
-    await r.up();
+    await r.goTo('More');
     await open(r.ok); // the start page
     await r.goTo('Projects');
     await open(r.menu);
@@ -562,6 +577,7 @@ void main() {
       AppCommands.newMenu: 'Add, and New Folder beside it',
       AppCommands.show: 'its parts are not here',
       AppCommands.details: 'Get Info',
+      AppCommands.consoleTab: 'Console, which is a tab here',
       AppCommands.properties: 'Get Info',
       AppCommands.previewPane: 'the preview fills the screen here',
       AppCommands.pathBar: 'under the title',
@@ -577,11 +593,9 @@ void main() {
       AppCommands.moveTo: 'Move To',
       AppCommands.compress: 'Compress',
       AppCommands.setSyncSource: 'Set as Sync Source',
-      AppCommands.openOtherPane: 'one pane',
-      AppCommands.splitView: 'one pane',
-      AppCommands.copyToOther: 'one pane',
-      AppCommands.moveToOther: 'one pane',
-      AppCommands.compare: 'one pane',
+      AppCommands.copyToOther: 'only one side is seen at a time',
+      AppCommands.moveToOther: 'only one side is seen at a time',
+      AppCommands.compare: 'only while split',
       AppCommands.nextTab: 'Tabs',
       AppCommands.previousTab: 'Tabs',
       AppCommands.preview: 'Open',
@@ -592,6 +606,8 @@ void main() {
     };
     // Each needs something that is not set up in this test.
     final notNow = {
+      AppCommands.saveQuick,
+      AppCommands.disconnectQuick,
       AppCommands.moveHere,
       AppCommands.forward,
       AppCommands.reopenTab,
@@ -625,7 +641,7 @@ void main() {
         'Copy To',
         'Move To',
         'Reload',
-        'Compress\u2026',
+        if (subprocessAllowedHere) 'Compress\u2026',
         'Add',
         'New Folder',
         'Set as Sync Source',

@@ -415,6 +415,7 @@ class _AddRemoteDialogState extends ConsumerState<AddRemoteDialog> {
     return showDialog<bool>(
       context: context,
       builder: (dctx) => AlertDialog(
+        scrollable: true,
         backgroundColor: c.surfaceRaised,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(Radii.md),

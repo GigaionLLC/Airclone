@@ -167,7 +167,7 @@ class _LinuxShellState extends ConsumerState<LinuxShell> {
     command?.call(CommandScope(context, ref));
   }
 
-  /// Tells the commands whether two panes fit, and what comes over the files.
+  /// Tells the commands what comes over the files.
   void _arrange(LinuxFit fit) {
     final floating = {
       if (fit.form != LinuxForm.wide) ...[
@@ -176,12 +176,10 @@ class _LinuxShellState extends ConsumerState<LinuxShell> {
       ],
     };
     final now = ref.read(sidePanesProvider);
-    if (now.splits == fit.splits && setEquals(now.floating, floating)) return;
+    if (setEquals(now.floating, floating)) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _fit != fit) return;
-      ref
-          .read(sidePanesProvider.notifier)
-          .arrange(floating: floating, splits: fit.splits);
+      ref.read(sidePanesProvider.notifier).arrange(floating: floating);
     });
   }
 
@@ -285,7 +283,7 @@ class LinuxWideShell extends ConsumerWidget {
                       : const LinuxHeader(),
                 ),
                 const LinuxTabs(),
-                Expanded(child: LinuxContent(splits: fit.splits)),
+                const Expanded(child: LinuxContent()),
                 // With a finger there is no other way to a menu for several.
                 if (picking) LinuxRegion(child: LinuxPickedBar(pane: pane)),
               ],

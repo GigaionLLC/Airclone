@@ -26,6 +26,8 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import '../state/bucket_folders.dart';
+
 /// Resolves a hostname to addresses. Injected so tests never touch DNS.
 typedef HostLookup = Future<List<InternetAddress>> Function(String host);
 
@@ -319,13 +321,23 @@ bool _nonPublicV4(List<int> b) {
 ///  * **Global options.** `password_command`, `metadata_mapper` and a
 ///    `name_transform` with a `command=` step all run a program. rclone reads
 ///    them from a `_config` block on ANY call, and - since 1.75 - also from a
-///    top-level parameter of the same name.
+///    top-level parameter of the same name. `backup_dir`, `compare_dest` and
+///    `copy_dest` are remotes, and are checked as such ([_isFsKey]).
+///  * **What rclone puts together itself.** A wrapper remote joins its own
+///    `remote` and the path behind its colon, and reads the result again. So
+///    both halves are checked for what they can become: [_canVanish] and
+///    [_namesARemote].
+///  * **What rclone reads differently from its own file.** It writes a config
+///    line as it is given and trims it when it reads it back. So the name of an
+///    option has to be a plain one, and a value may not be in triple quotes.
 ///
 /// None of these is anything the app sends. The inline forms it does send are
 /// `copy_links=true` on a LOCAL listing (`listFsFor` in
 /// `rclone/models/remote.dart`), `directory_markers=true` for removing a
-/// folder on object storage and `skip_links=true` for finding duplicates on an
-/// SFTP server, which [kSafeInlineFsParams] admits.
+/// folder on object storage and `skip_links=true` for leaving out the links on
+/// an SFTP server, which [kSafeInlineFsParams] admits. With an alias, a union or
+/// the like in front of the server, that option is in the `remote` or
+/// `upstreams` of the fs, which is checked in the same way.
 ///
 /// What this does NOT change: a session can still create a `local` remote and
 /// read or write any file the Airclone user can - browsing the host's own
@@ -348,45 +360,99 @@ String? rcParamsViolation(
   if (params.containsKey('_config')) {
     final config = _asMap(params['_config']);
     if (config == null) return 'The Web UI could not read the _config block.';
+    // rclone finds these without regard to case, and then takes a few letters
+    // outside ASCII for an `s` or a `k`.
+    final odd = _oddOptionName(config);
+    if (odd != null) return odd;
     final key = _commandOptionIn(config);
     if (key != null) return _runsAProgram(key);
-  }
-
-  for (final key in kFsParamKeys) {
-    if (!params.containsKey(key)) continue;
-    final problem = fsValueViolation(params[key]);
+    final problem = _fsOptionViolation(config);
     if (problem != null) return problem;
   }
 
+  final problem = _fsOptionViolation(params);
+  if (problem != null) return problem;
+
   if (method == 'config/create' || method == 'config/update') {
+    final type = params['type'];
+    if (type != null &&
+        (type is! String || !RegExp(r'^[A-Za-z0-9 _-]*$').hasMatch(type))) {
+      return 'The Web UI could not read the type of the remote.';
+    }
     if (params.containsKey('parameters')) {
       final parameters = _asMap(params['parameters']);
       if (parameters == null) {
         return 'The Web UI could not read the remote parameters.';
       }
+      final odd = _oddOptionName(parameters);
+      if (odd != null) return odd;
       final key = _commandOptionIn(parameters, unchangedFrom: existingRemote);
       if (key != null) {
         return 'The Web UI cannot set "$key" on a remote: it makes rclone run '
             'a program on the host. Set it from the Airclone app on that '
             'machine instead.';
       }
-      for (final nested in const ['remote', 'upstreams']) {
-        final value = parameters[nested];
-        if (value == null) continue;
-        if (value is! String) return 'The "$nested" parameter must be text.';
-        // A quoted inline option can hide a space, which the split below
-        // would cut in half. Quotes AND a comma is never something the app
-        // writes, so it is refused rather than parsed.
+      for (final MapEntry(:key, :value) in parameters.entries) {
+        if (value is String && value.trimLeft().startsWith('"""')) {
+          return 'The Web UI does not accept a value in triple quotes in '
+              '"$key".';
+        }
+        if (value == null ||
+            !_kSavedRemoteOptions.contains(key.toLowerCase())) {
+          continue;
+        }
+        if (value is! String) return 'The "$key" parameter must be text.';
+        // Nothing to check. rclone then refuses to use the remote, or takes the
+        // path of each request for it, and that is checked in each request.
+        if (value.trim().isEmpty) continue;
+        // Quotes AND a comma is never something the app writes, so it is
+        // refused rather than parsed.
         if (value.contains(',') &&
             (value.contains('"') || value.contains("'"))) {
-          return 'The Web UI does not accept inline remote options in '
-              '"$nested".';
+          return 'The Web UI does not accept inline remote options in "$key".';
         }
-        for (final token in _upstreamTokens(value)) {
-          final problem = fsValueViolation(token);
-          if (problem != null) return problem;
-        }
+        final problem = _innerRemoteViolation(key.toLowerCase(), value, 0);
+        if (problem != null) return problem;
       }
+    }
+  }
+  return null;
+}
+
+/// Options of a saved remote that name other remotes. `remotes` is what a union
+/// called its `upstreams` once, and rclone still reads it. `tmp_upload_path` is
+/// a folder, but rclone opens it like a remote.
+const Set<String> _kSavedRemoteOptions = {
+  'remote',
+  'upstreams',
+  'remotes',
+  'tmp_upload_path',
+};
+
+/// A refusal when a key of [options] is not a plain option name, or null.
+String? _oddOptionName(Map<String, dynamic> options) {
+  final plain = RegExp(r'^[A-Za-z0-9_.-]+$');
+  for (final key in options.keys) {
+    if (!plain.hasMatch(key)) {
+      return 'The Web UI does not accept "$key" as the name of an option.';
+    }
+  }
+  return null;
+}
+
+/// Checks every option in [options] that rclone resolves as a remote.
+String? _fsOptionViolation(Map<String, dynamic> options) {
+  for (final MapEntry(:key, :value) in options.entries) {
+    if (!_isFsKey(key)) continue;
+    // A list of them: `compare_dest` and `copy_dest`. As text it is split at the
+    // commas, so then it may not have any.
+    final many = _plainName(key).endsWith('dest');
+    if (many && value is String && value.contains(RegExp('[,"]'))) {
+      return 'The Web UI only accepts "$key" as a list.';
+    }
+    for (final one in many && value is List ? value : [value]) {
+      final problem = fsValueViolation(one);
+      if (problem != null) return problem;
     }
   }
   return null;
@@ -396,20 +462,32 @@ String _runsAProgram(String key) =>
     'The Web UI does not accept the "$key" option: it makes rclone run a '
     'program on the host.';
 
-/// RC parameters rclone resolves as a remote (`fs.Fs`), not as a path in one.
+/// RC parameters and global options rclone resolves as a remote (`fs.Fs`), not
+/// as a path in one, as [_plainName] spells them.
 ///
 /// `remote`, `srcRemote` and `dstRemote` are NOT here: rclone reads those as a
 /// plain path inside the `fs` (`rc.GetFsAndRemote`), never as a remote spec,
 /// so a file genuinely named `a,b:c` must keep working.
 const Set<String> kFsParamKeys = {
   'fs',
-  'srcFs',
-  'dstFs',
+  'srcfs',
+  'dstfs',
+  'checkfilefs',
   'path1',
   'path2',
   'backupdir1',
   'backupdir2',
+  'backupdir',
+  'comparedest',
+  'copydest',
 };
+
+/// Whether [key] is one of [kFsParamKeys] in any of its spellings: rclone knows
+/// `backupdir1` and `backupDir1`, `BackupDir` and `backup_dir`.
+bool _isFsKey(String key) => kFsParamKeys.contains(_plainName(key));
+
+String _plainName(String key) =>
+    key.toLowerCase().replaceAll(RegExp('[_-]'), '');
 
 /// Inline (connection-string) parameters an `fs` may carry from the Web UI.
 ///
@@ -420,10 +498,17 @@ const Set<String> kSafeInlineFsParams = {
   // For removing a folder that another tool has made on object storage
   // (`state/bucket_folders.dart`). A switch that leads nowhere and runs nothing.
   'directory_markers',
-  // Links on an SFTP server are not looked at for duplicates
-  // (`dedupeScanFs` in `state/dedupe.dart`). It only shows less.
+  // Links on an SFTP server are not looked at for duplicates, and not followed
+  // by a delete (`state/server_links.dart`). It only shows less.
   'skip_links',
+  // How soon connections close that a search for links has used (same file).
+  'idle_timeout',
 };
+
+/// Inline parameters that are remotes themselves. A session can save an alias
+/// or a union of any remotes it likes, so naming them here gives it nothing new;
+/// each of them has to pass [fsValueViolation] too.
+const Set<String> _kInlineRemoteParams = {'remote', 'upstreams'};
 
 /// On-the-fly backends (`:type:path`) an `fs` may name from the Web UI.
 const Set<String> kSafeInlineBackends = {'local'};
@@ -434,7 +519,7 @@ const Set<String> kSafeInlineBackends = {'local'};
 /// string looks like but what rclone will do with it: `/a,b:c` is a local
 /// path, `C:\x` is a drive letter, `gdrive:` is a named remote, and
 /// `gdrive,ssh=x:` and `:sftp:` are remotes defined on the fly.
-String? fsValueViolation(Object? value) {
+String? fsValueViolation(Object? value, [int depth = 0]) {
   if (value == null) return null;
   if (value is! String) {
     // rclone turns a JSON object into `:type,key=value:root` - an on-the-fly
@@ -448,15 +533,103 @@ String? fsValueViolation(Object? value) {
         '":${parsed.name}:". Add the remote in Airclone first, then use it by '
         'name.';
   }
+  if (depth > 8) return 'That remote could not be read.';
+  for (final MapEntry(:key, value: inner) in parsed.params.entries) {
+    if (!_kInlineRemoteParams.contains(key)) continue;
+    final problem = _innerRemoteViolation(key, inner, depth + 1);
+    if (problem != null) return problem;
+  }
   final extra = parsed.params.keys.where(
-    (k) => !kSafeInlineFsParams.contains(k.toLowerCase()),
+    (k) =>
+        !kSafeInlineFsParams.contains(k.toLowerCase()) &&
+        !_kInlineRemoteParams.contains(k),
   );
   if (extra.isNotEmpty) {
     return 'The Web UI does not accept inline remote options '
         '(${extra.join(', ')}). Save them in the remote instead.';
   }
+  if (parsed.name.isNotEmpty &&
+      !parsed.onTheFly &&
+      _namesARemote(value.substring(parsed.end))) {
+    return 'The Web UI cannot open this path: a part of it reads like a remote '
+        'with options.';
+  }
   return null;
 }
+
+/// Why a remote may not lead to [value], or null when it may. [key] says how
+/// rclone reads it: `upstreams` and `remotes` are lists, the others are not.
+///
+/// The one check for a remote inside another, saved or named in an `fs`.
+String? _innerRemoteViolation(String key, String value, int depth) {
+  if (value.contains(RegExp(r'[\x00-\x1f]'))) {
+    return 'That remote could not be read.';
+  }
+  // rclone trims it when it reads its config again.
+  final text = value.trim();
+  final all = key == 'upstreams' || key == 'remotes'
+      ? BucketFolders.splitUpstreams(text).expand(_bothWays)
+      : [text];
+  for (final one in all) {
+    final problem = fsValueViolation(one, depth);
+    if (problem != null) return problem;
+    if (_canVanish(one)) {
+      return 'The Web UI needs the whole path of a folder here, without "." '
+          'and "..".';
+    }
+  }
+  return null;
+}
+
+/// Whether nothing of [inner] may be left in front, or only something that does
+/// not end a name, once rclone has joined it with the path of a request.
+///
+/// rclone cleans the joined path, so `.` and `a/..` are gone and what follows
+/// stands at the start, where a remote is looked for. A first folder with a comma
+/// or a colon in its name could be read as a remote in the same way.
+bool _canVanish(String inner) {
+  // What a union allows behind each of its remotes is not part of the path.
+  final path = inner.replaceFirst(RegExp(r':(ro|nc|writeback)$'), '');
+  final parts = path.split(_separator);
+  if (parts.contains('..')) return true;
+  if (path.startsWith(_separator)) return false;
+  if (parseFsSpec(path)?.name.isNotEmpty ?? false) return false;
+  final first = parts.firstWhere(
+    (p) => p.isNotEmpty && p != '.',
+    orElse: () => '',
+  );
+  return first.isEmpty ||
+      first.contains(',') ||
+      // `./:x:` is a folder only as long as the `./` is there.
+      first.contains(':') && !path.startsWith(RegExp('[A-Za-z]:'));
+}
+
+/// Whether some part of [path], which stands behind the colon of a remote, would
+/// be an on-the-fly remote or one with options if rclone read it by itself.
+///
+/// A remote that leads to nothing of its own hands the path on like that. Which
+/// ones do is in the config, where they may have been for years, so it is looked
+/// for in every path. A real folder like `a,b:c` is let through: an option
+/// without a value does nothing here.
+bool _namesARemote(String path) {
+  if (!path.contains(':')) return false;
+  // Longer than any path. The search below takes its time with them.
+  if (path.length > 32768) return true;
+  if (path.split(_separator).contains('..')) return true;
+  for (var i = 0; i < path.length; i++) {
+    if (i > 0 && !':/\\'.contains(path[i - 1])) continue;
+    final rest = path.substring(i);
+    final spec = parseFsSpec(rest);
+    if (spec == null) continue;
+    if (spec.onTheFly) return true;
+    if (spec.params.isEmpty) continue;
+    if (rest.substring(0, spec.end).contains('=')) return true;
+    if (spec.params.keys.any((k) => _isHostCommandOption(k, ''))) return true;
+  }
+  return false;
+}
+
+final _separator = RegExp(r'[/\\]');
 
 /// A remote spec as rclone splits it: `name,key=value,...:path`.
 class FsSpec {
@@ -464,6 +637,7 @@ class FsSpec {
     required this.name,
     required this.onTheFly,
     required this.params,
+    required this.end,
   });
 
   /// The remote name, the backend type when [onTheFly], or empty for a local
@@ -475,15 +649,18 @@ class FsSpec {
 
   /// Inline parameters, empty when there are none.
   final Map<String, String> params;
+
+  /// Where the path begins, behind the colon. 0 for a local path.
+  final int end;
 }
 
 /// Splits [path] the way rclone's `fspath.Parse` (1.76.0) does, or returns
 /// null where rclone would refuse it too.
 ///
-/// Only the NAME and PARAMETER part is modelled - the path after the colon
-/// does not change which backend rclone builds.
+/// Only the NAME and PARAMETER part is modelled. What a wrapper remote makes of
+/// the path after the colon is for [fsValueViolation].
 FsSpec? parseFsSpec(String path) {
-  const local = FsSpec(name: '', onTheFly: false, params: {});
+  const local = FsSpec(name: '', onTheFly: false, params: {}, end: 0);
   if (path.isEmpty) return null;
   if (!path.contains(':')) return local;
   final onTheFly = path.startsWith(':');
@@ -505,7 +682,7 @@ FsSpec? parseFsSpec(String path) {
   if (path[i] == ':') {
     // `C:` and friends: rclone treats a single-letter name as a drive.
     if (!onTheFly && _isDriveLetter(name)) return local;
-    return FsSpec(name: name, onTheFly: onTheFly, params: const {});
+    return FsSpec(name: name, onTheFly: onTheFly, params: const {}, end: i + 1);
   }
   // Parameters: key[=value][,key[=value]]...:  with optional '' or "" quoting.
   final params = <String, String>{};
@@ -558,7 +735,7 @@ FsSpec? parseFsSpec(String path) {
     if (path[i] == ':') break;
     i++;
   }
-  return FsSpec(name: name, onTheFly: onTheFly, params: params);
+  return FsSpec(name: name, onTheFly: onTheFly, params: params, end: i + 1);
 }
 
 bool _isDriveLetter(String s) =>
@@ -616,8 +793,13 @@ String? _commandOptionIn(
 ///    `ssh` program they become one of its arguments, so a value starting
 ///    with `-` (an ssh option such as `-oProxyCommand=...`, which OpenSSH
 ///    accepts after the host name) is still refused.
+///
+/// A saved remote can carry global options too, as `global.` or `override.` and
+/// the name. There the ones that are remotes are refused as well.
 bool _isHostCommandOption(String key, Object? value) {
-  final n = key.toLowerCase().replaceAll(RegExp('[_-]'), '');
+  final full = _plainName(key);
+  final n = full.replaceFirst(RegExp(r'^((global|override)\.)+'), '');
+  if (n != full && kFsParamKeys.contains(n)) return true;
   if (n == 'servercommand' || RegExp(r'^[a-z0-9]+sumcommand$').hasMatch(n)) {
     return '$value'.trimLeft().startsWith('-');
   }
@@ -644,24 +826,10 @@ Map<String, dynamic>? _asMap(Object? raw) {
   return null;
 }
 
-/// The remote specs inside a wrapper remote's `remote` / `upstreams` value.
-///
-/// `union` takes `a:path b:path:ro`, `combine` takes `dir=a:path`, both
-/// space-separated with optional quotes; everything else is a single spec.
-Iterable<String> _upstreamTokens(String value) sync* {
-  for (var token in value.split(RegExp(r'\s+'))) {
-    if (token.isEmpty) continue;
-    token = token.replaceAll('"', '').replaceAll("'", '');
-    // combine's `dir=remote:path`: drop the label, but only when the '=' comes
-    // before any ':' or ',' - otherwise it belongs to an inline option.
-    final eq = token.indexOf('=');
-    if (eq >= 0) {
-      final colon = token.indexOf(':');
-      final comma = token.indexOf(',');
-      if ((colon < 0 || eq < colon) && (comma < 0 || eq < comma)) {
-        token = token.substring(eq + 1);
-      }
-    }
-    if (token.isNotEmpty) yield token;
-  }
-}
+/// What rclone can take [upstream] for: a union the whole of it, a combine what
+/// is behind the first `=`, whatever stands in front of that. So `a,b=:sftp:` is
+/// a harmless remote `a` to the one and `:sftp:` to the other.
+Iterable<String> _bothWays(String upstream) => [
+  upstream,
+  if (upstream.contains('=')) upstream.substring(upstream.indexOf('=') + 1),
+];

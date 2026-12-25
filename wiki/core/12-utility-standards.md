@@ -150,7 +150,8 @@ Rules:
 | `BrowserState.segments` | split the current path on `/`, dropping empties | [browser_controller.dart](../../app/lib/src/state/browser_controller.dart) |
 | `fsRoot(path)` | forward-slash a local path and append a trailing `/` — the shape rclone's `local` backend wants as an `fs` | [local_locations.dart#L80](../../app/lib/src/state/local_locations.dart#L80) |
 | `localAbsolutePath(remote, path)` | resolve a browse entry to a real OS path, or `null` when the remote isn't local | [cloud_placeholder.dart#L195](../../app/lib/src/state/cloud_placeholder.dart#L195) |
-| `splitFsRemote(token)` | `remote:path` → `(fs, remote)`; connection-string aware, refuses `C:/…` | [console_rc_translate.dart#L71](../../app/lib/src/state/console/console_rc_translate.dart#L71) |
+| `isWholePath(token, windows:)` | whether rclone finds it without a current folder: `remote:path`, `:backend:path`, `/path`, `C:/path` | [console_folder.dart](../../app/lib/src/state/console/console_folder.dart) |
+| `splitFsRemote(token)` | `remote:path` → `(fs, remote)`; connection-string aware, refuses `C:/…` and `/…` | [console_rc_translate.dart#L71](../../app/lib/src/state/console/console_rc_translate.dart#L71) |
 | `remotePrefix(value)` | the remote name a config value references, or `null` when it's a path | [config_io.dart#L475](../../app/lib/src/state/config_io.dart#L475) |
 
 Rules:
@@ -176,7 +177,9 @@ Rules:
 - [`kindOf(file)`](../../app/lib/src/ui/file_icon.dart#L107) classifies by extension first, then by
   MIME-type prefix. `isThumbnailable` / `isGalleryMedia` are derived from it and are the **single
   source of truth** for those filters — `isGalleryMedia` in particular is shared by the gallery grid
-  and by "Select all", so the two can never disagree about what is selected.
+  and by "Select all", so the two can never disagree about what is selected. The order of that grid is
+  `galleryDays` in [listing_order.dart](../../app/lib/src/state/listing_order.dart); a preview steps through
+  `BrowserState.beside(file)`, which follows it.
 
 ---
 

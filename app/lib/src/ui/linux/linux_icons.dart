@@ -52,13 +52,21 @@ class LinuxIcon extends StatelessWidget {
 Glyph? linuxCommandGlyph(AppCommand c, CommandScope s) =>
     c == AppCommands.pin && c.icon!(s) == Icons.push_pin
     ? Glyph.unpin
+    : c == AppCommands.moveToOther
+    ? moveGlyph(
+        s.otherIs,
+        mirrored: Directionality.maybeOf(s.context) == TextDirection.rtl,
+      )
     : kCommandGlyphs[c.id];
 
 Glyph linuxPlaceGlyph(KitPlace place) => switch (place.kind) {
   KitPlaceKind.remote => Glyph.cloud,
-  KitPlaceKind.favorite ||
-  KitPlaceKind.folder => linuxFolderGlyph(place.remote, place.path),
-  KitPlaceKind.location || KitPlaceKind.drive => switch (place.localKind) {
+  KitPlaceKind.favorite => linuxFolderGlyph(place.remote, place.path),
+  KitPlaceKind.folder when place.localKind == null || place.path.isNotEmpty =>
+    linuxFolderGlyph(place.remote, place.path),
+  KitPlaceKind.location ||
+  KitPlaceKind.folder ||
+  KitPlaceKind.drive => switch (place.localKind) {
     LocalKind.home => Glyph.home,
     LocalKind.desktop => Glyph.desktop,
     LocalKind.documents => Glyph.document,
@@ -68,6 +76,7 @@ Glyph linuxPlaceGlyph(KitPlace place) => switch (place.kind) {
     LocalKind.music => Glyph.audio,
     LocalKind.drive => Glyph.drive,
     LocalKind.root => Glyph.computer,
+    LocalKind.device => Glyph.phone,
     LocalKind.folder || null => Glyph.folder,
   },
 };

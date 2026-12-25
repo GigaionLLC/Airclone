@@ -15,8 +15,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../rclone/models/remote.dart';
 import '../ui/column_header.dart' show SortKey;
 import 'browser_controller.dart';
+import 'device_words.dart';
 import 'file_type_label.dart';
 import 'name_order.dart';
 import 'view_memory.dart';
@@ -181,7 +183,9 @@ class ExplorerViews extends Notifier<Map<String, ExplorerPref>> {
       final saved = jsonDecode(raw) as Map<String, dynamic>;
       state = {
         for (final e in saved.entries)
-          e.key: ExplorerPref.fromJson(e.value as Map<String, dynamic>),
+          shownViewKey(e.key): ExplorerPref.fromJson(
+            e.value as Map<String, dynamic>,
+          ),
         ...state,
       };
     } catch (_) {
@@ -200,7 +204,10 @@ class ExplorerViews extends Notifier<Map<String, ExplorerPref>> {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(
         _key,
-        jsonEncode({for (final e in state.entries) e.key: e.value.toJson()}),
+        jsonEncode({
+          for (final e in state.entries)
+            if (!isTemporaryFs(e.key)) storedViewKey(e.key): e.value.toJson(),
+        }),
       );
     } catch (_) {
       // Best effort: the choice still holds for this session.
@@ -246,8 +253,9 @@ class ExplorerViews extends Notifier<Map<String, ExplorerPref>> {
     fit(pane);
   }
 
-  /// A click on a column title: null is Type. The column already sorted by turns
-  /// round.
+  /// A click on a column title, or a choice in the menu: null is Type. The
+  /// column already sorted by turns round. Another one starts with the newest
+  /// or the largest, or at A.
   void sortBy(int pane, SortKey? key) {
     final s = ref.read(paneProvider(pane));
     if (s.remote == null) return;
@@ -260,7 +268,9 @@ class ExplorerViews extends Notifier<Map<String, ExplorerPref>> {
         sortKey: key ?? s.sortKey,
         ascending: key == null
             ? s.ascending
-            : byType != null || key != s.sortKey || !s.ascending,
+            : byType != null || key != s.sortKey
+            ? key == SortKey.name
+            : !s.ascending,
         byType: key == null ? !(byType ?? false) : null,
         groupBy: pref.groupBy,
       ),

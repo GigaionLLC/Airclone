@@ -72,7 +72,11 @@ class CommandKey {
   /// Whether browsers take it before the page can.
   bool get browsersKeep =>
       !alt &&
-      (primary && (_browserKeys.contains(trigger) || !shift && _isDigit) ||
+      (primary &&
+              (_browserKeys.contains(trigger) ||
+                  !shift && _isDigit ||
+                  // "Save as", or a picture of the page.
+                  shift && trigger == LogicalKeyboardKey.keyS) ||
           control && trigger == LogicalKeyboardKey.tab);
 
   bool get _isDigit => _digits.containsValue(trigger);

@@ -19,7 +19,7 @@ import 'build_flavor.dart';
 
 /// Whether "Reveal/Show in file manager" is available.
 ///
-/// Implemented as `open -R` on macOS, `explorer.exe /select,` on Windows and a
+/// Implemented as `open -R` on macOS, a call of the shell on Windows and a
 /// `dbus-send` on Linux — every one of them a spawned process. There is no
 /// sandbox-legal equivalent worth keeping (NSWorkspace can activate Finder at a
 /// URL, but that is a different, weaker gesture and not worth a special case for

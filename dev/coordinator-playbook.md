@@ -114,7 +114,9 @@ until the fix is in a release users can download. Show Jake the draft; post only
 ## 5. Outside pull requests
 
 1. Read the diff on GitHub (`gh pr diff <n>`). Do not check it out (rule 19).
-2. Let hosted CI run it. A first-time contributor's run may need approval in the Actions tab: that is Jake's click.
+2. Let hosted CI run it. A run of an outside contributor waits for approval in the Actions tab: that is Jake's click.
+   Before it, look whether the diff touches `.github/`. A pull request brings its own copy of the workflows, so it can
+   change `runs-on` and ask for our own machines. If it does that, do not approve the run.
 3. Rights: contributing transfers the copyright to Gigaion, LLC ([terms](../CONTRIBUTING.md#your-contribution-and-its-rights)), nobody signs. Stop and ask
    Jake if the author took the sentence out of the description or objects to it, if code comes from somewhere else, or if it
    is a large piece of work.

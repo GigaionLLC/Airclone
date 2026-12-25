@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/quick/quick_connections.dart';
+import '../quick_connect_dialog.dart';
 import '../../state/browser_controller.dart';
 import '../../state/engine_controller.dart';
 import '../../state/explorer_view.dart';
@@ -15,6 +17,7 @@ import '../add_remote_dialog.dart';
 import '../commands/primary_key.dart';
 import '../layout_kit/home_pick.dart';
 import '../layout_kit/places.dart';
+import '../layout_kit/side_list.dart';
 import '../layout_kit/text_size.dart';
 import '../overflow_name.dart';
 import '../theme/tokens.dart';
@@ -22,6 +25,7 @@ import '../touch.dart' show textEditingHasFocus;
 import 'explorer_file_area_touch.dart' show ExplorerItemCorner;
 import 'explorer_form.dart';
 import 'explorer_nav_pane_row.dart';
+import 'explorer_side.dart';
 import 'explorer_style.dart';
 import 'explorer_this_pc_tile.dart';
 
@@ -404,6 +408,12 @@ class _ExplorerThisPcState extends ConsumerState<ExplorerThisPc> {
                   ? widget.onAddRemote ?? () => showAddRemoteDialog(context)
                   : null,
             ),
+            if (ref.watch(quickConnectAllowedProvider))
+              ExplorerActionTile(
+                icon: FluentIcons.flash_24_regular,
+                label: 'Quick Connect',
+                onTap: ready ? () => showQuickConnect(context) : null,
+              ),
           ],
         );
         _spots = spots;
@@ -443,18 +453,24 @@ class _ExplorerThisPcState extends ConsumerState<ExplorerThisPc> {
 
   Widget _tile(KitPlace p, KitPlace? selected, bool active) {
     final focusOn = selected ?? _spots.firstOrNull?.place;
-    return ExplorerPlaceTile(
-      key: ValueKey(p),
+    return KitSideDraggable(
       place: p,
-      selected: selected == p,
-      ring: _keyboard && _focus.hasPrimaryFocus && focusOn == p,
-      paneActive: active,
-      onPress: () => _press(p),
-      onOpen: () => _open(p),
-      onNewTab: () => openPlaceInTab(ref, p),
-      onMenu: (at) => _menu(p, at),
-      onDrop: widget.onDrop,
-      menuButton: ExplorerSizing.of(context).touch,
+      name: p.label,
+      picture: explorerSidePicture,
+      onHold: (at) => _menu(p, at),
+      child: ExplorerPlaceTile(
+        key: ValueKey(p),
+        place: p,
+        selected: selected == p,
+        ring: _keyboard && _focus.hasPrimaryFocus && focusOn == p,
+        paneActive: active,
+        onPress: () => _press(p),
+        onOpen: () => _open(p),
+        onNewTab: () => openPlaceInTab(ref, p),
+        onMenu: (at) => _menu(p, at),
+        onDrop: widget.onDrop,
+        menuButton: ExplorerSizing.of(context).touch,
+      ),
     );
   }
 }

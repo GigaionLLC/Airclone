@@ -69,7 +69,7 @@ void main() {
         '/var/mobile/Containers/Data/App/X/Documents/',
       );
       expect(out.single.remote.isLocal, isTrue);
-      expect(out.single.kind, LocalKind.documents);
+      expect(out.single.kind, LocalKind.device);
     });
 
     test('seeds nothing when the root has not been resolved', () {

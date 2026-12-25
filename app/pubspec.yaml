@@ -1,5 +1,7 @@
 name: airclone
-description: "A modern, intuitive, cross-platform GUI for rclone."
+description: "All your clouds in one file manager."
+homepage: https://airclone.app/
+repository: https://github.com/GigaionLLC/Airclone
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -16,7 +18,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.2.0+171
+version: 1.3.0+173
 
 environment:
   sdk: ^3.12.0
@@ -60,6 +62,8 @@ dependencies:
   # Provisioning the rclone engine (download + unzip on first run).
   archive: ^4.0.0
   crypto: ^3.0.5
+  # Reads the lists of servers of FileZilla and Cyberduck (state/other_programs).
+  xml: ^6.5.0
   # At-rest encryption for the on-disk preview cache (AES-GCM + PBKDF2).
   cryptography: ^2.7.0
   # OS credential-vault storage for the (opt-in, default-off) rclone config
@@ -150,6 +154,9 @@ dependencies:
   # dev/archive-plans/dual-engine-plan.md.
   ffi: ^2.1.0
   basic_utils: ^5.8.2
+  # Draws the logos of the cloud services (assets/service_logos/svg), which the
+  # compiler below makes from SVG files when the app is built.
+  vector_graphics: ^1.3.2
 
 dev_dependencies:
   flutter_test:
@@ -171,6 +178,7 @@ dev_dependencies:
   # Packages the Windows build as an .msix for the Microsoft Store (see the
   # msix_config section below + release.yml). Dev-only tool, not shipped in-app.
   msix: ^3.18.0
+  vector_graphics_compiler: ^1.3.4
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -189,6 +197,12 @@ flutter:
   # macOS, so they must be real assets. A few KB; mobile and web never load them.
   assets:
     - assets/tray/
+    # The logos of the cloud services. They belong to their owners and are not
+    # under Airclone's license: see assets/service_logos/README.md.
+    - assets/service_logos/png/
+    - path: assets/service_logos/svg/
+      transformers:
+        - package: vector_graphics_compiler
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
@@ -248,6 +262,10 @@ msix_config:
   msix_version: 0.6.7.0
   logo_path: ../docs/brand/airclone-icon-1024.png
   capabilities: internetClient
+  # %LOCALAPPDATA%\Microsoft\WindowsApps\<package family>\airclone.exe, which
+  # scheduled tasks start: the program's own path changes with every Store update.
+  # The name is also in app/lib/src/state/windows_task_scheduler.dart.
+  execution_alias: airclone
   # `dart run msix:create --store` (used in CI) produces an unsigned,
   # Partner-Center-ready package; omit --store locally to get a test-signed one.
   store: false

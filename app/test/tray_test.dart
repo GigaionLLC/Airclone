@@ -3,14 +3,17 @@
 library;
 
 import 'package:airclone/src/state/close_to_tray.dart';
+import 'package:airclone/src/state/settings_file.dart';
 import 'package:airclone/src/state/tray_controller.dart';
 import 'package:airclone/src/state/tray_status.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tray_manager/tray_manager.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   group('trayStatusLine', () {
     test('idle', () {
       expect(trayStatusLine(const TrayActivity()), 'Idle');
@@ -473,4 +476,38 @@ void main() {
       expect(a.structureKey, b.structureKey);
     });
   });
+
+  // Nobody would see that the scheduled tasks are paused or gone.
+  for (final trouble in [null, SettingsTrouble.putBack]) {
+    test('started in the tray, the settings: ${trouble?.name}', () async {
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      final asked = <String>[];
+      const window = MethodChannel('airclone/window');
+      const tray = MethodChannel('tray_manager');
+      messenger.setMockMethodCallHandler(window, (call) async {
+        asked.add(call.method);
+        return switch (call.method) {
+          'startedHidden' || 'trayHostAvailable' => true,
+          _ => null,
+        };
+      });
+      messenger.setMockMethodCallHandler(tray, (_) async => true);
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(window, null);
+        messenger.setMockMethodCallHandler(tray, null);
+      });
+      final c = ProviderContainer(
+        overrides: [
+          settingsStartProvider.overrideWithValue(
+            SettingsStart(trouble: trouble),
+          ),
+        ],
+      );
+      addTearDown(c.dispose);
+      await c.read(trayControllerProvider).start();
+      expect(asked, contains(trouble == null ? 'hide' : 'show'));
+      expect(asked, isNot(contains(trouble == null ? 'show' : 'hide')));
+    }, testOn: '!mac-os');
+  }
 }

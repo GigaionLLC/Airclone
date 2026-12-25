@@ -14,6 +14,8 @@ import 'package:airclone/src/state/external_config_backup.dart';
 import 'package:airclone/src/state/look_intro.dart';
 import 'package:airclone/src/state/scheduler_registration.dart';
 import 'package:airclone/src/state/settings_controller.dart';
+import 'package:airclone/src/state/settings_copy.dart';
+import 'package:airclone/src/state/scheduler_pause.dart';
 import 'package:airclone/src/state/settings_file.dart';
 import 'package:airclone/src/state/tasks_controller.dart';
 import 'package:airclone/src/state/windows_task_scheduler.dart';
@@ -63,16 +65,20 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late Directory folder;
   late File file;
+  // The copy it makes is in `settings_copy_test.dart`.
+  late SettingsCopy settings;
 
   setUp(() {
     folder = Directory.systemTemp.createTempSync('airclone_settings_');
     file = File('${folder.path}/shared_preferences.json');
+    settings = SettingsCopy(file);
     SharedPreferences.resetStatic();
     SharedPreferencesStorePlatform.instance = SharedPreferencesLinux()
       ..pathProvider = _Folder(folder.path);
   });
-  tearDown(() {
+  tearDown(() async {
     SharedPreferences.setMockInitialValues({});
+    await settings.keep();
     folder.deleteSync(recursive: true);
   });
 
@@ -107,10 +113,13 @@ void main() {
     });
   });
 
-  List<File> files() => folder.listSync().whereType<File>().toList();
+  List<File> files() => [
+    for (final f in folder.listSync().whereType<File>())
+      if (!RegExp(r'(-last-good\.json|\.new)$').hasMatch(f.path)) f,
+  ];
   Future<SettingsStart> open({ReadFile? read}) => read == null
-      ? openSettings(file: file, pause: Duration.zero)
-      : openSettings(file: file, pause: Duration.zero, read: read);
+      ? openSettings(settings: settings, pause: Duration.zero)
+      : openSettings(settings: settings, pause: Duration.zero, read: read);
 
   group('opening the settings', () {
     test('that are fine changes nothing', () async {
@@ -426,6 +435,45 @@ void main() {
       await tester.pumpAndSettle();
       expect(p.containsKey(kDamagedSettingsKey), isFalse);
     }, variant: shellPlatform);
+
+    for (final look in [true, false]) {
+      testWidgets('can go from there to the paused tasks: $look', (t) async {
+        final from = DateTime(2026, 1, 5, 14, 20);
+        await pumpApp(
+          t,
+          prefs: {
+            kPutBackSettingsKey: '${from.toIso8601String()}|/data/x.json',
+            kSchedulerPausedKey: jsonEncode(
+              SchedulerPause.putBack(from).toJson(),
+            ),
+          },
+          overrides: [
+            settingsStartProvider.overrideWithValue(
+              SettingsStart(
+                trouble: SettingsTrouble.putBack,
+                path: '/data/x.json',
+                copyFrom: from,
+                tasksWait: true,
+              ),
+            ),
+          ],
+        );
+        await t.pumpAndSettle();
+        expect(
+          find.textContaining('scheduled tasks are paused'),
+          findsOneWidget,
+        );
+        await t.tap(find.text(look ? 'Show my tasks' : 'Later'));
+        await t.pumpAndSettle();
+        expect(
+          find.text('Scheduling is paused'),
+          look ? findsOneWidget : findsNothing,
+        );
+        final p = await SharedPreferences.getInstance();
+        expect(p.containsKey(kPutBackSettingsKey), isFalse);
+        expect(p.containsKey(kSchedulerPausedKey), isTrue);
+      }, variant: shellPlatform);
+    }
 
     testWidgets('is told before the look page, which comes after it', (
       tester,

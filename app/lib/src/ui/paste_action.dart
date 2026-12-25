@@ -364,14 +364,9 @@ Future<({String dest, bool replaces})?> askWhereToWrite(
       return (dest: dest, replaces: false);
     }
     Future<String> free(String n) async {
-      // The number goes before the whole of ".tar.gz".
-      final end = folder
-          ? n.length
-          : n.lastIndexOf(RegExp(r'(\.tar)?\.[^.]+$', caseSensitive: false));
-      final base = end > 0 ? n.substring(0, end) : n;
       var name = n;
       for (var i = 2; await there.has(name); i++) {
-        name = '$base ($i)${n.substring(base.length)}';
+        name = numberedName(n, i, isFolder: folder);
       }
       return '$parent$name';
     }
@@ -576,7 +571,7 @@ class _Destination {
   /// What to send of [names] and under which names, once the user has been asked
   /// about those that are taken. Null when they cancel. [keepBoth] is the answer
   /// when there is nothing to ask: a file cannot replace itself. [kindsOf] says
-  /// which of the taken names are folders where they come from.
+  /// which of some names are folders where they come from.
   Future<List<PastePlan>?> plan(
     BuildContext context,
     List<String> names, {
@@ -603,6 +598,7 @@ class _Destination {
         if (!ours.contains(byCase ? n.toLowerCase() : n)) n,
     ];
     if (!context.mounted) return null;
+    var here = const <String, bool>{};
     var unlike = const <String>{};
     var choice = ConflictChoice.overwrite; // no collisions ⇒ plain copy/move
     if (keepBoth) {
@@ -619,7 +615,7 @@ class _Destination {
 
       final there = among(folders);
       final filesThere = among(files);
-      final here = await kindsOf(collisions);
+      here = await kindsOf(collisions);
       if (!context.mounted) return null;
       // The engine would fail at it, after the question was answered.
       unlike = {
@@ -639,6 +635,15 @@ class _Destination {
       );
       if (!context.mounted || choice == ConflictChoice.cancel) return null;
     }
+    // Where the number goes depends on it only for a name with a dot.
+    final unknown = [
+      for (final n in alike)
+        if (n.contains('.') && !here.containsKey(n)) n,
+    ];
+    if (unknown.isNotEmpty) {
+      here = {...here, ...await kindsOf(unknown)};
+      if (!context.mounted) return null;
+    }
     return planPaste(
       names,
       taken,
@@ -646,6 +651,10 @@ class _Destination {
       ignoreCase: byCase,
       unlike: unlike,
       ours: _ours,
+      folders: {
+        for (final MapEntry(key: name, value: isFolder) in here.entries)
+          if (isFolder) name,
+      },
     );
   }
 }

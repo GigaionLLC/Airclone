@@ -7,6 +7,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../rclone/models/remote.dart';
+
 const double kColumnMinWidth = 150;
 const double kColumnMaxWidth = 900;
 
@@ -144,7 +146,7 @@ class ColumnWidthMemory extends Notifier<Map<String, ColumnWidthPref>> {
         _key,
         jsonEncode({
           for (final MapEntry(:key, :value) in state.entries)
-            key: value._toJson(),
+            if (!isTemporaryFs(key)) key: value._toJson(),
         }),
       );
     } catch (_) {

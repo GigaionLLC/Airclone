@@ -152,6 +152,13 @@ class _Line extends StatelessWidget {
                   Text('${percentOf(progress)}%', style: style),
               ],
             ),
+            if (t.notice case final notice?)
+              Text(
+                notice,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: style.copyWith(fontSize: 12, color: c.textMuted),
+              ),
             if (t.isActive) ...[
               const SizedBox(height: Space.x1),
               ExcludeSemantics(

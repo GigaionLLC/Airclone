@@ -10,8 +10,11 @@ import '../state/engine_controller.dart';
 import '../state/engine_flags.dart';
 import '../state/file_ops.dart';
 import '../state/jobs_controller.dart';
+import '../state/poll_cadence.dart';
+import '../state/registration_policy.dart';
 import '../state/scheduler_controller.dart';
 import '../state/scheduler_pause.dart';
+import '../state/scheduling_policy.dart';
 import '../state/settings_controller.dart';
 import '../state/settings_file.dart';
 import '../state/task_kind.dart';
@@ -19,6 +22,7 @@ import '../state/task_run_gate.dart';
 import '../state/tasks_controller.dart';
 import '../state/transfer_options.dart';
 import '../state/transfer_service.dart';
+import '../state/windows_task_scheduler.dart';
 
 /// The headless background entrypoint: `airclone --run-task <id>` runs one saved
 /// [TransferTask] by its stable id; `airclone --run-due` runs every task whose
@@ -228,10 +232,15 @@ Future<void> runHeadless(List<String> args) async {
 /// It runs in a second Flutter engine inside the SAME OS process as the app, so
 /// calling `exit()` there would take the whole app down with it — the
 /// foreground Activity included, if the user happens to be in it.
-Future<HeadlessOutcome> runHeadlessInProcess(List<String> args) async {
+///
+/// [testContainer] lets a test put fakes in; it is disposed like the real one.
+Future<HeadlessOutcome> runHeadlessInProcess(
+  List<String> args, {
+  @visibleForTesting ProviderContainer? testContainer,
+}) async {
   WidgetsFlutterBinding.ensureInitialized();
   final request = parseHeadlessArgs(args);
-  final container = ProviderContainer();
+  final container = testContainer ?? ProviderContainer();
   final summary = <String>[];
   final diagnostics = <String>[];
   var code = kExitCannotStart;
@@ -325,13 +334,25 @@ Future<int> _runHeadless(
   //     and "everything" has to include the runs nobody is watching: the
   //     in-app tick already refuses while paused, and an OS wake that did not
   //     would be the one run most likely to repeat the damage.
+  //   • pollCadenceProvider — so a renewed lease (below) keeps the cadence.
   container.read(tasksProvider);
   container.read(rememberConfigPasswordProvider);
   container.read(engineFlagsProvider);
   container.read(transferConcurrencyProvider);
   container.read(settingsControllerProvider);
   container.read(schedulerPausedProvider);
+  container.read(pollCadenceProvider);
   await SharedPreferences.getInstance();
+  // Before anything below can end the run early: a paused scheduler, nothing
+  // due, a drive that is not connected or an engine that does not start are all
+  // an Airclone in use, and its Windows entry must not run out.
+  await container
+      .read(windowsTaskSchedulerProvider)
+      .renewLease(
+        request.runDue ? kDueRunnerTaskName : request.taskId!,
+        tasks: container.read(tasksProvider),
+        pollMinutes: container.read(pollCadenceProvider),
+      );
   final paused = container.read(schedulerPausedProvider);
   if (paused != null) {
     summary.add(
@@ -346,7 +367,14 @@ Future<int> _runHeadless(
   // empty due-set never spawns rcd for nothing.
   final List<TransferTask> selected;
   if (request.runDue) {
-    selected = dueTasks(tasks, DateTime.now());
+    // A task whose "Also run while Airclone is closed" is off is not ours to
+    // run, even when this job is here for another task, or belongs to another
+    // copy of Airclone with the same task list. Where no build shows that box
+    // (macOS, Linux), whoever calls this means every task.
+    selected = [
+      for (final t in dueTasks(tasks, DateTime.now()))
+        if (t.runWhileClosed || !canRunWhileClosed) t,
+    ];
     // Counts first, so a run that did nothing can be told apart from a run
     // that saw nothing: "0 saved" points at the store, "N saved, 0 due" at
     // the schedules.

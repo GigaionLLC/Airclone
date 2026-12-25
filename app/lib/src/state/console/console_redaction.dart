@@ -94,7 +94,7 @@ bool hasCredentialDump(ConsoleCommand cmd) {
 /// A redacted, display-safe rendering of a command (the exact-command preview +
 /// stored history use this).
 String redactedPreview(ConsoleCommand cmd) =>
-    'rclone ${redactTokens(cmd.tokens).map((t) => (t.contains(' ') || t.isEmpty) ? '"$t"' : t).join(' ')}';
+    'rclone ${redactTokens(cmd.tokens).map(quoteToken).join(' ')}';
 
 /// Patterns of secrets that can appear in a command's OUTPUT (auth headers,
 /// bearer tokens, AWS sig credentials, `token=` query params). Applied to every

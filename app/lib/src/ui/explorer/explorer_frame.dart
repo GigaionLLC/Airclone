@@ -17,6 +17,7 @@ import 'explorer_menu_commands.dart';
 import 'explorer_nav_row.dart';
 import 'explorer_nav_row_button.dart';
 import 'explorer_regions.dart';
+import 'explorer_split_button.dart';
 import 'explorer_status_bar.dart';
 import 'explorer_style.dart';
 import 'explorer_tabs.dart';
@@ -55,12 +56,16 @@ class ExplorerFrame extends ConsumerWidget {
               child: Row(
                 children: [
                   Expanded(child: ExplorerRegion(child: address)),
+                  const ExplorerSplitButton(),
                   const ExplorerTabsButton(),
                   SizedBox(
                     width: max(
                       ExplorerCommandBar.leastWidth(context),
                       // The address goes first until it has room for a folder.
-                      min(box.maxWidth * .36, box.maxWidth - 440),
+                      min(
+                        box.maxWidth * .36,
+                        box.maxWidth - 440 - ExplorerSizing.of(context).button,
+                      ),
                     ),
                     child: const ExplorerRegion(
                       child: ExplorerCommandBar(dense: true),

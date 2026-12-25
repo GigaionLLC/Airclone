@@ -445,8 +445,8 @@ class BetaEngines {
   /// The beta that Airclone runs, for `airclone --version`: the version and its
   /// date. Null for a stable engine. Starts no engine, and asks a program for
   /// its version only in a test release, where the note can be one that an
-  /// older installation left behind.
-  static Future<String?> inUse() async {
+  /// older installation left behind. [ownPath] is the program named in Settings.
+  static Future<String?> inUse({String? ownPath}) async {
     final betas = await here();
     if (betas != null && await betas.chosenProgram() != null) {
       final version = (await betas.choice()).version;
@@ -454,7 +454,7 @@ class BetaEngines {
     }
     final app = _appFolder;
     if (app == null || await betaNoteIn(app) == null) return null;
-    final path = await RcloneEngine.findExisting();
+    final path = await RcloneEngine.findStable(overridePath: ownPath);
     final says = path == null ? null : await askVersion(path);
     if (says == null || !RcloneVersion.parse(says)!.isBeta) return null;
     final version = says.replaceFirst('rclone ', '');

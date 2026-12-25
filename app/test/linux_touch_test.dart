@@ -390,7 +390,7 @@ void main() {
       open: null,
     );
     expect(find.text('This phone'), findsOneWidget);
-    expect(find.text('This computer'), findsNothing);
+    expect(find.text('This PC'), findsNothing);
   }, variant: shellPlatform);
 
   testWidgets('More, cut and paste: into the folder that is open', (t) async {

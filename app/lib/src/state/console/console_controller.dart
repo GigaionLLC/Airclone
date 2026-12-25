@@ -7,8 +7,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import '../../rclone/models/job.dart';
 import '../engine_controller.dart';
+import '../quick/quick_client.dart';
 import '../jobs_controller.dart';
 import 'console_command.dart';
+import 'console_folder.dart';
 import 'console_rc_translate.dart';
 import 'console_redaction.dart';
 import 'rclone_commands.dart';
@@ -110,6 +112,13 @@ class ConsoleController extends FamilyNotifier<ConsoleState, String> {
   /// Guards the terminal finalizer so it renders the summary exactly once.
   bool _finalizing = false;
 
+  /// Not with the logins of Quick Connect: a command starts another rclone, and
+  /// every program can read what one was started with.
+  RcloneClient? get _engine {
+    final client = ref.read(engineControllerProvider).client;
+    return client == null ? null : engineBehind(client);
+  }
+
   @override
   ConsoleState build(String arg) {
     ref.onDispose(() => _sub?.cancel());
@@ -123,6 +132,13 @@ class ConsoleController extends FamilyNotifier<ConsoleState, String> {
 
   void clear() => state = state.copyWith(log: const []);
 
+  /// Says why a command does not run. The same words twice in a row are said
+  /// once, so that Enter pressed again does not fill the console.
+  void refuse(String why) {
+    if (state.log.lastOrNull?.text == why) return;
+    _append(why, ConsoleLineKind.error);
+  }
+
   void _append(String text, ConsoleLineKind kind) {
     final next = [...state.log, ConsoleLine(text, kind)];
     state = state.copyWith(
@@ -133,15 +149,19 @@ class ConsoleController extends FamilyNotifier<ConsoleState, String> {
   /// Parse + run the current draft. Safe/destructive verbs run; blocked verbs
   /// (and unknown verbs) are refused here as a backstop even though the UI gates
   /// them too. No-op while a command is already running or the draft is empty.
-  Future<void> run() async {
+  ///
+  /// [command] is what the draft was worked out to be beside an open folder, see
+  /// [resolveConsole], and what the user confirmed. It is run as it is: opening
+  /// another folder in the meantime changes nothing in it.
+  Future<void> run({ConsoleCommand? command}) async {
     if (state.running) return;
-    final cmd = ConsoleCommand.parse(state.draft.trim());
+    final cmd = command ?? ConsoleCommand.parse(state.draft);
     if (cmd.isEmpty) return;
 
     // Record the raw line in the session history for ↑/↓ recall — BEFORE the
     // blocked/refused checks below, so a command you need to fix and rerun is
     // still recallable. Skip a consecutive duplicate (bash `ignoredups`).
-    final entry = state.draft.trim();
+    final entry = tidyLine(state.draft);
     if (state.history.isEmpty || state.history.last != entry) {
       final next = [...state.history, entry];
       state = state.copyWith(
@@ -169,7 +189,13 @@ class ConsoleController extends FamilyNotifier<ConsoleState, String> {
       return;
     }
 
-    final client = ref.read(engineControllerProvider).client;
+    // Whoever asks: a command that changes things needs its whole path.
+    if (resolveConsole(cmd).refusal case final why?) {
+      _append(why, ConsoleLineKind.error);
+      return;
+    }
+
+    final client = _engine;
     if (client == null) {
       _append('Engine not ready.', ConsoleLineKind.system);
       return;
@@ -342,7 +368,7 @@ class ConsoleController extends FamilyNotifier<ConsoleState, String> {
     final jobid = job?.jobid;
     // pre-jobid: the dispatcher cancels once it lands
     if (jobid == null) return;
-    final client = ref.read(engineControllerProvider).client;
+    final client = _engine;
     try {
       if (client != null) await RcApi(client).job.stop(jobid);
     } catch (_) {
@@ -367,7 +393,7 @@ class ConsoleController extends FamilyNotifier<ConsoleState, String> {
     _finalizing = true;
     final settled = job;
     // For a read verb (size/hashsum/check) the result lives in job/status.output.
-    final client = ref.read(engineControllerProvider).client;
+    final client = _engine;
     final jobid = settled.jobid;
     if (client != null && jobid != null) {
       try {

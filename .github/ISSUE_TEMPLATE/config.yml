@@ -2,6 +2,9 @@
 # must stay enabled or nobody could file one.
 blank_issues_enabled: true
 contact_links:
+  - name: User guide
+    url: https://airclone.app/guide/
+    about: How to install Airclone, add a cloud, copy files and more. There is a page for when something does not work.
   - name: Questions, ideas and how-tos
     url: https://github.com/GigaionLLC/Airclone/discussions
     about: Ask how to set something up, suggest a feature, or share what you built. Issues are for things that are broken.

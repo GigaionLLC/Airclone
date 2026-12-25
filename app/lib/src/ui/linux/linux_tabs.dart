@@ -343,7 +343,7 @@ class _TabState extends ConsumerState<_Tab> {
     final s = LinuxStyle.of(context);
     final tab = widget.tab;
     final touch = s.size.input == LinuxInput.touch;
-    final name = tab.sides[tab.side].isHome ? linuxPlaces : tab.label;
+    final name = tab.front.isHome ? linuxPlaces : tab.label;
     final closes = widget.front || widget.hovered || _keys;
     return MouseRegion(
       onEnter: (_) => widget.onHover(true),
@@ -370,7 +370,7 @@ class _TabState extends ConsumerState<_Tab> {
                   selected: widget.front,
                   label: [
                     name,
-                    if (tab.split) 'two folders',
+                    if (tab.split) 'two sides',
                     if (tab.loading) 'loading',
                     if (tab.error != null) 'could not be listed',
                   ].join(', '),

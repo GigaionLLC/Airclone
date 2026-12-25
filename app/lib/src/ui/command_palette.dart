@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
+import 'icons/app_glyph.dart';
 import 'theme/motion.dart';
 import 'overflow_name.dart';
 import 'theme/tokens.dart';
@@ -12,6 +13,7 @@ class PaletteAction {
   const PaletteAction({
     required this.label,
     required this.icon,
+    this.glyph,
     required this.run,
     this.hint,
     this.keywords = '',
@@ -20,6 +22,9 @@ class PaletteAction {
 
   final String label;
   final IconData icon;
+
+  /// Instead of [icon], for what no icon font has a sign for.
+  final Glyph? glyph;
   final VoidCallback run;
 
   /// Right-aligned hint (a shortcut like `Ctrl+T`, or a remote's type).
@@ -233,7 +238,15 @@ class _CommandPaletteState extends State<_CommandPalette> {
         color: active ? c.primary.withValues(alpha: 0.12) : Colors.transparent,
         child: Row(
           children: [
-            Icon(a.icon, size: 18, color: active ? c.primary : c.textMuted),
+            if (a.glyph case final glyph?)
+              AppGlyph(
+                glyph,
+                size: 18,
+                color: active ? c.primary : c.textMuted,
+                style: GlyphStyle.soft,
+              )
+            else
+              Icon(a.icon, size: 18, color: active ? c.primary : c.textMuted),
             const SizedBox(width: Space.x3),
             Expanded(
               child: OverflowName(

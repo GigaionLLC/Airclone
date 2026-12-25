@@ -118,7 +118,7 @@ feeds the pure, unit-tested `resolveEngineMode()` in
 | `Platform.isAndroid` | **Short-circuits to `EngineMode.binary` before the setting is read** — engine choice is desktop-only. |
 | `subprocessAllowed` | `subprocessAllowedHere` from [`build_flavor.dart`](../../app/lib/src/state/build_flavor.dart) — **false** in a Mac App Store build (`flutter build macos --dart-define=AIRCLONE_MAS=true`) and on iOS, true everywhere else. `kMacAppStoreBuild` is a `bool.fromEnvironment` compile-time constant, so the spawn path is const-folded and tree-shaken **out of** a store binary rather than merely unused in it. |
 | `libraryAvailable` | `File(defaultLibrclonePath()).existsSync()` |
-| `binaryAvailable` | `RcloneEngine.findExisting() != null` |
+| `binaryAvailable` | `EngineController._findEngine() != null` |
 
 Resolution rules: `!subprocessAllowed` → always `inProcess`; an explicit `inProcess` is honoured when
 the library exists, else falls back to `binary`; `auto` prefers the binary but picks the library when
@@ -151,6 +151,22 @@ list without it:
    beside the executable (`bundledDesktopBinary()` — every desktop build ships one), whichever is
    newer when both exist,
 4. `rclone` on `PATH` (`where` / `which`).
+
+**Ask `EngineController.program()`, never `RcloneEngine`, for a program to start.** The archive tools and the
+config tools (encrypt, decrypt, import, "use a different config") spawn an rclone of their own. Until 1.2.1 each
+looked it up again, so they and the engine could differ: the engine had put a program in Settings that is too old
+aside, while the tools went on with it, and a new path reached the tools at once but the engine only after a
+restart of the app. `program()` is the one the engine runs; with the library as the engine it is what would be
+found, and null where nothing may be spawned. `useProgram()` is the only way to change the path: it asks the
+program for its version, asks before a restart, and puts the old path back when the new one does not start. Where
+nothing may be spawned it refuses before that, and Settings does not offer the path.
+
+**An archive program outlives the engine.** It goes on when the engine is restarted, and needs an engine again at its
+end, to delete or put back the old file that was set aside. `ArchiveService.runJob` lets a new engine do that only when
+its own answer to `config/paths` is the same and it sees that file: without a config path in Settings, rclone reads the
+`rclone.conf` beside its program first, so another program can mean another place by the same remote name. Otherwise
+the job fails with the name of the old file, and the note for the next start stays.
+`engine_program_test.dart` fails when another file looks for a program by itself.
 
 When both 3-candidates exist, each is asked `rclone version` and `pickNewerEngine` keeps the managed
 one unless the bundled one is **strictly** newer (a tie, or a bundled binary that cannot answer,
@@ -215,7 +231,7 @@ per-method options.
 | :--- | :--- | :--- |
 | `operations/list` | The browser listing **and**, separately, each folder a tree-view node expands (`_loadTreeFolder` — the one listing path that does *not* sample the undecryptable-name counter, see §6); destination picker; folder-thumbnail probe; paste/drop collision probe; pane search's Subfolders scan (`recurse`, run `_async` and polled — `scanRecursive`); dedupe scan **and** its local cloud-placeholder pre-probe; crypt round-trip canary; connection-test fallback when About is unsupported; console `ls`/`lsf`/`lsl`/`lsjson`/`lsd` | [`browser_controller.dart#L811`](../../app/lib/src/state/browser_controller.dart#L811) (`_load`), [`#L759`](../../app/lib/src/state/browser_controller.dart#L759) (`_loadTreeFolder`) · [`destination_picker.dart#L120`](../../app/lib/src/ui/destination_picker.dart#L120) · [`folder_thumbnail.dart#L57`](../../app/lib/src/ui/folder_thumbnail.dart#L57) · [`paste_action.dart#L107`](../../app/lib/src/ui/paste_action.dart#L107) · [`pane_search.dart`](../../app/lib/src/state/pane_search.dart) (`scanRecursive`) · [`dedupe_dialog.dart#L103`](../../app/lib/src/ui/dedupe_dialog.dart#L103), `#L133`, `#L192` · [`encrypt_remote_controller.dart#L242`](../../app/lib/src/state/encrypt_remote_controller.dart#L242) · [`connection_test_dialog.dart#L38`](../../app/lib/src/ui/connection_test_dialog.dart#L38) |
 | `operations/stat` | File-vs-dir probe before dispatch; per-file checksums via `opt: {showHash: true, hashTypes: …}` | [`transfer_service.dart#L57`](../../app/lib/src/state/transfer_service.dart#L57) · [`console_controller.dart#L284`](../../app/lib/src/state/console/console_controller.dart#L284) · [`checksum_dialog.dart#L29`](../../app/lib/src/ui/checksum_dialog.dart#L29) |
-| `operations/about` | Remote quota/usage; connection test; console `about` | [`remote_about.dart#L25`](../../app/lib/src/state/remote_about.dart#L25) · [`connection_test_dialog.dart#L24`](../../app/lib/src/ui/connection_test_dialog.dart#L24) |
+| `operations/about` | Remote quota/usage, asked again as `StorageBook` says; connection test; console `about` | [`remote_about.dart`](../../app/lib/src/state/remote_about.dart) · [`connection_test_dialog.dart#L24`](../../app/lib/src/ui/connection_test_dialog.dart#L24) |
 | `operations/fsinfo` | The backend `Features` map, used to capability-gate UI (e.g. `PublicLink`) | [`remote_features.dart#L13`](../../app/lib/src/state/remote_features.dart#L13) |
 | `operations/mkdir` | New folder; crypt probe dir; console `mkdir` | [`file_ops.dart#L84`](../../app/lib/src/state/file_ops.dart#L84) · [`encrypt_remote_controller.dart#L169`](../../app/lib/src/state/encrypt_remote_controller.dart#L169) |
 | `operations/rmdir` | Crypt probe cleanup; console `rmdir` | [`encrypt_remote_controller.dart#L228`](../../app/lib/src/state/encrypt_remote_controller.dart#L228) |
@@ -225,7 +241,7 @@ per-method options.
 | `operations/copyfile` | Single-**file** copy; the librclone preview bridge's materialisation | [`transfer_service.dart#L79`](../../app/lib/src/state/transfer_service.dart#L79) · [`librclone_object_server.dart#L132`](../../packages/airclone_rc/lib/src/librclone_object_server.dart#L132) |
 | `operations/copyurl` | Stream a URL straight into a remote (`autoFilename`) — no local round-trip | [`file_ops.dart#L165`](../../app/lib/src/state/file_ops.dart#L165) |
 | `operations/check` | Compare two paths, returning match / missing-on-src / missing-on-dst / differ / error buckets. **This is what the sync dry-run preview is built on** (`missingOnSrc` is exactly what a one-way Sync would delete) — it runs under the same `_config`/`_filter` the transfer will use, because `--size-only`/`--checksum` change what counts as "differs" | [`file_ops.dart#L135`](../../app/lib/src/state/file_ops.dart#L135) · [`folder_tools.dart#L75`](../../app/lib/src/ui/folder_tools.dart#L75) (the "Compare with other pane" tool) · [`sync_preview.dart`](../../app/lib/src/state/sync_preview.dart) · [`sync_here_action.dart`](../../app/lib/src/ui/sync_here_action.dart) |
-| `operations/size` | Folder file count + total bytes; also the empty-source refusal in front of a marked-source sync | [`file_ops.dart#L155`](../../app/lib/src/state/file_ops.dart#L155) |
+| `operations/size` | Folder file count + total bytes, as a job that is polled and can be stopped (a big tree takes longer than one call may); also the empty-source refusal in front of a marked-source sync | [`file_ops.dart#L155`](../../app/lib/src/state/file_ops.dart#L155) |
 | `operations/cleanup` | Empty backend trash / abort incomplete uploads | [`file_ops.dart#L178`](../../app/lib/src/state/file_ops.dart#L178) |
 | `operations/publiclink` | Create a share link; **revoke is the same method with `unlink: true`**; console `link` | [`public_link_dialog.dart#L61`](../../app/lib/src/ui/public_link_dialog.dart#L61), `#L91` |
 | `operations/hashsum` 🖥️ | console `md5sum` / `sha1sum` / `hashsum` | [`console_rc_translate.dart#L370`](../../app/lib/src/state/console/console_rc_translate.dart#L370), `#L378` |
@@ -441,6 +457,7 @@ Release/packaging mechanics — signing, notarization, Store submission — belo
 | **Drag in / out** | `super_drag_and_drop`. Once any `DropRegion` exists, `super_native_extensions` owns native drops app-wide, so `NativePaneDropRegion` wraps every drop target. | [`native_drag.dart`](../../app/lib/src/ui/native_drag.dart) |
 | **Open in another app** | Bytes are **staged**: streamed from `objectRef` into the app cache under `airclone_open/`, written `.part`-first and renamed, pruned on a 12 h TTL. Android → `content://` chooser via the channel; desktop → `file:` URL via `url_launcher`. A `local` remote skips staging entirely. | [`open_external.dart`](../../app/lib/src/state/open_external.dart) |
 | **Reveal in file manager** (local files) | Documented OS commands, no plugin: Windows `explorer.exe /select,<path>` (backslashes mandatory; exit code is meaningless so success = "it launched"); macOS `open -R`; Linux `org.freedesktop.FileManager1.ShowItems` over `dbus-send`, falling back to `xdg-open` on the parent dir. Argv is always a list — never a shell string. | [`os_integration.dart`](../../app/lib/src/state/os_integration.dart) |
+| **Open in Terminal** (folders on a disk or in a mount of ours) | Windows `wt.exe -d .` (only the Store's own link), then `powershell.exe`, then `cmd.exe`, by `CreateProcessW` because Dart gives a program no visible console; macOS `open -b <bundle id> .`; Linux what `xdg-terminal-exec --print-id` or the desktop's setting names, then a list of known terminals; Flatpak through `flatpak-spawn --host`. The folder is only the working directory, never an argument (`checkFixedArguments` refuses any that are not known); programs by full path from system folders; `RCLONE_*` and `AIRCLONE_*` are taken out of the environment. | [`open_terminal.dart`](../../app/lib/src/state/open_terminal.dart), [`terminal_system_io.dart`](../../app/lib/src/native/terminal_system_io.dart) |
 | **Credential vault** | `flutter_secure_storage` (Windows DPAPI/Credential Manager · macOS Keychain · Linux Secret Service) behind one key, `airclone.configPassword`. **Opt-in, default off**; a vault failure degrades to the manual password gate, never a crash. | [`config_password_vault.dart`](../../app/lib/src/state/config_password_vault.dart) |
 | **Biometrics** | `local_auth`. Adds **no** crypto — the OS keystore already holds the password; a successful prompt merely *releases* it instead of showing the typing gate. Never hard-blocks startup. | [`biometric_unlock.dart`](../../app/lib/src/state/biometric_unlock.dart) |
 | **Android foreground service** | `dataSync` service declared in the manifest, driven by the channel, holding the app **and its engine child** alive while transfers run. | [`TransferService.kt`](../../app/android/app/src/main/kotlin/app/airclone/airclone/TransferService.kt) |
@@ -465,7 +482,8 @@ a known last-writer-wins race on the `SharedPreferences` run stamps.
 ### 5.1 Update channel — a store install must never see a download link
 
 Airclone ships the *same binary* through several channels, so nothing at compile time tells a Store
-MSIX from the Inno installer, or a Play install from a sideloaded APK.
+MSIX from the Inno installer. Only the bundle for Google Play carries a mark from its build
+(`--dart-define=AIRCLONE_PLAY=true`), because Android does not always say who installed an app.
 [`install_source.dart`](../../app/lib/src/state/install_source.dart) resolves it at runtime, and
 [`app_info.dart`](../../app/lib/src/state/app_info.dart) branches on the answer:
 

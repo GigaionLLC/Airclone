@@ -1,6 +1,6 @@
 # Google Play - upload-ready assets (`store-ready/`)
 
-The phone and tablet pictures show **Airclone 1.2.0**, the release build for Android,
+The phone and tablet pictures show **Airclone 1.3.0**, the release build for Android,
 running on Android emulators. `dev/store/frame.py` put each capture on the brand
 gradient with one caption. The app is never enlarged: one pixel of the capture is one
 pixel of the picture. The 7-inch pictures are captures of their own at 1560x880, not
@@ -21,23 +21,26 @@ are unchanged: they show only the logo and the name.
 
 | Slot | File | Dimensions | Caption |
 | :--- | :--- | :--- | :--- |
-| Phone | `phone/01-gallery.png` | 1080x1920 | Your cloud photos as a gallery |
-| Phone | `phone/02-photo.png` | 1080x1920 | Open photos right from the cloud |
-| Phone | `phone/03-select.png` | 1080x1920 | Copy or move several at once |
-| Phone | `phone/04-transfers.png` | 1080x1920 | See how far every copy is |
-| Phone | `phone/05-photo-backup.png` | 1080x1920 | Back up your camera photos |
-| Phone | `phone/06-macos-style.png` | 1080x1920 | Switch to macOS Style |
-| Phone | `phone/07-linux-style.png` | 1080x1920 | Or use Linux Style |
-| 10-inch | `tablet-10in/01-split.png` | 2560x1440 | Two folders side by side |
-| 7-inch | `tablet-7in/01-split.png` | 1920x1080 | Two folders side by side |
-| 10-inch | `tablet-10in/02-macos-style.png` | 2560x1440 | Switch to macOS Style |
-| 7-inch | `tablet-7in/02-macos-style.png` | 1920x1080 | Switch to macOS Style |
-| 10-inch | `tablet-10in/03-linux-style.png` | 2560x1440 | Or use Linux Style |
-| 7-inch | `tablet-7in/03-linux-style.png` | 1920x1080 | Or use Linux Style |
-| 10-inch | `tablet-10in/04-transfers.png` | 2560x1440 | See how far every copy is |
-| 7-inch | `tablet-7in/04-transfers.png` | 1920x1080 | See how far every copy is |
-| 10-inch | `tablet-10in/05-dark.png` | 2560x1440 | Go dark whenever you like |
-| 7-inch | `tablet-7in/05-dark.png` | 1920x1080 | Go dark whenever you like |
+| Phone | `phone/01-home.png` | 1080x1920 | All your clouds in one app |
+| Phone | `phone/02-gallery.png` | 1080x1920 | Your cloud photos as a gallery |
+| Phone | `phone/03-photo.png` | 1080x1920 | Open photos right from the cloud |
+| Phone | `phone/04-split.png` | 1080x1920 | See two clouds at once with Split |
+| Phone | `phone/05-transfers.png` | 1080x1920 | See how far every copy is |
+| Phone | `phone/06-photo-backup.png` | 1080x1920 | Back up your camera photos |
+| Phone | `phone/07-macos-style.png` | 1080x1920 | Switch to macOS Style |
+| Phone | `phone/08-linux-style.png` | 1080x1920 | Switch to Linux Style |
+| 10-inch | `tablet-10in/01-main.png` | 2560x1440 | All your clouds in one app |
+| 7-inch | `tablet-7in/01-main.png` | 1920x1080 | All your clouds in one app |
+| 10-inch | `tablet-10in/02-split.png` | 2560x1440 | See two clouds at once with Split |
+| 7-inch | `tablet-7in/02-split.png` | 1920x1080 | See two clouds at once with Split |
+| 10-inch | `tablet-10in/03-macos-style.png` | 2560x1440 | Switch to macOS Style |
+| 7-inch | `tablet-7in/03-macos-style.png` | 1920x1080 | Switch to macOS Style |
+| 10-inch | `tablet-10in/04-linux-style.png` | 2560x1440 | Switch to Linux Style |
+| 7-inch | `tablet-7in/04-linux-style.png` | 1920x1080 | Switch to Linux Style |
+| 10-inch | `tablet-10in/05-transfers.png` | 2560x1440 | See how far every copy is |
+| 7-inch | `tablet-7in/05-transfers.png` | 1920x1080 | See how far every copy is |
+| 10-inch | `tablet-10in/06-dark.png` | 2560x1440 | Light or dark, as you like |
+| 7-inch | `tablet-7in/06-dark.png` | 1920x1080 | Light or dark, as you like |
 | Feature graphic | `feature-1024x500.png` | 1024x500 | - |
 | App icon | `icon-512.png` | 512x512 | - |
 
@@ -66,7 +69,8 @@ one, so give each a folder of its own first, or upload it in the Console.
 
 The clouds are a small demo set: "Home server" (SFTP) and "Photo archive" (WebDAV) are
 two real servers on the machine that ran the emulator. The other cloud names are there
-to be seen in the list and were not opened. All names and documents are invented.
+to be seen in the list, "Dropbox" and "Family OneDrive" in a folder named "Family", and
+were not opened. All names and documents are invented.
 
 The photos are crops of the six CC0 photographs listed in
 [`../DEMO-MEDIA-PROVENANCE.md`](../DEMO-MEDIA-PROVENANCE.md), with new names and dates.
@@ -82,12 +86,6 @@ There are no people in them.
   error message.
 
 ## Deliberately omitted
-
-**The first page, with the list of clouds.** In 1.2.0 its title is "This PC", also on a phone
-or tablet, which looks like a mistake to a buyer. Take it when the app says something better
-there, and without the size of the disk behind "Home server".
-
-**A tablet with the details pane open.** In 1.2.0 the pane lies over the last photos.
 
 **No "video playing" screenshot.** The Android emulator cannot render video at
 all - media_kit forces software rendering there and `eglCreateContext` fails

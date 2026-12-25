@@ -76,7 +76,7 @@ void main() {
     expect(onPage('Remotes'), findsOneWidget);
     expect(onPage('Google Drive'), findsOneWidget);
     expect(onPage('Dropbox'), findsOneWidget);
-    expect(onPage('This computer'), findsOneWidget);
+    expect(onPage('This PC'), findsOneWidget);
     expect(onPage('X:/'), findsOneWidget);
     expect(onPage('Mounted'), findsNothing);
     expect(find.textContaining(' free'), findsNothing);

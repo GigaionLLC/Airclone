@@ -19,9 +19,15 @@ library;
 
 import 'dart:io';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../rclone/beta_engine.dart';
+import '../state/build_flavor.dart';
+import '../state/host_platform.dart';
+import '../state/install_source.dart';
+import '../state/website.dart';
+import '../state/settings_controller.dart';
 
 /// `--version`: print the version and exit 0.
 const String kVersionFlag = '--version';
@@ -52,7 +58,10 @@ bool wantsHelp(List<String> args) =>
 /// `--run-task` and `--run-due` are included even though the OS scheduler is
 /// their only real caller, because somebody reading a crontab or a systemd unit
 /// will find them there and come here to ask what they are.
-String usageText(String version) =>
+///
+/// [websiteLinks] is whether this copy may name the website: one from a store
+/// may not, see state/website.dart.
+String usageText(String version, {bool websiteLinks = false}) =>
     '''
 Airclone $version - a desktop and mobile interface for rclone.
 
@@ -73,6 +82,8 @@ Options:
 
   --run-due               Run every scheduled task that is due, then exit. This
                           is what the OS scheduler invokes; it opens no window.
+                          On Windows, only tasks with "Also run while Airclone
+                          is closed" ticked.
   --run-task ID           Run one saved task by id, then exit.
 
   --update                Download, check and install a newer release, then
@@ -96,7 +107,7 @@ Options:
 Everything else - remotes, transfers, mounts, schedules - is configured in the
 interface, not here.
 
-Documentation: https://github.com/GigaionLLC/Airclone
+${websiteLinks ? 'User guide: $kGuideUrl' : 'Documentation: https://github.com/GigaionLLC/Airclone'}
 ''';
 
 /// What `--version` prints. The engine gets a line only when it is a [beta]:
@@ -127,12 +138,32 @@ Future<Never> runCliInfo(List<String> args) async {
     // "unknown" is a better answer than a stack trace on stderr.
   }
   if (wantsHelp(args)) {
-    stdout.write(usageText(version));
+    InstallSource? source;
+    try {
+      source = await detectInstallSource();
+    } catch (_) {
+      // Not known counts as a store, see websiteLinksAllowedFor.
+    }
+    stdout.write(
+      usageText(
+        version,
+        websiteLinks: websiteLinksAllowedFor(
+          source: source,
+          isWeb: HostPlatform.isWeb,
+          isIOS: HostPlatform.isIOS,
+          appleStoreBuild: kMacAppStoreBuild || kIosAppStoreBuild,
+        ),
+      ),
+    );
     exit(0);
   }
   String? beta;
   try {
-    beta = await BetaEngines.inUse();
+    final settings = ProviderContainer();
+    await settings.read(settingsControllerProvider.notifier).ensureLoaded();
+    beta = await BetaEngines.inUse(
+      ownPath: settings.read(settingsControllerProvider).rclonePathOverride,
+    );
   } catch (_) {
     // The version of Airclone is what was asked for.
   }

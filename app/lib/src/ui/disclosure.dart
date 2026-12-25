@@ -28,7 +28,7 @@ class Disclosure extends StatelessWidget {
   /// The always-visible name, e.g. 'Advanced'.
   final String label;
 
-  /// Optional one-line state, shown after [label] while collapsed AND while
+  /// Optional state in a few words, shown after or below [label] while collapsed AND while
   /// expanded — it is the answer to "what is this set to", which stays useful
   /// once the section is open.
   final String? summary;
@@ -55,6 +55,7 @@ class Disclosure extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: Space.x2),
                   child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Icon(
                         expanded ? Icons.expand_less : Icons.expand_more,
@@ -62,25 +63,32 @@ class Disclosure extends StatelessWidget {
                         color: c.textMuted,
                       ),
                       const SizedBox(width: Space.x1),
-                      Text(
-                        label,
-                        style: TextStyle(
-                          color: c.textMuted,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
+                      Expanded(
+                        // What does not fit beside the name goes on below it. It
+                        // may say what will be deleted, so nothing is cut off.
+                        child: Wrap(
+                          spacing: Space.x2,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              label,
+                              style: TextStyle(
+                                color: c.textMuted,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            if (sum != null)
+                              Text(
+                                sum,
+                                style: TextStyle(
+                                  color: c.textFaint,
+                                  fontSize: 12,
+                                ),
+                              ),
+                          ],
                         ),
                       ),
-                      if (sum != null) ...[
-                        const SizedBox(width: Space.x2),
-                        Expanded(
-                          child: Text(
-                            sum,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: c.textFaint, fontSize: 12),
-                          ),
-                        ),
-                      ],
                     ],
                   ),
                 ),

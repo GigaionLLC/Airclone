@@ -72,9 +72,9 @@ void main() {
 
   tvTest('every place on the rail is reached and opens', (r) async {
     await r.left();
-    expect(r.at, 'This PC');
+    expect(r.at, 'This TV');
     expect(await r.walk(_down), [
-      'This PC',
+      'This TV',
       'Projects',
       'box',
       'work',
@@ -306,6 +306,13 @@ void main() {
     await r.walk(_down, most: 12);
     await r.back();
     expect(r.at, 'Add a remote');
+
+    await r.goTo('Quick Connect');
+    await r.ok();
+    r.expectFocus('in Quick Connect');
+    await r.walk(_down, most: 12);
+    await r.back();
+    expect(r.at, 'Quick Connect');
 
     await _openWork(r);
     await r.goTo('Budget');

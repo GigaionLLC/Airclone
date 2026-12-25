@@ -3,20 +3,25 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
+import '../../state/build_flavor.dart' show kMacAppStoreWebUi;
+import '../../state/closed_folder.dart' show looksNotPermitted;
 import '../../state/diagnostics.dart' show redactSensitive;
 import '../../state/google_sign_in.dart';
 import '../../state/listing_error.dart';
+import '../../state/local_locations.dart' show foldersNeedGrantProvider;
 import '../../state/reconnect.dart';
 import '../../state/sign_in_failure.dart';
+import '../../state/windows_disks.dart';
 import '../add_remote_dialog.dart';
 import '../commands/window_scope.dart';
 import '../disclosure.dart';
+import '../shell/sidebar_actions.dart' show addFolderViaPicker;
 import '../theme/tokens.dart';
 import 'text_size.dart';
 
 /// Why a folder could not be listed, in words for people. [error] is what the
 /// engine said, which the card keeps under Details. A failure this does not know
-/// is not given a cause.
+/// is not given a cause. [needsGrant] is `foldersNeedGrantProvider`.
 String folderFailureReason(
   String error, {
   required String remote,
@@ -24,10 +29,12 @@ String folderFailureReason(
   required bool atTop,
   bool usesSignIn = false,
   bool sharesGoogle = false,
+  bool needsGrant = false,
 }) {
   final e = error.toLowerCase();
   bool says(List<String> phrases) => phrases.any(e.contains);
   if (error == kListingStopped) return 'You stopped it before it had loaded.';
+  if (diskGoneReason(error) case final why?) return why;
   if (says(const ["didn't find section in config file"])) {
     return '$remote is no longer set up in Airclone.';
   }
@@ -45,8 +52,19 @@ String folderFailureReason(
         : 'It is not there any more. It may have been moved, renamed or '
               'deleted.';
   }
+  if (isLocal && looksNotPermitted(error)) {
+    if (needsGrant) {
+      return 'macOS does not let Airclone open it. Add the folder again to allow '
+          'it.';
+    }
+    if (kMacAppStoreWebUi) {
+      return 'macOS lets Airclone open only the folders that were added in the '
+          'app on the Mac.';
+    }
+  }
   if (says(const [
     'permission denied',
+    'operation not permitted',
     'access is denied',
     'accessdenied',
     'access denied',
@@ -96,7 +114,11 @@ String folderFailureReason(
   Remote remote,
   String error,
 ) {
-  if (remote.isLocal) return null;
+  if (remote.isLocal) {
+    return ref.watch(foldersNeedGrantProvider) && looksNotPermitted(error)
+        ? (kAddFolderAgain, (_) => addFolderViaPicker(ref, startIn: remote.fs))
+        : null;
+  }
   final usesSignIn = ref.watch(remoteUsesSignInProvider(remote.type));
   final sharesGoogle = ref
       .watch(sharedGoogleRemotesProvider)
@@ -115,6 +137,7 @@ String folderFailureReason(
 }
 
 const kEditRemote = 'Edit remote\u2026';
+const kAddFolderAgain = 'Add the folder again\u2026';
 
 /// How the card of [KitFolderFailed] looks.
 @immutable
@@ -250,6 +273,7 @@ class _KitFolderFailedState extends ConsumerState<KitFolderFailed> {
                     atTop: st.path.isEmpty,
                     usesSignIn: usesSignIn,
                     sharesGoogle: sharesGoogle,
+                    needsGrant: ref.watch(foldersNeedGrantProvider),
                   ),
                   textAlign: TextAlign.center,
                   style: TextStyle(

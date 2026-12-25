@@ -67,6 +67,7 @@ final linuxKeys = LayoutKeys({
   'search': [const CommandKey(_K.keyF, primary: true)],
   'searchSubfolders': [const CommandKey(_K.keyF, primary: true, shift: true)],
   'palette': [const CommandKey(_K.keyK, primary: true)],
+  'console': [const CommandKey(_K.keyJ, primary: true)],
   'folderMenu': [const CommandKey(_K.f10)],
   'refresh': [
     const CommandKey(_K.f5),
@@ -98,6 +99,7 @@ final linuxKeys = LayoutKeys({
   'newTab': [const CommandKey(_K.keyT, primary: true)],
   'closeTab': [const CommandKey(_K.keyW, primary: true)],
   'reopenTab': [const CommandKey(_K.keyT, primary: true, shift: true)],
+  'splitView': [const CommandKey(_K.keyS, primary: true, shift: true)],
   'nextTab': [
     const CommandKey(_K.pageDown, primary: true),
     const CommandKey(_K.tab, control: true),

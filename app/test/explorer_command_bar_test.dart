@@ -132,7 +132,7 @@ void main() {
     }
 
     [
-      [AppCommands.newMenu, AppCommands.details],
+      [AppCommands.newMenu, AppCommands.console, AppCommands.details],
       ...CommandMenus.bar,
     ].expand((g) => g).forEach(walk);
     // The navigation row, and what only means something on one place or tab.
@@ -164,11 +164,11 @@ void main() {
     await r.choose('Sort');
     await explorerShot(t, 'commands_overflow_light');
     await r.choose('Size');
-    expect(r.state(0).sortKey, SortKey.size);
+    expect((r.state(0).sortKey, r.state(0).ascending), (SortKey.size, false));
     await r.resize(1280);
     await r.press('sort');
-    await r.choose('Descending');
-    expect((r.state(0).sortKey, r.state(0).ascending), (SortKey.size, false));
+    await r.choose('Ascending');
+    expect((r.state(0).sortKey, r.state(0).ascending), (SortKey.size, true));
   }, variant: shellPlatform);
 
   testWidgets('View shows what is on, on the button too', (t) async {
@@ -271,7 +271,7 @@ void main() {
     await r.pane(1).open(kDrive);
     r.pane(1).toggleSelect('alpha.txt');
     await r.settle();
-    expect(r.tip('moveToOther'), contains('Both panes show the same folder'));
+    expect(r.tip('moveToOther'), contains('Both sides show the same folder'));
 
     r.container.read(singlePaneProvider.notifier).state = true;
     await r.settle();

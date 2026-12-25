@@ -3,9 +3,10 @@
 ///
 /// Airclone ships through several channels from one codebase: the Microsoft
 /// Store (MSIX), Google Play, the Apple App Store, Flathub/Snap, and plain
-/// downloads from the GitHub releases page. The binaries are identical, so
-/// nothing at compile time tells them apart; each channel is detected at
-/// RUNTIME here.
+/// downloads from the GitHub releases page. Each channel is detected at RUNTIME
+/// here, because most binaries are the same in several channels. The bundle for
+/// Google Play is also marked when it is built ([kPlayBuild]), because Android
+/// does not always say who installed an app.
 ///
 /// This is not cosmetic. Microsoft Store policy **10.2.5** ("Installing and
 /// Updating Store Apps") requires a Store-distributed product to update only
@@ -127,8 +128,17 @@ const Map<String, InstallChannel> _androidStoreInstallers = {
 /// Builds the [InstallSource] for an Android install given the package that
 /// installed us and our own [packageName]. Pure so the installer-id → channel
 /// mapping (and its store deep links) is unit-tested without a device.
-InstallSource androidInstallSource(String? installer, String packageName) {
-  final channel = _androidStoreInstallers[installer];
+///
+/// A bundle built for Google Play ([playBuild]) is never a direct download,
+/// whatever installer Android names.
+InstallSource androidInstallSource(
+  String? installer,
+  String packageName, {
+  bool playBuild = kPlayBuild,
+}) {
+  final channel =
+      _androidStoreInstallers[installer] ??
+      (playBuild ? InstallChannel.playStore : null);
   switch (channel) {
     case InstallChannel.playStore:
       return InstallSource(
@@ -234,6 +244,22 @@ bool iosSideloaded(String executable, bool Function(String path) exists) {
   return exists('${executable.substring(0, i)}/embedded.mobileprovision');
 }
 
+/// [androidInstallSource] with the installer that [askInstaller] names. When it
+/// fails (an older platform side), nobody is named.
+Future<InstallSource> askAndroidInstallSource(
+  Future<String?> Function() askInstaller,
+  String packageName, {
+  bool playBuild = kPlayBuild,
+}) async {
+  String? installer;
+  try {
+    installer = await askInstaller();
+  } catch (_) {
+    // Not named: a download, except in the bundle for Google Play.
+  }
+  return androidInstallSource(installer, packageName, playBuild: playBuild);
+}
+
 /// Resolves how this copy was installed. Cheap and side-effect-free; cached by
 /// the provider below because packaging cannot change within a run.
 Future<InstallSource> detectInstallSource() async {
@@ -246,18 +272,12 @@ Future<InstallSource> detectInstallSource() async {
     );
   }
   if (HostPlatform.isAndroid) {
-    String? installer;
-    try {
-      installer = await const MethodChannel(
+    return askAndroidInstallSource(
+      () => const MethodChannel(
         'airclone/native',
-      ).invokeMethod<String>('installerPackage');
-    } catch (_) {
-      // Older build of the platform side, or the call failed — treat as a
-      // sideload, which is the conservative (non-store) answer.
-      installer = null;
-    }
-    final pkg = (await PackageInfo.fromPlatform()).packageName;
-    return androidInstallSource(installer, pkg);
+      ).invokeMethod<String>('installerPackage'),
+      (await PackageInfo.fromPlatform()).packageName,
+    );
   }
   if (HostPlatform.isIOS) {
     // App Store and TestFlight deliver their own updates. A sideloaded copy

@@ -8,7 +8,7 @@
   "Mac": { "id": "mac", "needs": "macOS 12 or newer, Apple or Intel processor", "button": "Download the .dmg", "links": {
     "airclone-macos.dmg": "When you first open it, it may ask to fetch rclone, the program that does the copying: press <b>Download rclone engine</b>.",
     "airclone-macos.zip": "The same app in a .zip file.",
-    "apps.apple.com": "One purchase for Mac, iPhone and iPad. This version can’t use a cloud as a drive, can’t pack or unpack archives, and has no macOS Style."
+    "apps.apple.com": "One purchase for Mac, iPhone and iPad. This version can’t use a cloud as a drive and can’t pack or unpack archives. It has macOS Style since 1.3.0."
   } },
   "Linux": { "id": "linux", "needs": "Most PCs (x86_64). Ubuntu 24.04, or another system that is as new", "button": "Download the AppImage", "links": {
     "Airclone-x86_64.AppImage": "One file with everything in it. Allow it to run (<code>chmod +x</code>), then open it.",

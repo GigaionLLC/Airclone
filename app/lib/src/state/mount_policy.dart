@@ -19,7 +19,8 @@ import 'host_platform.dart';
 /// See [mountPossibleFor] and state/flatpak_host_access.dart.
 final mountEnabledProvider = Provider<bool>(
   (ref) => mountPossibleFor(
-    macAppStore: kMacAppStoreBuild,
+    // Its Web UI too: the engine behind it is the one of that app.
+    macAppStore: kInMacAppStore,
     flatpak: kRunningInFlatpak,
     flatpakHostMount: kFlatpakHostCommandsAllowed,
     mobile: HostPlatform.isMobile,

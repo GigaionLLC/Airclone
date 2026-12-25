@@ -29,6 +29,13 @@ class ListingError(Exception):
     """The document can't be sent as it is. The text says why."""
 
 
+# The one thing the review notes say about the console (docs/store/apple/listing-en-US.md).
+# A command to try there cost Microsoft review cycles, so nothing else gets through.
+CONSOLE_NOTE = (
+    "The Console button runs a fixed list of rclone commands inside the app. "
+    "It is no shell and starts no other program.")
+
+
 def length(text: str) -> int:
     """Characters as the stores count them: UTF-16 units, so an emoji is two.
 

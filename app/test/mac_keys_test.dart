@@ -54,6 +54,8 @@ const _table = {
   'newTab': (['Ctrl+T'], ['Cmd+T']),
   'closeTab': (['Ctrl+W'], ['Cmd+W']),
   'reopenTab': (['Ctrl+Shift+T'], ['Cmd+Shift+T']),
+  'splitView': (['Ctrl+Shift+S'], ['Cmd+Shift+S']),
+  'console': (['Ctrl+J'], ['Cmd+J']),
   'nextTab': (['Ctrl+Tab'], ['Ctrl+Tab']),
   'previousTab': (['Ctrl+Shift+Tab'], ['Ctrl+Shift+Tab']),
   'search': (['Ctrl+F', 'F3'], ['Cmd+F']),
