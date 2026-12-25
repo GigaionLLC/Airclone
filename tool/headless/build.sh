@@ -38,6 +38,7 @@ fi
 
 # Only app/ and packages/, read only: the rest of a checkout can hold secrets.
 docker run --rm --init --name "$PREFIX-building-$name" "${limit[@]}" \
+  --memory "$(memory 12g)" \
   --cap-drop ALL --security-opt no-new-privileges \
   -e PUB_CACHE=/cache/pub -e CARGO_HOME=/cache/cargo \
   -v "$(hostpath "$checkout/app"):/src/app:ro" \

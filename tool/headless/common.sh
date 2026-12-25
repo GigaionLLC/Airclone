@@ -6,6 +6,8 @@ LAB="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 IMAGE="${LAB_IMAGE:-airclone-headless}" # another tag keeps a changed lab away from a running one
 PREFIX=airclone-headless
 limit=(); [ -z "${LAB_CPUS:-}" ] || limit=(--cpus "$LAB_CPUS") # leaves the rest of the PC alone
+# LAB_MEMORY overrides the memory cap (12g for a build, 6g for a run).
+memory() { printf '%s\n' "${LAB_MEMORY:-$1}"; }
 
 die() { echo "$*" >&2; exit 2; }
 # Docker Desktop wants D:/x where Git Bash says /d/x.

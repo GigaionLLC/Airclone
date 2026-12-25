@@ -4,7 +4,9 @@
 on a virtual display with sample data. A script clicks and types like a person, saves numbered
 pictures, and checks the files on disk. It needs only Docker: no desktop, no installed Flutter, and
 nothing of yours. Several runs can go at the same time. While somebody works on the PC, put `LAB_CPUS=3` in
-front of a command: its containers then use no more than that many processors.
+front of a command: its containers then use no more than that many processors. Every container that builds or runs
+the app has a memory cap too: 12g for a build and 6g for a run. `LAB_MEMORY` overrides that cap for a command
+(for example `LAB_CPUS=6 LAB_MEMORY=6g ./readme.sh readme`).
 
 **When to use it:** to see a change on screen, to repeat a bug, or to check a whole flow (copy, name
 conflict, rename, delete) when nobody is at a desktop. For logic, `flutter test` is faster.
