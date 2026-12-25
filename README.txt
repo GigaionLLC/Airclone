@@ -34,7 +34,7 @@ Two invented clouds, for pictures of the real app. Also on GitHub: branch
      of the real disk: check that this looks right, or use a).
 
   Only "Home server" and "Photo archive" answer. "Google Drive", "Family
-  OneDrive", "Dropbox", "Family photos" and "Choir recordings" are there to be
+  OneDrive" and "Dropbox" are there to be
   seen in the list. Their sign-ins are made up: DO NOT OPEN them in a picture,
   they only show an error.
 
