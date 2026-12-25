@@ -1,0 +1,4 @@
+name: reveal
+publish_to: none
+environment: { sdk: ^3.8.0 }
+dependencies: { ffi: 2.2.0 }
