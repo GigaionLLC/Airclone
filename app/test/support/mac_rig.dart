@@ -1,7 +1,6 @@
 /// The whole app in the macOS Style layout, for the tests of its parts.
 library;
 
-import 'dart:io';
 
 import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/app_layout.dart';
@@ -110,8 +109,8 @@ Future<void> macShot(WidgetTester t, String name) =>
 /// Real letters, on a Windows machine. Before the first pump.
 Future<void> loadMacFonts() async {
   await loadExplorerFonts();
-  final text = File(r'C:\Windows\Fonts\segoeui.ttf');
-  if (!text.existsSync()) return;
+  final text = testLetters();
+  if (text == null) return;
   final bytes = ByteData.sublistView(text.readAsBytesSync());
   await (FontLoader('SF Pro Text')..addFont(Future.value(bytes))).load();
 }

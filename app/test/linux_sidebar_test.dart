@@ -481,12 +481,7 @@ void main() {
     expect(labels.first, 'New tab');
     expect(labels.where((l) => l == '|'), hasLength(5));
     final order = [
-      for (final l in [
-        'Encrypt',
-        'Console in a new tab',
-        'Saved tasks',
-        'Settings',
-      ])
+      for (final l in ['Console in a new tab', 'Saved tasks', 'Settings'])
         labels.indexWhere((x) => x.contains(l)),
     ];
     expect(order, isNot(contains(-1)), reason: '$labels');

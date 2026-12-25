@@ -21,12 +21,31 @@ void leaveDropTargetsUnanswered() => TestDefaultBinaryMessengerBinding
       (_) => Completer<Object?>().future,
     );
 
-/// Loads real fonts, so a picture shows text and icons rather than boxes. Text
-/// needs a Windows machine; elsewhere it stays boxes and nothing fails.
+/// Real letters for the tests: those of Windows, and elsewhere the Roboto that
+/// Flutter brings. The letters of a test are boxes as wide as they are high, and
+/// what fits a window for everybody does not fit with those. To see on Windows what
+/// GitHub sees, set `AIRCLONE_TEST_ROBOTO`.
+File? testLetters() {
+  final env = Platform.environment;
+  final windows = File(r'C:\Windows\Fonts\segoeui.ttf');
+  if (!env.containsKey('AIRCLONE_TEST_ROBOTO') && windows.existsSync()) {
+    return windows;
+  }
+  final folder = Directory(
+    '${env['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts',
+  );
+  if (!folder.existsSync()) return null;
+  return folder
+      .listSync()
+      .whereType<File>()
+      .where((f) => f.path.toLowerCase().endsWith('roboto-regular.ttf'))
+      .firstOrNull;
+}
+
+/// Loads real fonts, so a picture shows text and icons rather than boxes.
 Future<void> loadExplorerFonts() async {
   leaveDropTargetsUnanswered();
-  final text = File(r'C:\Windows\Fonts\segoeui.ttf');
-  if (text.existsSync()) {
+  if (testLetters() case final text?) {
     final bytes = ByteData.sublistView(text.readAsBytesSync());
     for (final family in [
       'Segoe UI',
