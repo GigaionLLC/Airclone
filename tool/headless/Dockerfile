@@ -59,7 +59,8 @@ COPY --chown=lab:lab inside/sample_data.py /opt/lab/
 RUN python3 /opt/lab/sample_data.py /opt/lab/home
 
 # Segoe UI cannot be shipped. Open Sans is the nearest free one in width.
-COPY inside/fonts.conf /etc/fonts/local.conf
+# Fontconfig reads this root-owned file as lab, even from a mode-600 checkout.
+COPY --chmod=644 inside/fonts.conf /etc/fonts/local.conf
 COPY --chown=lab:lab inside/ /opt/lab/
 
 # Marks the image as the lab's own.
