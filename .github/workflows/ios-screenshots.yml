@@ -155,6 +155,14 @@ jobs:
         env:
           ONLY: ${{ inputs.only }}
         run: |
+          # The iPad shows the day beside the time, and does not take one from simctl. On a
+          # throw-away Mac: a Tuesday some days ago, and the right time again at the end.
+          if [ "$DEVICE" = ipad ] && [ "$RUNNER_ENVIRONMENT" = github-hosted ]; then
+            sudo systemsetup -setusingnetworktime off >/dev/null 2>&1 || true
+            trap 'sudo sntp -sS time.apple.com || true' EXIT
+            back=$((($(date +%u) + 5) % 7 + 7))
+            sudo date "$(date -v-"$back"d +%m%d%H%M%Y)" || true
+          fi
           python3 tool/ios_store_tour.py --app "$BUILT/Runner.app" --rclone "$BUILT/rclone" \
             --kit kit --out artifacts --only "$ONLY" --minutes 30 "$DEVICE=$UDID"
 
