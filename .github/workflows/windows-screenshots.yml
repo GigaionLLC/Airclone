@@ -11,7 +11,7 @@ on:
       tag:
         description: 'Release to take them from'
         required: false
-        default: 'v1.2.0'
+        default: 'v1.3.0-rc1'
       only:
         description: 'Names of pictures in dev/store/windows/shots.py, with a comma between them (blank = all)'
         required: false
@@ -31,7 +31,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     env:
-      TAG: ${{ inputs.tag || 'v1.2.0' }}
+      TAG: ${{ inputs.tag || 'v1.3.0-rc1' }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7

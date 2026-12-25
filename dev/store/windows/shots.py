@@ -405,19 +405,13 @@ def rename_pc() -> None:
 
 
 def main_picture(lab: Lab) -> None:
-    app = lab.start("main_picture", view="large")
-    app.command("Details pane")
-    app.away()
-    app.still()
-    app.click(375, 413)  # Dark cliffs
-    app.away()
-    app.still(3)
+    app = lab.start("main_picture", open_tabs=tabs({"a": archive("Best of summer")}), view="large")
     lab.keep(app, "main_picture")
     app.close()
 
 
 def split(lab: Lab) -> None:
-    both = tabs({"a": server(TRIP), "b": archive("Best of summer"), "side": 0})
+    both = tabs({"a": server(TRIP), "b": archive("Summer trip"), "side": 0})
     app = lab.start("split", open_tabs=both, view="large")
     lab.keep(app, "split")
     app.close()
@@ -452,38 +446,6 @@ def night(lab: Lab) -> None:
     app.close()
 
 
-def backup(lab: Lab) -> None:
-    app = lab.start("backup", view="large", scale=1.4)  # at 1.5 the form has to scroll
-    app.command("Back up a folder")
-    app.away()
-    app.still()
-    app.step("form")
-    app.click(505, 600)  # Also run while Airclone is closed: nobody has tested that in the Store's package
-    app.click(1061, 274)  # What to back up: Choose
-    app.click(760, 499)  # Pictures
-    app.still()
-    app.step("pictures")
-    app.click(760, 387)  # Summer 2026
-    app.still()
-    app.step("summer")
-    app.click(1020, 766)  # Select this folder
-    app.step("chosen")
-    app.click(1061, 373)  # Where to keep it: Choose
-    app.wheel(760, 500, 20)
-    app.still()
-    app.step("clouds")
-    app.click(760, 598)  # Photo archive
-    app.still()
-    app.step("archive")
-    app.click(760, 327)  # Albums
-    app.still()
-    app.click(1020, 766)  # Select this folder
-    app.away()
-    app.still()
-    lab.keep(app, "backup")
-    app.close()
-
-
 def sync(lab: Lab) -> None:
     app = lab.start("sync", view="large", scale=1.5)
     app.command("Set as sync source")
@@ -510,11 +472,6 @@ def sync(lab: Lab) -> None:
     app.close()
 
 
-def albums(work: str) -> None:
-    """A place for the backup. The app makes a folder "Backups" in it itself."""
-    os.makedirs(os.path.join(work, "cloud-b", "Albums"))
-
-
 def older_copy(work: str) -> None:
     """The other side of the sync has two photos too many and an older list."""
     there = os.path.join(work, "cloud-b", "Summer trip")
@@ -527,29 +484,52 @@ def older_copy(work: str) -> None:
     os.utime(packing, (old, old))
 
 
+def films(work: str) -> None:
+    """Large enough to be seen half way."""
+    there = os.path.join(work, "cloud-a", "Films")
+    os.makedirs(there)
+    when = datetime(2026, 8, 2, 19, 30).timestamp()
+    for name, size in (("Harbour tour", 60), ("Day at the lake", 75), ("Mountain hike", 90)):
+        path = os.path.join(there, name + ".mp4")
+        with open(path, "wb") as f:
+            f.write(os.urandom(size * 1024 * 1024))
+        os.utime(path, (when, when))
+    os.utime(there, (when, when))
+
+
 def copying(lab: Lab) -> None:
-    """One folder is one job, so its numbers fit together. The picture shows the
-    photos that are being copied; the other two tabs are where it was started."""
+    """One folder is one job, so its numbers fit together. It goes from the top of
+    one cloud to the top of the other, so the line names both. The picture shows a
+    tab with photos; the other two tabs are where it was started."""
     app = lab.start("copying", view="large",
-                    open_tabs=tabs({"a": archive("Best of summer")}, {"a": archive("")}, {"a": server("Photos")}))
+                    open_tabs=tabs({"a": archive("Best of summer")}, {"a": server("")}, {"a": archive("")}))
     app.key("ctrl+tab")
     app.still()
-    app.type("best")
+    app.type("music")
     app.key("ctrl+c", "ctrl+tab")
     app.still()
-    lab.slow("400k")
+    app.key("ctrl+v")
+    app.still(3)
+    app.step("music")
+    app.key("ctrl+tab", "ctrl+tab")
+    app.still()
+    app.type("films")
+    app.step("films")
+    app.key("ctrl+c", "ctrl+tab")
+    app.still()
+    lab.slow("4M")
     app.key("ctrl+v")
     time.sleep(0.7)
     app.key("ctrl+tab")
     app.away()
-    for i in range(6):
-        time.sleep(1.5)
+    for i in range(10):
+        time.sleep(4)
         lab.keep(app, f"copying-{i:02d}")
     app.close()
 
 
-PICTURES = {f.__name__: f for f in (main_picture, split, mac, linux, copying, sync, backup, night)}
-PREPARE = {"sync": older_copy, "backup": albums}
+PICTURES = {f.__name__: f for f in (main_picture, split, mac, linux, copying, sync, night)}
+PREPARE = {"sync": older_copy, "copying": films}
 
 
 def main() -> int:
