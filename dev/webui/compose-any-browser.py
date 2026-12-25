@@ -8,50 +8,74 @@ in each. Requires Pillow.
 import argparse
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont, ImageOps
+from PIL import Image, ImageDraw, ImageFont
 
-ADDRESS = "https://airclone.example"
+ADDRESS = "192.168.1.50:5799"
 COLORS = {
-    "light": ("#e7ebf1", "#ffffff", "#323b48", "#303743"),
-    "dark": ("#272b33", "#191d24", "#e0e4eb", "#535c6d"),
+    "light": ("#e9ecf1", "#ffffff", "#323b48", "#9ba4b1", "#1d2129"),
+    "dark": ("#2b2f37", "#1c1f25", "#e0e4eb", "#737b87", "#5a606c"),
 }
 
 
-def screenshot(path, size):
+def screenshot(path, width):
     with Image.open(path) as image:
-        return ImageOps.contain(image.convert("RGB"), size, Image.Resampling.LANCZOS)
+        height = round(image.height * width / image.width)
+        return image.convert("RGB").resize((width, height), Image.Resampling.LANCZOS)
 
 
-def frame(picture, padding, header, radius, colors, desktop):
-    bar, field, ink, rim = colors
-    width, height = picture.size
-    width += 2 * padding
-    height += header + (padding if desktop else 27)
-    case = Image.new("RGBA", (width, height), rim)
-    draw = ImageDraw.Draw(case)
-    draw.rectangle((padding, padding, width - padding - 1, header), fill=bar)
-    case.paste(picture, (padding, header))
-    left = 139 if desktop else 27
-    top = padding + 7
-    bottom = header - 10
-    draw.rounded_rectangle((left, top, width - 27, bottom), radius=16, fill=field)
-    draw.text(
-        (left + 17 if desktop else width // 2, (top + bottom) // 2), ADDRESS,
-        anchor="lm" if desktop else "mm", fill=ink, font=ImageFont.load_default(size=21),
+def rounded(image, radius):
+    width, height = image.size
+    scale = 4
+    mask = Image.new("L", (width * scale, height * scale))
+    ImageDraw.Draw(mask).rounded_rectangle(
+        (0, 0, mask.width - 1, mask.height - 1), radius * scale, fill=255,
     )
-    if desktop:
-        y = (top + bottom) // 2
-        for x, direction in ((33, -1), (74, 1)):
-            tip = x + direction * 8
-            draw.line((x - 8, y, x + 8, y), fill=ink, width=2)
-            draw.line((tip - direction * 6, y - 6, tip, y,
-                       tip - direction * 6, y + 6), fill=ink, width=2)
-        draw.arc((103, y - 8, 119, y + 8), -40, 275, fill=ink, width=2)
-        draw.polygon(((119, y - 7), (119, y), (112, y - 1)), fill=ink)
-    mask = Image.new("L", case.size)
-    ImageDraw.Draw(mask).rounded_rectangle((0, 0, width - 1, height - 1), radius, fill=255)
-    case.putalpha(mask)
-    return case
+    image.putalpha(mask.resize((width, height), Image.Resampling.LANCZOS))
+    return image
+
+
+def address_field(draw, bounds, field, ink, centered=False):
+    left, top, right, bottom = bounds
+    draw.rounded_rectangle(bounds, radius=(bottom - top) // 2, fill=field)
+    draw.text(
+        ((left + right) // 2 if centered else left + 17, (top + bottom) // 2),
+        ADDRESS if centered else f"https://{ADDRESS}",
+        anchor="mm" if centered else "lm", fill=ink,
+        font=ImageFont.load_default(size=20 if centered else 23),
+    )
+
+
+def browser_frame(picture, colors):
+    bar, field, ink, muted, _ = colors
+    header = 66
+    width = picture.width
+    browser = Image.new("RGBA", (width, header + picture.height), bar)
+    browser.paste(picture, (0, header))
+    draw = ImageDraw.Draw(browser)
+    address_field(draw, (144, 12, width - 22, 54), field, ink)
+    y = 33
+    for x, direction, color in ((31, -1, ink), (73, 1, muted)):
+        tip = x + direction * 8
+        draw.line((x - 8, y, x + 8, y), fill=color, width=3)
+        draw.line((tip - direction * 7, y - 7, tip, y,
+                   tip - direction * 7, y + 7), fill=color, width=3)
+    draw.arc((105, y - 9, 123, y + 9), -40, 275, fill=ink, width=3)
+    draw.polygon(((123, y - 8), (123, y), (115, y - 1)), fill=ink)
+    return rounded(browser, radius=15)
+
+
+def phone_frame(picture, colors):
+    bar, field, ink, _, rim = colors
+    bezel = 13
+    radius = 49
+    header = 57
+    width = picture.width
+    screen = Image.new("RGBA", (width, header + picture.height), bar)
+    screen.paste(picture, (0, header))
+    address_field(ImageDraw.Draw(screen), (24, 12, width - 25, 48), field, ink, centered=True)
+    phone = Image.new("RGBA", (screen.width + 2 * bezel, screen.height + 2 * bezel), rim)
+    phone.alpha_composite(rounded(screen, radius - bezel), (bezel, bezel))
+    return rounded(phone, radius)
 
 
 def main():
@@ -63,13 +87,11 @@ def main():
 
     for theme, colors in COLORS.items():
         source = args.captures / theme
-        desktop = screenshot(source / "webui-desktop.png", (1784, 1140))
-        phone = screenshot(source / "webui-phone.png", (418, 820))
-        browser = frame(desktop, 2, 67, 16, colors, desktop=True)
-        handset = frame(phone, 13, 70, 49, colors, desktop=False)
+        browser = browser_frame(screenshot(source / "webui-desktop.png", 1795), colors)
+        phone = phone_frame(screenshot(source / "webui-phone.png", 418), colors)
         canvas = Image.new("RGBA", (1932, 1176))
         canvas.alpha_composite(browser)
-        canvas.alpha_composite(handset, (canvas.width - handset.width, canvas.height - handset.height))
+        canvas.alpha_composite(phone, (canvas.width - phone.width, 1172 - phone.height))
         canvas.save(args.out / f"any-browser-{theme}.png", optimize=True)
 
 
