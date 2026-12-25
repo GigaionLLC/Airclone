@@ -1,6 +1,6 @@
 {
  "android-backup-wizard.png": {
-  "sha256": "a621831513d584cf1910638624c63b06f7b1120706e4c96fac3011b42fe82445",
+  "sha256": "1064d59a36bf559466c70e8073d08ca956b3f49b465c01e67594f50d6816fa0a",
   "width": 540,
   "height": 1200,
   "sizes": [
@@ -15,9 +15,9 @@
   ]
  },
  "conflict-guard.png": {
-  "sha256": "ad01b1adf7607fc21584f5e5f07c8abc775cc8aad2f675a5e1e76a2ae5d6edb2",
-  "width": 1920,
-  "height": 1140,
+  "sha256": "e29f4abcfcac1781221b7566f0091c8d76c1fa7bb351a1afb88afd3a608f677a",
+  "width": 1280,
+  "height": 800,
   "sizes": [
    {
     "width": 640,
@@ -29,38 +29,53 @@
    }
   ]
  },
+ "quick-connect.png": {
+  "sha256": "75bfc9a34e1feaa6acd0966746a6503c5ca279d28469beb5c5ff53ddaff2ef3f",
+  "width": 1280,
+  "height": 800,
+  "sizes": [
+   {
+    "width": 760,
+    "file": "quick-connect-760.webp"
+   },
+   {
+    "width": 1280,
+    "file": "quick-connect-1280.webp"
+   }
+  ]
+ },
  "sync-dry-run.png": {
-  "sha256": "c41bf4e256ab6ea47249e0ec30f9fd63c393e621bdb6113bdd56e9d3179bb77d",
-  "width": 1920,
-  "height": 1140,
+  "sha256": "721e601c7c7108494811936826a9e11ca7d9c2fa7a91c567f99798f9fbe9029f",
+  "width": 1280,
+  "height": 800,
   "sizes": [
    {
     "width": 760,
     "file": "sync-dry-run-760.webp"
    },
    {
-    "width": 1520,
-    "file": "sync-dry-run-1520.webp"
+    "width": 1280,
+    "file": "sync-dry-run-1280.webp"
    }
   ]
  },
  "thumbnails-grid.png": {
-  "sha256": "8f2c929b595e8b00ba16d8dedf9fd5b19cf79fd4c6a74f9aed30af4821ba1c51",
-  "width": 1920,
-  "height": 1140,
+  "sha256": "124b0c2f3b8795255d00e862587053f65bfe48ffbe71b1408cc4f4a8d8a5e669",
+  "width": 1280,
+  "height": 800,
   "sizes": [
    {
     "width": 760,
     "file": "thumbnails-grid-760.webp"
    },
    {
-    "width": 1520,
-    "file": "thumbnails-grid-1520.webp"
+    "width": 1280,
+    "file": "thumbnails-grid-1280.webp"
    }
   ]
  },
  "webui-desktop.png": {
-  "sha256": "0979ed47c75f296795c0e1737572b038829a838119bf3423cac8a37be93fb536",
+  "sha256": "b1760f4cf8688675f6f3e31268e1f11bf6156fdc5f6712b782db4e92aac09e4d",
   "width": 1920,
   "height": 1140,
   "sizes": [
@@ -90,7 +105,7 @@
   ]
  },
  "webui-phone.png": {
-  "sha256": "389a306e539614e20b448699a23192a8c8f766511bdb8b6531fe64f84c415c27",
+  "sha256": "fc72b4e3034a822ecc4f26529897224a42646c9de21b2ba747cd3fccb6726d4e",
   "width": 780,
   "height": 1520,
   "sizes": [
