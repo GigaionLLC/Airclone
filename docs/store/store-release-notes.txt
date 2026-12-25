@@ -1,3 +1,3 @@
 Airclone 1.3.1
 
-• "Continue where I left off" opens your folders, tabs and split views from last time. It is on for phones and tablets, and off on a desktop until you turn it on.
+• The setting that opens your folders, tabs and split views from last time is now called "Continue where I left off".
