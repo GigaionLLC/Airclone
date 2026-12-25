@@ -674,7 +674,7 @@ class Tour:
     def t_store_split(self) -> None:
         self.start(tabs=split(HOME_TRIP, ARCHIVE_TRIP))
         self.quiet(pictures=8)
-        self.drag(620, 900, 0, -300)  # to the end: else the last name is cut in half
+        self.drag(500, 900, 0, -300)  # to the end: else the last name is cut in half
         time.sleep(3)  # the scroll bar goes away
         self.shot("split")
 
