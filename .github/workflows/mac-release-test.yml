@@ -2,7 +2,7 @@
 name: Mac release (test only)
 on:
   push:
-    branches: [test/mac-release]
+    branches: [test/mac-release-full]
 permissions:
   contents: read
   actions: read

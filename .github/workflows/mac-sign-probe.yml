@@ -1,0 +1,72 @@
+# Which steps make our signature work on a fresh Mac. Signs a copy of a small
+# system program, publishes nothing. This branch is never merged.
+name: Mac signing probe (test only)
+on:
+  push:
+    branches: [test/mac-release]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ${{ vars.MAC_RUNNER || 'macos-latest' }}
+    timeout-minutes: 10
+    env:
+      DEV_P12: ${{ secrets.APPLE_DEVELOPER_ID_APPLICATION_P12_BASE64 }}
+      DEV_PW: ${{ secrets.APPLE_DEVELOPER_ID_APPLICATION_P12_PASSWORD }}
+      MAS_P12: ${{ secrets.APPLE_MAS_APP_P12_BASE64 }}
+      INST_P12: ${{ secrets.APPLE_MAS_INSTALLER_P12_BASE64 }}
+      MAS_PW: ${{ secrets.APPLE_MAS_P12_PASSWORD }}
+      IOS_P12: ${{ secrets.APPLE_IOS_DIST_P12_BASE64 }}
+      IOS_PW: ${{ secrets.APPLE_IOS_P12_PASSWORD }}
+    steps:
+      - name: Probe
+        run: |
+          set -u +e
+          cd "$RUNNER_TEMP"
+          echo "session: $(launchctl managername) $(sw_vers -productVersion)"; security list-keychains; security default-keychain
+          sudo -n true && echo "sudo yes" || echo "sudo no"
+          security find-certificate -a -c "Apple" /Library/Keychains/System.keychain | grep '"labl"'
+          security find-certificate -a -c "Apple Root" /System/Library/Keychains/SystemRootCertificates.keychain | grep '"labl"'
+          mkdir -p ca; while read -r n sha; do
+            u=certificateauthority; [ "$n" = AppleIncRootCertificate ] && u=appleca
+            curl -fsS --retry 3 --max-time 30 -o "ca/$n.cer" "https://www.apple.com/$u/$n.cer"
+            echo "$sha  ca/$n.cer" | shasum -a 256 -c -
+          done <<'C'
+          DeveloperIDG2CA f16cd3c54c7f83cea4bf1a3e6a0819c8aaa8e4a1528fd144715f350643d2df3a
+          DeveloperIDCA 7afc9d01a62f03a2de9637936d4afe68090d2de18d03f29c88cfb0b1ba63587f
+          AppleWWDRCAG2 9ed4b3b88c6a339cf1387895bda9ca6ea31a6b5ce9edf7511845923b0c8ac94c
+          AppleWWDRCAG3 dcf21878c77f4198e4b4614f03d696d89c66c66008d4244e1b99161aac91601f
+          AppleWWDRCAG4 ea4757885538dd8cb59ff4556f676087d83c85e70902c122e42c0808b5bce14c
+          AppleWWDRCAG6 bdd4ed6e74691f0c2bfd01be0296197af1379e0418e2d300efa9c3bef642ca30
+          AppleIncRootCertificate b0b1730ecbc7ff4505142c49f1295e6eda6bcaed7e2c68c5be91b5a11001f024
+          C
+          try() { # label
+            local id; id=$(security find-identity -v -p codesigning "$KC" | awk '/"/{print $2; exit}')
+            echo "  [$1] valid: ${id:-NONE}"
+            [ -n "$id" ] || return
+            cp /bin/ls "t"; codesign --force --timestamp --options runtime --sign "$id" t 2>&1 | sed 's/^/     /'
+            codesign --verify --strict t 2>&1 && codesign -dvv t 2>&1 | grep Authority | sed 's/^/     /'; }
+          for K in DEV MAS IOS; do
+            echo "== $K"; KC="$RUNNER_TEMP/p-$K.keychain-db"
+            p=${K}_P12; w=${K}_PW; printf '%s' "${!p}" | base64 -d > a.p12
+            security create-keychain -p x "$KC"; security set-keychain-settings -lut 7200 "$KC"; security unlock-keychain -p x "$KC"
+            security import a.p12 -P "${!w}" -A -f pkcs12 -k "$KC" > /dev/null
+            openssl pkcs12 -in a.p12 -passin "pass:${!w}" -nokeys -legacy 2>/dev/null | openssl x509 -noout -issuer -enddate
+            rm -f a.p12
+            security set-key-partition-list -S apple-tool:,apple: -s -k x "$KC" > /dev/null
+            security list-keychains -d user -s "$KC" login.keychain-db
+            try "as imported"
+            for c in ca/Dev*.cer ca/AppleWWDR*.cer; do security import "$c" -k "$KC" > /dev/null; done
+            try "with Apple's intermediates"
+            security import ca/AppleIncRootCertificate.cer -k "$KC" > /dev/null
+            try "with Apple's root too"
+            security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k x "$KC" > /dev/null
+            try "codesign in the partition list"
+            security default-keychain -s "$KC"
+            try "as the default keychain"
+          done
+          if sudo -n true; then
+            for c in ca/Dev*.cer ca/AppleWWDR*.cer; do sudo security add-certificates -k /Library/Keychains/System.keychain "$c"; done
+            for K in DEV MAS IOS; do echo "== $K"; KC="$RUNNER_TEMP/p-$K.keychain-db"; security list-keychains -d user -s "$KC" login.keychain-db; try "intermediates in the system keychain"; done
+          fi
+          rm -f "$RUNNER_TEMP"/p-*.keychain-db; true
