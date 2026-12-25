@@ -13,6 +13,15 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-25 11:30] - Android emulator scripts and host/Xvfb testing
+
+**Agent:** OpenCode (DeepSeek V4.1 Flash 1214)
+**Files Modified:**
+- `dev/android/emulator-vm-setup.sh`, `emulator-soak.sh`, `emulator-check.sh`, `tv-dpad-probe.sh`, `emulator-vm-run.sh`
+- `dev/android-emulator.md` (new), `dev/README.md`, `dev/android-tv.md`, `dev/logs/agent-changelog.md`
+**Database/API Changes:** None
+**Summary:** Added the re-runnable VM setup, soak, functional check, TV D-pad probe and wrapper scripts; `host` under Xvfb with Mesa software OpenGL is the default everywhere and SwiftShader is not used for stability (it segfaults opening Add a remote on the phone AVD, while all four AVDs passed full 30-minute host runs). The soak now exercises Add a remote/search/form keyboard/back, Settings, look chooser and Transfers (TV by D-pad only); the TV probe's step names now say what each frame shows, and the new emulator page records the jobs, one-emulator-at-a-time rule, VM-off rule and placeholder variables.
+
 ## [2026-12-24 18:00] - Quick Connect, and the release is 1.3.0
 
 **Agent:** Claude Code (Claude Opus 5.6)
