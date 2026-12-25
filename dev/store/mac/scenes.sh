@@ -23,11 +23,14 @@ scene_split() { # 0.95: four photos beside each other in each half
   for i in $(seq "$TAKES"); do SCALE=0.95 seed explorer light "$(two "$trip" "$small")"; take "20-split-$i"; done
 }
 scene_mac() { # folders beside each other, a photo picked. Another size each time: with one size the same letters are spoilt again
-  local s
-  for s in 1.0 1.07 1.12 0.96 1.18 1.04; do
-    SCALE=$s COLUMNS_VIEW=1 seed mac light "$(one "$server")"; pref mac_enter_hint_seen bool true; take "30-mac-$s"
-    palette "Preview pane"; keys t:photos; sleep 2; keys kp:arrow-right; sleep 3
-    keys t:summer; sleep 2; keys kp:arrow-right; sleep 3; keys t:sunrise; sleep 2; away; still "31-mac-photo-$s"
+  local s n=0
+  spot() { cliclick "c:$(awk -v s="$s" -v x="$1" -v y="$2" -v l="$WIN_X" -v t="$WIN_Y" 'BEGIN { printf "%d,%d", l + x * s, t + 32 + y * s }')"; sleep 4; } # as at size 1.0, under the title bar
+  for s in 1.0 1.03 1.06 1.09 1.12 1.02 1.05 1.08; do
+    n=$((n + 1))
+    SCALE=$s COLUMNS_VIEW=1 seed mac light "$(one "$server")"; pref mac_enter_hint_seen bool true; pref mac_preview bool true
+    pref column_view_widths_v1 string '{"Home server:":{"byDepth":{"0":150,"1":170,"2":200}}}'
+    open_app; away; sleep 5
+    spot 275 128; spot 430 106; picture "30-mac-$n"; spot 620 437; away; still "31-mac-photo-$n"
   done
 }
 scene_linux() {
