@@ -71,7 +71,8 @@ views() { # large|details for both clouds; a second one for the archive
   for remote in "Home server" "Photo archive"; do
     v="$1"; [ "$remote" = "Home server" ] || v="${2:-$1}"
     if [ "$v" = details ]; then grid=list; else grid=grid; fi
-    for scope in "" linux:; do
+    [ -z "${COLUMNS_VIEW:-}" ] || grid=columns
+    for scope in "" mac: linux:; do
       pane+=",\"$scope$remote\":{\"viewMode\":\"$grid\",\"sortKey\":\"name\",\"ascending\":true,\"gridSize\":${GRID:-128}}"
     done
     explorer+=",\"$remote\":{\"view\":\"$v\",\"sortKey\":\"name\",\"ascending\":true}"
@@ -79,7 +80,7 @@ views() { # large|details for both clouds; a second one for the archive
   pref view_memory_v1 string "{${pane#,}}"
   pref explorer_view_v1 string "{${explorer#,}}"
 }
-seed() { # explorer|linux light|dark TABS
+seed() { # explorer|mac|linux light|dark TABS
   quit
   defaults delete "$PLIST" >/dev/null 2>&1
   mkdir -p "$DATA/Library/Application Support/com.gigaionllc.airclone"
@@ -105,6 +106,15 @@ right() { cliclick "rc:$(at "$1" "$2")"; sleep 0.8; }
 away() { cliclick "m:$((SCREEN_W - 3)),$((SCREEN_H - 3))"; } # nothing is lit up, no tooltip
 drag() { cliclick -w 60 "dd:$(at "$1" "$2")" "dm:$(at "$(((2 * $1 + $3) / 3))" "$(((2 * $2 + $4) / 3))")" "dm:$(at "$(((2 * $3 + $1) / 3))" "$(((2 * $4 + $2) / 3))")" "du:$(at "$3" "$4")"; sleep 0.6; }
 cmd() { cliclick kd:cmd "t:$1" ku:cmd; sleep 0.5; }          # cmd c
+next_tab() { cliclick kd:ctrl kp:tab ku:ctrl; sleep 1; }
+palette() { cmd k; sleep 0.6; cliclick "t:$1"; sleep 0.8; cliclick kp:return; sleep 1; } # something of the command palette
+films() { # large enough to be seen half way
+  mkdir -p "$KIT/cloud-a/Films"
+  local f; for f in "Harbour tour:60" "Day at the lake:75" "Mountain hike:90"; do
+    head -c $((${f#*:} * 1048576)) /dev/urandom >"$KIT/cloud-a/Films/${f%:*}.mp4"; touch -t 202608021930 "$KIT/cloud-a/Films/${f%:*}.mp4"
+  done
+  touch -t 202608021930 "$KIT/cloud-a/Films"
+}
 keys() { cliclick "$@"; sleep 0.5; }                         # as cliclick wants them: kp:return, "kd:cmd" t:a ku:cmd
 
 # --- pictures
