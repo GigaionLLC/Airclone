@@ -35,7 +35,7 @@ if csrutil status | grep -q enabled; then
   exit 1
 fi
 # Whoever is asked for: the tool itself, or the program that started it all.
-me="$(ps -axo comm= | grep -E "Runner.Listener|Runner.Worker|runsvc|/node$" | sort -u)"
+me="$(ps -axo comm= | grep -E "Runner.Listener|Runner.Worker|runsvc|hosted-compute-agent|/node$" | sort -u)"
 rows() { sudo sqlite3 "$1" "SELECT service,client,client_type,auth_value FROM access;" 2>&1; }
 sys="/Library/Application Support/com.apple.TCC/TCC.db"
 usr="$HOME/Library/Application Support/com.apple.TCC/TCC.db"
@@ -46,11 +46,19 @@ grant() { # db service client
 cc="$(command -v cliclick || echo /opt/homebrew/bin/cliclick)"
 printf '%s\n' "$me" /bin/bash /bin/sh /bin/zsh /usr/bin/osascript /usr/sbin/screencapture /usr/bin/sudo /usr/bin/defaults /bin/cp \
   /bin/launchctl /usr/libexec/sshd-keygen-wrapper /usr/sbin/sshd /usr/libexec/sshd-session "$cc" "$(readlink -f "$cc" 2>/dev/null)" "$tools/screen" | sort -u | grep '^/' >"$tools/clients"
-while read -r c; do
+allow() { while read -r c; do
   for s in kTCCServiceAccessibility kTCCServicePostEvent kTCCServiceScreenCapture kTCCServiceSystemPolicyAllFiles; do grant "$sys" "$s" "$c"; done
   grant "$usr" kTCCServiceSystemPolicyAppData "$c"
 done <"$tools/clients"
-sudo killall tccd 2>/dev/null; sleep 2
+sudo killall tccd 2>/dev/null; sleep 2; }
+# Now and then the machine does not take note of it at once. Without it a run makes nothing.
+for try in 1 2 3 4 5 6; do
+  allow
+  rm -f /tmp/may.png; screencapture -x /tmp/may.png 2>/dev/null
+  [ -s /tmp/may.png ] && ! cliclick p 2>&1 | grep -q "not enabled" && { echo "pictures and clicks are allowed (try $try)"; break; }
+  [ "$try" -lt 6 ] || { echo "::error::this Mac allows no pictures or no clicks; start the run again"; exit 1; }
+  sleep $((try * 5))
+done
 echo "granted to:"; cat "$tools/clients"
 
 echo "== the displays"
