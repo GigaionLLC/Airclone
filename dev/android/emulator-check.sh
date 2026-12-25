@@ -28,6 +28,10 @@
 #
 # Output (summary.txt, steps.tsv, logs, screenshots) goes to $CHECK_OUT
 # (default $HOME/check/<utc>-<avd>). Exit 0 only if every check passed.
+#
+# EMULATOR_CHECK_JOB can name a trusted local shell file that defines
+# emulator_check_job. The harness runs it after APK installation, with the UI
+# helpers available. It uses a read-only AVD and skips the smoke-test fixtures.
 set -Eeuo pipefail
 trap 'echo "FAIL: line $LINENO: $BASH_COMMAND" >&2' ERR
 
@@ -60,6 +64,15 @@ BOOT_TIMEOUT="${BOOT_TIMEOUT:-180}"
 mkdir -p "$OUT" "$SHOT_DIR"
 export LC_ALL=C
 
+INSTALL_JOB="${EMULATOR_CHECK_JOB:-}"
+if [ -n "$INSTALL_JOB" ]; then
+  if [ ! -f "$INSTALL_JOB" ] || [ ! -r "$INSTALL_JOB" ]; then
+    echo "error: unreadable installed job" >&2
+    exit 2
+  fi
+  [ "$GPU_MODE" = host ] || { echo "error: an installed job requires -gpu host" >&2; exit 2; }
+fi
+
 say() { printf '[check %s] %s\n' "$(date -u +%H:%M:%S)" "$*" | tee -a "$OUT/check.log"; }
 record() { printf '%s\t%s\n' "$1" "$2" >> "$OUT/steps.tsv"; }
 fail() {
@@ -72,6 +85,9 @@ printf 'step\tdetail\n' > "$OUT/steps.tsv"
 START_UTC="$(date -u +%FT%TZ)"
 EXPECTED_STEPS="servers boot apk launch file_access add_remotes connect_sftp connect_webdav connect_ftp browse_sftp browse_webdav browse_ftp upload_sftp upload_webdav upload_ftp download_sftp download_webdav download_ftp restart_saved_sftp restart_saved_webdav restart_saved_ftp restart_browse"
 FULL_RUN=0
+if [ -n "$INSTALL_JOB" ]; then
+  EXPECTED_STEPS="boot apk installed_job"
+fi
 
 EMU_PID=""
 XVFB_PID=""
@@ -135,7 +151,7 @@ cleanup() {
   [ "$CLEANED" = 1 ] && return 0
   CLEANED=1
   trap - EXIT
-  if [ -n "${ADB:-}" ] && [ -x "$ADB" ]; then
+  if [ -z "$INSTALL_JOB" ] && [ -n "${ADB:-}" ] && [ -x "$ADB" ]; then
     timeout 10 "$ADB" -s "$SERIAL" reverse --remove-all >/dev/null 2>&1 || true
   fi
   if [ "${#SERVER_PIDS[@]}" -gt 0 ]; then
@@ -194,7 +210,7 @@ fetch_rclone() {
   RCLONE_BIN="$exe"
   say "rclone verified: $(env -u RCLONE_VERSION "$RCLONE_BIN" version | head -1) (SHA256 $want)"
 }
-fetch_rclone
+if [ -z "$INSTALL_JOB" ]; then fetch_rclone; fi
 
 # --- fetch and verify the published APK -------------------------------------
 fetch_apk() {
@@ -230,6 +246,7 @@ if pgrep -f 'qemu-system' >/dev/null 2>&1; then
   exit 2
 fi
 
+if [ -z "$INSTALL_JOB" ]; then
 # --- runtime-invented names, passwords and ports ----------------------------
 INVENTED="$(od -An -N6 -tx1 /dev/urandom | tr -d ' \n')"
 USERNAME="user-${INVENTED}"
@@ -311,6 +328,7 @@ record servers "sftp=$SFTP_PORT webdav=$WEBDAV_PORT ftp=$FTP_PORT passive=$FTP_P
 head -c 65536 /dev/urandom > "$OUT/source.bin"
 SRC_SHA="$(sha256sum "$OUT/source.bin" | awk '{print $1}')"
 say "source file sha256=$SRC_SHA"
+fi
 
 # --- Xvfb for -gpu host -----------------------------------------------------
 if [ "$GPU_MODE" = "host" ]; then
@@ -329,8 +347,10 @@ fi
 # --- start emulator and wait for boot ---------------------------------------
 say "starting $AVD headless: -no-window -gpu $GPU_MODE -port 5554"
 EMU_START_EPOCH="$(date +%s)"
+AVD_MODE=()
+if [ -n "$INSTALL_JOB" ]; then AVD_MODE=(-read-only); fi
 "$EMULATOR" -avd "$AVD" -port 5554 -no-window -no-audio -no-boot-anim \
-  -no-snapshot -no-metrics -gpu "$GPU_MODE" > "$OUT/emulator.log" 2>&1 &
+  -no-snapshot -no-metrics -gpu "$GPU_MODE" "${AVD_MODE[@]}" > "$OUT/emulator.log" 2>&1 &
 EMU_PID=$!
 printf '%s\n' "$EMU_PID" > "$OUT/emulator.pid"
 
@@ -389,8 +409,10 @@ adb_reverse_all() {
     timeout 10 "$ADB" -s "$SERIAL" reverse "tcp:$p" "tcp:$p" >/dev/null || return 1
   done
 }
-adb_reverse_all || { fail "adb reverse failed"; exit 1; }
-say "adb reverse set for sftp/webdav/ftp and FTP passive ports"
+if [ -z "$INSTALL_JOB" ]; then
+  adb_reverse_all || { fail "adb reverse failed"; exit 1; }
+  say "adb reverse set for sftp/webdav/ftp and FTP passive ports"
+fi
 
 adb_shell() { timeout 20 "$ADB" -s "$SERIAL" shell "$@" 2>/dev/null | tr -d '\r' || true; }
 
@@ -401,11 +423,13 @@ case "$SCREEN_W" in ''|*[!0-9]*) SCREEN_W=1080; SCREEN_H=2400 ;; esac
 case "$SCREEN_H" in ''|*[!0-9]*) SCREEN_W=1080; SCREEN_H=2400 ;; esac
 say "screen ${SCREEN_W}x${SCREEN_H}"
 
-adb_shell mkdir -p /sdcard/Download /sdcard/Documents
-adb_shell rm -f "/sdcard/Download/upload-*.bin" "/sdcard/Documents/upload-*.bin" >/dev/null
-for kind in sftp webdav ftp; do
-  "$ADB" -s "$SERIAL" push "$OUT/source.bin" "/sdcard/Download/upload-${kind}-${SUFFIX}.bin" >/dev/null
-done
+if [ -z "$INSTALL_JOB" ]; then
+  adb_shell mkdir -p /sdcard/Download /sdcard/Documents
+  adb_shell rm -f "/sdcard/Download/upload-*.bin" "/sdcard/Documents/upload-*.bin" >/dev/null
+  for kind in sftp webdav ftp; do
+    "$ADB" -s "$SERIAL" push "$OUT/source.bin" "/sdcard/Download/upload-${kind}-${SUFFIX}.bin" >/dev/null
+  done
+fi
 
 # --- UI helper (uiautomator text + fields) ----------------------------------
 cat > "$UI_PY" <<'PY'
@@ -789,6 +813,15 @@ ensure_file_access() {
   fail "file access: could not grant All Files Access"
   return 1
 }
+
+if [ -n "$INSTALL_JOB" ]; then
+  # shellcheck source=/dev/null
+  source "$INSTALL_JOB"
+  emulator_check_job
+  record installed_job ok
+  FULL_RUN=1
+  exit 0
+fi
 
 launch_app
 if ! ensure_home; then

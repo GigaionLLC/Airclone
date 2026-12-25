@@ -13,6 +13,14 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-25 17:40] - Google Play tablet capture script
+
+**Agent:** Codex
+
+**Files Modified:** [Tablet capture tooling](../store/play/README.md), the emulator check harness, and the Play picture manifest.
+
+**Summary:** Added independently sized tablet captures and the existing Play captions. The capture job reuses the emulator harness and loads invented connections and scene preferences into the installed release APK on a disposable AVD.
+
 ## [2026-12-25 17:25] - 1.3.1 screenshot review fixes
 
 **Agent:** Codex

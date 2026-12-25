@@ -78,6 +78,9 @@ There are no people in them.
 
 ## If you take them again
 
+Use the [tablet capture script](../../../../dev/store/play/README.md) to stage
+fresh tablet pictures and frame them with the captions above.
+
 - Start the emulator with `-gpu host`. With software rendering it closed by itself
   several times.
 - Changing the screen size of a running emulator closes menus and resets scroll
